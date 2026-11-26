@@ -34,6 +34,27 @@ fn install_misc(b : BridgeBuilder) -> Unit {
       unit()
     }),
   )
+  b.add(
+    "mimeSpecs",
+    w0(() => {
+      let o = JsVal::object()
+      for name in @mode.mime_names() {
+        match @mode.mime_spec(name) {
+          Some(spec) =>
+            o.set(
+              name,
+              if spec.options.is_empty() {
+                js_str(spec.name)
+              } else {
+                js_of_json(spec.to_json())
+              },
+            )
+          None => ()
+        }
+      }
+      o
+    }),
+  )
   b.add("hasMbMode", w1(name => js_bool(@mode.has_mode(name.as_string()))))
   b.add(
     "getMbMode",

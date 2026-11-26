@@ -9,6 +9,11 @@ native = sorted(d for d in os.listdir(os.path.join(root, "modes"))
 s = open(os.path.join(here, "index.html")).read()
 for m in native:
     s = s.replace('<script src="../.repos/codemirror5/mode/%s/%s.js"></script>' % (m, m), "")
+# Upstream's legacy rule makes the first defined mode the default; there,
+# css.js is the first mode script loaded, so keep that default.
+marker = "</script>\n<script src=\"../.repos/codemirror5/mode/meta.js\"></script>"
+s = s.replace("<script src=\"../.repos/codemirror5/mode/meta.js\"></script>",
+              "<script>CodeMirror.defaults.mode = \"css\"</script>\n<script src=\"../.repos/codemirror5/mode/meta.js\"></script>", 1)
 s = s.replace("<h2>Test Suite</h2>", "<h2>Test Suite (native MoonBit modes: %s)</h2>" % ", ".join(native))
 open(os.path.join(here, "native.html"), "w").write(s)
 print("native modes:", native)

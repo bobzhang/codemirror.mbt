@@ -1,0 +1,28 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "codemirror/cm5/modes/css"
+
+import {
+  "codemirror/cm5/mode",
+}
+
+// Values
+pub fn all_words() -> Array[String]
+
+pub fn css_mode(@mode.ModeConfig, @mode.ModeSpec) -> @mode.Mode
+
+pub fn register() -> Unit
+
+// Errors
+
+// Types and methods
+#derive(Eq)
+pub(all) enum Dialect {
+  Css
+  Scss
+  Less
+  Gss
+}
+
+// Type aliases
+
+// Traits

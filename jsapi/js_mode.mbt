@@ -268,7 +268,7 @@ extern "js" fn make_state_proxy(
   getter : (String) -> JsVal,
   setter : (String, JsVal) -> Unit,
 ) -> JsVal =
-  #|(st, getter, setter) => new Proxy({__mbstate: st}, {
+  #|(st, getter, setter) => new Proxy(Object.defineProperty({}, "__mbstate", {value: st, enumerable: false}), {
   #|  get(t, k) { if (k === "__mbstate") return st; if (typeof k != "string") return undefined; return getter(k) },
   #|  set(t, k, v) { if (typeof k == "string") setter(k, v); return true },
   #|  has(t, k) { return k === "__mbstate" || getter(k) != null }

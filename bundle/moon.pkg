@@ -2,6 +2,7 @@ import {
   "codemirror/cm5/js",
   "codemirror/cm5/jsapi",
   "codemirror/cm5/modes/xml",
+  "codemirror/cm5/modes/css",
 }
 
 supported_targets = "js"

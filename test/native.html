@@ -12,6 +12,7 @@
 </script>
 
 <script>document.write('<script src="../_build/js/debug/build/bundle/bundle.js?v=' + Date.now() + '"><\/script>')</script>
+<script>CodeMirror.defaults.mode = "css"</script>
 <script src="../.repos/codemirror5/mode/meta.js"></script>
 <script src="../.repos/codemirror5/addon/mode/overlay.js"></script>
 <script src="../.repos/codemirror5/addon/mode/multiplex.js"></script>
@@ -23,7 +24,7 @@
 <script src="../.repos/codemirror5/addon/hint/html-hint.js"></script>
 <script src="../.repos/codemirror5/addon/comment/comment.js"></script>
 <script src="../.repos/codemirror5/addon/mode/simple.js"></script>
-<script src="../.repos/codemirror5/mode/css/css.js"></script>
+
 <script src="../.repos/codemirror5/mode/clike/clike.js"></script>
 <!-- clike must be after css or vim and sublime tests will fail -->
 <script src="../.repos/codemirror5/mode/clojure/clojure.js"></script>
@@ -97,7 +98,7 @@
 </div>
 
 <article>
-  <h2>Test Suite (native MoonBit modes: xml)</h2>
+  <h2>Test Suite (native MoonBit modes: css, xml)</h2>
 
     <p>A limited set of programmatic sanity tests for CodeMirror.</p>
 

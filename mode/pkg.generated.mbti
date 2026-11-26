@@ -136,4 +136,5 @@ pub(open) trait ModeState {
   fn indent(Self, String, String) -> Int32? = _
   fn inner_mode(Self) -> (Mode, &ModeState)? = _
   fn get(Self, String) -> @json.Json = _
+  fn set(Self, String, @json.Json) -> Unit = _
 }

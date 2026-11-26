@@ -576,6 +576,8 @@ extern "js" fn install_api(bridge : @js.JsVal) -> @js.JsVal =
   #|  const modes = {}, mimeModes = {}, modeExtensions = {}
   #|  CodeMirror.modes = modes
   #|  CodeMirror.mimeModes = mimeModes
+  #|  // MIME types registered by the MoonBit modes.
+  #|  Object.assign(mimeModes, B.mimeSpecs())
   #|  CodeMirror.modeExtensions = modeExtensions
   #|  CodeMirror.defineMode = function(name, mode) {
   #|    // Legacy behavior: the first defined mode becomes the default mode.

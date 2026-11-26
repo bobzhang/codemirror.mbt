@@ -215,6 +215,7 @@ pub fn JsVal::null() -> Self
 pub fn JsVal::object() -> Self
 pub fn JsVal::push(Self, Self) -> Unit
 pub fn JsVal::set(Self, String, Self) -> Unit
+pub fn JsVal::set_hidden(Self, String, Self) -> Unit
 pub fn JsVal::set_index(Self, Int32, Self) -> Unit
 pub fn JsVal::strict_eq(Self, Self) -> Bool
 pub fn JsVal::truthy(Self) -> Bool
