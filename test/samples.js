@@ -1,5 +1,9 @@
 // Sample texts per MIME type, for token comparisons.
 window.SAMPLES = {
+  "text/x-tcl": "# comment\nproc foo {a b} {\n  set x [expr {$a + 12.5}]\n  if ($x > 0) { puts \"str $x\" }\n  #* block\n  comment *#\n  return $::env(HOME)\n}\n#[[ unparsed ]] #\n\"odd",
+  "application/xml-dtd": "<?xml version=\"1.0\"?>\n<!-- comment -->\n<!DOCTYPE note [\n<!ELEMENT note (to,from,heading?,body+)>\n<!ATTLIST note id CDATA #REQUIRED>\n<!ENTITY % ent \"value\">\n]>\n>",
+  "text/turtle": "@prefix ex: <http://example.org/> .\n# comment\nex:Book a ex:Thing ;\n  ex:title \"Title\"@en ;\n  ex:tags ( \"a\" 'b' ) ;\n  ex:obj [ ex:p Upper ] .",
+  "text/x-q": "/ comment\nf:{[x;y] x+y*2}\nt:([] a:1 2 3; b:`x`y`z)\nselect from t where a>1\n2020.01.01 12:30:00 0x1F 101b 12i 3.5e2 0N\n\"str\\\"ing\"\n/\nblock\n\\\nx: 1 / trailing\n\\l script",
   "text/x-pascal": "program Hello;\n{ brace comment }\n(* paren\n comment *)\nvar x: Integer = $FF;\nbegin\n  x := 12.5 + 'str''s';\n  // line\n  WriteLn(\"dq\", NIL, null);\nend.\n#notmeta",
   "text/x-octave": "% comment\nfunction y = f(x)\n  y = x' + [1 2]' * 3.5e2i;\n  s = \"dq\"\"x\"; t = 'sq''y';\n  %{\n  block\n  %}\n  if x >= 0x1F && ~isnan(NaN)\n    disp(sprintf('%d', x));\n  end\nendfunction\nbad = 'unterminated",
   "text/x-lua": "-- comment\n--[==[ long\ncomment ]==]\nlocal function f(a, ...)\n  local s = [[raw\nstring]] .. \"esc\\\"q\" .. 'x'\n  if a then\n    return math.floor(a + 1.5e3)\n  elseif b do\n  end\n  t = { 1, 2 }\nend\nprint(string.format(\"%d\", 0x10))",

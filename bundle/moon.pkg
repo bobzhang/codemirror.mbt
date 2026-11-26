@@ -40,6 +40,10 @@ import {
   "codemirror/cm5/modes/octave",
   "codemirror/cm5/modes/lua",
   "codemirror/cm5/modes/go",
+  "codemirror/cm5/modes/tcl",
+  "codemirror/cm5/modes/dtd",
+  "codemirror/cm5/modes/turtle",
+  "codemirror/cm5/modes/q",
 }
 
 supported_targets = "js"
