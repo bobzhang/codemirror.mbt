@@ -1,0 +1,63 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "codemirror/cm5/mode/simple"
+
+import {
+  "codemirror/cm5/js",
+  "codemirror/cm5/mode",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn define_simple_mode(String, Array[(String, Array[Rule])], meta? : Meta) -> Unit
+
+pub fn rule(regex? : String, flags? : String, token? : Token, sol? : Bool, next? : String, push? : String, pop? : Bool, indent? : Bool, dedent? : Bool, dedent_if_line_start? : Bool, mode? : @mode.ModeSpec, mode_end? : String, mode_end_flags? : String, persistent? : Bool, force_end? : Bool) -> Rule
+
+pub fn simple_mode(@mode.ModeConfig, String, Array[(String, Array[Rule])], Meta) -> @mode.Mode
+
+pub fn to_regex(String?, flags? : String, caret? : Bool) -> @js.RegExp
+
+// Errors
+
+// Types and methods
+pub(all) struct LocalMode {
+  spec : @mode.ModeSpec
+  end : @js.RegExp?
+  end_scan : @js.RegExp?
+  persistent : Bool
+}
+
+pub(all) struct Meta {
+  dont_indent_states : Array[String]
+  electric_input : @js.RegExp?
+  electric_chars : String?
+  line_comment : String?
+  block_comment_start : String?
+  block_comment_end : String?
+  block_comment_lead : String?
+  props : Map[String, @json.Json]
+}
+pub fn Meta::new(dont_indent_states? : Array[String], electric_input? : @js.RegExp, electric_chars? : String, line_comment? : String, block_comment_start? : String, block_comment_end? : String, block_comment_lead? : String, props? : Map[String, @json.Json]) -> Self
+
+pub(all) struct Rule {
+  regex : @js.RegExp
+  token : Token
+  sol : Bool
+  next : String?
+  push : String?
+  pop : Bool
+  indent : Bool
+  dedent : Bool
+  dedent_if_line_start : Bool
+  mode : LocalMode?
+}
+
+pub(all) enum Token {
+  NoToken
+  Style(String)
+  Styles(Array[String?])
+  Func((@js.Match) -> String?)
+}
+
+// Type aliases
+
+// Traits

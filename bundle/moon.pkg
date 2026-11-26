@@ -11,6 +11,9 @@ import {
   "codemirror/cm5/modes/shell",
   "codemirror/cm5/modes/ruby",
   "codemirror/cm5/modes/swift",
+  "codemirror/cm5/modes/rust",
+  "codemirror/cm5/modes/wast",
+  "codemirror/cm5/modes/dockerfile",
 }
 
 supported_targets = "js"
