@@ -67,7 +67,8 @@ for (const name of names) {
   const CodeMirror = {
     defineSimpleMode(n, states) { defs.push([n, states]) },
     defineMIME(m, spec) { mimes.push([m, spec]) },
-    defineMode() { throw new Error("defineMode in " + name) },
+    // Modes defined by hand (in another file of the package) are skipped.
+    defineMode(n) { if (!process.env.ALLOW_DEFINE_MODE) throw new Error("defineMode in " + name) },
     registerHelper() {},
   }
   new Function("CodeMirror", "module", "exports", "define", src)(CodeMirror, undefined, undefined, undefined)

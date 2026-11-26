@@ -15,7 +15,7 @@ pub(open) trait LineOracle {
 pub(all) struct StringStream {
   mut pos : Int32
   mut start : Int32
-  string : String
+  mut string : String
   tab_size : Int32
   mut last_column_pos : Int32
   mut last_column_value : Int32

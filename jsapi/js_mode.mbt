@@ -523,7 +523,9 @@ fn mb_stream_of(js : JsVal) -> @mode.StringStream {
   } else {
     Some(cached.unsafe_cast())
   }
-  let stream = if prev is Some(p) && p.string == string {
+  let stream = if prev is Some(p) {
+    // Multiplexing modes may temporarily shorten the line.
+    p.string = string
     p
   } else {
     let s = @mode.StringStream::new(

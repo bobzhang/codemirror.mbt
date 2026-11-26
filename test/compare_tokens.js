@@ -22,3 +22,28 @@ window.tokenTranscript = function(mimes, text) {
   }
   return out.join("\n")
 }
+
+// Load upstream scripts (paths relative to .repos/codemirror5/), in order.
+window.loadUpstream = async function(paths) {
+  for (const p of paths) {
+    await new Promise((resolve, reject) => {
+      const s = document.createElement("script")
+      s.src = "/.repos/codemirror5/" + p
+      s.onload = resolve
+      s.onerror = reject
+      document.head.appendChild(s)
+    })
+  }
+}
+
+// Compare a transcript with one saved under `key` (by the other page).
+window.diffTranscript = function(key, t) {
+  const saved = localStorage.getItem(key)
+  if (saved == null) { localStorage.setItem(key, t); return "saved " + t.length }
+  localStorage.removeItem(key)
+  const a = t.replace(/\|undefined/g, "|null").split("\n"), b = saved.replace(/\|undefined/g, "|null").split("\n")
+  const diffs = []
+  for (let i = 0; i < Math.max(a.length, b.length); i++)
+    if (a[i] !== b[i]) diffs.push("this : " + a[i] + "\nsaved: " + b[i])
+  return diffs.length ? diffs.length + " diffs\n" + diffs.slice(0, 5).join("\n\n") : "identical (" + a.length + " lines)"
+}

@@ -41,6 +41,8 @@ pub fn mime_spec(String) -> ModeSpec?
 
 pub fn mode_names() -> Array[String]
 
+pub fn multiplexing_mode(Mode, Array[InnerMode]) -> Mode
+
 pub fn null_mode() -> Mode
 
 pub fn overlay_mode(Mode, Mode, combine? : Bool) -> Mode
@@ -60,10 +62,25 @@ pub fn start_state(Mode, base? : Int32) -> &ModeState
 // Errors
 
 // Types and methods
+pub(all) enum Delim {
+  Lit(String)
+  Re(@js.RegExp)
+}
+
 pub(all) struct ForeignBridge {
   deref : (@json.Json) -> @js.JsVal?
   call : (@js.JsVal, StringStream, &ModeState, Array[@js.JsVal]) -> @js.JsVal
 }
+
+pub(all) struct InnerMode {
+  open : Delim
+  close : Delim?
+  mode : Mode
+  delim_style : String?
+  inner_style : String?
+  parse_delimiters : Bool
+}
+pub fn InnerMode::new(Delim, close? : Delim, Mode, delim_style? : String, inner_style? : String, parse_delimiters? : Bool) -> Self
 
 pub(all) struct Mode {
   mut name : String
@@ -110,7 +127,7 @@ pub fn ModeSpec::to_json(Self) -> @json.Json
 pub(all) struct StringStream {
   mut pos : Int32
   mut start : Int32
-  string : String
+  mut string : String
   tab_size : Int32
   mut last_column_pos : Int32
   mut last_column_value : Int32

@@ -1,0 +1,8 @@
+import {
+  "codemirror/cm5/js",
+  "codemirror/cm5/mode",
+  "codemirror/cm5/mode/simple",
+  "moonbitlang/core/json",
+}
+
+supported_targets = "js"
