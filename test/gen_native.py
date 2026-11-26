@@ -14,6 +14,8 @@ for m in native:
 marker = "</script>\n<script src=\"../.repos/codemirror5/mode/meta.js\"></script>"
 s = s.replace("<script src=\"../.repos/codemirror5/mode/meta.js\"></script>",
               "<script>CodeMirror.defaults.mode = \"css\"</script>\n<script src=\"../.repos/codemirror5/mode/meta.js\"></script>", 1)
-s = s.replace("<h2>Test Suite</h2>", "<h2>Test Suite (native MoonBit modes: %s)</h2>" % ", ".join(native))
+# Keep the heading short: the scroll tests depend on where the editor sits
+# in the window.
+s = s.replace("<h2>Test Suite</h2>", "<h2 title=\"%s\">Test Suite (%d native modes)</h2>" % (", ".join(native), len(native)))
 open(os.path.join(here, "native.html"), "w").write(s)
 print("native modes:", native)

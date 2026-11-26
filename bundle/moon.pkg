@@ -100,6 +100,7 @@ import {
   "codemirror/cm5/modes/smarty",
   "codemirror/cm5/modes/mllike",
   "codemirror/cm5/modes/julia",
+  "codemirror/cm5/modes/powershell",
 }
 
 supported_targets = "js"
