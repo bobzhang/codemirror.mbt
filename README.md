@@ -22,7 +22,10 @@ backend. The editor core is a faithful, file-by-file translation of
   Kotlin, GLSL, nesC, Objective-C/C++, Squirrel, Ceylon; extensible from
   JavaScript with hooks, as upstream's PHP and Dart modes do), `shell`,
   `ruby`, `swift`, and, generated from upstream's simple-mode definitions by
-  `tools/extract_simple_modes.js`, `rust`, `wast`, `dockerfile`.
+  `tools/extract_simple_modes.js`, `rust`, `wast`, `dockerfile`; `gfm`
+  (Markdown plus a GitHub overlay).
+- **Overlays:** `@mode.overlay_mode` is a native port of
+  `addon/mode/overlay.js`.
 - **Simple modes:** `mode/simple` is a native port of `addon/mode/simple.js`
   (state machines of regexp rules, nested modes, indentation).
   Other upstream modes are usable through the JavaScript API.

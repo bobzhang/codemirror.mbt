@@ -43,6 +43,8 @@ pub fn mode_names() -> Array[String]
 
 pub fn null_mode() -> Mode
 
+pub fn overlay_mode(Mode, Mode, combine? : Bool) -> Mode
+
 pub fn register_helper(String, String, @js.JsVal) -> Unit
 
 pub fn resolve_mode(ModeSpec) -> ModeSpec

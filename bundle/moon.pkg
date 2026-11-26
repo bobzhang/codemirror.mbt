@@ -7,6 +7,7 @@ import {
   "codemirror/cm5/modes/htmlmixed",
   "codemirror/cm5/modes/python",
   "codemirror/cm5/modes/markdown",
+  "codemirror/cm5/modes/gfm",
   "codemirror/cm5/modes/clike",
   "codemirror/cm5/modes/shell",
   "codemirror/cm5/modes/ruby",
