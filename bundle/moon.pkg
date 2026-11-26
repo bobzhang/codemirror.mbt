@@ -54,6 +54,13 @@ import {
   "codemirror/cm5/modes/forth",
   "codemirror/cm5/modes/nginx",
   "codemirror/cm5/modes/sparql",
+  "codemirror/cm5/modes/htmlembedded",
+  "codemirror/cm5/modes/solr",
+  "codemirror/cm5/modes/rpm",
+  "codemirror/cm5/modes/pegjs",
+  "codemirror/cm5/modes/spreadsheet",
+  "codemirror/cm5/modes/mbox",
+  "codemirror/cm5/modes/commonlisp",
 }
 
 supported_targets = "js"

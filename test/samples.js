@@ -1,5 +1,14 @@
 // Sample texts per MIME type, for token comparisons.
 window.SAMPLES = {
+  "application/x-ejs": "<div>\n<%-- comment --%>\n<% if (x) { %>\n  <b><%= name + \"s\" %></b>\n<% } %>\n</div>",
+  "application/x-erb": "<p><%= @user.name %></p>\n<% 3.times do |i| %>x<% end %>",
+  "text/x-solr": "title:\"foo bar\" AND body:baz~2 -excluded +required\nprice:[10 TO 20] && x || y 1.5 ^3 field:12",
+  "text/x-rpm-changes": "-------------------------------------------------------------------\nMon Jan  2 12:34:56 UTC 2017 - user@example.com\n\n- Updated to 1.2",
+  "text/x-rpm-spec": "Name: foo\n# comment\n%description\nText $RPM_BUILD_ROOT ${X}\n%if 0%{?fedora} >= 20\n%ifarch x86_64\n%endif\n%attr(0755,root,root) %{_bindir}/foo\n%else\nnoarch",
+  "pegjs": "start = additive\n// comment\nadditive = left:multiplicative \"+\" right:additive { return left + right; }\n  / [a-z\\]]+ /* block */ 'x'\nprimary = \"(\" e:additive \")\" { return { v: e }; }",
+  "text/x-spreadsheet": "=SUM(A1:B2)+$C$3*2.5\n='Sheet 1'!A1&\"str\"\n=[x\\]y]+IF(A1>0,1,0) 12abc \\n",
+  "application/mbox": "From user@example.com Mon Jan 1 00:00:00 2017\nFrom: Me <me@example.com>\nSubject: Hello\n  folded\nX-Custom: value\nTo: a@b.c\n\nBody text",
+  "text/x-common-lisp": "; comment\n(defun square (x)\n  \"doc\"\n  (let ((y (* x x)))\n    #| block\n    |# (format t \"~a\" y) #'car :key &rest 1.5e3 #x1F |sym|))",
   "text/apl": "⍝ comment\nX←⍳10\n+/X×2\n'str' \"dq\"\n(⍴X)⍴¯1.5 ⍬\nA∘.×B ⌽⊖X # c",
   "text/x-forth": ": square ( n -- n*n ) dup * ;\nVARIABLE x 10 x !\n\\ comment\n.( hello) S\" str\" 0x1F 12 foo\nsquare IF ELSE THEN\n] [ ' square",
   "text/x-nginx-conf": "# comment\nuser www;\nhttp {\n  server {\n    listen 80;\n    server_name example.com;\n    location / {\n      root /var/www;\n      if ($x ~= \"a\") { return 301; }\n    }\n  }\n}\n@media x { a: 1 }\n/* c */ <!-- s -->",
