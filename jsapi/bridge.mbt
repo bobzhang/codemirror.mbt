@@ -406,8 +406,8 @@ fn keymap_of_js(v : JsVal) -> @core.KeyMap {
       )
     })
   }
-  JsVal::wrap(km).set("__js", v)
-  v.set("__mbmap", JsVal::wrap(km))
+  JsVal::wrap(km).set_hidden("__js", v)
+  v.set_hidden("__mbmap", JsVal::wrap(km))
   km
 }
 

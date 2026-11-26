@@ -15,6 +15,8 @@ pub fn add_class(@js.Node, String) -> Unit
 
 pub fn add_modifier_names(String, @js.Event, no_shift? : Bool) -> String
 
+pub fn all_option_names() -> Array[String]
+
 pub let android : Bool
 
 pub fn apply_text_input(Editor, String, Int32, Selection?, String?) -> Unit
@@ -39,6 +41,8 @@ pub fn contains(@js.Node, @js.Node) -> Bool
 
 pub fn copy_pos(Pos) -> Pos
 
+pub fn current_binding_pos() -> Pos?
+
 pub fn default_special_char_placeholder(String) -> @js.Node
 
 pub fn define_command(String, (Editor) -> Unit raise) -> Unit
@@ -62,6 +66,8 @@ pub fn elt(String, children? : Array[@js.Node], text? : String, class_name? : St
 pub fn elt_p(String, children? : Array[@js.Node], text? : String, class_name? : String, style? : String) -> @js.Node
 
 pub fn end_operation(Editor) -> Unit
+
+pub fn ensure_core_initialized() -> Unit
 
 pub fn equal_cursor_pos(Pos, Pos) -> Bool
 
@@ -391,7 +397,7 @@ pub fn Display::set_shift(Self, Bool) -> Unit
 pub fn Display::shift(Self) -> Bool
 pub fn Display::sizer(Self) -> @js.Node
 pub fn Display::view_from(Self) -> Int32
-pub fn Display::view_lines(Self) -> Array[(Line, @js.Node?, Int32)]
+pub fn Display::view_lines(Self) -> Array[(Line, @js.Node?, Int32, @js.Node?)]
 pub fn Display::view_offset(Self) -> Double
 pub fn Display::view_to(Self) -> Int32
 pub fn Display::wrapper(Self) -> @js.Node
@@ -1286,6 +1292,7 @@ pub(open) trait InputStyle {
   fn set_uneditable(Self, @js.Node) -> Unit
   fn needs_content_attribute(Self) -> Bool
   fn show_primary_selection(Self) -> Unit
+  fn update_from_dom(Self) -> Unit = _
 }
 
 pub(open) trait Scrollbars {

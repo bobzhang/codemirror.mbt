@@ -183,3 +183,11 @@ pub extern "js" fn has_dom() -> Bool = "() => typeof document != 'undefined'"
 /// Run `body`, then always run `fin`, even if `body` throws a JavaScript
 /// exception (which is then rethrown).
 pub extern "js" fn try_finally(body : () -> Unit, fin : () -> Unit) -> Unit = "(b, f) => { try { b() } finally { f() } }"
+
+///|
+/// Set a non-enumerable property (invisible to JSON.stringify and for-in).
+pub extern "js" fn JsVal::set_hidden(
+  self : JsVal,
+  key : String,
+  v : JsVal,
+) -> Unit = "(o, k, v) => Object.defineProperty(o, k, {value: v, writable: true, configurable: true, enumerable: false})"

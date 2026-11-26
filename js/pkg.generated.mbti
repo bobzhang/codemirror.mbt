@@ -72,6 +72,8 @@ pub fn to_lower(String) -> String
 
 pub fn to_upper(String) -> String
 
+pub fn try_finally(() -> Unit, () -> Unit) -> Unit
+
 pub fn try_js(() -> Unit) -> Bool
 
 pub fn try_range_on(Node, Int32, Int32, Node) -> JsVal
@@ -150,6 +152,7 @@ pub fn Event::get_modifier_state(Self, String) -> Bool
 pub fn Event::has_client_x(Self) -> Bool
 pub fn Event::has_data_transfer(Self) -> Bool
 pub fn Event::has_delta(Self) -> Bool
+pub fn Event::has_target(Self) -> Bool
 pub fn Event::input_type(Self) -> String
 pub fn Event::is_composing(Self) -> Bool
 pub fn Event::key(Self) -> String

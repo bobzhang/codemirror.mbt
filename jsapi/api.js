@@ -93,12 +93,16 @@
   J.hasJsHandler = (wrapper, type) => hasHandler(wrapper, type)
 
   // ---- Wrappers --------------------------------------------------------------
+  function hide(obj, key, val) {
+    Object.defineProperty(obj, key, {value: val, writable: true, configurable: true, enumerable: false})
+    return val
+  }
   function wrapOnce(mb, Ctor) {
     if (mb == null) return null
-    return mb.__js || (mb.__js = new Ctor(mb))
+    return mb.__js || hide(mb, "__js", new Ctor(mb))
   }
   class LineHandle {
-    constructor(mb) { this.__mb = mb }
+    constructor(mb) { hide(this, "__mb", mb) }
     get text() { return B.lineText(this.__mb) }
     get height() { return B.lineHeight(this.__mb) }
     get parent() { return B.lineNo(this.__mb) == null ? null : true }
@@ -117,7 +121,7 @@
   J.wrapLine = mb => wrapOnce(mb, LineHandle)
 
   class TextMarker {
-    constructor(mb) { this.__mb = mb }
+    constructor(mb) { hide(this, "__mb", mb) }
     get type() { return B.markerType(this.__mb) }
     get id() { return B.markerId(this.__mb) }
     get lines() { return B.markerLines(this.__mb) }
@@ -145,7 +149,7 @@
   J.wrapMarker = mb => wrapOnce(mb, TextMarker)
 
   class LineWidget {
-    constructor(mb) { this.__mb = mb }
+    constructor(mb) { hide(this, "__mb", mb) }
     get node() { return B.widgetNode(this.__mb) }
     get line() { return J.wrapLine(B.widgetLine(this.__mb)) }
     get height() { return B.widgetHeight(this.__mb) }
@@ -165,17 +169,17 @@
     if (!(this instanceof Doc)) return new Doc(text, mode, firstLine, lineSep, direction)
     if (Array.isArray(text)) text = text.join(lineSep || "\n")
     this._modeOption = mode
-    this.__mb = B.newDoc(String(text == null ? "" : text), mode == null ? null : mode,
+    hide(this, "__mb", B.newDoc(String(text == null ? "" : text), mode == null ? null : mode,
                          firstLine == null ? 0 : firstLine, lineSep == null ? null : lineSep,
-                         direction == "rtl" ? "rtl" : "ltr")
-    this.__mb.__js = this
+                         direction == "rtl" ? "rtl" : "ltr"))
+    hide(this.__mb, "__js", this)
   }
   J.wrapDoc = mb => {
     if (mb == null) return null
     if (mb.__js) return mb.__js
     let d = Object.create(Doc.prototype)
-    d.__mb = mb
-    mb.__js = d
+    hide(d, "__mb", mb)
+    hide(mb, "__js", d)
     return d
   }
   const docMethods = {
@@ -372,15 +376,15 @@
     let value = options.value
     pendingWrapper = this
     try {
-      this.__mb = B.create(placeFn, options, value instanceof Doc ? value.__mb : null)
+      hide(this, "__mb", B.create(placeFn, options, value instanceof Doc ? value.__mb : null))
     } finally { pendingWrapper = null }
   }
   // Called by MoonBit from an init hook, inside the constructor's operation.
   J.initEditor = (mb) => {
     let cm = pendingWrapper
     if (!cm) return
-    cm.__mb = mb
-    mb.__js = cm
+    hide(cm, "__mb", mb)
+    hide(mb, "__js", cm)
     cm.display.wrapper.CodeMirror = cm
     if (cm.options.value instanceof Doc) cm.options.mode = cm.options.value.modeOption
     else cm.doc._modeOption = cm.options.mode
@@ -586,7 +590,7 @@
       let v = spec[k]
       if (v == null || typeof v == "string" || typeof v == "number" || typeof v == "boolean") o[k] = v
       else if (Array.isArray(v) && v.every(x => typeof x == "string")) o[k] = v
-      else o[k] = {__jsref: J.ref(v)}
+      else o[k] = {$jsref: J.ref(v)}
     }
     return o
   }
@@ -599,7 +603,7 @@
     let spec = {}
     for (const k in o) {
       let v = o[k]
-      spec[k] = v && typeof v == "object" && "__jsref" in v ? refs[v.__jsref] : v
+      spec[k] = v && typeof v == "object" && "$jsref" in v ? refs[v.$jsref] : v
     }
     return spec
   }

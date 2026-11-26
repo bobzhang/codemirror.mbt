@@ -17,6 +17,13 @@ pub(open) trait ModeState {
   fn inner_mode(Self) -> (Mode, &ModeState)? = _
   /// Inspect a named field of the state, for addons that need it.
   fn get(Self, String) -> Json = _
+  /// Update a named field of the state (for foreign code that writes state).
+  fn set(Self, String, Json) -> Unit = _
+}
+
+///|
+impl ModeState with fn set(_, _, _) {
+
 }
 
 ///|

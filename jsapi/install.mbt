@@ -237,7 +237,7 @@ fn sel_to(s : @core.Selection) -> JsVal {
     return cached
   }
   let o = JsVal::object()
-  holder.set("__js", o)
+  holder.set_hidden("__js", o)
   let ranges = js_array(s.ranges().map(range_to))
   o.set("ranges", ranges)
   o.set("primIndex", js_int(s.prim_index()))
@@ -380,7 +380,7 @@ fn install() -> JsVal {
     "cmAddOverlay",
     w5((mb, mode, spec, is_opaque, priority) => {
       let m = mode_of_js(mode)
-      JsVal::wrap(m).set("__spec", spec)
+      JsVal::wrap(m).set_hidden("__spec", spec)
       ed_of(mb).add_overlay(
         m,
         is_opaque=is_opaque.truthy(),

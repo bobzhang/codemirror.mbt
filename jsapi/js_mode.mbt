@@ -53,7 +53,7 @@ fn js_stream_for(stream : @mode.StringStream) -> JsVal {
       js_int(stream.tab_size),
       oracle,
     )
-    holder.set("__jsstream", js)
+    holder.set_hidden("__jsstream", js)
     js
   } else {
     cached
@@ -158,10 +158,11 @@ impl @mode.ModeState for JsModeState with fn get(self, key) {
 }
 
 ///|
-extern "js" fn js_state_register(mb : JsVal, js : JsVal) -> Unit = "(mb, js) => { (globalThis.__cmJsStates || (globalThis.__cmJsStates = new WeakMap)).set(mb, js) }"
+// Trait objects may be re-boxed, so key on the underlying value.
+extern "js" fn js_state_register(mb : JsVal, js : JsVal) -> Unit = "(mb, js) => { const k = mb && mb.self && mb.method_table ? mb.self : mb; (globalThis.__cmJsStates || (globalThis.__cmJsStates = new WeakMap)).set(k, js) }"
 
 ///|
-extern "js" fn js_state_lookup(mb : JsVal) -> JsVal = "(mb) => { const m = globalThis.__cmJsStates; return m && m.has(mb) ? m.get(mb) : undefined }"
+extern "js" fn js_state_lookup(mb : JsVal) -> JsVal = "(mb) => { const m = globalThis.__cmJsStates, k = mb && mb.self && mb.method_table ? mb.self : mb; return m && m.has(k) ? m.get(k) : undefined }"
 
 ///|
 extern "js" fn is_undefined_raw(v : JsVal) -> Bool = "(v) => v === undefined"
@@ -206,9 +207,9 @@ let mode_prop_skip : Array[String] = [
 
 ///|
 /// Wrap a JavaScript mode object as a MoonBit mode (cached on the object).
-fn mode_of_js(js_mode : JsVal) -> @mode.Mode {
+fn mode_of_js(js_mode : JsVal, fresh~ : Bool = false) -> @mode.Mode {
   let cached = js_mode.get("__mbmode")
-  if !cached.is_nullish() {
+  if !fresh && !cached.is_nullish() {
     return cached.unsafe_cast()
   }
   let has_start = has_method(js_mode, "startState")
@@ -256,8 +257,8 @@ fn mode_of_js(js_mode : JsVal) -> @mode.Mode {
     helper_type?=js_prop_str(js_mode, "helperType"),
     props~,
   )
-  JsVal::wrap(m).set("__js", js_mode)
-  js_mode.set("__mbmode", JsVal::wrap(m))
+  JsVal::wrap(m).set_hidden("__js", js_mode)
+  js_mode.set_hidden("__mbmode", JsVal::wrap(m))
   m
 }
 
@@ -265,9 +266,11 @@ fn mode_of_js(js_mode : JsVal) -> @mode.Mode {
 extern "js" fn make_state_proxy(
   st : JsVal,
   getter : (String) -> JsVal,
+  setter : (String, JsVal) -> Unit,
 ) -> JsVal =
-  #|(st, getter) => new Proxy({__mbstate: st}, {
+  #|(st, getter, setter) => new Proxy({__mbstate: st}, {
   #|  get(t, k) { if (k === "__mbstate") return st; if (typeof k != "string") return undefined; return getter(k) },
+  #|  set(t, k, v) { if (typeof k == "string") setter(k, v); return true },
   #|  has(t, k) { return k === "__mbstate" || getter(k) != null }
   #|})
 
@@ -279,7 +282,9 @@ fn state_to_js(st : &@mode.ModeState) -> JsVal {
   if !js.is_undefined_val() {
     return js
   }
-  make_state_proxy(raw, k => js_of_json(st.get(k)))
+  make_state_proxy(raw, k => js_of_json(st.get(k)), (k, v) => {
+    st.set(k, json_of(v))
+  })
 }
 
 ///|
@@ -308,7 +313,7 @@ fn mode_to_js(m : @mode.Mode) -> JsVal {
   }
   let facade = JsVal::object()
   facade.set("name", js_str(m.name))
-  facade.set("__mbmode", holder)
+  facade.set_hidden("__mbmode", holder)
   if m.has_state {
     facade.set(
       "startState",
@@ -415,7 +420,18 @@ fn mode_to_js(m : @mode.Mode) -> JsVal {
   for k, v in m.props {
     facade.set(k, js_of_json(v))
   }
-  holder.set("__js", facade)
+  for name, f in m.funcs {
+    facade.set(
+      name,
+      JsVal::wrap(fn(st : JsVal) -> JsVal {
+        match mbstate_of(st) {
+          Some(s) => js_of_json(f(s))
+          None => JsVal::null()
+        }
+      }),
+    )
+  }
+  holder.set_hidden("__js", facade)
   facade
 }
 
@@ -439,7 +455,8 @@ fn define_js_mode(name : String) -> Unit {
       js_options_of_config(config),
       js_of_json(spec.to_json()),
     )
-    let m = mode_of_js(js_mode)
-    m
+    // Factories may return shared objects with updated properties, so build
+    // a fresh MoonBit mode each time.
+    mode_of_js(js_mode, fresh=true)
   })
 }

@@ -106,7 +106,7 @@ fn pos_to(p : @core.Pos) -> JsVal {
     return cached
   }
   let r = pos_to_fresh(p)
-  holder.set("__js", r)
+  holder.set_hidden("__js", r)
   r
 }
 
@@ -142,7 +142,7 @@ fn range_to(r : @core.Range) -> JsVal {
     return cached
   }
   let v = j("Range").call2(pos_to(r.anchor()), pos_to(r.head()))
-  holder.set("__js", v)
+  holder.set_hidden("__js", v)
   match r.goal_column {
     Some(g) => v.set("goalColumn", js_num(g))
     None => ()
@@ -369,7 +369,18 @@ fn opts_bias(opts : JsVal) -> Int32? {
 
 ///|
 /// Convert a JavaScript value to JSON, dropping functions.
-extern "js" fn to_json_string(v : JsVal) -> String = "(v) => { try { const s = JSON.stringify(v, (k, x) => typeof x == 'function' || x instanceof RegExp ? undefined : x); return s === undefined ? 'null' : s } catch (e) { return 'null' } }"
+extern "js" fn to_json_string(v : JsVal) -> String =
+  #|(v) => {
+  #|  const seen = new WeakSet()
+  #|  try {
+  #|    const s = JSON.stringify(v, (k, x) => {
+  #|      if (typeof x == 'function' || x instanceof RegExp || (typeof k == 'string' && k.startsWith('__'))) return undefined
+  #|      if (x && typeof x == 'object') { if (seen.has(x)) return undefined; seen.add(x) }
+  #|      return x
+  #|    })
+  #|    return s === undefined ? 'null' : s
+  #|  } catch (e) { return 'null' }
+  #|}
 
 ///|
 fn json_of(v : JsVal) -> Json {
