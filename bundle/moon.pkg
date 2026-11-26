@@ -24,6 +24,14 @@ import {
   "codemirror/cm5/modes/factor",
   "codemirror/cm5/modes/nsis",
   "codemirror/cm5/modes/handlebars",
+  "codemirror/cm5/modes/diff",
+  "codemirror/cm5/modes/protobuf",
+  "codemirror/cm5/modes/properties",
+  "codemirror/cm5/modes/toml",
+  "codemirror/cm5/modes/brainfuck",
+  "codemirror/cm5/modes/asciiarmor",
+  "codemirror/cm5/modes/troff",
+  "codemirror/cm5/modes/cmake",
 }
 
 supported_targets = "js"
