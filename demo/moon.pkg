@@ -1,0 +1,12 @@
+import {
+  "codemirror/cm5/js",
+  "codemirror/cm5/mode",
+  "codemirror/cm5/core",
+}
+
+supported_targets = "js"
+
+options(
+  "is-main": true,
+  link: { "js": { "format": "iife" } },
+)

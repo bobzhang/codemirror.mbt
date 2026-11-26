@@ -105,7 +105,7 @@ pub fn Node::get_element_by_id(self : Node, id : String) -> Node? {
 }
 
 ///|
-extern "js" fn query_selector_raw(n : Node, sel : String) -> JsVal = "(n, s) => n.querySelector(s)"
+extern "js" fn query_selector_raw(n : Node, sel : String) -> JsVal = "(n, s) => n.querySelector ? n.querySelector(s) : null"
 
 ///|
 pub fn Node::query_selector(self : Node, sel : String) -> Node? {
