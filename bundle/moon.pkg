@@ -32,6 +32,10 @@ import {
   "codemirror/cm5/modes/asciiarmor",
   "codemirror/cm5/modes/troff",
   "codemirror/cm5/modes/cmake",
+  "codemirror/cm5/modes/http",
+  "codemirror/cm5/modes/z80",
+  "codemirror/cm5/modes/yaml",
+  "codemirror/cm5/modes/yaml-frontmatter",
 }
 
 supported_targets = "js"

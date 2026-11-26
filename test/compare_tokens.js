@@ -47,3 +47,8 @@ window.diffTranscript = function(key, t) {
     if (a[i] !== b[i]) diffs.push("this : " + a[i] + "\nsaved: " + b[i])
   return diffs.length ? diffs.length + " diffs\n" + diffs.slice(0, 5).join("\n\n") : "identical (" + a.length + " lines)"
 }
+
+// items: [spec, sampleKey] pairs.
+window.transcriptOf = function(items) {
+  return items.map(([spec, key]) => tokenTranscript([spec], SAMPLES[key])).join("\n")
+}

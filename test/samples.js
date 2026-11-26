@@ -1,5 +1,11 @@
 // Sample texts per MIME type, for token comparisons.
 window.SAMPLES = {
+  "message/http": "POST /path?q=1 HTTP/1.1\nHost: example.com\n  continued\nbad header\nContent-Type: text/plain\n\nbody text here",
+  "http-response": "HTTP/1.1 404 Not Found\nX: y",
+  "text/x-z80": "start:  ld a, (hl)\n        jp nz, loop ; comment\n        ld b, 0FFh\n        .org 100h\n#define X\n        db \"str\\\"\", 'a', $1F, %0101\n        ld ixh, 1",
+  "text/x-ez80": "        ld.sil a, (ix+1)\n        call.lil func\n        lea ix, iy+2",
+  "text/x-yaml": "---\n# comment\nkey: value\nlist:\n  - item 1\n  - &anchor item\nnum: 12.5\nbool: yes\nobj: {a: 1, b: [x, y], c: 'q'}\nlit: |\n  block text\n  more\nnext: \"dq\" # c\n...",
+  "yaml-frontmatter": "---\ntitle: Hello\ntags: [a, b]\n---\n# Heading\n\nSome *text* and `code`.",
   "text/x-diff": "diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1,2 +1,2 @@\n-old line  \n+new line\n context\n\t \n+trail\t",
   "text/x-protobuf": "syntax = \"proto3\";\n// comment\nmessage Foo {\n  required int32 id = 1 [default = -0x1F];\n  optional string name = 2;\n  repeated double v = 3.5e+2;\n  bytes b = 'x''y';\n}\nservice S { rpc Get(Foo) returns (Foo); }",
   "text/x-properties": "# comment\n! bang\n; semi\n[section] after\nkey = value\nkey2: multi \\\n  continued\n  key3=v\n\nother",

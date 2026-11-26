@@ -16,8 +16,8 @@ backend. The editor core is a faithful, file-by-file translation of
   for upstream's `lib/codemirror.js` (`window.CodeMirror`). Upstream modes,
   addons and keymaps written in JavaScript run unmodified on top of the
   MoonBit core.
-- **Native MoonBit modes** (31 of upstream's 121, in `modes/`):
-  `asciiarmor`, `brainfuck`, `clike`, `clojure`, `cmake`, `css`, `cypher`, `d`, `diff`, `dockerfile`, `factor`, `gfm`, `handlebars`, `htmlmixed`, `javascript`, `markdown`, `nsis`, `php`, `properties`, `protobuf`, `python`, `ruby`, `rust`, `shell`, `sql`, `stex`, `swift`, `toml`, `troff`, `wast`, `xml`.
+- **Native MoonBit modes** (35 of upstream's 121, in `modes/`):
+  `asciiarmor`, `brainfuck`, `clike`, `clojure`, `cmake`, `css`, `cypher`, `d`, `diff`, `dockerfile`, `factor`, `gfm`, `handlebars`, `htmlmixed`, `http`, `javascript`, `markdown`, `nsis`, `php`, `properties`, `protobuf`, `python`, `ruby`, `rust`, `shell`, `sql`, `stex`, `swift`, `toml`, `troff`, `wast`, `xml`, `yaml`, `yaml-frontmatter`, `z80`.
   Notes: `clike` covers C, C++, Java, C#, Scala, Kotlin, GLSL, nesC,
   Objective-C/C++, Squirrel, Ceylon and PHP, and accepts JavaScript hooks
   (as upstream's Dart mode uses); `sql` covers all 14 dialects; modes built
