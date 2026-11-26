@@ -1,5 +1,8 @@
 // Sample texts per MIME type, for token comparisons.
 window.SAMPLES = {
+  "text/x-tornado": "<html>\n{% if x %}<b>{{ name }}</b>{% end %}\n{# comment #}\n<p class=\"a\">{{ escape(y) }}</p>",
+  "text/x-twig": "{% block content %}\n  {{ user.name|upper ~ \"!\" }}\n  {# comment #}\n  {% for i in 1..10 %}{{ i is even }}{% endfor %}\n{%- if a == true -%}x{% endif %}",
+  "twig-html": "<div>{{ x }}</div>\n{% if y %}<b>z</b>{% endif %}",
   "application/x-ejs": "<div>\n<%-- comment --%>\n<% if (x) { %>\n  <b><%= name + \"s\" %></b>\n<% } %>\n</div>",
   "application/x-erb": "<p><%= @user.name %></p>\n<% 3.times do |i| %>x<% end %>",
   "text/x-solr": "title:\"foo bar\" AND body:baz~2 -excluded +required\nprice:[10 TO 20] && x || y 1.5 ^3 field:12",

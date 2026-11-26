@@ -61,6 +61,9 @@ import {
   "codemirror/cm5/modes/spreadsheet",
   "codemirror/cm5/modes/mbox",
   "codemirror/cm5/modes/commonlisp",
+  "codemirror/cm5/modes/tornado",
+  "codemirror/cm5/modes/twig",
+  "codemirror/cm5/modes/jsx",
 }
 
 supported_targets = "js"

@@ -16,8 +16,8 @@ backend. The editor core is a faithful, file-by-file translation of
   for upstream's `lib/codemirror.js` (`window.CodeMirror`). Upstream modes,
   addons and keymaps written in JavaScript run unmodified on top of the
   MoonBit core.
-- **Native MoonBit modes** (60 of upstream's 121, in `modes/`):
-  `apl`, `asciiarmor`, `brainfuck`, `clike`, `clojure`, `cmake`, `commonlisp`, `css`, `cypher`, `d`, `diff`, `dockerfile`, `dtd`, `dylan`, `eiffel`, `factor`, `fcl`, `forth`, `gfm`, `go`, `handlebars`, `htmlembedded`, `htmlmixed`, `http`, `javascript`, `lua`, `markdown`, `mbox`, `mscgen`, `mumps`, `nginx`, `nsis`, `octave`, `pascal`, `pegjs`, `php`, `properties`, `protobuf`, `python`, `q`, `rpm`, `ruby`, `rust`, `shell`, `smalltalk`, `solr`, `sparql`, `spreadsheet`, `sql`, `stex`, `swift`, `tcl`, `toml`, `troff`, `turtle`, `wast`, `xml`, `yaml`, `yaml-frontmatter`, `z80`.
+- **Native MoonBit modes** (63 of upstream's 121, in `modes/`):
+  `apl`, `asciiarmor`, `brainfuck`, `clike`, `clojure`, `cmake`, `commonlisp`, `css`, `cypher`, `d`, `diff`, `dockerfile`, `dtd`, `dylan`, `eiffel`, `factor`, `fcl`, `forth`, `gfm`, `go`, `handlebars`, `htmlembedded`, `htmlmixed`, `http`, `javascript`, `jsx`, `lua`, `markdown`, `mbox`, `mscgen`, `mumps`, `nginx`, `nsis`, `octave`, `pascal`, `pegjs`, `php`, `properties`, `protobuf`, `python`, `q`, `rpm`, `ruby`, `rust`, `shell`, `smalltalk`, `solr`, `sparql`, `spreadsheet`, `sql`, `stex`, `swift`, `tcl`, `toml`, `tornado`, `troff`, `turtle`, `twig`, `wast`, `xml`, `yaml`, `yaml-frontmatter`, `z80`.
   Notes: `clike` covers C, C++, Java, C#, Scala, Kotlin, GLSL, nesC,
   Objective-C/C++, Squirrel, Ceylon and PHP, and accepts JavaScript hooks
   (as upstream's Dart mode uses); `sql` covers all 14 dialects; modes built

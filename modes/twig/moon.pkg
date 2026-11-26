@@ -1,0 +1,6 @@
+import {
+  "codemirror/cm5/js",
+  "codemirror/cm5/mode",
+}
+
+supported_targets = "js"
