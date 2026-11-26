@@ -1,5 +1,9 @@
 // Sample texts per MIME type, for token comparisons.
 window.SAMPLES = {
+  "text/apl": "⍝ comment\nX←⍳10\n+/X×2\n'str' \"dq\"\n(⍴X)⍴¯1.5 ⍬\nA∘.×B ⌽⊖X # c",
+  "text/x-forth": ": square ( n -- n*n ) dup * ;\nVARIABLE x 10 x !\n\\ comment\n.( hello) S\" str\" 0x1F 12 foo\nsquare IF ELSE THEN\n] [ ' square",
+  "text/x-nginx-conf": "# comment\nuser www;\nhttp {\n  server {\n    listen 80;\n    server_name example.com;\n    location / {\n      root /var/www;\n      if ($x ~= \"a\") { return 301; }\n    }\n  }\n}\n@media x { a: 1 }\n/* c */ <!-- s -->",
+  "application/sparql-query": "PREFIX ex: <http://example.org/>\n# comment\nSELECT ?x (COUNT(*) AS ?n)\nWHERE {\n  ?x a ex:Thing ;\n     ex:name \"name\"@en .\n  FILTER(?n > 1)\n  OPTIONAL { ?x ex:p $y }\n}\nORDER BY ?x LIMIT 10",
   "text/x-mumps": "LABEL ; comment\n set x=1,y=\"str\" w !,x\n i x>0 d sub^ROU q:x=1\n s ^G(1)=$P(x,\",\",2) @ind\n . w $$func(1.5e2)\nbad \"open",
   "text/x-eiffel": "note\n  description: \"Hello %\"q\"\nclass HELLO\ncreate make\nfeature\n  make\n    local x: INTEGER\n    do\n      x := 0x1F + 12 + 3.5 -- comment\n      Result := x and then True\n    end\nend",
   "text/x-stsrc": "Object subclass: #Foo\n  instanceVariableNames: 'a b'\n\"comment\"\nfoo: x\n  | t u |\n  t := x + 3.\n  ^[:y | y * 2] value: $a; yourself.\n  #(1 2 #sym #'quoted')",

@@ -50,6 +50,10 @@ import {
   "codemirror/cm5/modes/fcl",
   "codemirror/cm5/modes/dylan",
   "codemirror/cm5/modes/mscgen",
+  "codemirror/cm5/modes/apl",
+  "codemirror/cm5/modes/forth",
+  "codemirror/cm5/modes/nginx",
+  "codemirror/cm5/modes/sparql",
 }
 
 supported_targets = "js"
