@@ -1,5 +1,9 @@
 // Sample texts per MIME type, for token comparisons.
 window.SAMPLES = {
+  "text/x-modelica": "// comment\nmodel Foo \"doc\"\n  parameter Real x = 1.5e3;\n  Integer 'quoted id';\n  /* block */\nequation\n  der(x) := -x .* 2 <> 3;\nend Foo;",
+  "text/x-cobol": "000100 IDENTIFICATION DIVISION.\n000200 PROGRAM-ID. HELLO.\n      * comment line\n000300 PROCEDURE DIVISION.\n           DISPLAY \"Hello\" 'x'.\n           MOVE 12.5 TO WS-X -3 +4 0x1F.\n           STOP RUN.                                            AAAAAAAA",
+  "text/x-oz": "% comment\nlocal X Y in\n  X = 1.5 Y = ~3\n  proc {Foo A}\n    {Browse A}\n  end\n  class Bar\n    meth init skip end\n  end\n  /* block */ \"str\" 'atom' []\nend",
+  "text/x-vb": "' comment\nModule Main\n  Sub Main()\n    Dim x As Integer = &H1F + 1.5F + 10L\n    If x > 0 Then\n      Console.WriteLine(\"Hello \"\"q\"\"\")\n    Else\n    End If\n    Do\n    Loop\n  End Sub\nEnd Module",
   "text/x-elm": "module Main exposing (..)\n-- comment\n{- block {- nested -} -}\nimport Html exposing (text)\nmain =\n  text \"Hello \\\"x\\\"\"\ntype alias Model = { x : Int }\nf x = if x > 0x1F then 'c' else 1.5e3\nshader = [glsl| void main() {} |]\ns = \"\"\"multi\nline\"\"\"",
   "text/x-groovy": "// comment\n@Grab('x')\nclass Foo {\n  def x = 1.5\n  String s = \"hello ${name.toUpperCase()} $obj.prop\"\n  def t = '''triple\n  quoted'''\n  def r = /regex/\n  def f(a) {\n    list.each { it ->\n      println it\n    }\n    return a\n  }\n  /* block */\n}",
   "text/x-haskell": "-- comment\n{- block {- nested -} -}\n{-# LANGUAGE GADTs #-}\nmodule Main where\nimport Data.List (sort)\nmain :: IO ()\nmain = do\n  let xs = [1, 0x1F, 0o17, 2.5e3] ++ map (*2) [3..5]\n  putStrLn \"hello\\n\\\n  \\world\" >> print 'c'\n  M.foo x' `elem` ys",
