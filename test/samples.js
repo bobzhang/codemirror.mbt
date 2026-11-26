@@ -1,5 +1,8 @@
 // Sample texts per MIME type, for token comparisons.
 window.SAMPLES = {
+  "text/x-haskell": "-- comment\n{- block {- nested -} -}\n{-# LANGUAGE GADTs #-}\nmodule Main where\nimport Data.List (sort)\nmain :: IO ()\nmain = do\n  let xs = [1, 0x1F, 0o17, 2.5e3] ++ map (*2) [3..5]\n  putStrLn \"hello\\n\\\n  \\world\" >> print 'c'\n  M.foo x' `elem` ys",
+  "text/x-literate-haskell": "Some prose.\n> main = print 42\nMore prose.\n> f x = x + 1",
+  "text/x-scheme": "; comment\n#| block\n comment |#\n(define (square x)\n  (* x x))\n(let ((a 1.5e3) (b #x1F) (c #t))\n  (display \"str\\\"ing\" |sym bol|)\n  '(quoted list (nested))\n  #;(commented out) 'atom\n  (lambda (y) (+ y 1)))",
   "text/x-webidl": "// comment\n[Constructor, Exposed=Window]\ninterface Foo : Bar {\n  attribute unsigned long x;\n  readonly attribute DOMString? name;\n  void f(optional boolean b = true, any... rest);\n  const double PI = 3.14e0;\n  /* multi\n  line */\n};\ntypedef sequence<long> Longs;\nFoo implements Baz;",
   "text/velocity": "## comment\n#* block *#\n#set($x = \"str $name\")\n#if($x == 1)\n  $foreach.count $obj.method('a', 2)\n#elseif(!$y)\n  #[[ unparsed ]]#\n#end\n#@macro($a) text #{end}",
   "text/x-yacas": "// comment\n/* block */\nf(x) := x^2 + 1.5e3;\nIntegrate(x) Sin(x);\nWhile(i < 10) [ i++; ];\n10 # g(_n) <-- n!;\n\"str\\\"ing\"",

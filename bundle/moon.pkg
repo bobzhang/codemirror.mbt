@@ -79,6 +79,9 @@ import {
   "codemirror/cm5/modes/velocity",
   "codemirror/cm5/modes/yacas",
   "codemirror/cm5/modes/asterisk",
+  "codemirror/cm5/modes/haskell",
+  "codemirror/cm5/modes/haskell-literate",
+  "codemirror/cm5/modes/scheme",
 }
 
 supported_targets = "js"
