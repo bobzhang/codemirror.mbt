@@ -88,6 +88,8 @@ import {
   "codemirror/cm5/modes/cobol",
   "codemirror/cm5/modes/oz",
   "codemirror/cm5/modes/vb",
+  "codemirror/cm5/modes/ecl",
+  "codemirror/cm5/modes/puppet",
 }
 
 supported_targets = "js"

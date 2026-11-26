@@ -1,5 +1,7 @@
 // Sample texts per MIME type, for token comparisons.
 window.SAMPLES = {
+  "text/x-ecl": "#option ('x', true);\n// comment\nPerson := RECORD\n  STRING20 name;\n  UNSIGNED4 age;\nEND;\nds := DATASET('file', Person, THOR);\n/* block */\nOUTPUT(SORT(ds, age), NAMED('x'));\nIF(TRUE, 1.5, 0)",
+  "text/x-puppet": "# comment\nclass apache::vhost ($port = 80) {\n  include apache\n  package { 'httpd':\n    ensure => present,\n  }\n  file { \"/etc/${name}.conf\":\n    content => template('x'),\n  }\n  @@user { 'bob': }\n  if $::osfamily == 'RedHat' { notify { 'x': } }\n  Service['httpd'] -> /regex/ 42\n}",
   "text/x-modelica": "// comment\nmodel Foo \"doc\"\n  parameter Real x = 1.5e3;\n  Integer 'quoted id';\n  /* block */\nequation\n  der(x) := -x .* 2 <> 3;\nend Foo;",
   "text/x-cobol": "000100 IDENTIFICATION DIVISION.\n000200 PROGRAM-ID. HELLO.\n      * comment line\n000300 PROCEDURE DIVISION.\n           DISPLAY \"Hello\" 'x'.\n           MOVE 12.5 TO WS-X -3 +4 0x1F.\n           STOP RUN.                                            AAAAAAAA",
   "text/x-oz": "% comment\nlocal X Y in\n  X = 1.5 Y = ~3\n  proc {Foo A}\n    {Browse A}\n  end\n  class Bar\n    meth init skip end\n  end\n  /* block */ \"str\" 'atom' []\nend",
