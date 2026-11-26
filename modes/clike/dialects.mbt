@@ -656,6 +656,7 @@ let dialects : Map[String, Dialect] = {
       chars={ "#": cpp_hook },
       fold=include_fold,
     ),
+    "php": php_dialect(),
     "ceylon": dialect(
       keywords=words(ceylon_keywords),
       types=Pred(word => {
@@ -968,6 +969,7 @@ pub fn clike_mode(
         prev_token: None,
         type_at_end_of_line: false,
         cpp11_raw_string_delim: "",
+        tok_stack: [],
         extra: None,
       }
       st
@@ -989,6 +991,7 @@ pub fn clike_mode(
 ///|
 pub fn register() -> Unit {
   @mode.define_mode("clike", clike_mode)
+  register_php()
   for entry in dialect_mimes {
     let (name, mimes) = entry
     let d = dialects[name]

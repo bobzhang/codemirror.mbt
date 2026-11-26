@@ -102,6 +102,11 @@ priv enum Tok {
   KotlinString(Bool)
   CeylonString(String)
   CppLine
+  /// PHP strings: closing delimiter, whether `$` interpolation applies.
+  PhpString(String, Bool)
+  /// PHP interpolated array/object access: sequence kind (0 = array,
+  /// 1 = object), step, closing delimiter, escapes.
+  PhpSeq(Int32, Int32, String, Bool)
   ForeignTok(JsVal)
 }
 
@@ -154,6 +159,8 @@ priv struct CState {
   mut prev_token : String?
   mut type_at_end_of_line : Bool
   mut cpp11_raw_string_delim : String
+  /// PHP's stack of (string delimiter, brace depth) pairs.
+  tok_stack : Array[(String, Int32)]
   /// Properties set by JavaScript hooks (e.g. PHP's `tokStack`).
   mut extra : JsVal?
 }
@@ -369,6 +376,9 @@ fn run_tok(tok : Tok, stream : @mode.StringStream, state : CState) -> String? {
     KotlinString(triple) => token_kotlin_string(triple, stream, state)
     CeylonString(ty) => token_ceylon_string(ty, stream, state)
     CppLine => cpp_hook(stream, state).unwrap_or(None)
+    PhpString(closing, escapes) => php_string(stream, state, closing, escapes)
+    PhpSeq(kind, step, closing, escapes) =>
+      php_match_sequence(kind, step, closing, escapes, stream, state)
     ForeignTok(f) => style_of_js(@mode.call_foreign(f, stream, state, []))
   }
 }
@@ -401,6 +411,7 @@ fn maybe_eol(stream : @mode.StringStream, state : CState) -> Unit {
 impl @mode.ModeState for CState with fn copy(self) {
   {
     ..self,
+    tok_stack: self.tok_stack.copy(),
     extra: match self.extra {
       Some(e) => Some(@js.copy_props(e))
       None => None
@@ -589,6 +600,14 @@ impl @mode.ModeState for CState with fn get(self, key) {
       }
     "typeAtEndOfLine" => Json::boolean(self.type_at_end_of_line)
     "cpp11RawStringDelim" => Json::string(self.cpp11_raw_string_delim)
+    "tokStack" => {
+      let a = []
+      for e in self.tok_stack {
+        a.push(Json::string(e.0))
+        a.push(Json::number(e.1.to_double()))
+      }
+      Json::array(a)
+    }
     _ => Json::null()
   }
 }
