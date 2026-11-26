@@ -90,6 +90,8 @@ import {
   "codemirror/cm5/modes/vb",
   "codemirror/cm5/modes/ecl",
   "codemirror/cm5/modes/puppet",
+  "codemirror/cm5/modes/ttcn",
+  "codemirror/cm5/modes/ttcn-cfg",
 }
 
 supported_targets = "js"

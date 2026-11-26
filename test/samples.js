@@ -1,5 +1,7 @@
 // Sample texts per MIME type, for token comparisons.
 window.SAMPLES = {
+  "text/x-ttcn": "// comment\nmodule Foo {\n  type record R { integer x, charstring s }\n  /* block */\n  testcase tc() runs on C system S {\n    var integer i := 5;\n    timer t; t.start(1.5);\n    p.send('0101'B);\n    setverdict(pass);\n    @try { } @catch(e) { }\n  }\n  #define X %macro\n}",
+  "text/x-ttcn-cfg": "# comment\n[LOGGING]\nLogFile := \"log.txt\"\nFileMask := TTCN_ERROR | TTCN_USER\n[EXECUTE]\nFoo.tc 12 '01'B",
   "text/x-ecl": "#option ('x', true);\n// comment\nPerson := RECORD\n  STRING20 name;\n  UNSIGNED4 age;\nEND;\nds := DATASET('file', Person, THOR);\n/* block */\nOUTPUT(SORT(ds, age), NAMED('x'));\nIF(TRUE, 1.5, 0)",
   "text/x-puppet": "# comment\nclass apache::vhost ($port = 80) {\n  include apache\n  package { 'httpd':\n    ensure => present,\n  }\n  file { \"/etc/${name}.conf\":\n    content => template('x'),\n  }\n  @@user { 'bob': }\n  if $::osfamily == 'RedHat' { notify { 'x': } }\n  Service['httpd'] -> /regex/ 42\n}",
   "text/x-modelica": "// comment\nmodel Foo \"doc\"\n  parameter Real x = 1.5e3;\n  Integer 'quoted id';\n  /* block */\nequation\n  der(x) := -x .* 2 <> 3;\nend Foo;",
