@@ -96,6 +96,8 @@ import {
   "codemirror/cm5/modes/gas",
   "codemirror/cm5/modes/vbscript",
   "codemirror/cm5/modes/sas",
+  "codemirror/cm5/modes/jinja2",
+  "codemirror/cm5/modes/smarty",
 }
 
 supported_targets = "js"

@@ -1,5 +1,8 @@
 // Sample texts per MIME type, for token comparisons.
 window.SAMPLES = {
+  "text/jinja2": "{# comment #}\n{% for item in items if item.ok %}\n  {{ item.name|upper ~ \"!\" }} {{ x[0] + (y * 2) }}\n{%- endfor %}\n# if x == 1\n## line comment\n{{ true and 1.5 }}",
+  "text/x-smarty": "{* comment *}\n<div>{$name|upper} {if $x > 1}yes{/if}\n{include file=\"x.tpl\" var='a'}\n{$obj.prop} {$arr[0]} {foreach $items as $i}{$i@index}{/foreach}</div>",
+  "smarty3-html": "<p class=\"x\">{$a} { not smarty }</p>\n{function name=f}{/function}",
   "text/vbscript": "' comment\nOption Explicit\nDim x, y\nx = &H1F + 1.5 + 10L\nIf x > 0 Then\n  MsgBox \"Hello \"\"q\"\"\", vbOKOnly\nElse\n  WScript.Echo err.Number\nEnd If\nFunction F(a)\n  F = Len(a) Mod 2\nEnd Function\nrem another comment\nDo While x\nLoop",
   "text/x-sas": "/* block\ncomment */\n* line comment;\ndata work.out;\n  set in.data;\n  x = 1.5e3; y = 'str';\n  if x gt 0 then put x;\n  format d date9.;\nrun;\nproc print data=work.out;\nrun;\n%macro foo(a);\n  %let b = &a;\n%mend;\nlibname x 'path';",
   "text/x-idl": "; comment\npro hello, x\n  print, 'Hello ''world''', \"dq\"\n  y = sin(x) + 1.5e3 - 0x1F\n  if x gt 0 and y ne 2 then begin\n    plot, x\n  endif\nend",
