@@ -1,5 +1,6 @@
 // Sample texts per MIME type, for token comparisons.
 window.SAMPLES = {
+  "text/x-django": "<ul>{% for item in items %}\n  <li class=\"x\">{{ item.name|upper }} {{ 12.5 }} {{ 'str' }}</li>\n{% endfor %}</ul>\n{# comment #}\n{% comment %}block <b>x</b>{% endcomment %}\n{% if a == b and not c %}y{% endif %}",
   "text/x-coffeescript": "# comment\n### block\ncomment ###\nclass Foo extends Bar\n  constructor: (@x, y = 1.5) ->\n    @z = [1, 0x1F, 2e3]\n    if x is on and not y\n      return \"str #{x}\"\n  method: =>\n    s = '''triple\n    quoted'''\n    r = /regex/g\n    a = b / c\n    obj = {a: 1, b: 2}\n    obj.prop?.call()",
   "text/x-ocaml": "(* comment (* nested *) *)\nlet rec fact n = if n = 0 then 1 else n * fact (n - 1)\ntype t = { x : int; mutable y : float }\nlet s = \"str\\\"ing\" and q = {|long\nstring|}\nmatch x with `Tag -> ~label ?opt 0x1F 0b101 1.5e3 | _ -> raise Not_found",
   "text/x-fsharp": "// comment\nlet x = 42 // trailing\nmember this.F() = async { return! g() }\nList.map (fun x -> x + 1)",
