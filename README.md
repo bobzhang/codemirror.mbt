@@ -20,7 +20,8 @@ backend. The editor core is a faithful, file-by-file translation of
   `javascript` (JavaScript, JSON, JSON-LD, TypeScript), `htmlmixed`,
   `python` (Python, Cython), `markdown`, `clike` (C, C++, Java, C#, Scala,
   Kotlin, GLSL, nesC, Objective-C/C++, Squirrel, Ceylon; extensible from
-  JavaScript with hooks, as upstream's PHP and Dart modes do).
+  JavaScript with hooks, as upstream's PHP and Dart modes do), `shell`,
+  `ruby`, `swift`.
   Other upstream modes are usable through the JavaScript API.
 - **Themes:** all 65 upstream themes (`css/theme/`).
 
