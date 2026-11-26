@@ -17,6 +17,8 @@ import {
   "codemirror/cm5/modes/dockerfile",
   "codemirror/cm5/modes/d",
   "codemirror/cm5/modes/stex",
+  "codemirror/cm5/modes/clojure",
+  "codemirror/cm5/modes/cypher",
 }
 
 supported_targets = "js"
