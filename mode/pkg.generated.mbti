@@ -19,6 +19,8 @@ pub fn extend_mode(String, Map[String, @json.Json]) -> Unit
 
 pub fn find_column(String, Int32, Int32) -> Int32
 
+pub fn find_mode_by_name(String) -> String?
+
 pub fn get_mode(ModeConfig, ModeSpec) -> Mode
 
 pub fn get_named_helper(String, String) -> @js.JsVal?
@@ -40,6 +42,8 @@ pub fn null_mode() -> Mode
 pub fn register_helper(String, String, @js.JsVal) -> Unit
 
 pub fn resolve_mode(ModeSpec) -> ModeSpec
+
+pub fn set_mode_name_resolver((String) -> String?) -> Unit
 
 pub fn space_str(Int32) -> String
 

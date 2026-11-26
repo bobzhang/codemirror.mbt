@@ -54,6 +54,7 @@ fn js_stream_for(stream : @mode.StringStream) -> JsVal {
       oracle,
     )
     holder.set_hidden("__jsstream", js)
+    js.set_hidden("__mbstream", holder)
     js
   } else {
     cached
@@ -340,13 +341,7 @@ fn mode_to_js(m : @mode.Mode) -> JsVal {
         Some(s) => s
         None => (m.start_state)(0)
       }
-      let stream = @mode.StringStream::new(
-        js.get("string").as_string(),
-        tab_size=js_get_int(js, "tabSize"),
-      )
-      stream.pos = js_get_int(js, "pos")
-      stream.start = js_get_int(js, "start")
-      stream.line_start = js_get_int(js, "lineStart")
+      let stream = mb_stream_of(js)
       let r = state.token(stream)
       js.set("pos", js_int(stream.pos))
       js_opt_str(r)
@@ -437,14 +432,10 @@ fn mode_to_js(m : @mode.Mode) -> JsVal {
       JsVal::wrap(fn(js : JsVal, st : JsVal) -> JsVal {
         match mbstate_of(st) {
           Some(s) => {
-            let stream = @mode.StringStream::new(
-              js.get("string").as_string(),
-              tab_size=js_get_int(js, "tabSize"),
-            )
-            stream.pos = js_get_int(js, "pos")
-            stream.start = js_get_int(js, "start")
-            stream.line_start = js_get_int(js, "lineStart")
-            js_of_json(f(stream, s))
+            let stream = mb_stream_of(js)
+            let r = js_of_json(f(stream, s))
+            js.set("pos", js_int(stream.pos))
+            r
           }
           None => JsVal::null()
         }
@@ -479,4 +470,65 @@ fn define_js_mode(name : String) -> Unit {
     // a fresh MoonBit mode each time.
     mode_of_js(js_mode, fresh=true)
   })
+}
+
+///|
+/// Line oracle for a MoonBit stream wrapping a JS stream.
+priv struct JsOracle {
+  js : JsVal
+}
+
+///|
+impl @mode.LineOracle for JsOracle with fn look_ahead(self, n) {
+  if !has_method(self.js, "lookAhead") {
+    return None
+  }
+  let args = JsVal::array()
+  args.push(js_int(n))
+  opt_str_of(self.js.method_call("lookAhead", args))
+}
+
+///|
+impl @mode.LineOracle for JsOracle with fn base_token(self, pos) {
+  if !has_method(self.js, "baseToken") {
+    return None
+  }
+  let saved = self.js.get("pos")
+  self.js.set("pos", js_int(pos))
+  let r = call_method(self.js, "baseToken", JsVal::array())
+  self.js.set("pos", saved)
+  if r.is_nullish() {
+    None
+  } else {
+    Some((opt_str_of(r.get("type")), js_get_int(r, "size")))
+  }
+}
+
+///|
+/// The MoonBit stream for a JS stream. It is the same object for every call
+/// on the same JS stream (modes like Markdown detect new lines by stream
+/// identity), with its position synced from the JS side.
+fn mb_stream_of(js : JsVal) -> @mode.StringStream {
+  let cached = js.get("__mbstream")
+  let string = js.get("string").as_string()
+  let prev : @mode.StringStream? = if cached.is_nullish() {
+    None
+  } else {
+    Some(cached.unsafe_cast())
+  }
+  let stream = if prev is Some(p) && p.string == string {
+    p
+  } else {
+    let s = @mode.StringStream::new(
+      string,
+      tab_size=js_get_int(js, "tabSize"),
+      oracle=JsOracle::{ js, },
+    )
+    js.set_hidden("__mbstream", JsVal::wrap(s))
+    s
+  }
+  stream.pos = js_get_int(js, "pos")
+  stream.start = js_get_int(js, "start")
+  stream.line_start = js_get_int(js, "lineStart")
+  stream
 }

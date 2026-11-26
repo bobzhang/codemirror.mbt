@@ -199,6 +199,23 @@ pub fn install_global() -> JsVal {
       None
     }
   })
+  // Let MoonBit modes use mode/meta.js (CodeMirror.findModeByName) if loaded.
+  @mode.set_mode_name_resolver(name => {
+    let f = j("CodeMirror").get("findModeByName")
+    if !f.is_function() {
+      return None
+    }
+    let found = f.call1(js_str(name))
+    if found.is_nullish() {
+      None
+    } else if found.get("mime").is_string() {
+      Some(found.get("mime").as_string())
+    } else if found.get("mimes").is_array() {
+      Some(found.get("mimes").index(0).as_string())
+    } else {
+      None
+    }
+  })
   @core.set_keymap_resolver(name => {
     let m = j("keyMap").call1(js_str(name))
     if m.is_nullish() {

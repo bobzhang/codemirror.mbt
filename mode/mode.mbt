@@ -471,3 +471,24 @@ pub fn get_named_helper(ty : String, name : String) -> @js.JsVal? {
 pub fn has_helper_type(ty : String) -> Bool {
   named_helpers.contains(ty)
 }
+
+// ---- Mode lookup by name ------------------------------------------------------
+
+///|
+let mode_name_resolver : Ref[((String) -> String?)?] = { val: None, }
+
+///|
+/// Install a function mapping a language name (e.g. "js", "C++") to a MIME
+/// type or mode name, as `CodeMirror.findModeByName` (mode/meta.js) does.
+pub fn set_mode_name_resolver(f : (String) -> String?) -> Unit {
+  mode_name_resolver.val = Some(f)
+}
+
+///|
+/// Resolve a language name to a mode spec name, if a resolver is installed.
+pub fn find_mode_by_name(name : String) -> String? {
+  match mode_name_resolver.val {
+    Some(f) => f(name)
+    None => None
+  }
+}

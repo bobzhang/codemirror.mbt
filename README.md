@@ -17,7 +17,8 @@ backend. The editor core is a faithful, file-by-file translation of
   addons and keymaps written in JavaScript run unmodified on top of the
   MoonBit core.
 - **Native MoonBit modes:** `xml` (XML/HTML), `css` (CSS, SCSS, Less, GSS),
-  `javascript` (JavaScript, JSON, JSON-LD, TypeScript), `htmlmixed`.
+  `javascript` (JavaScript, JSON, JSON-LD, TypeScript), `htmlmixed`,
+  `python` (Python, Cython), `markdown`.
   Other upstream modes are usable through the JavaScript API.
 - **Themes:** all 65 upstream themes (`css/theme/`).
 

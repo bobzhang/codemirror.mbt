@@ -590,12 +590,22 @@ extern "js" fn install_api(bridge : @js.JsVal) -> @js.JsVal =
   #|    mimeModes[mime] = spec
   #|    B.defineMime(mime, typeof spec == "string" ? {name: spec} : specToJson(spec))
   #|  }
+  #|  // Whether a value survives a JSON round trip unchanged.
+  #|  function isPlainJson(v, depth) {
+  #|    if (v == null || typeof v == "string" || typeof v == "boolean") return true
+  #|    if (typeof v == "number") return isFinite(v)
+  #|    if (depth > 8 || typeof v != "object") return false
+  #|    if (Array.isArray(v)) return v.every(x => isPlainJson(x, depth + 1))
+  #|    let proto = Object.getPrototypeOf(v)
+  #|    if (proto != Object.prototype && proto != null) return false
+  #|    for (const k in v) if (!isPlainJson(v[k], depth + 1)) return false
+  #|    return true
+  #|  }
   #|  function specToJson(spec) {
   #|    let o = {}
   #|    for (const k in spec) {
   #|      let v = spec[k]
-  #|      if (v == null || typeof v == "string" || typeof v == "number" || typeof v == "boolean") o[k] = v
-  #|      else if (Array.isArray(v) && v.every(x => typeof x == "string")) o[k] = v
+  #|      if (isPlainJson(v, 0)) o[k] = v
   #|      else o[k] = {$jsref: J.ref(v)}
   #|    }
   #|    return o
