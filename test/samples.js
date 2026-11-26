@@ -1,5 +1,9 @@
 // Sample texts per MIME type, for token comparisons.
 window.SAMPLES = {
+  "text/x-ebnf": "(* comment *)\n/* c2 */\nletter = \"A\" | 'B' | [a-z\\]] ;\ndigit := \"0\" ;\n%% header\n%token NAME\n$$ = $1 + <<rule>> .\nfoo(bar) // line\nreturn x",
+  "application/n-triples": "<http://ex.org/s> <http://ex.org/p> \"lit\"@en .\n_:b1 <http://ex.org/p#frag> \"typed\"^^<http://ex.org/t> .\n<http://ex.org/s> <http://ex.org/p> _:b2 .",
+  "application/sieve": "# comment\nrequire [\"fileinto\", \"reject\"];\nif header :contains \"subject\" \"spam\" {\n  fileinto \"Junk\";\n  stop;\n} elsif size :over 100K {\n  reject text: # note\nline\n.\n;\n}\n/* block */",
+  "text/mirc": "; comment\nalias test {\n  var %x = $nick\n  if ($me == %x) { echo -a hi }\n  /* block */\n  ;(( unparsed )) ;\n  \\n 12.5 $calc(1+2) \"q\n}",
   "text/x-vhdl": "-- comment\nlibrary IEEE;\nuse IEEE.std_logic_1164.all;\nentity foo is\n  port (a : in std_logic; b : out bit);\nend foo;\narchitecture rtl of foo is\nbegin\n  b <= '1' when a = \"0101\" else '0';\n  `meta $x\nend rtl;",
   "text/x-feature": "@tag\nFeature: Login\n  As a user\n  Background:\n    Given a \"user\"\n  Scenario Outline: test <x>\n    When I enter <name>\n    Then I see\n      \"\"\"\n      doc string\n      \"\"\"\n    Examples:\n      | name | x |\n      | bob  | 1 |\n  # comment",
   "text/x-mathematica": "(* comment (* nested *) *)\nf[x_] := x^2 + 1.5`10*^3\nIn[1] Out[2]\nf::usage = \"doc\"\nmsg::err\ng[a_Integer, b__] := Module[{y}, #1 & /@ {a, b}]\n\\[Gamma] 2^^101 $Version` ",
