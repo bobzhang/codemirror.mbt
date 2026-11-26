@@ -1,5 +1,7 @@
 // Sample texts per MIME type, for token comparisons.
 window.SAMPLES = {
+  "text/x-tlv": "\\m4_TLV_version 1d: tl-x.org\n\\SV\n   module top(input clk);\n\\TLV\n   |calc\n      @1\n         $reset = *reset;\n         // comment\n         $val[7:0] = >>1$val + 1;\n         /* block\n         */ m4+foo(x)\n      ?$valid\n\t$bad\n\\SV\n   endmodule",
+  "verilog-more": "module foo #(parameter W = 8) (input wire [W-1:0] a, output reg b);\n  `define X 1\n  `ifdef X\n  always @(posedge clk) begin\n    b <= 8'hFF + 4'b1010 + 3.5e2;\n    $display(\"%d\", a);\n  end\n  `endif\n  `uvm_object_utils_begin(foo)\n  `uvm_object_utils_end\nendmodule",
   "text/x-django": "<ul>{% for item in items %}\n  <li class=\"x\">{{ item.name|upper }} {{ 12.5 }} {{ 'str' }}</li>\n{% endfor %}</ul>\n{# comment #}\n{% comment %}block <b>x</b>{% endcomment %}\n{% if a == b and not c %}y{% endif %}",
   "text/x-coffeescript": "# comment\n### block\ncomment ###\nclass Foo extends Bar\n  constructor: (@x, y = 1.5) ->\n    @z = [1, 0x1F, 2e3]\n    if x is on and not y\n      return \"str #{x}\"\n  method: =>\n    s = '''triple\n    quoted'''\n    r = /regex/g\n    a = b / c\n    obj = {a: 1, b: 2}\n    obj.prop?.call()",
   "text/x-ocaml": "(* comment (* nested *) *)\nlet rec fact n = if n = 0 then 1 else n * fact (n - 1)\ntype t = { x : int; mutable y : float }\nlet s = \"str\\\"ing\" and q = {|long\nstring|}\nmatch x with `Tag -> ~label ?opt 0x1F 0b101 1.5e3 | _ -> raise Not_found",

@@ -104,6 +104,7 @@ import {
   "codemirror/cm5/modes/coffeescript",
   "codemirror/cm5/modes/django",
   "codemirror/cm5/modes/xquery",
+  "codemirror/cm5/modes/verilog",
 }
 
 supported_targets = "js"
