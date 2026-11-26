@@ -2,12 +2,15 @@ import {
   "codemirror/cm5/js",
   "codemirror/cm5/mode",
   "codemirror/cm5/core",
+  "codemirror/cm5/modes/xml",
+  "codemirror/cm5/modes/css",
+  "codemirror/cm5/modes/javascript",
+  "codemirror/cm5/modes/htmlmixed",
 }
 
 supported_targets = "js"
 
-pkgtype(kind: "executable")
-
 options(
+  "is-main": true,
   link: { "js": { "format": "iife" } },
 )
