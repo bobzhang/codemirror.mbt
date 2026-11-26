@@ -98,6 +98,8 @@ import {
   "codemirror/cm5/modes/sas",
   "codemirror/cm5/modes/jinja2",
   "codemirror/cm5/modes/smarty",
+  "codemirror/cm5/modes/mllike",
+  "codemirror/cm5/modes/julia",
 }
 
 supported_targets = "js"

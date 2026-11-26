@@ -1,5 +1,8 @@
 // Sample texts per MIME type, for token comparisons.
 window.SAMPLES = {
+  "text/x-ocaml": "(* comment (* nested *) *)\nlet rec fact n = if n = 0 then 1 else n * fact (n - 1)\ntype t = { x : int; mutable y : float }\nlet s = \"str\\\"ing\" and q = {|long\nstring|}\nmatch x with `Tag -> ~label ?opt 0x1F 0b101 1.5e3 | _ -> raise Not_found",
+  "text/x-fsharp": "// comment\nlet x = 42 // trailing\nmember this.F() = async { return! g() }\nList.map (fun x -> x + 1)",
+  "text/x-julia": "# comment\n#= block #= nested =# =#\nfunction f(x::Int64, y)\n  a = [1, 2.5e3, 0x1F, 3im]\n  s = \"str $x\" * \"\"\"triple\"\"\"\n  c = 'c'; d = '\\u0041'\n  for i in 1:10\n    @show a[end] :sym\n  end\n  return x'\nend\nstruct Foo{T} <: Bar end",
   "text/jinja2": "{# comment #}\n{% for item in items if item.ok %}\n  {{ item.name|upper ~ \"!\" }} {{ x[0] + (y * 2) }}\n{%- endfor %}\n# if x == 1\n## line comment\n{{ true and 1.5 }}",
   "text/x-smarty": "{* comment *}\n<div>{$name|upper} {if $x > 1}yes{/if}\n{include file=\"x.tpl\" var='a'}\n{$obj.prop} {$arr[0]} {foreach $items as $i}{$i@index}{/foreach}</div>",
   "smarty3-html": "<p class=\"x\">{$a} { not smarty }</p>\n{function name=f}{/function}",

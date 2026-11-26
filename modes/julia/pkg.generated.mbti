@@ -1,0 +1,13 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "codemirror/cm5/modes/julia"
+
+// Values
+pub fn register() -> Unit
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits
