@@ -30,17 +30,14 @@ fn main {
   let mode = url_param("mode", "javascript")
   let theme = url_param("theme", "default")
   load_theme_css(theme)
-  let cm = @core.Editor::create(
-    place,
-    config={
-      "value": samples.get(mode).unwrap_or(""),
-      "mode": mode,
-      "theme": theme,
-      "lineNumbers": true,
-      "tabSize": 2,
-      "inputStyle": url_param("input", "textarea"),
-    },
-  )
+  let cm = @core.Editor::create(place, config={
+    "value": samples.get(mode).unwrap_or(""),
+    "mode": mode,
+    "theme": theme,
+    "lineNumbers": true,
+    "tabSize": 2,
+    "inputStyle": url_param("input", "textarea"),
+  })
   // Mode and theme selectors.
   match doc.get_element_by_id("mode") {
     Some(sel) => {

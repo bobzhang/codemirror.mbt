@@ -5,6 +5,7 @@ import {
   "codemirror/cm5/modes/css",
   "codemirror/cm5/modes/javascript",
   "codemirror/cm5/modes/htmlmixed",
+  "codemirror/cm5/modes/python",
 }
 
 supported_targets = "js"
