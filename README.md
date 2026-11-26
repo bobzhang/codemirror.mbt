@@ -16,8 +16,8 @@ backend. The editor core is a faithful, file-by-file translation of
   for upstream's `lib/codemirror.js` (`window.CodeMirror`). Upstream modes,
   addons and keymaps written in JavaScript run unmodified on top of the
   MoonBit core.
-- **Native MoonBit modes** (47 of upstream's 121, in `modes/`):
-  `asciiarmor`, `brainfuck`, `clike`, `clojure`, `cmake`, `css`, `cypher`, `d`, `diff`, `dockerfile`, `dtd`, `eiffel`, `factor`, `fcl`, `gfm`, `go`, `handlebars`, `htmlmixed`, `http`, `javascript`, `lua`, `markdown`, `mumps`, `nsis`, `octave`, `pascal`, `php`, `properties`, `protobuf`, `python`, `q`, `ruby`, `rust`, `shell`, `smalltalk`, `sql`, `stex`, `swift`, `tcl`, `toml`, `troff`, `turtle`, `wast`, `xml`, `yaml`, `yaml-frontmatter`, `z80`.
+- **Native MoonBit modes** (49 of upstream's 121, in `modes/`):
+  `asciiarmor`, `brainfuck`, `clike`, `clojure`, `cmake`, `css`, `cypher`, `d`, `diff`, `dockerfile`, `dtd`, `dylan`, `eiffel`, `factor`, `fcl`, `gfm`, `go`, `handlebars`, `htmlmixed`, `http`, `javascript`, `lua`, `markdown`, `mscgen`, `mumps`, `nsis`, `octave`, `pascal`, `php`, `properties`, `protobuf`, `python`, `q`, `ruby`, `rust`, `shell`, `smalltalk`, `sql`, `stex`, `swift`, `tcl`, `toml`, `troff`, `turtle`, `wast`, `xml`, `yaml`, `yaml-frontmatter`, `z80`.
   Notes: `clike` covers C, C++, Java, C#, Scala, Kotlin, GLSL, nesC,
   Objective-C/C++, Squirrel, Ceylon and PHP, and accepts JavaScript hooks
   (as upstream's Dart mode uses); `sql` covers all 14 dialects; modes built

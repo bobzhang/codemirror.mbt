@@ -48,6 +48,8 @@ import {
   "codemirror/cm5/modes/eiffel",
   "codemirror/cm5/modes/smalltalk",
   "codemirror/cm5/modes/fcl",
+  "codemirror/cm5/modes/dylan",
+  "codemirror/cm5/modes/mscgen",
 }
 
 supported_targets = "js"
