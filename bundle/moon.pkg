@@ -103,6 +103,7 @@ import {
   "codemirror/cm5/modes/powershell",
   "codemirror/cm5/modes/coffeescript",
   "codemirror/cm5/modes/django",
+  "codemirror/cm5/modes/xquery",
 }
 
 supported_targets = "js"
