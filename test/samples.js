@@ -1,5 +1,9 @@
 // Sample texts per MIME type, for token comparisons.
 window.SAMPLES = {
+  "text/x-pascal": "program Hello;\n{ brace comment }\n(* paren\n comment *)\nvar x: Integer = $FF;\nbegin\n  x := 12.5 + 'str''s';\n  // line\n  WriteLn(\"dq\", NIL, null);\nend.\n#notmeta",
+  "text/x-octave": "% comment\nfunction y = f(x)\n  y = x' + [1 2]' * 3.5e2i;\n  s = \"dq\"\"x\"; t = 'sq''y';\n  %{\n  block\n  %}\n  if x >= 0x1F && ~isnan(NaN)\n    disp(sprintf('%d', x));\n  end\nendfunction\nbad = 'unterminated",
+  "text/x-lua": "-- comment\n--[==[ long\ncomment ]==]\nlocal function f(a, ...)\n  local s = [[raw\nstring]] .. \"esc\\\"q\" .. 'x'\n  if a then\n    return math.floor(a + 1.5e3)\n  elseif b do\n  end\n  t = { 1, 2 }\nend\nprint(string.format(\"%d\", 0x10))",
+  "text/x-go": "package main\n\nimport \"fmt\"\n\n// comment\nfunc main() {\n\tx := []int{1, 0x1F, 017, 3.5e2, .5}\n\tswitch y := x[0]; y {\n\tcase 1:\n\t\tfmt.Println(`raw\nstring`, 'c', \"s\\\"\")\n\tdefault:\n\t\t/* block */ return\n\t}\n}",
   "message/http": "POST /path?q=1 HTTP/1.1\nHost: example.com\n  continued\nbad header\nContent-Type: text/plain\n\nbody text here",
   "http-response": "HTTP/1.1 404 Not Found\nX: y",
   "text/x-z80": "start:  ld a, (hl)\n        jp nz, loop ; comment\n        ld b, 0FFh\n        .org 100h\n#define X\n        db \"str\\\"\", 'a', $1F, %0101\n        ld ixh, 1",
