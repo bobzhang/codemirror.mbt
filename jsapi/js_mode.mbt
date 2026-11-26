@@ -431,6 +431,26 @@ fn mode_to_js(m : @mode.Mode) -> JsVal {
       }),
     )
   }
+  for name, f in m.stream_funcs {
+    facade.set(
+      name,
+      JsVal::wrap(fn(js : JsVal, st : JsVal) -> JsVal {
+        match mbstate_of(st) {
+          Some(s) => {
+            let stream = @mode.StringStream::new(
+              js.get("string").as_string(),
+              tab_size=js_get_int(js, "tabSize"),
+            )
+            stream.pos = js_get_int(js, "pos")
+            stream.start = js_get_int(js, "start")
+            stream.line_start = js_get_int(js, "lineStart")
+            js_of_json(f(stream, s))
+          }
+          None => JsVal::null()
+        }
+      }),
+    )
+  }
   holder.set_hidden("__js", facade)
   facade
 }

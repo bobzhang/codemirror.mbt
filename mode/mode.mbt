@@ -176,6 +176,9 @@ pub(all) struct Mode {
   props : Map[String, Json]
   /// Mode-specific functions that addons may call, e.g. `xmlCurrentTag`.
   funcs : Map[String, (&ModeState) -> Json]
+  /// Mode-specific functions that also take a stream, e.g.
+  /// `expressionAllowed`.
+  stream_funcs : Map[String, (StringStream, &ModeState) -> Json]
 }
 
 ///|
@@ -213,6 +216,7 @@ pub fn Mode::new(
     helper_type,
     props,
     funcs: Map([]),
+    stream_funcs: Map([]),
   }
 }
 
@@ -438,4 +442,32 @@ pub fn null_mode() -> Mode {
 fn init {
   define_mode("null", (_, _) => null_mode())
   define_mime("text/plain", ModeSpec::new("null"))
+}
+
+// ---- Helpers ----------------------------------------------------------------
+
+///|
+let named_helpers : Map[String, Map[String, @js.JsVal]] = Map([])
+
+///|
+/// Register a helper value (e.g. a `wordChars` regexp or a fold function)
+/// under a type and name.
+pub fn register_helper(ty : String, name : String, value : @js.JsVal) -> Unit {
+  match named_helpers.get(ty) {
+    Some(m) => m[name] = value
+    None => named_helpers[ty] = Map::from_array([(name, value)])
+  }
+}
+
+///|
+pub fn get_named_helper(ty : String, name : String) -> @js.JsVal? {
+  match named_helpers.get(ty) {
+    Some(m) => m.get(name)
+    None => None
+  }
+}
+
+///|
+pub fn has_helper_type(ty : String) -> Bool {
+  named_helpers.contains(ty)
 }

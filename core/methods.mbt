@@ -275,7 +275,6 @@ pub fn Editor::get_mode_at(self : Editor, pos : Pos) -> @mode.Mode {
 
 ///|
 priv struct HelperRegistry {
-  named : Map[String, @js.JsVal]
   global : Array[((@mode.Mode, Editor) -> Bool, @js.JsVal)]
 }
 
@@ -286,15 +285,10 @@ let helpers : Map[String, HelperRegistry] = Map([])
 /// Register a helper value (e.g. a fold function) under a type and name.
 /// Values are stored type-erased; wrap them with `@js.JsVal::wrap`.
 pub fn register_helper(ty : String, name : String, value : @js.JsVal) -> Unit {
-  let reg = match helpers.get(ty) {
-    Some(r) => r
-    None => {
-      let r = { named: Map([]), global: [], }
-      helpers[ty] = r
-      r
-    }
+  @mode.register_helper(ty, name, value)
+  if !helpers.contains(ty) {
+    helpers[ty] = { global: [], }
   }
-  reg.named[name] = value
 }
 
 ///|
@@ -310,10 +304,7 @@ pub fn register_global_helper(
 
 ///|
 pub fn get_registered_helper(ty : String, name : String) -> @js.JsVal? {
-  match helpers.get(ty) {
-    Some(r) => r.named.get(name)
-    None => None
-  }
+  @mode.get_named_helper(ty, name)
 }
 
 ///|
@@ -323,29 +314,33 @@ pub fn Editor::get_helpers(
   ty : String,
 ) -> Array[@js.JsVal] {
   let found = []
-  guard helpers.get(ty) is Some(help) else { return found }
+  if !@mode.has_helper_type(ty) {
+    return found
+  }
+  let help = helpers.get(ty).unwrap_or({ global: [], })
+  let named = (n : String) => @mode.get_named_helper(ty, n)
   let mode = self.get_mode_at(pos)
   match mode.props.get(ty) {
     Some(String(name)) =>
-      match help.named.get(name) {
+      match named(name) {
         Some(v) => found.push(v)
         None => ()
       }
     Some(Array(names)) =>
       for n in names {
-        if n is String(name) && help.named.get(name) is Some(v) {
+        if n is String(name) && named(name) is Some(v) {
           found.push(v)
         }
       }
     _ => {
       let by_helper_type = match mode.helper_type {
-        Some(h) => help.named.get(h)
+        Some(h) => named(h)
         None => None
       }
       match by_helper_type {
         Some(v) => found.push(v)
         None =>
-          match help.named.get(mode.name) {
+          match named(mode.name) {
             Some(v) => found.push(v)
             None => ()
           }

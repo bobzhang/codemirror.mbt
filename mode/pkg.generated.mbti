@@ -21,6 +21,10 @@ pub fn find_column(String, Int32, Int32) -> Int32
 
 pub fn get_mode(ModeConfig, ModeSpec) -> Mode
 
+pub fn get_named_helper(String, String) -> @js.JsVal?
+
+pub fn has_helper_type(String) -> Bool
+
 pub fn has_mode(String) -> Bool
 
 pub fn inner_mode(Mode, &ModeState) -> (Mode, &ModeState)
@@ -32,6 +36,8 @@ pub fn mime_spec(String) -> ModeSpec?
 pub fn mode_names() -> Array[String]
 
 pub fn null_mode() -> Mode
+
+pub fn register_helper(String, String, @js.JsVal) -> Unit
 
 pub fn resolve_mode(ModeSpec) -> ModeSpec
 
@@ -59,6 +65,7 @@ pub(all) struct Mode {
   mut helper_type : String?
   props : Map[String, @json.Json]
   funcs : Map[String, (&ModeState) -> @json.Json]
+  stream_funcs : Map[String, (StringStream, &ModeState) -> @json.Json]
 }
 pub fn Mode::get_prop(Self, String) -> @json.Json?
 pub fn Mode::new(String, (Int32) -> &ModeState, has_state? : Bool, has_inner_mode? : Bool, has_indent? : Bool, electric_chars? : String, electric_input? : @js.RegExp, line_comment? : String, block_comment_start? : String, block_comment_end? : String, block_comment_lead? : String, block_comment_continue? : String, flatten_spans? : Bool, helper_type? : String, props? : Map[String, @json.Json]) -> Self
