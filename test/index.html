@@ -11,7 +11,7 @@
   window.onerror = function(e) { errored.push(e) }
 </script>
 
-<script src="../_build/js/debug/build/bundle/bundle.js"></script>
+<script>document.write('<script src="../_build/js/debug/build/bundle/bundle.js?v=' + Date.now() + '"><\/script>')</script>
 <script src="../.repos/codemirror5/mode/meta.js"></script>
 <script src="../.repos/codemirror5/addon/mode/overlay.js"></script>
 <script src="../.repos/codemirror5/addon/mode/multiplex.js"></script>

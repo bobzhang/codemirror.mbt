@@ -117,7 +117,7 @@ fn create_editor(place : JsVal, options : JsVal, doc_mb : JsVal) -> JsVal {
     init_hook_installed.val = true
     @core.define_init_hook(cm => ignore(j("initEditor").call1(JsVal::wrap(cm))))
   }
-  let core_names = @core.Editor::core_option_names()
+  let core_names = @core.all_option_names()
   let config : Map[String, Json] = Map([])
   for k in options.keys() {
     let v = options.get(k)
@@ -230,7 +230,14 @@ fn cur_op_to(cm : @core.Editor) -> JsVal {
 
 ///|
 fn sel_to(s : @core.Selection) -> JsVal {
+  // Preserve identity: selections are immutable, so cache the JS object.
+  let holder = JsVal::wrap(s)
+  let cached = holder.get("__js")
+  if !cached.is_nullish() {
+    return cached
+  }
   let o = JsVal::object()
+  holder.set("__js", o)
   let ranges = js_array(s.ranges().map(range_to))
   o.set("ranges", ranges)
   o.set("primIndex", js_int(s.prim_index()))
@@ -321,10 +328,7 @@ fn install() -> JsVal {
   let b : BridgeBuilder = { obj: JsVal::object(), }
   // Editor creation and options
   b.add("create", w3(create_editor))
-  b.add(
-    "coreOptionNames",
-    w0(() => js_str_array(@core.Editor::core_option_names())),
-  )
+  b.add("coreOptionNames", w0(() => js_str_array(@core.all_option_names())))
   b.add(
     "defaultOption",
     w1(name => js_of_json(@core.Options::default().get_json(name.as_string()))),

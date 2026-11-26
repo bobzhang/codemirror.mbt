@@ -157,7 +157,7 @@ let crosshair_re : @js.RegExp = @js.RegExp::new("\\bCodeMirror-crosshair\\b")
 
 ///|
 fn on_key_down(cm : Editor, e : @js.Event) -> Unit {
-  if !(e.target() == cm.display.input.get_field()) {
+  if e.has_target() && !(e.target() == cm.display.input.get_field()) {
     return
   }
   cm.cur_op.unwrap().focus = active_elt(cm.root())
@@ -203,7 +203,7 @@ fn on_key_up(cm : Editor, e : @js.Event) -> Unit {
 
 ///|
 fn on_key_press(cm : Editor, e : @js.Event) -> Unit {
-  if !(e.target() == cm.display.input.get_field()) {
+  if e.has_target() && !(e.target() == cm.display.input.get_field()) {
     return
   }
   if event_in_widget(cm.display, e) ||

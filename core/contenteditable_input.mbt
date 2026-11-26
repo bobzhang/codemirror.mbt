@@ -639,6 +639,11 @@ fn ContentEditableInput::update_from_dom(self : ContentEditableInput) -> Unit {
 }
 
 ///|
+impl InputStyle for ContentEditableInput with fn update_from_dom(self) {
+  self.update_from_dom()
+}
+
+///|
 impl InputStyle for ContentEditableInput with fn set_uneditable(_, node) {
   node.set_content_editable("false")
 }

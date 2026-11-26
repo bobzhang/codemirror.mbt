@@ -878,3 +878,6 @@ pub fn DomRange::from_jsval(v : JsVal) -> DomRange = "%identity"
 
 ///|
 pub extern "js" fn Event::fake_key_down(code : Int32) -> Event = "(c) => ({type: 'keydown', keyCode: c, preventDefault() {}, stopPropagation() {}, target: null})"
+
+///|
+pub extern "js" fn Event::has_target(self : Event) -> Bool = "(e) => !!(e.target || e.srcElement)"

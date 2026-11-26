@@ -208,7 +208,7 @@ fn token_to(t : @core.Token) -> JsVal {
 }
 
 ///|
-extern "js" fn define_getter(o : JsVal, name : String, f : () -> JsVal) -> Unit = "(o, n, f) => Object.defineProperty(o, n, {get: f, configurable: true})"
+extern "js" fn define_getter(o : JsVal, name : String, f : () -> JsVal) -> Unit = "(o, n, f) => Object.defineProperty(o, n, {get: f, set(v) { Object.defineProperty(this, n, {value: v, writable: true, configurable: true}) }, configurable: true})"
 
 ///|
 fn display_to(cm : @core.Editor) -> JsVal {
@@ -303,6 +303,13 @@ fn display_to(cm : @core.Editor) -> JsVal {
     }),
   )
   input.set(
+    "updateFromDOM",
+    w0(() => {
+      run_update_from_dom(cm)
+      unit()
+    }),
+  )
+  input.set(
     "ensurePolled",
     w0(() => {
       cm.display().input().ensure_polled()
@@ -333,7 +340,11 @@ fn key_binding_of(v : JsVal) -> @core.KeyBinding? {
   } else if v.is_function() {
     Some(
       Fn(cm => {
-        if j("callBinding").call2(v, JsVal::wrap(cm)).truthy() {
+        let pos = match @core.current_binding_pos() {
+          Some(p) => pos_to(p)
+          None => JsVal::null()
+        }
+        if j("callBinding").call3(v, JsVal::wrap(cm), pos).truthy() {
           raise @core.Pass
         }
       }),
@@ -350,7 +361,7 @@ fn keymap_of_js(v : JsVal) -> @core.KeyMap {
   if !cached.is_nullish() {
     return cached.unsafe_cast()
   }
-  let km = @core.KeyMap::new(Map([]))
+  let km = @core.KeyMap::new(Map([]), name?=opt_str_of(v.get("name")))
   km.set_call((key, _) => {
     key_binding_of(j("keyMapBinding").call2(v, js_str(key)))
   })
@@ -486,4 +497,9 @@ fn unlisten(kind : String, mb : JsVal, ty : String) -> Unit {
   let handler : @core.Handler = store.get(ty).unsafe_cast()
   emitter_of(kind, mb).off(ty, handler)
   store.delete(ty)
+}
+
+///|
+fn run_update_from_dom(cm : @core.Editor) -> Unit {
+  cm.operation(() => cm.display().input().update_from_dom())
 }

@@ -696,6 +696,24 @@ let core_option_names : Array[String] = [
 ]
 
 ///|
+/// The names of all options known to the core.
+pub fn all_option_names() -> Array[String] {
+  [
+    "value", "mode", "indentUnit", "indentWithTabs", "smartIndent", "tabSize", "lineSeparator",
+    "electricChars", "inputStyle", "spellcheck", "autocorrect", "autocapitalize",
+    "rtlMoveVisually", "wholeLineUpdateBefore", "theme", "keyMap", "lineWrapping",
+    "gutters", "fixedGutter", "coverGutterNextToScrollbar", "scrollbarStyle", "lineNumbers",
+    "firstLineNumber", "showCursorWhenSelecting", "resetSelectionOnContextMenu",
+    "lineWiseCopyCut", "pasteLinesPerSelection", "selectionsMayTouch", "readOnly",
+    "screenReaderLabel", "disableInput", "dragDrop", "allowDropFileTypes", "cursorBlinkRate",
+    "cursorScrollMargin", "cursorHeight", "singleCursorHeightPerLine", "workTime",
+    "workDelay", "flattenSpans", "addModeClass", "pollInterval", "undoDepth", "historyEventDelay",
+    "viewportMargin", "maxHighlightLength", "moveInputWithCursor", "tabindex", "autofocus",
+    "direction", "phrases",
+  ]
+}
+
+///|
 fn drag_drop_changed(cm : Editor, value : Bool, old : Json?) -> Unit {
   let was_on = match old {
     Some(o) => json_bool(o)

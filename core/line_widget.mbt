@@ -205,6 +205,9 @@ fn widget_height(widget : LineWidget) -> Double {
 ///|
 /// Return true when the given mouse event happened in a widget.
 fn event_in_widget(display : Display, e : @js.Event) -> Bool {
+  if !e.has_target() {
+    return true
+  }
   let mut n : @js.Node? = Some(e.target())
   while true {
     match n {

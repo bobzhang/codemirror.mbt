@@ -147,7 +147,6 @@ fn handle_mapped_button(
   repeat : String,
   event : @js.Event,
 ) -> Bool {
-  ignore(pos)
   let mut name = "Click"
   if repeat == "double" {
     name = "Double" + name
@@ -175,15 +174,26 @@ fn handle_mapped_button(
     if cm.is_read_only() {
       cm.state.suppress_edits = true
     }
+    binding_pos.val = Some(pos)
     let done = try {
       f(cm)
       true
     } catch {
       _ => false
     }
+    binding_pos.val = None
     cm.state.suppress_edits = false
     done
   })
+}
+
+///|
+let binding_pos : Ref[Pos?] = { val: None, }
+
+///|
+/// While a mouse binding runs, the document position that was clicked.
+pub fn current_binding_pos() -> Pos? {
+  binding_pos.val
 }
 
 ///|

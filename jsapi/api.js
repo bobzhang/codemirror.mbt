@@ -164,6 +164,7 @@
   function Doc(text, mode, firstLine, lineSep, direction) {
     if (!(this instanceof Doc)) return new Doc(text, mode, firstLine, lineSep, direction)
     if (Array.isArray(text)) text = text.join(lineSep || "\n")
+    this._modeOption = mode
     this.__mb = B.newDoc(String(text == null ? "" : text), mode == null ? null : mode,
                          firstLine == null ? 0 : firstLine, lineSep == null ? null : lineSep,
                          direction == "rtl" ? "rtl" : "ltr")
@@ -305,8 +306,16 @@
     getAllMarks() { return B.docGetAllMarks(this.__mb) },
     posFromIndex(off) { return B.docPosFromIndex(this.__mb, off) },
     indexFromPos(coords) { return B.docIndexFromPos(this.__mb, coords) },
-    copy(copyHistory) { return J.wrapDoc(B.docCopy(this.__mb, !!copyHistory)) },
-    linkedDoc(options) { return J.wrapDoc(B.docLinkedDoc(this.__mb, options || {})) },
+    copy(copyHistory) {
+      let d = J.wrapDoc(B.docCopy(this.__mb, !!copyHistory))
+      d._modeOption = this.modeOption
+      return d
+    },
+    linkedDoc(options) {
+      let d = J.wrapDoc(B.docLinkedDoc(this.__mb, options || {}))
+      d._modeOption = options && options.mode || this.modeOption
+      return d
+    },
     unlinkDoc(other) {
       if (other instanceof CodeMirror) other = other.doc
       B.docUnlinkDoc(this.__mb, other.__mb)
@@ -320,8 +329,13 @@
   }
   docMethods.eachLine = docMethods.iter
   Object.assign(Doc.prototype, docMethods)
+  Object.defineProperty(Doc.prototype, "modeOption", {
+    get() { return this._modeOption !== undefined ? this._modeOption : B.docProp(this.__mb, "modeOption") },
+    set(v) { this._modeOption = v },
+    configurable: true
+  })
   for (const prop of ["first", "size", "height", "scrollTop", "scrollLeft", "cantEdit", "id", "direction",
-                      "modeOption", "mode", "lineSep", "cleanGeneration", "extend", "history", "sel", "linked", "cm"])
+                      "mode", "lineSep", "cleanGeneration", "extend", "history", "sel", "linked", "cm"])
     Object.defineProperty(Doc.prototype, prop, {
       get() { return B.docProp(this.__mb, prop) }, configurable: true
     })
@@ -332,6 +346,7 @@
   const optionHandlers = {}
   const coreOptions = new Set(B.coreOptionNames())
   for (const name of coreOptions) defaults[name] = B.defaultOption(name)
+  defaults.mode = null
   defaults.extraKeys = null
   defaults.configureMouse = null
   defaults.lineNumberFormatter = i => i
@@ -363,6 +378,8 @@
     cm.__mb = mb
     mb.__js = cm
     cm.display.wrapper.CodeMirror = cm
+    if (cm.options.value instanceof Doc) cm.options.mode = cm.options.value.modeOption
+    else cm.doc._modeOption = cm.options.mode
     for (const name in optionHandlers)
       if (!coreOptions.has(name)) optionHandlers[name](cm, cm.options[name], Init)
     for (let i = 0; i < initHooks.length; ++i) initHooks[i](cm)
@@ -408,6 +425,7 @@
       let options = this.options, old = options[option]
       if (options[option] == value && option != "mode") return
       options[option] = value
+      if (option == "mode") this.doc._modeOption = value
       if (coreOptions.has(option) || option == "extraKeys" || option == "lineNumberFormatter" ||
           option == "specialCharPlaceholder" || option == "configureMouse") {
         B.cmSetOption(this.__mb, option, value)
@@ -510,7 +528,11 @@
     startOperation() { B.cmStartOperation(this.__mb) },
     endOperation() { B.cmEndOperation(this.__mb) },
     refresh() { B.cmRefresh(this.__mb) },
-    swapDoc(doc) { return J.wrapDoc(B.cmSwapDoc(this.__mb, doc.__mb)) },
+    swapDoc(doc) {
+      let old = J.wrapDoc(B.cmSwapDoc(this.__mb, doc.__mb))
+      this.options.mode = doc.modeOption
+      return old
+    },
     phrase(text) {
       let phrases = this.options.phrases
       return phrases && Object.prototype.hasOwnProperty.call(phrases, text) ? phrases[text] : text
@@ -544,6 +566,8 @@
   CodeMirror.mimeModes = mimeModes
   CodeMirror.modeExtensions = modeExtensions
   CodeMirror.defineMode = function(name, mode) {
+    // Legacy behavior: the first defined mode becomes the default mode.
+    if (!CodeMirror.defaults.mode && name != "null") CodeMirror.defaults.mode = name
     if (arguments.length > 2) mode.dependencies = Array.prototype.slice.call(arguments, 2)
     modes[name] = mode
     B.defineJsMode(name)
@@ -749,7 +773,7 @@
     let f = map.fallthrough
     return f == null ? [] : Array.isArray(f) ? f : [f]
   }
-  J.callBinding = (f, mb) => f(mb.__js) === Pass
+  J.callBinding = (f, mb, pos) => f(mb.__js, pos == null ? undefined : pos) === Pass
   function normalizeKeyName(name) {
     let parts = name.split(/-(?!$)/)
     name = parts[parts.length - 1]

@@ -705,6 +705,13 @@ pub(open) trait InputStyle {
   fn set_uneditable(Self, @js.Node) -> Unit
   fn needs_content_attribute(Self) -> Bool
   fn show_primary_selection(Self) -> Unit
+  /// Read changes made directly to the DOM (contenteditable input only).
+  fn update_from_dom(Self) -> Unit = _
+}
+
+///|
+impl InputStyle with fn update_from_dom(_) {
+
 }
 
 // ---- Keymaps and commands ----------------------------------------------------------

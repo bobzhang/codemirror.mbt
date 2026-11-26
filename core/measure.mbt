@@ -1208,7 +1208,9 @@ fn pos_from_mouse(
   for_rect~ : Bool = false,
 ) -> Pos? {
   let display = cm.display
-  if !liberal && e.target().get_attribute("cm-not-content") == Some("true") {
+  if !liberal &&
+    e.has_target() &&
+    e.target().get_attribute("cm-not-content") == Some("true") {
     return None
   }
   if !e.has_client_x() {
