@@ -44,6 +44,10 @@ import {
   "codemirror/cm5/modes/dtd",
   "codemirror/cm5/modes/turtle",
   "codemirror/cm5/modes/q",
+  "codemirror/cm5/modes/mumps",
+  "codemirror/cm5/modes/eiffel",
+  "codemirror/cm5/modes/smalltalk",
+  "codemirror/cm5/modes/fcl",
 }
 
 supported_targets = "js"

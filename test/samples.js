@@ -1,5 +1,9 @@
 // Sample texts per MIME type, for token comparisons.
 window.SAMPLES = {
+  "text/x-mumps": "LABEL ; comment\n set x=1,y=\"str\" w !,x\n i x>0 d sub^ROU q:x=1\n s ^G(1)=$P(x,\",\",2) @ind\n . w $$func(1.5e2)\nbad \"open",
+  "text/x-eiffel": "note\n  description: \"Hello %\"q\"\nclass HELLO\ncreate make\nfeature\n  make\n    local x: INTEGER\n    do\n      x := 0x1F + 12 + 3.5 -- comment\n      Result := x and then True\n    end\nend",
+  "text/x-stsrc": "Object subclass: #Foo\n  instanceVariableNames: 'a b'\n\"comment\"\nfoo: x\n  | t u |\n  t := x + 3.\n  ^[:y | y * 2] value: $a; yourself.\n  #(1 2 #sym #'quoted')",
+  "text/x-fcl": "FUNCTION_BLOCK test\nVAR_INPUT\n  x : REAL;\nEND_VAR\n(* comment *)\nFUZZIFY x\n  TERM low := (0, 1) (1.5e2, 0);\nEND_FUZZIFY\nRULEBLOCK r\n  RULE 1 : IF x IS low THEN y IS high; // c\nEND_RULEBLOCK\nEND_FUNCTION_BLOCK",
   "text/x-tcl": "# comment\nproc foo {a b} {\n  set x [expr {$a + 12.5}]\n  if ($x > 0) { puts \"str $x\" }\n  #* block\n  comment *#\n  return $::env(HOME)\n}\n#[[ unparsed ]] #\n\"odd",
   "application/xml-dtd": "<?xml version=\"1.0\"?>\n<!-- comment -->\n<!DOCTYPE note [\n<!ELEMENT note (to,from,heading?,body+)>\n<!ATTLIST note id CDATA #REQUIRED>\n<!ENTITY % ent \"value\">\n]>\n>",
   "text/turtle": "@prefix ex: <http://example.org/> .\n# comment\nex:Book a ex:Thing ;\n  ex:title \"Title\"@en ;\n  ex:tags ( \"a\" 'b' ) ;\n  ex:obj [ ex:p Upper ] .",
