@@ -1,0 +1,364 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "codemirror/cm5/js"
+
+// Values
+pub fn clear_interval(Int32) -> Unit
+
+pub fn clear_timeout(Int32) -> Unit
+
+pub fn create_element(Node, String) -> Node
+
+pub fn create_fragment(Node) -> Node
+
+pub fn create_text_node(Node, String) -> Node
+
+pub fn document() -> Node
+
+pub fn escape_regexp(String) -> String
+
+pub fn exec_command(Node, String) -> Bool
+
+pub fn global_this() -> JsVal
+
+pub fn has_dom() -> Bool
+
+pub fn json_stringify(JsVal) -> String
+
+pub fn log(String) -> Unit
+
+pub fn log_val(JsVal) -> Unit
+
+pub fn math_random() -> Double
+
+pub fn max_touch_points() -> Int32
+
+pub fn now() -> Double
+
+pub fn number_to_string(Double) -> String
+
+pub fn parse_float(String) -> Double
+
+pub fn parse_int(String, Int32) -> Double
+
+pub fn platform() -> String
+
+pub fn range_on(Node, Int32, Int32, Node) -> DomRange
+
+pub fn request_animation_frame(() -> Unit) -> Int32
+
+pub fn set_interval(() -> Unit, Int32) -> Int32
+
+pub fn set_timeout(() -> Unit, Int32) -> Int32
+
+pub fn str_char_at(String, Int32) -> String
+
+pub fn str_code_at(String, Int32) -> Int32
+
+pub fn str_from_code(Int32) -> String
+
+pub fn str_index_of(String, String, Int32) -> Int32
+
+pub fn str_last_index_of(String, String, Int32) -> Int32
+
+pub fn str_repeat(String, Int32) -> String
+
+pub fn str_slice(String, Int32, Int32) -> String
+
+pub fn str_split(String, String) -> Array[String]
+
+pub fn str_trim(String) -> String
+
+pub fn to_lower(String) -> String
+
+pub fn to_upper(String) -> String
+
+pub fn try_js(() -> Unit) -> Bool
+
+pub fn user_agent() -> String
+
+pub fn vendor() -> String
+
+pub fn warn(String) -> Unit
+
+pub fn window() -> Window
+
+// Errors
+
+// Types and methods
+#external
+pub type DomRange
+pub fn DomRange::client_rect_at(Self, Int32) -> Rect
+pub fn DomRange::client_rect_count(Self) -> Int32
+pub fn DomRange::collapse(Self, Bool) -> Unit
+pub fn DomRange::end_container(Self) -> Node
+pub fn DomRange::end_offset(Self) -> Int32
+pub fn DomRange::get_bounding_client_rect(Self) -> Rect
+pub fn DomRange::set_end(Self, Node, Int32) -> Unit
+pub fn DomRange::set_start(Self, Node, Int32) -> Unit
+pub fn DomRange::start_container(Self) -> Node
+pub fn DomRange::start_offset(Self) -> Int32
+
+#external
+pub type DomSelection
+pub fn DomSelection::add_range(Self, DomRange) -> Unit
+pub fn DomSelection::anchor_node(Self) -> Node?
+pub fn DomSelection::anchor_offset(Self) -> Int32
+pub fn DomSelection::extend_to(Self, Node, Int32) -> Unit
+pub fn DomSelection::focus_node(Self) -> Node?
+pub fn DomSelection::focus_offset(Self) -> Int32
+pub fn DomSelection::get_range_at(Self, Int32) -> DomRange
+pub fn DomSelection::has_extend(Self) -> Bool
+pub fn DomSelection::is_nullish(Self) -> Bool
+pub fn DomSelection::range_count(Self) -> Int32
+pub fn DomSelection::remove_all_ranges(Self) -> Unit
+
+#external
+pub type Event
+pub fn Event::alt_graph_key(Self) -> Bool
+pub fn Event::alt_key(Self) -> Bool
+pub fn Event::button(Self) -> Int32
+pub fn Event::buttons(Self) -> Int32
+pub fn Event::char_code(Self) -> Int32
+pub fn Event::client_x(Self) -> Double
+pub fn Event::client_y(Self) -> Double
+pub fn Event::clipboard_get(Self, String) -> String
+pub fn Event::clipboard_has(Self) -> Bool
+pub fn Event::clipboard_set(Self, String, String) -> Bool
+pub fn Event::code(Self) -> String
+pub fn Event::codemirror_ignore(Self) -> Bool
+pub fn Event::ctrl_key(Self) -> Bool
+pub fn Event::data(Self) -> String
+pub fn Event::data_transfer_file_count(Self) -> Int32
+pub fn Event::data_transfer_get(Self, String) -> String
+pub fn Event::data_transfer_set(Self, String, String) -> Unit
+pub fn Event::data_transfer_set_drag_image(Self, Node) -> Unit
+pub fn Event::data_transfer_set_effect(Self, String) -> Unit
+pub fn Event::default_prevented(Self) -> Bool
+pub fn Event::delta_mode(Self) -> Int32
+pub fn Event::delta_x(Self) -> Double
+pub fn Event::delta_y(Self) -> Double
+pub fn Event::detail(Self) -> Int32
+pub fn Event::from_jsval(JsVal) -> Self
+pub fn Event::get_modifier_state(Self, String) -> Bool
+pub fn Event::has_client_x(Self) -> Bool
+pub fn Event::has_data_transfer(Self) -> Bool
+pub fn Event::has_delta(Self) -> Bool
+pub fn Event::input_type(Self) -> String
+pub fn Event::is_composing(Self) -> Bool
+pub fn Event::key(Self) -> String
+pub fn Event::key_code(Self) -> Int32
+pub fn Event::meta_key(Self) -> Bool
+pub fn Event::new_fake(String) -> Self
+pub fn Event::page_x(Self) -> Double
+pub fn Event::page_y(Self) -> Double
+pub fn Event::prevent_default(Self) -> Unit
+pub fn Event::raw_char_code(Self) -> Int32
+pub fn Event::set_codemirror_ignore(Self, Bool) -> Unit
+pub fn Event::shift_key(Self) -> Bool
+pub fn Event::stop(Self) -> Unit
+pub fn Event::stop_propagation(Self) -> Unit
+pub fn Event::target(Self) -> Node
+pub fn Event::to_jsval(Self) -> JsVal
+pub fn Event::touch_client_x(Self, Int32) -> Double
+pub fn Event::touch_client_y(Self, Int32) -> Double
+pub fn Event::touch_count(Self) -> Int32
+pub fn Event::touch_radius_x(Self, Int32) -> Double
+pub fn Event::touch_radius_y(Self, Int32) -> Double
+pub fn Event::type_(Self) -> String
+pub fn Event::wheel_delta_x(Self) -> Double
+pub fn Event::wheel_delta_y(Self) -> Double
+pub fn Event::which(Self) -> Int32
+
+#external
+pub type JsVal
+pub fn JsVal::apply(Self, Self) -> Self
+pub fn JsVal::array() -> Self
+pub fn JsVal::as_bool(Self) -> Bool
+pub fn JsVal::as_double(Self) -> Double
+pub fn JsVal::as_int(Self) -> Int32
+pub fn JsVal::as_string(Self) -> String
+pub fn JsVal::call0(Self) -> Self
+pub fn JsVal::call1(Self, Self) -> Self
+pub fn JsVal::call2(Self, Self, Self) -> Self
+pub fn JsVal::call3(Self, Self, Self, Self) -> Self
+pub fn JsVal::delete(Self, String) -> Unit
+pub fn JsVal::from_bool(Bool) -> Self
+pub fn JsVal::from_double(Double) -> Self
+pub fn JsVal::from_int(Int32) -> Self
+pub fn JsVal::from_string(String) -> Self
+pub fn JsVal::get(Self, String) -> Self
+pub fn JsVal::has(Self, String) -> Bool
+pub fn JsVal::index(Self, Int32) -> Self
+pub fn JsVal::is_array(Self) -> Bool
+pub fn JsVal::is_bool(Self) -> Bool
+pub fn JsVal::is_function(Self) -> Bool
+pub fn JsVal::is_nullish(Self) -> Bool
+pub fn JsVal::is_number(Self) -> Bool
+pub fn JsVal::is_regexp(Self) -> Bool
+pub fn JsVal::is_string(Self) -> Bool
+pub fn JsVal::keys(Self) -> Array[String]
+pub fn JsVal::length(Self) -> Int32
+pub fn JsVal::method_call(Self, String, Self) -> Self
+pub fn JsVal::null() -> Self
+pub fn JsVal::object() -> Self
+pub fn JsVal::push(Self, Self) -> Unit
+pub fn JsVal::set(Self, String, Self) -> Unit
+pub fn JsVal::set_index(Self, Int32, Self) -> Unit
+pub fn JsVal::strict_eq(Self, Self) -> Bool
+pub fn JsVal::truthy(Self) -> Bool
+pub fn JsVal::type_of(Self) -> String
+pub fn JsVal::undefined() -> Self
+pub fn[T] JsVal::unsafe_cast(Self) -> T
+pub fn[T] JsVal::wrap(T) -> Self
+
+pub struct Match {
+  index : Int32
+  groups : Array[String?]
+  input : String
+}
+pub fn Match::group(Self, Int32) -> String?
+pub fn Match::text(Self) -> String
+
+#external
+pub type Node
+pub fn Node::active_element(Self) -> Self?
+pub fn Node::add_event_listener(Self, String, (Event) -> Unit) -> Unit
+pub fn Node::add_event_listener_opts(Self, String, (Event) -> Unit, Bool) -> Unit
+pub fn Node::append_child(Self, Self) -> Self
+pub fn Node::blur(Self) -> Unit
+pub fn Node::body(Self) -> Self?
+pub fn Node::child_at(Self, Int32) -> Self
+pub fn Node::child_count(Self) -> Int32
+pub fn Node::children_count(Self) -> Int32
+pub fn Node::class_name(Self) -> String
+pub fn Node::click(Self) -> Unit
+pub fn Node::client_height(Self) -> Double
+pub fn Node::client_rect_at(Self, Int32) -> Rect
+pub fn Node::client_rect_count(Self) -> Int32
+pub fn Node::client_width(Self) -> Double
+pub fn Node::contains_node(Self, Self) -> Bool
+pub fn Node::default_view(Self) -> Window
+pub fn Node::dispatch_event_type(Self, String) -> Unit
+pub fn Node::document_element(Self) -> Self?
+pub fn Node::element_child_at(Self, Int32) -> Self
+pub fn Node::equal(Self, Self) -> Bool
+pub fn Node::first_child(Self) -> Self?
+pub fn Node::focus(Self) -> Unit
+pub fn Node::focus_prevent_scroll(Self) -> Unit
+pub fn Node::from_jsval(JsVal) -> Self
+pub fn Node::get_attribute(Self, String) -> String?
+pub fn Node::get_bool_prop(Self, String) -> Bool
+pub fn Node::get_bounding_client_rect(Self) -> Rect
+pub fn Node::get_css_text(Self) -> String
+pub fn Node::get_element_by_id(Self, String) -> Self?
+pub fn Node::get_prop(Self, String) -> JsVal
+pub fn Node::get_selection(Self) -> DomSelection
+pub fn Node::get_style(Self, String) -> String
+pub fn Node::has_prop(Self, String) -> Bool
+pub fn Node::has_selection(Self) -> Bool
+pub fn Node::host(Self) -> Self?
+pub fn Node::inner_html(Self) -> String
+pub fn Node::inner_text(Self) -> String
+pub fn Node::insert_before(Self, Self, Self) -> Self
+pub fn Node::is_connected(Self) -> Bool
+pub fn Node::last_child(Self) -> Self?
+pub fn Node::next_sibling(Self) -> Self?
+pub fn Node::node_name(Self) -> String
+pub fn Node::node_type(Self) -> Int32
+pub fn Node::node_value(Self) -> String
+pub fn Node::offset_height(Self) -> Double
+pub fn Node::offset_left(Self) -> Double
+pub fn Node::offset_top(Self) -> Double
+pub fn Node::offset_width(Self) -> Double
+pub fn Node::owner_document(Self) -> Self
+pub fn Node::parent_node(Self) -> Self?
+pub fn Node::previous_sibling(Self) -> Self?
+pub fn Node::query_selector(Self, String) -> Self?
+pub fn Node::remove_attribute(Self, String) -> Unit
+pub fn Node::remove_child(Self, Self) -> Self
+pub fn Node::remove_event_listener(Self, String, (Event) -> Unit) -> Unit
+pub fn Node::replace_child(Self, Self, Self) -> Self
+pub fn Node::root_node(Self) -> Self
+pub fn Node::scroll_height(Self) -> Double
+pub fn Node::scroll_into_view(Self, Bool) -> Unit
+pub fn Node::scroll_left(Self) -> Double
+pub fn Node::scroll_top(Self) -> Double
+pub fn Node::scroll_width(Self) -> Double
+pub fn Node::select_input(Self) -> Unit
+pub fn Node::selection_end(Self) -> Int32
+pub fn Node::selection_start(Self) -> Int32
+pub fn Node::set_attribute(Self, String, String) -> Unit
+pub fn Node::set_bool_prop(Self, String, Bool) -> Unit
+pub fn Node::set_class_name(Self, String) -> Unit
+pub fn Node::set_content_editable(Self, String) -> Unit
+pub fn Node::set_css_text(Self, String) -> Unit
+pub fn Node::set_draggable(Self, Bool) -> Unit
+pub fn Node::set_inner_html(Self, String) -> Unit
+pub fn Node::set_node_value(Self, String) -> Unit
+pub fn Node::set_prop(Self, String, JsVal) -> Unit
+pub fn Node::set_scroll_left(Self, Double) -> Unit
+pub fn Node::set_scroll_top(Self, Double) -> Unit
+pub fn Node::set_selection_end(Self, Int32) -> Unit
+pub fn Node::set_selection_start(Self, Int32) -> Unit
+pub fn Node::set_spellcheck(Self, Bool) -> Unit
+pub fn Node::set_style(Self, String, String) -> Unit
+pub fn Node::set_tab_index(Self, Int32) -> Unit
+pub fn Node::set_text_content(Self, String) -> Unit
+pub fn Node::set_value(Self, String) -> Unit
+pub fn Node::shadow_root(Self) -> Self?
+pub fn Node::tab_index(Self) -> Int32
+pub fn Node::text_content(Self) -> String
+pub fn Node::to_jsval(Self) -> JsVal
+pub fn Node::value(Self) -> String
+pub impl Eq for Node
+
+#external
+pub type Rect
+pub fn Rect::bottom(Self) -> Double
+pub fn Rect::from_jsval(JsVal) -> Self
+pub fn Rect::is_nullish(Self) -> Bool
+pub fn Rect::left(Self) -> Double
+pub fn Rect::right(Self) -> Double
+pub fn Rect::to_jsval(Self) -> JsVal
+pub fn Rect::top(Self) -> Double
+
+#external
+pub type RegExp
+pub fn RegExp::exec(Self, String) -> Match?
+pub fn RegExp::flags(Self) -> String
+pub fn RegExp::from_jsval(JsVal) -> Self
+pub fn RegExp::global(Self) -> Bool
+pub fn RegExp::ignore_case(Self) -> Bool
+pub fn RegExp::last_index(Self) -> Int32
+pub fn RegExp::match_str(Self, String) -> Match?
+pub fn RegExp::matches(Self, String) -> Bool
+pub fn RegExp::multiline(Self) -> Bool
+pub fn RegExp::new(String, flags? : String) -> Self
+pub fn RegExp::replace(Self, String, String) -> String
+pub fn RegExp::replace_fn(Self, String, (String) -> String) -> String
+pub fn RegExp::search(Self, String) -> Int32
+pub fn RegExp::set_last_index(Self, Int32) -> Unit
+pub fn RegExp::source(Self) -> String
+pub fn RegExp::split(Self, String) -> Array[String]
+pub fn RegExp::to_jsval(Self) -> JsVal
+
+#external
+pub type Window
+pub fn Window::add_event_listener(Self, String, (Event) -> Unit) -> Unit
+pub fn Window::device_pixel_ratio(Self) -> Double
+pub fn Window::document(Self) -> Node
+pub fn Window::focus(Self) -> Unit
+pub fn Window::frame_element(Self) -> Node?
+pub fn Window::get_computed_style(Self, Node, String) -> String
+pub fn Window::get_selection(Self) -> DomSelection
+pub fn Window::inner_height(Self) -> Double
+pub fn Window::inner_width(Self) -> Double
+pub fn Window::page_x_offset(Self) -> Double
+pub fn Window::page_y_offset(Self) -> Double
+pub fn Window::remove_event_listener(Self, String, (Event) -> Unit) -> Unit
+pub fn Window::scroll_to(Self, Double, Double) -> Unit
+pub fn Window::to_jsval(Self) -> JsVal
+
+// Type aliases
+
+// Traits

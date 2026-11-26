@@ -1,0 +1,139 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "codemirror/cm5/mode"
+
+import {
+  "codemirror/cm5/js",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn copy_state(&ModeState) -> &ModeState
+
+pub fn count_column(String, end? : Int32, Int32, start_index? : Int32, start_value? : Int32) -> Int32
+
+pub fn define_mime(String, ModeSpec) -> Unit
+
+pub fn define_mode(String, (ModeConfig, ModeSpec) -> Mode) -> Unit
+
+pub fn extend_mode(String, Map[String, @json.Json]) -> Unit
+
+pub fn find_column(String, Int32, Int32) -> Int32
+
+pub fn get_mode(ModeConfig, ModeSpec) -> Mode
+
+pub fn has_mode(String) -> Bool
+
+pub fn inner_mode(Mode, &ModeState) -> (Mode, &ModeState)
+
+pub fn mime_names() -> Array[String]
+
+pub fn mime_spec(String) -> ModeSpec?
+
+pub fn mode_names() -> Array[String]
+
+pub fn null_mode() -> Mode
+
+pub fn resolve_mode(ModeSpec) -> ModeSpec
+
+pub fn space_str(Int32) -> String
+
+pub fn start_state(Mode, base? : Int32) -> &ModeState
+
+// Errors
+
+// Types and methods
+pub struct Mode {
+  mut name : String
+  start_state : (Int32) -> &ModeState
+  has_state : Bool
+  has_inner_mode : Bool
+  has_indent : Bool
+  mut electric_chars : String?
+  mut electric_input : @js.RegExp?
+  mut line_comment : String?
+  mut block_comment_start : String?
+  mut block_comment_end : String?
+  mut block_comment_lead : String?
+  mut block_comment_continue : String?
+  mut flatten_spans : Bool?
+  mut helper_type : String?
+  props : Map[String, @json.Json]
+  funcs : Map[String, (&ModeState) -> @json.Json]
+}
+pub fn Mode::get_prop(Self, String) -> @json.Json?
+pub fn Mode::new(String, (Int32) -> &ModeState, has_state? : Bool, has_inner_mode? : Bool, has_indent? : Bool, electric_chars? : String, electric_input? : @js.RegExp, line_comment? : String, block_comment_start? : String, block_comment_end? : String, block_comment_lead? : String, block_comment_continue? : String, flatten_spans? : Bool, helper_type? : String, props? : Map[String, @json.Json]) -> Self
+pub fn Mode::stateless(String, (StringStream) -> String?) -> Self
+
+pub struct ModeConfig {
+  indent_unit : Int32
+  tab_size : Int32
+  extra : Map[String, @json.Json]
+}
+pub fn ModeConfig::new(indent_unit? : Int32, tab_size? : Int32, extra? : Map[String, @json.Json]) -> Self
+
+pub struct ModeSpec {
+  name : String
+  options : Map[String, @json.Json]
+}
+pub fn ModeSpec::from_json(@json.Json) -> Self
+pub fn ModeSpec::get(Self, String) -> @json.Json?
+pub fn ModeSpec::get_bool(Self, String, default? : Bool) -> Bool
+pub fn ModeSpec::get_int(Self, String) -> Int32?
+pub fn ModeSpec::get_string(Self, String) -> String?
+pub fn ModeSpec::new(String, options? : Map[String, @json.Json]) -> Self
+pub fn ModeSpec::to_json(Self) -> @json.Json
+
+pub struct StringStream {
+  mut pos : Int32
+  mut start : Int32
+  string : String
+  tab_size : Int32
+  mut last_column_pos : Int32
+  mut last_column_value : Int32
+  mut line_start : Int32
+  line_oracle : &LineOracle?
+}
+pub fn StringStream::back_up(Self, Int32) -> Unit
+pub fn StringStream::base_token(Self) -> (String?, Int32)?
+pub fn StringStream::column(Self) -> Int32
+pub fn StringStream::current(Self) -> String
+pub fn StringStream::eat(Self, String) -> String?
+pub fn StringStream::eat_any(Self, String) -> String?
+pub fn StringStream::eat_fn(Self, (String) -> Bool) -> String?
+pub fn StringStream::eat_re(Self, @js.RegExp) -> String?
+pub fn StringStream::eat_space(Self) -> Bool
+pub fn StringStream::eat_while(Self, String) -> Bool
+pub fn StringStream::eat_while_fn(Self, (String) -> Bool) -> Bool
+pub fn StringStream::eat_while_re(Self, @js.RegExp) -> Bool
+pub fn StringStream::eol(Self) -> Bool
+pub fn[T] StringStream::hide_first_chars(Self, Int32, () -> T) -> T
+pub fn StringStream::indentation(Self) -> Int32
+pub fn StringStream::look_ahead(Self, Int32) -> String?
+pub fn StringStream::match_re(Self, @js.RegExp, consume? : Bool) -> @js.Match?
+pub fn StringStream::match_str(Self, String, consume? : Bool, case_insensitive? : Bool) -> Bool
+pub fn StringStream::matches(Self, @js.RegExp, consume? : Bool) -> Bool
+pub fn StringStream::new(String, tab_size? : Int32, oracle? : &LineOracle) -> Self
+pub fn StringStream::next(Self) -> String?
+pub fn StringStream::peek(Self) -> String?
+pub fn StringStream::peek_str(Self) -> String
+pub fn StringStream::skip_to(Self, String) -> Bool
+pub fn StringStream::skip_to_end(Self) -> Unit
+pub fn StringStream::sol(Self) -> Bool
+
+// Type aliases
+pub type ModeFactory = (ModeConfig, ModeSpec) -> Mode
+
+// Traits
+pub(open) trait LineOracle {
+  fn look_ahead(Self, Int32) -> String?
+  fn base_token(Self, Int32) -> (String?, Int32)?
+}
+
+pub(open) trait ModeState {
+  fn copy(Self) -> &ModeState
+  fn token(Self, StringStream) -> String?
+  fn blank_line(Self) -> String? = _
+  fn indent(Self, String, String) -> Int32? = _
+  fn inner_mode(Self) -> (Mode, &ModeState)? = _
+  fn get(Self, String) -> @json.Json = _
+}

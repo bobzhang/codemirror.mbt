@@ -1,0 +1,8 @@
+import {
+  "codemirror/cm5/js",
+  "codemirror/cm5/mode",
+}
+
+supported_targets = "js"
+
+warnings = "-unused_value-unused_field-unused_mut"
