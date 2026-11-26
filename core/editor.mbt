@@ -74,7 +74,7 @@ impl InputStyle for NullInput with poll(_) {
 }
 
 ///|
-impl InputStyle for NullInput with on_key_press(_) {
+impl InputStyle for NullInput with on_key_press(_, _) {
 
 }
 
@@ -264,7 +264,7 @@ fn ensure_core_initialized() -> Unit {
   init_default_keymaps()
   init_commands()
   define_input_style("textarea", cm => TextareaInput::new(cm))
-  define_input_style("contenteditable", cm => TextareaInput::new(cm))
+  define_input_style("contenteditable", cm => ContentEditableInput::new(cm))
 }
 
 ///|

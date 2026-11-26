@@ -211,5 +211,5 @@ fn on_key_press(cm : Editor, e : @js.Event) -> Unit {
   if handle_char_binding(cm, e, ch) {
     return
   }
-  cm.display.input.on_key_press()
+  cm.display.input.on_key_press(e)
 }

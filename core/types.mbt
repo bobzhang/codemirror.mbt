@@ -690,7 +690,7 @@ pub(open) trait InputStyle {
   fast_poll(Self) -> Unit
   ensure_polled(Self) -> Unit
   poll(Self) -> Bool
-  on_key_press(Self) -> Unit
+  on_key_press(Self, @js.Event) -> Unit
   on_context_menu(Self, @js.Event) -> Unit
   read_only_changed(Self, String) -> Unit
   screen_reader_label_changed(Self, String?) -> Unit

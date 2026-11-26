@@ -758,3 +758,21 @@ pub extern "js" fn Event::touch_page_x(self : Event, i : Int) -> Double = "(e, i
 
 ///|
 pub extern "js" fn Event::touch_page_y(self : Event, i : Int) -> Double = "(e, i) => e.touches[i].pageY"
+
+///|
+pub extern "js" fn DomSelection::collapse(self : DomSelection, n : Node, off : Int) -> Unit = "(s, n, o) => s.collapse(n, o)"
+
+///|
+pub extern "js" fn DomRange::collapsed(self : DomRange) -> Bool = "(r) => r.collapsed"
+
+///|
+pub extern "js" fn DomRange::common_ancestor(self : DomRange) -> Node = "(r) => r.commonAncestorContainer"
+
+///|
+pub extern "js" fn try_range_on(node : Node, start : Int, end : Int, end_node : Node) -> JsVal = "(n, s, e, en) => { try { const r = (n.ownerDocument || n).createRange(); r.setEnd(en, e); r.setStart(n, s); return r } catch (x) { return null } }"
+
+///|
+pub fn DomRange::from_jsval(v : JsVal) -> DomRange = "%identity"
+
+///|
+pub extern "js" fn Event::fake_key_down(code : Int) -> Event = "(c) => ({type: 'keydown', keyCode: c, preventDefault() {}, stopPropagation() {}, target: null})"

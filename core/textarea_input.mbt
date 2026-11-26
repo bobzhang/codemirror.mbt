@@ -385,7 +385,7 @@ impl InputStyle for TextareaInput with ensure_polled(self) {
 }
 
 ///|
-impl InputStyle for TextareaInput with on_key_press(self) {
+impl InputStyle for TextareaInput with on_key_press(self, _) {
   InputStyle::fast_poll(self)
 }
 

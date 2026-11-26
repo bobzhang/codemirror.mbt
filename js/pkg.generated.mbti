@@ -74,6 +74,8 @@ pub fn to_upper(String) -> String
 
 pub fn try_js(() -> Unit) -> Bool
 
+pub fn try_range_on(Node, Int32, Int32, Node) -> JsVal
+
 pub fn user_agent() -> String
 
 pub fn vendor() -> String
@@ -90,8 +92,11 @@ pub type DomRange
 pub fn DomRange::client_rect_at(Self, Int32) -> Rect
 pub fn DomRange::client_rect_count(Self) -> Int32
 pub fn DomRange::collapse(Self, Bool) -> Unit
+pub fn DomRange::collapsed(Self) -> Bool
+pub fn DomRange::common_ancestor(Self) -> Node
 pub fn DomRange::end_container(Self) -> Node
 pub fn DomRange::end_offset(Self) -> Int32
+pub fn DomRange::from_jsval(JsVal) -> Self
 pub fn DomRange::get_bounding_client_rect(Self) -> Rect
 pub fn DomRange::set_end(Self, Node, Int32) -> Unit
 pub fn DomRange::set_start(Self, Node, Int32) -> Unit
@@ -103,6 +108,7 @@ pub type DomSelection
 pub fn DomSelection::add_range(Self, DomRange) -> Unit
 pub fn DomSelection::anchor_node(Self) -> Node?
 pub fn DomSelection::anchor_offset(Self) -> Int32
+pub fn DomSelection::collapse(Self, Node, Int32) -> Unit
 pub fn DomSelection::extend_to(Self, Node, Int32) -> Unit
 pub fn DomSelection::focus_node(Self) -> Node?
 pub fn DomSelection::focus_offset(Self) -> Int32
@@ -138,6 +144,7 @@ pub fn Event::delta_mode(Self) -> Int32
 pub fn Event::delta_x(Self) -> Double
 pub fn Event::delta_y(Self) -> Double
 pub fn Event::detail(Self) -> Int32
+pub fn Event::fake_key_down(Int32) -> Self
 pub fn Event::from_jsval(JsVal) -> Self
 pub fn Event::get_modifier_state(Self, String) -> Bool
 pub fn Event::has_client_x(Self) -> Bool
