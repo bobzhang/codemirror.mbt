@@ -69,6 +69,8 @@ import {
   "codemirror/cm5/modes/pig",
   "codemirror/cm5/modes/fortran",
   "codemirror/cm5/modes/r",
+  "codemirror/cm5/modes/vhdl",
+  "codemirror/cm5/modes/gherkin",
 }
 
 supported_targets = "js"

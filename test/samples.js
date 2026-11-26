@@ -1,5 +1,7 @@
 // Sample texts per MIME type, for token comparisons.
 window.SAMPLES = {
+  "text/x-vhdl": "-- comment\nlibrary IEEE;\nuse IEEE.std_logic_1164.all;\nentity foo is\n  port (a : in std_logic; b : out bit);\nend foo;\narchitecture rtl of foo is\nbegin\n  b <= '1' when a = \"0101\" else '0';\n  `meta $x\nend rtl;",
+  "text/x-feature": "@tag\nFeature: Login\n  As a user\n  Background:\n    Given a \"user\"\n  Scenario Outline: test <x>\n    When I enter <name>\n    Then I see\n      \"\"\"\n      doc string\n      \"\"\"\n    Examples:\n      | name | x |\n      | bob  | 1 |\n  # comment",
   "text/x-mathematica": "(* comment (* nested *) *)\nf[x_] := x^2 + 1.5`10*^3\nIn[1] Out[2]\nf::usage = \"doc\"\nmsg::err\ng[a_Integer, b__] := Module[{y}, #1 & /@ {a, b}]\n\\[Gamma] 2^^101 $Version` ",
   "text/x-pig": "-- comment\nA = LOAD 'data' USING PigStorage(',') AS (x:int, y:chararray);\n/* block */\nB = FILTER A BY x > 10 AND y MATCHES \"a.*\";\nC = FOREACH (GROUP B BY x) GENERATE group, COUNT(B), flatten(group);\nDUMP C;",
   "text/x-fortran": "! comment\nprogram hello\n  implicit none\n  integer :: i = 0\n  real(8) :: x = 1.5d0\n  if (i .eq. 0 .and. x > 1) then\n    print *, 'Hello', \"world\"\n  end if\n  call sqrt(x)\nend program",
