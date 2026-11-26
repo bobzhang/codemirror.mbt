@@ -38,7 +38,7 @@ fn reg_change(cm : Editor, from? : Int, to? : Int, lendiff? : Int = 0) -> Unit {
     // Top overlap
     match view_cutting_point(cm, to, to + lendiff, 1) {
       Some((index, line_n)) => {
-        display.view = display.view[index:].to_array()
+        display.view = display.view[index:].to_owned()
         display.view_from = line_n
         display.view_to += lendiff
       }
@@ -48,7 +48,7 @@ fn reg_change(cm : Editor, from? : Int, to? : Int, lendiff? : Int = 0) -> Unit {
     // Bottom overlap
     match view_cutting_point(cm, from, from, -1) {
       Some((index, line_n)) => {
-        display.view = display.view[0:index].to_array()
+        display.view = display.view[0:index].to_owned()
         display.view_to = line_n
       }
       None => reset_view(cm)
@@ -59,7 +59,7 @@ fn reg_change(cm : Editor, from? : Int, to? : Int, lendiff? : Int = 0) -> Unit {
     let cut_bot = view_cutting_point(cm, to, to + lendiff, 1)
     match (cut_top, cut_bot) {
       (Some((ti, tl)), Some((bi, bl))) => {
-        let nv = display.view[0:ti].to_array()
+        let nv = display.view[0:ti].to_owned()
         for v in build_view_array(cm, tl, bl) {
           nv.push(v)
         }
@@ -183,7 +183,7 @@ fn adjust_view(cm : Editor, from : Int, to : Int) -> Unit {
       }
       display.view = nv
     } else if display.view_from < from {
-      display.view = display.view[find_view_index(cm, from):].to_array()
+      display.view = display.view[find_view_index(cm, from):].to_owned()
     }
     display.view_from = from
     if display.view_to < to {
@@ -193,7 +193,7 @@ fn adjust_view(cm : Editor, from : Int, to : Int) -> Unit {
       }
       display.view = nv
     } else if display.view_to > to {
-      display.view = display.view[0:find_view_index(cm, to)].to_array()
+      display.view = display.view[0:find_view_index(cm, to)].to_owned()
     }
   }
   display.view_to = to

@@ -28,7 +28,7 @@ fn delay_blur_event(cm : Editor) -> Unit {
 
 ///|
 fn on_focus(cm : Editor, e : @js.Event?) -> Unit {
-  if cm.state.delaying_blur_event && !cm.state.dragging_text {
+  if cm.state.delaying_blur_event && cm.state.dragging_text is None {
     cm.state.delaying_blur_event = false
   }
   if cm.options.read_only == "nocursor" {

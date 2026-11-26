@@ -125,7 +125,7 @@ fn highlight_line(
           at = imin(end, i_end)
         }
         guard style is Some(style) else { return }
-        if overlay.opaque {
+        if overlay.is_opaque {
           for _ in start..<i {
             ends.remove(start) |> ignore
             styles.remove(start) |> ignore

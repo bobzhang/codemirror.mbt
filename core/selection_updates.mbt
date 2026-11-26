@@ -63,6 +63,7 @@ pub fn extend_selections(
   heads : Array[Pos],
   scroll? : Bool = true,
   origin? : String,
+  bias? : Int,
 ) -> Unit {
   let extend_ = doc_extend_flag(doc)
   let out = []
@@ -70,7 +71,7 @@ pub fn extend_selections(
     out.push(extend_range(r, heads[i], None, extend_))
   }
   let new_sel = normalize_selection(doc.cm, out, doc.sel.prim_index)
-  set_selection(doc, new_sel, scroll~, origin?)
+  set_selection(doc, new_sel, scroll~, origin?, bias?)
 }
 
 ///|
@@ -270,7 +271,7 @@ fn skip_atomic_in_selection(
       let o = match out {
         Some(o) => o
         None => {
-          let o = sel.ranges[0:i].to_array()
+          let o = sel.ranges[0:i].to_owned()
           out = Some(o)
           o
         }
@@ -325,7 +326,7 @@ fn skip_atomic_inner(
           }
         }
       }
-      if !m.opts.atomic {
+      if !m.opts.is_atomic {
         i += 1
         continue
       }

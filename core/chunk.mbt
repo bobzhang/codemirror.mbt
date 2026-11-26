@@ -166,14 +166,14 @@ fn Chunk::insert_inner(
         let mut pos = remaining
         while pos < child.lines.length() {
           let end = imin(pos + 25, child.lines.length())
-          let leaf = Chunk::leaf(child.lines[pos:end].to_array())
+          let leaf = Chunk::leaf(child.lines[pos:end].to_owned())
           pos = end
           child.height -= leaf.height
           i += 1
           self.children.insert(i, leaf)
           leaf.parent = Some(self)
         }
-        child.lines = child.lines[0:remaining].to_array()
+        child.lines = child.lines[0:remaining].to_owned()
         self.maybe_spill()
       }
       break
@@ -192,8 +192,8 @@ fn Chunk::maybe_spill(self : Chunk) -> Unit {
   let mut me = self
   while true {
     let len = me.children.length()
-    let spilled = me.children[len - 5:len].to_array()
-    me.children = me.children[0:len - 5].to_array()
+    let spilled = me.children[len - 5:len].to_owned()
+    me.children = me.children[0:len - 5].to_owned()
     let sibling = Chunk::branch(spilled)
     match me.parent {
       None => {

@@ -162,6 +162,8 @@ pub fn Event::to_jsval(Self) -> JsVal
 pub fn Event::touch_client_x(Self, Int32) -> Double
 pub fn Event::touch_client_y(Self, Int32) -> Double
 pub fn Event::touch_count(Self) -> Int32
+pub fn Event::touch_page_x(Self, Int32) -> Double
+pub fn Event::touch_page_y(Self, Int32) -> Double
 pub fn Event::touch_radius_x(Self, Int32) -> Double
 pub fn Event::touch_radius_y(Self, Int32) -> Double
 pub fn Event::type_(Self) -> String

@@ -1,10 +1,11 @@
 // Core data types of the editor. Mirrors the object graph of CodeMirror 5.
 
 ///|
+#derive(Eq, Debug)
 pub(all) enum Sticky {
   Before
   After
-} derive(Eq, Debug)
+}
 
 ///|
 /// A position in the document. `x_rel`, `outside` and `hit_side` are only
@@ -67,11 +68,12 @@ pub(all) enum BidiOrder {
 }
 
 ///|
+#derive(Debug)
 pub struct BidiSpan {
   level : Int
   mut from : Int
   mut to : Int
-} derive(Debug)
+}
 
 ///|
 /// The highlighting info for a line: a mode generation followed by
@@ -128,7 +130,7 @@ pub struct MarkOptions {
   mut inclusive_right : Bool
   mut select_left : Bool?
   mut select_right : Bool?
-  mut atomic : Bool
+  mut is_atomic : Bool
   mut collapsed : Bool
   mut clear_on_enter : Bool
   mut clear_when_empty : Bool
@@ -153,7 +155,7 @@ pub fn MarkOptions::new(
   inclusive_right? : Bool = false,
   select_left? : Bool,
   select_right? : Bool,
-  atomic? : Bool = false,
+  is_atomic? : Bool = false,
   collapsed? : Bool = false,
   clear_on_enter? : Bool = false,
   clear_when_empty? : Bool = true,
@@ -175,7 +177,7 @@ pub fn MarkOptions::new(
     inclusive_right,
     select_left,
     select_right,
-    atomic,
+    is_atomic,
     collapsed,
     clear_on_enter,
     clear_when_empty,
@@ -231,6 +233,7 @@ pub struct LineWidget {
 pub struct Range {
   anchor : Pos
   head : Pos
+  mut goal_column : Double?
 }
 
 ///|
@@ -576,6 +579,7 @@ pub struct Display {
   mut drag_functions : DragFunctions?
   mut current_wheel_target : @js.Node?
   mut detecting_select_all : Int
+  mut drag_cursor : @js.Node?
   emitter : Emitter
 }
 
@@ -735,7 +739,7 @@ pub struct KeyMap {
 pub struct Overlay {
   mode : @mode.Mode
   spec_name : String?
-  opaque : Bool
+  is_opaque : Bool
   priority : Int
 }
 
@@ -753,6 +757,12 @@ pub struct Composing {
 }
 
 ///|
+pub struct DraggingText {
+  f : (@js.Event) -> Unit
+  copy : Bool
+}
+
+///|
 pub struct EditorState {
   key_maps : Array[KeyMap]
   overlays : Array[Overlay]
@@ -763,8 +773,8 @@ pub struct EditorState {
   mut suppress_edits : Bool
   mut paste_incoming : Double
   mut cut_incoming : Double
-  mut selecting_text : Bool
-  mut dragging_text : Bool
+  mut selecting_text : ((@js.Event?) -> Unit)?
+  mut dragging_text : DraggingText?
   highlight : Delayed
   mut key_seq : String?
   mut special_chars : @js.RegExp
@@ -841,6 +851,7 @@ pub struct Options {
 ///|
 pub struct MouseConfig {
   mut unit : String
+  mut unit_fn : ((Editor, Pos) -> (Pos, Pos))?
   mut extending : Bool
   mut add_new : Bool
   mut move_on_drag : Bool

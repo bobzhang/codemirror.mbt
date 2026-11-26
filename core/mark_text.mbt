@@ -125,7 +125,7 @@ pub fn TextMarker::clear(self : TextMarker) -> Unit {
   }
   self.lines.clear()
   self.explicitly_cleared = true
-  if self.opts.atomic && self.doc.cant_edit {
+  if self.opts.is_atomic && self.doc.cant_edit {
     self.doc.cant_edit = false
     match cm {
       Some(cm) => re_check_selection(cm.doc)
@@ -348,9 +348,6 @@ fn marker_widget_height(m : TextMarker) -> Double {
 }
 
 ///|
-pub suberror MarkError String
-
-///|
 /// Create a marker, wire it up to the right lines.
 fn mark_text(
   doc : Doc,
@@ -465,7 +462,7 @@ fn mark_text(
   if options.collapsed {
     next_marker_id.val += 1
     marker.id = next_marker_id.val
-    options.atomic = true
+    options.is_atomic = true
   }
   match cm {
     Some(cm) => {
@@ -485,7 +482,7 @@ fn mark_text(
           reg_line_change(cm, i, "text")
         }
       }
-      if options.atomic {
+      if options.is_atomic {
         re_check_selection(cm.doc)
       }
       signal_later(cm.emitter, "markerAdded", [Ed(cm), Marker(marker)])

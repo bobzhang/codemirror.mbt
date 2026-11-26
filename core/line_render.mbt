@@ -280,7 +280,7 @@ fn split_spaces(text : String, trailing_before : Bool) -> String {
     return text
   }
   let mut space_before = trailing_before
-  let result = StringBuilder::new()
+  let result = StringBuilder()
   for i in 0..<text.length() {
     let mut ch = char_at(text, i)
     if ch == " " &&

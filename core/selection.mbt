@@ -73,7 +73,7 @@ pub fn Selection::contains(self : Selection, pos : Pos, end? : Pos) -> Int {
 
 ///|
 pub fn Range::new(anchor : Pos, head : Pos) -> Range {
-  { anchor, head }
+  { anchor, head, goal_column: None }
 }
 
 ///|

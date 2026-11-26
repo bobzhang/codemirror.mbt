@@ -752,3 +752,9 @@ pub extern "js" fn max_touch_points() -> Int = "() => typeof navigator == 'undef
 
 ///|
 pub extern "js" fn exec_command(doc : Node, cmd : String) -> Bool = "(d, c) => { try { return d.execCommand(c) } catch (e) { return false } }"
+
+///|
+pub extern "js" fn Event::touch_page_x(self : Event, i : Int) -> Double = "(e, i) => e.touches[i].pageX"
+
+///|
+pub extern "js" fn Event::touch_page_y(self : Event, i : Int) -> Double = "(e, i) => e.touches[i].pageY"

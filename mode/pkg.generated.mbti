@@ -42,7 +42,7 @@ pub fn start_state(Mode, base? : Int32) -> &ModeState
 // Errors
 
 // Types and methods
-pub struct Mode {
+pub(all) struct Mode {
   mut name : String
   start_state : (Int32) -> &ModeState
   has_state : Bool
@@ -64,14 +64,14 @@ pub fn Mode::get_prop(Self, String) -> @json.Json?
 pub fn Mode::new(String, (Int32) -> &ModeState, has_state? : Bool, has_inner_mode? : Bool, has_indent? : Bool, electric_chars? : String, electric_input? : @js.RegExp, line_comment? : String, block_comment_start? : String, block_comment_end? : String, block_comment_lead? : String, block_comment_continue? : String, flatten_spans? : Bool, helper_type? : String, props? : Map[String, @json.Json]) -> Self
 pub fn Mode::stateless(String, (StringStream) -> String?) -> Self
 
-pub struct ModeConfig {
+pub(all) struct ModeConfig {
   indent_unit : Int32
   tab_size : Int32
   extra : Map[String, @json.Json]
 }
 pub fn ModeConfig::new(indent_unit? : Int32, tab_size? : Int32, extra? : Map[String, @json.Json]) -> Self
 
-pub struct ModeSpec {
+pub(all) struct ModeSpec {
   name : String
   options : Map[String, @json.Json]
 }
@@ -83,7 +83,7 @@ pub fn ModeSpec::get_string(Self, String) -> String?
 pub fn ModeSpec::new(String, options? : Map[String, @json.Json]) -> Self
 pub fn ModeSpec::to_json(Self) -> @json.Json
 
-pub struct StringStream {
+pub(all) struct StringStream {
   mut pos : Int32
   mut start : Int32
   string : String

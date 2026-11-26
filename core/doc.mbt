@@ -337,10 +337,11 @@ pub fn Doc::extend_selections_by(
   f : (Range) -> Pos,
   scroll? : Bool = true,
   origin? : String,
+  bias? : Int,
 ) -> Unit {
   self.op(() => {
     let heads = self.sel.ranges.map(f)
-    extend_selections(self, clip_pos_array(self, heads), scroll~, origin?)
+    extend_selections(self, clip_pos_array(self, heads), scroll~, origin?, bias?)
   })
 }
 
