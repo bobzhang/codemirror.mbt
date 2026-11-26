@@ -1,5 +1,6 @@
 // Sample texts per MIME type, for token comparisons.
 window.SAMPLES = {
+  "text/x-coffeescript": "# comment\n### block\ncomment ###\nclass Foo extends Bar\n  constructor: (@x, y = 1.5) ->\n    @z = [1, 0x1F, 2e3]\n    if x is on and not y\n      return \"str #{x}\"\n  method: =>\n    s = '''triple\n    quoted'''\n    r = /regex/g\n    a = b / c\n    obj = {a: 1, b: 2}\n    obj.prop?.call()",
   "text/x-ocaml": "(* comment (* nested *) *)\nlet rec fact n = if n = 0 then 1 else n * fact (n - 1)\ntype t = { x : int; mutable y : float }\nlet s = \"str\\\"ing\" and q = {|long\nstring|}\nmatch x with `Tag -> ~label ?opt 0x1F 0b101 1.5e3 | _ -> raise Not_found",
   "text/x-fsharp": "// comment\nlet x = 42 // trailing\nmember this.F() = async { return! g() }\nList.map (fun x -> x + 1)",
   "text/x-julia": "# comment\n#= block #= nested =# =#\nfunction f(x::Int64, y)\n  a = [1, 2.5e3, 0x1F, 3im]\n  s = \"str $x\" * \"\"\"triple\"\"\"\n  c = 'c'; d = '\\u0041'\n  for i in 1:10\n    @show a[end] :sym\n  end\n  return x'\nend\nstruct Foo{T} <: Bar end",
