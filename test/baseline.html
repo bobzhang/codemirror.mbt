@@ -1,0 +1,178 @@
+<!doctype html>
+
+<meta charset="utf-8"/>
+<title>CodeMirror: Test Suite</title>
+<link rel=stylesheet href="../.repos/codemirror5/doc/docs.css">
+
+<link rel="stylesheet" href="../css/codemirror.css">
+<link rel="stylesheet" href="../.repos/codemirror5/test/mode_test.css">
+<script>
+  var errored = []
+  window.onerror = function(e) { errored.push(e) }
+</script>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<!-- clike must be after css or vim and sublime tests will fail -->
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<style>
+  .ok { color: #090; }
+  .fail { color: #e00; }
+  .error { color: #c90; }
+  .done { font-weight: bold; }
+  #progress {
+  background: #45d;
+  color: white;
+  text-shadow: 0 0 1px #45d, 0 0 2px #45d, 0 0 3px #45d;
+  font-weight: bold;
+  white-space: pre;
+  }
+  #testground {
+  visibility: hidden;
+  }
+  #testground.offscreen {
+  visibility: visible;
+  position: absolute;
+  left: -10000px;
+  top: -10000px;
+  }
+  .CodeMirror { border: 1px solid black; }
+</style>
+
+<div id=nav>
+  <a href="https://codemirror.net/5"><h1>CodeMirror</h1><img id=logo src="../doc/logo.png"></a>
+
+  <ul>
+    <li><a href="../index.html">Home</a>
+    <li><a href="../doc/manual.html">Manual</a>
+    <li><a href="https://code.haverbeke.berlin/codemirror/codemirror5">Code</a>
+  </ul>
+  <ul>
+    <li><a class=active href="#">Test suite</a>
+  </ul>
+</div>
+
+<article>
+  <h2>Test Suite</h2>
+
+    <p>A limited set of programmatic sanity tests for CodeMirror.</p>
+
+    <div style="border: 1px solid black; padding: 1px; max-width: 700px;">
+      <div style="width: 0px;" id=progress><div style="padding: 3px;">Ran <span id="progress_ran">0</span><span id="progress_total"> of 0</span> tests</div></div>
+    </div>
+    <p id=status>Please enable JavaScript...</p>
+    <div id=output></div>
+
+    <div id=testground></div>
+
+    
+    
+    
+    
+    
+    
+    
+    
+    
+
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+
+    
+    
+    
+    
+    
+    
+
+</article>
+<script type="module">
+import CodeMirror from "../.repos/codemirror5/src/codemirror.js"
+window.CodeMirror = CodeMirror
+const srcs = ["../.repos/codemirror5/mode/meta.js", "../.repos/codemirror5/addon/mode/overlay.js", "../.repos/codemirror5/addon/mode/multiplex.js", "../.repos/codemirror5/addon/search/searchcursor.js", "../.repos/codemirror5/addon/dialog/dialog.js", "../.repos/codemirror5/addon/edit/matchbrackets.js", "../.repos/codemirror5/addon/hint/sql-hint.js", "../.repos/codemirror5/addon/hint/xml-hint.js", "../.repos/codemirror5/addon/hint/html-hint.js", "../.repos/codemirror5/addon/comment/comment.js", "../.repos/codemirror5/addon/mode/simple.js", "../.repos/codemirror5/mode/css/css.js", "../.repos/codemirror5/mode/clike/clike.js", "../.repos/codemirror5/mode/clojure/clojure.js", "../.repos/codemirror5/mode/cypher/cypher.js", "../.repos/codemirror5/mode/d/d.js", "../.repos/codemirror5/mode/dockerfile/dockerfile.js", "../.repos/codemirror5/mode/gfm/gfm.js", "../.repos/codemirror5/mode/haml/haml.js", "../.repos/codemirror5/mode/htmlmixed/htmlmixed.js", "../.repos/codemirror5/mode/javascript/javascript.js", "../.repos/codemirror5/mode/jsx/jsx.js", "../.repos/codemirror5/mode/markdown/markdown.js", "../.repos/codemirror5/mode/php/php.js", "../.repos/codemirror5/mode/python/python.js", "../.repos/codemirror5/mode/powershell/powershell.js", "../.repos/codemirror5/mode/ruby/ruby.js", "../.repos/codemirror5/mode/sass/sass.js", "../.repos/codemirror5/mode/shell/shell.js", "../.repos/codemirror5/mode/slim/slim.js", "../.repos/codemirror5/mode/soy/soy.js", "../.repos/codemirror5/mode/sql/sql.js", "../.repos/codemirror5/mode/stex/stex.js", "../.repos/codemirror5/mode/swift/swift.js", "../.repos/codemirror5/mode/textile/textile.js", "../.repos/codemirror5/mode/verilog/verilog.js", "../.repos/codemirror5/mode/xml/xml.js", "../.repos/codemirror5/mode/xquery/xquery.js", "../.repos/codemirror5/keymap/emacs.js", "../.repos/codemirror5/keymap/sublime.js", "../.repos/codemirror5/keymap/vim.js", "../.repos/codemirror5/mode/rust/rust.js", "../.repos/codemirror5/mode/mscgen/mscgen.js", "../.repos/codemirror5/mode/dylan/dylan.js", "../.repos/codemirror5/mode/wast/wast.js", "../.repos/codemirror5/test/driver.js", "../.repos/codemirror5/test/test.js", "../.repos/codemirror5/test/doc_test.js", "../.repos/codemirror5/test/multi_test.js", "../.repos/codemirror5/test/contenteditable_test.js", "../.repos/codemirror5/test/scroll_test.js", "../.repos/codemirror5/test/comment_test.js", "../.repos/codemirror5/test/search_test.js", "../.repos/codemirror5/test/mode_test.js", "../.repos/codemirror5/mode/clike/test.js", "../.repos/codemirror5/mode/clojure/test.js", "../.repos/codemirror5/mode/css/test.js", "../.repos/codemirror5/mode/css/gss_test.js", "../.repos/codemirror5/mode/css/scss_test.js", "../.repos/codemirror5/mode/css/less_test.js", "../.repos/codemirror5/mode/cypher/test.js", "../.repos/codemirror5/mode/d/test.js", "../.repos/codemirror5/mode/dockerfile/test.js", "../.repos/codemirror5/mode/gfm/test.js", "../.repos/codemirror5/mode/haml/test.js", "../.repos/codemirror5/mode/javascript/test.js", "../.repos/codemirror5/mode/jsx/test.js", "../.repos/codemirror5/mode/markdown/test.js", "../.repos/codemirror5/mode/php/test.js", "../.repos/codemirror5/mode/powershell/test.js", "../.repos/codemirror5/mode/ruby/test.js", "../.repos/codemirror5/mode/sass/test.js", "../.repos/codemirror5/mode/shell/test.js", "../.repos/codemirror5/mode/slim/test.js", "../.repos/codemirror5/mode/soy/test.js", "../.repos/codemirror5/mode/stex/test.js", "../.repos/codemirror5/mode/swift/test.js", "../.repos/codemirror5/mode/textile/test.js", "../.repos/codemirror5/mode/verilog/test.js", "../.repos/codemirror5/mode/xml/test.js", "../.repos/codemirror5/mode/xquery/test.js", "../.repos/codemirror5/mode/python/test.js", "../.repos/codemirror5/mode/rust/test.js", "../.repos/codemirror5/mode/wast/test.js", "../.repos/codemirror5/mode/mscgen/mscgen_test.js", "../.repos/codemirror5/mode/mscgen/xu_test.js", "../.repos/codemirror5/mode/mscgen/msgenny_test.js", "../.repos/codemirror5/mode/dylan/test.js", "../.repos/codemirror5/addon/mode/multiplex_test.js", "../.repos/codemirror5/addon/fold/foldcode.js", "../.repos/codemirror5/addon/fold/brace-fold.js", "../.repos/codemirror5/addon/fold/xml-fold.js", "../.repos/codemirror5/addon/scroll/annotatescrollbar.js", "../.repos/codemirror5/test/emacs_test.js", "../.repos/codemirror5/test/sql-hint-test.js", "../.repos/codemirror5/test/sublime_test.js", "../.repos/codemirror5/test/html-hint-test.js", "../.repos/codemirror5/test/annotatescrollbar.js"]
+for (const src of srcs) await new Promise((res, rej) => { const e = document.createElement("script"); e.src = src; e.onload = res; e.onerror = res; document.head.appendChild(e) })
+const code = '\n      // Guard against runaway loops in tests while debugging the port.\n      (function() { var orig = CodeMirror.prototype.setSize, n = 0; CodeMirror.prototype.setSize = function() { if (++n > 3000) { n = 0; throw new Error("setSize loop guard") } return orig.apply(this, arguments) } })();\n      // Trace each test (helps locate hangs when debugging the port).\n      for (const t of tests) { const f = t.func; t.func = function() { if (location.search.indexOf("trace") > -1) { const x = new XMLHttpRequest(); x.open("GET", "/__trace?" + encodeURIComponent(t.name), false); try { x.send() } catch (e) {} } return f.apply(this, arguments) } }\n      window.onload = runHarness;\n      CodeMirror.on(window, \'hashchange\', runHarness);\n\n      function esc(str) {\n        return str.replace(/[<&]/, function(ch) { return ch == "<" ? "&lt;" : "&amp;"; });\n      }\n\n      var output = document.getElementById("output"),\n          progress = document.getElementById("progress"),\n          progressRan = document.getElementById("progress_ran").childNodes[0],\n          progressTotal = document.getElementById("progress_total").childNodes[0];\n      var count = 0,\n          failed = 0,\n          skipped = 0,\n          bad = "",\n          running = false, // Flag that states tests are running\n          quit = false, // Flag to quit tests ASAP\n          verbose = false, // Adds message for *every* test to output\n          done = false\n\n      function runHarness(){\n        if (running) {\n          quit = true;\n          setStatus("Restarting tests...", \'\', true);\n          setTimeout(function(){ runHarness(); }, 500);\n          return;\n        }\n        filters = [];\n        verbose = false;\n        if (window.location.hash.substr(1)){\n          var strings = window.location.hash.substr(1).split(",");\n          while (strings.length) {\n            var s = strings.shift();\n            if (s === "verbose")\n              verbose = true;\n            else\n              filters.push(parseTestFilter(decodeURIComponent(s)));\n          }\n        }\n        quit = false;\n        running = true;\n        setStatus("Loading tests...");\n        count = 0;\n        failed = 0;\n        done = false;\n        skipped = 0;\n        bad = "";\n        totalTests = countTests();\n        progressTotal.nodeValue = " of " + totalTests;\n        progressRan.nodeValue = count;\n        output.innerHTML = \'\';\n        document.getElementById("testground").innerHTML = "<form>" +\n          "<textarea id=\\"code\\" name=\\"code\\"></textarea>" +\n          "<input type=submit value=ok name=submit>" +\n          "</form>";\n        runTests(displayTest);\n      }\n\n      function setStatus(message, className, force){\n        if (quit && !force) return;\n        if (!message) throw("must provide message");\n        var status = document.getElementById("status").childNodes[0];\n        status.nodeValue = message;\n        status.parentNode.className = className;\n      }\n      function addOutput(name, className, code){\n        var newOutput = document.createElement("dl");\n        var newTitle = document.createElement("dt");\n        newTitle.className = className;\n        newTitle.appendChild(document.createTextNode(name));\n        newOutput.appendChild(newTitle);\n        var newMessage = document.createElement("dd");\n        newMessage.innerHTML = code;\n        newOutput.appendChild(newTitle);\n        newOutput.appendChild(newMessage);\n        output.appendChild(newOutput);\n      }\n      function displayTest(type, name, customMessage) {\n        var message = "???";\n        if (type != "done" && type != "skipped") ++count;\n        progress.style.width = (count * (progress.parentNode.clientWidth - 2) / (totalTests || 1)) + "px";\n        progressRan.nodeValue = count;\n        if (type == "ok") {\n          message = "Test \'" + name + "\' passed";\n          if (!verbose) customMessage = false;\n        } else if (type == "skipped") {\n          message = "Test \'" + name + "\' skipped";\n          ++skipped;\n          if (!verbose) customMessage = false;\n        } else if (type == "expected") {\n          message = "Test \'" + name + "\' failed as expected";\n          if (!verbose) customMessage = false;\n        } else if (type == "error" || type == "fail") {\n          ++failed;\n          message = "Test \'" + name + "\' failed";\n        } else if (type == "done") {\n          if (failed) {\n            type += " fail";\n            message = failed + " failure" + (failed > 1 ? "s" : "");\n          } else if (count < totalTests) {\n            failed = totalTests - count;\n            type += " fail";\n            message = failed + " failure" + (failed > 1 ? "s" : "");\n          } else {\n            type += " ok";\n            message = "All passed"\n            if (skipped) {\n              message += " (" + skipped + " skipped)";\n            }\n          }\n          done = true\n          progressTotal.nodeValue = \'\';\n          customMessage = true; // Hack to avoid adding to output\n        }\n        if (verbose && !customMessage)  customMessage = message;\n        setStatus(message, type);\n        if (customMessage && customMessage.length > 0) {\n          addOutput(name, type, customMessage);\n        }\n      }\n    '
+const e = document.createElement("script"); e.textContent = code; document.body.appendChild(e)
+if (document.readyState == "complete") window.runHarness()
+</script>

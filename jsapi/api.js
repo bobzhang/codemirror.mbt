@@ -292,7 +292,11 @@
     },
     removeLineWidget(widget) { widget.clear() },
     markText(from, to, options) {
-      return B.docMarkText(this.__mb, from, to, options || {}, options && options.type || "range")
+      let m = B.docMarkText(this.__mb, from, to, options || {}, options && options.type || "range")
+      // Like CodeMirror's copyObj: custom option properties end up on the marker.
+      if (options) for (let k in options)
+        if (!(k in TextMarker.prototype) && !(k in m)) m[k] = options[k]
+      return m
     },
     setBookmark(pos, options) {
       let realOpts = {replacedWith: options && (options.nodeType == null ? options.widget : options),
