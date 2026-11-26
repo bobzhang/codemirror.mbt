@@ -110,6 +110,7 @@ import {
   "codemirror/cm5/modes/asn1",
   "codemirror/cm5/modes/erlang",
   "codemirror/cm5/modes/crystal",
+  "codemirror/cm5/modes/haxe",
 }
 
 supported_targets = "js"
