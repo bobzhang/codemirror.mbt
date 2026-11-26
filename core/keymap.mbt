@@ -3,17 +3,25 @@
 ///|
 pub fn KeyMap::new(
   bindings : Map[String, KeyBinding],
-  fallthrough? : Array[KeyMapRef] = [],
+  fallthrough~ : Array[KeyMapRef] = [],
   name? : String,
 ) -> KeyMap {
-  { bindings, fallthrough, attach: None, detach: None, call: None, name }
+  {
+    bindings,
+    fallthrough,
+    dyn_fallthrough: None,
+    attach: None,
+    detach: None,
+    call: None,
+    name,
+  }
 }
 
 ///|
 /// Build a keymap from (key, command-name) pairs.
 pub fn KeyMap::of_commands(
   pairs : Array[(String, String)],
-  fallthrough? : Array[String] = [],
+  fallthrough~ : Array[String] = [],
 ) -> KeyMap {
   let b = Map([])
   for p in pairs {
@@ -33,13 +41,36 @@ pub fn define_key_map(name : String, map : KeyMap) -> Unit {
 
 ///|
 pub fn get_key_map_by_name(name : String) -> KeyMap? {
+  match keymap_resolver.val {
+    Some(r) =>
+      match r(name) {
+        Some(m) => return Some(m)
+        None => ()
+      }
+    None => ()
+  }
   key_maps.get(name)
+}
+
+///|
+/// Names of the keymaps defined from MoonBit.
+pub fn key_map_names() -> Array[String] {
+  key_maps.keys().collect()
+}
+
+///|
+let keymap_resolver : Ref[((String) -> KeyMap?)?] = { val: None, }
+
+///|
+/// Install a function consulted before the named keymap registry.
+pub fn set_keymap_resolver(f : (String) -> KeyMap?) -> Unit {
+  keymap_resolver.val = Some(f)
 }
 
 ///|
 fn get_key_map(r : KeyMapRef) -> KeyMap? {
   match r {
-    Named(n) => key_maps.get(n)
+    Named(n) => get_key_map_by_name(n)
     Inline(m) => Some(m)
   }
 }
@@ -162,11 +193,7 @@ fn init_default_keymaps() -> Unit {
       fallthrough=["basic", "emacsy"],
     ),
   )
-  let default = if mac {
-    key_maps["macDefault"]
-  } else {
-    key_maps["pcDefault"]
-  }
+  let default = if mac { key_maps["macDefault"] } else { key_maps["pcDefault"] }
   key_maps["default"] = default
 }
 
@@ -275,7 +302,11 @@ fn lookup_key(
     Some(b) => if handle(b) { return Some(Handled) }
     None => ()
   }
-  for f in map.fallthrough {
+  let fallthrough = match map.dyn_fallthrough {
+    Some(f) => f()
+    None => map.fallthrough
+  }
+  for f in fallthrough {
     match lookup_key(key, f, handle, cm) {
       Some(r) => return Some(r)
       None => ()
@@ -292,7 +323,11 @@ fn is_modifier_key_name(name : String) -> Bool {
 }
 
 ///|
-pub fn add_modifier_names(name : String, event : @js.Event, no_shift? : Bool = false) -> String {
+pub fn add_modifier_names(
+  name : String,
+  event : @js.Event,
+  no_shift~ : Bool = false,
+) -> String {
   let base = name
   let mut name = name
   if event.alt_key() && base != "Alt" {
@@ -313,8 +348,8 @@ pub fn add_modifier_names(name : String, event : @js.Event, no_shift? : Bool = f
 }
 
 ///|
-let key_names : Map[Int, String] = {
-  let m : Map[Int, String] = Map::from_array([
+let key_names : Map[Int32, String] = {
+  let m : Map[Int32, String] = Map::from_array([
     (3, "Pause"),
     (8, "Backspace"),
     (9, "Tab"),
@@ -378,11 +413,11 @@ let key_names : Map[Int, String] = {
     m[i + 96] = i.to_string()
   }
   // Alphabetic keys
-  for i in 65..=90 {
+  for i in 65..<=90 {
     m[i] = @js.str_from_code(i)
   }
   // Function keys
-  for i in 1..=12 {
+  for i in 1..<=12 {
     m[i + 111] = "F" + i.to_string()
     m[i + 63235] = "F" + i.to_string()
   }
@@ -391,13 +426,13 @@ let key_names : Map[Int, String] = {
 
 ///|
 /// The name of the key for a keyCode, if known.
-pub fn key_name_of_code(code : Int) -> String? {
+pub fn key_name_of_code(code : Int32) -> String? {
   key_names.get(code)
 }
 
 ///|
 /// Look up the name of a key as indicated by an event object.
-pub fn key_name(event : @js.Event, no_shift? : Bool = false) -> String? {
+pub fn key_name(event : @js.Event, no_shift~ : Bool = false) -> String? {
   guard key_names.get(event.key_code()) is Some(name) else { return None }
   if event.alt_graph_key() {
     return None

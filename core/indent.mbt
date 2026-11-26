@@ -9,7 +9,12 @@ let non_ws_re : @js.RegExp = @js.RegExp::new("\\S")
 ///|
 /// Indent the given line. `how` can be "smart", "add", "subtract", "prev",
 /// or a number (as a string, e.g. "4" or "-2").
-pub fn indent_line(cm : Editor, n : Int, how : String, aggressive? : Bool = false) -> Bool {
+pub fn indent_line(
+  cm : Editor,
+  n : Int32,
+  how : String,
+  aggressive~ : Bool = false,
+) -> Bool {
   let doc = cm.doc
   let mut how = how
   let mut state : &@mode.ModeState? = None
@@ -32,7 +37,9 @@ pub fn indent_line(cm : Editor, n : Int, how : String, aggressive? : Bool = fals
     how = "not"
   } else if how == "smart" {
     match
-      state.unwrap().indent(slice(line.text, cur_space_string.length()), line.text) {
+      state
+      .unwrap()
+      .indent(slice(line.text, cur_space_string.length()), line.text) {
       Some(i) if i <= 150 => indentation = i
       _ => {
         if !aggressive {

@@ -21,7 +21,8 @@ fn update_heights_in_viewport(cm : Editor) -> Unit {
     // width
     if !wrapping {
       match cur.text.unwrap().first_child() {
-        Some(fc) => width = fc.get_bounding_client_rect().right() - b.left() - 1.0
+        Some(fc) =>
+          width = fc.get_bounding_client_rect().right() - b.left() - 1.0
         None => ()
       }
     }
@@ -73,7 +74,11 @@ fn update_widget_height(line : Line) -> Unit {
 ///|
 /// Compute the lines that are visible in a given viewport (defaults the
 /// current scroll position).
-fn visible_lines(display : Display, doc : Doc, viewport : Viewport?) -> VisibleLines {
+fn visible_lines(
+  display : Display,
+  doc : Doc,
+  viewport : Viewport?,
+) -> VisibleLines {
   let top = match viewport {
     Some({ top: Some(t), .. }) => dmax(0.0, t)
     _ => display.scroller.scroll_top()
@@ -109,5 +114,5 @@ fn visible_lines(display : Display, doc : Doc, viewport : Viewport?) -> VisibleL
     }
     _ => ()
   }
-  { from, to: imax(to, from + 1) }
+  { from, to: imax(to, from + 1), }
 }

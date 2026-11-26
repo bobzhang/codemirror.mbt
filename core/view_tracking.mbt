@@ -4,7 +4,12 @@
 /// Register a change to the document. From and to are in pre-change
 /// coordinates. Lendiff is the amount of lines added or subtracted by the
 /// change.
-fn reg_change(cm : Editor, from? : Int, to? : Int, lendiff? : Int = 0) -> Unit {
+fn reg_change(
+  cm : Editor,
+  from? : Int32,
+  to? : Int32,
+  lendiff~ : Int32 = 0,
+) -> Unit {
   let from = from.unwrap_or(cm.doc.first)
   let to = to.unwrap_or(cm.doc.first + cm.doc.size())
   let display = cm.display
@@ -86,7 +91,7 @@ fn reg_change(cm : Editor, from? : Int, to? : Int, lendiff? : Int = 0) -> Unit {
 ///|
 /// Register a change to a single line. Type must be one of "text",
 /// "gutter", "class", "widget".
-fn reg_line_change(cm : Editor, line : Int, ty : String) -> Unit {
+fn reg_line_change(cm : Editor, line : Int32, ty : String) -> Unit {
   cm.cur_op.unwrap().view_changed = true
   let display = cm.display
   match display.external_measured {
@@ -130,7 +135,12 @@ fn reset_view(cm : Editor) -> Unit {
 }
 
 ///|
-fn view_cutting_point(cm : Editor, old_n : Int, new_n : Int, dir : Int) -> (Int, Int)? {
+fn view_cutting_point(
+  cm : Editor,
+  old_n : Int32,
+  new_n : Int32,
+  dir : Int32,
+) -> (Int32, Int32)? {
   let mut index = find_view_index(cm, old_n)
   let view = cm.display.view
   if !saw_collapsed_spans.val || new_n == cm.doc.first + cm.doc.size() {
@@ -169,7 +179,7 @@ fn view_cutting_point(cm : Editor, old_n : Int, new_n : Int, dir : Int) -> (Int,
 ///|
 /// Force the view to cover a given range, adding empty view elements or
 /// clipping off existing ones as needed.
-fn adjust_view(cm : Editor, from : Int, to : Int) -> Unit {
+fn adjust_view(cm : Editor, from : Int32, to : Int32) -> Unit {
   let display = cm.display
   let view = display.view
   if view.length() == 0 || from >= display.view_to || to <= display.view_from {
@@ -202,7 +212,7 @@ fn adjust_view(cm : Editor, from : Int, to : Int) -> Unit {
 ///|
 /// Count the number of lines in the view whose DOM representation is out of
 /// date (or nonexistent).
-fn count_dirty_view(cm : Editor) -> Int {
+fn count_dirty_view(cm : Editor) -> Int32 {
   let mut dirty = 0
   for lv in cm.display.view {
     if !lv.hidden && (lv.node is None || lv.changes is Some(_)) {

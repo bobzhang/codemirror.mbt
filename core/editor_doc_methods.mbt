@@ -11,7 +11,12 @@ pub fn Editor::set_value(self : Editor, code : String) -> Unit {
 }
 
 ///|
-pub fn Editor::get_range(self : Editor, from : Pos, to : Pos, line_sep? : String) -> String {
+pub fn Editor::get_range(
+  self : Editor,
+  from : Pos,
+  to : Pos,
+  line_sep? : String,
+) -> String {
   self.doc.get_range(from, to, line_sep?)
 }
 
@@ -27,27 +32,27 @@ pub fn Editor::replace_range(
 }
 
 ///|
-pub fn Editor::get_line(self : Editor, n : Int) -> String? {
+pub fn Editor::get_line(self : Editor, n : Int32) -> String? {
   self.doc.get_line(n)
 }
 
 ///|
-pub fn Editor::get_line_handle(self : Editor, n : Int) -> Line? {
+pub fn Editor::get_line_handle(self : Editor, n : Int32) -> Line? {
   self.doc.get_line_handle(n)
 }
 
 ///|
-pub fn Editor::line_count(self : Editor) -> Int {
+pub fn Editor::line_count(self : Editor) -> Int32 {
   self.doc.line_count()
 }
 
 ///|
-pub fn Editor::first_line(self : Editor) -> Int {
+pub fn Editor::first_line(self : Editor) -> Int32 {
   self.doc.first_line()
 }
 
 ///|
-pub fn Editor::last_line(self : Editor) -> Int {
+pub fn Editor::last_line(self : Editor) -> Int32 {
   self.doc.last_line()
 }
 
@@ -57,7 +62,7 @@ pub fn Editor::clip_pos(self : Editor, pos : Pos) -> Pos {
 }
 
 ///|
-pub fn Editor::get_cursor(self : Editor, which? : String = "head") -> Pos {
+pub fn Editor::get_cursor(self : Editor, which~ : String = "head") -> Pos {
   self.doc.get_cursor(which~)
 }
 
@@ -75,7 +80,7 @@ pub fn Editor::something_selected(self : Editor) -> Bool {
 pub fn Editor::set_cursor(
   self : Editor,
   pos : Pos,
-  scroll? : Bool = true,
+  scroll~ : Bool = true,
   origin? : String,
 ) -> Unit {
   self.doc.set_cursor(pos, scroll~, origin?)
@@ -86,9 +91,9 @@ pub fn Editor::set_selection(
   self : Editor,
   anchor : Pos,
   head? : Pos,
-  scroll? : Bool = true,
+  scroll~ : Bool = true,
   origin? : String,
-  bias? : Int,
+  bias? : Int32,
 ) -> Unit {
   self.doc.set_selection(anchor, head?, scroll~, origin?, bias?)
 }
@@ -98,7 +103,7 @@ pub fn Editor::extend_selection(
   self : Editor,
   head : Pos,
   other? : Pos,
-  scroll? : Bool = true,
+  scroll~ : Bool = true,
   origin? : String,
 ) -> Unit {
   self.doc.extend_selection(head, other?, scroll~, origin?)
@@ -108,9 +113,9 @@ pub fn Editor::extend_selection(
 pub fn Editor::extend_selections_by(
   self : Editor,
   f : (Range) -> Pos,
-  scroll? : Bool = true,
+  scroll~ : Bool = true,
   origin? : String,
-  bias? : Int,
+  bias? : Int32,
 ) -> Unit {
   self.doc.extend_selections_by(f, scroll~, origin?, bias?)
 }
@@ -119,8 +124,8 @@ pub fn Editor::extend_selections_by(
 pub fn Editor::set_selections(
   self : Editor,
   ranges : Array[Range],
-  primary? : Int,
-  scroll? : Bool = true,
+  primary? : Int32,
+  scroll~ : Bool = true,
   origin? : String,
 ) -> Unit {
   self.doc.set_selections(ranges, primary?, scroll~, origin?)
@@ -137,7 +142,10 @@ pub fn Editor::get_selection(self : Editor, line_sep? : String) -> String {
 }
 
 ///|
-pub fn Editor::get_selections(self : Editor, line_sep? : String) -> Array[String] {
+pub fn Editor::get_selections(
+  self : Editor,
+  line_sep? : String,
+) -> Array[String] {
   self.doc.get_selections(line_sep?)
 }
 
@@ -146,7 +154,7 @@ pub fn Editor::replace_selection(
   self : Editor,
   code : String,
   collapse? : String,
-  origin? : String = "+input",
+  origin~ : String = "+input",
 ) -> Unit {
   self.doc.replace_selection(code, collapse?, origin~)
 }
@@ -176,7 +184,7 @@ pub fn Editor::mark_text(
   self : Editor,
   from : Pos,
   to : Pos,
-  options? : MarkOptions = MarkOptions::new(),
+  options~ : MarkOptions = MarkOptions::new(),
 ) -> TextMarker {
   self.doc.mark_text(from, to, options~)
 }
@@ -186,7 +194,7 @@ pub fn Editor::set_bookmark(
   self : Editor,
   pos : Pos,
   widget? : @js.Node,
-  insert_left? : Bool = false,
+  insert_left~ : Bool = false,
 ) -> TextMarker {
   self.doc.set_bookmark(pos, widget?, insert_left~)
 }
@@ -246,11 +254,11 @@ pub fn Editor::add_line_widget(
   self : Editor,
   line : LineRef,
   node : @js.Node,
-  cover_gutter? : Bool = false,
-  no_h_scroll? : Bool = false,
-  above? : Bool = false,
-  handle_mouse_events? : Bool = false,
-  insert_at? : Int,
+  cover_gutter~ : Bool = false,
+  no_h_scroll~ : Bool = false,
+  above~ : Bool = false,
+  handle_mouse_events~ : Bool = false,
+  insert_at? : Int32,
   class_name? : String,
 ) -> LineWidget {
   self.doc.add_line_widget(
@@ -266,12 +274,12 @@ pub fn Editor::add_line_widget(
 }
 
 ///|
-pub fn Editor::pos_from_index(self : Editor, off : Int) -> Pos {
+pub fn Editor::pos_from_index(self : Editor, off : Int32) -> Pos {
   self.doc.pos_from_index(off)
 }
 
 ///|
-pub fn Editor::index_from_pos(self : Editor, pos : Pos) -> Int {
+pub fn Editor::index_from_pos(self : Editor, pos : Pos) -> Int32 {
   self.doc.index_from_pos(pos)
 }
 

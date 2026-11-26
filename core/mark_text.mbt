@@ -2,7 +2,7 @@
 // in the document.
 
 ///|
-let next_marker_id : Ref[Int] = { val: 0 }
+let next_marker_id : Ref[Int32] = { val: 0, }
 
 ///|
 fn TextMarker::new(doc : Doc, type_ : String, opts : MarkOptions) -> TextMarker {
@@ -69,12 +69,13 @@ pub fn TextMarker::clear(self : TextMarker) -> Unit {
   }
   if self.emitter.has_handler("clear") {
     match self.find_range() {
-      Some((from, to)) => signal_later(self.emitter, "clear", [PosArg(from), PosArg(to)])
+      Some((from, to)) =>
+        signal_later(self.emitter, "clear", [PosArg(from), PosArg(to)])
       None => ()
     }
   }
-  let mut min : Int? = None
-  let mut max : Int? = None
+  let mut min : Int32? = None
+  let mut max : Int32? = None
   for line in self.lines {
     let span = get_marked_span_for(line.marked_spans, self).unwrap()
     match cm {
@@ -189,7 +190,7 @@ pub fn TextMarker::find_range(self : TextMarker) -> (Pos, Pos)? {
 
 ///|
 /// Find one side of the marker: -1 for the start, 1 for the end.
-pub fn TextMarker::find_side(self : TextMarker, side : Int) -> Pos? {
+pub fn TextMarker::find_side(self : TextMarker, side : Int32) -> Pos? {
   match self.real().find_line_obj(side) {
     Some((line, ch)) => Some(Pos::new(line_no_(line), ch))
     None => None
@@ -211,7 +212,7 @@ pub fn TextMarker::find(self : TextMarker) -> (Pos, Pos)? {
 }
 
 ///|
-fn TextMarker::find_line_obj(self : TextMarker, side : Int) -> (Line, Int)? {
+fn TextMarker::find_line_obj(self : TextMarker, side : Int32) -> (Line, Int32)? {
   let m = self.real()
   for line in m.lines {
     let span = get_marked_span_for(line.marked_spans, m).unwrap()
@@ -226,10 +227,12 @@ fn TextMarker::find_line_obj(self : TextMarker, side : Int) -> (Line, Int)? {
 }
 
 ///|
-fn TextMarker::find_line_range(self : TextMarker) -> ((Line, Int), (Line, Int))? {
+fn TextMarker::find_line_range(
+  self : TextMarker,
+) -> ((Line, Int32), (Line, Int32))? {
   let m = self.real()
-  let mut from : (Line, Int)? = None
-  let mut to : (Line, Int)? = None
+  let mut from : (Line, Int32)? = None
+  let mut to : (Line, Int32)? = None
   for line in m.lines {
     let span = get_marked_span_for(line.marked_spans, m).unwrap()
     if span.from is Some(f) {
@@ -391,8 +394,10 @@ fn mark_text(
   }
   if options.collapsed {
     if conflicting_collapsed_range(doc, from.line, from, to, marker) ||
-      (from.line != to.line &&
-      conflicting_collapsed_range(doc, to.line, from, to, marker)) {
+      (
+        from.line != to.line &&
+        conflicting_collapsed_range(doc, to.line, from, to, marker)
+      ) {
       abort("Inserting collapsed marker partially overlapping an existing one")
     }
     saw_collapsed_spans.val = true
@@ -478,7 +483,7 @@ fn mark_text(
         options.css is Some(_) ||
         options.attributes is Some(_) ||
         options.title is Some(_) {
-        for i in from.line..=to.line {
+        for i in from.line..<=to.line {
           reg_line_change(cm, i, "text")
         }
       }
@@ -538,11 +543,11 @@ extern "js" fn clone_node(n : @js.Node) -> @js.Node = "(n) => n.cloneNode(true)"
 ///|
 fn find_shared_markers(doc : Doc) -> Array[TextMarker] {
   let out = []
-  doc.find_marks_raw(
-    Pos::new(doc.first, 0),
-    line_end_pos(doc, doc.last_line()),
-    m => m.parent is Some(_),
-  ).each(m => if index_of_phys(out, m) == -1 { out.push(m) })
+  doc
+  .find_marks_raw(Pos::new(doc.first, 0), line_end_pos(doc, doc.last_line()), m => {
+    m.parent is Some(_)
+  })
+  .each(m => if index_of_phys(out, m) == -1 { out.push(m) })
   out
 }
 

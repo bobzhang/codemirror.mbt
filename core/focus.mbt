@@ -15,10 +15,12 @@ fn delay_blur_event(cm : Editor) -> Unit {
   cm.state.delaying_blur_event = true
   ignore(
     @js.set_timeout(
-      () => if cm.state.delaying_blur_event {
-        cm.state.delaying_blur_event = false
-        if cm.state.focused {
-          on_blur(cm, None)
+      () => {
+        if cm.state.delaying_blur_event {
+          cm.state.delaying_blur_event = false
+          if cm.state.focused {
+            on_blur(cm, None)
+          }
         }
       },
       100,
@@ -80,9 +82,7 @@ fn on_blur(cm : Editor, e : @js.Event?) -> Unit {
   @js.clear_interval(cm.display.blinker)
   ignore(
     @js.set_timeout(
-      () => if !cm.state.focused {
-        cm.display.shift = false
-      },
+      () => if !cm.state.focused { cm.display.shift = false },
       150,
     ),
   )

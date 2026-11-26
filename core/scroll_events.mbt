@@ -4,7 +4,7 @@
 // that, detects the way it can convert deltas to pixel offsets afterwards.
 
 ///|
-let wheel_samples : Ref[Int] = { val: 0 }
+let wheel_samples : Ref[Int32] = { val: 0, }
 
 ///|
 let wheel_pixels_per_unit : Ref[Double?] = {
@@ -106,7 +106,10 @@ fn on_scroll_wheel(cm : Editor, e : @js.Event) -> Unit {
         } else {
           bot = dmin(cm.doc.height(), bot + pixels + 50.0)
         }
-        update_display_simple(cm, Some({ top: Some(top), bottom: Some(bot), ensure: None }))
+        update_display_simple(
+          cm,
+          Some({ top: Some(top), bottom: Some(bot), ensure: None, }),
+        )
       }
     None => ()
   }

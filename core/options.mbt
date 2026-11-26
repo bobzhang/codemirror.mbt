@@ -20,7 +20,11 @@ pub fn Options::default() -> Options {
     special_chars: default_special_chars,
     special_char_placeholder: default_special_char_placeholder,
     electric_chars: true,
-    input_style: if mobile { "contenteditable" } else { "textarea" },
+    input_style: if mobile {
+      "contenteditable"
+    } else {
+      "textarea"
+    },
     spellcheck: false,
     autocorrect: false,
     autocapitalize: false,
@@ -92,9 +96,9 @@ pub fn define_option(
   name : String,
   default : Json,
   handler? : OptionHandler,
-  not_on_init? : Bool = false,
+  not_on_init~ : Bool = false,
 ) -> Unit {
-  ext_options[name] = { default, handler, not_on_init }
+  ext_options[name] = { default, handler, not_on_init, }
 }
 
 ///|
@@ -118,7 +122,7 @@ fn json_bool(j : Json) -> Bool {
 }
 
 ///|
-fn json_int(j : Json, default : Int) -> Int {
+fn json_int(j : Json, default : Int32) -> Int32 {
   match j {
     Number(n, ..) => n.to_int()
     String(s) => {
@@ -153,21 +157,23 @@ fn json_string(j : Json) -> String? {
 fn parse_gutters(j : Json) -> Array[GutterSpec] {
   match j {
     Array(arr) =>
-      arr.filter_map(g => match g {
-        String(s) => Some({ class_name: s, style: None })
-        Object(o) =>
-          match o.get("className") {
-            Some(String(c)) =>
-              Some({
-                class_name: c,
-                style: match o.get("style") {
-                  Some(String(s)) => Some(s)
-                  _ => None
-                },
-              })
-            _ => None
-          }
-        _ => None
+      arr.filter_map(g => {
+        match g {
+          String(s) => Some({ class_name: s, style: None, })
+          Object(o) =>
+            match o.get("className") {
+              Some(String(c)) =>
+                Some({
+                  class_name: c,
+                  style: match o.get("style") {
+                    Some(String(s)) => Some(s)
+                    _ => None
+                  },
+                })
+              _ => None
+            }
+          _ => None
+        }
       })
     _ => []
   }
@@ -176,10 +182,15 @@ fn parse_gutters(j : Json) -> Array[GutterSpec] {
 ///|
 fn gutters_to_json(g : Array[GutterSpec]) -> Json {
   Json::array(
-    g.map(s => match s.style {
-      None => Json::string(s.class_name)
-      Some(st) =>
-        Json::object({ "className": Json::string(s.class_name), "style": Json::string(st) })
+    g.map(s => {
+      match s.style {
+        None => Json::string(s.class_name)
+        Some(st) =>
+          Json::object({
+            "className": Json::string(s.class_name),
+            "style": Json::string(st),
+          })
+      }
     }),
   )
 }
@@ -202,7 +213,8 @@ pub fn KeyMap::from_json(j : Json) -> KeyMap? {
     if k == "fallthrough" {
       match v {
         String(s) => fall.push(Named(s))
-        Array(a) => for x in a {
+        Array(a) =>
+          for x in a {
             if x is String(s) {
               fall.push(Named(s))
             }
@@ -223,9 +235,18 @@ pub fn KeyMap::from_json(j : Json) -> KeyMap? {
 ///|
 /// Get an option's value as JSON.
 pub fn Editor::get_option(self : Editor, name : String) -> Json {
-  let o = self.options
   match name {
     "value" => Json::string(self.doc.get_value())
+    _ => self.options.get_json(name)
+  }
+}
+
+///|
+/// Get an option's value as JSON.
+pub fn Options::get_json(self : Options, name : String) -> Json {
+  let o = self
+  match name {
+    "value" => Json::string(o.value)
     "mode" => o.mode.to_json()
     "indentUnit" => Json::number(o.indent_unit.to_double())
     "indentWithTabs" => Json::boolean(o.indent_with_tabs)
@@ -248,12 +269,14 @@ pub fn Editor::get_option(self : Editor, name : String) -> Json {
     "lineWrapping" => Json::boolean(o.line_wrapping)
     "gutters" => gutters_to_json(o.gutters)
     "fixedGutter" => Json::boolean(o.fixed_gutter)
-    "coverGutterNextToScrollbar" => Json::boolean(o.cover_gutter_next_to_scrollbar)
+    "coverGutterNextToScrollbar" =>
+      Json::boolean(o.cover_gutter_next_to_scrollbar)
     "scrollbarStyle" => Json::string(o.scrollbar_style)
     "lineNumbers" => Json::boolean(o.line_numbers)
     "firstLineNumber" => Json::number(o.first_line_number.to_double())
     "showCursorWhenSelecting" => Json::boolean(o.show_cursor_when_selecting)
-    "resetSelectionOnContextMenu" => Json::boolean(o.reset_selection_on_context_menu)
+    "resetSelectionOnContextMenu" =>
+      Json::boolean(o.reset_selection_on_context_menu)
     "lineWiseCopyCut" => Json::boolean(o.line_wise_copy_cut)
     "pasteLinesPerSelection" => Json::boolean(o.paste_lines_per_selection)
     "selectionsMayTouch" => Json::boolean(o.selections_may_touch)
@@ -273,7 +296,8 @@ pub fn Editor::get_option(self : Editor, name : String) -> Json {
     "cursorBlinkRate" => Json::number(o.cursor_blink_rate.to_double())
     "cursorScrollMargin" => Json::number(o.cursor_scroll_margin)
     "cursorHeight" => Json::number(o.cursor_height)
-    "singleCursorHeightPerLine" => Json::boolean(o.single_cursor_height_per_line)
+    "singleCursorHeightPerLine" =>
+      Json::boolean(o.single_cursor_height_per_line)
     "workTime" => Json::number(o.work_time.to_double())
     "workDelay" => Json::number(o.work_delay.to_double())
     "flattenSpans" => Json::boolean(o.flatten_spans)
@@ -433,7 +457,10 @@ pub fn Editor::set_extra_keys(self : Editor, keys : KeyMap?) -> Unit {
 }
 
 ///|
-pub fn Editor::set_line_number_formatter(self : Editor, f : (Int) -> String) -> Unit {
+pub fn Editor::set_line_number_formatter(
+  self : Editor,
+  f : (Int32) -> String,
+) -> Unit {
   self.options.line_number_formatter = f
   run_in_op(self, () => update_gutters(self))
 }
@@ -441,11 +468,16 @@ pub fn Editor::set_line_number_formatter(self : Editor, f : (Int) -> String) -> 
 ///|
 pub fn Editor::set_special_chars(self : Editor, re : @js.RegExp) -> Unit {
   self.options.special_chars = re
-  run_in_op(self, () => run_option_handler(self, "specialChars", Json::null(), Some(Json::null())))
+  run_in_op(self, () => {
+    run_option_handler(self, "specialChars", Json::null(), Some(Json::null()))
+  })
 }
 
 ///|
-pub fn Editor::set_special_char_placeholder(self : Editor, f : (String) -> @js.Node) -> Unit {
+pub fn Editor::set_special_char_placeholder(
+  self : Editor,
+  f : (String) -> @js.Node,
+) -> Unit {
   self.options.special_char_placeholder = f
   self.refresh()
 }
@@ -460,7 +492,12 @@ pub fn Editor::set_configure_mouse(
 
 ///|
 /// Run the change handler for an option. `old` is None on initialization.
-fn run_option_handler(cm : Editor, name : String, val : Json, old : Json?) -> Unit {
+fn run_option_handler(
+  cm : Editor,
+  name : String,
+  val : Json,
+  old : Json?,
+) -> Unit {
   let init = old is None
   match name {
     "value" => if !init { cm.doc.set_value(cm.options.value) }
@@ -520,14 +557,21 @@ fn run_option_handler(cm : Editor, name : String, val : Json, old : Json?) -> Un
         cm.refresh()
       }
     }
-    "spellcheck" => if !init { cm.get_input_field().set_bool_prop("spellcheck", cm.options.spellcheck) }
+    "spellcheck" =>
+      if !init {
+        cm.get_input_field().set_bool_prop("spellcheck", cm.options.spellcheck)
+      }
     "autocorrect" =>
       if !init {
-        cm.get_input_field().set_bool_prop("autocorrect", cm.options.autocorrect)
+        cm
+        .get_input_field()
+        .set_bool_prop("autocorrect", cm.options.autocorrect)
       }
     "autocapitalize" =>
       if !init {
-        cm.get_input_field().set_bool_prop("autocapitalize", cm.options.autocapitalize)
+        cm
+        .get_input_field()
+        .set_bool_prop("autocapitalize", cm.options.autocapitalize)
       }
     "theme" =>
       if !init {
@@ -560,7 +604,10 @@ fn run_option_handler(cm : Editor, name : String, val : Json, old : Json?) -> Un
     "lineWrapping" => if !init { wrapping_changed(cm) }
     "gutters" | "lineNumbers" =>
       if !init {
-        cm.display.gutter_specs = get_gutters(cm.options.gutters, cm.options.line_numbers)
+        cm.display.gutter_specs = get_gutters(
+          cm.options.gutters,
+          cm.options.line_numbers,
+        )
         update_gutters(cm)
       }
     "fixedGutter" =>
@@ -602,7 +649,9 @@ fn run_option_handler(cm : Editor, name : String, val : Json, old : Json?) -> Un
       cm.display.input.read_only_changed(v)
     }
     "screenReaderLabel" =>
-      cm.display.input.screen_reader_label_changed(cm.options.screen_reader_label)
+      cm.display.input.screen_reader_label_changed(
+        cm.options.screen_reader_label,
+      )
     "disableInput" =>
       if !init && !cm.options.disable_input {
         cm.display.input.reset(false)
@@ -639,10 +688,11 @@ fn run_option_handler(cm : Editor, name : String, val : Json, old : Json?) -> Un
 ///|
 let core_option_names : Array[String] = [
   "value", "mode", "indentUnit", "tabSize", "lineSeparator", "specialChars", "spellcheck",
-  "autocorrect", "autocapitalize", "theme", "keyMap", "lineWrapping", "gutters", "fixedGutter",
-  "coverGutterNextToScrollbar", "scrollbarStyle", "lineNumbers", "firstLineNumber", "showCursorWhenSelecting",
-  "cursorHeight", "readOnly", "screenReaderLabel", "disableInput", "dragDrop", "flattenSpans", "undoDepth",
-  "viewportMargin", "moveInputWithCursor", "tabindex", "direction",
+  "autocorrect", "autocapitalize", "theme", "keyMap", "lineWrapping", "gutters",
+  "fixedGutter", "coverGutterNextToScrollbar", "scrollbarStyle", "lineNumbers", "firstLineNumber",
+  "showCursorWhenSelecting", "cursorHeight", "readOnly", "screenReaderLabel", "disableInput",
+  "dragDrop", "flattenSpans", "undoDepth", "viewportMargin", "moveInputWithCursor",
+  "tabindex", "direction",
 ]
 
 ///|

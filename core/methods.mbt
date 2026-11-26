@@ -17,7 +17,7 @@ pub fn Editor::get_doc(self : Editor) -> Doc {
 }
 
 ///|
-pub fn Editor::id(self : Editor) -> Int {
+pub fn Editor::id(self : Editor) -> Int32 {
   self.id
 }
 
@@ -42,7 +42,11 @@ pub fn Editor::cur_op(self : Editor) -> Operation? {
 }
 
 ///|
-pub fn Editor::add_key_map(self : Editor, map : KeyMap, bottom? : Bool = false) -> Unit {
+pub fn Editor::add_key_map(
+  self : Editor,
+  map : KeyMap,
+  bottom~ : Bool = false,
+) -> Unit {
   if bottom {
     self.state.key_maps.push(map)
   } else {
@@ -51,7 +55,11 @@ pub fn Editor::add_key_map(self : Editor, map : KeyMap, bottom? : Bool = false) 
 }
 
 ///|
-pub fn Editor::add_key_map_named(self : Editor, name : String, bottom? : Bool = false) -> Unit {
+pub fn Editor::add_key_map_named(
+  self : Editor,
+  name : String,
+  bottom~ : Bool = false,
+) -> Unit {
   match get_key_map_by_name(name) {
     Some(m) => self.add_key_map(m, bottom~)
     None => ()
@@ -87,8 +95,8 @@ pub fn Editor::remove_key_map_named(self : Editor, name : String) -> Bool {
 pub fn Editor::add_overlay(
   self : Editor,
   mode : @mode.Mode,
-  is_opaque? : Bool = false,
-  priority? : Int = 0,
+  is_opaque~ : Bool = false,
+  priority~ : Int32 = 0,
 ) -> Unit {
   self.op(() => {
     let overlays = self.state.overlays
@@ -96,7 +104,12 @@ pub fn Editor::add_overlay(
     while pos < overlays.length() && overlays[pos].priority <= priority {
       pos += 1
     }
-    overlays.insert(pos, { mode, spec_name: Some(mode.name), is_opaque, priority })
+    overlays.insert(pos, {
+      mode,
+      spec_name: Some(mode.name),
+      is_opaque,
+      priority,
+    })
     self.state.mode_gen += 1
     reg_change(self)
   })
@@ -137,9 +150,9 @@ pub fn Editor::remove_overlay_named(self : Editor, name : String) -> Unit {
 /// string; it defaults to smart (or prev when smartIndent is off).
 pub fn Editor::indent_line(
   self : Editor,
-  n : Int,
+  n : Int32,
   dir? : String,
-  aggressive? : Bool = false,
+  aggressive~ : Bool = false,
 ) -> Unit {
   self.op(() => {
     let dir = match dir {
@@ -162,7 +175,10 @@ pub fn Editor::indent_selection(self : Editor, how : String) -> Unit {
         let from = range.from()
         let to = range.to()
         let start = imax(end, from.line)
-        end = imin(self.doc.last_line(), to.line - (if to.ch != 0 { 0 } else { 1 })) +
+        end = imin(
+            self.doc.last_line(),
+            to.line - (if to.ch != 0 { 0 } else { 1 }),
+          ) +
           1
         for j in start..<end {
           ignore(indent_line(self, j, how))
@@ -191,12 +207,20 @@ pub fn Editor::indent_selection(self : Editor, how : String) -> Unit {
 
 ///|
 /// Fetch the parser token for a given character.
-pub fn Editor::get_token_at(self : Editor, pos : Pos, precise? : Bool = false) -> Token {
+pub fn Editor::get_token_at(
+  self : Editor,
+  pos : Pos,
+  precise~ : Bool = false,
+) -> Token {
   take_token(self, pos, precise)
 }
 
 ///|
-pub fn Editor::get_line_tokens(self : Editor, line : Int, precise? : Bool = false) -> Array[Token] {
+pub fn Editor::get_line_tokens(
+  self : Editor,
+  line : Int32,
+  precise~ : Bool = false,
+) -> Array[Token] {
   take_tokens(self, line, precise)
 }
 
@@ -265,7 +289,7 @@ pub fn register_helper(ty : String, name : String, value : @js.JsVal) -> Unit {
   let reg = match helpers.get(ty) {
     Some(r) => r
     None => {
-      let r = { named: Map([]), global: [] }
+      let r = { named: Map([]), global: [], }
       helpers[ty] = r
       r
     }
@@ -293,7 +317,11 @@ pub fn get_registered_helper(ty : String, name : String) -> @js.JsVal? {
 }
 
 ///|
-pub fn Editor::get_helpers(self : Editor, pos : Pos, ty : String) -> Array[@js.JsVal] {
+pub fn Editor::get_helpers(
+  self : Editor,
+  pos : Pos,
+  ty : String,
+) -> Array[@js.JsVal] {
   let found = []
   guard helpers.get(ty) is Some(help) else { return found }
   let mode = self.get_mode_at(pos)
@@ -338,7 +366,11 @@ pub fn Editor::get_helper(self : Editor, pos : Pos, ty : String) -> @js.JsVal? {
 }
 
 ///|
-pub fn Editor::get_state_after(self : Editor, line? : Int, precise? : Bool = false) -> &@mode.ModeState {
+pub fn Editor::get_state_after(
+  self : Editor,
+  line? : Int32,
+  precise~ : Bool = false,
+) -> &@mode.ModeState {
   let doc = self.doc
   let line = clip_line(doc, line.unwrap_or(doc.first + doc.size() - 1))
   get_context_before(self, line + 1, precise~).state
@@ -351,7 +383,7 @@ pub fn Editor::cursor_coords(
   self : Editor,
   pos? : Pos,
   start? : Bool,
-  mode? : String = "page",
+  mode~ : String = "page",
 ) -> Coords {
   let range = self.doc.sel.primary()
   let p = match pos {
@@ -367,7 +399,11 @@ pub fn Editor::cursor_coords(
 }
 
 ///|
-pub fn Editor::char_coords(self : Editor, pos : Pos, mode? : String = "page") -> Coords {
+pub fn Editor::char_coords(
+  self : Editor,
+  pos : Pos,
+  mode~ : String = "page",
+) -> Coords {
   char_coords(self, clip_pos(self.doc, pos), mode)
 }
 
@@ -376,14 +412,18 @@ pub fn Editor::coords_char(
   self : Editor,
   left : Double,
   top : Double,
-  mode? : String = "page",
+  mode~ : String = "page",
 ) -> Pos {
   let (l, t) = from_coord_system(self, left, top, mode)
   coords_char(self, l, t)
 }
 
 ///|
-pub fn Editor::line_at_height(self : Editor, height : Double, mode? : String = "page") -> Int {
+pub fn Editor::line_at_height(
+  self : Editor,
+  height : Double,
+  mode~ : String = "page",
+) -> Int32 {
   let (_, h) = from_coord_system(self, 0.0, height, mode)
   line_at_height(self.doc, h + self.display.view_offset)
 }
@@ -392,8 +432,8 @@ pub fn Editor::line_at_height(self : Editor, height : Double, mode? : String = "
 pub fn Editor::height_at_line(
   self : Editor,
   line : LineRef,
-  mode? : String = "page",
-  include_widgets? : Bool = false,
+  mode~ : String = "page",
+  include_widgets~ : Bool = false,
 ) -> Double {
   let mut end = false
   let line_obj = match line {
@@ -433,7 +473,7 @@ pub fn Editor::default_char_width(self : Editor) -> Double {
 
 ///|
 /// The currently rendered range: (from, to).
-pub fn Editor::get_viewport(self : Editor) -> (Int, Int) {
+pub fn Editor::get_viewport(self : Editor) -> (Int32, Int32) {
   (self.display.view_from, self.display.view_to)
 }
 
@@ -444,9 +484,9 @@ pub fn Editor::add_widget(
   self : Editor,
   pos : Pos,
   node : @js.Node,
-  scroll? : Bool = false,
-  vert? : String = "",
-  horiz? : String = "",
+  scroll~ : Bool = false,
+  vert~ : String = "",
+  horiz~ : String = "",
 ) -> Unit {
   let display = self.display
   let pos = cursor_coords(self, clip_pos(self.doc, pos), "")
@@ -460,7 +500,10 @@ pub fn Editor::add_widget(
     top = pos.top
   } else if vert == "above" || vert == "near" {
     let vspace = dmax(display.wrapper.client_height(), self.doc.height())
-    let hspace = dmax(display.sizer.client_width(), display.line_space.client_width())
+    let hspace = dmax(
+      display.sizer.client_width(),
+      display.line_space.client_width(),
+    )
     // Default to positioning above (if specified and possible); otherwise
     // default to positioning below
     if (vert == "above" || pos.bottom + node.offset_height() > vspace) &&
@@ -490,7 +533,12 @@ pub fn Editor::add_widget(
   if scroll {
     scroll_into_view_coords(
       self,
-      Coords::new(left, left + node.offset_width(), top, top + node.offset_height()),
+      Coords::new(
+        left,
+        left + node.offset_width(),
+        top,
+        top + node.offset_height(),
+      ),
     )
   }
 }
@@ -518,7 +566,7 @@ pub fn Editor::trigger_on_mouse_down(self : Editor, e : @js.Event) -> Unit {
 ///|
 /// Run a named command. Raises `Pass` if the command passes.
 pub fn Editor::exec_command(self : Editor, cmd : String) -> Unit raise {
-  match commands.get(cmd) {
+  match find_command(cmd) {
     Some(f) => f(self)
     None => ()
   }
@@ -541,9 +589,9 @@ pub fn Editor::trigger_electric(self : Editor, text : String) -> Unit {
 pub fn Editor::find_pos_h(
   self : Editor,
   from : Pos,
-  amount : Int,
+  amount : Int32,
   unit : String,
-  visually? : Bool = false,
+  visually~ : Bool = false,
 ) -> Pos {
   let mut dir = 1
   let mut amount = amount
@@ -562,21 +610,31 @@ pub fn Editor::find_pos_h(
 }
 
 ///|
-pub fn Editor::move_h(self : Editor, dir : Int, unit : String) -> Unit {
-  self.op(() => self.extend_selections_by(
-    range => if self.display.shift || self.doc.extending || range.empty() {
-      find_pos_h(self.doc, range.head, dir, unit, self.options.rtl_move_visually)
-    } else if dir < 0 {
-      range.from()
-    } else {
-      range.to()
-    },
-    origin="+move",
-  ))
+pub fn Editor::move_h(self : Editor, dir : Int32, unit : String) -> Unit {
+  self.op(() => {
+    self.extend_selections_by(
+      range => {
+        if self.display.shift || self.doc.extending || range.empty() {
+          find_pos_h(
+            self.doc,
+            range.head,
+            dir,
+            unit,
+            self.options.rtl_move_visually,
+          )
+        } else if dir < 0 {
+          range.from()
+        } else {
+          range.to()
+        }
+      },
+      origin="+move",
+    )
+  })
 }
 
 ///|
-pub fn Editor::delete_h(self : Editor, dir : Int, unit : String) -> Unit {
+pub fn Editor::delete_h(self : Editor, dir : Int32, unit : String) -> Unit {
   self.op(() => {
     let sel = self.doc.sel
     let doc = self.doc
@@ -599,7 +657,7 @@ pub fn Editor::delete_h(self : Editor, dir : Int, unit : String) -> Unit {
 pub fn Editor::find_pos_v(
   self : Editor,
   from : Pos,
-  amount : Int,
+  amount : Int32,
   unit : String,
   goal_column? : Double,
 ) -> Pos {
@@ -626,7 +684,7 @@ pub fn Editor::find_pos_v(
 }
 
 ///|
-pub fn Editor::move_v(self : Editor, dir : Int, unit : String) -> Unit {
+pub fn Editor::move_v(self : Editor, dir : Int32, unit : String) -> Unit {
   self.op(() => {
     let doc = self.doc
     let goals = []
@@ -646,7 +704,10 @@ pub fn Editor::move_v(self : Editor, dir : Int, unit : String) -> Unit {
         goals.push(head_pos.left)
         let pos = find_pos_v(self, head_pos, dir, unit)
         if unit == "page" && physical_equal(range, doc.sel.primary()) {
-          add_to_scroll_top(self, char_coords(self, pos, "div").top - head_pos.top)
+          add_to_scroll_top(
+            self,
+            char_coords(self, pos, "div").top - head_pos.top,
+          )
         }
         pos
       },
@@ -706,7 +767,10 @@ pub fn Editor::toggle_overwrite(self : Editor, value? : Bool) -> Unit {
   } else {
     rm_class(self.display.cursor_div, "CodeMirror-overwrite")
   }
-  self.emitter.signal("overwriteToggle", [Ed(self), BoolArg(self.state.overwrite)])
+  self.emitter.signal("overwriteToggle", [
+    Ed(self),
+    BoolArg(self.state.overwrite),
+  ])
 }
 
 ///|
@@ -744,7 +808,9 @@ pub fn Editor::get_scroll_info(self : Editor) -> ScrollInfo {
   {
     left: scroller.scroll_left(),
     top: scroller.scroll_top(),
-    height: scroller.scroll_height() - scroll_gap(self) - self.display.bar_height,
+    height: scroller.scroll_height() -
+    scroll_gap(self) -
+    self.display.bar_height,
     width: scroller.scroll_width() - scroll_gap(self) - self.display.bar_width,
     client_height: display_height(self),
     client_width: display_width(self),
@@ -753,7 +819,11 @@ pub fn Editor::get_scroll_info(self : Editor) -> ScrollInfo {
 
 ///|
 /// Scroll the cursor (or a range) into view.
-pub fn Editor::scroll_into_view(self : Editor, pos? : Pos, margin? : Double) -> Unit {
+pub fn Editor::scroll_into_view(
+  self : Editor,
+  pos? : Pos,
+  margin? : Double,
+) -> Unit {
   self.op(() => {
     let (from, margin) = match pos {
       None =>
@@ -763,7 +833,7 @@ pub fn Editor::scroll_into_view(self : Editor, pos? : Pos, margin? : Double) -> 
         )
       Some(p) => (p, margin.unwrap_or(0.0))
     }
-    scroll_to_range(self, { from, to: from, margin })
+    scroll_to_range(self, { from, to: from, margin, })
   })
 }
 
@@ -772,16 +842,16 @@ pub fn Editor::scroll_range_into_view(
   self : Editor,
   from : Pos,
   to : Pos,
-  margin? : Double = 0.0,
+  margin~ : Double = 0.0,
 ) -> Unit {
-  self.op(() => scroll_to_range(self, { from, to, margin }))
+  self.op(() => scroll_to_range(self, { from, to, margin, }))
 }
 
 ///|
 pub fn Editor::scroll_coords_into_view(
   self : Editor,
   rect : Coords,
-  margin? : Double = 0.0,
+  margin~ : Double = 0.0,
 ) -> Unit {
   self.op(() => scroll_to_coords_range(self, rect, rect, margin))
 }
@@ -801,7 +871,11 @@ fn interpret_size(v : String) -> String {
 ///|
 /// Programmatically set the size of the editor (CSS values or pixel
 /// numbers as strings).
-pub fn Editor::set_size(self : Editor, width? : String, height? : String) -> Unit {
+pub fn Editor::set_size(
+  self : Editor,
+  width? : String,
+  height? : String,
+) -> Unit {
   self.op(() => {
     match width {
       Some(w) => self.display.wrapper.set_style("width", interpret_size(w))
@@ -856,7 +930,11 @@ pub fn Editor::refresh(self : Editor) -> Unit {
     reg_change(self)
     self.cur_op.unwrap().force_update = true
     clear_caches(self)
-    scroll_to_coords(self, Some(self.doc.scroll_left), Some(self.doc.scroll_top))
+    scroll_to_coords(
+      self,
+      Some(self.doc.scroll_left),
+      Some(self.doc.scroll_top),
+    )
     update_gutter_space(self.display)
     if (match old_height {
         None => true
@@ -924,7 +1002,13 @@ pub fn Editor::get_gutter_element(self : Editor) -> @js.Node {
 /// line boundaries), "word" (across next word), or "group" (to the start of
 /// next group of word or non-word-non-whitespace chars). The resulting
 /// position will have hit_side=true if it reached the end of the document.
-fn find_pos_h(doc : Doc, pos : Pos, dir : Int, unit : String, visually : Bool) -> Pos {
+fn find_pos_h(
+  doc : Doc,
+  pos : Pos,
+  dir : Int32,
+  unit : String,
+  visually : Bool,
+) -> Pos {
   let old_pos = pos
   let orig_dir = dir
   let mut pos = pos
@@ -956,7 +1040,10 @@ fn find_pos_h(doc : Doc, pos : Pos, dir : Int, unit : String, visually : Bool) -
             pos.line,
             imax(
               0,
-              imin(line_obj.text.length(), pos.ch + dir * (if astral { 2 } else { 1 })),
+              imin(
+                line_obj.text.length(),
+                pos.ch + dir * (if astral { 2 } else { 1 }),
+              ),
             ),
           ),
         )
@@ -969,7 +1056,13 @@ fn find_pos_h(doc : Doc, pos : Pos, dir : Int, unit : String, visually : Bool) -
     match next {
       None =>
         if !bound_to_line && find_next_line() {
-          pos = end_of_line(visually, doc.cm.unwrap(), line_obj, pos.line, line_dir)
+          pos = end_of_line(
+            visually,
+            doc.cm.unwrap(),
+            line_obj,
+            pos.line,
+            line_dir,
+          )
         } else {
           return false
         }
@@ -1037,7 +1130,7 @@ fn find_pos_h(doc : Doc, pos : Pos, dir : Int, unit : String, visually : Bool) -
 /// For relative vertical movement. Dir may be -1 or 1. Unit can be "page"
 /// or "line". The resulting position will have hit_side=true if it reached
 /// the end of the document.
-fn find_pos_v(cm : Editor, pos : Coords, dir : Int, unit : String) -> Pos {
+fn find_pos_v(cm : Editor, pos : Coords, dir : Int32, unit : String) -> Pos {
   let doc = cm.doc
   let x = pos.left
   let mut y = 0.0

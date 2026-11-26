@@ -1,0 +1,12 @@
+import {
+  "codemirror/cm5/js",
+  "codemirror/cm5/jsapi",
+}
+
+supported_targets = "js"
+
+pkgtype(kind: "executable")
+
+options(
+  link: { "js": { "format": "iife" } },
+)

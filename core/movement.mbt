@@ -1,7 +1,7 @@
 // Cursor movement helpers.
 
 ///|
-fn move_char_logically(line : Line, ch : Int, dir : Int) -> Int? {
+fn move_char_logically(line : Line, ch : Int32, dir : Int32) -> Int32? {
   let target = skip_extending_chars(line.text, ch + dir, dir)
   if target < 0 || target > line.text.length() {
     None
@@ -11,15 +11,24 @@ fn move_char_logically(line : Line, ch : Int, dir : Int) -> Int? {
 }
 
 ///|
-fn move_logically(line : Line, start : Pos, dir : Int) -> Pos? {
+fn move_logically(line : Line, start : Pos, dir : Int32) -> Pos? {
   match move_char_logically(line, start.ch, dir) {
     None => None
-    Some(ch) => Some(Pos::new(start.line, ch, sticky=if dir < 0 { After } else { Before }))
+    Some(ch) =>
+      Some(
+        Pos::new(start.line, ch, sticky=if dir < 0 { After } else { Before }),
+      )
   }
 }
 
 ///|
-fn end_of_line(visually : Bool, cm : Editor, line_obj : Line, line_no : Int, dir : Int) -> Pos {
+fn end_of_line(
+  visually : Bool,
+  cm : Editor,
+  line_obj : Line,
+  line_no : Int32,
+  dir : Int32,
+) -> Pos {
   let mut dir = dir
   if visually {
     if cm.doc.direction == "rtl" {
@@ -70,7 +79,7 @@ fn end_of_line(visually : Bool, cm : Editor, line_obj : Line, line_no : Int, dir
 }
 
 ///|
-fn move_visually(cm : Editor, line : Line, start : Pos, dir : Int) -> Pos? {
+fn move_visually(cm : Editor, line : Line, start : Pos, dir : Int32) -> Pos? {
   guard get_order(line, cm.doc.direction) is Parts(bidi) else {
     move_logically(line, start, dir)
   }
@@ -89,9 +98,9 @@ fn move_visually(cm : Editor, line : Line, start : Pos, dir : Int) -> Pos? {
     // Case 1: We move within an ltr part in an ltr editor.
     return move_logically(line, start, dir)
   }
-  let mv = (pos : Int, dir : Int) => move_char_logically(line, pos, dir)
+  let mv = (pos : Int32, dir : Int32) => move_char_logically(line, pos, dir)
   let mut prep : PreparedMeasure? = None
-  let get_wrapped_line_extent = (ch : Int) => {
+  let get_wrapped_line_extent = (ch : Int32) => {
     if !cm.options.line_wrapping {
       return (0, line.text.length())
     }
@@ -124,11 +133,11 @@ fn move_visually(cm : Editor, line : Line, start : Pos, dir : Int) -> Pos? {
           // Case 2: We move within an rtl part or in an rtl editor on the
           // same visual line
           return Some(
-            Pos::new(start.line, ch, sticky=if move_in_storage_order {
-              Before
-            } else {
-              After
-            }),
+            Pos::new(
+              start.line,
+              ch,
+              sticky=if move_in_storage_order { Before } else { After },
+            ),
           )
         }
       None => ()
@@ -137,11 +146,17 @@ fn move_visually(cm : Editor, line : Line, start : Pos, dir : Int) -> Pos? {
 
   // Case 3: Could not move within this bidi part in this visual line, so
   // leave the current bidi part
-  let search_in_visual_line = (part_pos : Int, dir : Int, ext : (Int, Int)) => {
-    let get_res = (ch : Int, move_in_storage_order : Bool) => if move_in_storage_order {
-      Pos::new(start.line, mv(ch, 1).unwrap_or(ch), sticky=Before)
-    } else {
-      Pos::new(start.line, ch, sticky=After)
+  let search_in_visual_line = (
+    part_pos : Int32,
+    dir : Int32,
+    ext : (Int32, Int32),
+  ) => {
+    let get_res = (ch : Int32, move_in_storage_order : Bool) => {
+      if move_in_storage_order {
+        Pos::new(start.line, mv(ch, 1).unwrap_or(ch), sticky=Before)
+      } else {
+        Pos::new(start.line, ch, sticky=After)
+      }
     }
     let mut part_pos = part_pos
     while part_pos >= 0 && part_pos < bidi.length() {
@@ -206,7 +221,10 @@ fn move_visually(cm : Editor, line : Line, start : Pos, dir : Int) -> Pos? {
 ///|
 /// Helper for deleting text near the selection(s), used to implement
 /// backspace, delete, and similar functionality.
-pub fn delete_near_selection(cm : Editor, compute : (Range) -> (Pos, Pos)) -> Unit {
+pub fn delete_near_selection(
+  cm : Editor,
+  compute : (Range) -> (Pos, Pos),
+) -> Unit {
   let ranges = cm.doc.sel.ranges
   let kill : Array[(Pos, Pos)] = []
   // Build up a set of ranges to kill first, merging overlapping ranges.

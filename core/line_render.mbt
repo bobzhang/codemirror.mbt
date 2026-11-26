@@ -41,7 +41,10 @@ fn interpret_token_style(style : String?, options : Options) -> String? {
 fn build_line_content(cm : Editor, line_view : LineView) -> LineBuilder {
   // The padding-right forces the element to have a 'border', which is
   // needed on Webkit to be able to get line-level bounding rectangles.
-  let content = elt_p("span", style=if webkit { "padding-right: .1px" } else { "" })
+  let content = elt_p(
+    "span",
+    style=if webkit { "padding-right: .1px" } else { "" },
+  )
   let builder : LineBuilder = {
     pre: elt_p("pre", children=[content], class_name="CodeMirror-line"),
     content,
@@ -70,7 +73,7 @@ fn build_line_content(cm : Editor, line_view : LineView) -> LineBuilder {
     Some(r) => r.length()
     None => 0
   }
-  for i in 0..=rest_len {
+  for i in 0..<=rest_len {
     let line = if i != 0 {
       line_view.rest.unwrap()[i - 1]
     } else {
@@ -82,7 +85,8 @@ fn build_line_content(cm : Editor, line_view : LineView) -> LineBuilder {
     // deal with browser quirks.
     if has_bad_bidi_rects(cm.display.measure) {
       match get_order(line, cm.doc.direction) {
-        Parts(order) => builder.add_token = build_token_bad_bidi(builder.add_token, order)
+        Parts(order) =>
+          builder.add_token = build_token_bad_bidi(builder.add_token, order)
         _ => ()
       }
     }
@@ -91,16 +95,25 @@ fn build_line_content(cm : Editor, line_view : LineView) -> LineBuilder {
       Some(ext) if physical_equal(ext, line_view) => None
       _ => line_no(line)
     }
-    insert_line_content(line, builder, get_line_styles(cm, line, allow_frontier_update))
+    insert_line_content(
+      line,
+      builder,
+      get_line_styles(cm, line, allow_frontier_update),
+    )
     match line.style_classes {
       Some(sc) => {
         match sc.bg_class {
-          Some(c) => builder.bg_class = Some(join_classes(c, builder.bg_class.unwrap_or("")))
+          Some(c) =>
+            builder.bg_class = Some(
+              join_classes(c, builder.bg_class.unwrap_or("")),
+            )
           None => ()
         }
         match sc.text_class {
           Some(c) =>
-            builder.text_class = Some(join_classes(c, builder.text_class.unwrap_or("")))
+            builder.text_class = Some(
+              join_classes(c, builder.text_class.unwrap_or("")),
+            )
           None => ()
         }
       }
@@ -112,7 +125,9 @@ fn build_line_content(cm : Editor, line_view : LineView) -> LineBuilder {
       builder.map.push({
         start: 0,
         end: 0,
-        node: builder.content.append_child(zero_width_element(cm.display.measure)),
+        node: builder.content.append_child(
+          zero_width_element(cm.display.measure),
+        ),
       })
     }
 
@@ -137,7 +152,11 @@ fn build_line_content(cm : Editor, line_view : LineView) -> LineBuilder {
       None => ()
     }
   }
-  cm.emitter.signal("renderLine", [Ed(cm), LineArg(line_view.line), NodeArg(builder.pre)])
+  cm.emitter.signal("renderLine", [
+    Ed(cm),
+    LineArg(line_view.line),
+    NodeArg(builder.pre),
+  ])
   if builder.pre.class_name() != "" {
     builder.text_class = Some(
       join_classes(builder.pre.class_name(), builder.text_class.unwrap_or("")),
@@ -156,7 +175,7 @@ pub fn default_special_char_placeholder(ch : String) -> @js.Node {
 }
 
 ///|
-extern "js" fn int_to_hex(n : Int) -> String = "(n) => n.toString(16)"
+extern "js" fn int_to_hex(n : Int32) -> String = "(n) => n.toString(16)"
 
 ///|
 /// Build up the DOM representation for a single token, and add it to the
@@ -182,7 +201,11 @@ fn build_token(
   let content = if !special.matches(text) {
     builder.col += text.length()
     let content = text_node(display_text)
-    builder.map.push({ start: builder.pos, end: builder.pos + text.length(), node: content })
+    builder.map.push({
+      start: builder.pos,
+      end: builder.pos + text.length(),
+      node: content,
+    })
     builder.pos += text.length()
     content
   } else {
@@ -198,7 +221,11 @@ fn build_token(
       if skipped != 0 {
         let txt = text_node(slice(display_text, pos, end=pos + skipped))
         ignore(content.append_child(txt))
-        builder.map.push({ start: builder.pos, end: builder.pos + skipped, node: txt })
+        builder.map.push({
+          start: builder.pos,
+          end: builder.pos + skipped,
+          node: txt,
+        })
         builder.col += skipped
         builder.pos += skipped
       }
@@ -233,7 +260,7 @@ fn build_token(
         builder.col += 1
         txt
       }
-      builder.map.push({ start: builder.pos, end: builder.pos + 1, node: txt })
+      builder.map.push({ start: builder.pos, end: builder.pos + 1, node: txt, })
       builder.pos += 1
     }
     content
@@ -253,7 +280,12 @@ fn build_token(
       Some(s) => full_style = full_style + s
       None => ()
     }
-    let token = elt("span", children=[content], class_name=full_style, style=css.unwrap_or(""))
+    let token = elt(
+      "span",
+      children=[content],
+      class_name=full_style,
+      style=css.unwrap_or(""),
+    )
     match attributes {
       Some(attrs) =>
         for k, v in attrs {
@@ -298,9 +330,25 @@ fn split_spaces(text : String, trailing_before : Bool) -> String {
 /// Work around nonsense dimensions being reported for stretches of
 /// right-to-left text.
 fn build_token_bad_bidi(
-  inner : (LineBuilder, String, String?, String?, String?, String?, Map[String, String]?) -> Unit,
+  inner : (
+    LineBuilder,
+    String,
+    String?,
+    String?,
+    String?,
+    String?,
+    Map[String, String]?,
+  ) -> Unit,
   order : Array[BidiSpan],
-) -> (LineBuilder, String, String?, String?, String?, String?, Map[String, String]?) -> Unit {
+) -> (
+  LineBuilder,
+  String,
+  String?,
+  String?,
+  String?,
+  String?,
+  Map[String, String]?,
+) -> Unit {
   (builder, text, style, start_style, end_style, css, attributes) => {
     let style = Some(
       match style {
@@ -322,7 +370,9 @@ fn build_token_bad_bidi(
         }
       }
       if part.to >= end {
-        return inner(builder, text, style, start_style, end_style, css, attributes)
+        return inner(
+          builder, text, style, start_style, end_style, css, attributes,
+        )
       }
       inner(
         builder,
@@ -343,19 +393,21 @@ fn build_token_bad_bidi(
 ///|
 fn build_collapsed_span(
   builder : LineBuilder,
-  size : Int,
+  size : Int32,
   marker : TextMarker,
   ignore_widget : Bool,
 ) -> Unit {
   let mut widget = if ignore_widget { None } else { marker.opts.widget_node }
   match widget {
-    Some(w) => builder.map.push({ start: builder.pos, end: builder.pos + size, node: w })
+    Some(w) =>
+      builder.map.push({ start: builder.pos, end: builder.pos + size, node: w, })
     None => ()
   }
   if !ignore_widget && builder.cm.display.input.needs_content_attribute() {
     let w = match widget {
       Some(w) => w
-      None => builder.content.append_child(@js.create_element(@js.document(), "span"))
+      None =>
+        builder.content.append_child(@js.create_element(@js.document(), "span"))
     }
     w.set_attribute("cm-marker", marker.id.to_string())
     widget = Some(w)
@@ -374,7 +426,11 @@ fn build_collapsed_span(
 ///|
 /// Outputs a number of spans to make up a line, taking highlighting and
 /// marked text into account.
-fn insert_line_content(line : Line, builder : LineBuilder, styles : LineStyles) -> Unit {
+fn insert_line_content(
+  line : Line,
+  builder : LineBuilder,
+  styles : LineStyles,
+) -> Unit {
   let all_text = line.text
   let mut at = 0
   guard line.marked_spans is Some(spans) else {
@@ -416,7 +472,7 @@ fn insert_line_content(line : Line, builder : LineBuilder, styles : LineStyles) 
       collapsed = None
       next_change = infinity
       let found_bookmarks = []
-      let end_styles : Array[(String, Int)] = []
+      let end_styles : Array[(String, Int32)] = []
       for sp in spans {
         let m = sp.marker
         let sp_from = sp.from.unwrap_or(0)
@@ -427,7 +483,8 @@ fn insert_line_content(line : Line, builder : LineBuilder, styles : LineStyles) 
         } else if sp_from <= pos &&
           (match sp.to {
             None => true
-            Some(t) => t > pos || (m.opts.collapsed && t == pos && sp_from == pos)
+            Some(t) =>
+              t > pos || (m.opts.collapsed && t == pos && sp_from == pos)
           }) {
           match sp.to {
             Some(t) =>
@@ -446,11 +503,17 @@ fn insert_line_content(line : Line, builder : LineBuilder, styles : LineStyles) 
             None => ()
           }
           match m.opts.start_style {
-            Some(s) => if sp_from == pos { span_start_style = span_start_style + " " + s }
+            Some(s) =>
+              if sp_from == pos {
+                span_start_style = span_start_style + " " + s
+              }
             None => ()
           }
           match m.opts.end_style {
-            Some(s) => if sp.to == Some(next_change) { end_styles.push((s, next_change)) }
+            Some(s) =>
+              if sp.to == Some(next_change) {
+                end_styles.push((s, next_change))
+              }
             None => ()
           }
           // support for the old title property
@@ -585,7 +648,7 @@ fn insert_line_content(line : Line, builder : LineBuilder, styles : LineStyles) 
 
 ///|
 /// Create a line view for the given line.
-fn LineView::new(doc : Doc, line : Line, line_n : Int) -> LineView {
+fn LineView::new(doc : Doc, line : Line, line_n : Int32) -> LineView {
   let rest = visual_line_continued(line)
   {
     line,
@@ -613,7 +676,7 @@ fn LineView::new(doc : Doc, line : Line, line_n : Int) -> LineView {
 
 ///|
 /// Create a range of LineView objects for the given lines.
-fn build_view_array(cm : Editor, from : Int, to : Int) -> Array[LineView] {
+fn build_view_array(cm : Editor, from : Int32, to : Int32) -> Array[LineView] {
   let array = []
   let mut pos = from
   while pos < to {

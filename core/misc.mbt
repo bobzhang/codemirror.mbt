@@ -5,7 +5,7 @@ pub let scroller_gap : Double = 50.0
 
 ///|
 pub fn Delayed::new() -> Delayed {
-  { id: 0, f: () => (), time: 0.0 }
+  { id: 0, f: () => (), time: 0.0, }
 }
 
 ///|
@@ -22,7 +22,7 @@ fn Delayed::on_timeout(self : Delayed) -> Unit {
 }
 
 ///|
-pub fn Delayed::set(self : Delayed, ms : Int, f : () -> Unit) -> Unit {
+pub fn Delayed::set(self : Delayed, ms : Int32, f : () -> Unit) -> Unit {
   self.f = f
   let time = @js.now() + ms.to_double()
   if self.id == 0 || time < self.time {
@@ -38,7 +38,7 @@ fn[T] lst(arr : Array[T]) -> T {
 }
 
 ///|
-fn[T] index_of_phys(arr : Array[T], elt : T) -> Int {
+fn[T] index_of_phys(arr : Array[T], elt : T) -> Int32 {
   for i, x in arr {
     if physical_equal(x, elt) {
       return i
@@ -48,7 +48,7 @@ fn[T] index_of_phys(arr : Array[T], elt : T) -> Int {
 }
 
 ///|
-fn imin(a : Int, b : Int) -> Int {
+fn imin(a : Int32, b : Int32) -> Int32 {
   if a < b {
     a
   } else {
@@ -57,7 +57,7 @@ fn imin(a : Int, b : Int) -> Int {
 }
 
 ///|
-fn imax(a : Int, b : Int) -> Int {
+fn imax(a : Int32, b : Int32) -> Int32 {
   if a > b {
     a
   } else {
@@ -102,12 +102,12 @@ extern "js" fn math_ceil(d : Double) -> Double = "(d) => Math.ceil(d)"
 extern "js" fn math_floor(d : Double) -> Double = "(d) => Math.floor(d)"
 
 ///|
-fn char_at(s : String, i : Int) -> String {
+fn char_at(s : String, i : Int32) -> String {
   @js.str_char_at(s, i)
 }
 
 ///|
-fn slice(s : String, start : Int, end? : Int) -> String {
+fn slice(s : String, start : Int32, end? : Int32) -> String {
   match end {
     Some(e) => @js.str_slice(s, start, e)
     None => @js.str_slice(s, start, s.length())
@@ -115,12 +115,12 @@ fn slice(s : String, start : Int, end? : Int) -> String {
 }
 
 ///|
-fn index_of(s : String, sub : String, from? : Int = 0) -> Int {
+fn index_of(s : String, sub : String, from~ : Int32 = 0) -> Int32 {
   @js.str_index_of(s, sub, from)
 }
 
 ///|
-fn code_at(s : String, i : Int) -> Int {
+fn code_at(s : String, i : Int32) -> Int32 {
   @js.str_code_at(s, i)
 }
 
@@ -135,9 +135,13 @@ let word_re : @js.RegExp = @js.RegExp::new("\\w")
 ///|
 pub fn is_word_char_basic(ch : String) -> Bool {
   word_re.matches(ch) ||
-  (ch > "\u{80}" &&
-  (@js.to_upper(ch) != @js.to_lower(ch) ||
-  non_ascii_single_case_word_char.matches(ch)))
+  (
+    ch > "\u{80}" &&
+    (
+      @js.to_upper(ch) != @js.to_lower(ch) ||
+      non_ascii_single_case_word_char.matches(ch)
+    )
+  )
 }
 
 ///|
@@ -165,7 +169,7 @@ pub fn is_extending_char(ch : String) -> Bool {
 
 ///|
 /// Returns a number in `[0, str.length]` unless `pos` is outside it.
-pub fn skip_extending_chars(str : String, pos : Int, dir : Int) -> Int {
+pub fn skip_extending_chars(str : String, pos : Int32, dir : Int32) -> Int32 {
   let mut pos = pos
   while (if dir < 0 { pos > 0 } else { pos < str.length() }) &&
         is_extending_char(char_at(str, pos)) {
@@ -177,7 +181,7 @@ pub fn skip_extending_chars(str : String, pos : Int, dir : Int) -> Int {
 ///|
 /// Returns the value in `[from, to]` closest to `from` that satisfies
 /// `pred`. Assumes `to` satisfies `pred`.
-pub fn find_first(pred : (Int) -> Bool, from : Int, to : Int) -> Int {
+pub fn find_first(pred : (Int32) -> Bool, from : Int32, to : Int32) -> Int32 {
   let dir = if from > to { -1 } else { 1 }
   let mut from = from
   let mut to = to

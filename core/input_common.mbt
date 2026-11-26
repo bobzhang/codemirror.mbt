@@ -9,18 +9,18 @@ priv struct LastCopied {
 ///|
 /// Set when copying, so that, when pasting, we know what kind of
 /// selections the copied text was made out of.
-let last_copied : Ref[LastCopied?] = { val: None }
+let last_copied : Ref[LastCopied?] = { val: None, }
 
 ///|
 fn set_last_copied(line_wise : Bool, text : Array[String]) -> Unit {
-  last_copied.val = Some({ line_wise, text })
+  last_copied.val = Some({ line_wise, text, })
 }
 
 ///|
 pub fn apply_text_input(
   cm : Editor,
   inserted : String,
-  deleted : Int,
+  deleted : Int32,
   sel : Selection?,
   origin : String?,
 ) -> Unit {
@@ -37,11 +37,10 @@ pub fn apply_text_input(
   // When pasting N lines into N selections, insert one line per selection
   if paste && sel.ranges.length() > 1 {
     match last_copied.val {
-      Some(lc) if lc.text.join("\n") == inserted => {
+      Some(lc) if lc.text.join("\n") == inserted =>
         if sel.ranges.length() % lc.text.length() == 0 {
           multi_paste = Some(lc.text.map(t => doc.split_lines(t)))
         }
-      }
       _ =>
         if text_lines.length() == sel.ranges.length() &&
           cm.options.paste_lines_per_selection {
@@ -70,7 +69,8 @@ pub fn apply_text_input(
         )
       } else if paste {
         match last_copied.val {
-          Some(lc) if lc.line_wise && lc.text.join("\n") == text_lines.join("\n") => {
+          Some(lc) if lc.line_wise &&
+            lc.text.join("\n") == text_lines.join("\n") => {
             from = Pos::new(from.line, 0)
             to = from
           }
@@ -153,14 +153,23 @@ fn trigger_electric(cm : Editor, inserted : String) -> Unit {
       None =>
         match mode.electric_input {
           Some(re) =>
-            if re.matches(slice(get_line(cm.doc, range.head.line).text, 0, end=range.head.ch)) {
+            if re.matches(
+                slice(
+                  get_line(cm.doc, range.head.line).text,
+                  0,
+                  end=range.head.ch,
+                ),
+              ) {
               indented = indent_line(cm, range.head.line, "smart")
             }
           None => ()
         }
     }
     if indented {
-      signal_later(cm.emitter, "electricInput", [Ed(cm), IntArg(range.head.line)])
+      signal_later(cm.emitter, "electricInput", [
+        Ed(cm),
+        IntArg(range.head.line),
+      ])
     }
   }
 }
@@ -186,7 +195,14 @@ fn disable_browser_magic(
   autocapitalize : Bool,
 ) -> Unit {
   field.set_attribute("autocorrect", if autocorrect { "on" } else { "off" })
-  field.set_attribute("autocapitalize", if autocapitalize { "on" } else { "off" })
+  field.set_attribute(
+    "autocapitalize",
+    if autocapitalize {
+      "on"
+    } else {
+      "off"
+    },
+  )
   field.set_attribute("spellcheck", if spellcheck { "true" } else { "false" })
 }
 

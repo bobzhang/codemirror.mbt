@@ -39,12 +39,9 @@ fn history_change_from_change(doc : Doc, change : ChangeObj) -> HistChange {
   attach_local_spans(doc, hist_change, change.from.line, change.to.line + 1)
   linked_docs(
     doc,
-    (d, _) => attach_local_spans(
-      d,
-      hist_change,
-      change.from.line,
-      change.to.line + 1,
-    ),
+    (d, _) => {
+      attach_local_spans(d, hist_change, change.from.line, change.to.line + 1)
+    },
     shared_hist_only=true,
   )
   hist_change
@@ -104,7 +101,7 @@ fn add_change_to_history(
   doc : Doc,
   change : ChangeObj,
   sel_after : Selection,
-  op_id : Int,
+  op_id : Int32,
 ) -> Unit {
   let hist = doc.history
   hist.undone.clear()
@@ -115,9 +112,13 @@ fn add_change_to_history(
     (match (hist.last_origin, change.origin) {
       (Some(lo), Some(o)) =>
         lo == o &&
-        ((char_at(o, 0) == "+" &&
-        hist.last_mod_time > time - history_event_delay(doc)) ||
-        char_at(o, 0) == "*")
+        (
+          (
+            char_at(o, 0) == "+" &&
+            hist.last_mod_time > time - history_event_delay(doc)
+          ) ||
+          char_at(o, 0) == "*"
+        )
       _ => false
     })
   let cur = if can_merge { last_change_event(hist, same_op) } else { None }
@@ -178,14 +179,16 @@ fn selection_event_can_be_merged(
 ) -> Bool {
   let ch = char_at(origin, 0)
   ch == "*" ||
-  (ch == "+" &&
-  (match prev {
-    Some(Sel(prev)) =>
-      prev.ranges.length() == sel.ranges.length() &&
-      prev.something_selected() == sel.something_selected() &&
-      @js.now() - doc.history.last_sel_time <= history_event_delay(doc)
-    _ => false
-  }))
+  (
+    ch == "+" &&
+    (match prev {
+      Some(Sel(prev)) =>
+        prev.ranges.length() == sel.ranges.length() &&
+        prev.something_selected() == sel.something_selected() &&
+        @js.now() - doc.history.last_sel_time <= history_event_delay(doc)
+      _ => false
+    })
+  )
 }
 
 ///|
@@ -195,7 +198,7 @@ fn selection_event_can_be_merged(
 fn add_selection_to_history(
   doc : Doc,
   sel : Selection,
-  op_id : Int,
+  op_id : Int32,
   origin : String?,
   clear_redo : Bool,
 ) -> Unit {
@@ -204,8 +207,13 @@ fn add_selection_to_history(
     (match (origin, hist.last_sel_origin) {
       (Some(o), Some(lo)) =>
         lo == o &&
-        ((hist.last_mod_time == hist.last_sel_time && hist.last_origin == Some(o)) ||
-        selection_event_can_be_merged(doc, o, hist.done.last(), sel))
+        (
+          (
+            hist.last_mod_time == hist.last_sel_time &&
+            hist.last_origin == Some(o)
+          ) ||
+          selection_event_can_be_merged(doc, o, hist.done.last(), sel)
+        )
       _ => false
     })
   if merge && hist.done.length() > 0 {
@@ -231,7 +239,12 @@ fn push_selection_to_history(sel : Selection, dest : Array[HistEvent]) -> Unit {
 
 ///|
 /// Used to store marked span information in the history.
-fn attach_local_spans(doc : Doc, change : HistChange, from : Int, to : Int) -> Unit {
+fn attach_local_spans(
+  doc : Doc,
+  change : HistChange,
+  from : Int32,
+  to : Int32,
+) -> Unit {
   let mut n = 0
   doc.iter_range(imax(doc.first, from), imin(doc.first + doc.size(), to), line => {
     match line.marked_spans {
@@ -283,7 +296,10 @@ fn get_old_spans(doc : Doc, change : HistChange) -> Array[Array[MarkedSpan]?]? {
 /// Used for un/re-doing changes from the history. Combines the result of
 /// computing the existing spans with the set of spans that existed in the
 /// history.
-fn merge_old_spans(doc : Doc, change : HistChange) -> Array[Array[MarkedSpan]?]? {
+fn merge_old_spans(
+  doc : Doc,
+  change : HistChange,
+) -> Array[Array[MarkedSpan]?]? {
   let old = get_old_spans(doc, change)
   let stretched = stretch_spans_over_change(doc, change.to_change())
   guard old is Some(old) else { return stretched }
@@ -320,8 +336,8 @@ fn merge_old_spans(doc : Doc, change : HistChange) -> Array[Array[MarkedSpan]?]?
 /// document, to split the history in two.
 fn copy_history_array(
   events : Array[HistEvent],
-  new_group? : Array[Int],
-  instantiate_sel? : Bool = false,
+  new_group? : Array[Int32],
+  instantiate_sel~ : Bool = false,
 ) -> Array[HistEvent] {
   let copy = []
   for event in events {
@@ -354,7 +370,7 @@ fn copy_history_array(
           }
           new_changes.push(nc)
         }
-        copy.push(Changes({ changes: new_changes, generation: ev.generation }))
+        copy.push(Changes({ changes: new_changes, generation: ev.generation, }))
       }
     }
   }

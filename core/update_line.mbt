@@ -5,7 +5,7 @@
 fn update_line_for_changes(
   cm : Editor,
   line_view : LineView,
-  line_n : Int,
+  line_n : Int32,
   dims : Dimensions,
 ) -> Unit {
   match line_view.changes {
@@ -114,7 +114,8 @@ fn update_line_text(cm : Editor, line_view : LineView) -> Unit {
     None => ()
   }
   line_view.text = Some(built.pre)
-  if built.bg_class != line_view.bg_class || built.text_class != line_view.text_class {
+  if built.bg_class != line_view.bg_class ||
+    built.text_class != line_view.text_class {
     line_view.bg_class = built.bg_class
     line_view.text_class = built.text_class
     update_line_classes(cm, line_view)
@@ -145,7 +146,7 @@ fn update_line_classes(cm : Editor, line_view : LineView) -> Unit {
 fn update_line_gutter(
   cm : Editor,
   line_view : LineView,
-  line_n : Int,
+  line_n : Int32,
   dims : Dimensions,
 ) -> Unit {
   match line_view.gutter {
@@ -173,10 +174,7 @@ fn update_line_gutter(
       let gb = elt(
         "div",
         class_name="CodeMirror-gutter-background " + gc,
-        style="left: " +
-        px(left_px) +
-        "; width: " +
-        px(dims.gutter_total_width),
+        style="left: " + px(left_px) + "; width: " + px(dims.gutter_total_width),
       )
       line_view.gutter_background = Some(gb)
       cm.display.input.set_uneditable(gb)
@@ -197,7 +195,8 @@ fn update_line_gutter(
     cm.display.input.set_uneditable(gutter_wrap)
     ignore(wrap.insert_before(gutter_wrap, line_view.text.unwrap()))
     match line_view.line.gutter_class {
-      Some(gc) => gutter_wrap.set_class_name(gutter_wrap.class_name() + " " + gc)
+      Some(gc) =>
+        gutter_wrap.set_class_name(gutter_wrap.class_name() + " " + gc)
       None => ()
     }
     if cm.options.line_numbers &&
@@ -212,9 +211,9 @@ fn update_line_gutter(
             text=line_number_for(cm.options, line_n),
             class_name="CodeMirror-linenumber CodeMirror-gutter-elt",
             style="left: " +
-            px(dims.gutter_left.get("CodeMirror-linenumbers").unwrap_or(0.0)) +
-            "; width: " +
-            px(cm.display.line_num_inner_width),
+              px(dims.gutter_left.get("CodeMirror-linenumbers").unwrap_or(0.0)) +
+              "; width: " +
+              px(cm.display.line_num_inner_width),
           ),
         ),
       )
@@ -232,9 +231,9 @@ fn update_line_gutter(
                     children=[found],
                     class_name="CodeMirror-gutter-elt",
                     style="left: " +
-                    px(dims.gutter_left.get(id).unwrap_or(0.0)) +
-                    "; width: " +
-                    px(dims.gutter_width.get(id).unwrap_or(0.0)),
+                      px(dims.gutter_left.get(id).unwrap_or(0.0)) +
+                      "; width: " +
+                      px(dims.gutter_width.get(id).unwrap_or(0.0)),
                   ),
                 ),
               )
@@ -247,7 +246,11 @@ fn update_line_gutter(
 }
 
 ///|
-fn update_line_widgets(cm : Editor, line_view : LineView, dims : Dimensions) -> Unit {
+fn update_line_widgets(
+  cm : Editor,
+  line_view : LineView,
+  dims : Dimensions,
+) -> Unit {
   if line_view.alignable is Some(_) {
     line_view.alignable = None
   }
@@ -269,7 +272,7 @@ fn update_line_widgets(cm : Editor, line_view : LineView, dims : Dimensions) -> 
 fn build_line_element(
   cm : Editor,
   line_view : LineView,
-  line_n : Int,
+  line_n : Int32,
   dims : Dimensions,
 ) -> @js.Node {
   let built = get_line_content(cm, line_view)
@@ -290,7 +293,11 @@ fn build_line_element(
 ///|
 /// A lineView may contain multiple logical lines (when merged by collapsed
 /// spans). The widgets for all of them need to be drawn.
-fn insert_line_widgets(cm : Editor, line_view : LineView, dims : Dimensions) -> Unit {
+fn insert_line_widgets(
+  cm : Editor,
+  line_view : LineView,
+  dims : Dimensions,
+) -> Unit {
   insert_line_widgets_for(cm, line_view.line, line_view, dims, true)
   match line_view.rest {
     Some(rest) =>
@@ -316,10 +323,10 @@ fn insert_line_widgets_for(
       "div",
       children=[widget.node],
       class_name="CodeMirror-linewidget" +
-      (match widget.class_name {
-        Some(c) => " " + c
-        None => ""
-      }),
+        (match widget.class_name {
+          Some(c) => " " + c
+          None => ""
+        }),
     )
     if !widget.handle_mouse_events {
       node.set_attribute("cm-ignore-events", "true")

@@ -3,8 +3,8 @@
 // indicates which one is the primary selection.
 
 ///|
-pub fn Selection::new(ranges : Array[Range], prim_index : Int) -> Selection {
-  { ranges, prim_index, copied: false }
+pub fn Selection::new(ranges : Array[Range], prim_index : Int32) -> Selection {
+  { ranges, prim_index, copied: false, }
 }
 
 ///|
@@ -18,7 +18,7 @@ pub fn Selection::ranges(self : Selection) -> Array[Range] {
 }
 
 ///|
-pub fn Selection::prim_index(self : Selection) -> Int {
+pub fn Selection::prim_index(self : Selection) -> Int32 {
   self.prim_index
 }
 
@@ -61,7 +61,7 @@ pub fn Selection::something_selected(self : Selection) -> Bool {
 
 ///|
 /// Index of the range containing `pos` (through `end`), or -1.
-pub fn Selection::contains(self : Selection, pos : Pos, end? : Pos) -> Int {
+pub fn Selection::contains(self : Selection, pos : Pos, end? : Pos) -> Int32 {
   let end = end.unwrap_or(pos)
   for i, range in self.ranges {
     if cmp(end, range.from()) >= 0 && cmp(pos, range.to()) <= 0 {
@@ -73,7 +73,7 @@ pub fn Selection::contains(self : Selection, pos : Pos, end? : Pos) -> Int {
 
 ///|
 pub fn Range::new(anchor : Pos, head : Pos) -> Range {
-  { anchor, head, goal_column: None }
+  { anchor, head, goal_column: None, }
 }
 
 ///|
@@ -107,7 +107,7 @@ pub fn Range::head(self : Range) -> Pos {
 pub fn normalize_selection(
   cm : Editor?,
   ranges : Array[Range],
-  prim_index : Int,
+  prim_index : Int32,
 ) -> Selection {
   let may_touch = match cm {
     Some(cm) => cm.options.selections_may_touch
@@ -134,11 +134,18 @@ pub fn normalize_selection(
       }
       i -= 1
       ranges.remove(i) |> ignore
-      ranges[i] = Range::new(if inv { to } else { from }, if inv {
-        from
-      } else {
-        to
-      })
+      ranges[i] = Range::new(
+        if inv {
+          to
+        } else {
+          from
+        },
+        if inv {
+          from
+        } else {
+          to
+        },
+      )
     }
     i += 1
   }

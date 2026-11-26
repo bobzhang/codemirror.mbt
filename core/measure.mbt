@@ -47,7 +47,11 @@ fn display_height(cm : Editor) -> Double {
 
 ///|
 /// Ensure the lineView.wrapping.heights array is populated.
-fn ensure_line_heights(cm : Editor, line_view : LineView, rect : @js.Rect) -> Unit {
+fn ensure_line_heights(
+  cm : Editor,
+  line_view : LineView,
+  rect : @js.Rect,
+) -> Unit {
   let wrapping = cm.options.line_wrapping
   let cur_width = if wrapping { display_width(cm) } else { 0.0 }
   let measure = line_view.measure.unwrap()
@@ -79,27 +83,39 @@ priv struct LineMapInfo {
 
 ///|
 /// Find a line map and a measurement cache for the given line number.
-fn map_from_line_view(line_view : LineView, line : Line, line_n : Int) -> LineMapInfo {
+fn map_from_line_view(
+  line_view : LineView,
+  line : Line,
+  line_n : Int32,
+) -> LineMapInfo {
   let measure = line_view.measure.unwrap()
   if physical_equal(line_view.line, line) {
-    return { map: measure.map, cache: measure.cache, before: false }
+    return { map: measure.map, cache: measure.cache, before: false, }
   }
   match line_view.rest {
     Some(rest) => {
       for i, l in rest {
         if physical_equal(l, line) {
-          return { map: measure.maps[i], cache: measure.caches[i], before: false }
+          return {
+            map: measure.maps[i],
+            cache: measure.caches[i],
+            before: false,
+          }
         }
       }
       for i, l in rest {
         if line_no_(l) > line_n {
-          return { map: measure.maps[i], cache: measure.caches[i], before: true }
+          return {
+            map: measure.maps[i],
+            cache: measure.caches[i],
+            before: true,
+          }
         }
       }
     }
     None => ()
   }
-  { map: measure.map, cache: measure.cache, before: false }
+  { map: measure.map, cache: measure.cache, before: false, }
 }
 
 ///|
@@ -119,13 +135,13 @@ fn update_external_measurement(cm : Editor, line : Line) -> LineView {
 
 ///|
 /// Get a box (in line-local coordinates) for a given character.
-fn measure_char(cm : Editor, line : Line, ch : Int, bias? : String) -> Coords {
+fn measure_char(cm : Editor, line : Line, ch : Int32, bias? : String) -> Coords {
   measure_char_prepared(cm, prepare_measure_for_line(cm, line), ch, bias?)
 }
 
 ///|
 /// Find a line view that corresponds to the given line number.
-fn find_view_for_line(cm : Editor, line_n : Int) -> LineView? {
+fn find_view_for_line(cm : Editor, line_n : Int32) -> LineView? {
   if line_n >= cm.display.view_from && line_n < cm.display.view_to {
     return Some(cm.display.view[find_view_index(cm, line_n)])
   }
@@ -190,9 +206,9 @@ fn prepare_measure_for_line(cm : Editor, line : Line) -> PreparedMeasure {
 fn measure_char_prepared(
   cm : Editor,
   prepared : PreparedMeasure,
-  ch : Int,
+  ch : Int32,
   bias? : String,
-  var_height? : Bool = false,
+  var_height~ : Bool = false,
 ) -> Coords {
   let ch = if prepared.before { -1 } else { ch }
   let key = ch.to_string() + bias.unwrap_or("")
@@ -234,21 +250,21 @@ fn measure_char_prepared(
 ///|
 priv struct NodeAndOffset {
   node : @js.Node
-  start : Int
-  end : Int
+  start : Int32
+  end : Int32
   collapse : String?
-  cover_start : Int
-  cover_end : Int
+  cover_start : Int32
+  cover_end : Int32
 }
 
 ///|
 fn node_and_offset_in_line_map(
   map : Array[LineMapItem],
-  ch : Int,
+  ch : Int32,
   bias : String?,
 ) -> NodeAndOffset {
   let mut node = map[0].node
-  let mut start : Int? = None
+  let mut start : Int32? = None
   let mut end = 0
   let mut collapse : String? = None
   let mut m_start = 0
@@ -266,8 +282,7 @@ fn node_and_offset_in_line_map(
     } else if ch < m_end {
       start = Some(ch - m_start)
       end = ch - m_start + 1
-    } else if i == map.length() - 1 ||
-      (ch == m_end && map[i + 1].start > ch) {
+    } else if i == map.length() - 1 || (ch == m_end && map[i + 1].start > ch) {
       end = m_end - m_start
       start = Some(end - 1)
       if ch >= m_end {
@@ -278,13 +293,7 @@ fn node_and_offset_in_line_map(
       node = map[i].node
       if m_start == m_end &&
         bias ==
-        Some(
-          if node.get_bool_prop("insertLeft") {
-            "left"
-          } else {
-            "right"
-          },
-        ) {
+        Some(if node.get_bool_prop("insertLeft") { "left" } else { "right" }) {
         collapse = bias
       }
       if bias == Some("left") && s == 0 {
@@ -330,16 +339,16 @@ priv struct RectD {
 ///|
 fn rect_of(r : @js.Rect) -> RectD {
   if r.is_nullish() {
-    { left: 0.0, right: 0.0, top: 0.0, bottom: 0.0 }
+    { left: 0.0, right: 0.0, top: 0.0, bottom: 0.0, }
   } else {
-    { left: r.left(), right: r.right(), top: r.top(), bottom: r.bottom() }
+    { left: r.left(), right: r.right(), top: r.top(), bottom: r.bottom(), }
   }
 }
 
 ///|
 fn get_useful_rect_range(r : @js.DomRange, bias : String?) -> RectD {
   let n = r.client_rect_count()
-  let mut rect : RectD = { left: 0.0, right: 0.0, top: 0.0, bottom: 0.0 }
+  let mut rect : RectD = { left: 0.0, right: 0.0, top: 0.0, bottom: 0.0, }
   if bias == Some("left") {
     for i in 0..<n {
       rect = rect_of(r.client_rect_at(i))
@@ -362,7 +371,7 @@ fn get_useful_rect_range(r : @js.DomRange, bias : String?) -> RectD {
 fn measure_char_inner(
   cm : Editor,
   prepared : PreparedMeasure,
-  ch : Int,
+  ch : Int32,
   bias : String?,
 ) -> MeasureResult {
   let place = node_and_offset_in_line_map(prepared.map, ch, bias)
@@ -371,17 +380,21 @@ fn measure_char_inner(
   let mut end = place.end
   let mut collapse = place.collapse
   let mut bias = bias
-  let mut rect : RectD = { left: 0.0, right: 0.0, top: 0.0, bottom: 0.0 }
+  let mut rect : RectD = { left: 0.0, right: 0.0, top: 0.0, bottom: 0.0, }
   if node.node_type() == 3 {
     // If it is a text node, use a range to retrieve the coordinates.
     for _ in 0..<4 {
       // Retry a maximum of 4 times when nonsense rectangles are returned
       while start > 0 &&
-            is_extending_char(char_at(prepared.line.text, place.cover_start + start)) {
+            is_extending_char(
+              char_at(prepared.line.text, place.cover_start + start),
+            ) {
         start -= 1
       }
       while place.cover_start + end < place.cover_end &&
-            is_extending_char(char_at(prepared.line.text, place.cover_start + end)) {
+            is_extending_char(
+              char_at(prepared.line.text, place.cover_start + end),
+            ) {
         end += 1
       }
       rect = get_useful_rect_range(@js.range_on(node, start, end, node), bias)
@@ -400,7 +413,9 @@ fn measure_char_inner(
     }
     let n = node.client_rect_count()
     rect = if cm.options.line_wrapping && n > 1 {
-      rect_of(node.client_rect_at(if bias == Some("right") { n - 1 } else { 0 }))
+      rect_of(
+        node.client_rect_at(if bias == Some("right") { n - 1 } else { 0 }),
+      )
     } else {
       rect_of(node.get_bounding_client_rect())
     }
@@ -426,8 +441,16 @@ fn measure_char_inner(
     prect.left(),
     top,
     bottom: bot,
-    rtop: if cm.options.single_cursor_height_per_line { top } else { rtop },
-    rbottom: if cm.options.single_cursor_height_per_line { bot } else { rbot },
+    rtop: if cm.options.single_cursor_height_per_line {
+      top
+    } else {
+      rtop
+    },
+    rbottom: if cm.options.single_cursor_height_per_line {
+      bot
+    } else {
+      rbot
+    },
     bogus: rect.left == 0.0 && rect.right == 0.0,
   }
 }
@@ -439,7 +462,8 @@ fn clear_line_measurement_cache_for(line_view : LineView) -> Unit {
       m.cache = Map([])
       m.heights = None
       match line_view.rest {
-        Some(rest) => for i in 0..<rest.length() {
+        Some(rest) =>
+          for i in 0..<rest.length() {
             if i < m.caches.length() {
               m.caches[i] = Map([])
             }
@@ -506,7 +530,7 @@ fn into_coord_system(
   line_obj : Line,
   rect : Coords,
   context : String,
-  include_widgets? : Bool = false,
+  include_widgets~ : Bool = false,
 ) -> Coords {
   if !include_widgets {
     let height = widget_top_height(line_obj)
@@ -575,7 +599,12 @@ fn char_coords(
     Some(l) => l
     None => get_line(cm.doc, pos.line)
   }
-  into_coord_system(cm, line_obj, measure_char(cm, line_obj, pos.ch, bias?), context)
+  into_coord_system(
+    cm,
+    line_obj,
+    measure_char(cm, line_obj, pos.ch, bias?),
+    context,
+  )
 }
 
 ///|
@@ -588,7 +617,7 @@ fn cursor_coords(
   context : String,
   line_obj? : Line,
   prepared_measure? : PreparedMeasure,
-  var_height? : Bool = false,
+  var_height~ : Bool = false,
 ) -> Coords {
   let line_obj = match line_obj {
     Some(l) => l
@@ -598,7 +627,7 @@ fn cursor_coords(
     Some(p) => p
     None => prepare_measure_for_line(cm, line_obj)
   }
-  let get = (ch : Int, right : Bool) => {
+  let get = (ch : Int32, right : Bool) => {
     let m = measure_char_prepared(
       cm,
       prepared_measure,
@@ -624,9 +653,16 @@ fn cursor_coords(
     sticky = Some(After)
   }
   guard order is Parts(order) else {
-    get(if sticky == Some(Before) { ch - 1 } else { ch }, sticky == Some(Before))
+    get(
+      if sticky == Some(Before) {
+        ch - 1
+      } else {
+        ch
+      },
+      sticky == Some(Before),
+    )
   }
-  let get_bidi = (ch : Int, part_pos : Int, invert : Bool) => {
+  let get_bidi = (ch : Int32, part_pos : Int32, invert : Bool) => {
     let part = order[part_pos]
     let right = part.level == 1
     get(if invert { ch - 1 } else { ch }, right != invert)
@@ -656,10 +692,10 @@ fn estimate_coords(cm : Editor, pos : Pos) -> Coords {
 
 ///|
 fn pos_with_info(
-  line : Int,
-  ch : Int,
+  line : Int32,
+  ch : Int32,
   sticky : Sticky?,
-  outside : Int,
+  outside : Int32,
   x_rel : Double,
 ) -> Pos {
   let pos = Pos::new(line, ch, sticky?)
@@ -694,12 +730,7 @@ fn coords_char(cm : Editor, x : Double, y : Double) -> Pos {
     let found = coords_char_inner(cm, line_obj, line_n, x, y)
     let collapsed = collapsed_span_around(
       line_obj,
-      found.ch +
-      (if found.x_rel > 0.0 || found.outside > 0 {
-        1
-      } else {
-        0
-      }),
+      found.ch + (if found.x_rel > 0.0 || found.outside > 0 { 1 } else { 0 }),
     )
     guard collapsed is Some(collapsed) else { return found }
     let range_end = collapsed.find_side(1).unwrap()
@@ -718,7 +749,7 @@ fn wrapped_line_extent(
   line_obj : Line,
   prepared_measure : PreparedMeasure,
   y : Double,
-) -> (Int, Int) {
+) -> (Int32, Int32) {
   let y = y - widget_top_height(line_obj)
   let end = line_obj.text.length()
   let begin = find_first(
@@ -739,18 +770,18 @@ fn wrapped_line_extent_char(
   cm : Editor,
   line_obj : Line,
   prepared_measure : PreparedMeasure?,
-  target : Int,
-) -> (Int, Int) {
+  target : Int32,
+) -> (Int32, Int32) {
   let pm = match prepared_measure {
     Some(p) => p
     None => prepare_measure_for_line(cm, line_obj)
   }
   let target_top = into_coord_system(
-    cm,
-    line_obj,
-    measure_char_prepared(cm, pm, target),
-    "line",
-  ).top
+      cm,
+      line_obj,
+      measure_char_prepared(cm, pm, target),
+      "line",
+    ).top
   wrapped_line_extent(cm, line_obj, pm, target_top)
 }
 
@@ -771,7 +802,7 @@ fn box_is_after(b : Coords, x : Double, y : Double, left : Bool) -> Bool {
 fn coords_char_inner(
   cm : Editor,
   line_obj : Line,
-  line_no : Int,
+  line_no : Int32,
   x : Double,
   y : Double,
 ) -> Pos {
@@ -790,7 +821,9 @@ fn coords_char_inner(
   match order {
     Parts(order) => {
       let part = if cm.options.line_wrapping {
-        coords_bidi_part_wrapped(cm, line_obj, line_no, prepared_measure, order, x, y)
+        coords_bidi_part_wrapped(
+          cm, line_obj, line_no, prepared_measure, order, x, y,
+        )
       } else {
         coords_bidi_part(cm, line_obj, line_no, prepared_measure, order, x, y)
       }
@@ -808,7 +841,7 @@ fn coords_char_inner(
   // A binary search to find the first character whose bounding box starts
   // after the coordinates. If we run across any whose box wrap the
   // coordinates, store that.
-  let mut ch_around : Int? = None
+  let mut ch_around : Int32? = None
   let mut box_around : Coords? = None
   let mut ch = find_first(
     ch => {
@@ -852,13 +885,15 @@ fn coords_char_inner(
         After
       } else if ch == line_obj.text.length() {
         Before
-      } else if (measure_char_prepared(
-          cm,
-          prepared_measure,
-          ch - (if ltr { 1 } else { 0 }),
-        ).bottom +
-        widget_height <=
-        y) ==
+      } else if (
+          measure_char_prepared(
+            cm,
+            prepared_measure,
+            ch - (if ltr { 1 } else { 0 }),
+          ).bottom +
+          widget_height <=
+          y
+        ) ==
         ltr {
         After
       } else {
@@ -891,7 +926,7 @@ fn coords_char_inner(
 fn coords_bidi_part(
   cm : Editor,
   line_obj : Line,
-  line_no : Int,
+  line_no : Int32,
   prepared_measure : PreparedMeasure,
   order : Array[BidiSpan],
   x : Double,
@@ -908,11 +943,15 @@ fn coords_bidi_part(
       box_is_after(
         cursor_coords(
           cm,
-          Pos::new(line_no, if ltr { part.to } else { part.from }, sticky=if ltr {
-            Before
-          } else {
-            After
-          }),
+          Pos::new(
+            line_no,
+            if ltr {
+              part.to
+            } else {
+              part.from
+            },
+            sticky=if ltr { Before } else { After },
+          ),
           "line",
           line_obj~,
           prepared_measure~,
@@ -933,11 +972,15 @@ fn coords_bidi_part(
     let ltr = part.level != 1
     let start = cursor_coords(
       cm,
-      Pos::new(line_no, if ltr { part.from } else { part.to }, sticky=if ltr {
-        After
-      } else {
-        Before
-      }),
+      Pos::new(
+        line_no,
+        if ltr {
+          part.from
+        } else {
+          part.to
+        },
+        sticky=if ltr { After } else { Before },
+      ),
       "line",
       line_obj~,
       prepared_measure~,
@@ -956,7 +999,7 @@ let space_char_re : @js.RegExp = @js.RegExp::new("\\s")
 fn coords_bidi_part_wrapped(
   cm : Editor,
   line_obj : Line,
-  _line_no : Int,
+  _line_no : Int32,
   prepared_measure : PreparedMeasure,
   order : Array[BidiSpan],
   x : Double,
@@ -978,14 +1021,14 @@ fn coords_bidi_part_wrapped(
     }
     let ltr = p.level != 1
     let end_x = measure_char_prepared(
-      cm,
-      prepared_measure,
-      if ltr {
-        imin(end, p.to) - 1
-      } else {
-        imax(begin, p.from)
-      },
-    ).right
+        cm,
+        prepared_measure,
+        if ltr {
+          imin(end, p.to) - 1
+        } else {
+          imax(begin, p.from)
+        },
+      ).right
     // Weigh against spans ending before this, so that they are only picked
     // if nothing ends after
     let dist = if end_x < x { x - end_x + 1.0e9 } else { end_x - x }
@@ -1000,16 +1043,16 @@ fn coords_bidi_part_wrapped(
   }
   // Clip the part to the wrapped line.
   if part.from < begin {
-    part = { from: begin, to: part.to, level: part.level }
+    part = { from: begin, to: part.to, level: part.level, }
   }
   if part.to > end {
-    part = { from: part.from, to: end, level: part.level }
+    part = { from: part.from, to: end, level: part.level, }
   }
   part
 }
 
 ///|
-let measure_text : Ref[@js.Node?] = { val: None }
+let measure_text : Ref[@js.Node?] = { val: None, }
 
 ///|
 /// Compute the default text height.
@@ -1161,8 +1204,8 @@ fn estimate_line_heights(cm : Editor) -> Unit {
 fn pos_from_mouse(
   cm : Editor,
   e : @js.Event,
-  liberal? : Bool = false,
-  for_rect? : Bool = false,
+  liberal~ : Bool = false,
+  for_rect~ : Bool = false,
 ) -> Pos? {
   let display = cm.display
   if !liberal && e.target().get_attribute("cm-not-content") == Some("true") {
@@ -1179,10 +1222,10 @@ fn pos_from_mouse(
     let line = get_line(cm.doc, coords.line).text
     if line.length() == coords.ch {
       let col_diff = @mode.count_column(
-        line,
-        end=line.length(),
-        cm.options.tab_size,
-      ) -
+          line,
+          end=line.length(),
+          cm.options.tab_size,
+        ) -
         line.length()
       coords = Pos::new(
         coords.line,
@@ -1200,7 +1243,7 @@ fn pos_from_mouse(
 ///|
 /// Find the view element corresponding to a given line. Returns -1 when the
 /// line isn't visible.
-fn find_view_index(cm : Editor, n : Int) -> Int {
+fn find_view_index(cm : Editor, n : Int32) -> Int32 {
   if n >= cm.display.view_to {
     return -1
   }

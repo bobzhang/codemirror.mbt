@@ -1,7 +1,11 @@
 // DISPLAY DRAWING
 
 ///|
-fn DisplayUpdate::new(cm : Editor, viewport : Viewport?, force : Bool) -> DisplayUpdate {
+fn DisplayUpdate::new(
+  cm : Editor,
+  viewport : Viewport?,
+  force : Bool,
+) -> DisplayUpdate {
   let display = cm.display
   {
     viewport,
@@ -52,9 +56,9 @@ fn maybe_clip_scrollbars(cm : Editor) -> Unit {
 priv struct SelectionSnapshot {
   active_elt : @js.Node
   anchor_node : @js.Node?
-  anchor_offset : Int
+  anchor_offset : Int32
   focus_node : @js.Node?
-  focus_offset : Int
+  focus_offset : Int32
 }
 
 ///|
@@ -107,7 +111,12 @@ fn restore_selection(snapshot : SelectionSnapshot?) -> Unit {
         if contains(body, an) && contains(body, fnode) {
           let doc = snapshot.active_elt.owner_document()
           let sel = doc.default_view().get_selection()
-          let range = @js.range_on(an, snapshot.anchor_offset, snapshot.anchor_offset, an)
+          let range = @js.range_on(
+            an,
+            snapshot.anchor_offset,
+            snapshot.anchor_offset,
+            an,
+          )
           range.collapse(false)
           sel.remove_all_ranges()
           sel.add_range(range)
@@ -153,7 +162,10 @@ fn update_display_if_needed(cm : Editor, update : DisplayUpdate) -> Bool {
 
   // Compute a suitable new viewport (from & to)
   let end = doc.first + doc.size()
-  let mut from = imax(update.visible.from - cm.options.viewport_margin, doc.first)
+  let mut from = imax(
+    update.visible.from - cm.options.viewport_margin,
+    doc.first,
+  )
   let mut to = imin(end, update.visible.to + cm.options.viewport_margin)
   if display.view_from < from && from - display.view_from < 20 {
     from = imax(doc.first, display.view_from)
@@ -182,7 +194,11 @@ fn update_display_if_needed(cm : Editor, update : DisplayUpdate) -> Bool {
     None => true
     Some(u) => u >= display.view_to
   }
-  if !different && to_update == 0 && !update.force && same_view && line_numbers_ok {
+  if !different &&
+    to_update == 0 &&
+    !update.force &&
+    same_view &&
+    line_numbers_ok {
     return false
   }
 
@@ -291,7 +307,11 @@ fn update_display_simple(cm : Editor, viewport : Viewport?) -> Unit {
 /// Sync the actual display DOM structure with display.view, removing nodes
 /// for lines that are no longer in view, and creating the ones that are not
 /// there yet, and updating the ones that are out of date.
-fn patch_display(cm : Editor, update_numbers_from : Int?, dims : Dimensions) -> Unit {
+fn patch_display(
+  cm : Editor,
+  update_numbers_from : Int32?,
+  dims : Dimensions,
+) -> Unit {
   let display = cm.display
   let line_numbers = cm.options.line_numbers
   let container = display.line_div

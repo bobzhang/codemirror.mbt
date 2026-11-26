@@ -2,7 +2,7 @@
 // updates are batched and executed at once.
 
 ///|
-let next_op_id : Ref[Int] = { val: 0 }
+let next_op_id : Ref[Int32] = { val: 0, }
 
 ///|
 /// Start a new operation.
@@ -99,7 +99,7 @@ fn end_operation_r1(op : Operation) -> Unit {
     Some(
       DisplayUpdate::new(
         cm,
-        Some({ top: op.scroll_top, bottom: None, ensure: op.scroll_to_pos }),
+        Some({ top: op.scroll_top, bottom: None, ensure: op.scroll_to_pos, }),
         op.force_update,
       ),
     )
@@ -207,9 +207,11 @@ fn end_operation_finish(op : Operation) -> Unit {
 
   // Abort mouse wheel delta measurement, when scrolling explicitly
   if display.wheel_start_x is Some(_) &&
-    (op.scroll_top is Some(_) ||
-    op.scroll_left is Some(_) ||
-    op.scroll_to_pos is Some(_)) {
+    (
+      op.scroll_top is Some(_) ||
+      op.scroll_left is Some(_) ||
+      op.scroll_to_pos is Some(_)
+    ) {
     display.wheel_start_x = None
   }
 
@@ -277,9 +279,9 @@ pub fn[T] run_in_op(cm : Editor, f : () -> T) -> T {
     return f()
   }
   start_operation(cm)
-  let r = f()
-  end_operation(cm)
-  r
+  let r : Ref[T?] = { val: None, }
+  @js.try_finally(() => r.val = Some(f()), () => end_operation(cm))
+  r.val.unwrap()
 }
 
 ///|

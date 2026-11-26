@@ -3,9 +3,9 @@
 ///|
 fn iterate_bidi_sections(
   order : BidiOrder,
-  from : Int,
-  to : Int,
-  f : (Int, Int, String, Int) -> Unit,
+  from : Int32,
+  to : Int32,
+  f : (Int32, Int32, String, Int32) -> Unit,
 ) -> Unit {
   guard order is Parts(parts) else { return f(from, to, "ltr", 0) }
   let mut found = false
@@ -30,10 +30,14 @@ fn iterate_bidi_sections(
 }
 
 ///|
-let bidi_other : Ref[Int?] = { val: None }
+let bidi_other : Ref[Int32?] = { val: None, }
 
 ///|
-fn get_bidi_part_at(order : Array[BidiSpan], ch : Int, sticky : Sticky?) -> Int? {
+fn get_bidi_part_at(
+  order : Array[BidiSpan],
+  ch : Int32,
+  sticky : Sticky?,
+) -> Int32? {
   let mut found = None
   bidi_other.val = None
   for i, cur in order {
@@ -68,7 +72,7 @@ let low_types : String = "bbbbbbbbbtstwsbbbbbbbbbbbbbbssstwNN%%%NNNNNN,N,N111111
 let arabic_types : String = "nnnnnnNNr%%r,rNNmmmmmmmmmmmrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrmmmmmmmmmmmmmmmmmmmmmnnnnnnnnnn%nnrrrmrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrmmmmmmmnNmmmmmmrrmmNmmmmrr1111111111"
 
 ///|
-fn char_type(code : Int) -> String {
+fn char_type(code : Int32) -> String {
   if code <= 0xf7 {
     char_at(low_types, code)
   } else if 0x590 <= code && code <= 0x5f4 {
@@ -87,7 +91,9 @@ fn char_type(code : Int) -> String {
 }
 
 ///|
-let bidi_re : @js.RegExp = @js.RegExp::new("[\\u0590-\\u05f4\\u0600-\\u06ff\\u0700-\\u08ac]")
+let bidi_re : @js.RegExp = @js.RegExp::new(
+  "[\\u0590-\\u05f4\\u0600-\\u06ff\\u0700-\\u08ac]",
+)
 
 ///|
 fn is_neutral(t : String) -> Bool {
@@ -234,7 +240,7 @@ fn bidi_ordering(str : String, direction : String) -> BidiOrder {
       while i < len && counts_as_left(types[i]) {
         i += 1
       }
-      order.push({ level: 0, from: start, to: i })
+      order.push({ level: 0, from: start, to: i, })
     } else {
       let mut pos = i
       let mut at = order.length()
@@ -247,7 +253,7 @@ fn bidi_ordering(str : String, direction : String) -> BidiOrder {
       while j < i {
         if counts_as_num(types[j]) {
           if pos < j {
-            order.insert(at, { level: 1, from: pos, to: j })
+            order.insert(at, { level: 1, from: pos, to: j, })
             at += is_rtl
           }
           let nstart = j
@@ -255,7 +261,7 @@ fn bidi_ordering(str : String, direction : String) -> BidiOrder {
           while j < i && counts_as_num(types[j]) {
             j += 1
           }
-          order.insert(at, { level: 2, from: nstart, to: j })
+          order.insert(at, { level: 2, from: nstart, to: j, })
           at += is_rtl
           pos = j
         } else {
@@ -263,7 +269,7 @@ fn bidi_ordering(str : String, direction : String) -> BidiOrder {
         }
       }
       if pos < i {
-        order.insert(at, { level: 1, from: pos, to: i })
+        order.insert(at, { level: 1, from: pos, to: i, })
       }
     }
   }
@@ -272,7 +278,7 @@ fn bidi_ordering(str : String, direction : String) -> BidiOrder {
       match leading_space_re.match_str(str) {
         Some(m) => {
           order[0].from = m.text().length()
-          order.insert(0, { level: 0, from: 0, to: m.text().length() })
+          order.insert(0, { level: 0, from: 0, to: m.text().length(), })
         }
         None => ()
       }
@@ -281,7 +287,7 @@ fn bidi_ordering(str : String, direction : String) -> BidiOrder {
       match trailing_space_re.match_str(str) {
         Some(m) => {
           lst(order).to -= m.text().length()
-          order.push({ level: 0, from: len - m.text().length(), to: len })
+          order.push({ level: 0, from: len - m.text().length(), to: len, })
         }
         None => ()
       }

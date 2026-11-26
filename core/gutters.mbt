@@ -1,7 +1,10 @@
 // Gutters and line numbers.
 
 ///|
-fn get_gutters(gutters : Array[GutterSpec], line_numbers : Bool) -> Array[GutterSpec] {
+fn get_gutters(
+  gutters : Array[GutterSpec],
+  line_numbers : Bool,
+) -> Array[GutterSpec] {
   let result = []
   let mut saw_line_numbers = false
   for g in gutters {
@@ -15,7 +18,7 @@ fn get_gutters(gutters : Array[GutterSpec], line_numbers : Bool) -> Array[Gutter
     result.push(g)
   }
   if line_numbers && !saw_line_numbers {
-    result.push({ class_name: "CodeMirror-linenumbers", style: None })
+    result.push({ class_name: "CodeMirror-linenumbers", style: None, })
   }
   result
 }
@@ -40,7 +43,13 @@ fn render_gutters(display : Display) -> Unit {
       display.line_gutter = Some(g_elt)
       g_elt.set_style(
         "width",
-        px(if display.line_num_width != 0.0 { display.line_num_width } else { 1.0 }),
+        px(
+          if display.line_num_width != 0.0 {
+            display.line_num_width
+          } else {
+            1.0
+          },
+        ),
       )
     }
   }
@@ -120,7 +129,10 @@ fn maybe_update_line_number_width(cm : Editor) -> Bool {
     match display.line_gutter {
       Some(lg) => {
         lg.set_style("width", "")
-        display.line_num_inner_width = dmax(inner_w, lg.offset_width() - padding) +
+        display.line_num_inner_width = dmax(
+            inner_w,
+            lg.offset_width() - padding,
+          ) +
           1.0
         display.line_num_width = display.line_num_inner_width + padding
         display.line_num_chars = Some(

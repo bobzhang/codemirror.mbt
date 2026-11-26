@@ -13,12 +13,7 @@ fn change_end_of(from : Pos, to : Pos, text : Array[String]) -> Pos {
   }
   Pos::new(
     from.line + text.length() - 1,
-    lst(text).length() +
-    (if text.length() == 1 {
-      from.ch
-    } else {
-      0
-    }),
+    lst(text).length() + (if text.length() == 1 { from.ch } else { 0 }),
   )
 }
 
@@ -45,10 +40,12 @@ fn adjust_for_change(pos : Pos, change : ChangeObj) -> Pos {
 
 ///|
 fn compute_sel_after_change(doc : Doc, change : ChangeObj) -> Selection {
-  let out = doc.sel.ranges.map(range => Range::new(
-    adjust_for_change(range.anchor, change),
-    adjust_for_change(range.head, change),
-  ))
+  let out = doc.sel.ranges.map(range => {
+    Range::new(
+      adjust_for_change(range.anchor, change),
+      adjust_for_change(range.head, change),
+    )
+  })
   normalize_selection(doc.cm, out, doc.sel.prim_index)
 }
 
@@ -80,11 +77,9 @@ fn compute_replaced_sel(
     if hint == "around" {
       let range = doc.sel.ranges[i]
       let inv = cmp(range.head, range.anchor) < 0
-      out.push(Range::new(if inv { to } else { from }, if inv {
-        from
-      } else {
-        to
-      }))
+      out.push(
+        Range::new(if inv { to } else { from }, if inv { from } else { to }),
+      )
     } else {
       out.push(Range::new(from, from))
     }

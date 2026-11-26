@@ -68,7 +68,7 @@ extern "js" fn dispatch_paste(te : @js.Node, e : @js.Event) -> Unit =
   #|}
 
 ///|
-impl InputStyle for TextareaInput with init(self, display) {
+impl InputStyle for TextareaInput with fn init(self, display) {
   let cm = self.cm
   // Wraps and hides input textarea
   let wrapper = hidden_textarea()
@@ -78,7 +78,12 @@ impl InputStyle for TextareaInput with init(self, display) {
   let te = wrapper.first_child().unwrap()
   self.textarea = Some(te)
   let opts = cm.options
-  disable_browser_magic(te, opts.spellcheck, opts.autocorrect, opts.autocapitalize)
+  disable_browser_magic(
+    te,
+    opts.spellcheck,
+    opts.autocorrect,
+    opts.autocapitalize,
+  )
   match display.wrapper.first_child() {
     Some(fc) => ignore(display.wrapper.insert_before(wrapper, fc))
     None => ignore(display.wrapper.append_child(wrapper))
@@ -106,10 +111,10 @@ impl InputStyle for TextareaInput with init(self, display) {
     dispatch_paste(te, e)
   })
   // Prevent normal selection in the editor (we handle our own)
-  display.line_space.add_event_listener("selectstart", e => if !event_in_widget(
-      display, e,
-    ) {
-    e.prevent_default()
+  display.line_space.add_event_listener("selectstart", e => {
+    if !event_in_widget(display, e) {
+      e.prevent_default()
+    }
   })
   te.add_event_listener("compositionstart", _ => {
     let start = cm.doc.get_cursor(which="from")
@@ -126,18 +131,23 @@ impl InputStyle for TextareaInput with init(self, display) {
       ),
     })
   })
-  te.add_event_listener("compositionend", _ => match self.composing {
-    Some(c) => {
-      ignore(InputStyle::poll(self))
-      c.range.clear()
-      self.composing = None
+  te.add_event_listener("compositionend", _ => {
+    match self.composing {
+      Some(c) => {
+        ignore(InputStyle::poll(self))
+        c.range.clear()
+        self.composing = None
+      }
+      None => ()
     }
-    None => ()
   })
 }
 
 ///|
-impl InputStyle for TextareaInput with screen_reader_label_changed(self, label) {
+impl InputStyle for TextareaInput with fn screen_reader_label_changed(
+  self,
+  label,
+) {
   match label {
     Some(l) => self.te().set_attribute("aria-label", l)
     None => self.te().remove_attribute("aria-label")
@@ -145,7 +155,7 @@ impl InputStyle for TextareaInput with screen_reader_label_changed(self, label) 
 }
 
 ///|
-impl InputStyle for TextareaInput with prepare_selection(self) {
+impl InputStyle for TextareaInput with fn prepare_selection(self) {
   // Redraw the selection and/or cursor
   let cm = self.cm
   let display = cm.display
@@ -179,7 +189,11 @@ impl InputStyle for TextareaInput with prepare_selection(self) {
 }
 
 ///|
-impl InputStyle for TextareaInput with show_selection(self, drawn, _take_focus) {
+impl InputStyle for TextareaInput with fn show_selection(
+  self,
+  drawn,
+  _take_focus,
+) {
   let cm = self.cm
   let display = cm.display
   ignore(remove_children_and_add(display.cursor_div, drawn.cursors))
@@ -196,8 +210,9 @@ impl InputStyle for TextareaInput with show_selection(self, drawn, _take_focus) 
 ///|
 /// Reset the input to correspond to the selection (or to be empty, when
 /// not typing and nothing is selected).
-impl InputStyle for TextareaInput with reset(self, typing) {
-  if self.context_menu_pending is Some(_) || (self.composing is Some(_) && typing) {
+impl InputStyle for TextareaInput with fn reset(self, typing) {
+  if self.context_menu_pending is Some(_) ||
+    (self.composing is Some(_) && typing) {
     return
   }
   let cm = self.cm
@@ -217,47 +232,49 @@ impl InputStyle for TextareaInput with reset(self, typing) {
 }
 
 ///|
-impl InputStyle for TextareaInput with get_field(self) {
+impl InputStyle for TextareaInput with fn get_field(self) {
   self.te()
 }
 
 ///|
-impl InputStyle for TextareaInput with supports_touch(_) {
+impl InputStyle for TextareaInput with fn supports_touch(_) {
   false
 }
 
 ///|
-impl InputStyle for TextareaInput with focus(self) {
+impl InputStyle for TextareaInput with fn focus(self) {
   if self.cm.options.read_only != "nocursor" &&
-    (!mobile ||
-    !(match active_elt(self.te().root_node()) {
-      Some(a) => a == self.te()
-      None => false
-    })) {
+    (
+      !mobile ||
+      !(match active_elt(self.te().root_node()) {
+        Some(a) => a == self.te()
+        None => false
+      })
+    ) {
     ignore(@js.try_js(() => self.te().focus()))
   }
 }
 
 ///|
-impl InputStyle for TextareaInput with blur(self) {
+impl InputStyle for TextareaInput with fn blur(self) {
   self.te().blur()
 }
 
 ///|
-impl InputStyle for TextareaInput with reset_position(self) {
+impl InputStyle for TextareaInput with fn reset_position(self) {
   self.wrapper.unwrap().set_style("top", "0px")
   self.wrapper.unwrap().set_style("left", "0px")
 }
 
 ///|
-impl InputStyle for TextareaInput with received_focus(self) {
+impl InputStyle for TextareaInput with fn received_focus(self) {
   InputStyle::slow_poll(self)
 }
 
 ///|
 /// Poll for input changes, using the normal rate of polling. This runs as
 /// long as the editor is focused.
-impl InputStyle for TextareaInput with slow_poll(self) {
+impl InputStyle for TextareaInput with fn slow_poll(self) {
   if self.polling_fast {
     return
   }
@@ -273,7 +290,7 @@ impl InputStyle for TextareaInput with slow_poll(self) {
 /// When an event has just come in that is likely to add or change
 /// something in the input textarea, we poll faster, to ensure that the
 /// change appears on the screen quickly.
-impl InputStyle for TextareaInput with fast_poll(self) {
+impl InputStyle for TextareaInput with fn fast_poll(self) {
   let mut missed = false
   self.polling_fast = true
   fn p() -> Unit {
@@ -295,7 +312,7 @@ let private_area_re : @js.RegExp = @js.RegExp::new("[\\uf700-\\uf7ff]")
 
 ///|
 /// Read input from the textarea, and update the document to match.
-impl InputStyle for TextareaInput with poll(self) {
+impl InputStyle for TextareaInput with fn poll(self) {
   let cm = self.cm
   let input = self.te()
   let mut prev_input = self.prev_input
@@ -378,19 +395,19 @@ impl InputStyle for TextareaInput with poll(self) {
 }
 
 ///|
-impl InputStyle for TextareaInput with ensure_polled(self) {
+impl InputStyle for TextareaInput with fn ensure_polled(self) {
   if self.polling_fast && InputStyle::poll(self) {
     self.polling_fast = false
   }
 }
 
 ///|
-impl InputStyle for TextareaInput with on_key_press(self, _) {
+impl InputStyle for TextareaInput with fn on_key_press(self, _) {
   InputStyle::fast_poll(self)
 }
 
 ///|
-impl InputStyle for TextareaInput with on_context_menu(self, e) {
+impl InputStyle for TextareaInput with fn on_context_menu(self, e) {
   let input = self
   let cm = input.cm
   let display = cm.display
@@ -407,7 +424,9 @@ impl InputStyle for TextareaInput with on_context_menu(self, e) {
   // the selection and 'resetSelectionOnContextMenu' option is true.
   let reset = cm.options.reset_selection_on_context_menu
   if reset && cm.doc.sel.contains(pos) == -1 {
-    run_in_op(cm, () => set_selection(cm.doc, simple_selection(pos), scroll=false))
+    run_in_op(cm, () => {
+      set_selection(cm.doc, simple_selection(pos), scroll=false)
+    })
   }
   let old_css = te.get_css_text()
   let wrapper = input.wrapper.unwrap()
@@ -450,7 +469,7 @@ impl InputStyle for TextareaInput with on_context_menu(self, e) {
     // meantime.
     display.sel_for_context_menu = Some(cm.doc.sel)
   }
-  let rehide_ref : Ref[() -> Unit] = { val: () => () }
+  let rehide_ref : Ref[() -> Unit] = { val: () => (), }
   let rehide = () => {
     guard input.context_menu_pending is Some(f) else { return }
     if !physical_equal(f, rehide_ref.val) {
@@ -488,7 +507,7 @@ impl InputStyle for TextareaInput with on_context_menu(self, e) {
   if capture_right_click {
     e.stop()
     let w = @js.window()
-    let mouseup_ref : Ref[(@js.Event) -> Unit] = { val: _ => () }
+    let mouseup_ref : Ref[(@js.Event) -> Unit] = { val: _ => (), }
     let mouseup = (_ : @js.Event) => {
       w.remove_event_listener("mouseup", mouseup_ref.val)
       ignore(@js.set_timeout(rehide, 20))
@@ -501,7 +520,7 @@ impl InputStyle for TextareaInput with on_context_menu(self, e) {
 }
 
 ///|
-impl InputStyle for TextareaInput with read_only_changed(self, val) {
+impl InputStyle for TextareaInput with fn read_only_changed(self, val) {
   if val == "false" {
     InputStyle::reset(self, false)
   }
@@ -510,17 +529,17 @@ impl InputStyle for TextareaInput with read_only_changed(self, val) {
 }
 
 ///|
-impl InputStyle for TextareaInput with set_uneditable(_, _) {
+impl InputStyle for TextareaInput with fn set_uneditable(_, _) {
 
 }
 
 ///|
-impl InputStyle for TextareaInput with needs_content_attribute(_) {
+impl InputStyle for TextareaInput with fn needs_content_attribute(_) {
   false
 }
 
 ///|
-impl InputStyle for TextareaInput with show_primary_selection(_) {
+impl InputStyle for TextareaInput with fn show_primary_selection(_) {
 
 }
 

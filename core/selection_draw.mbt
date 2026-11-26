@@ -6,7 +6,10 @@ fn update_selection(cm : Editor) -> Unit {
 }
 
 ///|
-fn prepare_selection_default(cm : Editor, primary? : Bool = true) -> PreparedSelection {
+fn prepare_selection_default(
+  cm : Editor,
+  primary~ : Bool = true,
+) -> PreparedSelection {
   let doc = cm.doc
   let cur_fragment = @js.create_fragment(@js.document())
   let sel_fragment = @js.create_fragment(@js.document())
@@ -112,9 +115,9 @@ fn draw_selection_range(cm : Editor, range : Range, output : @js.Node) -> Unit {
   let padding = padding_h(cm.display)
   let left_side = padding.0
   let right_side = dmax(
-    display.sizer_width.unwrap_or(0.0),
-    display_width(cm) - display.sizer.offset_left(),
-  ) -
+      display.sizer_width.unwrap_or(0.0),
+      display_width(cm) - display.sizer.offset_left(),
+    ) -
     padding.1
   let doc_ltr = doc.direction == "ltr"
   let add = (left : Double, top : Double, width : Double?, bottom : Double) => {
@@ -127,36 +130,37 @@ fn draw_selection_range(cm : Editor, range : Range, output : @js.Node) -> Unit {
           "div",
           class_name="CodeMirror-selected",
           style="position: absolute; left: " +
-          px(left) +
-          "; top: " +
-          px(top) +
-          "; width: " +
-          px(
-            match width {
-              Some(w) => w
-              None => right_side - left
-            },
-          ) +
-          "; height: " +
-          px(bottom - top),
+            px(left) +
+            "; top: " +
+            px(top) +
+            "; width: " +
+            px(
+              match width {
+                Some(w) => w
+                None => right_side - left
+              },
+            ) +
+            "; height: " +
+            px(bottom - top),
         ),
       ),
     )
   }
-  let draw_for_line = (line : Int, from_arg : Int?, to_arg : Int?) => {
+  let draw_for_line = (line : Int32, from_arg : Int32?, to_arg : Int32?) => {
     let line_obj = get_line(doc, line)
     let line_len = line_obj.text.length()
     let mut start : Coords? = None
     let mut end : Coords? = None
-    let coords = (ch : Int, bias : String) => char_coords(
-      cm,
-      Pos::new(line, ch),
-      "div",
-      line_obj~,
-      bias~,
-    )
-    let wrap_x = (pos : Int, dir : String, side : String) => {
-      let (ext_begin, ext_end) = wrapped_line_extent_char(cm, line_obj, None, pos)
+    let coords = (ch : Int32, bias : String) => {
+      char_coords(cm, Pos::new(line, ch), "div", line_obj~, bias~)
+    }
+    let wrap_x = (pos : Int32, dir : String, side : String) => {
+      let (ext_begin, ext_end) = wrapped_line_extent_char(
+        cm,
+        line_obj,
+        None,
+        pos,
+      )
       let prop_left = (dir == "ltr") == (side == "after")
       let ch = if side == "after" {
         ext_begin
@@ -256,7 +260,12 @@ fn draw_selection_range(cm : Editor, range : Range, output : @js.Node) -> Unit {
               },
             )
           }
-          add(top_left, from_pos.top, Some(top_right - top_left), from_pos.bottom)
+          add(
+            top_left,
+            from_pos.top,
+            Some(top_right - top_left),
+            from_pos.bottom,
+          )
           if from_pos.bottom < to_pos.top {
             add(left_side, from_pos.bottom, None, to_pos.top)
           }
@@ -287,29 +296,37 @@ fn draw_selection_range(cm : Editor, range : Range, output : @js.Node) -> Unit {
   } else {
     let from_line = get_line(doc, s_from.line)
     let to_line = get_line(doc, s_to.line)
-    let single_v_line = physical_equal(visual_line(from_line), visual_line(to_line))
+    let single_v_line = physical_equal(
+      visual_line(from_line),
+      visual_line(to_line),
+    )
     let left_end = draw_for_line(
-      s_from.line,
-      Some(s_from.ch),
-      if single_v_line {
-        Some(from_line.text.length() + 1)
-      } else {
-        None
-      },
-    ).1
+        s_from.line,
+        Some(s_from.ch),
+        if single_v_line {
+          Some(from_line.text.length() + 1)
+        } else {
+          None
+        },
+      ).1
     let right_start = draw_for_line(
-      s_to.line,
-      if single_v_line {
-        Some(0)
-      } else {
-        None
-      },
-      Some(s_to.ch),
-    ).0
+        s_to.line,
+        if single_v_line {
+          Some(0)
+        } else {
+          None
+        },
+        Some(s_to.ch),
+      ).0
     if single_v_line {
       if left_end.top < right_start.top - 2.0 {
         add(left_end.right, left_end.top, None, left_end.bottom)
-        add(left_side, right_start.top, Some(right_start.left), right_start.bottom)
+        add(
+          left_side,
+          right_start.top,
+          Some(right_start.left),
+          right_start.bottom,
+        )
       } else {
         add(
           left_end.right,
@@ -343,7 +360,14 @@ fn restart_blink(cm : Editor) -> Unit {
           on_blur(cm, None)
         }
         on = !on
-        display.cursor_div.set_style("visibility", if on { "" } else { "hidden" })
+        display.cursor_div.set_style(
+          "visibility",
+          if on {
+            ""
+          } else {
+            "hidden"
+          },
+        )
       },
       cm.options.cursor_blink_rate,
     )

@@ -31,14 +31,14 @@ fn maybe_scroll_window(cm : Editor, rect : Coords) -> Unit {
           "div",
           text="\u{200b}",
           style="position: absolute; top: " +
-          px(rect.top - display.view_offset - padding_top(cm.display)) +
-          "; height: " +
-          px(rect.bottom - rect.top + scroll_gap(cm) + display.bar_height) +
-          "; left: " +
-          px(rect.left) +
-          "; width: " +
-          px(dmax(2.0, rect.right - rect.left)) +
-          ";",
+            px(rect.top - display.view_offset - padding_top(cm.display)) +
+            "; height: " +
+            px(rect.bottom - rect.top + scroll_gap(cm) + display.bar_height) +
+            "; left: " +
+            px(rect.left) +
+            "; width: " +
+            px(dmax(2.0, rect.right - rect.left)) +
+            ";",
         )
         ignore(cm.display.line_space.append_child(scroll_node))
         scroll_node.scroll_into_view(ds)
@@ -51,7 +51,12 @@ fn maybe_scroll_window(cm : Editor, rect : Coords) -> Unit {
 ///|
 /// Scroll a given position into view (immediately), verifying that it
 /// actually became visible.
-fn scroll_pos_into_view(cm : Editor, pos : Pos, end : Pos, margin : Double) -> Coords {
+fn scroll_pos_into_view(
+  cm : Editor,
+  pos : Pos,
+  end : Pos,
+  margin : Double,
+) -> Coords {
   let mut pos = pos
   let mut end = end
   if !cm.options.line_wrapping && physical_equal(pos, end) {
@@ -158,7 +163,10 @@ fn calculate_scroll_pos(cm : Editor, rect : Coords) -> (Double?, Double?) {
   if rect.top < screentop {
     result_top = Some(if at_top { 0.0 } else { rect.top })
   } else if rect.bottom > screentop + screen {
-    let new_top = dmin(rect.top, (if at_bottom { doc_bottom } else { rect.bottom }) - screen)
+    let new_top = dmin(
+      rect.top,
+      (if at_bottom { doc_bottom } else { rect.bottom }) - screen,
+    )
     if new_top != screentop {
       result_top = Some(new_top)
     }
@@ -184,7 +192,9 @@ fn calculate_scroll_pos(cm : Editor, rect : Coords) -> (Double?, Double?) {
       dmax(0.0, rect.left + gutter_space - (if too_wide { 0.0 } else { 10.0 })),
     )
   } else if rect.right > screenw + screenleft - 3.0 {
-    result_left = Some(rect.right + (if too_wide { 0.0 } else { 10.0 }) - screenw)
+    result_left = Some(
+      rect.right + (if too_wide { 0.0 } else { 10.0 }) - screenw,
+    )
   }
   (result_left, result_top)
 }
@@ -254,7 +264,12 @@ fn resolve_scroll_to_pos(cm : Editor) -> Unit {
 }
 
 ///|
-fn scroll_to_coords_range(cm : Editor, from : Coords, to : Coords, margin : Double) -> Unit {
+fn scroll_to_coords_range(
+  cm : Editor,
+  from : Coords,
+  to : Coords,
+  margin : Double,
+) -> Unit {
   let (sl, st) = calculate_scroll_pos(
     cm,
     Coords::new(
@@ -275,7 +290,10 @@ fn update_scroll_top(cm : Editor, val : Double) -> Unit {
     return
   }
   if !gecko {
-    update_display_simple(cm, Some({ top: Some(val), bottom: None, ensure: None }))
+    update_display_simple(
+      cm,
+      Some({ top: Some(val), bottom: None, ensure: None, }),
+    )
   }
   set_scroll_top(cm, val, true)
   if gecko {
@@ -311,8 +329,8 @@ fn set_scroll_top(cm : Editor, val : Double, force_scroll : Bool) -> Unit {
 fn set_scroll_left(
   cm : Editor,
   val : Double,
-  is_scroller? : Bool = false,
-  force_scroll? : Bool = false,
+  is_scroller~ : Bool = false,
+  force_scroll~ : Bool = false,
 ) -> Unit {
   let val = dmax(
     0.0,

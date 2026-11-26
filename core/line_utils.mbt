@@ -2,10 +2,12 @@
 
 ///|
 /// Find the line object corresponding to the given line number.
-pub fn get_line(doc : Doc, n : Int) -> Line {
+pub fn get_line(doc : Doc, n : Int32) -> Line {
   let mut n = n - doc.first
   if n < 0 || n >= doc.size() {
-    abort("There is no line " + (n + doc.first).to_string() + " in the document.")
+    abort(
+      "There is no line " + (n + doc.first).to_string() + " in the document.",
+    )
   }
   let mut chunk = doc.root
   while !chunk.is_leaf {
@@ -44,7 +46,7 @@ pub fn get_between(doc : Doc, start : Pos, end : Pos) -> Array[String] {
 
 ///|
 /// Get the lines between from and to, as array of strings.
-pub fn get_lines(doc : Doc, from : Int, to : Int) -> Array[String] {
+pub fn get_lines(doc : Doc, from : Int32, to : Int32) -> Array[String] {
   let out = []
   doc.iter_range(from, to, line => {
     out.push(line.text)
@@ -70,7 +72,7 @@ pub fn update_line_height(line : Line, height : Double) -> Unit {
 ///|
 /// Find a line's number by walking up through its parent links. Returns
 /// None when the line is no longer in a document.
-pub fn line_no(line : Line) -> Int? {
+pub fn line_no(line : Line) -> Int32? {
   guard line.parent is Some(cur) else { return None }
   let mut cur = cur
   let mut no = index_of_phys(cur.lines, line)
@@ -90,13 +92,13 @@ pub fn line_no(line : Line) -> Int? {
 }
 
 ///|
-fn line_no_(line : Line) -> Int {
+fn line_no_(line : Line) -> Int32 {
   line_no(line).unwrap_or(0)
 }
 
 ///|
 /// Find the line at the given vertical position.
-pub fn line_at_height(doc : Doc, h : Double) -> Int {
+pub fn line_at_height(doc : Doc, h : Double) -> Int32 {
   let mut n = doc.first
   let mut chunk = doc.root
   let mut h = h
@@ -129,11 +131,11 @@ pub fn line_at_height(doc : Doc, h : Double) -> Int {
 }
 
 ///|
-pub fn is_line(doc : Doc, l : Int) -> Bool {
+pub fn is_line(doc : Doc, l : Int32) -> Bool {
   l >= doc.first && l < doc.first + doc.size()
 }
 
 ///|
-fn line_number_for(options : Options, i : Int) -> String {
+fn line_number_for(options : Options, i : Int32) -> String {
   (options.line_number_formatter)(i + options.first_line_number)
 }

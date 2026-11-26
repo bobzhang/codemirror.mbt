@@ -1,7 +1,7 @@
 // HIGHLIGHT WORKER
 
 ///|
-fn start_worker(cm : Editor, time : Int) -> Unit {
+fn start_worker(cm : Editor, time : Int32) -> Unit {
   if cm.doc.highlight_frontier < cm.display.view_to {
     cm.state.highlight.set(time, () => highlight_worker(cm))
   }
@@ -36,7 +36,8 @@ fn highlight_worker(cm : Editor) -> Unit {
       if context.line >= cm.display.view_from {
         // Visible
         let old_styles = line.styles
-        let reset_state = if line.text.length() > cm.options.max_highlight_length {
+        let reset_state = if line.text.length() >
+          cm.options.max_highlight_length {
           Some(context.state.copy())
         } else {
           None
@@ -90,8 +91,10 @@ fn highlight_worker(cm : Editor) -> Unit {
   doc.highlight_frontier = context.line
   doc.mode_frontier = imax(doc.mode_frontier, context.line)
   if changed_lines.length() > 0 {
-    run_in_op(cm, () => for l in changed_lines {
-      reg_line_change(cm, l, "text")
+    run_in_op(cm, () => {
+      for l in changed_lines {
+        reg_line_change(cm, l, "text")
+      }
     })
   }
 }

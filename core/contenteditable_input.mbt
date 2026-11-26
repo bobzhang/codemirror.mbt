@@ -10,13 +10,13 @@ priv struct ComposingState {
 priv struct ContentEditableInput {
   cm : Editor
   mut last_anchor_node : @js.Node?
-  mut last_anchor_offset : Int
+  mut last_anchor_offset : Int32
   mut last_focus_node : @js.Node?
-  mut last_focus_offset : Int
+  mut last_focus_offset : Int32
   polling : Delayed
   mut composing : ComposingState?
-  mut grace_period : Int?
-  mut read_dom_timeout : Int?
+  mut grace_period : Int32?
+  mut read_dom_timeout : Int32?
   mut div : @js.Node?
 }
 
@@ -42,10 +42,15 @@ fn ContentEditableInput::d(self : ContentEditableInput) -> @js.Node {
 }
 
 ///|
-let widget_class_re : @js.RegExp = @js.RegExp::new("\\bCodeMirror-(?:line)?widget\\b")
+let widget_class_re : @js.RegExp = @js.RegExp::new(
+  "\\bCodeMirror-(?:line)?widget\\b",
+)
 
 ///|
-fn ContentEditableInput::belongs_to_input(self : ContentEditableInput, e : @js.Event) -> Bool {
+fn ContentEditableInput::belongs_to_input(
+  self : ContentEditableInput,
+  e : @js.Event,
+) -> Bool {
   let mut t : @js.Node? = Some(e.target())
   while t is Some(n) {
     if n == self.d() {
@@ -60,7 +65,10 @@ fn ContentEditableInput::belongs_to_input(self : ContentEditableInput, e : @js.E
 }
 
 ///|
-fn ContentEditableInput::on_copy_cut(self : ContentEditableInput, e : @js.Event) -> Unit {
+fn ContentEditableInput::on_copy_cut(
+  self : ContentEditableInput,
+  e : @js.Event,
+) -> Unit {
   let cm = self.cm
   if !self.belongs_to_input(e) || signal_dom_event(cm, e) {
     return
@@ -122,7 +130,7 @@ fn ContentEditableInput::on_copy_cut(self : ContentEditableInput, e : @js.Event)
 }
 
 ///|
-impl InputStyle for ContentEditableInput with init(self, display) {
+impl InputStyle for ContentEditableInput with fn init(self, display) {
   let cm = self.cm
   let div = display.line_div
   self.div = Some(div)
@@ -134,36 +142,46 @@ impl InputStyle for ContentEditableInput with init(self, display) {
     cm.options.autocapitalize,
   )
   div.add_event_listener("paste", e => {
-    if !self.belongs_to_input(e) || signal_dom_event(cm, e) || handle_paste(e, cm) {
+    if !self.belongs_to_input(e) ||
+      signal_dom_event(cm, e) ||
+      handle_paste(e, cm) {
       return
     }
   })
-  div.add_event_listener("compositionstart", e => self.composing = Some({
-    data: e.data(),
-    done: false,
-  }))
-  div.add_event_listener("compositionupdate", e => if self.composing is None {
-    self.composing = Some({ data: e.data(), done: false })
+  div.add_event_listener("compositionstart", e => {
+    self.composing = Some({ data: e.data(), done: false, })
   })
-  div.add_event_listener("compositionend", e => match self.composing {
-    Some(c) => {
-      if e.data() != c.data {
-        self.read_from_dom_soon()
-      }
-      c.done = true
+  div.add_event_listener("compositionupdate", e => {
+    if self.composing is None {
+      self.composing = Some({ data: e.data(), done: false, })
     }
-    None => ()
+  })
+  div.add_event_listener("compositionend", e => {
+    match self.composing {
+      Some(c) => {
+        if e.data() != c.data {
+          self.read_from_dom_soon()
+        }
+        c.done = true
+      }
+      None => ()
+    }
   })
   div.add_event_listener("touchstart", _ => self.force_composition_end())
-  div.add_event_listener("input", _ => if self.composing is None {
-    self.read_from_dom_soon()
+  div.add_event_listener("input", _ => {
+    if self.composing is None {
+      self.read_from_dom_soon()
+    }
   })
   div.add_event_listener("copy", e => self.on_copy_cut(e))
   div.add_event_listener("cut", e => self.on_copy_cut(e))
 }
 
 ///|
-impl InputStyle for ContentEditableInput with screen_reader_label_changed(self, label) {
+impl InputStyle for ContentEditableInput with fn screen_reader_label_changed(
+  self,
+  label,
+) {
   match label {
     Some(l) => self.d().set_attribute("aria-label", l)
     None => self.d().remove_attribute("aria-label")
@@ -171,7 +189,7 @@ impl InputStyle for ContentEditableInput with screen_reader_label_changed(self, 
 }
 
 ///|
-impl InputStyle for ContentEditableInput with prepare_selection(self) {
+impl InputStyle for ContentEditableInput with fn prepare_selection(self) {
   let result = prepare_selection_default(self.cm, primary=false)
   result.focus = match active_elt(self.d().root_node()) {
     Some(a) => a == self.d()
@@ -181,7 +199,11 @@ impl InputStyle for ContentEditableInput with prepare_selection(self) {
 }
 
 ///|
-impl InputStyle for ContentEditableInput with show_selection(self, info, take_focus) {
+impl InputStyle for ContentEditableInput with fn show_selection(
+  self,
+  info,
+  take_focus,
+) {
   if self.cm.display.view.length() == 0 {
     return
   }
@@ -193,12 +215,14 @@ impl InputStyle for ContentEditableInput with show_selection(self, info, take_fo
 }
 
 ///|
-fn ContentEditableInput::get_selection(self : ContentEditableInput) -> @js.DomSelection {
+fn ContentEditableInput::get_selection(
+  self : ContentEditableInput,
+) -> @js.DomSelection {
   self.cm.display.wrapper.owner_document().get_selection()
 }
 
 ///|
-impl InputStyle for ContentEditableInput with show_primary_selection(self) {
+impl InputStyle for ContentEditableInput with fn show_primary_selection(self) {
   let sel = self.get_selection()
   let cm = self.cm
   let prim = cm.doc.sel.primary()
@@ -221,15 +245,24 @@ impl InputStyle for ContentEditableInput with show_primary_selection(self) {
   }
   let view = cm.display.view
   let start = match
-    (if from.line >= cm.display.view_from { pos_to_dom(cm, from) } else { None }) {
+    (if from.line >= cm.display.view_from {
+      pos_to_dom(cm, from)
+    } else {
+      None
+    }) {
     Some(s) => Some(s)
     None => Some((view[0].measure.unwrap().map[0].node, 0))
   }
-  let end = match (if to.line < cm.display.view_to { pos_to_dom(cm, to) } else { None }) {
+  let end = match
+    (if to.line < cm.display.view_to { pos_to_dom(cm, to) } else { None }) {
     Some(e) => Some(e)
     None => {
       let measure = lst(view).measure.unwrap()
-      let map = if measure.maps.length() > 0 { lst(measure.maps) } else { measure.map }
+      let map = if measure.maps.length() > 0 {
+        lst(measure.maps)
+      } else {
+        measure.map
+      }
       let last = lst(map)
       Some((last.node, last.end - last.start))
     }
@@ -261,7 +294,9 @@ impl InputStyle for ContentEditableInput with show_primary_selection(self) {
 }
 
 ///|
-fn ContentEditableInput::start_grace_period(self : ContentEditableInput) -> Unit {
+fn ContentEditableInput::start_grace_period(
+  self : ContentEditableInput,
+) -> Unit {
   match self.grace_period {
     Some(g) => @js.clear_timeout(g)
     None => ()
@@ -271,7 +306,9 @@ fn ContentEditableInput::start_grace_period(self : ContentEditableInput) -> Unit
       () => {
         self.grace_period = None
         if self.selection_changed() {
-          self.cm.operation(() => self.cm.cur_op.unwrap().selection_changed = true)
+          self.cm.operation(() => {
+            self.cm.cur_op.unwrap().selection_changed = true
+          })
         }
       },
       20,
@@ -280,7 +317,9 @@ fn ContentEditableInput::start_grace_period(self : ContentEditableInput) -> Unit
 }
 
 ///|
-fn ContentEditableInput::remember_selection(self : ContentEditableInput) -> Unit {
+fn ContentEditableInput::remember_selection(
+  self : ContentEditableInput,
+) -> Unit {
   let sel = self.get_selection()
   self.last_anchor_node = sel.anchor_node()
   self.last_anchor_offset = sel.anchor_offset()
@@ -289,7 +328,9 @@ fn ContentEditableInput::remember_selection(self : ContentEditableInput) -> Unit
 }
 
 ///|
-fn ContentEditableInput::selection_in_editor(self : ContentEditableInput) -> Bool {
+fn ContentEditableInput::selection_in_editor(
+  self : ContentEditableInput,
+) -> Bool {
   let sel = self.get_selection()
   if sel.range_count() == 0 {
     return false
@@ -299,36 +340,40 @@ fn ContentEditableInput::selection_in_editor(self : ContentEditableInput) -> Boo
 }
 
 ///|
-impl InputStyle for ContentEditableInput with focus(self) {
+impl InputStyle for ContentEditableInput with fn focus(self) {
   if self.cm.options.read_only != "nocursor" {
     let active_is_div = match active_elt(self.d().root_node()) {
       Some(a) => a == self.d()
       None => false
     }
     if !self.selection_in_editor() || !active_is_div {
-      InputStyle::show_selection(self, InputStyle::prepare_selection(self), true)
+      InputStyle::show_selection(
+        self,
+        InputStyle::prepare_selection(self),
+        true,
+      )
     }
     self.d().focus()
   }
 }
 
 ///|
-impl InputStyle for ContentEditableInput with blur(self) {
+impl InputStyle for ContentEditableInput with fn blur(self) {
   self.d().blur()
 }
 
 ///|
-impl InputStyle for ContentEditableInput with get_field(self) {
+impl InputStyle for ContentEditableInput with fn get_field(self) {
   self.d()
 }
 
 ///|
-impl InputStyle for ContentEditableInput with supports_touch(_) {
+impl InputStyle for ContentEditableInput with fn supports_touch(_) {
   true
 }
 
 ///|
-impl InputStyle for ContentEditableInput with received_focus(self) {
+impl InputStyle for ContentEditableInput with fn received_focus(self) {
   if self.selection_in_editor() {
     ignore(@js.set_timeout(() => self.poll_selection(), 20))
   } else {
@@ -422,9 +467,13 @@ fn ContentEditableInput::poll_content(self : ContentEditableInput) -> Bool {
   let mut from = sel.from()
   let mut to = sel.to()
   if from.ch == 0 && from.line > cm.doc.first_line() {
-    from = Pos::new(from.line - 1, get_line(cm.doc, from.line - 1).text.length())
+    from = Pos::new(
+      from.line - 1,
+      get_line(cm.doc, from.line - 1).text.length(),
+    )
   }
-  if to.ch == get_line(cm.doc, to.line).text.length() && to.line < cm.doc.last_line() {
+  if to.ch == get_line(cm.doc, to.line).text.length() &&
+    to.line < cm.doc.last_line() {
     to = Pos::new(to.line + 1, 0)
   }
   if from.line < display.view_from || to.line > display.view_to - 1 {
@@ -528,7 +577,7 @@ fn ContentEditableInput::poll_content(self : ContentEditableInput) -> Bool {
 }
 
 ///|
-impl InputStyle for ContentEditableInput with ensure_polled(self) {
+impl InputStyle for ContentEditableInput with fn ensure_polled(self) {
   // Flush a pending DOM read, so that commands see the typed text.
   if self.read_dom_timeout is Some(t) && self.composing is None {
     @js.clear_timeout(t)
@@ -539,12 +588,14 @@ impl InputStyle for ContentEditableInput with ensure_polled(self) {
 }
 
 ///|
-impl InputStyle for ContentEditableInput with reset(self, _) {
+impl InputStyle for ContentEditableInput with fn reset(self, _) {
   self.force_composition_end()
 }
 
 ///|
-fn ContentEditableInput::force_composition_end(self : ContentEditableInput) -> Unit {
+fn ContentEditableInput::force_composition_end(
+  self : ContentEditableInput,
+) -> Unit {
   if self.composing is None {
     return
   }
@@ -559,7 +610,9 @@ fn ContentEditableInput::force_composition_end(self : ContentEditableInput) -> U
 }
 
 ///|
-fn ContentEditableInput::read_from_dom_soon(self : ContentEditableInput) -> Unit {
+fn ContentEditableInput::read_from_dom_soon(
+  self : ContentEditableInput,
+) -> Unit {
   if self.read_dom_timeout is Some(_) {
     return
   }
@@ -586,64 +639,62 @@ fn ContentEditableInput::update_from_dom(self : ContentEditableInput) -> Unit {
 }
 
 ///|
-impl InputStyle for ContentEditableInput with set_uneditable(_, node) {
+impl InputStyle for ContentEditableInput with fn set_uneditable(_, node) {
   node.set_content_editable("false")
 }
 
 ///|
-impl InputStyle for ContentEditableInput with on_key_press(self, e) {
+impl InputStyle for ContentEditableInput with fn on_key_press(self, e) {
   if e.raw_char_code() == 0 || self.composing is Some(_) {
     return
   }
   e.prevent_default()
   if !self.cm.is_read_only() {
-    run_in_op(self.cm, () => apply_text_input(
-      self.cm,
-      @js.str_from_code(e.char_code()),
-      0,
-      None,
-      None,
-    ))
+    run_in_op(self.cm, () => {
+      apply_text_input(self.cm, @js.str_from_code(e.char_code()), 0, None, None)
+    })
   }
 }
 
 ///|
-impl InputStyle for ContentEditableInput with read_only_changed(self, val) {
-  self.d().set_content_editable(if val != "nocursor" { "true" } else { "false" })
+impl InputStyle for ContentEditableInput with fn read_only_changed(self, val) {
+  self
+  .d()
+  .set_content_editable(if val != "nocursor" { "true" } else { "false" })
 }
 
 ///|
-impl InputStyle for ContentEditableInput with on_context_menu(_, _) {
-
-}
-
-///|
-impl InputStyle for ContentEditableInput with reset_position(_) {
-
-}
-
-///|
-impl InputStyle for ContentEditableInput with slow_poll(_) {
+impl InputStyle for ContentEditableInput with fn on_context_menu(_, _) {
 
 }
 
 ///|
-impl InputStyle for ContentEditableInput with fast_poll(_) {
+impl InputStyle for ContentEditableInput with fn reset_position(_) {
 
 }
 
 ///|
-impl InputStyle for ContentEditableInput with poll(_) {
+impl InputStyle for ContentEditableInput with fn slow_poll(_) {
+
+}
+
+///|
+impl InputStyle for ContentEditableInput with fn fast_poll(_) {
+
+}
+
+///|
+impl InputStyle for ContentEditableInput with fn poll(_) {
   false
 }
 
 ///|
-impl InputStyle for ContentEditableInput with needs_content_attribute(_) {
+impl InputStyle for ContentEditableInput with fn needs_content_attribute(_) {
   true
 }
 
 ///|
-fn pos_to_dom(cm : Editor, pos : Pos) -> (@js.Node, Int)? {
+fn pos_to_dom(cm : Editor, pos : Pos) -> (@js.Node, Int32)? {
   guard find_view_for_line(cm, pos.line) is Some(view) else { return None }
   if view.hidden {
     return None
@@ -662,7 +713,16 @@ fn pos_to_dom(cm : Editor, pos : Pos) -> (@js.Node, Int)? {
     _ => "left"
   }
   let result = node_and_offset_in_line_map(info.map, pos.ch, Some(side))
-  Some((result.node, if result.collapse == Some("right") { result.end } else { result.start }))
+  Some(
+    (
+      result.node,
+      if result.collapse == Some("right") {
+        result.end
+      } else {
+        result.start
+      },
+    ),
+  )
 }
 
 ///|
@@ -678,7 +738,10 @@ fn is_in_gutter(node : @js.Node?) -> Bool {
 }
 
 ///|
-let block_re : @js.RegExp = @js.RegExp::new("^(pre|div|p|li|table|br)$", flags="i")
+let block_re : @js.RegExp = @js.RegExp::new(
+  "^(pre|div|p|li|table|br)$",
+  flags="i",
+)
 
 ///|
 let br_re : @js.RegExp = @js.RegExp::new("^br$", flags="i")
@@ -697,24 +760,28 @@ fn dom_text_between(
   cm : Editor,
   from : @js.Node,
   to : @js.Node?,
-  from_line : Int,
-  to_line : Int,
+  from_line : Int32,
+  to_line : Int32,
 ) -> String {
   let text = StringBuilder()
   let mut closing = false
   let line_sep = cm.doc.line_separator()
   let mut extra_linebreak = false
-  let close = () => if closing {
-    text.write_string(line_sep)
-    if extra_linebreak {
+  let close = () => {
+    if closing {
       text.write_string(line_sep)
+      if extra_linebreak {
+        text.write_string(line_sep)
+      }
+      closing = false
+      extra_linebreak = false
     }
-    closing = false
-    extra_linebreak = false
   }
-  let add_text = (s : String) => if s != "" {
-    close()
-    text.write_string(s)
+  let add_text = (s : String) => {
+    if s != "" {
+      close()
+      text.write_string(s)
+    }
   }
   fn walk(node : @js.Node) -> Unit {
     if node.node_type() == 1 {
@@ -783,14 +850,16 @@ fn dom_text_between(
 ///|
 /// Map a DOM position to a document position. The flag is true when the
 /// position is uncertain ("bad").
-fn dom_to_pos(cm : Editor, node : @js.Node?, offset : Int) -> (Pos, Bool)? {
+fn dom_to_pos(cm : Editor, node : @js.Node?, offset : Int32) -> (Pos, Bool)? {
   guard node is Some(node) else { return None }
   let mut node : @js.Node? = Some(node)
   let mut offset = offset
   let mut line_node = node.unwrap()
   if line_node == cm.display.line_div {
     if offset >= cm.display.line_div.child_count() {
-      return Some((clip_pos(cm.doc, line_end_pos(cm.doc, cm.display.view_to - 1)), true))
+      return Some(
+        (clip_pos(cm.doc, line_end_pos(cm.doc, cm.display.view_to - 1)), true),
+      )
     }
     line_node = cm.display.line_div.child_at(offset)
     node = None
@@ -813,7 +882,10 @@ fn dom_to_pos(cm : Editor, node : @js.Node?, offset : Int) -> (Pos, Bool)? {
   }
   for lv in cm.display.view {
     match lv.node {
-      Some(n) => if n == line_node { return locate_node_in_line_view(lv, node, offset) }
+      Some(n) =>
+        if n == line_node {
+          return locate_node_in_line_view(lv, node, offset)
+        }
       None => ()
     }
   }
@@ -824,7 +896,7 @@ fn dom_to_pos(cm : Editor, node : @js.Node?, offset : Int) -> (Pos, Bool)? {
 fn locate_node_in_line_view(
   line_view : LineView,
   node : @js.Node?,
-  offset : Int,
+  offset : Int32,
 ) -> (Pos, Bool)? {
   let wrapper = line_view.text.unwrap().first_child().unwrap()
   let mut bad = false
@@ -845,7 +917,11 @@ fn locate_node_in_line_view(
     node = wrapper.child_at(offset)
     offset = 0
   }
-  let mut text_node : @js.Node? = if node.node_type() == 3 { Some(node) } else { None }
+  let mut text_node : @js.Node? = if node.node_type() == 3 {
+    Some(node)
+  } else {
+    None
+  }
   let mut top_node = node
   if text_node is None &&
     node.child_count() == 1 &&
@@ -864,13 +940,20 @@ fn locate_node_in_line_view(
   }
   let measure = line_view.measure.unwrap()
   let maps = measure.maps
-  let find = (text_node : @js.Node?, top_node : @js.Node?, offset : Int) => {
+  let find = (text_node : @js.Node?, top_node : @js.Node?, offset : Int32) => {
     for i in -1..<maps.length() {
       let map = if i < 0 { measure.map } else { maps[i] }
       for item in map {
         let cur_node = item.node
-        if opt_node_eq(Some(cur_node), text_node) || opt_node_eq(Some(cur_node), top_node) {
-          let line = line_no_(if i < 0 { line_view.line } else { line_view.rest.unwrap()[i] })
+        if opt_node_eq(Some(cur_node), text_node) ||
+          opt_node_eq(Some(cur_node), top_node) {
+          let line = line_no_(
+            if i < 0 {
+              line_view.line
+            } else {
+              line_view.rest.unwrap()[i]
+            },
+          )
           let mut ch = item.start + offset
           if offset < 0 || !opt_node_eq(Some(cur_node), text_node) {
             ch = if offset != 0 { item.end } else { item.start }

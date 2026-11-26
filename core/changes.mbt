@@ -46,7 +46,8 @@ fn filter_change(doc : Doc, change : ChangeObj, update : Bool) -> ChangeObj? {
   }
   doc.emitter.signal("beforeChange", [DocArg(doc), BeforeChangeArg(obj)])
   match doc.cm {
-    Some(cm) => cm.emitter.signal("beforeChange", [Ed(cm), BeforeChangeArg(obj)])
+    Some(cm) =>
+      cm.emitter.signal("beforeChange", [Ed(cm), BeforeChangeArg(obj)])
     None => ()
   }
   if obj.canceled {
@@ -71,7 +72,11 @@ fn has_before_change(doc : Doc) -> Bool {
 ///|
 /// Apply a change to a document, and add it to the document's history, and
 /// propagate it to all linked documents.
-fn make_change(doc : Doc, change : ChangeObj, ignore_read_only? : Bool = false) -> Unit {
+fn make_change(
+  doc : Doc,
+  change : ChangeObj,
+  ignore_read_only~ : Bool = false,
+) -> Unit {
   match doc.cm {
     Some(cm) => {
       if cm.cur_op is None {
@@ -127,10 +132,15 @@ fn make_change_inner(doc : Doc, change : ChangeObj) -> Unit {
     return
   }
   let sel_after = compute_sel_after_change(doc, change)
-  add_change_to_history(doc, change, sel_after, match doc.cm {
-    Some(cm) => cm.cur_op.unwrap().id
-    None => -1
-  })
+  add_change_to_history(
+    doc,
+    change,
+    sel_after,
+    match doc.cm {
+      Some(cm) => cm.cur_op.unwrap().id
+      None => -1
+    },
+  )
   make_change_single_doc(
     doc,
     change,
@@ -143,7 +153,12 @@ fn make_change_inner(doc : Doc, change : ChangeObj) -> Unit {
       rebase_hist(d.history, change)
       rebased.push(d.history)
     }
-    make_change_single_doc(d, change, None, stretch_spans_over_change(d, change))
+    make_change_single_doc(
+      d,
+      change,
+      None,
+      stretch_spans_over_change(d, change),
+    )
   })
 }
 
@@ -152,7 +167,7 @@ fn make_change_inner(doc : Doc, change : ChangeObj) -> Unit {
 fn make_change_from_history(
   doc : Doc,
   type_ : String,
-  allow_selection_only? : Bool = false,
+  allow_selection_only~ : Bool = false,
 ) -> Unit {
   let suppress = match doc.cm {
     Some(cm) => cm.state.suppress_edits
@@ -212,7 +227,7 @@ fn make_change_from_history(
   // (redo when undoing, and vice versa).
   let anti_changes = []
   push_selection_to_history(sel_after, dest)
-  dest.push(Changes({ changes: anti_changes, generation: hist.generation }))
+  dest.push(Changes({ changes: anti_changes, generation: hist.generation, }))
   hist.generation = if event.generation != 0 {
     event.generation
   } else {
@@ -260,16 +275,18 @@ fn make_change_from_history(
 ///|
 /// Sub-views need their line numbers shifted when text is added above or
 /// below them in the parent document.
-fn shift_doc(doc : Doc, distance : Int) -> Unit {
+fn shift_doc(doc : Doc, distance : Int32) -> Unit {
   if distance == 0 {
     return
   }
   doc.first += distance
   doc.sel = Selection::new(
-    doc.sel.ranges.map(range => Range::new(
-      Pos::new(range.anchor.line + distance, range.anchor.ch),
-      Pos::new(range.head.line + distance, range.head.ch),
-    )),
+    doc.sel.ranges.map(range => {
+      Range::new(
+        Pos::new(range.anchor.line + distance, range.anchor.ch),
+        Pos::new(range.head.line + distance, range.head.ch),
+      )
+    }),
     doc.sel.prim_index,
   )
   match doc.cm {
@@ -296,14 +313,17 @@ fn make_change_single_doc(
   match doc.cm {
     Some(cm) =>
       if cm.cur_op is None {
-        return run_in_op(cm, () => make_change_single_doc(
-          doc, change, sel_after, spans,
-        ))
+        return run_in_op(cm, () => {
+          make_change_single_doc(doc, change, sel_after, spans)
+        })
       }
     None => ()
   }
   if change.to.line < doc.first {
-    shift_doc(doc, change.text.length() - 1 - (change.to.line - change.from.line))
+    shift_doc(
+      doc,
+      change.text.length() - 1 - (change.to.line - change.from.line),
+    )
     return
   }
   if change.from.line > doc.last_line() {
@@ -446,7 +466,12 @@ fn replace_range_inner(
 // Rebasing/resetting history to deal with externally-sourced changes
 
 ///|
-fn rebase_hist_sel_single(pos : Pos, from : Int, to : Int, diff : Int) -> Unit {
+fn rebase_hist_sel_single(
+  pos : Pos,
+  from : Int32,
+  to : Int32,
+  diff : Int32,
+) -> Unit {
   if to < pos.line {
     pos.line += diff
   } else if from < pos.line {
@@ -461,9 +486,9 @@ fn rebase_hist_sel_single(pos : Pos, from : Int, to : Int, diff : Int) -> Unit {
 /// and everything 'behind' it, is discarded.
 fn rebase_hist_array(
   array : Array[HistEvent],
-  from : Int,
-  to : Int,
-  diff : Int,
+  from : Int32,
+  to : Int32,
+  diff : Int32,
 ) -> Unit {
   let mut i = 0
   while i < array.length() {
@@ -495,7 +520,7 @@ fn rebase_hist_array(
           }
         }
         if !ok {
-          for _ in 0..=i {
+          for _ in 0..<=i {
             array.remove(0) |> ignore
           }
           // Mirrors the original loop, which continues at index 1.
@@ -524,7 +549,7 @@ fn change_line(
   doc : Doc,
   handle : LineRef,
   change_type : String,
-  op : (Line, Int) -> Bool,
+  op : (Line, Int32) -> Bool,
 ) -> Line? {
   let (line, no) = match handle {
     Num(n) => {
@@ -546,6 +571,6 @@ fn change_line(
 ///|
 /// A line, referred to by number or by handle.
 pub(all) enum LineRef {
-  Num(Int)
+  Num(Int32)
   Handle(Line)
 }

@@ -8,11 +8,11 @@ let leading_ws_re : @js.RegExp = @js.RegExp::new("[^\\s\\u00a0]")
 /// `end` defaults to the position of the first non-whitespace character.
 pub fn count_column(
   string : String,
-  end? : Int,
-  tab_size : Int,
-  start_index? : Int = 0,
-  start_value? : Int = 0,
-) -> Int {
+  end? : Int32,
+  tab_size : Int32,
+  start_index~ : Int32 = 0,
+  start_value~ : Int32 = 0,
+) -> Int32 {
   let end = match end {
     Some(e) => e
     None => {
@@ -24,7 +24,7 @@ pub fn count_column(
       }
     }
   }
-  for i = start_index, n = start_value; ; {
+  for i = start_index, n = start_value {
     let next_tab = @js.str_index_of(string, "\t", i)
     if next_tab < 0 || next_tab >= end {
       return n + (end - i)
@@ -37,8 +37,8 @@ pub fn count_column(
 ///|
 /// The inverse of `count_column`: find the offset that corresponds to a
 /// particular column.
-pub fn find_column(string : String, goal : Int, tab_size : Int) -> Int {
-  for pos = 0, col = 0; ; {
+pub fn find_column(string : String, goal : Int32, tab_size : Int32) -> Int32 {
+  for pos = 0, col = 0 {
     let mut next_tab = @js.str_index_of(string, "\t", pos)
     if next_tab == -1 {
       next_tab = string.length()
@@ -62,7 +62,7 @@ let space_strs : Array[String] = [""]
 
 ///|
 /// A string of `n` spaces.
-pub fn space_str(n : Int) -> String {
+pub fn space_str(n : Int32) -> String {
   while space_strs.length() <= n {
     space_strs.push(space_strs[space_strs.length() - 1] + " ")
   }

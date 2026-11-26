@@ -46,7 +46,7 @@ fn Chunk::branch(children : Array[Chunk]) -> Chunk {
 }
 
 ///|
-fn Chunk::chunk_size(self : Chunk) -> Int {
+fn Chunk::chunk_size(self : Chunk) -> Int32 {
   if self.is_leaf {
     self.lines.length()
   } else {
@@ -55,7 +55,7 @@ fn Chunk::chunk_size(self : Chunk) -> Int {
 }
 
 ///|
-fn Chunk::remove_inner(self : Chunk, at : Int, n : Int) -> Unit {
+fn Chunk::remove_inner(self : Chunk, at : Int32, n : Int32) -> Unit {
   if self.is_leaf {
     for i in at..<(at + n) {
       let line = self.lines[i]
@@ -103,7 +103,7 @@ fn Chunk::remove_inner(self : Chunk, at : Int, n : Int) -> Unit {
   // If the result is smaller than 25 lines, ensure that it is a single leaf
   // node.
   if self.size - n < 25 &&
-     (self.children.length() > 1 || !self.children[0].is_leaf) {
+    (self.children.length() > 1 || !self.children[0].is_leaf) {
     let lines = []
     self.collapse(lines)
     let leaf = Chunk::leaf(lines)
@@ -128,7 +128,7 @@ fn Chunk::collapse(self : Chunk, lines : Array[Line]) -> Unit {
 ///|
 fn Chunk::insert_inner(
   self : Chunk,
-  at : Int,
+  at : Int32,
   lines : Array[Line],
   height : Double,
 ) -> Unit {
@@ -224,7 +224,12 @@ fn Chunk::maybe_spill(self : Chunk) -> Unit {
 ///|
 /// Iterate over `n` lines starting at offset `at`. Stops (returning true)
 /// when `op` returns true.
-fn Chunk::iter_n(self : Chunk, at : Int, n : Int, op : (Line) -> Bool) -> Bool {
+fn Chunk::iter_n(
+  self : Chunk,
+  at : Int32,
+  n : Int32,
+  op : (Line) -> Bool,
+) -> Bool {
   if self.is_leaf {
     for i in at..<(at + n) {
       if op(self.lines[i]) {

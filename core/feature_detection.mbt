@@ -1,7 +1,7 @@
 // Feature detection.
 
 ///|
-let zwsp_supported : Ref[Bool?] = { val: None }
+let zwsp_supported : Ref[Bool?] = { val: None, }
 
 ///|
 fn zero_width_element(measure : @js.Node) -> @js.Node {
@@ -33,7 +33,7 @@ fn zero_width_element(measure : @js.Node) -> @js.Node {
 }
 
 ///|
-let bad_bidi_rects : Ref[Bool?] = { val: None }
+let bad_bidi_rects : Ref[Bool?] = { val: None, }
 
 ///|
 fn has_bad_bidi_rects(measure : @js.Node) -> Bool {

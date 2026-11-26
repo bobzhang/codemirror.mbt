@@ -2,7 +2,7 @@
 
 ///|
 /// Compare two positions: 0 if equal, negative if a < b, positive otherwise.
-pub fn cmp(a : Pos, b : Pos) -> Int {
+pub fn cmp(a : Pos, b : Pos) -> Int32 {
   let d = a.line - b.line
   if d != 0 {
     d
@@ -40,7 +40,7 @@ pub fn min_pos(a : Pos, b : Pos) -> Pos {
 }
 
 ///|
-fn clip_line(doc : Doc, n : Int) -> Int {
+fn clip_line(doc : Doc, n : Int32) -> Int32 {
   imax(doc.first, imin(n, doc.first + doc.size() - 1))
 }
 
@@ -58,7 +58,7 @@ pub fn clip_pos(doc : Doc, pos : Pos) -> Pos {
 }
 
 ///|
-fn clip_to_len(pos : Pos, linelen : Int) -> Pos {
+fn clip_to_len(pos : Pos, linelen : Int32) -> Pos {
   let ch = pos.ch
   if ch > linelen {
     Pos::new(pos.line, linelen)
@@ -71,7 +71,7 @@ fn clip_to_len(pos : Pos, linelen : Int) -> Pos {
 
 ///|
 /// Position at the end of a line (`Pos(line)` with no ch in JS).
-pub fn line_end_pos(doc : Doc, line : Int) -> Pos {
+pub fn line_end_pos(doc : Doc, line : Int32) -> Pos {
   clip_pos(doc, Pos::new(line, 1 << 30))
 }
 

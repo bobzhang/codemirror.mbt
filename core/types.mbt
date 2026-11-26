@@ -11,17 +11,17 @@ pub(all) enum Sticky {
 /// A position in the document. `x_rel`, `outside` and `hit_side` are only
 /// meaningful for positions returned by coordinate lookups.
 pub struct Pos {
-  mut line : Int
-  mut ch : Int
+  mut line : Int32
+  mut ch : Int32
   sticky : Sticky?
   mut x_rel : Double
-  mut outside : Int
+  mut outside : Int32
   mut hit_side : Bool
 }
 
 ///|
-pub fn Pos::new(line : Int, ch : Int, sticky? : Sticky) -> Pos {
-  { line, ch, sticky, x_rel: 0.0, outside: 0, hit_side: false }
+pub fn Pos::new(line : Int32, ch : Int32, sticky? : Sticky) -> Pos {
+  { line, ch, sticky, x_rel: 0.0, outside: 0, hit_side: false, }
 }
 
 ///|
@@ -30,12 +30,12 @@ pub fn Pos::to_string(self : Pos) -> String {
 }
 
 ///|
-pub impl Show for Pos with output(self, logger) {
+pub impl Show for Pos with fn output(self, logger) {
   logger.write_string(self.to_string())
 }
 
 ///|
-pub impl Eq for Pos with equal(a, b) {
+pub impl Eq for Pos with fn equal(a, b) {
   a.line == b.line && a.ch == b.ch
 }
 
@@ -70,17 +70,17 @@ pub(all) enum BidiOrder {
 ///|
 #derive(Debug)
 pub struct BidiSpan {
-  level : Int
-  mut from : Int
-  mut to : Int
+  level : Int32
+  mut from : Int32
+  mut to : Int32
 }
 
 ///|
 /// The highlighting info for a line: a mode generation followed by
 /// (end, style) pairs.
 pub struct LineStyles {
-  mode_gen : Int
-  ends : Array[Int]
+  mode_gen : Int32
+  ends : Array[Int32]
   styles : Array[String?]
 }
 
@@ -95,7 +95,7 @@ pub struct StyleClasses {
 /// ahead when producing it.
 pub struct SavedContext {
   state : &@mode.ModeState
-  look_ahead : Int
+  look_ahead : Int32
 }
 
 ///|
@@ -104,7 +104,7 @@ pub struct Chunk {
   is_leaf : Bool
   mut lines : Array[Line]
   mut children : Array[Chunk]
-  mut size : Int
+  mut size : Int32
   mut height : Double
   mut parent : Chunk?
   mut owner : Doc?
@@ -113,8 +113,8 @@ pub struct Chunk {
 ///|
 pub struct MarkedSpan {
   marker : TextMarker
-  mut from : Int?
-  mut to : Int?
+  mut from : Int32?
+  mut to : Int32?
 }
 
 ///|
@@ -151,20 +151,20 @@ pub fn MarkOptions::new(
   end_style? : String,
   title? : String,
   attributes? : Map[String, String],
-  inclusive_left? : Bool = false,
-  inclusive_right? : Bool = false,
+  inclusive_left~ : Bool = false,
+  inclusive_right~ : Bool = false,
   select_left? : Bool,
   select_right? : Bool,
-  is_atomic? : Bool = false,
-  collapsed? : Bool = false,
-  clear_on_enter? : Bool = false,
-  clear_when_empty? : Bool = true,
+  is_atomic~ : Bool = false,
+  collapsed~ : Bool = false,
+  clear_on_enter~ : Bool = false,
+  clear_when_empty~ : Bool = true,
   replaced_with? : @js.Node,
-  handle_mouse_events? : Bool = false,
-  read_only? : Bool = false,
-  add_to_history? : Bool = false,
-  shared? : Bool = false,
-  insert_left? : Bool = false,
+  handle_mouse_events~ : Bool = false,
+  read_only~ : Bool = false,
+  add_to_history~ : Bool = false,
+  shared~ : Bool = false,
+  insert_left~ : Bool = false,
 ) -> MarkOptions {
   {
     class_name,
@@ -193,7 +193,7 @@ pub fn MarkOptions::new(
 
 ///|
 pub fn MarkOptions::copy(self : MarkOptions) -> MarkOptions {
-  { ..self }
+  { ..self, }
 }
 
 ///|
@@ -202,7 +202,7 @@ pub struct TextMarker {
   lines : Array[Line]
   type_ : String
   doc : Doc
-  mut id : Int
+  mut id : Int32
   opts : MarkOptions
   mut explicitly_cleared : Bool
   mut widget_height : Double?
@@ -224,7 +224,7 @@ pub struct LineWidget {
   no_h_scroll : Bool
   above : Bool
   handle_mouse_events : Bool
-  insert_at : Int?
+  insert_at : Int32?
   class_name : String?
   emitter : Emitter
 }
@@ -239,7 +239,7 @@ pub struct Range {
 ///|
 pub struct Selection {
   ranges : Array[Range]
-  prim_index : Int
+  prim_index : Int32
   mut copied : Bool
 }
 
@@ -260,9 +260,9 @@ pub fn ChangeObj::new(
   to : Pos,
   text : Array[String],
   origin? : String,
-  full? : Bool = false,
+  full~ : Bool = false,
 ) -> ChangeObj {
-  { from, to, text, origin, removed: None, full }
+  { from, to, text, origin, removed: None, full, }
 }
 
 ///|
@@ -292,13 +292,13 @@ pub struct HistChange {
   text : Array[String]
   mut origin : String?
   /// Marked spans by document id, then by line offset.
-  spans : Map[Int, Map[Int, Array[MarkedSpan]]]
+  spans : Map[Int32, Map[Int32, Array[MarkedSpan]]]
 }
 
 ///|
 pub struct ChangeEvent {
   changes : Array[HistChange]
-  generation : Int
+  generation : Int32
 }
 
 ///|
@@ -311,15 +311,15 @@ pub(all) enum HistEvent {
 pub struct History {
   mut done : Array[HistEvent]
   mut undone : Array[HistEvent]
-  mut undo_depth : Int
+  mut undo_depth : Int32
   mut last_mod_time : Double
   mut last_sel_time : Double
-  mut last_op : Int
-  mut last_sel_op : Int
+  mut last_op : Int32
+  mut last_sel_op : Int32
   mut last_origin : String?
   mut last_sel_origin : String?
-  mut generation : Int
-  mut max_generation : Int
+  mut generation : Int32
+  mut max_generation : Int32
 }
 
 ///|
@@ -333,16 +333,16 @@ pub struct DocLink {
 /// A document: the text, selection, and history of an editor buffer.
 pub struct Doc {
   root : Chunk
-  mut first : Int
+  mut first : Int32
   mut scroll_top : Double
   mut scroll_left : Double
   mut cant_edit : Bool
-  mut clean_generation : Int
-  mut mode_frontier : Int
-  mut highlight_frontier : Int
+  mut clean_generation : Int32
+  mut mode_frontier : Int32
+  mut highlight_frontier : Int32
   mut sel : Selection
   mut history : History
-  id : Int
+  id : Int32
   mut mode_option : @mode.ModeSpec
   mut mode : @mode.Mode
   mut line_sep : String?
@@ -369,7 +369,7 @@ pub(all) enum EvArg {
   LineArg(Line)
   Marker(TextMarker)
   Widget(LineWidget)
-  IntArg(Int)
+  IntArg(Int32)
   Str(String)
   BoolArg(Bool)
   PosArg(Pos)
@@ -389,8 +389,8 @@ pub struct Emitter {
 
 ///|
 pub struct LineMapItem {
-  start : Int
-  end : Int
+  start : Int32
+  end : Int32
   node : @js.Node
 }
 
@@ -420,15 +420,23 @@ pub struct LineMeasure {
 pub struct LineBuilder {
   pre : @js.Node
   mut content : @js.Node
-  mut col : Int
-  mut pos : Int
+  mut col : Int32
+  mut pos : Int32
   cm : Editor
   mut trailing_space : Bool
   split_spaces : Bool
   mut map : Array[LineMapItem]
   mut bg_class : String?
   mut text_class : String?
-  mut add_token : (LineBuilder, String, String?, String?, String?, String?, Map[String, String]?) -> Unit
+  mut add_token : (
+    LineBuilder,
+    String,
+    String?,
+    String?,
+    String?,
+    String?,
+    Map[String, String]?,
+  ) -> Unit
 }
 
 ///|
@@ -436,7 +444,7 @@ pub struct LineBuilder {
 pub struct LineView {
   line : Line
   rest : Array[Line]?
-  size : Int
+  size : Int32
   mut node : @js.Node?
   mut text : @js.Node?
   hidden : Bool
@@ -449,7 +457,7 @@ pub struct LineView {
   mut bg_class : String?
   mut text_class : String?
   mut alignable : Array[@js.Node]?
-  mut line_n : Int
+  mut line_n : Int32
   mut built : LineBuilder?
 }
 
@@ -476,7 +484,7 @@ pub fn Coords::new(
   top : Double,
   bottom : Double,
 ) -> Coords {
-  { left, right, top, bottom, other: None }
+  { left, right, top, bottom, other: None, }
 }
 
 ///|
@@ -496,11 +504,11 @@ pub struct ScrollMeasure {
 ///|
 /// A pluggable scrollbar implementation.
 pub(open) trait Scrollbars {
-  update(Self, ScrollMeasure) -> (Double, Double)
-  set_scroll_left(Self, Double) -> Unit
-  set_scroll_top(Self, Double) -> Unit
-  clear(Self) -> Unit
-  add_class(Self) -> String?
+  fn update(Self, ScrollMeasure) -> (Double, Double)
+  fn set_scroll_left(Self, Double) -> Unit
+  fn set_scroll_top(Self, Double) -> Unit
+  fn clear(Self) -> Unit
+  fn add_class(Self) -> String?
 }
 
 ///|
@@ -541,30 +549,30 @@ pub struct Display {
   mut line_gutter : @js.Node?
   scroller : @js.Node
   wrapper : @js.Node
-  mut view_from : Int
-  mut view_to : Int
-  mut reported_view_from : Int
-  mut reported_view_to : Int
+  mut view_from : Int32
+  mut view_to : Int32
+  mut reported_view_from : Int32
+  mut reported_view_to : Int32
   mut view : Array[LineView]
   mut rendered_view : Array[LineView]?
   mut external_measured : LineView?
   mut view_offset : Double
   mut last_wrap_height : Double
   mut last_wrap_width : Double
-  mut update_line_numbers : Int?
+  mut update_line_numbers : Int32?
   mut native_bar_width : Double
   mut bar_height : Double
   mut bar_width : Double
   mut scrollbars_clipped : Bool
   mut line_num_width : Double
   mut line_num_inner_width : Double
-  mut line_num_chars : Int?
+  mut line_num_chars : Int32?
   mut align_widgets : Bool
   mut cached_char_width : Double?
   mut cached_text_height : Double?
   mut cached_padding_h : (Double, Double)?
   mut max_line : Line?
-  mut max_line_length : Int
+  mut max_line_length : Int32
   mut max_line_changed : Bool
   mut wheel_dx : Double
   mut wheel_dy : Double
@@ -575,10 +583,10 @@ pub struct Display {
   mut active_touch : Touch?
   mut gutter_specs : Array[GutterSpec]
   mut scrollbars : &Scrollbars?
-  mut blinker : Int
+  mut blinker : Int32
   mut drag_functions : DragFunctions?
   mut current_wheel_target : @js.Node?
-  mut detecting_select_all : Int
+  mut detecting_select_all : Int32
   mut drag_cursor : @js.Node?
   emitter : Emitter
 }
@@ -592,8 +600,8 @@ pub struct ScrollToPos {
 
 ///|
 pub struct VisibleLines {
-  from : Int
-  to : Int
+  from : Int32
+  to : Int32
 }
 
 ///|
@@ -646,18 +654,18 @@ pub struct Operation {
   mut view_changed : Bool
   start_height : Double
   mut force_update : Bool
-  mut update_input : Int
+  mut update_input : Int32
   mut typing : Bool
   mut change_objs : Array[ChangeObj]?
   mut cursor_activity_handlers : Array[Handler]?
-  mut cursor_activity_called : Int
+  mut cursor_activity_called : Int32
   mut selection_changed : Bool
   mut update_max_line : Bool
   mut scroll_left : Double?
   mut scroll_top : Double?
   mut scroll_to_pos : ScrollToPos?
   mut focus : @js.Node?
-  id : Int
+  id : Int32
   mut must_update : Bool
   mut update : DisplayUpdate?
   mut updated_display : Bool
@@ -676,27 +684,27 @@ pub struct Operation {
 ///|
 /// An input style: the mechanism used to read user input.
 pub(open) trait InputStyle {
-  init(Self, Display) -> Unit
-  prepare_selection(Self) -> PreparedSelection
-  show_selection(Self, PreparedSelection, Bool) -> Unit
-  reset(Self, Bool) -> Unit
-  get_field(Self) -> @js.Node
-  supports_touch(Self) -> Bool
-  focus(Self) -> Unit
-  blur(Self) -> Unit
-  reset_position(Self) -> Unit
-  received_focus(Self) -> Unit
-  slow_poll(Self) -> Unit
-  fast_poll(Self) -> Unit
-  ensure_polled(Self) -> Unit
-  poll(Self) -> Bool
-  on_key_press(Self, @js.Event) -> Unit
-  on_context_menu(Self, @js.Event) -> Unit
-  read_only_changed(Self, String) -> Unit
-  screen_reader_label_changed(Self, String?) -> Unit
-  set_uneditable(Self, @js.Node) -> Unit
-  needs_content_attribute(Self) -> Bool
-  show_primary_selection(Self) -> Unit
+  fn init(Self, Display) -> Unit
+  fn prepare_selection(Self) -> PreparedSelection
+  fn show_selection(Self, PreparedSelection, Bool) -> Unit
+  fn reset(Self, Bool) -> Unit
+  fn get_field(Self) -> @js.Node
+  fn supports_touch(Self) -> Bool
+  fn focus(Self) -> Unit
+  fn blur(Self) -> Unit
+  fn reset_position(Self) -> Unit
+  fn received_focus(Self) -> Unit
+  fn slow_poll(Self) -> Unit
+  fn fast_poll(Self) -> Unit
+  fn ensure_polled(Self) -> Unit
+  fn poll(Self) -> Bool
+  fn on_key_press(Self, @js.Event) -> Unit
+  fn on_context_menu(Self, @js.Event) -> Unit
+  fn read_only_changed(Self, String) -> Unit
+  fn screen_reader_label_changed(Self, String?) -> Unit
+  fn set_uneditable(Self, @js.Node) -> Unit
+  fn needs_content_attribute(Self) -> Bool
+  fn show_primary_selection(Self) -> Unit
 }
 
 // ---- Keymaps and commands ----------------------------------------------------------
@@ -704,7 +712,7 @@ pub(open) trait InputStyle {
 ///|
 /// Raised (or returned) by commands and handlers to signal that they do not
 /// handle a given situation (CodeMirror.Pass).
-pub suberror Pass
+pub(all) suberror Pass
 
 ///|
 pub type Command = (Editor) -> Unit raise
@@ -727,6 +735,7 @@ pub(all) enum KeyMapRef {
 pub struct KeyMap {
   bindings : Map[String, KeyBinding]
   mut fallthrough : Array[KeyMapRef]
+  mut dyn_fallthrough : (() -> Array[KeyMapRef])?
   mut attach : ((Editor, KeyMap?) -> Unit)?
   mut detach : ((Editor, KeyMap?) -> Unit)?
   mut call : ((String, Editor) -> KeyBinding?)?
@@ -740,12 +749,12 @@ pub struct Overlay {
   mode : @mode.Mode
   spec_name : String?
   is_opaque : Bool
-  priority : Int
+  priority : Int32
 }
 
 ///|
 pub struct Delayed {
-  mut id : Int
+  mut id : Int32
   mut f : () -> Unit
   mut time : Double
 }
@@ -766,7 +775,7 @@ pub struct DraggingText {
 pub struct EditorState {
   key_maps : Array[KeyMap]
   overlays : Array[Overlay]
-  mut mode_gen : Int
+  mut mode_gen : Int32
   mut overwrite : Bool
   mut delaying_blur_event : Bool
   mut focused : Bool
@@ -785,13 +794,13 @@ pub struct EditorState {
 }
 
 ///|
-pub struct Options {
+pub(all) struct Options {
   mut value : String
   mut mode : @mode.ModeSpec
-  mut indent_unit : Int
+  mut indent_unit : Int32
   mut indent_with_tabs : Bool
   mut smart_indent : Bool
-  mut tab_size : Int
+  mut tab_size : Int32
   mut line_separator : String?
   mut special_chars : @js.RegExp
   mut special_char_placeholder : (String) -> @js.Node
@@ -812,8 +821,8 @@ pub struct Options {
   mut cover_gutter_next_to_scrollbar : Bool
   mut scrollbar_style : String
   mut line_numbers : Bool
-  mut first_line_number : Int
-  mut line_number_formatter : (Int) -> String
+  mut first_line_number : Int32
+  mut line_number_formatter : (Int32) -> String
   mut show_cursor_when_selecting : Bool
   mut reset_selection_on_context_menu : Bool
   mut line_wise_copy_cut : Bool
@@ -825,21 +834,21 @@ pub struct Options {
   mut disable_input : Bool
   mut drag_drop : Bool
   mut allow_drop_file_types : Array[String]?
-  mut cursor_blink_rate : Int
+  mut cursor_blink_rate : Int32
   mut cursor_scroll_margin : Double
   mut cursor_height : Double
   mut single_cursor_height_per_line : Bool
-  mut work_time : Int
-  mut work_delay : Int
+  mut work_time : Int32
+  mut work_delay : Int32
   mut flatten_spans : Bool
   mut add_mode_class : Bool
-  mut poll_interval : Int
-  mut undo_depth : Int
-  mut history_event_delay : Int
-  mut viewport_margin : Int
-  mut max_highlight_length : Int
+  mut poll_interval : Int32
+  mut undo_depth : Int32
+  mut history_event_delay : Int32
+  mut viewport_margin : Int32
+  mut max_highlight_length : Int32
   mut move_input_with_cursor : Bool
-  mut tabindex : Int?
+  mut tabindex : Int32?
   mut autofocus : Bool
   mut direction : String
   mut phrases : Map[String, String]?
@@ -849,7 +858,7 @@ pub struct Options {
 }
 
 ///|
-pub struct MouseConfig {
+pub(all) struct MouseConfig {
   mut unit : String
   mut unit_fn : ((Editor, Pos) -> (Pos, Pos))?
   mut extending : Bool
@@ -860,7 +869,7 @@ pub struct MouseConfig {
 ///|
 /// An editor instance.
 pub struct Editor {
-  id : Int
+  id : Int32
   options : Options
   mut doc : Doc
   display : Display

@@ -22,16 +22,18 @@ fn update_doc(
   marked_spans : Array[Array[MarkedSpan]?]?,
   estimate_height : ((Line) -> Double)?,
 ) -> Unit {
-  let spans_for = (n : Int) => match marked_spans {
-    Some(ms) => if n < ms.length() { ms[n] } else { None }
-    None => None
+  let spans_for = (n : Int32) => {
+    match marked_spans {
+      Some(ms) => if n < ms.length() { ms[n] } else { None }
+      None => None
+    }
   }
   let update = (line : Line, text : String, spans : Array[MarkedSpan]?) => {
     update_line(line, text, spans, estimate_height)
     signal_later_line(line, "change", [LineArg(line), Change(change)])
   }
   let text = change.text
-  let lines_for = (start : Int, end : Int) => {
+  let lines_for = (start : Int32, end : Int32) => {
     let result = []
     for i in start..<end {
       result.push(Line::new(text[i], spans_for(i), estimate_height))
@@ -116,7 +118,7 @@ fn update_doc(
 fn linked_docs(
   doc : Doc,
   f : (Doc, Bool) -> Unit,
-  shared_hist_only? : Bool = false,
+  shared_hist_only~ : Bool = false,
 ) -> Unit {
   fn propagate(doc : Doc, skip : Doc?, shared_hist : Bool) -> Unit {
     for rel in doc.linked {

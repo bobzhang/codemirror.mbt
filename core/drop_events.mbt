@@ -48,25 +48,27 @@ fn on_drop(cm : Editor, e : @js.Event) -> Unit {
     None => @js.JsVal::null()
   }
   if e.data_transfer_file_count() > 0 &&
-    read_dropped_files(e, allowed, texts => run_in_op(cm, () => {
-      let pos = clip_pos(cm.doc, pos)
-      let change = ChangeObj::new(
-        pos,
-        pos,
-        cm.doc.split_lines(
-          Array::from_fixed_array(texts).join(cm.doc.line_separator()),
-        ),
-        origin="paste",
-      )
-      make_change(cm.doc, change)
-      set_selection_replace_history(
-        cm.doc,
-        simple_selection(
-          clip_pos(cm.doc, pos),
-          head=clip_pos(cm.doc, change_end(change)),
-        ),
-      )
-    })) {
+    read_dropped_files(e, allowed, texts => {
+      run_in_op(cm, () => {
+        let pos = clip_pos(cm.doc, pos)
+        let change = ChangeObj::new(
+          pos,
+          pos,
+          cm.doc.split_lines(
+            Array::from_fixed_array(texts).join(cm.doc.line_separator()),
+          ),
+          origin="paste",
+        )
+        make_change(cm.doc, change)
+        set_selection_replace_history(
+          cm.doc,
+          simple_selection(
+            clip_pos(cm.doc, pos),
+            head=clip_pos(cm.doc, change_end(change)),
+          ),
+        )
+      })
+    }) {
     return
   }
   // Normal drop
@@ -128,7 +130,10 @@ fn on_drag_over(cm : Editor, e : @js.Event) -> Unit {
   let dc = match cm.display.drag_cursor {
     Some(dc) => dc
     None => {
-      let dc = elt("div", class_name="CodeMirror-cursors CodeMirror-dragcursors")
+      let dc = elt(
+        "div",
+        class_name="CodeMirror-cursors CodeMirror-dragcursors",
+      )
       cm.display.drag_cursor = Some(dc)
       ignore(cm.display.line_space.insert_before(dc, cm.display.cursor_div))
       dc
@@ -157,14 +162,16 @@ let live_editors : Array[Editor] = []
 fn for_each_code_mirror(f : (Editor) -> Unit) -> Unit {
   let editors = live_editors.filter(cm => cm.display.wrapper.is_connected())
   if editors.length() > 0 {
-    editors[0].operation(() => for cm in editors {
-      f(cm)
+    editors[0].operation(() => {
+      for cm in editors {
+        f(cm)
+      }
     })
   }
 }
 
 ///|
-let globals_registered : Ref[Bool] = { val: false }
+let globals_registered : Ref[Bool] = { val: false, }
 
 ///|
 fn ensure_global_handlers() -> Unit {
@@ -175,17 +182,21 @@ fn ensure_global_handlers() -> Unit {
   // When the window resizes, we need to refresh active editors.
   let mut resize_timer = -1
   let w = @js.window()
-  w.add_event_listener("resize", _ => if resize_timer == -1 {
-    resize_timer = @js.set_timeout(
-      () => {
-        resize_timer = -1
-        for_each_code_mirror(on_resize)
-      },
-      100,
-    )
+  w.add_event_listener("resize", _ => {
+    if resize_timer == -1 {
+      resize_timer = @js.set_timeout(
+        () => {
+          resize_timer = -1
+          for_each_code_mirror(on_resize)
+        },
+        100,
+      )
+    }
   })
   // When the window loses focus, we want to show the editor as blurred
-  w.add_event_listener("blur", _ => for_each_code_mirror(cm => on_blur(cm, None)))
+  w.add_event_listener("blur", _ => {
+    for_each_code_mirror(cm => on_blur(cm, None))
+  })
 }
 
 ///|

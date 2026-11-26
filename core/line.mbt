@@ -32,7 +32,7 @@ fn Line::new(
 }
 
 ///|
-pub fn Line::line_no(self : Line) -> Int? {
+pub fn Line::line_no(self : Line) -> Int32? {
   line_no(self)
 }
 

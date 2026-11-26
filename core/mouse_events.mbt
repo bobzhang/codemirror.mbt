@@ -7,24 +7,29 @@ let doubleclick_delay : Double = 400.0
 priv struct PastClick {
   time : Double
   pos : Pos
-  button : Int
+  button : Int32
 }
 
 ///|
-fn PastClick::compare(self : PastClick, time : Double, pos : Pos, button : Int) -> Bool {
+fn PastClick::compare(
+  self : PastClick,
+  time : Double,
+  pos : Pos,
+  button : Int32,
+) -> Bool {
   self.time + doubleclick_delay > time &&
   cmp(pos, self.pos) == 0 &&
   button == self.button
 }
 
 ///|
-let last_click : Ref[PastClick?] = { val: None }
+let last_click : Ref[PastClick?] = { val: None, }
 
 ///|
-let last_double_click : Ref[PastClick?] = { val: None }
+let last_double_click : Ref[PastClick?] = { val: None, }
 
 ///|
-fn click_repeat(pos : Pos, button : Int) -> String {
+fn click_repeat(pos : Pos, button : Int32) -> String {
   let now = @js.now()
   match last_double_click.val {
     Some(d) =>
@@ -38,19 +43,19 @@ fn click_repeat(pos : Pos, button : Int) -> String {
   match last_click.val {
     Some(c) =>
       if c.compare(now, pos, button) {
-        last_double_click.val = Some({ time: now, pos, button })
+        last_double_click.val = Some({ time: now, pos, button, })
         last_click.val = None
         return "double"
       }
     None => ()
   }
-  last_click.val = Some({ time: now, pos, button })
+  last_click.val = Some({ time: now, pos, button, })
   last_double_click.val = None
   "single"
 }
 
 ///|
-fn e_button(e : @js.Event) -> Int {
+fn e_button(e : @js.Event) -> Int32 {
   let mut b = e.which()
   if b == -1 {
     let btn = e.button()
@@ -137,7 +142,7 @@ fn on_mouse_down(cm : Editor, e : @js.Event) -> Unit {
 ///|
 fn handle_mapped_button(
   cm : Editor,
-  button : Int,
+  button : Int32,
   pos : Pos,
   repeat : String,
   event : @js.Event,
@@ -150,17 +155,17 @@ fn handle_mapped_button(
     name = "Triple" + name
   }
   name = (if button == 1 {
-    "Left"
-  } else if button == 2 {
-    "Middle"
-  } else {
-    "Right"
-  }) +
+      "Left"
+    } else if button == 2 {
+      "Middle"
+    } else {
+      "Right"
+    }) +
     name
   dispatch_key(cm, add_modifier_names(name, event), event, bound => {
     let f = match bound {
       Cmd(n) =>
-        match commands.get(n) {
+        match find_command(n) {
           Some(f) => f
           None => return false
         }
@@ -182,10 +187,21 @@ fn handle_mapped_button(
 }
 
 ///|
-fn configure_mouse(cm : Editor, repeat : String, event : @js.Event) -> MouseConfig {
+fn configure_mouse(
+  cm : Editor,
+  repeat : String,
+  event : @js.Event,
+) -> MouseConfig {
   let value = match cm.options.configure_mouse {
     Some(f) => f(cm, repeat, event)
-    None => { unit: "", unit_fn: None, extending: false, add_new: false, move_on_drag: true }
+    None =>
+      {
+        unit: "",
+        unit_fn: None,
+        extending: false,
+        add_new: false,
+        move_on_drag: true,
+      }
   }
   let defaults_needed = cm.options.configure_mouse is None
   if value.unit == "" && value.unit_fn is None {
@@ -215,7 +231,12 @@ fn configure_mouse(cm : Editor, repeat : String, event : @js.Event) -> MouseConf
 }
 
 ///|
-fn left_button_down(cm : Editor, pos : Pos, repeat : String, event : @js.Event) -> Unit {
+fn left_button_down(
+  cm : Editor,
+  pos : Pos,
+  repeat : String,
+  event : @js.Event,
+) -> Unit {
   if ie {
     ignore(@js.set_timeout(() => ensure_focus(cm), 0))
   } else {
@@ -256,53 +277,55 @@ fn left_button_start_drag(
       10.0
   }
   let drag_start = (_ : @js.Event) => moved = true
-  let drag_end_ref : Ref[(@js.Event) -> Unit] = { val: _ => () }
-  let drag_end = (e : @js.Event) => run_in_op(cm, () => {
-    if webkit {
-      display.scroller.set_draggable(false)
-    }
-    cm.state.dragging_text = None
-    if cm.state.delaying_blur_event {
-      if cm.has_focus() {
-        cm.state.delaying_blur_event = false
-      } else {
-        delay_blur_event(cm)
+  let drag_end_ref : Ref[(@js.Event) -> Unit] = { val: _ => (), }
+  let drag_end = (e : @js.Event) => {
+    run_in_op(cm, () => {
+      if webkit {
+        display.scroller.set_draggable(false)
       }
-    }
-    owner.remove_event_listener("mouseup", drag_end_ref.val)
-    owner.remove_event_listener("mousemove", mouse_move)
-    display.scroller.remove_event_listener("dragstart", drag_start)
-    display.scroller.remove_event_listener("drop", drag_end_ref.val)
-    if !moved {
-      e.prevent_default()
-      if !behavior.add_new {
-        extend_selection(cm.doc, pos, extend_=behavior.extending)
+      cm.state.dragging_text = None
+      if cm.state.delaying_blur_event {
+        if cm.has_focus() {
+          cm.state.delaying_blur_event = false
+        } else {
+          delay_blur_event(cm)
+        }
       }
-      // Work around unexplainable focus problem in Chrome (#3081)
-      if webkit && !safari {
-        ignore(
-          @js.set_timeout(
-            () => {
-              match owner.body() {
-                Some(b) => b.focus_prevent_scroll()
-                None => ()
-              }
-              display.input.focus()
-            },
-            20,
-          ),
-        )
-      } else {
-        display.input.focus()
+      owner.remove_event_listener("mouseup", drag_end_ref.val)
+      owner.remove_event_listener("mousemove", mouse_move)
+      display.scroller.remove_event_listener("dragstart", drag_start)
+      display.scroller.remove_event_listener("drop", drag_end_ref.val)
+      if !moved {
+        e.prevent_default()
+        if !behavior.add_new {
+          extend_selection(cm.doc, pos, extend_=behavior.extending)
+        }
+        // Work around unexplainable focus problem in Chrome (#3081)
+        if webkit && !safari {
+          ignore(
+            @js.set_timeout(
+              () => {
+                match owner.body() {
+                  Some(b) => b.focus_prevent_scroll()
+                  None => ()
+                }
+                display.input.focus()
+              },
+              20,
+            ),
+          )
+        } else {
+          display.input.focus()
+        }
       }
-    }
-  })
+    })
+  }
   drag_end_ref.val = drag_end
   // Let the drag handler handle this.
   if webkit {
     display.scroller.set_draggable(true)
   }
-  cm.state.dragging_text = Some({ f: drag_end, copy: !behavior.move_on_drag })
+  cm.state.dragging_text = Some({ f: drag_end, copy: !behavior.move_on_drag, })
   owner.add_event_listener("mouseup", drag_end)
   owner.add_event_listener("mousemove", mouse_move)
   display.scroller.add_event_listener("dragstart", drag_start)
@@ -323,7 +346,11 @@ fn range_for_unit(cm : Editor, pos : Pos, behavior : MouseConfig) -> Range {
   match behavior.unit {
     "char" => Range::new(pos, pos)
     "word" => cm.find_word_at(pos)
-    _ => Range::new(Pos::new(pos.line, 0), clip_pos(cm.doc, Pos::new(pos.line + 1, 0)))
+    _ =>
+      Range::new(
+        Pos::new(pos.line, 0),
+        clip_pos(cm.doc, Pos::new(pos.line + 1, 0)),
+      )
   }
 }
 
@@ -358,12 +385,19 @@ fn left_button_select(
     if !behavior.add_new {
       our_range = Range::new(start, start)
     }
-    start = pos_from_mouse(cm, event, liberal=true, for_rect=true).unwrap_or(start)
+    start = pos_from_mouse(cm, event, liberal=true, for_rect=true).unwrap_or(
+      start,
+    )
     our_index = -1
   } else {
     let range = range_for_unit(cm, start, behavior)
     our_range = if behavior.extending {
-      extend_range(our_range, range.anchor, Some(range.head), behavior.extending)
+      extend_range(
+        our_range,
+        range.anchor,
+        Some(range.head),
+        behavior.extending,
+      )
     } else {
       range
     }
@@ -390,7 +424,12 @@ fn left_button_select(
     for r in ranges[our_index + 1:] {
       rs.push(r)
     }
-    set_selection(doc, normalize_selection(Some(cm), rs, 0), scroll=false, origin="*mouse")
+    set_selection(
+      doc,
+      normalize_selection(Some(cm), rs, 0),
+      scroll=false,
+      origin="*mouse",
+    )
     start_sel = doc.sel
   } else {
     replace_one_selection(doc, our_index, our_range, origin="*mouse")
@@ -409,15 +448,21 @@ fn left_button_select(
         end=start.ch,
         tab_size,
       )
-      let pos_col = @mode.count_column(get_line(doc, pos.line).text, end=pos.ch, tab_size)
+      let pos_col = @mode.count_column(
+        get_line(doc, pos.line).text,
+        end=pos.ch,
+        tab_size,
+      )
       let left = imin(start_col, pos_col)
       let right = imax(start_col, pos_col)
       let end = imin(cm.doc.last_line(), imax(start.line, pos.line))
-      for line in imin(start.line, pos.line)..=end {
+      for line in imin(start.line, pos.line)..<=end {
         let text = get_line(doc, line).text
         let left_pos = @mode.find_column(text, left, tab_size)
         if left == right {
-          ranges.push(Range::new(Pos::new(line, left_pos), Pos::new(line, left_pos)))
+          ranges.push(
+            Range::new(Pos::new(line, left_pos), Pos::new(line, left_pos)),
+          )
         } else if text.length() > left_pos {
           ranges.push(
             Range::new(
@@ -430,7 +475,10 @@ fn left_button_select(
       if ranges.length() == 0 {
         ranges.push(Range::new(start, start))
       }
-      let rs = start_sel.ranges[0:imax(0, imin(our_index, start_sel.ranges.length()))].to_owned()
+      let rs = start_sel.ranges[0:imax(
+        0,
+        imin(our_index, start_sel.ranges.length()),
+      )].to_owned()
       for r in ranges {
         rs.push(r)
       }
@@ -453,8 +501,15 @@ fn left_button_select(
         range.anchor
       }
       let ranges = start_sel.ranges.copy()
-      ranges[our_index] = bidi_simplify(cm, Range::new(clip_pos(doc, anchor), head))
-      set_selection(doc, normalize_selection(Some(cm), ranges, our_index), origin="*mouse")
+      ranges[our_index] = bidi_simplify(
+        cm,
+        Range::new(clip_pos(doc, anchor), head),
+      )
+      set_selection(
+        doc,
+        normalize_selection(Some(cm), ranges, our_index),
+        origin="*mouse",
+      )
     }
   }
   let editor_size = display.wrapper.get_bounding_client_rect()
@@ -464,7 +519,12 @@ fn left_button_select(
   fn extend_sel(e : @js.Event) -> Unit {
     counter += 1
     let cur_count = counter
-    guard pos_from_mouse(cm, e, liberal=true, for_rect=behavior.unit == "rectangle")
+    guard pos_from_mouse(
+        cm,
+        e,
+        liberal=true,
+        for_rect=behavior.unit == "rectangle",
+      )
       is Some(cur) else {
       return
     }
@@ -491,13 +551,17 @@ fn left_button_select(
       if outside != 0.0 {
         ignore(
           @js.set_timeout(
-            () => run_in_op(cm, () => {
-              if counter != cur_count {
-                return
-              }
-              display.scroller.set_scroll_top(display.scroller.scroll_top() + outside)
-              extend_sel(e)
-            }),
+            () => {
+              run_in_op(cm, () => {
+                if counter != cur_count {
+                  return
+                }
+                display.scroller.set_scroll_top(
+                  display.scroller.scroll_top() + outside,
+                )
+                extend_sel(e)
+              })
+            },
             50,
           ),
         )
@@ -506,8 +570,8 @@ fn left_button_select(
   }
 
   let owner = display.wrapper.owner_document()
-  let move_ref : Ref[(@js.Event) -> Unit] = { val: _ => () }
-  let up_ref : Ref[(@js.Event) -> Unit] = { val: _ => () }
+  let move_ref : Ref[(@js.Event) -> Unit] = { val: _ => (), }
+  let up_ref : Ref[(@js.Event) -> Unit] = { val: _ => (), }
   let done = (e : @js.Event?) => {
     cm.state.selecting_text = None
     counter = 1 << 30
@@ -524,12 +588,15 @@ fn left_button_select(
     owner.remove_event_listener("mouseup", up_ref.val)
     doc.history.last_sel_origin = None
   }
-  let on_move = (e : @js.Event) => run_in_op(cm, () => if e.buttons() == 0 ||
-    e_button(e) == 0 {
-    done(Some(e))
-  } else {
-    extend_sel(e)
-  })
+  let on_move = (e : @js.Event) => {
+    run_in_op(cm, () => {
+      if e.buttons() == 0 || e_button(e) == 0 {
+        done(Some(e))
+      } else {
+        extend_sel(e)
+      }
+    })
+  }
   let up = (e : @js.Event) => run_in_op(cm, () => done(Some(e)))
   move_ref.val = on_move
   up_ref.val = up
@@ -548,7 +615,9 @@ fn bidi_simplify(cm : Editor, range : Range) -> Range {
   if cmp(anchor, head) == 0 && anchor.sticky == head.sticky {
     return range
   }
-  guard get_order(anchor_line, cm.doc.direction) is Parts(order) else { return range }
+  guard get_order(anchor_line, cm.doc.direction) is Parts(order) else {
+    return range
+  }
   let index = get_bidi_part_at(order, anchor.ch, anchor.sticky).unwrap_or(0)
   let part = order[index]
   if part.from != anchor.ch && part.to != anchor.ch {
@@ -562,7 +631,8 @@ fn bidi_simplify(cm : Editor, range : Range) -> Range {
   // Compute the relative visual position of the head compared to the anchor
   // (<0 is to the left, >0 to the right)
   let left_side = if head.line != anchor.line {
-    (head.line - anchor.line) * (if cm.doc.direction == "ltr" { 1 } else { -1 }) > 0
+    (head.line - anchor.line) * (if cm.doc.direction == "ltr" { 1 } else { -1 }) >
+    0
   } else {
     let head_index = get_bidi_part_at(order, head.ch, head.sticky).unwrap_or(0)
     let d = head_index - index
@@ -591,7 +661,12 @@ fn bidi_simplify(cm : Editor, range : Range) -> Range {
 ///|
 /// Determines whether an event happened in the gutter, and fires the
 /// handlers for the corresponding event.
-fn gutter_event(cm : Editor, e : @js.Event, ty : String, prevent : Bool) -> Bool {
+fn gutter_event(
+  cm : Editor,
+  e : @js.Event,
+  ty : String,
+  prevent : Bool,
+) -> Bool {
   let (m_x, m_y) = if e.touch_count() > 0 {
     (e.touch_client_x(0), e.touch_client_y(0))
   } else if e.has_client_x() {
@@ -618,7 +693,12 @@ fn gutter_event(cm : Editor, e : @js.Event, ty : String, prevent : Bool) -> Bool
     let g = display.gutters.child_at(i)
     if g.get_bounding_client_rect().right() >= m_x {
       let line = line_at_height(cm.doc, m_y)
-      cm.emitter.signal(ty, [Ed(cm), IntArg(line), Str(gutter.class_name), Ev(e)])
+      cm.emitter.signal(ty, [
+        Ed(cm),
+        IntArg(line),
+        Str(gutter.class_name),
+        Ev(e),
+      ])
       return e.default_prevented()
     }
   }

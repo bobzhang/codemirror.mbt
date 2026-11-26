@@ -33,16 +33,16 @@ pub extern "js" fn JsVal::has(self : JsVal, key : String) -> Bool = "(o, k) => o
 pub extern "js" fn JsVal::delete(self : JsVal, key : String) -> Unit = "(o, k) => { delete o[k] }"
 
 ///|
-pub extern "js" fn JsVal::index(self : JsVal, i : Int) -> JsVal = "(o, i) => o[i]"
+pub extern "js" fn JsVal::index(self : JsVal, i : Int32) -> JsVal = "(o, i) => o[i]"
 
 ///|
-pub extern "js" fn JsVal::set_index(self : JsVal, i : Int, v : JsVal) -> Unit = "(o, i, v) => { o[i] = v }"
+pub extern "js" fn JsVal::set_index(self : JsVal, i : Int32, v : JsVal) -> Unit = "(o, i, v) => { o[i] = v }"
 
 ///|
 pub extern "js" fn JsVal::push(self : JsVal, v : JsVal) -> Unit = "(o, v) => { o.push(v) }"
 
 ///|
-pub extern "js" fn JsVal::length(self : JsVal) -> Int = "(o) => o.length"
+pub extern "js" fn JsVal::length(self : JsVal) -> Int32 = "(o) => o.length"
 
 ///|
 extern "js" fn keys_raw(o : JsVal) -> FixedArray[String] = "(o) => Object.keys(o)"
@@ -77,7 +77,7 @@ pub extern "js" fn JsVal::truthy(self : JsVal) -> Bool = "(x) => !!x"
 pub extern "js" fn JsVal::from_string(s : String) -> JsVal = "(x) => x"
 
 ///|
-pub extern "js" fn JsVal::from_int(i : Int) -> JsVal = "(x) => x"
+pub extern "js" fn JsVal::from_int(i : Int32) -> JsVal = "(x) => x"
 
 ///|
 pub extern "js" fn JsVal::from_double(d : Double) -> JsVal = "(x) => x"
@@ -89,7 +89,7 @@ pub extern "js" fn JsVal::from_bool(b : Bool) -> JsVal = "(x) => x"
 pub extern "js" fn JsVal::as_string(self : JsVal) -> String = "(x) => String(x)"
 
 ///|
-pub extern "js" fn JsVal::as_int(self : JsVal) -> Int = "(x) => x | 0"
+pub extern "js" fn JsVal::as_int(self : JsVal) -> Int32 = "(x) => x | 0"
 
 ///|
 pub extern "js" fn JsVal::as_double(self : JsVal) -> Double = "(x) => +x"
@@ -110,13 +110,22 @@ pub extern "js" fn JsVal::call1(self : JsVal, a : JsVal) -> JsVal = "(f, a) => f
 pub extern "js" fn JsVal::call2(self : JsVal, a : JsVal, b : JsVal) -> JsVal = "(f, a, b) => f(a, b)"
 
 ///|
-pub extern "js" fn JsVal::call3(self : JsVal, a : JsVal, b : JsVal, c : JsVal) -> JsVal = "(f, a, b, c) => f(a, b, c)"
+pub extern "js" fn JsVal::call3(
+  self : JsVal,
+  a : JsVal,
+  b : JsVal,
+  c : JsVal,
+) -> JsVal = "(f, a, b, c) => f(a, b, c)"
 
 ///|
 pub extern "js" fn JsVal::apply(self : JsVal, args : JsVal) -> JsVal = "(f, args) => f.apply(null, args)"
 
 ///|
-pub extern "js" fn JsVal::method_call(self : JsVal, name : String, args : JsVal) -> JsVal = "(o, n, args) => o[n].apply(o, args)"
+pub extern "js" fn JsVal::method_call(
+  self : JsVal,
+  name : String,
+  args : JsVal,
+) -> JsVal = "(o, n, args) => o[n].apply(o, args)"
 
 ///|
 /// Wrap an arbitrary MoonBit value as an opaque JS value. Only safe to
@@ -146,19 +155,19 @@ pub extern "js" fn warn(s : String) -> Unit = "(s) => console.warn(s)"
 pub extern "js" fn now() -> Double = "() => +new Date"
 
 ///|
-pub extern "js" fn set_timeout(f : () -> Unit, ms : Int) -> Int = "(f, ms) => setTimeout(f, ms)"
+pub extern "js" fn set_timeout(f : () -> Unit, ms : Int32) -> Int32 = "(f, ms) => setTimeout(f, ms)"
 
 ///|
-pub extern "js" fn clear_timeout(id : Int) -> Unit = "(id) => clearTimeout(id)"
+pub extern "js" fn clear_timeout(id : Int32) -> Unit = "(id) => clearTimeout(id)"
 
 ///|
-pub extern "js" fn set_interval(f : () -> Unit, ms : Int) -> Int = "(f, ms) => setInterval(f, ms)"
+pub extern "js" fn set_interval(f : () -> Unit, ms : Int32) -> Int32 = "(f, ms) => setInterval(f, ms)"
 
 ///|
-pub extern "js" fn clear_interval(id : Int) -> Unit = "(id) => clearInterval(id)"
+pub extern "js" fn clear_interval(id : Int32) -> Unit = "(id) => clearInterval(id)"
 
 ///|
-pub extern "js" fn request_animation_frame(f : () -> Unit) -> Int = "(f) => (typeof requestAnimationFrame == 'function' ? requestAnimationFrame(f) : setTimeout(f, 16))"
+pub extern "js" fn request_animation_frame(f : () -> Unit) -> Int32 = "(f) => (typeof requestAnimationFrame == 'function' ? requestAnimationFrame(f) : setTimeout(f, 16))"
 
 ///|
 pub extern "js" fn math_random() -> Double = "() => Math.random()"
@@ -169,3 +178,8 @@ pub extern "js" fn try_js(f : () -> Unit) -> Bool = "(f) => { try { f(); return 
 
 ///|
 pub extern "js" fn has_dom() -> Bool = "() => typeof document != 'undefined'"
+
+///|
+/// Run `body`, then always run `fin`, even if `body` throws a JavaScript
+/// exception (which is then rethrown).
+pub extern "js" fn try_finally(body : () -> Unit, fin : () -> Unit) -> Unit = "(b, f) => { try { b() } finally { f() } }"

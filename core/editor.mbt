@@ -4,107 +4,107 @@
 priv struct NullInput {}
 
 ///|
-impl InputStyle for NullInput with init(_, _) {
+impl InputStyle for NullInput with fn init(_, _) {
 
 }
 
 ///|
-impl InputStyle for NullInput with prepare_selection(_) {
+impl InputStyle for NullInput with fn prepare_selection(_) {
   abort("input not initialized")
 }
 
 ///|
-impl InputStyle for NullInput with show_selection(_, _, _) {
+impl InputStyle for NullInput with fn show_selection(_, _, _) {
 
 }
 
 ///|
-impl InputStyle for NullInput with reset(_, _) {
+impl InputStyle for NullInput with fn reset(_, _) {
 
 }
 
 ///|
-impl InputStyle for NullInput with get_field(_) {
+impl InputStyle for NullInput with fn get_field(_) {
   abort("input not initialized")
 }
 
 ///|
-impl InputStyle for NullInput with supports_touch(_) {
+impl InputStyle for NullInput with fn supports_touch(_) {
   false
 }
 
 ///|
-impl InputStyle for NullInput with focus(_) {
+impl InputStyle for NullInput with fn focus(_) {
 
 }
 
 ///|
-impl InputStyle for NullInput with blur(_) {
+impl InputStyle for NullInput with fn blur(_) {
 
 }
 
 ///|
-impl InputStyle for NullInput with reset_position(_) {
+impl InputStyle for NullInput with fn reset_position(_) {
 
 }
 
 ///|
-impl InputStyle for NullInput with received_focus(_) {
+impl InputStyle for NullInput with fn received_focus(_) {
 
 }
 
 ///|
-impl InputStyle for NullInput with slow_poll(_) {
+impl InputStyle for NullInput with fn slow_poll(_) {
 
 }
 
 ///|
-impl InputStyle for NullInput with fast_poll(_) {
+impl InputStyle for NullInput with fn fast_poll(_) {
 
 }
 
 ///|
-impl InputStyle for NullInput with ensure_polled(_) {
+impl InputStyle for NullInput with fn ensure_polled(_) {
 
 }
 
 ///|
-impl InputStyle for NullInput with poll(_) {
+impl InputStyle for NullInput with fn poll(_) {
   false
 }
 
 ///|
-impl InputStyle for NullInput with on_key_press(_, _) {
+impl InputStyle for NullInput with fn on_key_press(_, _) {
 
 }
 
 ///|
-impl InputStyle for NullInput with on_context_menu(_, _) {
+impl InputStyle for NullInput with fn on_context_menu(_, _) {
 
 }
 
 ///|
-impl InputStyle for NullInput with read_only_changed(_, _) {
+impl InputStyle for NullInput with fn read_only_changed(_, _) {
 
 }
 
 ///|
-impl InputStyle for NullInput with screen_reader_label_changed(_, _) {
+impl InputStyle for NullInput with fn screen_reader_label_changed(_, _) {
 
 }
 
 ///|
-impl InputStyle for NullInput with set_uneditable(_, _) {
+impl InputStyle for NullInput with fn set_uneditable(_, _) {
 
 }
 
 ///|
-impl InputStyle for NullInput with needs_content_attribute(_) {
+impl InputStyle for NullInput with fn needs_content_attribute(_) {
   false
 }
 
 ///|
-impl InputStyle for NullInput with show_primary_selection(_) {
+impl InputStyle for NullInput with fn show_primary_selection(_) {
 
 }
 
@@ -123,7 +123,11 @@ pub fn define_input_style(name : String, f : InputStyleFactory) -> Unit {
 ///|
 /// The display handles the DOM integration, both for input reading and
 /// content drawing.
-fn Display::new(place : ((@js.Node) -> Unit)?, doc : Doc, options : Options) -> Display {
+fn Display::new(
+  place : ((@js.Node) -> Unit)?,
+  doc : Doc,
+  options : Options,
+) -> Display {
   // Covers bottom-right square when both scrollbars are present.
   let scrollbar_filler = elt("div", class_name="CodeMirror-scrollbar-filler")
   scrollbar_filler.set_attribute("cm-not-content", "true")
@@ -185,7 +189,7 @@ fn Display::new(place : ((@js.Node) -> Unit)?, doc : Doc, options : Options) -> 
     None => ()
   }
   let d : Display = {
-    input: NullInput::{  },
+    input: NullInput::{ },
     scrollbar_filler,
     gutter_filler,
     line_div,
@@ -250,13 +254,14 @@ fn Display::new(place : ((@js.Node) -> Unit)?, doc : Doc, options : Options) -> 
 }
 
 ///|
-let next_editor_id : Ref[Int] = { val: 0 }
+let next_editor_id : Ref[Int32] = { val: 0, }
 
 ///|
-let core_initialized : Ref[Bool] = { val: false }
+let core_initialized : Ref[Bool] = { val: false, }
 
 ///|
-fn ensure_core_initialized() -> Unit {
+/// Register the built-in commands, keymaps and input styles (idempotent).
+pub fn ensure_core_initialized() -> Unit {
   if core_initialized.val {
     return
   }
@@ -273,7 +278,7 @@ fn ensure_core_initialized() -> Unit {
 /// and `setup` can adjust the typed options before the editor is built.
 pub fn Editor::new(
   place : ((@js.Node) -> Unit)?,
-  config? : Json = Json::object(Map([])),
+  config~ : Json = Json::object(Map([])),
   doc? : Doc,
   setup? : (Options) -> Unit,
 ) -> Editor {
@@ -349,7 +354,9 @@ pub fn Editor::new(
   set_wrapper_editor(display.wrapper, cm)
   theme_changed(cm)
   if options.line_wrapping {
-    display.wrapper.set_class_name(display.wrapper.class_name() + " CodeMirror-wrap")
+    display.wrapper.set_class_name(
+      display.wrapper.class_name() + " CodeMirror-wrap",
+    )
   }
   init_scrollbars(cm)
   if options.autofocus && !mobile {
@@ -359,29 +366,33 @@ pub fn Editor::new(
   ensure_global_handlers()
   live_editors.push(cm)
   start_operation(cm)
-  cm.cur_op.unwrap().force_update = true
-  attach_doc(cm, doc)
-  if (options.autofocus && !mobile) || cm.has_focus() {
-    ignore(
-      @js.set_timeout(
-        () => if cm.has_focus() && !cm.state.focused { on_focus(cm, None) },
-        20,
-      ),
-    )
-  } else {
-    on_blur(cm, None)
-  }
-  for name in core_option_names {
-    run_option_handler(cm, name, cm.get_option(name), None)
-  }
-  for name, _ in ext_options {
-    run_option_handler(cm, name, cm.get_option(name), None)
-  }
-  ignore(maybe_update_line_number_width(cm))
-  for h in init_hooks {
-    h(cm)
-  }
-  end_operation(cm)
+  @js.try_finally(
+    () => {
+      cm.cur_op.unwrap().force_update = true
+      attach_doc(cm, doc)
+      if (options.autofocus && !mobile) || cm.has_focus() {
+        ignore(
+          @js.set_timeout(
+            () => if cm.has_focus() && !cm.state.focused { on_focus(cm, None) },
+            20,
+          ),
+        )
+      } else {
+        on_blur(cm, None)
+      }
+      for name in core_option_names {
+        run_option_handler(cm, name, cm.get_option(name), None)
+      }
+      for name, _ in ext_options {
+        run_option_handler(cm, name, cm.get_option(name), None)
+      }
+      ignore(maybe_update_line_number_width(cm))
+      for h in init_hooks {
+        h(cm)
+      }
+    },
+    () => end_operation(cm),
+  )
   // Suppress optimizelegibility in Webkit, since it breaks text measuring on
   // line wrapping boundaries.
   if webkit &&
@@ -397,7 +408,7 @@ pub fn Editor::new(
 /// Create an editor appended to `parent`.
 pub fn Editor::create(
   parent : @js.Node,
-  config? : Json = Json::object(Map([])),
+  config~ : Json = Json::object(Map([])),
   doc? : Doc,
   setup? : (Options) -> Unit,
 ) -> Editor {
@@ -450,9 +461,13 @@ fn far_away(touch : Touch, other : Touch) -> Bool {
 /// Attach the necessary event handlers when initializing the editor.
 fn register_event_handlers(cm : Editor) -> Unit {
   let d = cm.display
-  d.scroller.add_event_listener("mousedown", e => run_in_op(cm, () => on_mouse_down(cm, e)))
-  d.scroller.add_event_listener("dblclick", e => if !signal_dom_event(cm, e) {
-    e.prevent_default()
+  d.scroller.add_event_listener("mousedown", e => {
+    run_in_op(cm, () => on_mouse_down(cm, e))
+  })
+  d.scroller.add_event_listener("dblclick", e => {
+    if !signal_dom_event(cm, e) {
+      e.prevent_default()
+    }
   })
   // Some browsers fire contextmenu *after* opening the menu, at which point
   // we can't mess with it anymore. Context menu is handled in onMouseDown
@@ -460,8 +475,10 @@ fn register_event_handlers(cm : Editor) -> Unit {
   d.scroller.add_event_listener("contextmenu", e => on_context_menu(cm, e))
   d.input
   .get_field()
-  .add_event_listener("contextmenu", e => if !d.scroller.contains_node(e.target()) {
-    on_context_menu(cm, e)
+  .add_event_listener("contextmenu", e => {
+    if !d.scroller.contains_node(e.target()) {
+      on_context_menu(cm, e)
+    }
   })
 
   // Used to suppress mouse event handling when a touch happens
@@ -474,37 +491,47 @@ fn register_event_handlers(cm : Editor) -> Unit {
     top: None,
     end: 0.0,
   }
-  let finish_touch = () => match d.active_touch {
-    Some(t) => {
-      touch_finished = @js.set_timeout(() => d.active_touch = None, 1000)
-      prev_touch = t
-      prev_touch.end = @js.now()
+  let finish_touch = () => {
+    match d.active_touch {
+      Some(t) => {
+        touch_finished = @js.set_timeout(() => d.active_touch = None, 1000)
+        prev_touch = t
+        prev_touch.end = @js.now()
+      }
+      None => ()
     }
-    None => ()
   }
-  d.scroller.add_event_listener("touchstart", e => if !signal_dom_event(cm, e) &&
-    !is_mouse_like_touch_event(e) &&
-    !click_in_gutter(cm, e) {
-    d.input.ensure_polled()
-    @js.clear_timeout(touch_finished)
-    let now = @js.now()
-    let t : Touch = {
-      start: now,
-      moved: false,
-      prev: if now - prev_touch.end <= 300.0 { Some(prev_touch) } else { None },
-      left: None,
-      top: None,
-      end: 0.0,
+  d.scroller.add_event_listener("touchstart", e => {
+    if !signal_dom_event(cm, e) &&
+      !is_mouse_like_touch_event(e) &&
+      !click_in_gutter(cm, e) {
+      d.input.ensure_polled()
+      @js.clear_timeout(touch_finished)
+      let now = @js.now()
+      let t : Touch = {
+        start: now,
+        moved: false,
+        prev: if now - prev_touch.end <= 300.0 {
+          Some(prev_touch)
+        } else {
+          None
+        },
+        left: None,
+        top: None,
+        end: 0.0,
+      }
+      if e.touch_count() == 1 {
+        t.left = Some(e.touch_page_x(0))
+        t.top = Some(e.touch_page_y(0))
+      }
+      d.active_touch = Some(t)
     }
-    if e.touch_count() == 1 {
-      t.left = Some(e.touch_page_x(0))
-      t.top = Some(e.touch_page_y(0))
-    }
-    d.active_touch = Some(t)
   })
-  d.scroller.add_event_listener("touchmove", _ => match d.active_touch {
-    Some(t) => t.moved = true
-    None => ()
+  d.scroller.add_event_listener("touchmove", _ => {
+    match d.active_touch {
+      Some(t) => t.moved = true
+      None => ()
+    }
   })
   d.scroller.add_event_listener("touchend", e => {
     match d.active_touch {
@@ -545,10 +572,12 @@ fn register_event_handlers(cm : Editor) -> Unit {
 
   // Sync scrolling between fake scrollbars and real scrollable area,
   // ensure viewport is updated when scrolling.
-  d.scroller.add_event_listener("scroll", _ => if d.scroller.client_height() != 0.0 {
-    update_scroll_top(cm, d.scroller.scroll_top())
-    set_scroll_left(cm, d.scroller.scroll_left(), is_scroller=true)
-    cm.emitter.signal("scroll", [Ed(cm)])
+  d.scroller.add_event_listener("scroll", _ => {
+    if d.scroller.client_height() != 0.0 {
+      update_scroll_top(cm, d.scroller.scroll_top())
+      set_scroll_left(cm, d.scroller.scroll_left(), is_scroller=true)
+      cm.emitter.signal("scroll", [Ed(cm)])
+    }
   })
 
   // Listen to wheel events in order to try and update the viewport on time.
@@ -562,9 +591,11 @@ fn register_event_handlers(cm : Editor) -> Unit {
   })
   d.drag_functions = Some({
     enter: e => if !signal_dom_event(cm, e) { e.stop() },
-    over: e => if !signal_dom_event(cm, e) {
-      on_drag_over(cm, e)
-      e.stop()
+    over: e => {
+      if !signal_dom_event(cm, e) {
+        on_drag_over(cm, e)
+        e.stop()
+      }
     },
     start: e => on_drag_start(cm, e),
     drop: e => run_in_op(cm, () => on_drop(cm, e)),
@@ -573,7 +604,9 @@ fn register_event_handlers(cm : Editor) -> Unit {
   let inp = d.input.get_field()
   inp.add_event_listener("keyup", e => on_key_up(cm, e))
   inp.add_event_listener("keydown", e => run_in_op(cm, () => on_key_down(cm, e)))
-  inp.add_event_listener("keypress", e => run_in_op(cm, () => on_key_press(cm, e)))
+  inp.add_event_listener("keypress", e => {
+    run_in_op(cm, () => on_key_press(cm, e))
+  })
   inp.add_event_listener("focus", e => on_focus(cm, Some(e)))
   inp.add_event_listener("blur", e => on_blur(cm, Some(e)))
 }

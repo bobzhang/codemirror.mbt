@@ -12,7 +12,11 @@ fn measure_for_scrollbars(cm : Editor) -> ScrollMeasure {
     scroll_width: d.scroller.scroll_width(),
     client_width: d.scroller.client_width(),
     view_width: d.wrapper.client_width(),
-    bar_left: if cm.options.fixed_gutter { gutter_w } else { 0.0 },
+    bar_left: if cm.options.fixed_gutter {
+      gutter_w
+    } else {
+      0.0
+    },
     doc_height: doc_h,
     scroll_height: doc_h + scroll_gap(cm) + d.bar_height,
     native_bar_width: d.native_bar_width,
@@ -48,31 +52,44 @@ fn NativeScrollbars::new(
   horiz.set_tab_index(-1)
   place(vert)
   place(horiz)
-  vert.add_event_listener("scroll", _ => if vert.client_height() != 0.0 {
-    scroll(vert.scroll_top(), "vertical")
+  vert.add_event_listener("scroll", _ => {
+    if vert.client_height() != 0.0 {
+      scroll(vert.scroll_top(), "vertical")
+    }
   })
-  horiz.add_event_listener("scroll", _ => if horiz.client_width() != 0.0 {
-    scroll(horiz.scroll_left(), "horizontal")
+  horiz.add_event_listener("scroll", _ => {
+    if horiz.client_width() != 0.0 {
+      scroll(horiz.scroll_left(), "horizontal")
+    }
   })
-  { vert, horiz, checked_zero_width: false, disable_horiz: None, disable_vert: None }
+  {
+    vert,
+    horiz,
+    checked_zero_width: false,
+    disable_horiz: None,
+    disable_vert: None,
+  }
 }
 
 ///|
-impl Scrollbars for NativeScrollbars with update(self, measure) {
+impl Scrollbars for NativeScrollbars with fn update(self, measure) {
   let needs_h = measure.scroll_width > measure.client_width + 1.0
   let needs_v = measure.scroll_height > measure.client_height + 1.0
   let s_width = measure.native_bar_width
   if needs_v {
     self.vert.set_style("display", "block")
     self.vert.set_style("bottom", if needs_h { px(s_width) } else { "0" })
-    let total_height = measure.view_height - (if needs_h { s_width } else { 0.0 })
+    let total_height = measure.view_height -
+      (if needs_h { s_width } else { 0.0 })
     // A bug in IE8 can cause this value to be negative, so guard it.
     self.vert
     .first_child()
     .unwrap()
     .set_style(
       "height",
-      px(dmax(0.0, measure.scroll_height - measure.client_height + total_height)),
+      px(
+        dmax(0.0, measure.scroll_height - measure.client_height + total_height),
+      ),
     )
   } else {
     self.vert.set_scroll_top(0.0)
@@ -107,7 +124,7 @@ impl Scrollbars for NativeScrollbars with update(self, measure) {
 }
 
 ///|
-impl Scrollbars for NativeScrollbars with set_scroll_left(self, pos) {
+impl Scrollbars for NativeScrollbars with fn set_scroll_left(self, pos) {
   if self.horiz.scroll_left() != pos {
     self.horiz.set_scroll_left(pos)
   }
@@ -118,7 +135,7 @@ impl Scrollbars for NativeScrollbars with set_scroll_left(self, pos) {
 }
 
 ///|
-impl Scrollbars for NativeScrollbars with set_scroll_top(self, pos) {
+impl Scrollbars for NativeScrollbars with fn set_scroll_top(self, pos) {
   if self.vert.scroll_top() != pos {
     self.vert.set_scroll_top(pos)
   }
@@ -129,7 +146,7 @@ impl Scrollbars for NativeScrollbars with set_scroll_top(self, pos) {
 }
 
 ///|
-impl Scrollbars for NativeScrollbars with clear(self) {
+impl Scrollbars for NativeScrollbars with fn clear(self) {
   match self.horiz.parent_node() {
     Some(parent) => {
       ignore(parent.remove_child(self.horiz))
@@ -140,7 +157,7 @@ impl Scrollbars for NativeScrollbars with clear(self) {
 }
 
 ///|
-impl Scrollbars for NativeScrollbars with add_class(_) {
+impl Scrollbars for NativeScrollbars with fn add_class(_) {
   None
 }
 
@@ -185,27 +202,27 @@ fn enable_zero_width_bar(bar : @js.Node, delay : Delayed, ty : String) -> Unit {
 priv struct NullScrollbars {}
 
 ///|
-impl Scrollbars for NullScrollbars with update(_, _) {
+impl Scrollbars for NullScrollbars with fn update(_, _) {
   (0.0, 0.0)
 }
 
 ///|
-impl Scrollbars for NullScrollbars with set_scroll_left(_, _) {
+impl Scrollbars for NullScrollbars with fn set_scroll_left(_, _) {
 
 }
 
 ///|
-impl Scrollbars for NullScrollbars with set_scroll_top(_, _) {
+impl Scrollbars for NullScrollbars with fn set_scroll_top(_, _) {
 
 }
 
 ///|
-impl Scrollbars for NullScrollbars with clear(_) {
+impl Scrollbars for NullScrollbars with fn clear(_) {
 
 }
 
 ///|
-impl Scrollbars for NullScrollbars with add_class(_) {
+impl Scrollbars for NullScrollbars with fn add_class(_) {
   None
 }
 
@@ -282,7 +299,7 @@ fn get_scrollbar_model(name : String) -> ScrollbarModel {
     Some(m) => m
     None =>
       if name == "null" {
-        (_, _, _) => NullScrollbars::{  }
+        (_, _, _) => NullScrollbars::{ }
       } else {
         (_, place, scroll) => NativeScrollbars::new(place, scroll)
       }
@@ -305,17 +322,23 @@ fn init_scrollbars(cm : Editor) -> Unit {
   let bars = model(
     cm,
     node => {
-      ignore(cm.display.wrapper.insert_before(node, cm.display.scrollbar_filler))
+      ignore(
+        cm.display.wrapper.insert_before(node, cm.display.scrollbar_filler),
+      )
       // Prevent clicks in the scrollbars from killing focus
-      node.add_event_listener("mousedown", _ => if cm.state.focused {
-        ignore(@js.set_timeout(() => cm.display.input.focus(), 0))
+      node.add_event_listener("mousedown", _ => {
+        if cm.state.focused {
+          ignore(@js.set_timeout(() => cm.display.input.focus(), 0))
+        }
       })
       node.set_attribute("cm-not-content", "true")
     },
-    (pos, axis) => if axis == "horizontal" {
-      set_scroll_left(cm, pos)
-    } else {
-      update_scroll_top(cm, pos)
+    (pos, axis) => {
+      if axis == "horizontal" {
+        set_scroll_left(cm, pos)
+      } else {
+        update_scroll_top(cm, pos)
+      }
     },
   )
   cm.display.scrollbars = Some(bars)

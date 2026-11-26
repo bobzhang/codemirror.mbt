@@ -2,10 +2,14 @@
 
 ///|
 /// Run a handler that was bound to a key.
-fn do_handle_binding(cm : Editor, bound : KeyBinding, drop_shift : Bool) -> Bool {
+fn do_handle_binding(
+  cm : Editor,
+  bound : KeyBinding,
+  drop_shift : Bool,
+) -> Bool {
   let f = match bound {
     Cmd(name) =>
-      match commands.get(name) {
+      match find_command(name) {
         Some(f) => f
         None => return false
       }
@@ -79,9 +83,11 @@ fn dispatch_key(
       if quote_end_re.matches(name) {
         cm.state.key_seq = None
       } else {
-        stop_seq.set(50, () => if cm.state.key_seq == Some(seq) {
-          cm.state.key_seq = None
-          cm.display.input.reset(false)
+        stop_seq.set(50, () => {
+          if cm.state.key_seq == Some(seq) {
+            cm.state.key_seq = None
+            cm.display.input.reset(false)
+          }
         })
       }
       if dispatch_key_inner(cm, seq + " " + name, e, handle) {
@@ -103,7 +109,8 @@ fn dispatch_key_inner(
   let result = lookup_key_for_editor(cm, name, handle)
   match result {
     Some(MultiKey) => cm.state.key_seq = Some(name)
-    Some(Handled) => signal_later(cm.emitter, "keyHandled", [Ed(cm), Str(name), Ev(e)])
+    Some(Handled) =>
+      signal_later(cm.emitter, "keyHandled", [Ed(cm), Str(name), Ev(e)])
     _ => ()
   }
   match result {
@@ -128,9 +135,11 @@ fn handle_key_binding(cm : Editor, e : @js.Event) -> Bool {
     // see if there is a cursor-motion command (starting with 'go') bound to
     // the keyname without 'Shift-'.
     dispatch_key(cm, "Shift-" + name, e, b => do_handle_binding(cm, b, true)) ||
-    dispatch_key(cm, name, e, b => match b {
-      Cmd(n) if go_cmd_re.matches(n) => do_handle_binding(cm, b, false)
-      _ => false
+    dispatch_key(cm, name, e, b => {
+      match b {
+        Cmd(n) if go_cmd_re.matches(n) => do_handle_binding(cm, b, false)
+        _ => false
+      }
     })
   } else {
     dispatch_key(cm, name, e, b => do_handle_binding(cm, b, false))

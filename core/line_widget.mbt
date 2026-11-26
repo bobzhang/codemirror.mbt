@@ -70,7 +70,11 @@ pub fn LineWidget::line(self : LineWidget) -> Line? {
 }
 
 ///|
-fn adjust_scroll_when_above_visible(cm : Editor, line : Line, diff : Double) -> Unit {
+fn adjust_scroll_when_above_visible(
+  cm : Editor,
+  line : Line,
+  diff : Double,
+) -> Unit {
   let top = match cm.cur_op {
     Some(op) =>
       match op.scroll_top {
@@ -89,11 +93,11 @@ fn add_line_widget(
   doc : Doc,
   handle : LineRef,
   node : @js.Node,
-  cover_gutter? : Bool = false,
-  no_h_scroll? : Bool = false,
-  above? : Bool = false,
-  handle_mouse_events? : Bool = false,
-  insert_at? : Int,
+  cover_gutter~ : Bool = false,
+  no_h_scroll~ : Bool = false,
+  above~ : Bool = false,
+  handle_mouse_events~ : Bool = false,
+  insert_at? : Int32,
   class_name? : String,
 ) -> LineWidget {
   let widget : LineWidget = {
@@ -209,8 +213,10 @@ fn event_in_widget(display : Display, e : @js.Event) -> Bool {
         if node == display.wrapper {
           return false
         }
-        if (node.node_type() == 1 &&
-          node.get_attribute("cm-ignore-events") == Some("true")) ||
+        if (
+            node.node_type() == 1 &&
+            node.get_attribute("cm-ignore-events") == Some("true")
+          ) ||
           (match node.parent_node() {
             Some(p) => p == display.sizer && !(node == display.mover)
             None => false

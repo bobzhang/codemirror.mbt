@@ -1,10 +1,10 @@
 // TEXTMARKER SPANS
 
 ///|
-let saw_read_only_spans : Ref[Bool] = { val: false }
+let saw_read_only_spans : Ref[Bool] = { val: false, }
 
 ///|
-let saw_collapsed_spans : Ref[Bool] = { val: false }
+let saw_collapsed_spans : Ref[Bool] = { val: false, }
 
 ///|
 fn get_marked_span_for(
@@ -55,7 +55,7 @@ fn add_marked_span(line : Line, span : MarkedSpan) -> Unit {
 ///|
 fn marked_spans_before(
   old : Array[MarkedSpan]?,
-  start_ch : Int,
+  start_ch : Int32,
   is_insert : Bool,
 ) -> Array[MarkedSpan]? {
   guard old is Some(old) else { return None }
@@ -72,9 +72,11 @@ fn marked_spans_before(
         }
     }
     if starts_before ||
-      (span.from == Some(start_ch) &&
-      marker.type_ == "bookmark" &&
-      (!is_insert || !marker.opts.insert_left)) {
+      (
+        span.from == Some(start_ch) &&
+        marker.type_ == "bookmark" &&
+        (!is_insert || !marker.opts.insert_left)
+      ) {
       let ends_after = match span.to {
         None => true
         Some(t) =>
@@ -105,7 +107,7 @@ fn marked_spans_before(
 ///|
 fn marked_spans_after(
   old : Array[MarkedSpan]?,
-  end_ch : Int,
+  end_ch : Int32,
   is_insert : Bool,
 ) -> Array[MarkedSpan]? {
   guard old is Some(old) else { return None }
@@ -122,9 +124,11 @@ fn marked_spans_after(
         }
     }
     if ends_after ||
-      (span.from == Some(end_ch) &&
-      marker.type_ == "bookmark" &&
-      (!is_insert || marker.opts.insert_left)) {
+      (
+        span.from == Some(end_ch) &&
+        marker.type_ == "bookmark" &&
+        (!is_insert || marker.opts.insert_left)
+      ) {
       let starts_before = match span.from {
         None => true
         Some(f) =>
@@ -185,7 +189,8 @@ fn stretch_spans_over_change(
 
   // Next, merge those two ends
   let same_line = change.text.length() == 1
-  let offset = lst(change.text).length() + (if same_line { start_ch } else { 0 })
+  let offset = lst(change.text).length() +
+    (if same_line { start_ch } else { 0 })
   match first {
     Some(first) =>
       // Fix up .to properties of first
@@ -261,7 +266,7 @@ fn stretch_spans_over_change(
         Some(f) =>
           for sp in f {
             if sp.to is None {
-              let m = { marker: sp.marker, from: None, to: None }
+              let m = { marker: sp.marker, from: None, to: None, }
               match gap_markers {
                 Some(g) => g.push(m)
                 None => gap_markers = Some([m])
@@ -303,7 +308,11 @@ fn clear_empty_spans(spans : Array[MarkedSpan]) -> Array[MarkedSpan]? {
 
 ///|
 /// Used to 'clip' out readOnly ranges when making a change.
-fn remove_read_only_ranges(doc : Doc, from : Pos, to : Pos) -> Array[(Pos, Pos)]? {
+fn remove_read_only_ranges(
+  doc : Doc,
+  from : Pos,
+  to : Pos,
+) -> Array[(Pos, Pos)]? {
   let markers : Array[TextMarker] = []
   doc.iter_range(from.line, to.line + 1, line => {
     match line.marked_spans {
@@ -369,7 +378,7 @@ fn attach_marked_spans(line : Line, spans : Array[MarkedSpan]?) -> Unit {
 }
 
 ///|
-fn extra_left(marker : TextMarker) -> Int {
+fn extra_left(marker : TextMarker) -> Int32 {
   if marker.opts.inclusive_left {
     -1
   } else {
@@ -378,7 +387,7 @@ fn extra_left(marker : TextMarker) -> Int {
 }
 
 ///|
-fn extra_right(marker : TextMarker) -> Int {
+fn extra_right(marker : TextMarker) -> Int32 {
   if marker.opts.inclusive_right {
     1
   } else {
@@ -389,7 +398,7 @@ fn extra_right(marker : TextMarker) -> Int {
 ///|
 /// Returns a number indicating which of two overlapping collapsed spans is
 /// larger (and thus includes the other).
-fn compare_collapsed_markers(a : TextMarker, b : TextMarker) -> Int {
+fn compare_collapsed_markers(a : TextMarker, b : TextMarker) -> Int32 {
   let len_diff = a.lines.length() - b.lines.length()
   if len_diff != 0 {
     return len_diff
@@ -444,7 +453,7 @@ fn collapsed_span_at_end(line : Line) -> TextMarker? {
 }
 
 ///|
-fn collapsed_span_around(line : Line, ch : Int) -> TextMarker? {
+fn collapsed_span_around(line : Line, ch : Int32) -> TextMarker? {
   if !saw_collapsed_spans.val {
     return None
   }
@@ -475,7 +484,7 @@ fn collapsed_span_around(line : Line, ch : Int) -> TextMarker? {
 /// (covers the start or end, but not both) of a new span.
 fn conflicting_collapsed_range(
   doc : Doc,
-  line_no : Int,
+  line_no : Int32,
   from : Pos,
   to : Pos,
   marker : TextMarker,
@@ -502,10 +511,14 @@ fn conflicting_collapsed_range(
       continue
     }
     let incl = sp.marker.opts.inclusive_right && marker.opts.inclusive_left
-    if (from_cmp <= 0 &&
-      (if incl { cmp(fto, from) >= 0 } else { cmp(fto, from) > 0 })) ||
-      (from_cmp >= 0 &&
-      (if incl { cmp(ffrom, to) <= 0 } else { cmp(ffrom, to) < 0 })) {
+    if (
+        from_cmp <= 0 &&
+        (if incl { cmp(fto, from) >= 0 } else { cmp(fto, from) > 0 })
+      ) ||
+      (
+        from_cmp >= 0 &&
+        (if incl { cmp(ffrom, to) <= 0 } else { cmp(ffrom, to) < 0 })
+      ) {
       return true
     }
   }
@@ -551,7 +564,7 @@ fn visual_line_continued(line : Line) -> Array[Line]? {
 ///|
 /// Get the line number of the start of the visual line that the given line
 /// number is part of.
-fn visual_line_no(doc : Doc, line_n : Int) -> Int {
+fn visual_line_no(doc : Doc, line_n : Int32) -> Int32 {
   let line = get_line(doc, line_n)
   let vis = visual_line(line)
   if physical_equal(line, vis) {
@@ -564,7 +577,7 @@ fn visual_line_no(doc : Doc, line_n : Int) -> Int {
 ///|
 /// Get the line number of the start of the next visual line after the
 /// given line.
-fn visual_line_end_no(doc : Doc, line_n : Int) -> Int {
+fn visual_line_end_no(doc : Doc, line_n : Int32) -> Int32 {
   if line_n > doc.last_line() {
     return line_n
   }
@@ -658,7 +671,7 @@ pub fn height_at_line(line_obj : Line) -> Double {
 ///|
 /// Compute the character length of a line, taking into account collapsed
 /// ranges that might hide parts, and join other lines onto it.
-fn line_length(line : Line) -> Int {
+fn line_length(line : Line) -> Int32 {
   if line.height == 0.0 {
     return 0
   }

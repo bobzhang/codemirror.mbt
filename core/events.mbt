@@ -2,7 +2,7 @@
 
 ///|
 pub fn Emitter::new() -> Emitter {
-  { handlers: Map([]) }
+  { handlers: Map([]), }
 }
 
 ///|
@@ -47,7 +47,11 @@ pub fn Emitter::has_handler(self : Emitter, ty : String) -> Bool {
 }
 
 ///|
-pub fn Emitter::signal(self : Emitter, ty : String, args : Array[EvArg]) -> Unit {
+pub fn Emitter::signal(
+  self : Emitter,
+  ty : String,
+  args : Array[EvArg],
+) -> Unit {
   let handlers = self.get_handlers(ty)
   for h in handlers {
     h(args)
@@ -141,7 +145,11 @@ pub fn Editor::signal(self : Editor, ty : String, args : Array[EvArg]) -> Unit {
 /// The DOM events that CodeMirror handles can be overridden by registering
 /// a handler on the editor for the event name, and preventDefault-ing the
 /// event in that handler.
-pub fn signal_dom_event(cm : Editor, e : @js.Event, override_? : String) -> Bool {
+pub fn signal_dom_event(
+  cm : Editor,
+  e : @js.Event,
+  override_? : String,
+) -> Bool {
   let ty = match override_ {
     Some(o) => o
     None => e.type_()
@@ -180,14 +188,14 @@ fn signal_cursor_activity(cm : Editor) -> Unit {
 // ---- Operation groups ----------------------------------------------------
 
 ///|
-let operation_group : Ref[OpGroup?] = { val: None }
+let operation_group : Ref[OpGroup?] = { val: None, }
 
 ///|
 fn push_operation(op : Operation) -> Unit {
   match operation_group.val {
     Some(g) => g.ops.push(op)
     None => {
-      let g = { ops: [op], delayed_callbacks: [] }
+      let g = { ops: [op], delayed_callbacks: [], }
       operation_group.val = Some(g)
       op.owns_group = Some(g)
     }
@@ -202,7 +210,7 @@ fn fire_callbacks_for_ops(group : OpGroup) -> Unit {
   let mut i = 0
   while true {
     while i < callbacks.length() {
-      (callbacks[i])()
+      callbacks[i]()
       i += 1
     }
     for op in group.ops {
@@ -225,18 +233,23 @@ fn fire_callbacks_for_ops(group : OpGroup) -> Unit {
 ///|
 fn finish_operation(op : Operation, end_cb : (OpGroup) -> Unit) -> Unit {
   guard op.owns_group is Some(group) else { return }
-  fire_callbacks_for_ops(group)
-  operation_group.val = None
-  end_cb(group)
+  @js.try_finally(() => fire_callbacks_for_ops(group), () => {
+    operation_group.val = None
+    end_cb(group)
+  })
 }
 
 ///|
-let orphan_delayed_callbacks : Ref[Array[() -> Unit]?] = { val: None }
+let orphan_delayed_callbacks : Ref[Array[() -> Unit]?] = { val: None, }
 
 ///|
 /// Schedule handlers to be run when the current operation ends (or on a
 /// timeout when no operation is active).
-pub fn signal_later(emitter : Emitter, ty : String, args : Array[EvArg]) -> Unit {
+pub fn signal_later(
+  emitter : Emitter,
+  ty : String,
+  args : Array[EvArg],
+) -> Unit {
   let arr = emitter.get_handlers(ty)
   if arr.length() == 0 {
     return

@@ -1,16 +1,16 @@
 // The Doc: a document, which can be used without an editor.
 
 ///|
-let next_doc_id : Ref[Int] = { val: 0 }
+let next_doc_id : Ref[Int32] = { val: 0, }
 
 ///|
 /// Create a new document.
 pub fn Doc::new(
   text : String,
-  mode? : @mode.ModeSpec = @mode.ModeSpec::new("null"),
-  first_line? : Int = 0,
+  mode~ : @mode.ModeSpec = @mode.ModeSpec::new("null"),
+  first_line~ : Int32 = 0,
   line_sep? : String,
-  direction? : String = "ltr",
+  direction~ : String = "ltr",
 ) -> Doc {
   Doc::from_lines(
     split_lines_with(text, line_sep),
@@ -33,10 +33,10 @@ fn split_lines_with(text : String, sep : String?) -> Array[String] {
 /// Create a document from an array of lines.
 pub fn Doc::from_lines(
   lines : Array[String],
-  mode? : @mode.ModeSpec = @mode.ModeSpec::new("null"),
-  first_line? : Int = 0,
+  mode~ : @mode.ModeSpec = @mode.ModeSpec::new("null"),
+  first_line~ : Int32 = 0,
   line_sep? : String,
-  direction? : String = "ltr",
+  direction~ : String = "ltr",
 ) -> Doc {
   let root = Chunk::branch([Chunk::leaf([Line::new("", None, None)])])
   let start = Pos::new(first_line, 0)
@@ -56,7 +56,11 @@ pub fn Doc::from_lines(
     mode_option: mode,
     mode: @mode.null_mode(),
     line_sep,
-    direction: if direction == "rtl" { "rtl" } else { "ltr" },
+    direction: if direction == "rtl" {
+      "rtl"
+    } else {
+      "ltr"
+    },
     extending: false,
     cm: None,
     linked: [],
@@ -85,7 +89,7 @@ fn[T] Doc::op_val(self : Doc, f : () -> T) -> T {
 }
 
 ///|
-pub fn Doc::size(self : Doc) -> Int {
+pub fn Doc::size(self : Doc) -> Int32 {
   self.root.size
 }
 
@@ -102,7 +106,12 @@ pub fn Doc::iter_all(self : Doc, f : (Line) -> Bool) -> Unit {
 
 ///|
 /// Iterate over the lines from `from` up to (not including) `to`.
-pub fn Doc::iter_range(self : Doc, from : Int, to : Int, f : (Line) -> Bool) -> Unit {
+pub fn Doc::iter_range(
+  self : Doc,
+  from : Int32,
+  to : Int32,
+  f : (Line) -> Bool,
+) -> Unit {
   ignore(self.root.iter_n(from - self.first, to - from, f))
 }
 
@@ -116,7 +125,7 @@ pub fn Doc::each_line(self : Doc, f : (Line) -> Unit) -> Unit {
 }
 
 ///|
-fn Doc::insert(self : Doc, at : Int, lines : Array[Line]) -> Unit {
+fn Doc::insert(self : Doc, at : Int32, lines : Array[Line]) -> Unit {
   let mut height = 0.0
   for l in lines {
     height += l.height
@@ -125,7 +134,7 @@ fn Doc::insert(self : Doc, at : Int, lines : Array[Line]) -> Unit {
 }
 
 ///|
-fn Doc::remove(self : Doc, at : Int, n : Int) -> Unit {
+fn Doc::remove(self : Doc, at : Int32, n : Int32) -> Unit {
   self.root.remove_inner(at - self.first, n)
 }
 
@@ -181,7 +190,12 @@ pub fn Doc::replace_range(
 }
 
 ///|
-pub fn Doc::get_range(self : Doc, from : Pos, to : Pos, line_sep? : String) -> String {
+pub fn Doc::get_range(
+  self : Doc,
+  from : Pos,
+  to : Pos,
+  line_sep? : String,
+) -> String {
   let lines = get_between(self, clip_pos(self, from), clip_pos(self, to))
   lines.join(line_sep.unwrap_or(self.line_separator()))
 }
@@ -192,12 +206,12 @@ pub fn Doc::get_range_lines(self : Doc, from : Pos, to : Pos) -> Array[String] {
 }
 
 ///|
-pub fn Doc::get_line(self : Doc, line : Int) -> String? {
+pub fn Doc::get_line(self : Doc, line : Int32) -> String? {
   self.get_line_handle(line).map(l => l.text)
 }
 
 ///|
-pub fn Doc::get_line_handle(self : Doc, line : Int) -> Line? {
+pub fn Doc::get_line_handle(self : Doc, line : Int32) -> Line? {
   if is_line(self, line) {
     Some(get_line(self, line))
   } else {
@@ -206,7 +220,7 @@ pub fn Doc::get_line_handle(self : Doc, line : Int) -> Line? {
 }
 
 ///|
-pub fn Doc::get_line_number(_self : Doc, line : Line) -> Int? {
+pub fn Doc::get_line_number(_self : Doc, line : Line) -> Int32? {
   line_no(line)
 }
 
@@ -219,17 +233,17 @@ pub fn Doc::get_line_handle_visual_start(self : Doc, line : LineRef) -> Line {
 }
 
 ///|
-pub fn Doc::line_count(self : Doc) -> Int {
+pub fn Doc::line_count(self : Doc) -> Int32 {
   self.size()
 }
 
 ///|
-pub fn Doc::first_line(self : Doc) -> Int {
+pub fn Doc::first_line(self : Doc) -> Int32 {
   self.first
 }
 
 ///|
-pub fn Doc::last_line(self : Doc) -> Int {
+pub fn Doc::last_line(self : Doc) -> Int32 {
   self.first + self.size() - 1
 }
 
@@ -241,7 +255,7 @@ pub fn Doc::clip_pos(self : Doc, pos : Pos) -> Pos {
 ///|
 /// Get the cursor: `which` is "head" (default), "anchor", "from"/"start" or
 /// "to"/"end".
-pub fn Doc::get_cursor(self : Doc, which? : String = "head") -> Pos {
+pub fn Doc::get_cursor(self : Doc, which~ : String = "head") -> Pos {
   let range = self.sel.primary()
   match which {
     "head" => range.head
@@ -270,9 +284,9 @@ pub fn Doc::something_selected(self : Doc) -> Bool {
 pub fn Doc::set_cursor(
   self : Doc,
   pos : Pos,
-  scroll? : Bool = true,
+  scroll~ : Bool = true,
   origin? : String,
-  bias? : Int,
+  bias? : Int32,
 ) -> Unit {
   self.op(() => {
     let p = clip_pos(self, pos)
@@ -285,18 +299,20 @@ pub fn Doc::set_selection(
   self : Doc,
   anchor : Pos,
   head? : Pos,
-  scroll? : Bool = true,
+  scroll~ : Bool = true,
   origin? : String,
-  bias? : Int,
+  bias? : Int32,
 ) -> Unit {
-  self.op(() => set_simple_selection(
-    self,
-    clip_pos(self, anchor),
-    clip_pos(self, head.unwrap_or(anchor)),
-    scroll~,
-    origin?,
-    bias?,
-  ))
+  self.op(() => {
+    set_simple_selection(
+      self,
+      clip_pos(self, anchor),
+      clip_pos(self, head.unwrap_or(anchor)),
+      scroll~,
+      origin?,
+      bias?,
+    )
+  })
 }
 
 ///|
@@ -304,44 +320,49 @@ pub fn Doc::extend_selection(
   self : Doc,
   head : Pos,
   other? : Pos,
-  scroll? : Bool = true,
+  scroll~ : Bool = true,
   origin? : String,
 ) -> Unit {
-  self.op(() => extend_selection(
-    self,
-    clip_pos(self, head),
-    other?=other.map(o => clip_pos(self, o)),
-    scroll~,
-    origin?,
-  ))
+  self.op(() => {
+    extend_selection(
+      self,
+      clip_pos(self, head),
+      other?=other.map(o => clip_pos(self, o)),
+      scroll~,
+      origin?,
+    )
+  })
 }
 
 ///|
 pub fn Doc::extend_selections(
   self : Doc,
   heads : Array[Pos],
-  scroll? : Bool = true,
+  scroll~ : Bool = true,
   origin? : String,
 ) -> Unit {
-  self.op(() => extend_selections(
-    self,
-    clip_pos_array(self, heads),
-    scroll~,
-    origin?,
-  ))
+  self.op(() => {
+    extend_selections(self, clip_pos_array(self, heads), scroll~, origin?)
+  })
 }
 
 ///|
 pub fn Doc::extend_selections_by(
   self : Doc,
   f : (Range) -> Pos,
-  scroll? : Bool = true,
+  scroll~ : Bool = true,
   origin? : String,
-  bias? : Int,
+  bias? : Int32,
 ) -> Unit {
   self.op(() => {
     let heads = self.sel.ranges.map(f)
-    extend_selections(self, clip_pos_array(self, heads), scroll~, origin?, bias?)
+    extend_selections(
+      self,
+      clip_pos_array(self, heads),
+      scroll~,
+      origin?,
+      bias?,
+    )
   })
 }
 
@@ -349,18 +370,17 @@ pub fn Doc::extend_selections_by(
 pub fn Doc::set_selections(
   self : Doc,
   ranges : Array[Range],
-  primary? : Int,
-  scroll? : Bool = true,
+  primary? : Int32,
+  scroll~ : Bool = true,
   origin? : String,
 ) -> Unit {
   if ranges.length() == 0 {
     return
   }
   self.op(() => {
-    let out = ranges.map(r => Range::new(
-      clip_pos(self, r.anchor),
-      clip_pos(self, r.head),
-    ))
+    let out = ranges.map(r => {
+      Range::new(clip_pos(self, r.anchor), clip_pos(self, r.head))
+    })
     let primary = match primary {
       Some(p) => p
       None => imin(ranges.length() - 1, self.sel.prim_index)
@@ -379,7 +399,7 @@ pub fn Doc::add_selection(
   self : Doc,
   anchor : Pos,
   head? : Pos,
-  scroll? : Bool = true,
+  scroll~ : Bool = true,
   origin? : String,
 ) -> Unit {
   self.op(() => {
@@ -409,9 +429,11 @@ pub fn Doc::get_selection(self : Doc, line_sep? : String) -> String {
 
 ///|
 pub fn Doc::get_selections(self : Doc, line_sep? : String) -> Array[String] {
-  self.sel.ranges.map(r => get_between(self, r.from(), r.to()).join(
-    line_sep.unwrap_or(self.line_separator()),
-  ))
+  self.sel.ranges.map(r => {
+    get_between(self, r.from(), r.to()).join(
+      line_sep.unwrap_or(self.line_separator()),
+    )
+  })
 }
 
 ///|
@@ -419,7 +441,7 @@ pub fn Doc::replace_selection(
   self : Doc,
   code : String,
   collapse? : String,
-  origin? : String = "+input",
+  origin~ : String = "+input",
 ) -> Unit {
   let dup = Array::make(self.sel.ranges.length(), code)
   self.replace_selections(dup, collapse?, origin~)
@@ -477,20 +499,16 @@ pub fn Doc::redo(self : Doc) -> Unit {
 
 ///|
 pub fn Doc::undo_selection(self : Doc) -> Unit {
-  self.op(() => make_change_from_history(
-    self,
-    "undo",
-    allow_selection_only=true,
-  ))
+  self.op(() => {
+    make_change_from_history(self, "undo", allow_selection_only=true)
+  })
 }
 
 ///|
 pub fn Doc::redo_selection(self : Doc) -> Unit {
-  self.op(() => make_change_from_history(
-    self,
-    "redo",
-    allow_selection_only=true,
-  ))
+  self.op(() => {
+    make_change_from_history(self, "redo", allow_selection_only=true)
+  })
 }
 
 ///|
@@ -505,7 +523,7 @@ pub fn Doc::get_extending(self : Doc) -> Bool {
 
 ///|
 /// Returns (undo, redo) counts.
-pub fn Doc::history_size(self : Doc) -> (Int, Int) {
+pub fn Doc::history_size(self : Doc) -> (Int32, Int32) {
   let hist = self.history
   let mut done = 0
   let mut undone = 0
@@ -534,7 +552,7 @@ pub fn Doc::mark_clean(self : Doc) -> Unit {
 }
 
 ///|
-pub fn Doc::change_generation(self : Doc, force_split? : Bool = false) -> Int {
+pub fn Doc::change_generation(self : Doc, force_split~ : Bool = false) -> Int32 {
   if force_split {
     self.history.last_op = -1
     self.history.last_sel_op = -1
@@ -544,14 +562,17 @@ pub fn Doc::change_generation(self : Doc, force_split? : Bool = false) -> Int {
 }
 
 ///|
-pub fn Doc::is_clean(self : Doc, gen? : Int) -> Bool {
+pub fn Doc::is_clean(self : Doc, gen? : Int32) -> Bool {
   self.history.generation == gen.unwrap_or(self.clean_generation)
 }
 
 ///|
 /// A copy of the history: (done, undone).
 pub fn Doc::get_history(self : Doc) -> (Array[HistEvent], Array[HistEvent]) {
-  (copy_history_array(self.history.done), copy_history_array(self.history.undone))
+  (
+    copy_history_array(self.history.done),
+    copy_history_array(self.history.undone),
+  )
 }
 
 ///|
@@ -573,51 +594,55 @@ pub fn Doc::set_gutter_marker(
   gutter_id : String,
   value : @js.Node?,
 ) -> Line? {
-  self.op_val(() => change_line(self, line, "gutter", (line, _) => {
-    let markers = match line.gutter_markers {
-      Some(m) => m
-      None => {
-        let m = Map([])
-        line.gutter_markers = Some(m)
-        m
+  self.op_val(() => {
+    change_line(self, line, "gutter", (line, _) => {
+      let markers = match line.gutter_markers {
+        Some(m) => m
+        None => {
+          let m = Map([])
+          line.gutter_markers = Some(m)
+          m
+        }
       }
-    }
-    match value {
-      Some(v) => markers[gutter_id] = v
-      None => markers.remove(gutter_id)
-    }
-    if value is None && markers.is_empty() {
-      line.gutter_markers = None
-    }
-    true
-  }))
+      match value {
+        Some(v) => markers[gutter_id] = v
+        None => markers.remove(gutter_id)
+      }
+      if value is None && markers.is_empty() {
+        line.gutter_markers = None
+      }
+      true
+    })
+  })
 }
 
 ///|
 pub fn Doc::clear_gutter(self : Doc, gutter_id : String) -> Unit {
-  self.op(() => self.iter_all(line => {
-    match line.gutter_markers {
-      Some(m) =>
-        if m.contains(gutter_id) {
-          ignore(
-            change_line(self, Handle(line), "gutter", (_, _) => {
-              m.remove(gutter_id)
-              if m.is_empty() {
-                line.gutter_markers = None
-              }
-              true
-            }),
-          )
-        }
-      None => ()
-    }
-    false
-  }))
+  self.op(() => {
+    self.iter_all(line => {
+      match line.gutter_markers {
+        Some(m) =>
+          if m.contains(gutter_id) {
+            ignore(
+              change_line(self, Handle(line), "gutter", (_, _) => {
+                m.remove(gutter_id)
+                if m.is_empty() {
+                  line.gutter_markers = None
+                }
+                true
+              }),
+            )
+          }
+        None => ()
+      }
+      false
+    })
+  })
 }
 
 ///|
 pub struct LineInfo {
-  line : Int
+  line : Int32
   handle : Line
   text : String
   gutter_markers : Map[String, @js.Node]?
@@ -683,27 +708,29 @@ pub fn Doc::add_line_class(
   where_ : String,
   cls : String,
 ) -> Line? {
-  self.op_val(() => change_line(
-    self,
-    handle,
-    if where_ == "gutter" {
-      "gutter"
-    } else {
-      "class"
-    },
-    (line, _) => {
-      match line_class_get(line, where_) {
-        None => line_class_set(line, where_, Some(cls))
-        Some(cur) => {
-          if class_test(cls).matches(cur) {
-            return false
+  self.op_val(() => {
+    change_line(
+      self,
+      handle,
+      if where_ == "gutter" {
+        "gutter"
+      } else {
+        "class"
+      },
+      (line, _) => {
+        match line_class_get(line, where_) {
+          None => line_class_set(line, where_, Some(cls))
+          Some(cur) => {
+            if class_test(cls).matches(cur) {
+              return false
+            }
+            line_class_set(line, where_, Some(cur + " " + cls))
           }
-          line_class_set(line, where_, Some(cur + " " + cls))
         }
-      }
-      true
-    },
-  ))
+        true
+      },
+    )
+  })
 }
 
 ///|
@@ -714,30 +741,32 @@ pub fn Doc::remove_line_class(
   where_ : String,
   cls? : String,
 ) -> Line? {
-  self.op_val(() => change_line(
-    self,
-    handle,
-    if where_ == "gutter" {
-      "gutter"
-    } else {
-      "class"
-    },
-    (line, _) => {
-      guard line_class_get(line, where_) is Some(cur) else { return false }
-      match cls {
-        None => line_class_set(line, where_, None)
-        Some(cls) => {
-          guard class_test(cls).exec(cur) is Some(found) else { return false }
-          let end = found.index + found.text().length()
-          let v = slice(cur, 0, end=found.index) +
-            (if found.index == 0 || end == cur.length() { "" } else { " " }) +
-            slice(cur, end)
-          line_class_set(line, where_, if v == "" { None } else { Some(v) })
+  self.op_val(() => {
+    change_line(
+      self,
+      handle,
+      if where_ == "gutter" {
+        "gutter"
+      } else {
+        "class"
+      },
+      (line, _) => {
+        guard line_class_get(line, where_) is Some(cur) else { return false }
+        match cls {
+          None => line_class_set(line, where_, None)
+          Some(cls) => {
+            guard class_test(cls).exec(cur) is Some(found) else { return false }
+            let end = found.index + found.text().length()
+            let v = slice(cur, 0, end=found.index) +
+              (if found.index == 0 || end == cur.length() { "" } else { " " }) +
+              slice(cur, end)
+            line_class_set(line, where_, if v == "" { None } else { Some(v) })
+          }
         }
-      }
-      true
-    },
-  ))
+        true
+      },
+    )
+  })
 }
 
 ///|
@@ -745,24 +774,26 @@ pub fn Doc::add_line_widget(
   self : Doc,
   handle : LineRef,
   node : @js.Node,
-  cover_gutter? : Bool = false,
-  no_h_scroll? : Bool = false,
-  above? : Bool = false,
-  handle_mouse_events? : Bool = false,
-  insert_at? : Int,
+  cover_gutter~ : Bool = false,
+  no_h_scroll~ : Bool = false,
+  above~ : Bool = false,
+  handle_mouse_events~ : Bool = false,
+  insert_at? : Int32,
   class_name? : String,
 ) -> LineWidget {
-  self.op_val(() => add_line_widget(
-    self,
-    handle,
-    node,
-    cover_gutter~,
-    no_h_scroll~,
-    above~,
-    handle_mouse_events~,
-    insert_at?,
-    class_name?,
-  ))
+  self.op_val(() => {
+    add_line_widget(
+      self,
+      handle,
+      node,
+      cover_gutter~,
+      no_h_scroll~,
+      above~,
+      handle_mouse_events~,
+      insert_at?,
+      class_name?,
+    )
+  })
 }
 
 ///|
@@ -775,7 +806,7 @@ pub fn Doc::mark_text(
   self : Doc,
   from : Pos,
   to : Pos,
-  options? : MarkOptions = MarkOptions::new(),
+  options~ : MarkOptions = MarkOptions::new(),
 ) -> TextMarker {
   mark_text(self, clip_pos(self, from), clip_pos(self, to), options, "range")
 }
@@ -785,9 +816,9 @@ pub fn Doc::set_bookmark(
   self : Doc,
   pos : Pos,
   widget? : @js.Node,
-  insert_left? : Bool = false,
-  shared? : Bool = false,
-  handle_mouse_events? : Bool = false,
+  insert_left~ : Bool = false,
+  shared~ : Bool = false,
+  handle_mouse_events~ : Bool = false,
 ) -> TextMarker {
   let opts = MarkOptions::new(
     replaced_with?=widget,
@@ -846,9 +877,9 @@ fn Doc::find_marks_raw(
     match line.marked_spans {
       Some(spans) =>
         for span in spans {
-          let excluded = (span.to is Some(t) &&
-            line_no == from.line &&
-            from.ch >= t) ||
+          let excluded = (
+              span.to is Some(t) && line_no == from.line && from.ch >= t
+            ) ||
             (span.from is None && line_no != from.line) ||
             (span.from is Some(f) && line_no == to.line && f >= to.ch)
           if !excluded && filter(span.marker) {
@@ -870,10 +901,14 @@ pub fn Doc::find_marks(
   to : Pos,
   filter? : (TextMarker) -> Bool,
 ) -> Array[TextMarker] {
-  self.find_marks_raw(from, to, match filter {
-    Some(f) => f
-    None => _ => true
-  })
+  self.find_marks_raw(
+    from,
+    to,
+    match filter {
+      Some(f) => f
+      None => _ => true
+    },
+  )
 }
 
 ///|
@@ -895,7 +930,7 @@ pub fn Doc::get_all_marks(self : Doc) -> Array[TextMarker] {
 }
 
 ///|
-pub fn Doc::pos_from_index(self : Doc, off : Int) -> Pos {
+pub fn Doc::pos_from_index(self : Doc, off : Int32) -> Pos {
   let mut ch = 0
   let mut off = off
   let mut line_no = self.first
@@ -919,7 +954,7 @@ pub fn Doc::pos_from_index(self : Doc, off : Int) -> Pos {
 }
 
 ///|
-pub fn Doc::index_from_pos(self : Doc, coords : Pos) -> Int {
+pub fn Doc::index_from_pos(self : Doc, coords : Pos) -> Int32 {
   let coords = clip_pos(self, coords)
   let mut index = coords.ch
   if coords.line < self.first || coords.ch < 0 {
@@ -934,7 +969,7 @@ pub fn Doc::index_from_pos(self : Doc, coords : Pos) -> Int {
 }
 
 ///|
-pub fn Doc::copy(self : Doc, copy_history? : Bool = false) -> Doc {
+pub fn Doc::copy(self : Doc, copy_history~ : Bool = false) -> Doc {
   let doc = Doc::from_lines(
     get_lines(self, self.first, self.first + self.size()),
     mode=self.mode_option,
@@ -957,9 +992,9 @@ pub fn Doc::copy(self : Doc, copy_history? : Bool = false) -> Doc {
 ///|
 pub fn Doc::linked_doc(
   self : Doc,
-  shared_hist? : Bool = false,
-  from? : Int,
-  to? : Int,
+  shared_hist~ : Bool = false,
+  from? : Int32,
+  to? : Int32,
   mode? : @mode.ModeSpec,
 ) -> Doc {
   let mut f = self.first
@@ -982,8 +1017,8 @@ pub fn Doc::linked_doc(
   if shared_hist {
     copy.history = self.history
   }
-  self.linked.push({ doc: copy, shared_hist, is_parent: false })
-  copy.linked = [{ doc: self, is_parent: true, shared_hist }]
+  self.linked.push({ doc: copy, shared_hist, is_parent: false, })
+  copy.linked = [{ doc: self, is_parent: true, shared_hist, }]
   copy_shared_markers(copy, find_shared_markers(self))
   copy
 }
@@ -1004,7 +1039,10 @@ pub fn Doc::unlink_doc(self : Doc, other : Doc) -> Unit {
     let split_ids = [other.id]
     linked_docs(other, (d, _) => split_ids.push(d.id), shared_hist_only=true)
     other.history = History::new(None)
-    other.history.done = copy_history_array(self.history.done, new_group=split_ids)
+    other.history.done = copy_history_array(
+      self.history.done,
+      new_group=split_ids,
+    )
     other.history.undone = copy_history_array(
       self.history.undone,
       new_group=split_ids,
@@ -1028,7 +1066,7 @@ pub fn Doc::get_editor(self : Doc) -> Editor? {
 }
 
 ///|
-pub fn Doc::id(self : Doc) -> Int {
+pub fn Doc::id(self : Doc) -> Int32 {
   self.id
 }
 

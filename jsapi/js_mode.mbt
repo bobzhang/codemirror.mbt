@@ -1,0 +1,445 @@
+// Bridging modes between JavaScript and MoonBit.
+
+///|
+/// The state of a mode defined in JavaScript.
+priv struct JsModeState {
+  js_mode : JsVal
+  state : JsVal
+}
+
+///|
+extern "js" fn sync_stream_in(
+  js : JsVal,
+  string : String,
+  pos : Int32,
+  start : Int32,
+  line_start : Int32,
+  tab : Int32,
+) -> Unit =
+  #|(js, string, pos, start, lineStart, tab) => {
+  #|  if (js.string !== string) { js.string = string; js.lastColumnPos = js.lastColumnValue = 0 }
+  #|  js.pos = pos; js.start = start; js.lineStart = lineStart; js.tabSize = tab
+  #|}
+
+///|
+extern "js" fn js_get_int(o : JsVal, k : String) -> Int32 = "(o, k) => o[k] | 0"
+
+///|
+fn js_stream_for(stream : @mode.StringStream) -> JsVal {
+  let holder = JsVal::wrap(stream)
+  let cached = holder.get("__jsstream")
+  let js = if cached.is_nullish() {
+    let oracle = make_oracle(
+      n => {
+        match stream.look_ahead(n) {
+          Some(s) => js_str(s)
+          None => JsVal::undefined()
+        }
+      },
+      _ => {
+        match stream.base_token() {
+          Some((ty, size)) => {
+            let o = JsVal::object()
+            o.set("type", js_opt_str(ty))
+            o.set("size", js_int(size))
+            o
+          }
+          None => JsVal::null()
+        }
+      },
+    )
+    let js = j("StringStream").call3(
+      js_str(stream.string),
+      js_int(stream.tab_size),
+      oracle,
+    )
+    holder.set("__jsstream", js)
+    js
+  } else {
+    cached
+  }
+  sync_stream_in(
+    js,
+    stream.string,
+    stream.pos,
+    stream.start,
+    stream.line_start,
+    stream.tab_size,
+  )
+  js
+}
+
+///|
+extern "js" fn make_oracle(
+  look_ahead : (Int32) -> JsVal,
+  base_token : (Int32) -> JsVal,
+) -> JsVal = "(la, bt) => ({lookAhead: la, baseToken: bt})"
+
+///|
+fn sync_stream_out(js : JsVal, stream : @mode.StringStream) -> Unit {
+  stream.pos = js_get_int(js, "pos")
+  stream.start = js_get_int(js, "start")
+}
+
+///|
+extern "js" fn call_token(mode : JsVal, stream : JsVal, state : JsVal) -> JsVal = "(m, s, st) => { const r = m.token(s, st); return r == null ? null : String(r) }"
+
+///|
+extern "js" fn call_method(mode : JsVal, name : String, args : JsVal) -> JsVal = "(m, n, a) => m[n] ? m[n].apply(m, a) : undefined"
+
+///|
+extern "js" fn has_method(mode : JsVal, name : String) -> Bool = "(m, n) => typeof m[n] == 'function'"
+
+///|
+impl @mode.ModeState for JsModeState with fn copy(self) {
+  let copy = j("CodeMirror").get("copyState").call2(self.js_mode, self.state)
+  new_js_state(self.js_mode, copy)
+}
+
+///|
+impl @mode.ModeState for JsModeState with fn token(self, stream) {
+  let js = js_stream_for(stream)
+  let r = call_token(self.js_mode, js, self.state)
+  sync_stream_out(js, stream)
+  opt_str_of(r)
+}
+
+///|
+impl @mode.ModeState for JsModeState with fn blank_line(self) {
+  if !has_method(self.js_mode, "blankLine") {
+    return None
+  }
+  let r = call_method(self.js_mode, "blankLine", js_array([self.state]))
+  if r.is_string() {
+    Some(r.as_string())
+  } else {
+    None
+  }
+}
+
+///|
+impl @mode.ModeState for JsModeState with fn indent(self, text_after, line) {
+  if !has_method(self.js_mode, "indent") {
+    return None
+  }
+  let r = call_method(
+    self.js_mode,
+    "indent",
+    js_array([self.state, js_str(text_after), js_str(line)]),
+  )
+  if r.is_number() {
+    Some(r.as_int())
+  } else {
+    None
+  }
+}
+
+///|
+impl @mode.ModeState for JsModeState with fn inner_mode(self) {
+  if !has_method(self.js_mode, "innerMode") {
+    return None
+  }
+  let info = call_method(self.js_mode, "innerMode", js_array([self.state]))
+  if info.is_nullish() {
+    return None
+  }
+  let m = info.get("mode")
+  let st = info.get("state")
+  Some((mode_of_js(m), state_of_js(m, st)))
+}
+
+///|
+impl @mode.ModeState for JsModeState with fn get(self, key) {
+  if self.state.is_nullish() || self.state.is_bool() {
+    Json::null()
+  } else {
+    json_of(self.state.get(key))
+  }
+}
+
+///|
+extern "js" fn js_state_register(mb : JsVal, js : JsVal) -> Unit = "(mb, js) => { (globalThis.__cmJsStates || (globalThis.__cmJsStates = new WeakMap)).set(mb, js) }"
+
+///|
+extern "js" fn js_state_lookup(mb : JsVal) -> JsVal = "(mb) => { const m = globalThis.__cmJsStates; return m && m.has(mb) ? m.get(mb) : undefined }"
+
+///|
+extern "js" fn is_undefined_raw(v : JsVal) -> Bool = "(v) => v === undefined"
+
+///|
+fn JsVal::is_undefined_val(self : JsVal) -> Bool {
+  is_undefined_raw(self)
+}
+
+///|
+fn new_js_state(js_mode : JsVal, state : JsVal) -> &@mode.ModeState {
+  let st : JsModeState = { js_mode, state, }
+  js_state_register(JsVal::wrap(st), state)
+  st
+}
+
+///|
+/// Convert a JS mode state back to a MoonBit state.
+fn state_of_js(js_mode : JsVal, st : JsVal) -> &@mode.ModeState {
+  if !st.is_nullish() && !st.is_bool() && !st.get("__mbstate").is_nullish() {
+    return st.get("__mbstate").unsafe_cast()
+  }
+  new_js_state(js_mode, st)
+}
+
+///|
+fn js_prop_str(o : JsVal, k : String) -> String? {
+  let v = o.get(k)
+  if v.is_string() {
+    Some(v.as_string())
+  } else {
+    None
+  }
+}
+
+///|
+let mode_prop_skip : Array[String] = [
+  "name", "token", "startState", "copyState", "indent", "innerMode", "blankLine",
+  "electricChars", "electricInput", "lineComment", "blockCommentStart", "blockCommentEnd",
+  "blockCommentLead", "blockCommentContinue", "flattenSpans", "helperType", "__mbmode",
+]
+
+///|
+/// Wrap a JavaScript mode object as a MoonBit mode (cached on the object).
+fn mode_of_js(js_mode : JsVal) -> @mode.Mode {
+  let cached = js_mode.get("__mbmode")
+  if !cached.is_nullish() {
+    return cached.unsafe_cast()
+  }
+  let has_start = has_method(js_mode, "startState")
+  let props : Map[String, Json] = Map([])
+  for k in js_mode.keys() {
+    if mode_prop_skip.contains(k) {
+      continue
+    }
+    let v = js_mode.get(k)
+    if v.is_string() || v.is_bool() || v.is_number() || v.is_array() {
+      props[k] = json_of(v)
+    }
+  }
+  let ei = js_mode.get("electricInput")
+  let fs = js_mode.get("flattenSpans")
+  let m = @mode.Mode::new(
+    js_prop_str(js_mode, "name").unwrap_or(""),
+    base => {
+      let st = if has_start {
+        call_method(
+          js_mode,
+          "startState",
+          js_array([if base == 0 { JsVal::undefined() } else { js_int(base) }]),
+        )
+      } else {
+        js_bool(true)
+      }
+      new_js_state(js_mode, st)
+    },
+    has_state=has_start,
+    has_inner_mode=has_method(js_mode, "innerMode"),
+    has_indent=has_method(js_mode, "indent"),
+    electric_chars?=js_prop_str(js_mode, "electricChars"),
+    electric_input?=if ei.is_regexp() {
+      Some(@js.RegExp::from_jsval(ei))
+    } else {
+      None
+    },
+    line_comment?=js_prop_str(js_mode, "lineComment"),
+    block_comment_start?=js_prop_str(js_mode, "blockCommentStart"),
+    block_comment_end?=js_prop_str(js_mode, "blockCommentEnd"),
+    block_comment_lead?=js_prop_str(js_mode, "blockCommentLead"),
+    block_comment_continue?=js_prop_str(js_mode, "blockCommentContinue"),
+    flatten_spans?=if fs.is_bool() { Some(fs.as_bool()) } else { None },
+    helper_type?=js_prop_str(js_mode, "helperType"),
+    props~,
+  )
+  JsVal::wrap(m).set("__js", js_mode)
+  js_mode.set("__mbmode", JsVal::wrap(m))
+  m
+}
+
+///|
+extern "js" fn make_state_proxy(
+  st : JsVal,
+  getter : (String) -> JsVal,
+) -> JsVal =
+  #|(st, getter) => new Proxy({__mbstate: st}, {
+  #|  get(t, k) { if (k === "__mbstate") return st; if (typeof k != "string") return undefined; return getter(k) },
+  #|  has(t, k) { return k === "__mbstate" || getter(k) != null }
+  #|})
+
+///|
+fn state_to_js(st : &@mode.ModeState) -> JsVal {
+  // States of JS modes are passed back as-is.
+  let raw = JsVal::wrap(st)
+  let js = js_state_lookup(raw)
+  if !js.is_undefined_val() {
+    return js
+  }
+  make_state_proxy(raw, k => js_of_json(st.get(k)))
+}
+
+///|
+fn mbstate_of(v : JsVal) -> &@mode.ModeState? {
+  if v.is_nullish() || v.is_bool() {
+    return None
+  }
+  let s = v.get("__mbstate")
+  if s.is_nullish() {
+    None
+  } else {
+    Some(s.unsafe_cast())
+  }
+}
+
+///|
+extern "js" fn new_mb_stream_sync(js : JsVal) -> JsVal = "(js) => js"
+
+///|
+/// Expose a MoonBit mode to JavaScript (cached on the mode).
+fn mode_to_js(m : @mode.Mode) -> JsVal {
+  let holder = JsVal::wrap(m)
+  let js_own = holder.get("__js")
+  if !js_own.is_nullish() {
+    return js_own
+  }
+  let facade = JsVal::object()
+  facade.set("name", js_str(m.name))
+  facade.set("__mbmode", holder)
+  if m.has_state {
+    facade.set(
+      "startState",
+      JsVal::wrap(fn(base : JsVal) -> JsVal {
+        state_to_js(
+          (m.start_state)(if base.is_number() { base.as_int() } else { 0 }),
+        )
+      }),
+    )
+    facade.set(
+      "copyState",
+      JsVal::wrap(fn(st : JsVal) -> JsVal {
+        match mbstate_of(st) {
+          Some(s) => state_to_js(s.copy())
+          None => st
+        }
+      }),
+    )
+  }
+  facade.set(
+    "token",
+    JsVal::wrap(fn(js : JsVal, st : JsVal) -> JsVal {
+      let state = match mbstate_of(st) {
+        Some(s) => s
+        None => (m.start_state)(0)
+      }
+      let stream = @mode.StringStream::new(
+        js.get("string").as_string(),
+        tab_size=js_get_int(js, "tabSize"),
+      )
+      stream.pos = js_get_int(js, "pos")
+      stream.start = js_get_int(js, "start")
+      stream.line_start = js_get_int(js, "lineStart")
+      let r = state.token(stream)
+      js.set("pos", js_int(stream.pos))
+      js_opt_str(r)
+    }),
+  )
+  facade.set(
+    "blankLine",
+    JsVal::wrap(fn(st : JsVal) -> JsVal {
+      match mbstate_of(st) {
+        Some(s) => js_opt_str(s.blank_line())
+        None => JsVal::null()
+      }
+    }),
+  )
+  if m.has_indent {
+    facade.set(
+      "indent",
+      JsVal::wrap(fn(st : JsVal, text_after : JsVal, line : JsVal) -> JsVal {
+        match mbstate_of(st) {
+          Some(s) =>
+            match
+              s.indent(
+                opt_str_of(text_after).unwrap_or(""),
+                opt_str_of(line).unwrap_or(""),
+              ) {
+              Some(i) => js_int(i)
+              None => j("Pass")
+            }
+          None => j("Pass")
+        }
+      }),
+    )
+  }
+  if m.has_inner_mode {
+    facade.set(
+      "innerMode",
+      JsVal::wrap(fn(st : JsVal) -> JsVal {
+        match mbstate_of(st) {
+          Some(s) =>
+            match s.inner_mode() {
+              Some((im, ist)) => {
+                let o = JsVal::object()
+                o.set("mode", mode_to_js(im))
+                o.set("state", state_to_js(ist))
+                o
+              }
+              None => JsVal::null()
+            }
+          None => JsVal::null()
+        }
+      }),
+    )
+  }
+  let set_opt = (k : String, v : String?) => {
+    match v {
+      Some(s) => facade.set(k, js_str(s))
+      None => ()
+    }
+  }
+  set_opt("electricChars", m.electric_chars)
+  match m.electric_input {
+    Some(re) => facade.set("electricInput", re.to_jsval())
+    None => ()
+  }
+  set_opt("lineComment", m.line_comment)
+  set_opt("blockCommentStart", m.block_comment_start)
+  set_opt("blockCommentEnd", m.block_comment_end)
+  set_opt("blockCommentLead", m.block_comment_lead)
+  set_opt("blockCommentContinue", m.block_comment_continue)
+  set_opt("helperType", m.helper_type)
+  for k, v in m.props {
+    facade.set(k, js_of_json(v))
+  }
+  holder.set("__js", facade)
+  facade
+}
+
+///|
+/// The ModeConfig for JS-side mode factories.
+fn js_options_of_config(config : @mode.ModeConfig) -> JsVal {
+  let o = JsVal::object()
+  o.set("indentUnit", js_int(config.indent_unit))
+  o.set("tabSize", js_int(config.tab_size))
+  for k, v in config.extra {
+    o.set(k, js_of_json(v))
+  }
+  o
+}
+
+///|
+fn define_js_mode(name : String) -> Unit {
+  @mode.define_mode(name, (config, spec) => {
+    let js_mode = j("callFactory").call3(
+      js_str(name),
+      js_options_of_config(config),
+      js_of_json(spec.to_json()),
+    )
+    let m = mode_of_js(js_mode)
+    m
+  })
+}

@@ -4,7 +4,12 @@
 /// If shift is held or the extend_ flag is set, extends a range to include a
 /// given position (and optionally a second position). Otherwise, simply
 /// returns the range between the given positions.
-pub fn extend_range(range : Range, head : Pos, other : Pos?, extend_ : Bool) -> Range {
+pub fn extend_range(
+  range : Range,
+  head : Pos,
+  other : Pos?,
+  extend_ : Bool,
+) -> Range {
   if extend_ {
     let mut anchor = range.anchor
     let mut head = head
@@ -41,7 +46,7 @@ pub fn extend_selection(
   head : Pos,
   other? : Pos,
   extend_? : Bool,
-  scroll? : Bool = true,
+  scroll~ : Bool = true,
   origin? : String,
 ) -> Unit {
   let extend_ = match extend_ {
@@ -61,9 +66,9 @@ pub fn extend_selection(
 pub fn extend_selections(
   doc : Doc,
   heads : Array[Pos],
-  scroll? : Bool = true,
+  scroll~ : Bool = true,
   origin? : String,
-  bias? : Int,
+  bias? : Int32,
 ) -> Unit {
   let extend_ = doc_extend_flag(doc)
   let out = []
@@ -78,9 +83,9 @@ pub fn extend_selections(
 /// Updates a single range in the selection.
 pub fn replace_one_selection(
   doc : Doc,
-  i : Int,
+  i : Int32,
   range : Range,
-  scroll? : Bool = true,
+  scroll~ : Bool = true,
   origin? : String,
 ) -> Unit {
   let ranges = doc.sel.ranges.copy()
@@ -99,9 +104,9 @@ pub fn set_simple_selection(
   doc : Doc,
   anchor : Pos,
   head : Pos,
-  scroll? : Bool = true,
+  scroll~ : Bool = true,
   origin? : String,
-  bias? : Int,
+  bias? : Int32,
 ) -> Unit {
   set_selection(doc, simple_selection(anchor, head~), scroll~, origin?, bias?)
 }
@@ -111,10 +116,9 @@ pub fn BeforeSelectionChange::update(
   self : BeforeSelectionChange,
   ranges : Array[Range],
 ) -> Unit {
-  self.ranges = ranges.map(r => Range::new(
-    clip_pos(self.doc, r.anchor),
-    clip_pos(self.doc, r.head),
-  ))
+  self.ranges = ranges.map(r => {
+    Range::new(clip_pos(self.doc, r.anchor), clip_pos(self.doc, r.head))
+  })
 }
 
 ///|
@@ -125,7 +129,7 @@ fn filter_selection_change(
   sel : Selection,
   origin : String?,
 ) -> Selection {
-  let obj : BeforeSelectionChange = { ranges: sel.ranges, origin, doc }
+  let obj : BeforeSelectionChange = { ranges: sel.ranges, origin, doc, }
   doc.emitter.signal("beforeSelectionChange", [DocArg(doc), BeforeSel(obj)])
   match doc.cm {
     Some(cm) =>
@@ -143,7 +147,7 @@ fn filter_selection_change(
 fn set_selection_replace_history(
   doc : Doc,
   sel : Selection,
-  scroll? : Bool = true,
+  scroll~ : Bool = true,
   origin? : String,
 ) -> Unit {
   let done = doc.history.done
@@ -161,10 +165,10 @@ fn set_selection_replace_history(
 pub fn set_selection(
   doc : Doc,
   sel : Selection,
-  scroll? : Bool = true,
+  scroll~ : Bool = true,
   origin? : String,
-  bias? : Int,
-  clear_redo? : Bool = true,
+  bias? : Int32,
+  clear_redo~ : Bool = true,
 ) -> Unit {
   set_selection_no_undo(doc, sel, scroll~, origin?, bias?)
   add_selection_to_history(
@@ -183,9 +187,9 @@ pub fn set_selection(
 fn set_selection_no_undo(
   doc : Doc,
   sel : Selection,
-  scroll? : Bool = true,
+  scroll~ : Bool = true,
   origin? : String,
-  bias? : Int,
+  bias? : Int32,
 ) -> Unit {
   let mut sel = sel
   if doc.emitter.has_handler("beforeSelectionChange") ||
@@ -207,7 +211,10 @@ fn set_selection_no_undo(
   set_selection_inner(doc, skip_atomic_in_selection(doc, sel, bias, true))
   if scroll {
     match doc.cm {
-      Some(cm) => if cm.options.read_only != "nocursor" { ensure_cursor_visible(cm) }
+      Some(cm) =>
+        if cm.options.read_only != "nocursor" {
+          ensure_cursor_visible(cm)
+        }
       None => ()
     }
   }
@@ -243,7 +250,7 @@ fn re_check_selection(doc : Doc) -> Unit {
 fn skip_atomic_in_selection(
   doc : Doc,
   sel : Selection,
-  bias : Int,
+  bias : Int32,
   may_clear : Bool,
 ) -> Selection {
   let mut out : Array[Range]? = None
@@ -263,7 +270,13 @@ fn skip_atomic_in_selection(
     let new_head = if physical_equal(range.head, range.anchor) {
       new_anchor
     } else {
-      skip_atomic_or_start(doc, range.head, old.map(o => o.head), bias, may_clear)
+      skip_atomic_or_start(
+        doc,
+        range.head,
+        old.map(o => o.head),
+        bias,
+        may_clear,
+      )
     }
     if out is Some(_) ||
       !physical_equal(new_anchor, range.anchor) ||
@@ -290,7 +303,7 @@ fn skip_atomic_inner(
   doc : Doc,
   pos : Pos,
   old_pos : Pos?,
-  dir : Int,
+  dir : Int32,
   may_clear : Bool,
 ) -> Pos? {
   let line = get_line(doc, pos.line)
@@ -336,11 +349,16 @@ fn skip_atomic_inner(
           if (if dir < 0 { prevent_cursor_right } else { prevent_cursor_left }) {
             near = match near {
               Some(n) =>
-                move_pos(doc, n, -dir, if n.line == pos.line {
-                  Some(line)
-                } else {
-                  None
-                })
+                move_pos(
+                  doc,
+                  n,
+                  -dir,
+                  if n.line == pos.line {
+                    Some(line)
+                  } else {
+                    None
+                  },
+                )
               None => None
             }
           }
@@ -361,11 +379,16 @@ fn skip_atomic_inner(
       if (if dir < 0 { prevent_cursor_left } else { prevent_cursor_right }) {
         far = match far {
           Some(f) =>
-            move_pos(doc, f, dir, if f.line == pos.line {
-              Some(line)
-            } else {
-              None
-            })
+            move_pos(
+              doc,
+              f,
+              dir,
+              if f.line == pos.line {
+                Some(line)
+              } else {
+                None
+              },
+            )
           None => None
         }
       }
@@ -385,7 +408,7 @@ fn skip_atomic(
   doc : Doc,
   pos : Pos,
   old_pos : Pos?,
-  bias : Int,
+  bias : Int32,
   may_clear : Bool,
 ) -> Pos? {
   let dir = if bias == 0 { 1 } else { bias }
@@ -419,7 +442,7 @@ fn skip_atomic_or_start(
   doc : Doc,
   pos : Pos,
   old_pos : Pos?,
-  bias : Int,
+  bias : Int32,
   may_clear : Bool,
 ) -> Pos {
   match skip_atomic(doc, pos, old_pos, bias, may_clear) {
@@ -432,7 +455,7 @@ fn skip_atomic_or_start(
 }
 
 ///|
-fn move_pos(doc : Doc, pos : Pos, dir : Int, line : Line?) -> Pos? {
+fn move_pos(doc : Doc, pos : Pos, dir : Int32, line : Line?) -> Pos? {
   if dir < 0 && pos.ch == 0 {
     if pos.line > doc.first {
       Some(line_end_pos(doc, pos.line - 1))

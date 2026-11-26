@@ -5,56 +5,56 @@
 /// state-dependent operations are methods on its state type.
 pub(open) trait ModeState {
   /// Produce an independent copy of the state.
-  copy(Self) -> &ModeState
+  fn copy(Self) -> &ModeState
   /// Read one token from the stream, advancing it, and return its style.
-  token(Self, StringStream) -> String?
+  fn token(Self, StringStream) -> String?
   /// Called for blank lines. Returns an optional line style.
-  blank_line(Self) -> String? = _
+  fn blank_line(Self) -> String? = _
   /// Compute indentation for a line starting with `text_after`.
   /// `None` means the mode cannot determine indentation (CodeMirror.Pass).
-  indent(Self, String, String) -> Int? = _
+  fn indent(Self, String, String) -> Int32? = _
   /// For modes that nest other modes: the innermost mode and state.
-  inner_mode(Self) -> (Mode, &ModeState)? = _
+  fn inner_mode(Self) -> (Mode, &ModeState)? = _
   /// Inspect a named field of the state, for addons that need it.
-  get(Self, String) -> Json = _
+  fn get(Self, String) -> Json = _
 }
 
 ///|
-impl ModeState with blank_line(_) {
+impl ModeState with fn blank_line(_) {
   None
 }
 
 ///|
-impl ModeState with indent(_, _, _) {
+impl ModeState with fn indent(_, _, _) {
   None
 }
 
 ///|
-impl ModeState with inner_mode(_) {
+impl ModeState with fn inner_mode(_) {
   None
 }
 
 ///|
-impl ModeState with get(_, _) {
+impl ModeState with fn get(_, _) {
   Json::null()
 }
 
 ///|
 /// Configuration passed to mode factories (a subset of the editor options).
 pub(all) struct ModeConfig {
-  indent_unit : Int
-  tab_size : Int
+  indent_unit : Int32
+  tab_size : Int32
   /// Any other editor options, by name.
   extra : Map[String, Json]
 }
 
 ///|
 pub fn ModeConfig::new(
-  indent_unit? : Int = 2,
-  tab_size? : Int = 4,
-  extra? : Map[String, Json] = Map([]),
+  indent_unit~ : Int32 = 2,
+  tab_size~ : Int32 = 4,
+  extra~ : Map[String, Json] = Map([]),
 ) -> ModeConfig {
-  { indent_unit, tab_size, extra }
+  { indent_unit, tab_size, extra, }
 }
 
 ///|
@@ -65,8 +65,11 @@ pub(all) struct ModeSpec {
 }
 
 ///|
-pub fn ModeSpec::new(name : String, options? : Map[String, Json] = Map([])) -> ModeSpec {
-  { name, options }
+pub fn ModeSpec::new(
+  name : String,
+  options~ : Map[String, Json] = Map([]),
+) -> ModeSpec {
+  { name, options, }
 }
 
 ///|
@@ -75,7 +78,11 @@ pub fn ModeSpec::get(self : ModeSpec, key : String) -> Json? {
 }
 
 ///|
-pub fn ModeSpec::get_bool(self : ModeSpec, key : String, default? : Bool = false) -> Bool {
+pub fn ModeSpec::get_bool(
+  self : ModeSpec,
+  key : String,
+  default~ : Bool = false,
+) -> Bool {
   match self.options.get(key) {
     Some(True) => true
     Some(False) => false
@@ -96,7 +103,7 @@ pub fn ModeSpec::get_string(self : ModeSpec, key : String) -> String? {
 }
 
 ///|
-pub fn ModeSpec::get_int(self : ModeSpec, key : String) -> Int? {
+pub fn ModeSpec::get_int(self : ModeSpec, key : String) -> Int32? {
   match self.options.get(key) {
     Some(Number(n, ..)) => Some(n.to_int())
     _ => None
@@ -121,7 +128,7 @@ pub fn ModeSpec::from_json(j : Json) -> ModeSpec {
           options[k] = v
         }
       }
-      { name, options }
+      { name, options, }
     }
     _ => ModeSpec::new("null")
   }
@@ -141,7 +148,7 @@ pub fn ModeSpec::to_json(self : ModeSpec) -> Json {
 pub(all) struct Mode {
   mut name : String
   /// Create a start state. The argument is the base indentation.
-  start_state : (Int) -> &ModeState
+  start_state : (Int32) -> &ModeState
   /// Whether this mode has a meaningful start state. Modes without one are
   /// treated as stateless by the highlighter.
   has_state : Bool
@@ -167,10 +174,10 @@ pub(all) struct Mode {
 ///|
 pub fn Mode::new(
   name : String,
-  start_state : (Int) -> &ModeState,
-  has_state? : Bool = true,
-  has_inner_mode? : Bool = false,
-  has_indent? : Bool = false,
+  start_state : (Int32) -> &ModeState,
+  has_state~ : Bool = true,
+  has_inner_mode~ : Bool = false,
+  has_indent~ : Bool = false,
   electric_chars? : String,
   electric_input? : @js.RegExp,
   line_comment? : String,
@@ -180,7 +187,7 @@ pub fn Mode::new(
   block_comment_continue? : String,
   flatten_spans? : Bool,
   helper_type? : String,
-  props? : Map[String, Json] = Map([]),
+  props~ : Map[String, Json] = Map([]),
 ) -> Mode {
   {
     name,
@@ -214,12 +221,12 @@ priv struct FnState {
 }
 
 ///|
-impl ModeState for FnState with copy(self) {
+impl ModeState for FnState with fn copy(self) {
   self
 }
 
 ///|
-impl ModeState for FnState with token(self, stream) {
+impl ModeState for FnState with fn token(self, stream) {
   (self.tok)(stream)
 }
 
@@ -229,7 +236,7 @@ pub fn Mode::stateless(
   name : String,
   token : (StringStream) -> String?,
 ) -> Mode {
-  let st : &ModeState = { tok: token }
+  let st : &ModeState = { tok: token, }
   Mode::new(name, _ => st, has_state=false)
 }
 
@@ -260,7 +267,7 @@ pub fn inner_mode(mode : Mode, state : &ModeState) -> (Mode, &ModeState) {
 }
 
 ///|
-pub fn start_state(mode : Mode, base? : Int = 0) -> &ModeState {
+pub fn start_state(mode : Mode, base~ : Int32 = 0) -> &ModeState {
   (mode.start_state)(base)
 }
 
@@ -312,7 +319,9 @@ pub fn mime_spec(mime : String) -> ModeSpec? {
 let xml_mime_re : @js.RegExp = @js.RegExp::new("^[\\w\\-]+\\/[\\w\\-]+\\+xml$")
 
 ///|
-let json_mime_re : @js.RegExp = @js.RegExp::new("^[\\w\\-]+\\/[\\w\\-]+\\+json$")
+let json_mime_re : @js.RegExp = @js.RegExp::new(
+  "^[\\w\\-]+\\/[\\w\\-]+\\+json$",
+)
 
 ///|
 /// Given a MIME type or a spec, return a resolved mode spec.
@@ -320,13 +329,13 @@ pub fn resolve_mode(spec : ModeSpec) -> ModeSpec {
   match mime_modes.get(spec.name) {
     Some(found) => {
       if spec.options.is_empty() {
-        return { name: found.name, options: found.options.copy() }
+        return { name: found.name, options: found.options.copy(), }
       }
       let options = found.options.copy()
       for k, v in spec.options {
         options[k] = v
       }
-      { name: found.name, options }
+      { name: found.name, options, }
     }
     None =>
       if spec.options.is_empty() && xml_mime_re.matches(spec.name) {
@@ -353,7 +362,8 @@ pub fn get_mode(config : ModeConfig, spec : ModeSpec) -> Mode {
     Some(factory) => {
       let mode = factory(config, spec)
       match mode_extensions.get(spec.name) {
-        Some(exts) => for k, v in exts {
+        Some(exts) =>
+          for k, v in exts {
             apply_mode_prop(mode, k, v)
           }
         None => ()
