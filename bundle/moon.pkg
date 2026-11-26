@@ -94,6 +94,8 @@ import {
   "codemirror/cm5/modes/ttcn-cfg",
   "codemirror/cm5/modes/idl",
   "codemirror/cm5/modes/gas",
+  "codemirror/cm5/modes/vbscript",
+  "codemirror/cm5/modes/sas",
 }
 
 supported_targets = "js"

@@ -1,5 +1,7 @@
 // Sample texts per MIME type, for token comparisons.
 window.SAMPLES = {
+  "text/vbscript": "' comment\nOption Explicit\nDim x, y\nx = &H1F + 1.5 + 10L\nIf x > 0 Then\n  MsgBox \"Hello \"\"q\"\"\", vbOKOnly\nElse\n  WScript.Echo err.Number\nEnd If\nFunction F(a)\n  F = Len(a) Mod 2\nEnd Function\nrem another comment\nDo While x\nLoop",
+  "text/x-sas": "/* block\ncomment */\n* line comment;\ndata work.out;\n  set in.data;\n  x = 1.5e3; y = 'str';\n  if x gt 0 then put x;\n  format d date9.;\nrun;\nproc print data=work.out;\nrun;\n%macro foo(a);\n  %let b = &a;\n%mend;\nlibname x 'path';",
   "text/x-idl": "; comment\npro hello, x\n  print, 'Hello ''world''', \"dq\"\n  y = sin(x) + 1.5e3 - 0x1F\n  if x gt 0 and y ne 2 then begin\n    plot, x\n  endif\nend",
   "text/x-gas": "# comment\n.section .text\n.globl main\nmain:\n  movl $0x1F, %eax\n  pushq %rbp\n  /* block\n  */ call printf\n  .ascii \"str\\\"ing\"\nx = 5",
   "gas-arm": "@ comment\n.syntax unified\nstart:\n  mov r0, #10\n  ldr r1, =label\n  bx lr",
