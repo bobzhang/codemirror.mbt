@@ -6,6 +6,8 @@ pub fn clear_interval(Int32) -> Unit
 
 pub fn clear_timeout(Int32) -> Unit
 
+pub fn copy_props(JsVal) -> JsVal
+
 pub fn create_element(Node, String) -> Node
 
 pub fn create_fragment(Node) -> Node
@@ -65,6 +67,8 @@ pub fn str_repeat(String, Int32) -> String
 pub fn str_slice(String, Int32, Int32) -> String
 
 pub fn str_split(String, String) -> Array[String]
+
+pub fn str_to_upper(String) -> String
 
 pub fn str_trim(String) -> String
 
@@ -208,6 +212,7 @@ pub fn JsVal::is_nullish(Self) -> Bool
 pub fn JsVal::is_number(Self) -> Bool
 pub fn JsVal::is_regexp(Self) -> Bool
 pub fn JsVal::is_string(Self) -> Bool
+pub fn JsVal::is_undefined(Self) -> Bool
 pub fn JsVal::keys(Self) -> Array[String]
 pub fn JsVal::length(Self) -> Int32
 pub fn JsVal::method_call(Self, String, Self) -> Self

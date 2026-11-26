@@ -189,3 +189,6 @@ pub extern "js" fn parse_int(s : String, radix : Int32) -> Double = "(s, r) => p
 
 ///|
 pub extern "js" fn number_to_string(d : Double) -> String = "(d) => String(d)"
+
+///|
+pub extern "js" fn str_to_upper(s : String) -> String = "(s) => s.toUpperCase()"

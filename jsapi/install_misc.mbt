@@ -216,6 +216,24 @@ pub fn install_global() -> JsVal {
       None
     }
   })
+  // Let native modes reach JavaScript values in specs (hooks, regexps).
+  @mode.set_foreign_bridge({
+    deref: v => {
+      match v {
+        Object({ "$jsref": Number(n, ..), .. }) =>
+          Some(j("deref").call1(js_int(n.to_int())))
+        _ => None
+      }
+    },
+    call: (f, stream, state, args) => {
+      let js = js_stream_for(stream)
+      let all = [js, state_to_js(state)]
+      all.append(args)
+      let r = f.apply(js_array(all))
+      sync_stream_out(js, stream)
+      r
+    },
+  })
   @core.set_keymap_resolver(name => {
     let m = j("keyMap").call1(js_str(name))
     if m.is_nullish() {

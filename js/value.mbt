@@ -191,3 +191,11 @@ pub extern "js" fn JsVal::set_hidden(
   key : String,
   v : JsVal,
 ) -> Unit = "(o, k, v) => Object.defineProperty(o, k, {value: v, writable: true, configurable: true, enumerable: false})"
+
+///|
+/// A shallow copy of an object, with arrays among its values copied too (as
+/// `CodeMirror.copyState` does).
+pub extern "js" fn copy_props(o : JsVal) -> JsVal = "(o) => { const r = {}; for (const k in o) { const v = o[k]; r[k] = Array.isArray(v) ? v.concat([]) : v } return r }"
+
+///|
+pub extern "js" fn JsVal::is_undefined(self : JsVal) -> Bool = "(x) => x === undefined"

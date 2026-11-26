@@ -283,9 +283,16 @@ fn state_to_js(st : &@mode.ModeState) -> JsVal {
   if !js.is_undefined_val() {
     return js
   }
-  make_state_proxy(raw, k => js_of_json(st.get(k)), (k, v) => {
-    st.set(k, json_of(v))
-  })
+  make_state_proxy(
+    raw,
+    k => {
+      match st.get_foreign(k) {
+        Some(v) => v
+        None => js_of_json(st.get(k))
+      }
+    },
+    (k, v) => if !st.set_foreign(k, v) { st.set(k, json_of(v)) },
+  )
 }
 
 ///|

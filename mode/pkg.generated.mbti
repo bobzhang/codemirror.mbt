@@ -7,6 +7,8 @@ import {
 }
 
 // Values
+pub fn call_foreign(@js.JsVal, StringStream, &ModeState, Array[@js.JsVal]) -> @js.JsVal
+
 pub fn copy_state(&ModeState) -> &ModeState
 
 pub fn count_column(String, end? : Int32, Int32, start_index? : Int32, start_value? : Int32) -> Int32
@@ -20,6 +22,8 @@ pub fn extend_mode(String, Map[String, @json.Json]) -> Unit
 pub fn find_column(String, Int32, Int32) -> Int32
 
 pub fn find_mode_by_name(String) -> String?
+
+pub fn foreign_value(@json.Json) -> @js.JsVal?
 
 pub fn get_mode(ModeConfig, ModeSpec) -> Mode
 
@@ -43,6 +47,8 @@ pub fn register_helper(String, String, @js.JsVal) -> Unit
 
 pub fn resolve_mode(ModeSpec) -> ModeSpec
 
+pub fn set_foreign_bridge(ForeignBridge) -> Unit
+
 pub fn set_mode_name_resolver((String) -> String?) -> Unit
 
 pub fn space_str(Int32) -> String
@@ -52,6 +58,11 @@ pub fn start_state(Mode, base? : Int32) -> &ModeState
 // Errors
 
 // Types and methods
+pub(all) struct ForeignBridge {
+  deref : (@json.Json) -> @js.JsVal?
+  call : (@js.JsVal, StringStream, &ModeState, Array[@js.JsVal]) -> @js.JsVal
+}
+
 pub(all) struct Mode {
   mut name : String
   start_state : (Int32) -> &ModeState
@@ -148,4 +159,6 @@ pub(open) trait ModeState {
   fn inner_mode(Self) -> (Mode, &ModeState)? = _
   fn get(Self, String) -> @json.Json = _
   fn set(Self, String, @json.Json) -> Unit = _
+  fn get_foreign(Self, String) -> @js.JsVal? = _
+  fn set_foreign(Self, String, @js.JsVal) -> Bool = _
 }

@@ -19,6 +19,22 @@ pub(open) trait ModeState {
   fn get(Self, String) -> Json = _
   /// Update a named field of the state (for foreign code that writes state).
   fn set(Self, String, Json) -> Unit = _
+  /// Read a field holding a JavaScript value (such as a tokenizer function
+  /// installed by a JavaScript hook). `None` falls back to `get`.
+  fn get_foreign(Self, String) -> @js.JsVal? = _
+  /// Store a JavaScript value in a field. Returns false to fall back to
+  /// `set`.
+  fn set_foreign(Self, String, @js.JsVal) -> Bool = _
+}
+
+///|
+impl ModeState with fn get_foreign(_, _) {
+  None
+}
+
+///|
+impl ModeState with fn set_foreign(_, _, _) {
+  false
 }
 
 ///|
