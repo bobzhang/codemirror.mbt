@@ -1,5 +1,6 @@
 // Sample texts per MIME type, for token comparisons.
 window.SAMPLES = {
+  "text/x-ttcn-asn": "MyModule DEFINITIONS AUTOMATIC TAGS ::= BEGIN\n  -- a comment\n  Rec ::= SEQUENCE {\n    a INTEGER (0..255) OPTIONAL,\n    b OCTET STRING DEFAULT '0A'H,\n    c BIT STRING ::= '1010'B,\n    d \"multi\n line\" | x ^ y\n  }\n  obj OBJECT-TYPE\n    MAX-ACCESS read-only\n    STATUS current\n    DESCRIPTION \"esc \\\" q\"\n  ::= { foo 1 }\n  ACTIONS GET [3] IMPLICIT\nEND",
   "text/x-tlv": "\\m4_TLV_version 1d: tl-x.org\n\\SV\n   module top(input clk);\n\\TLV\n   |calc\n      @1\n         $reset = *reset;\n         // comment\n         $val[7:0] = >>1$val + 1;\n         /* block\n         */ m4+foo(x)\n      ?$valid\n\t$bad\n\\SV\n   endmodule",
   "verilog-more": "module foo #(parameter W = 8) (input wire [W-1:0] a, output reg b);\n  `define X 1\n  `ifdef X\n  always @(posedge clk) begin\n    b <= 8'hFF + 4'b1010 + 3.5e2;\n    $display(\"%d\", a);\n  end\n  `endif\n  `uvm_object_utils_begin(foo)\n  `uvm_object_utils_end\nendmodule",
   "text/x-django": "<ul>{% for item in items %}\n  <li class=\"x\">{{ item.name|upper }} {{ 12.5 }} {{ 'str' }}</li>\n{% endfor %}</ul>\n{# comment #}\n{% comment %}block <b>x</b>{% endcomment %}\n{% if a == b and not c %}y{% endif %}",
