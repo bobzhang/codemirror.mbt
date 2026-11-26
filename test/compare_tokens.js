@@ -17,7 +17,9 @@ window.tokenTranscript = function(mimes, text) {
         stream.start = stream.pos
       }
       var ind = mode.indent ? mode.indent(state, "", "") : null
-      out.push(toks.join(" ") + "  @" + (ind === CodeMirror.Pass ? "P" : ind))
+      var next = (lines[i + 1] || "").replace(/^\s+/, "")
+      var ind2 = mode.indent && next ? mode.indent(state, next, lines[i + 1]) : null
+      out.push(toks.join(" ") + "  @" + (ind === CodeMirror.Pass ? "P" : ind) + "/" + (ind2 === CodeMirror.Pass ? "P" : ind2))
     }
   }
   return out.join("\n")

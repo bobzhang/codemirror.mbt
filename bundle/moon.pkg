@@ -108,6 +108,7 @@ import {
   "codemirror/cm5/modes/sass",
   "codemirror/cm5/modes/textile",
   "codemirror/cm5/modes/asn1",
+  "codemirror/cm5/modes/erlang",
 }
 
 supported_targets = "js"
