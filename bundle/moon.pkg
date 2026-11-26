@@ -92,6 +92,8 @@ import {
   "codemirror/cm5/modes/puppet",
   "codemirror/cm5/modes/ttcn",
   "codemirror/cm5/modes/ttcn-cfg",
+  "codemirror/cm5/modes/idl",
+  "codemirror/cm5/modes/gas",
 }
 
 supported_targets = "js"

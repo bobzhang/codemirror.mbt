@@ -1,5 +1,8 @@
 // Sample texts per MIME type, for token comparisons.
 window.SAMPLES = {
+  "text/x-idl": "; comment\npro hello, x\n  print, 'Hello ''world''', \"dq\"\n  y = sin(x) + 1.5e3 - 0x1F\n  if x gt 0 and y ne 2 then begin\n    plot, x\n  endif\nend",
+  "text/x-gas": "# comment\n.section .text\n.globl main\nmain:\n  movl $0x1F, %eax\n  pushq %rbp\n  /* block\n  */ call printf\n  .ascii \"str\\\"ing\"\nx = 5",
+  "gas-arm": "@ comment\n.syntax unified\nstart:\n  mov r0, #10\n  ldr r1, =label\n  bx lr",
   "text/x-ttcn": "// comment\nmodule Foo {\n  type record R { integer x, charstring s }\n  /* block */\n  testcase tc() runs on C system S {\n    var integer i := 5;\n    timer t; t.start(1.5);\n    p.send('0101'B);\n    setverdict(pass);\n    @try { } @catch(e) { }\n  }\n  #define X %macro\n}",
   "text/x-ttcn-cfg": "# comment\n[LOGGING]\nLogFile := \"log.txt\"\nFileMask := TTCN_ERROR | TTCN_USER\n[EXECUTE]\nFoo.tc 12 '01'B",
   "text/x-ecl": "#option ('x', true);\n// comment\nPerson := RECORD\n  STRING20 name;\n  UNSIGNED4 age;\nEND;\nds := DATASET('file', Person, THOR);\n/* block */\nOUTPUT(SORT(ds, age), NAMED('x'));\nIF(TRUE, 1.5, 0)",
