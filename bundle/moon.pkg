@@ -75,6 +75,10 @@ import {
   "codemirror/cm5/modes/ntriples",
   "codemirror/cm5/modes/sieve",
   "codemirror/cm5/modes/mirc",
+  "codemirror/cm5/modes/webidl",
+  "codemirror/cm5/modes/velocity",
+  "codemirror/cm5/modes/yacas",
+  "codemirror/cm5/modes/asterisk",
 }
 
 supported_targets = "js"

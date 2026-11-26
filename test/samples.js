@@ -1,5 +1,9 @@
 // Sample texts per MIME type, for token comparisons.
 window.SAMPLES = {
+  "text/x-webidl": "// comment\n[Constructor, Exposed=Window]\ninterface Foo : Bar {\n  attribute unsigned long x;\n  readonly attribute DOMString? name;\n  void f(optional boolean b = true, any... rest);\n  const double PI = 3.14e0;\n  /* multi\n  line */\n};\ntypedef sequence<long> Longs;\nFoo implements Baz;",
+  "text/velocity": "## comment\n#* block *#\n#set($x = \"str $name\")\n#if($x == 1)\n  $foreach.count $obj.method('a', 2)\n#elseif(!$y)\n  #[[ unparsed ]]#\n#end\n#@macro($a) text #{end}",
+  "text/x-yacas": "// comment\n/* block */\nf(x) := x^2 + 1.5e3;\nIntegrate(x) Sin(x);\nWhile(i < 10) [ i++; ];\n10 # g(_n) <-- n!;\n\"str\\\"ing\"",
+  "text/x-asterisk": "; comment\n;-- block\ncomment --;\n[context]\nexten => 100,1,Answer()\nsame => n,Dial(SIP/${EXTEN},30)\ninclude => other\n#include extra.conf\nexten = bad",
   "text/x-ebnf": "(* comment *)\n/* c2 */\nletter = \"A\" | 'B' | [a-z\\]] ;\ndigit := \"0\" ;\n%% header\n%token NAME\n$$ = $1 + <<rule>> .\nfoo(bar) // line\nreturn x",
   "application/n-triples": "<http://ex.org/s> <http://ex.org/p> \"lit\"@en .\n_:b1 <http://ex.org/p#frag> \"typed\"^^<http://ex.org/t> .\n<http://ex.org/s> <http://ex.org/p> _:b2 .",
   "application/sieve": "# comment\nrequire [\"fileinto\", \"reject\"];\nif header :contains \"subject\" \"spam\" {\n  fileinto \"Junk\";\n  stop;\n} elsif size :over 100K {\n  reject text: # note\nline\n.\n;\n}\n/* block */",

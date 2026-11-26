@@ -16,8 +16,8 @@ backend. The editor core is a faithful, file-by-file translation of
   for upstream's `lib/codemirror.js` (`window.CodeMirror`). Upstream modes,
   addons and keymaps written in JavaScript run unmodified on top of the
   MoonBit core.
-- **Native MoonBit modes** (74 of upstream's 121, in `modes/`):
-  `apl`, `asciiarmor`, `brainfuck`, `clike`, `clojure`, `cmake`, `commonlisp`, `css`, `cypher`, `d`, `diff`, `dockerfile`, `dtd`, `dylan`, `ebnf`, `eiffel`, `factor`, `fcl`, `forth`, `fortran`, `gfm`, `gherkin`, `go`, `haml`, `handlebars`, `htmlembedded`, `htmlmixed`, `http`, `javascript`, `jsx`, `lua`, `markdown`, `mathematica`, `mbox`, `mirc`, `mscgen`, `mumps`, `nginx`, `nsis`, `ntriples`, `octave`, `pascal`, `pegjs`, `php`, `pig`, `properties`, `protobuf`, `python`, `q`, `r`, `rpm`, `ruby`, `rust`, `shell`, `sieve`, `smalltalk`, `solr`, `sparql`, `spreadsheet`, `sql`, `stex`, `swift`, `tcl`, `toml`, `tornado`, `troff`, `turtle`, `twig`, `vhdl`, `wast`, `xml`, `yaml`, `yaml-frontmatter`, `z80`.
+- **Native MoonBit modes** (78 of upstream's 121, in `modes/`):
+  `apl`, `asciiarmor`, `asterisk`, `brainfuck`, `clike`, `clojure`, `cmake`, `commonlisp`, `css`, `cypher`, `d`, `diff`, `dockerfile`, `dtd`, `dylan`, `ebnf`, `eiffel`, `factor`, `fcl`, `forth`, `fortran`, `gfm`, `gherkin`, `go`, `haml`, `handlebars`, `htmlembedded`, `htmlmixed`, `http`, `javascript`, `jsx`, `lua`, `markdown`, `mathematica`, `mbox`, `mirc`, `mscgen`, `mumps`, `nginx`, `nsis`, `ntriples`, `octave`, `pascal`, `pegjs`, `php`, `pig`, `properties`, `protobuf`, `python`, `q`, `r`, `rpm`, `ruby`, `rust`, `shell`, `sieve`, `smalltalk`, `solr`, `sparql`, `spreadsheet`, `sql`, `stex`, `swift`, `tcl`, `toml`, `tornado`, `troff`, `turtle`, `twig`, `velocity`, `vhdl`, `wast`, `webidl`, `xml`, `yacas`, `yaml`, `yaml-frontmatter`, `z80`.
   Notes: `clike` covers C, C++, Java, C#, Scala, Kotlin, GLSL, nesC,
   Objective-C/C++, Squirrel, Ceylon, PHP and Dart, and accepts JavaScript hooks
   (as upstream's Dart mode uses them); `sql` covers all 14 dialects; modes built
