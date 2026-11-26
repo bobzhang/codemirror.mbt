@@ -20,6 +20,7 @@ import {
   "codemirror/cm5/modes/clojure",
   "codemirror/cm5/modes/cypher",
   "codemirror/cm5/modes/php",
+  "codemirror/cm5/modes/sql",
 }
 
 supported_targets = "js"

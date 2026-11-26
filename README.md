@@ -23,7 +23,7 @@ backend. The editor core is a faithful, file-by-file translation of
   JavaScript with hooks, as upstream's PHP and Dart modes do), `shell`,
   `ruby`, `swift`, and, generated from upstream's simple-mode definitions by
   `tools/extract_simple_modes.js`, `rust`, `wast`, `dockerfile`; `gfm`
-  (Markdown plus a GitHub overlay), `d`, `stex` (LaTeX), `clojure`, `cypher`, `php` (HTML+PHP, with the PHP language as a clike dialect).
+  (Markdown plus a GitHub overlay), `d`, `stex` (LaTeX), `clojure`, `cypher`, `php` (HTML+PHP, with the PHP language as a clike dialect), `sql` (all 14 dialects).
 - **Overlays:** `@mode.overlay_mode` is a native port of
   `addon/mode/overlay.js`.
 - **Simple modes:** `mode/simple` is a native port of `addon/mode/simple.js`
