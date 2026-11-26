@@ -105,6 +105,7 @@ import {
   "codemirror/cm5/modes/django",
   "codemirror/cm5/modes/xquery",
   "codemirror/cm5/modes/verilog",
+  "codemirror/cm5/modes/sass",
 }
 
 supported_targets = "js"
