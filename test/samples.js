@@ -1,5 +1,6 @@
 // Sample texts per MIME type, for token comparisons.
 window.SAMPLES = {
+  "application/dart": "import 'dart:math';\n// comment\n@override\nclass Foo extends Bar {\n  final int x = 0x1F_FF;\n  String s = \"a $x ${x + 1} b\";\n  var r = r'raw $x';\n  var t = \"\"\"multi\nline $y\"\"\";\n  /* nested /* c */ */\n  void f() => print(Foo());\n}",
   "text/x-tornado": "<html>\n{% if x %}<b>{{ name }}</b>{% end %}\n{# comment #}\n<p class=\"a\">{{ escape(y) }}</p>",
   "text/x-twig": "{% block content %}\n  {{ user.name|upper ~ \"!\" }}\n  {# comment #}\n  {% for i in 1..10 %}{{ i is even }}{% endfor %}\n{%- if a == true -%}x{% endif %}",
   "twig-html": "<div>{{ x }}</div>\n{% if y %}<b>z</b>{% endif %}",

@@ -107,6 +107,10 @@ priv enum Tok {
   /// PHP interpolated array/object access: sequence kind (0 = array,
   /// 1 = object), step, closing delimiter, escapes.
   PhpSeq(Int32, Int32, String, Bool)
+  /// Dart strings: quote, raw, triple-quoted.
+  DartString(String, Bool, Bool)
+  DartInterpolation
+  DartInterpolationIdentifier
   ForeignTok(JsVal)
 }
 
@@ -161,6 +165,8 @@ priv struct CState {
   mut cpp11_raw_string_delim : String
   /// PHP's stack of (string delimiter, brace depth) pairs.
   tok_stack : Array[(String, Int32)]
+  /// Dart's stack of tokenizers to resume after string interpolations.
+  interpolation_stack : Array[Tok?]
   /// Properties set by JavaScript hooks (e.g. PHP's `tokStack`).
   mut extra : JsVal?
 }
@@ -377,6 +383,10 @@ fn run_tok(tok : Tok, stream : @mode.StringStream, state : CState) -> String? {
     CeylonString(ty) => token_ceylon_string(ty, stream, state)
     CppLine => cpp_hook(stream, state).unwrap_or(None)
     PhpString(closing, escapes) => php_string(stream, state, closing, escapes)
+    DartString(quote, raw, triple) =>
+      dart_string_helper(quote, raw, triple, stream, state)
+    DartInterpolation => dart_interpolation(stream, state)
+    DartInterpolationIdentifier => dart_interpolation_identifier(stream, state)
     PhpSeq(kind, step, closing, escapes) =>
       php_match_sequence(kind, step, closing, escapes, stream, state)
     ForeignTok(f) => style_of_js(@mode.call_foreign(f, stream, state, []))
@@ -412,6 +422,7 @@ impl @mode.ModeState for CState with fn copy(self) {
   {
     ..self,
     tok_stack: self.tok_stack.copy(),
+    interpolation_stack: self.interpolation_stack.copy(),
     extra: match self.extra {
       Some(e) => Some(@js.copy_props(e))
       None => None

@@ -64,6 +64,7 @@ import {
   "codemirror/cm5/modes/tornado",
   "codemirror/cm5/modes/twig",
   "codemirror/cm5/modes/jsx",
+  "codemirror/cm5/modes/haml",
 }
 
 supported_targets = "js"
