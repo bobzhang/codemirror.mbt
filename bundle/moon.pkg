@@ -82,6 +82,8 @@ import {
   "codemirror/cm5/modes/haskell",
   "codemirror/cm5/modes/haskell-literate",
   "codemirror/cm5/modes/scheme",
+  "codemirror/cm5/modes/elm",
+  "codemirror/cm5/modes/groovy",
 }
 
 supported_targets = "js"

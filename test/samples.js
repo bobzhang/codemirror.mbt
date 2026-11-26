@@ -1,5 +1,7 @@
 // Sample texts per MIME type, for token comparisons.
 window.SAMPLES = {
+  "text/x-elm": "module Main exposing (..)\n-- comment\n{- block {- nested -} -}\nimport Html exposing (text)\nmain =\n  text \"Hello \\\"x\\\"\"\ntype alias Model = { x : Int }\nf x = if x > 0x1F then 'c' else 1.5e3\nshader = [glsl| void main() {} |]\ns = \"\"\"multi\nline\"\"\"",
+  "text/x-groovy": "// comment\n@Grab('x')\nclass Foo {\n  def x = 1.5\n  String s = \"hello ${name.toUpperCase()} $obj.prop\"\n  def t = '''triple\n  quoted'''\n  def r = /regex/\n  def f(a) {\n    list.each { it ->\n      println it\n    }\n    return a\n  }\n  /* block */\n}",
   "text/x-haskell": "-- comment\n{- block {- nested -} -}\n{-# LANGUAGE GADTs #-}\nmodule Main where\nimport Data.List (sort)\nmain :: IO ()\nmain = do\n  let xs = [1, 0x1F, 0o17, 2.5e3] ++ map (*2) [3..5]\n  putStrLn \"hello\\n\\\n  \\world\" >> print 'c'\n  M.foo x' `elem` ys",
   "text/x-literate-haskell": "Some prose.\n> main = print 42\nMore prose.\n> f x = x + 1",
   "text/x-scheme": "; comment\n#| block\n comment |#\n(define (square x)\n  (* x x))\n(let ((a 1.5e3) (b #x1F) (c #t))\n  (display \"str\\\"ing\" |sym bol|)\n  '(quoted list (nested))\n  #;(commented out) 'atom\n  (lambda (y) (+ y 1)))",
