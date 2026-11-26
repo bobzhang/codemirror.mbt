@@ -1,0 +1,538 @@
+// Syntax highlighting: running modes over lines.
+
+///|
+priv struct Context {
+  mut state : &@mode.ModeState
+  doc : Doc
+  mut line : Int
+  mut max_look_ahead : Int
+  mut base_tokens : LineStyles?
+  mut base_token_pos : Int
+}
+
+///|
+impl @mode.LineOracle for Context with look_ahead(self, n) {
+  let line = self.doc.get_line(self.line + n)
+  if line is Some(_) && n > self.max_look_ahead {
+    self.max_look_ahead = n
+  }
+  line
+}
+
+///|
+let overlay_suffix_re : @js.RegExp = @js.RegExp::new("( |^)overlay .*")
+
+///|
+impl @mode.LineOracle for Context with base_token(self, n) {
+  guard self.base_tokens is Some(bt) else { return None }
+  // base_token_pos indexes pairs.
+  while self.base_token_pos < bt.ends.length() && bt.ends[self.base_token_pos] <= n {
+    self.base_token_pos += 1
+  }
+  if self.base_token_pos >= bt.ends.length() {
+    return None
+  }
+  let ty = bt.styles[self.base_token_pos].map(t => overlay_suffix_re.replace(t, ""))
+  Some((ty, bt.ends[self.base_token_pos] - n))
+}
+
+///|
+fn Context::new(
+  doc : Doc,
+  state : &@mode.ModeState,
+  line : Int,
+  look_ahead? : Int = 0,
+) -> Context {
+  { state, doc, line, max_look_ahead: look_ahead, base_tokens: None, base_token_pos: 0 }
+}
+
+///|
+fn Context::next_line(self : Context) -> Unit {
+  self.line += 1
+  if self.max_look_ahead > 0 {
+    self.max_look_ahead -= 1
+  }
+}
+
+///|
+fn Context::from_saved(doc : Doc, saved : SavedContext, line : Int) -> Context {
+  Context::new(doc, saved.state.copy(), line, look_ahead=saved.look_ahead)
+}
+
+///|
+fn Context::save(self : Context, copy? : Bool = true) -> SavedContext {
+  let state = if copy { self.state.copy() } else { self.state }
+  { state, look_ahead: if self.max_look_ahead > 0 { self.max_look_ahead } else { 0 } }
+}
+
+///|
+priv struct HighlightResult {
+  styles : LineStyles
+  classes : StyleClasses?
+}
+
+///|
+/// Compute a style array (a mode generation followed by pairs of end
+/// positions and style strings), used to highlight the tokens on the line.
+fn highlight_line(
+  cm : Editor,
+  line : Line,
+  context : Context,
+  force_to_end? : Bool = false,
+) -> HighlightResult {
+  let ends : Array[Int] = []
+  let styles : Array[String?] = []
+  let line_classes : StyleClasses = { bg_class: None, text_class: None }
+  // Compute the base array of styles
+  run_mode(
+    cm,
+    line.text,
+    cm.doc.mode,
+    context,
+    (end, style) => {
+      ends.push(end)
+      styles.push(style)
+    },
+    line_classes,
+    force_to_end,
+  )
+  let state = context.state
+  let st : LineStyles = { mode_gen: cm.state.mode_gen, ends, styles }
+
+  // Run overlays, adjust style array.
+  for overlay in cm.state.overlays {
+    context.base_tokens = Some(st)
+    let mut i = 0
+    let mut at = 0
+    context.state = (overlay.mode.start_state)(0)
+    run_mode(
+      cm,
+      line.text,
+      overlay.mode,
+      context,
+      (end, style) => {
+        let mut start = i
+        // Ensure there's a token end at the current position, and that i
+        // points at it
+        while at < end {
+          let i_end = ends[i]
+          if i_end > end {
+            ends.insert(i, end)
+            styles.insert(i, styles[i])
+            ends[i + 1] = i_end
+          }
+          i += 1
+          at = imin(end, i_end)
+        }
+        guard style is Some(style) else { return }
+        if overlay.opaque {
+          for _ in start..<i {
+            ends.remove(start) |> ignore
+            styles.remove(start) |> ignore
+          }
+          ends.insert(start, end)
+          styles.insert(start, Some("overlay " + style))
+          i = start + 1
+        } else {
+          while start < i {
+            let cur = styles[start]
+            styles[start] = Some(
+              (match cur {
+                Some(c) if c != "" => c + " "
+                _ => ""
+              }) +
+              "overlay " +
+              style,
+            )
+            start += 1
+          }
+        }
+      },
+      line_classes,
+      false,
+    )
+    context.state = state
+    context.base_tokens = None
+    context.base_token_pos = 0
+  }
+  {
+    styles: st,
+    classes: if line_classes.bg_class is Some(_) ||
+      line_classes.text_class is Some(_) {
+      Some(line_classes)
+    } else {
+      None
+    },
+  }
+}
+
+///|
+fn get_line_styles(cm : Editor, line : Line, update_frontier : Int?) -> LineStyles {
+  let stale = match line.styles {
+    None => true
+    Some(s) => s.mode_gen != cm.state.mode_gen
+  }
+  if stale {
+    let context = get_context_before(cm, line_no_(line))
+    let reset_state = if line.text.length() > cm.options.max_highlight_length {
+      Some(context.state.copy())
+    } else {
+      None
+    }
+    let result = highlight_line(cm, line, context)
+    match reset_state {
+      Some(r) => context.state = r
+      None => ()
+    }
+    line.state_after = Some(context.save(copy=reset_state is None))
+    line.styles = Some(result.styles)
+    match result.classes {
+      Some(c) => line.style_classes = Some(c)
+      None => line.style_classes = None
+    }
+    if update_frontier == Some(cm.doc.highlight_frontier) {
+      cm.doc.highlight_frontier += 1
+      cm.doc.mode_frontier = imax(cm.doc.mode_frontier, cm.doc.highlight_frontier)
+    }
+  }
+  line.styles.unwrap()
+}
+
+///|
+fn get_context_before(cm : Editor, n : Int, precise? : Bool = false) -> Context {
+  let doc = cm.doc
+  let display = cm.display
+  if !doc.mode.has_state {
+    return Context::new(doc, (doc.mode.start_state)(0), n)
+  }
+  let start = find_start_line(cm, n, precise)
+  let saved = if start > doc.first {
+    get_line(doc, start - 1).state_after
+  } else {
+    None
+  }
+  let context = match saved {
+    Some(s) => Context::from_saved(doc, s, start)
+    None => Context::new(doc, @mode.start_state(doc.mode), start)
+  }
+  doc.iter_range(start, n, line => {
+    process_line(cm, line.text, context)
+    let pos = context.line
+    line.state_after = if pos == n - 1 ||
+      pos % 5 == 0 ||
+      (pos >= display.view_from && pos < display.view_to) {
+      Some(context.save())
+    } else {
+      None
+    }
+    context.next_line()
+    false
+  })
+  if precise {
+    doc.mode_frontier = context.line
+  }
+  context
+}
+
+///|
+/// Lightweight form of highlight -- proceed over this line and update state,
+/// but don't save a style array.
+fn process_line(cm : Editor, text : String, context : Context, start_at? : Int = 0) -> Unit {
+  let mode = cm.doc.mode
+  let stream = @mode.StringStream::new(text, tab_size=cm.options.tab_size, oracle=context)
+  stream.start = start_at
+  stream.pos = start_at
+  if text == "" {
+    ignore(call_blank_line(mode, context.state))
+  }
+  while !stream.eol() {
+    ignore(read_token(mode, stream, context.state, None))
+    stream.start = stream.pos
+  }
+}
+
+///|
+fn call_blank_line(mode : @mode.Mode, state : &@mode.ModeState) -> String? {
+  match state.blank_line() {
+    Some(s) => Some(s)
+    None =>
+      if mode.has_inner_mode {
+        let (_, inner_state) = @mode.inner_mode(mode, state)
+        if physical_equal(inner_state, state) {
+          None
+        } else {
+          inner_state.blank_line()
+        }
+      } else {
+        None
+      }
+  }
+}
+
+///|
+fn read_token(
+  mode : @mode.Mode,
+  stream : @mode.StringStream,
+  state : &@mode.ModeState,
+  inner : Ref[@mode.Mode?]?,
+) -> String? {
+  for _ in 0..<10 {
+    match inner {
+      Some(r) => r.val = Some(@mode.inner_mode(mode, state).0)
+      None => ()
+    }
+    let style = state.token(stream)
+    if stream.pos > stream.start {
+      return style
+    }
+  }
+  abort("Mode " + mode.name + " failed to advance stream.")
+}
+
+///|
+/// A token, as returned by `get_token_at` and `get_line_tokens`.
+pub struct Token {
+  start : Int
+  end : Int
+  string : String
+  type_ : String?
+  state : &@mode.ModeState
+}
+
+///|
+pub fn Token::start(self : Token) -> Int {
+  self.start
+}
+
+///|
+pub fn Token::end(self : Token) -> Int {
+  self.end
+}
+
+///|
+pub fn Token::string(self : Token) -> String {
+  self.string
+}
+
+///|
+pub fn Token::type_(self : Token) -> String? {
+  self.type_
+}
+
+///|
+pub fn Token::state(self : Token) -> &@mode.ModeState {
+  self.state
+}
+
+///|
+fn take_token(cm : Editor, pos : Pos, precise : Bool) -> Token {
+  let doc = cm.doc
+  let mode = doc.mode
+  let pos = clip_pos(doc, pos)
+  let line = get_line(doc, pos.line)
+  let context = get_context_before(cm, pos.line, precise~)
+  let stream = @mode.StringStream::new(line.text, tab_size=cm.options.tab_size, oracle=context)
+  let mut style = None
+  while stream.pos < pos.ch && !stream.eol() {
+    stream.start = stream.pos
+    style = read_token(mode, stream, context.state, None)
+  }
+  {
+    start: stream.start,
+    end: stream.pos,
+    string: stream.current(),
+    type_: style,
+    state: context.state,
+  }
+}
+
+///|
+fn take_tokens(cm : Editor, line_n : Int, precise : Bool) -> Array[Token] {
+  let doc = cm.doc
+  let mode = doc.mode
+  let pos = clip_pos(doc, Pos::new(line_n, 0))
+  let line = get_line(doc, pos.line)
+  let context = get_context_before(cm, pos.line, precise~)
+  let stream = @mode.StringStream::new(line.text, tab_size=cm.options.tab_size, oracle=context)
+  let tokens = []
+  while !stream.eol() {
+    stream.start = stream.pos
+    let style = read_token(mode, stream, context.state, None)
+    tokens.push({
+      start: stream.start,
+      end: stream.pos,
+      string: stream.current(),
+      type_: style,
+      state: context.state.copy(),
+    })
+  }
+  tokens
+}
+
+///|
+let line_class_re : @js.RegExp = @js.RegExp::new("(?:^|\\s+)line-(background-)?(\\S+)")
+
+///|
+fn extract_line_classes(ty : String?, output : StyleClasses) -> String? {
+  guard ty is Some(t) else { return None }
+  let mut ty = t
+  while true {
+    guard line_class_re.exec(ty) is Some(m) else { break }
+    ty = slice(ty, 0, end=m.index) + slice(ty, m.index + m.text().length())
+    let cls = m.group(2).unwrap_or("")
+    let is_bg = m.group(1) is Some(_)
+    let cur = if is_bg { output.bg_class } else { output.text_class }
+    let nw = match cur {
+      None => cls
+      Some(c) =>
+        if @js.RegExp::new("(?:^|\\s)" + cls + "(?:$|\\s)").matches(c) {
+          c
+        } else {
+          c + " " + cls
+        }
+    }
+    if is_bg {
+      output.bg_class = Some(nw)
+    } else {
+      output.text_class = Some(nw)
+    }
+  }
+  Some(ty)
+}
+
+///|
+/// Run the given mode's parser over a line, calling f for each token.
+fn run_mode(
+  cm : Editor,
+  text : String,
+  mode : @mode.Mode,
+  context : Context,
+  f : (Int, String?) -> Unit,
+  line_classes : StyleClasses,
+  force_to_end : Bool,
+) -> Unit {
+  let mut flatten_spans = match mode.flatten_spans {
+    Some(b) => b
+    None => cm.options.flatten_spans
+  }
+  let mut cur_start = 0
+  let mut cur_style : String? = None
+  let stream = @mode.StringStream::new(text, tab_size=cm.options.tab_size, oracle=context)
+  let inner : Ref[@mode.Mode?]? = if cm.options.add_mode_class {
+    Some({ val: None })
+  } else {
+    None
+  }
+  if text == "" {
+    ignore(extract_line_classes(call_blank_line(mode, context.state), line_classes))
+  }
+  while !stream.eol() {
+    let mut style = if stream.pos > cm.options.max_highlight_length {
+      flatten_spans = false
+      if force_to_end {
+        process_line(cm, text, context, start_at=stream.pos)
+      }
+      stream.pos = text.length()
+      None
+    } else {
+      extract_line_classes(
+        read_token(mode, stream, context.state, inner),
+        line_classes,
+      )
+    }
+    match inner {
+      Some({ val: Some(m) }) => {
+        let m_name = m.name
+        if m_name != "" {
+          style = Some(
+            "m-" +
+            (match style {
+              Some(s) if s != "" => m_name + " " + s
+              _ => m_name
+            }),
+          )
+        }
+      }
+      _ => ()
+    }
+    if !flatten_spans || cur_style != style {
+      while cur_start < stream.start {
+        cur_start = imin(stream.start, cur_start + 5000)
+        f(cur_start, cur_style)
+      }
+      cur_style = style
+    }
+    stream.start = stream.pos
+  }
+  while cur_start < stream.pos {
+    // Webkit seems to refuse to render text nodes longer than 57444
+    // characters, and returns inaccurate measurements in nodes starting
+    // around 5000 chars.
+    let pos = imin(stream.pos, cur_start + 5000)
+    f(pos, cur_style)
+    cur_start = pos
+  }
+}
+
+///|
+/// Finds the line to start with when starting a parse. Tries to find a line
+/// with a stateAfter, so that it can start with a valid state. If that
+/// fails, it returns the line with the smallest indentation.
+fn find_start_line(cm : Editor, n : Int, precise : Bool) -> Int {
+  let doc = cm.doc
+  let lim = if precise {
+    -1
+  } else {
+    n -
+    (if doc.mode.has_inner_mode {
+      1000
+    } else {
+      100
+    })
+  }
+  let mut minline : Int? = None
+  let mut minindent = 0
+  let mut search = n
+  while search > lim {
+    if search <= doc.first {
+      return doc.first
+    }
+    let line = get_line(doc, search - 1)
+    match line.state_after {
+      Some(after) =>
+        if !precise || search + after.look_ahead <= doc.mode_frontier {
+          return search
+        }
+      None => ()
+    }
+    let indented = @mode.count_column(line.text, cm.options.tab_size)
+    if minline is None || minindent > indented {
+      minline = Some(search - 1)
+      minindent = indented
+    }
+    search -= 1
+  }
+  minline.unwrap_or(doc.first)
+}
+
+///|
+fn retreat_frontier(doc : Doc, n : Int) -> Unit {
+  doc.mode_frontier = imin(doc.mode_frontier, n)
+  if doc.highlight_frontier < n - 10 {
+    return
+  }
+  let mut start = doc.first
+  let mut line = n - 1
+  while line > start {
+    match get_line(doc, line).state_after {
+      Some(saved) =>
+        if saved.look_ahead == 0 || line + saved.look_ahead < n {
+          start = line + 1
+          break
+        }
+      None => ()
+    }
+    line -= 1
+  }
+  doc.highlight_frontier = imin(doc.highlight_frontier, start)
+}

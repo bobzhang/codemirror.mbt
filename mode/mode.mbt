@@ -41,7 +41,7 @@ impl ModeState with get(_, _) {
 
 ///|
 /// Configuration passed to mode factories (a subset of the editor options).
-pub struct ModeConfig {
+pub(all) struct ModeConfig {
   indent_unit : Int
   tab_size : Int
   /// Any other editor options, by name.
@@ -59,7 +59,7 @@ pub fn ModeConfig::new(
 
 ///|
 /// A mode specification: a name plus options.
-pub struct ModeSpec {
+pub(all) struct ModeSpec {
   name : String
   options : Map[String, Json]
 }
@@ -138,7 +138,7 @@ pub fn ModeSpec::to_json(self : ModeSpec) -> Json {
 
 ///|
 /// A mode: a factory for parse states plus static properties.
-pub struct Mode {
+pub(all) struct Mode {
   mut name : String
   /// Create a start state. The argument is the base indentation.
   start_state : (Int) -> &ModeState

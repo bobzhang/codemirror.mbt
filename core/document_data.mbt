@@ -1,0 +1,172 @@
+// DOCUMENT DATA STRUCTURE
+
+///|
+/// Updates that start and end at the beginning of a line are treated
+/// specially, to make the association of line widgets and marker elements
+/// with the text behave more intuitively.
+fn is_whole_line_update(doc : Doc, change : ChangeObj) -> Bool {
+  change.from.ch == 0 &&
+  change.to.ch == 0 &&
+  lst(change.text) == "" &&
+  (match doc.cm {
+    None => true
+    Some(cm) => cm.options.whole_line_update_before
+  })
+}
+
+///|
+/// Perform a change on the document data structure.
+fn update_doc(
+  doc : Doc,
+  change : ChangeObj,
+  marked_spans : Array[Array[MarkedSpan]?]?,
+  estimate_height : ((Line) -> Double)?,
+) -> Unit {
+  let spans_for = (n : Int) => match marked_spans {
+    Some(ms) => if n < ms.length() { ms[n] } else { None }
+    None => None
+  }
+  let update = (line : Line, text : String, spans : Array[MarkedSpan]?) => {
+    update_line(line, text, spans, estimate_height)
+    signal_later_line(line, "change", [LineArg(line), Change(change)])
+  }
+  let text = change.text
+  let lines_for = (start : Int, end : Int) => {
+    let result = []
+    for i in start..<end {
+      result.push(Line::new(text[i], spans_for(i), estimate_height))
+    }
+    result
+  }
+  let from = change.from
+  let to = change.to
+  let first_line = get_line(doc, from.line)
+  let last_line = get_line(doc, to.line)
+  let last_text = lst(text)
+  let last_spans = spans_for(text.length() - 1)
+  let nlines = to.line - from.line
+
+  // Adjust the line structure
+  if change.full {
+    doc.insert(0, lines_for(0, text.length()))
+    doc.remove(text.length(), doc.size() - text.length())
+  } else if is_whole_line_update(doc, change) {
+    // This is a whole-line replace. Treated specially to make sure line
+    // objects move the way they are supposed to.
+    let added = lines_for(0, text.length() - 1)
+    update(last_line, last_line.text, last_spans)
+    if nlines != 0 {
+      doc.remove(from.line, nlines)
+    }
+    if added.length() > 0 {
+      doc.insert(from.line, added)
+    }
+  } else if physical_equal(first_line, last_line) {
+    if text.length() == 1 {
+      update(
+        first_line,
+        slice(first_line.text, 0, end=from.ch) +
+        last_text +
+        slice(first_line.text, to.ch),
+        last_spans,
+      )
+    } else {
+      let added = lines_for(1, text.length() - 1)
+      added.push(
+        Line::new(
+          last_text + slice(first_line.text, to.ch),
+          last_spans,
+          estimate_height,
+        ),
+      )
+      update(
+        first_line,
+        slice(first_line.text, 0, end=from.ch) + text[0],
+        spans_for(0),
+      )
+      doc.insert(from.line + 1, added)
+    }
+  } else if text.length() == 1 {
+    update(
+      first_line,
+      slice(first_line.text, 0, end=from.ch) +
+      text[0] +
+      slice(last_line.text, to.ch),
+      spans_for(0),
+    )
+    doc.remove(from.line + 1, nlines)
+  } else {
+    update(
+      first_line,
+      slice(first_line.text, 0, end=from.ch) + text[0],
+      spans_for(0),
+    )
+    update(last_line, last_text + slice(last_line.text, to.ch), last_spans)
+    let added = lines_for(1, text.length() - 1)
+    if nlines > 1 {
+      doc.remove(from.line + 1, nlines - 1)
+    }
+    doc.insert(from.line + 1, added)
+  }
+  signal_later(doc.emitter, "change", [DocArg(doc), Change(change)])
+}
+
+///|
+/// Call f for all linked documents.
+fn linked_docs(
+  doc : Doc,
+  f : (Doc, Bool) -> Unit,
+  shared_hist_only? : Bool = false,
+) -> Unit {
+  fn propagate(doc : Doc, skip : Doc?, shared_hist : Bool) -> Unit {
+    for rel in doc.linked {
+      if skip is Some(s) && physical_equal(rel.doc, s) {
+        continue
+      }
+      let shared = shared_hist && rel.shared_hist
+      if shared_hist_only && !shared {
+        continue
+      }
+      f(rel.doc, shared)
+      propagate(rel.doc, Some(doc), shared)
+    }
+  }
+
+  propagate(doc, None, true)
+}
+
+///|
+/// Attach a document to an editor.
+fn attach_doc(cm : Editor, doc : Doc) -> Unit {
+  if doc.cm is Some(_) {
+    abort("This document is already in use.")
+  }
+  cm.doc = doc
+  doc.cm = Some(cm)
+  estimate_line_heights(cm)
+  load_mode(cm)
+  set_direction_class(cm)
+  cm.options.direction = doc.direction
+  if !cm.options.line_wrapping {
+    find_max_line(cm)
+  }
+  cm.options.mode = doc.mode_option
+  reg_change(cm)
+}
+
+///|
+fn set_direction_class(cm : Editor) -> Unit {
+  if cm.doc.direction == "rtl" {
+    add_class(cm.display.line_div, "CodeMirror-rtl")
+  } else {
+    rm_class(cm.display.line_div, "CodeMirror-rtl")
+  }
+}
+
+///|
+fn direction_changed(cm : Editor) -> Unit {
+  run_in_op(cm, () => {
+    set_direction_class(cm)
+    reg_change(cm)
+  })
+}

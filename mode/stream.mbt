@@ -12,7 +12,7 @@ pub(open) trait LineOracle {
 }
 
 ///|
-pub struct StringStream {
+pub(all) struct StringStream {
   mut pos : Int
   mut start : Int
   string : String

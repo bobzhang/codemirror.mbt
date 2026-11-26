@@ -9,6 +9,75 @@ import {
 }
 
 // Values
+pub fn active_elt(@js.Node) -> @js.Node?
+
+pub fn add_class(@js.Node, String) -> Unit
+
+pub let android : Bool
+
+pub let capture_right_click : Bool
+
+pub let chrome : Bool
+
+pub let chrome_os : Bool
+
+pub let chrome_version : Int32
+
+pub fn contains(@js.Node, @js.Node) -> Bool
+
+pub fn elt(String, children? : Array[@js.Node], text? : String, class_name? : String, style? : String) -> @js.Node
+
+pub fn elt_p(String, children? : Array[@js.Node], text? : String, class_name? : String, style? : String) -> @js.Node
+
+pub fn find_first((Int32) -> Bool, Int32, Int32) -> Int32
+
+pub let flip_ctrl_cmd : Bool
+
+pub let gecko : Bool
+
+pub let ie : Bool
+
+pub let ios : Bool
+
+pub fn is_extending_char(String) -> Bool
+
+pub fn is_word_char(String, helper? : @js.RegExp) -> Bool
+
+pub fn is_word_char_basic(String) -> Bool
+
+pub fn join_classes(String, String) -> String
+
+pub let mac : Bool
+
+pub let mac_ge_mountain_lion : Bool
+
+pub let mobile : Bool
+
+pub let phantom : Bool
+
+pub let presto : Bool
+
+pub fn remove_children(@js.Node) -> @js.Node
+
+pub fn remove_children_and_add(@js.Node, @js.Node) -> @js.Node
+
+pub fn rm_class(@js.Node, String) -> Unit
+
+pub let safari : Bool
+
+pub let scroller_gap : Double
+
+pub fn select_input(@js.Node) -> Unit
+
+pub fn skip_extending_chars(String, Int32, Int32) -> Int32
+
+pub fn split_lines_auto(String) -> Array[String]
+
+pub fn text_node(String) -> @js.Node
+
+pub let webkit : Bool
+
+pub let windows : Bool
 
 // Errors
 pub suberror Pass
@@ -87,6 +156,8 @@ pub struct Delayed {
   mut f : () -> Unit
   mut time : Double
 }
+pub fn Delayed::new() -> Self
+pub fn Delayed::set(Self, Int32, () -> Unit) -> Unit
 
 pub struct Dimensions {
   fixed_pos : Double
@@ -212,6 +283,9 @@ pub struct Editor {
   mut cur_op : Operation?
   emitter : Emitter
 }
+pub fn Editor::owner_doc(Self) -> @js.Node
+pub fn Editor::root(Self) -> @js.Node
+pub fn Editor::win(Self) -> @js.Window
 
 pub struct EditorState {
   key_maps : Array[KeyMap]
