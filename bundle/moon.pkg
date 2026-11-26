@@ -65,6 +65,10 @@ import {
   "codemirror/cm5/modes/twig",
   "codemirror/cm5/modes/jsx",
   "codemirror/cm5/modes/haml",
+  "codemirror/cm5/modes/mathematica",
+  "codemirror/cm5/modes/pig",
+  "codemirror/cm5/modes/fortran",
+  "codemirror/cm5/modes/r",
 }
 
 supported_targets = "js"

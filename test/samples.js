@@ -1,5 +1,9 @@
 // Sample texts per MIME type, for token comparisons.
 window.SAMPLES = {
+  "text/x-mathematica": "(* comment (* nested *) *)\nf[x_] := x^2 + 1.5`10*^3\nIn[1] Out[2]\nf::usage = \"doc\"\nmsg::err\ng[a_Integer, b__] := Module[{y}, #1 & /@ {a, b}]\n\\[Gamma] 2^^101 $Version` ",
+  "text/x-pig": "-- comment\nA = LOAD 'data' USING PigStorage(',') AS (x:int, y:chararray);\n/* block */\nB = FILTER A BY x > 10 AND y MATCHES \"a.*\";\nC = FOREACH (GROUP B BY x) GENERATE group, COUNT(B), flatten(group);\nDUMP C;",
+  "text/x-fortran": "! comment\nprogram hello\n  implicit none\n  integer :: i = 0\n  real(8) :: x = 1.5d0\n  if (i .eq. 0 .and. x > 1) then\n    print *, 'Hello', \"world\"\n  end if\n  call sqrt(x)\nend program",
+  "text/x-rsrc": "# comment\nx <- c(1, 2.5e3, 0x1F, .5, 10L)\nf <- function(a, b = 2) {\n  if (a > b) a else b\n}\ny %in% z; `odd name` -> w\ns <- \"esc \\x41 \\u{1F} str\"\nfor (i in 1:10)\n  print(i)\nlist(a = TRUE, b = NA)",
   "application/dart": "import 'dart:math';\n// comment\n@override\nclass Foo extends Bar {\n  final int x = 0x1F_FF;\n  String s = \"a $x ${x + 1} b\";\n  var r = r'raw $x';\n  var t = \"\"\"multi\nline $y\"\"\";\n  /* nested /* c */ */\n  void f() => print(Foo());\n}",
   "text/x-tornado": "<html>\n{% if x %}<b>{{ name }}</b>{% end %}\n{# comment #}\n<p class=\"a\">{{ escape(y) }}</p>",
   "text/x-twig": "{% block content %}\n  {{ user.name|upper ~ \"!\" }}\n  {# comment #}\n  {% for i in 1..10 %}{{ i is even }}{% endfor %}\n{%- if a == true -%}x{% endif %}",
