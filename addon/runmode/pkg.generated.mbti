@@ -1,0 +1,21 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "codemirror/cm5/addon/runmode"
+
+import {
+  "codemirror/cm5/js",
+  "codemirror/cm5/mode",
+}
+
+// Values
+pub fn dom_callback(@js.Node, Int32) -> (String, String?, Int32, Int32, &@mode.ModeState) -> Unit
+
+pub fn run_mode(String, @mode.ModeSpec, (String, String?, Int32, Int32, &@mode.ModeState) -> Unit, config? : @mode.ModeConfig, state? : &@mode.ModeState) -> Unit
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+pub type TokenCallback = (String, String?, Int32, Int32, &@mode.ModeState) -> Unit
+
+// Traits

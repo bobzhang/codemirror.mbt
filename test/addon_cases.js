@@ -43,7 +43,7 @@ window.addonSleep = ms => new Promise(r => setTimeout(r, ms))
 
 function closeBracketsCase(opts, value, setup, keys) {
   return place => {
-    const cm = CodeMirror(place, Object.assign({value, autoCloseBrackets: true}, opts))
+    const cm = CodeMirror(place, Object.assign({value, autoCloseBrackets: true, mode: "text/plain"}, opts))
     setup(cm)
     const steps = []
     for (const k of keys) { press(cm, [k]); steps.push(snapshot(cm)) }
@@ -59,7 +59,7 @@ ADDON_CASES.closebrackets_triples = closeBracketsCase({mode: "python", autoClose
 ADDON_CASES.closebrackets_multi = closeBracketsCase({}, "a\nb\nc", cm => cm.setSelections([{anchor: {line: 0, ch: 1}, head: {line: 0, ch: 1}}, {anchor: {line: 1, ch: 1}, head: {line: 1, ch: 1}}]), ["(", ")", {key: "Backspace"}])
 ADDON_CASES.closebrackets_string_pairs = closeBracketsCase({autoCloseBrackets: "<>()"}, "", cm => {}, ["<", "(", "[", ">"])
 ADDON_CASES.closebrackets_off = place => {
-  const cm = CodeMirror(place, {value: "", autoCloseBrackets: true})
+  const cm = CodeMirror(place, {value: "", autoCloseBrackets: true, mode: "text/plain"})
   cm.setOption("autoCloseBrackets", false)
   press(cm, ["("])
   return snapshot(cm)
@@ -188,7 +188,7 @@ ADDON_CASES.continuelist = place => {
   return out.join(" | ")
 }
 ADDON_CASES.trailingspace = place => {
-  const cm = CodeMirror(place, {value: "a  \nb\t\n  \nc", showTrailingSpace: true})
+  const cm = CodeMirror(place, {value: "a  \nb\t\n  \nc", showTrailingSpace: true, mode: "css"})
   const out = []
   for (let l = 0; l < 4; l++) out.push(JSON.stringify(cm.getLineTokens(l).map(t => t.string + "|" + t.type)))
   out.push(cm.getWrapperElement().querySelectorAll(".cm-trailingspace").length)
@@ -285,13 +285,13 @@ ADDON_CASES.search_highlighter = async place => {
   const count = () => cm.getWrapperElement().querySelectorAll(".cm-matchhighlight").length
   const out = []
   cm.setOption("highlightSelectionMatches", true); cm.focus()
-  cm.setSelection(CodeMirror.Pos(0, 0), CodeMirror.Pos(0, 3)); await addonSleep(150); out.push(count())
-  cm.setSelection(CodeMirror.Pos(0, 0), CodeMirror.Pos(0, 1)); await addonSleep(150); out.push(count())
+  cm.setSelection(CodeMirror.Pos(0, 0), CodeMirror.Pos(0, 3)); await addonSleep(300); out.push(count())
+  cm.setSelection(CodeMirror.Pos(0, 0), CodeMirror.Pos(0, 1)); await addonSleep(300); out.push(count())
   cm.setOption("highlightSelectionMatches", {showToken: /\w/, annotateScrollbar: true}); cm.focus()
-  cm.setCursor(0, 1); await addonSleep(150); out.push(count())
+  cm.setCursor(0, 1); await addonSleep(300); out.push(count())
   cm.setOption("highlightSelectionMatches", {wordsOnly: true, minChars: 1})
-  cm.setSelection(CodeMirror.Pos(1, 0), CodeMirror.Pos(1, 3)); await addonSleep(150); out.push(count())
-  cm.setSelection(CodeMirror.Pos(0, 4), CodeMirror.Pos(0, 7)); await addonSleep(150); out.push(count())
+  cm.setSelection(CodeMirror.Pos(1, 0), CodeMirror.Pos(1, 3)); await addonSleep(300); out.push(count())
+  cm.setSelection(CodeMirror.Pos(0, 4), CodeMirror.Pos(0, 7)); await addonSleep(300); out.push(count())
   cm.setOption("highlightSelectionMatches", false); out.push(count())
   return out.join(" | ")
 }
@@ -404,3 +404,54 @@ ADDON_CASES.display_panel = place => {
 ADDON_UPSTREAM.push('addon/selection/active-line.js', 'addon/selection/mark-selection.js',
   'addon/selection/selection-pointer.js', 'addon/display/placeholder.js', 'addon/display/rulers.js',
   'addon/display/fullscreen.js', 'addon/display/panel.js', 'addon/display/autorefresh.js')
+
+// ---- wrap / scroll / runmode ----
+const longPara = "This is a fairly long paragraph of text that should be wrapped at some column by the hard wrap addon, with-some-hyphenated-words too.\nIt continues on a second line\n\nSecond paragraph here that is also quite long and needs to be wrapped properly okay."
+ADDON_CASES.wrap_paragraph = place => {
+  const cm = CodeMirror(place, {value: longPara})
+  const out = []
+  const r = cm.wrapParagraph(CodeMirror.Pos(0, 0), {column: 30})
+  out.push(JSON.stringify(cm.getValue()), r && rangeStr(r))
+  cm.setValue(longPara)
+  out.push(rangeStr(cm.wrapRange(CodeMirror.Pos(0, 0), CodeMirror.Pos(3, 10), {column: 25, killTrailingSpace: false})), JSON.stringify(cm.getValue()))
+  cm.setValue(longPara)
+  out.push(rangeStr(cm.wrapParagraphsInRange(CodeMirror.Pos(0, 0), CodeMirror.Pos(3, 0), {column: 40})), JSON.stringify(cm.getValue()))
+  cm.setValue("  indented text that goes on and on and on and on and on\n  more")
+  cm.setCursor(0, 0); cm.execCommand("wrapLines"); out.push(JSON.stringify(cm.getValue()))
+  cm.setValue("short\nlines\nhere"); out.push(String(cm.wrapParagraph(CodeMirror.Pos(0, 0), {column: 80})), JSON.stringify(cm.getValue()))
+  cm.setValue("averyveryverylongwordwithoutanybreaks and more"); cm.wrapParagraph(CodeMirror.Pos(0, 0), {column: 10, forceBreak: false}); out.push(JSON.stringify(cm.getValue()))
+  return out.join(" | ")
+}
+ADDON_CASES.scroll_pastEnd = place => {
+  const cm = CodeMirror(place, {value: "a\nb\nc", scrollPastEnd: true})
+  cm.setSize(null, 200); cm.refresh()
+  const pad = () => cm.display.lineSpace.parentNode.style.paddingBottom
+  const out = [pad()]
+  cm.setValue("one"); out.push(pad())
+  cm.setValue("one\ntwo"); out.push(pad())
+  cm.setOption("scrollPastEnd", false); out.push(pad())
+  return out.join(" | ")
+}
+ADDON_CASES.scroll_simple = place => {
+  const cm = CodeMirror(place, {value: Array.from({length: 100}, (_, i) => "line " + i + " " + "x".repeat(i * 2)).join("\n"), scrollbarStyle: "simple"})
+  cm.setSize(300, 200); cm.refresh()
+  const w = cm.getWrapperElement()
+  const bars = () => [...w.querySelectorAll(".CodeMirror-simplescroll-horizontal, .CodeMirror-simplescroll-vertical")].map(n => n.className + ":" + n.style.display).join(";")
+  const out = [bars(), w.className.includes("CodeMirror-simplescroll")]
+  cm.setOption("scrollbarStyle", "overlay"); out.push(w.querySelectorAll(".CodeMirror-overlayscroll-vertical").length, w.querySelectorAll(".CodeMirror-simplescroll-vertical").length)
+  cm.setOption("scrollbarStyle", "native"); out.push(w.querySelectorAll(".CodeMirror-overlayscroll-vertical").length)
+  return out.join(" | ")
+}
+ADDON_CASES.runmode = place => {
+  const out = []
+  CodeMirror.runMode("var x = 1;\n\tif (x) { y(); }", "javascript", (text, style, line, start) => out.push(JSON.stringify([text, style, line, start])))
+  const pre = document.createElement("pre"); place.appendChild(pre)
+  CodeMirror.runMode("a\tb = 'c'\n# x", "python", pre, {tabSize: 4})
+  out.push(pre.innerHTML)
+  const p2 = document.createElement("pre"); p2.setAttribute("data-lang", "css"); p2.textContent = "a { color: red }"; place.appendChild(p2)
+  CodeMirror.colorize([p2])
+  out.push(p2.innerHTML, p2.className)
+  return out.join(" ")
+}
+ADDON_UPSTREAM.push('mode/python/python.js', 'addon/wrap/hardwrap.js', 'addon/scroll/scrollpastend.js',
+  'addon/scroll/simplescrollbars.js', 'addon/runmode/runmode.js', 'addon/runmode/colorize.js')

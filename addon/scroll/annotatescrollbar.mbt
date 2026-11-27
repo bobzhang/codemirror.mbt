@@ -4,7 +4,7 @@
 using @core {type Editor, type Pos}
 
 ///|
-using @js {type Node, type JsVal}
+using @js {type Node, type JsVal, type Event}
 
 ///|
 /// A range to mark on the scrollbar.
