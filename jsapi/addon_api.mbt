@@ -261,3 +261,36 @@ extern "js" fn rich_json_to_js_string(s : String, deref : JsVal) -> JsVal =
 pub fn rich_json_to_js(value : Json) -> JsVal {
   rich_json_to_js_string(value.stringify(), j("deref"))
 }
+
+///|
+/// A MoonBit mode for a JS mode object (native modes are unwrapped).
+pub fn mode_of_js_value(js_mode : JsVal) -> @mode.Mode {
+  mode_of_js(js_mode)
+}
+
+///|
+/// The JS mode object for a MoonBit mode.
+pub fn mode_to_js_value(m : @mode.Mode) -> JsVal {
+  mode_to_js(m)
+}
+
+///|
+/// A mode configuration from JS editor options (`indentUnit`, `tabSize`).
+pub fn mode_config_of_js(options : JsVal) -> @mode.ModeConfig {
+  let int = (k : String, d : Int32) => {
+    let v = if options.is_nullish() {
+      JsVal::undefined()
+    } else {
+      options.get(k)
+    }
+    if v.is_number() {
+      v.as_int()
+    } else {
+      d
+    }
+  }
+  @mode.ModeConfig::new(
+    indent_unit=int("indentUnit", 2),
+    tab_size=int("tabSize", 4),
+  )
+}

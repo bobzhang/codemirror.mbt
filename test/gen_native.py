@@ -21,7 +21,7 @@ for dirpath, _, files in os.walk(os.path.join(root, "addon")):
                     break
                 head.append(line)
             text = "".join(head)
-            if "port" in text:
+            if "port" in text.lower():
                 for m in re.finditer(r"addon/([\w./-]+?)\.js", text):
                     native_addons.add(m.group(1))
 for a in sorted(native_addons):

@@ -4,6 +4,7 @@ package "codemirror/cm5/jsapi"
 import {
   "codemirror/cm5/core",
   "codemirror/cm5/js",
+  "codemirror/cm5/mode",
   "moonbitlang/core/json",
 }
 
@@ -62,6 +63,12 @@ pub fn marker_of_js(@js.JsVal) -> @core.TextMarker
 
 pub fn marker_to_js(@core.TextMarker) -> @js.JsVal
 
+pub fn mode_config_of_js(@js.JsVal) -> @mode.ModeConfig
+
+pub fn mode_of_js_value(@js.JsVal) -> @mode.Mode
+
+pub fn mode_to_js_value(@mode.Mode) -> @js.JsVal
+
 pub fn pos_of_js(@js.JsVal) -> @core.Pos
 
 pub fn pos_to_js(@core.Pos) -> @js.JsVal
@@ -73,6 +80,8 @@ pub fn register_installer((@js.JsVal) -> Unit) -> Unit
 pub fn register_js_helper(String, String, @js.JsVal) -> Unit
 
 pub fn rich_json_of(@js.JsVal) -> @json.Json
+
+pub fn rich_json_to_js(@json.Json) -> @js.JsVal
 
 pub fn token_to_js(@core.Token) -> @js.JsVal
 

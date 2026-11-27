@@ -1,0 +1,20 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "codemirror/cm5/addon/mode"
+
+import {
+  "codemirror/cm5/core",
+  "codemirror/cm5/js",
+}
+
+// Values
+pub fn auto_load_mode(@core.Editor, String, options? : @js.JsVal) -> Unit
+
+pub fn require_mode(String, () -> Unit, options? : @js.JsVal) -> Unit
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

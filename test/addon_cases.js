@@ -568,3 +568,49 @@ ADDON_CASES.lint = async place => {
 }
 ADDON_UPSTREAM.push('addon/lint/lint.js', 'addon/lint/javascript-lint.js', 'addon/lint/css-lint.js',
   'addon/lint/html-lint.js', 'addon/lint/json-lint.js', 'addon/lint/yaml-lint.js', 'addon/lint/coffeescript-lint.js')
+
+// ---- mode addons ----
+ADDON_CASES.mode_addons = async place => {
+  const out = []
+  const toks = (cm, n) => { const r = []; for (let l = 0; l < cm.lineCount(); l++) r.push(cm.getLineTokens(l).map(t => t.string + "|" + t.type).join(" ")); return r.join(" / ") }
+  CodeMirror.defineMode("addontest-overlay", config => CodeMirror.overlayMode(CodeMirror.getMode(config, "javascript"), {
+    token(stream) { if (stream.match(/^TODO/)) return "todo"; while (stream.next() != null && !stream.match("TODO", false)) {} return null }
+  }, true))
+  let cm = CodeMirror(place, {value: "var x = 1; // TODO fix\nTODO", mode: "addontest-overlay"})
+  out.push(toks(cm)); cm.getWrapperElement().remove()
+  CodeMirror.defineMode("addontest-multi", config => CodeMirror.multiplexingMode(CodeMirror.getMode(config, "text/html"),
+    {open: "<<", close: ">>", mode: CodeMirror.getMode(config, "text/plain"), delimStyle: "delimit", innerStyle: "inner"},
+    {open: /\{\{/, close: /\}\}/, mode: CodeMirror.getMode(config, "javascript"), parseDelimiters: true}))
+  cm = CodeMirror(place, {value: "<b>x</b> << plain >> {{ a + 1 }}\n{{\nb }}", mode: "addontest-multi"})
+  out.push(toks(cm)); cm.getWrapperElement().remove()
+  CodeMirror.defineSimpleMode("addontest-simple", {
+    start: [
+      {regex: /"(?:[^\\]|\\.)*?(?:"|$)/, token: "string"},
+      {regex: /(function)(\s+)([a-z$][\w$]*)/, token: ["keyword", null, "variable-2"]},
+      {regex: /(?:if|for|return)\b/, token: "keyword"},
+      {regex: /\d+/i, token: m => m[0].length > 1 ? "number big" : "number"},
+      {regex: /\/\*/, token: "comment", next: "comment"},
+      {regex: /[\{\[\(]/, indent: true},
+      {regex: /[\}\]\)]/, dedent: true},
+      {regex: /[a-z$][\w$]*/, token: "variable"}
+    ],
+    comment: [{regex: /.*?\*\//, token: "comment", next: "start"}, {regex: /.*/, token: "comment"}],
+    meta: {dontIndentStates: ["comment"], lineComment: "//", fold: "brace"}
+  })
+  cm = CodeMirror(place, {value: "function foo(a) {\n  return \"s\" + 12 + 3;\n  /* c\n  c */ if x\n}", mode: "addontest-simple"})
+  out.push(toks(cm))
+  const m = cm.getMode(); out.push(m.lineComment, m.fold, cm.getModeAt(CodeMirror.Pos(0, 0)).name)
+  const ind = []; for (let l = 0; l < cm.lineCount(); l++) ind.push(cm.getStateAfter(l) && m.indent(cm.getStateAfter(l), "", ""))
+  out.push(ind.join(","))
+  cm.getWrapperElement().remove()
+  let err = "none"; try { CodeMirror.simpleMode({}, {foo: []}) } catch (e) { err = e.message } out.push(err)
+  err = "none"; try { CodeMirror.simpleMode({}, {start: [{regex: /a/, next: "nope"}]}) } catch (e) { err = e.message } out.push(err)
+  const calls = []
+  CodeMirror.requireMode("javascript", () => calls.push("js"))
+  CodeMirror.requireMode({name: "addontest-simple"}, () => calls.push("simple"))
+  CodeMirror.requireMode("addontest-missing", () => calls.push("missing"), {loadMode: (file, cb) => { calls.push("load:" + file); CodeMirror.defineMode("addontest-missing", () => ({token(s) { s.skipToEnd() }})); cb() }})
+  CodeMirror.requireMode("addontest-missing2", () => calls.push("missing2"), {path: m => "/x/" + m + ".js", loadMode: (file, cb) => { calls.push("load:" + file); cb() }})
+  out.push(calls.join(","), CodeMirror.modeURL)
+  return out.join(" | ")
+}
+ADDON_UPSTREAM.push('addon/mode/overlay.js', 'addon/mode/multiplex.js', 'addon/mode/simple.js', 'addon/mode/loadmode.js')
