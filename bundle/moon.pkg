@@ -119,6 +119,8 @@ import {
   "codemirror/cm5/modes/vue",
   "codemirror/cm5/modes/livescript",
   "codemirror/cm5/modes/rst",
+  "codemirror/cm5/modes/tiddlywiki",
+  "codemirror/cm5/modes/tiki",
 }
 
 supported_targets = "js"
