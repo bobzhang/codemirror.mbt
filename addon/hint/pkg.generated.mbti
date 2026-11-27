@@ -1,0 +1,63 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "codemirror/cm5/addon/hint"
+
+import {
+  "codemirror/cm5/core",
+  "codemirror/cm5/js",
+}
+
+// Values
+pub fn anyword_hint(@core.Editor, @js.JsVal) -> @js.JsVal
+
+pub fn close_hint(@core.Editor) -> Unit
+
+pub fn coffeescript_hint(@core.Editor, @js.JsVal) -> @js.JsVal
+
+pub fn css_hint(@core.Editor, @js.JsVal) -> @js.JsVal
+
+pub fn from_list(@core.Editor, @js.JsVal) -> @js.JsVal
+
+pub fn html_hint(@core.Editor, @js.JsVal) -> @js.JsVal
+
+pub fn javascript_hint(@core.Editor, @js.JsVal) -> @js.JsVal
+
+pub fn show_hint(@core.Editor, @js.JsVal) -> Unit
+
+pub fn sql_hint(@core.Editor, @js.JsVal) -> @js.JsVal
+
+pub fn xml_hint(@core.Editor, @js.JsVal) -> @js.JsVal
+
+// Errors
+
+// Types and methods
+pub struct Completion {
+  cm : @core.Editor
+  options : @js.JsVal
+  mut widget : Widget?
+  mut debounce : Int32
+  mut tick : Int32?
+  start_pos : @core.Pos
+  start_len : Int32
+  mut activity_func : ((Array[@core.EvArg]) -> Unit)?
+  mut data : @js.JsVal
+  mut js : @js.JsVal
+}
+pub fn Completion::close(Self) -> Unit
+pub fn Completion::pick(Self, @js.JsVal, Int32) -> Unit
+
+pub struct Widget {
+  completion : Completion
+  data : @js.JsVal
+  mut picked : Bool
+  hints : @js.Node
+  mut selected_hint : Int32
+  mut key_map : @core.KeyMap
+  mut on_blur : ((Array[@core.EvArg]) -> Unit)?
+  mut on_focus : ((Array[@core.EvArg]) -> Unit)?
+  mut on_scroll : ((Array[@core.EvArg]) -> Unit)?
+  id : String
+}
+
+// Type aliases
+
+// Traits

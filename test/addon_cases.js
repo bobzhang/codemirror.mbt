@@ -455,3 +455,84 @@ ADDON_CASES.runmode = place => {
 }
 ADDON_UPSTREAM.push('mode/python/python.js', 'addon/wrap/hardwrap.js', 'addon/scroll/scrollpastend.js',
   'addon/scroll/simplescrollbars.js', 'addon/runmode/runmode.js', 'addon/runmode/colorize.js')
+
+// ---- hint ----
+function hintStr(r) {
+  if (!r) return String(r)
+  return JSON.stringify(r.list) + "@" + rangeStr(r)
+}
+ADDON_CASES.hint_providers = place => {
+  const out = []
+  let cm = CodeMirror(place, {value: "foobar foobaz fooquux\nfo other_thing", mode: "text/plain"})
+  cm.setCursor(1, 2); out.push(hintStr(CodeMirror.hint.anyword(cm)))
+  cm.setCursor(1, 2); out.push(hintStr(CodeMirror.hint.anyword(cm, {word: /[a-z]+/, list: ["x"]})))
+  cm.setCursor(1, 2); out.push(hintStr(CodeMirror.hint.fromList(cm, {words: ["foo", "fob", "bar"]})))
+  cm.getWrapperElement().remove()
+  cm = CodeMirror(place, {value: "a { col\n  color: re;\n}\na:ho {}\n@media scr {}\n.b { x: 1 !imp }", mode: "css"})
+  for (const [l, ch] of [[0, 7], [1, 11], [3, 4], [4, 10], [5, 14], [0, 3]]) { cm.setCursor(l, ch); out.push(hintStr(CodeMirror.hint.css(cm))) }
+  cm.getWrapperElement().remove()
+  const schema = {"!top": ["root"], "!attrs": {id: null, lang: ["en", "fr"]},
+    root: {attrs: {kind: ["a", "b"], fn: function() { return ["x", "y"] }}, children: ["item", "group"]},
+    item: {attrs: {value: null}}, group: {children: ["item"]}}
+  cm = CodeMirror(place, {value: "<\n<root \n<root kind=\"\n<root kind=\"a\n<root><it\n<root><item></\n<root fn=\n<root la", mode: "xml"})
+  for (const [l, ch] of [[0, 1], [1, 6], [2, 12], [3, 13], [4, 9], [5, 14], [6, 9], [7, 8]]) {
+    cm.setCursor(l, ch); out.push(hintStr(CodeMirror.hint.xml(cm, {schemaInfo: schema})))
+  }
+  cm.setCursor(4, 9); out.push(hintStr(CodeMirror.hint.xml(cm, {schemaInfo: schema, matchInMiddle: true, quoteChar: "'"})))
+  cm.getWrapperElement().remove()
+  window.__hintGlobal = {alpha: 1, alphabet: {deep: [1]}, beta: "s"}
+  cm = CodeMirror(place, {value: "function f(local1, local2) {\n  var local3 = 1;\n  loc\n  __hintGlobal.alp\n  __hintGlobal.alphabet.de\n  \"str\".ch\n  ret\n}", mode: "javascript"})
+  for (const [l, ch] of [[2, 5], [3, 18], [4, 26], [5, 10], [6, 5]]) {
+    cm.setCursor(l, ch); const r = CodeMirror.hint.javascript(cm, {useGlobalScope: l != 2 && l != 6, additionalContext: {locX: 1}})
+    out.push(hintStr(r))
+  }
+  cm.getWrapperElement().remove()
+  cm = CodeMirror(place, {value: "x = __hintGlobal.be\ny = __hintGlobal.", mode: "coffeescript"})
+  for (const [l, ch] of [[0, 19], [1, 17]]) { cm.setCursor(l, ch); out.push(hintStr(CodeMirror.hint.coffeescript(cm))) }
+  return out.join(" | ")
+}
+ADDON_CASES.hint_menu = async place => {
+  const cm = CodeMirror(place, {value: "foobar foobaz fo", mode: "text/plain"})
+  const out = [], events = []
+  cm.on("startCompletion", () => events.push("start")); cm.on("endCompletion", () => events.push("end"))
+  const menu = () => { const ul = document.querySelector(".CodeMirror-hints"); return ul ? [...ul.children].map(li => li.textContent + (li.className.includes("active") ? "*" : "")).join(",") : "none" }
+  cm.setCursor(0, 16)
+  cm.showHint({hint: CodeMirror.hint.anyword, completeSingle: false}); out.push(menu(), !!cm.state.completionActive)
+  press(cm, [{key: "Down"}]); out.push(menu())
+  press(cm, [{key: "Up"}, {key: "Up"}]); out.push(menu())
+  press(cm, [{key: "Enter"}]); out.push(menu(), snapshot(cm), !!cm.state.completionActive)
+  cm.setValue("abc ab"); cm.setCursor(0, 6)
+  cm.showHint({hint: CodeMirror.hint.anyword}); out.push(menu(), snapshot(cm))
+  cm.setValue("xa xb x"); cm.setCursor(0, 7)
+  const data = {list: [{text: "xa1", displayText: "XA-1", className: "c1"}, "xb2"], from: CodeMirror.Pos(0, 6), to: CodeMirror.Pos(0, 7)}
+  CodeMirror.on(data, "pick", c => events.push("pick:" + JSON.stringify(c)))
+  CodeMirror.on(data, "select", c => events.push("select:" + JSON.stringify(c)))
+  cm.showHint({hint: () => data}); out.push(menu(), document.querySelector(".CodeMirror-hints li").className)
+  press(cm, [{key: "Down"}, {key: "Enter"}]); out.push(snapshot(cm))
+  cm.setValue("q"); cm.setCursor(0, 1)
+  const asyncHint = (c, cb) => setTimeout(() => cb({list: ["qq", "qr"], from: CodeMirror.Pos(0, 0), to: CodeMirror.Pos(0, 1)}), 10)
+  asyncHint.async = true
+  cm.showHint({hint: asyncHint, completeSingle: false})
+  out.push(menu()); await addonSleep(50); out.push(menu())
+  cm.closeHint(); out.push(menu(), !!cm.state.completionActive)
+  cm.showHint({hint: CodeMirror.hint.fromList, words: ["qa", "qb"], customKeys: {Right: (cm, h) => h.moveFocus(1), Enter: "pick"}})
+  out.push(menu()); press(cm, [{key: "Right"}, {key: "Enter"}]); out.push(snapshot(cm))
+  cm.showHint({hint: CodeMirror.hint.fromList, words: ["qbz", "qby"], completeSingle: false}); press(cm, [{key: "Esc"}]); out.push(menu())
+  return out.join(" | ") + " || " + events.join(",")
+}
+ADDON_CASES.hint_auto = place => {
+  const out = []
+  let cm = CodeMirror(place, {value: "SELECT * FR", mode: "text/x-sql", hintOptions: {completeSingle: false}})
+  cm.setCursor(0, 11); cm.execCommand("autocomplete")
+  const menu = () => { const ul = document.querySelector(".CodeMirror-hints"); return ul ? [...ul.children].map(li => li.textContent).join(",") : "none" }
+  out.push(menu()); cm.closeHint(); cm.getWrapperElement().remove()
+  cm = CodeMirror(place, {value: "<html><bo", mode: "text/html", hintOptions: {completeSingle: false}})
+  cm.setCursor(0, 9); cm.showHint(); out.push(menu()); cm.closeHint(); cm.getWrapperElement().remove()
+  cm = CodeMirror(place, {value: "zzz zzy z", mode: "text/plain", hintOptions: {completeSingle: false}})
+  cm.setCursor(0, 9); cm.showHint(); out.push(menu()); cm.closeHint()
+  out.push(Object.keys(CodeMirror.htmlSchema).length, JSON.stringify(CodeMirror.htmlSchema.a.attrs.target))
+  return out.join(" | ")
+}
+ADDON_UPSTREAM.push('mode/coffeescript/coffeescript.js', 'addon/hint/show-hint.js', 'addon/hint/anyword-hint.js',
+  'addon/hint/css-hint.js', 'addon/hint/xml-hint.js', 'addon/hint/html-hint.js', 'addon/hint/javascript-hint.js',
+  'addon/hint/sql-hint.js')

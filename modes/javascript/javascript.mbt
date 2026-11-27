@@ -1982,6 +1982,17 @@ impl @mode.ModeState for JsState with fn get(self, key) {
     "indented" => Json::number(self.indented.to_double())
     "tokenizeIsBase" => Json::boolean(self.tokenize == Base)
     "lexical" => lexical_json(self.lexical)
+    // The scope chain (names only), read by the javascript hint addon.
+    "localVars" => var_names_json(self.local_vars)
+    "contextVars" => {
+      let out = []
+      let mut c = self.context
+      while c is Some(cx) {
+        out.push(var_names_json(cx.vars))
+        c = cx.prev
+      }
+      Json::array(out)
+    }
     // Side-effecting accessor backing the mode's `skipExpression` helper.
     "skipExpression" => {
       ignore(
@@ -1997,6 +2008,17 @@ impl @mode.ModeState for JsState with fn get(self, key) {
     }
     _ => Json::null()
   }
+}
+
+///|
+fn var_names_json(v : Var?) -> Json {
+  let out = []
+  let mut v = v
+  while v is Some(x) {
+    out.push(Json::string(x.name))
+    v = x.next
+  }
+  Json::array(out)
 }
 
 ///|
