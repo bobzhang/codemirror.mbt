@@ -112,6 +112,7 @@ import {
   "codemirror/cm5/modes/crystal",
   "codemirror/cm5/modes/haxe",
   "codemirror/cm5/modes/perl",
+  "codemirror/cm5/modes/soy",
 }
 
 supported_targets = "js"
