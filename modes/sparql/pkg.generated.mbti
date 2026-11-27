@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "codemirror/cm5/modes/sparql"
+package "bobzhang/codemirror/modes/sparql"
 
 // Values
 pub fn register() -> Unit

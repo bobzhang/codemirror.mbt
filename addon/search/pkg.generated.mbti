@@ -1,10 +1,10 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "codemirror/cm5/addon/search"
+package "bobzhang/codemirror/addon/search"
 
 import {
-  "codemirror/cm5/addon/scroll",
-  "codemirror/cm5/core",
-  "codemirror/cm5/js",
+  "bobzhang/codemirror/addon/scroll",
+  "bobzhang/codemirror/core",
+  "bobzhang/codemirror/js",
 }
 
 // Values

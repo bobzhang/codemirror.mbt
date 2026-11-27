@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "codemirror/cm5/modes/oz"
+package "bobzhang/codemirror/modes/oz"
 
 // Values
 pub fn register() -> Unit

@@ -1,8 +1,8 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "codemirror/cm5/modes/haml"
+package "bobzhang/codemirror/modes/haml"
 
 import {
-  "codemirror/cm5/mode",
+  "bobzhang/codemirror/mode",
 }
 
 // Values

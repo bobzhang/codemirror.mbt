@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "codemirror/cm5/modes/cmake"
+package "bobzhang/codemirror/modes/cmake"
 
 // Values
 pub fn register() -> Unit

@@ -1,8 +1,10 @@
-name = "codemirror/cm5"
+name = "bobzhang/codemirror"
 
 version = "0.1.0"
 
 readme = "README.md"
+
+repository = "https://github.com/bobzhang/codemirror.mbt"
 
 license = "MIT"
 

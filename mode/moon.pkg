@@ -1,5 +1,5 @@
 import {
-  "codemirror/cm5/js",
+  "bobzhang/codemirror/js",
   "moonbitlang/core/cmp",
 }
 

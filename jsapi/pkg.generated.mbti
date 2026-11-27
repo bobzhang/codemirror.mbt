@@ -1,10 +1,10 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "codemirror/cm5/jsapi"
+package "bobzhang/codemirror/jsapi"
 
 import {
-  "codemirror/cm5/core",
-  "codemirror/cm5/js",
-  "codemirror/cm5/mode",
+  "bobzhang/codemirror/core",
+  "bobzhang/codemirror/js",
+  "bobzhang/codemirror/mode",
   "moonbitlang/core/json",
 }
 

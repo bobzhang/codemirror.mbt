@@ -1,5 +1,7 @@
 # CodeMirror 5 in MoonBit
 
+[![CI](https://github.com/bobzhang/codemirror.mbt/actions/workflows/ci.yml/badge.svg)](https://github.com/bobzhang/codemirror.mbt/actions/workflows/ci.yml)
+
 A port of [CodeMirror 5](https://codemirror.net/5/) (v5.65.21) to
 [MoonBit](https://www.moonbitlang.com/), compiled with MoonBit's JavaScript
 backend. The editor core is a faithful, file-by-file translation of
@@ -73,6 +75,10 @@ merge views, a fake Tern server, ...) and records the results. Running it on
 scripts) and comparing the two transcripts with `diffTranscript` gives
 identical output.
 
+`test/ci.mjs` runs all of this headless with Playwright (CI does so on
+every push): the port's pages may only fail tests that upstream also fails,
+and the addon transcripts must match.
+
 ### Known differences
 
 - **Position identity.** Upstream's `clipPos` returns an in-range position
@@ -98,6 +104,14 @@ identical output.
 | `demo/` | Demo page using the MoonBit API directly |
 | `css/` | `codemirror.css` and themes |
 | `test/` | Pages running the upstream test suite |
+
+## Installing
+
+```bash
+moon add bobzhang/codemirror
+```
+
+The packages target the JavaScript backend (`--target js`).
 
 ## Building
 

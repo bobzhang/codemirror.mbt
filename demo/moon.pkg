@@ -1,11 +1,11 @@
 import {
-  "codemirror/cm5/js",
-  "codemirror/cm5/mode",
-  "codemirror/cm5/core",
-  "codemirror/cm5/modes/xml",
-  "codemirror/cm5/modes/css",
-  "codemirror/cm5/modes/javascript",
-  "codemirror/cm5/modes/htmlmixed",
+  "bobzhang/codemirror/js",
+  "bobzhang/codemirror/mode",
+  "bobzhang/codemirror/core",
+  "bobzhang/codemirror/modes/xml",
+  "bobzhang/codemirror/modes/css",
+  "bobzhang/codemirror/modes/javascript",
+  "bobzhang/codemirror/modes/htmlmixed",
 }
 
 supported_targets = "js"

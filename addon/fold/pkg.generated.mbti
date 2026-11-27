@@ -1,9 +1,9 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "codemirror/cm5/addon/fold"
+package "bobzhang/codemirror/addon/fold"
 
 import {
-  "codemirror/cm5/core",
-  "codemirror/cm5/js",
+  "bobzhang/codemirror/core",
+  "bobzhang/codemirror/js",
   "moonbitlang/core/json",
 }
 

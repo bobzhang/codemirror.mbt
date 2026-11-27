@@ -1,9 +1,9 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "codemirror/cm5/addon/runmode"
+package "bobzhang/codemirror/addon/runmode"
 
 import {
-  "codemirror/cm5/js",
-  "codemirror/cm5/mode",
+  "bobzhang/codemirror/js",
+  "bobzhang/codemirror/mode",
 }
 
 // Values

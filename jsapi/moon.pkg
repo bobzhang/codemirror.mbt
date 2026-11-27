@@ -1,7 +1,7 @@
 import {
-  "codemirror/cm5/js",
-  "codemirror/cm5/mode",
-  "codemirror/cm5/core",
+  "bobzhang/codemirror/js",
+  "bobzhang/codemirror/mode",
+  "bobzhang/codemirror/core",
   "moonbitlang/core/json",
 }
 

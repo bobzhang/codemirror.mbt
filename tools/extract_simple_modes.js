@@ -111,9 +111,9 @@ for (const name of names) {
   fs.mkdirSync(dir, {recursive: true})
   fs.writeFileSync(path.join(dir, name + ".mbt"), out.join("\n"))
   fs.writeFileSync(path.join(dir, "moon.pkg"), `import {
-  "codemirror/cm5/js",
-  "codemirror/cm5/mode",
-  "codemirror/cm5/mode/simple",
+  "bobzhang/codemirror/js",
+  "bobzhang/codemirror/mode",
+  "bobzhang/codemirror/mode/simple",
   "moonbitlang/core/json",
 }
 

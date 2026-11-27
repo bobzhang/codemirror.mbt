@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "codemirror/cm5/modes/julia"
+package "bobzhang/codemirror/modes/julia"
 
 // Values
 pub fn register() -> Unit

@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "codemirror/cm5/modes/yacas"
+package "bobzhang/codemirror/modes/yacas"
 
 // Values
 pub fn register() -> Unit

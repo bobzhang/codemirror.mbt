@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "codemirror/cm5/modes/django"
+package "bobzhang/codemirror/modes/django"
 
 // Values
 pub fn register() -> Unit

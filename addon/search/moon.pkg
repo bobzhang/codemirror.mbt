@@ -1,10 +1,10 @@
 import {
-  "codemirror/cm5/js",
-  "codemirror/cm5/core",
-  "codemirror/cm5/jsapi",
-  "codemirror/cm5/mode",
-  "codemirror/cm5/addon/dialog",
-  "codemirror/cm5/addon/scroll",
+  "bobzhang/codemirror/js",
+  "bobzhang/codemirror/core",
+  "bobzhang/codemirror/jsapi",
+  "bobzhang/codemirror/mode",
+  "bobzhang/codemirror/addon/dialog",
+  "bobzhang/codemirror/addon/scroll",
 }
 
 supported_targets = "js"

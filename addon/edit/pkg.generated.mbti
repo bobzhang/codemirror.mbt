@@ -1,9 +1,9 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "codemirror/cm5/addon/edit"
+package "bobzhang/codemirror/addon/edit"
 
 import {
-  "codemirror/cm5/core",
-  "codemirror/cm5/js",
+  "bobzhang/codemirror/core",
+  "bobzhang/codemirror/js",
   "moonbitlang/core/json",
 }
 

@@ -1,8 +1,8 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "codemirror/cm5/addon/lint"
+package "bobzhang/codemirror/addon/lint"
 
 import {
-  "codemirror/cm5/core",
+  "bobzhang/codemirror/core",
 }
 
 // Values

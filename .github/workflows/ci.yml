@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install MoonBit
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+
+      - run: moon version --all
+
+      - name: Check formatting
+        run: moon fmt --check
+
+      - name: Type check
+        run: moon check --target js
+
+      - name: Interfaces are up to date
+        run: |
+          moon info --target js
+          git diff --exit-code -- '*.mbti'
+
+      - name: Build
+        run: moon build --target js
+
+      - name: Fetch upstream CodeMirror 5 (test suite and baseline)
+        run: |
+          git init -q .repos/codemirror5
+          git -C .repos/codemirror5 fetch -q --depth 1 https://github.com/codemirror/codemirror5 9b4f0603cb042286a7ac2262b98245493d0d7e4b
+          git -C .repos/codemirror5 checkout -q FETCH_HEAD
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Playwright
+        run: |
+          npm install --no-save --no-package-lock playwright@1
+          npx playwright install --with-deps chromium
+
+      - name: Browser tests
+        run: node test/ci.mjs

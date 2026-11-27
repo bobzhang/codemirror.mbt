@@ -1,7 +1,7 @@
 import {
-  "codemirror/cm5/js",
-  "codemirror/cm5/core",
-  "codemirror/cm5/jsapi",
+  "bobzhang/codemirror/js",
+  "bobzhang/codemirror/core",
+  "bobzhang/codemirror/jsapi",
 }
 
 supported_targets = "js"

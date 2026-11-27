@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "codemirror/cm5/modes/ttcn-cfg"
+package "bobzhang/codemirror/modes/ttcn-cfg"
 
 // Values
 pub fn register() -> Unit

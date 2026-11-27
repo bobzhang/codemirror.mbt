@@ -1,8 +1,8 @@
 import {
-  "codemirror/cm5/js",
-  "codemirror/cm5/core",
-  "codemirror/cm5/jsapi",
-  "codemirror/cm5/mode",
+  "bobzhang/codemirror/js",
+  "bobzhang/codemirror/core",
+  "bobzhang/codemirror/jsapi",
+  "bobzhang/codemirror/mode",
   "moonbitlang/core/cmp",
 }
 
