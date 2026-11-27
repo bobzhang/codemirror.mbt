@@ -3,6 +3,7 @@ import {
   "codemirror/cm5/core",
   "codemirror/cm5/jsapi",
   "codemirror/cm5/mode",
+  "codemirror/cm5/addon/fold",
   "moonbitlang/core/cmp",
 }
 

@@ -8,7 +8,7 @@ using @js {type JsVal, type Node}
 
 ///|
 /// A foldable range.
-pub struct FoldRange {
+pub(all) struct FoldRange {
   from : Pos
   to : Pos
 }

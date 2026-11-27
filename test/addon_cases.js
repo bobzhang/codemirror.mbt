@@ -141,3 +141,68 @@ ADDON_CASES.fold_tags = place => {
   out.push(t(CodeMirror.scanForClosingTag(cm, CodeMirror.Pos(0, 3), "a", 3)))
   return out.join(" ")
 }
+
+// ---- edit ----
+function typeCase(opts, value, cursor, keys) {
+  return place => {
+    const cm = CodeMirror(place, Object.assign({value}, opts))
+    if (cursor) cm.setCursor(cursor[0], cursor[1])
+    const steps = []
+    for (const k of keys) {
+      if (typeof k == "function") k(cm)
+      else press(cm, [k])
+      steps.push(snapshot(cm))
+    }
+    return steps.join(" | ")
+  }
+}
+const cmd = name => cm => cm.execCommand(name)
+ADDON_CASES.closetag_html = typeCase({mode: "text/html", autoCloseTags: true}, "", null, ["<", "d", "i", "v", ">", "<", "b", ">", "x", "<", "/", "<", "/"])
+ADDON_CASES.closetag_indent = typeCase({mode: "text/html", autoCloseTags: true}, "<body>\n</body>", [0, 6], [{key: "Enter"}, "<", "u", "l", ">", "<", "b", "r", ">"])
+ADDON_CASES.closetag_xml = typeCase({mode: "xml", autoCloseTags: {emptyTags: ["e"], whenClosing: true}}, "", null, ["<", "a", ">", "<", "e", ">", "<", "b", " ", "x", "=", "\"", "1", "\"", ">", cmd("closeTag")])
+ADDON_CASES.closetag_existing = typeCase({mode: "xml", autoCloseTags: true}, "<a></a>", [0, 2], [">"])
+ADDON_CASES.closetag_noOpening = typeCase({mode: "xml", autoCloseTags: {whenOpening: false}}, "", null, ["<", "a", ">", "<", "/"])
+ADDON_CASES.closetag_mixed = typeCase({mode: "text/html", autoCloseTags: true}, "<script>\nvar x = 1;\n", [2, 0], ["<", "/"])
+ADDON_CASES.matchtags = place => {
+  const cm = CodeMirror(place, {value: "<a>\n  <b>x</b>\n  <c/>\n  <d>\n</a>", mode: "xml", matchTags: {bothTags: true}})
+  const out = []
+  for (const [l, ch] of [[0, 1], [1, 3], [1, 8], [2, 3], [3, 3], [4, 2]]) {
+    cm.setCursor(l, ch)
+    out.push(cm.getAllMarks().map(m => m.className + "@" + rangeStr(m.find())).join(";"))
+  }
+  cm.setCursor(1, 3); cm.execCommand("toMatchingTag"); out.push(snapshot(cm))
+  cm.setOption("matchTags", false); out.push(cm.getAllMarks().length)
+  return out.join(" | ")
+}
+const md = name => cm => cm.execCommand("newlineAndIndentContinueMarkdownList")
+ADDON_CASES.continuelist = place => {
+  const out = []
+  for (const [value, cursor] of [["- item", [0, 6]], ["1. one\n2. two\n3. three", [0, 6]], ["> quote", [0, 7]], ["- ", [0, 2]], ["* [x] done", [0, 10]], ["plain", [0, 5]], ["  10) ten\n  11) eleven\n    - sub\n  12) twelve", [0, 9]], ["> - a", [0, 5]], ["- item", [0, 0]]]) {
+    const cm = CodeMirror(place, {value, mode: "markdown"})
+    cm.setCursor(cursor[0], cursor[1])
+    md()(cm)
+    out.push(snapshot(cm))
+    cm.getWrapperElement().remove()
+  }
+  const cm = CodeMirror(place, {value: "x = 1", mode: "javascript"}); cm.setCursor(0, 5); md()(cm); out.push(snapshot(cm))
+  return out.join(" | ")
+}
+ADDON_CASES.trailingspace = place => {
+  const cm = CodeMirror(place, {value: "a  \nb\t\n  \nc", showTrailingSpace: true})
+  const out = []
+  for (let l = 0; l < 4; l++) out.push(JSON.stringify(cm.getLineTokens(l).map(t => t.string + "|" + t.type)))
+  out.push(cm.getWrapperElement().querySelectorAll(".cm-trailingspace").length)
+  cm.setOption("showTrailingSpace", false)
+  out.push(cm.getWrapperElement().querySelectorAll(".cm-trailingspace").length)
+  return out.join(" ")
+}
+
+// Upstream scripts to load on baseline.html for these cases
+// (`await loadUpstream(ADDON_UPSTREAM)`).
+window.ADDON_UPSTREAM = ['mode/javascript/javascript.js', 'mode/css/css.js', 'mode/clike/clike.js',
+  'mode/python/python.js', 'mode/xml/xml.js', 'mode/htmlmixed/htmlmixed.js', 'mode/markdown/markdown.js',
+  'mode/sql/sql.js',
+  'addon/fold/foldcode.js', 'addon/fold/brace-fold.js', 'addon/fold/comment-fold.js',
+  'addon/fold/indent-fold.js', 'addon/fold/markdown-fold.js', 'addon/fold/xml-fold.js',
+  'addon/fold/foldgutter.js', 'addon/edit/closebrackets.js', 'addon/edit/closetag.js',
+  'addon/edit/matchtags.js', 'addon/edit/continuelist.js', 'addon/edit/trailingspace.js']

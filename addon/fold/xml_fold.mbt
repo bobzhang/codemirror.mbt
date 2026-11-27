@@ -34,7 +34,7 @@ priv struct Iter {
 
 ///|
 /// A line range (`to` exclusive) limiting tag scans.
-pub struct LineRange {
+pub(all) struct LineRange {
   from_line : Int32
   to_line : Int32
 }

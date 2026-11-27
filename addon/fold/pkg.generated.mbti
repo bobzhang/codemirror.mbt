@@ -22,7 +22,7 @@ pub fn find_matching_tag(@core.Editor, @core.Pos, range? : LineRange) -> TagMatc
 
 pub fn finder_of_js(@js.JsVal) -> (@core.Editor, @core.Pos) -> FoldRange?
 
-pub fn finder_to_js((@core.Editor, @core.Pos) -> FoldRange?) -> @js.JsVal
+pub fn finder_to_js((@core.Editor, @core.Pos) -> FoldRange?, null_if_none? : Bool) -> @js.JsVal
 
 pub fn fold_code(@core.Editor, @core.Pos, options? : FoldOptions, force? : FoldForce) -> Unit
 
@@ -46,7 +46,7 @@ pub fn is_folded(@core.Editor, @core.Pos) -> Bool
 
 pub fn markdown_finder(@core.Editor, @core.Pos) -> FoldRange?
 
-pub fn register_finder(String, (@core.Editor, @core.Pos) -> FoldRange?) -> Unit
+pub fn register_finder(String, (@core.Editor, @core.Pos) -> FoldRange?, null_if_none? : Bool) -> Unit
 
 pub fn scan_for_closing_tag(@core.Editor, @core.Pos, String?, end? : Int32) -> TagPos?
 
@@ -75,7 +75,7 @@ pub struct FoldOptions {
 }
 pub fn FoldOptions::new(range_finder? : (@core.Editor, @core.Pos) -> FoldRange?, widget? : FoldWidget, min_fold_size? : Int32, scan_up? : Bool, clear_on_enter? : Bool, gutter? : String, indicator_open? : Indicator, indicator_folded? : Indicator, fold_on_change_time_span? : Int32, update_viewport_time_span? : Int32) -> Self
 
-pub struct FoldRange {
+pub(all) struct FoldRange {
   from : @core.Pos
   to : @core.Pos
 }
@@ -92,7 +92,7 @@ pub enum Indicator {
   IndicatorNode(@js.Node)
 }
 
-pub struct LineRange {
+pub(all) struct LineRange {
   from_line : Int32
   to_line : Int32
 }
