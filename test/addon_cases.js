@@ -28,17 +28,18 @@ function snapshot(cm) {
 }
 window.addonSnapshot = snapshot
 
-window.runAddonCases = function(names) {
+window.runAddonCases = async function(names) {
   const out = []
   for (const name of names || Object.keys(ADDON_CASES)) {
     const place = document.createElement("div")
     document.body.appendChild(place)
-    try { out.push(name + ": " + ADDON_CASES[name](place)) }
+    try { out.push(name + ": " + await ADDON_CASES[name](place)) }
     catch (e) { out.push(name + ": ERROR " + e.message) }
     place.remove()
   }
   return out.join("\n")
 }
+window.addonSleep = ms => new Promise(r => setTimeout(r, ms))
 
 function closeBracketsCase(opts, value, setup, keys) {
   return place => {
@@ -62,4 +63,81 @@ ADDON_CASES.closebrackets_off = place => {
   cm.setOption("autoCloseBrackets", false)
   press(cm, ["("])
   return snapshot(cm)
+}
+
+// ---- fold ----
+function rangeStr(r) { return r ? `${r.from.line}:${r.from.ch}-${r.to.line}:${r.to.ch}` : String(r) }
+function finderCase(finder, mode, value) {
+  return place => {
+    const cm = CodeMirror(place, {value, mode})
+    const out = []
+    for (let l = 0; l < cm.lineCount(); l++) {
+      const len = cm.getLine(l).length
+      for (const ch of [0, len >> 1, len]) out.push(rangeStr(CodeMirror.fold[finder](cm, CodeMirror.Pos(l, ch))))
+    }
+    return out.join(" ")
+  }
+}
+const jsSample = "function f(a, b) {\n  if (a) {\n    return [1,\n      2];\n  }\n  // { not a brace\n  return \"{\" + b;\n}\nimport {x} from 'y';\nimport z from 'w';\nfoo();\n/* block\n   comment */\nvar o = {\n};"
+ADDON_CASES.fold_brace = finderCase("brace", "javascript", jsSample)
+ADDON_CASES.fold_braceParen = finderCase("brace-paren", "javascript", jsSample + "\ncall(\n  1,\n  2)")
+ADDON_CASES.fold_import = finderCase("import", "javascript", jsSample)
+ADDON_CASES.fold_comment = finderCase("comment", "javascript", jsSample)
+ADDON_CASES.fold_include = finderCase("include", "text/x-csrc", "#include <a.h>\n#include <b.h>\n#include \"c.h\"\nint x;\n#include <d.h>")
+ADDON_CASES.fold_indent = finderCase("indent", "python", "def f(x):\n    if x:\n        return 1\n    # comment\n\n    return 2\nclass A:\n\tpass\nz = 1")
+ADDON_CASES.fold_markdown = finderCase("markdown", "markdown", "# Title\ntext\n## Sub\nmore\n\nSetext\n======\nbody\n### Deep\nx\n# Next\ny")
+ADDON_CASES.fold_xml = finderCase("xml", "xml", "<root>\n  <a href=\"x\">\n    <b/>\n    <c>text</c>\n  </a>\n  <!-- <d> -->\n  <e\n    attr=\"1\">\n  </e>\n</root>")
+ADDON_CASES.fold_auto = finderCase("auto", "javascript", jsSample)
+ADDON_CASES.fold_code = place => {
+  const cm = CodeMirror(place, {value: jsSample, mode: "javascript"})
+  const out = [], events = []
+  cm.on("fold", (c, f, t) => events.push("fold " + rangeStr({from: f, to: t})))
+  cm.on("unfold", (c, f, t) => events.push("unfold " + rangeStr({from: f, to: t})))
+  cm.foldCode(CodeMirror.Pos(0, 0))
+  out.push(cm.isFolded(CodeMirror.Pos(0, 18)), cm.getAllMarks().length, cm.getAllMarks()[0] && cm.getAllMarks()[0].__isFold)
+  cm.foldCode(CodeMirror.Pos(0, 0))
+  out.push(cm.isFolded(CodeMirror.Pos(0, 18)), cm.getAllMarks().length)
+  cm.foldCode(1, {rangeFinder: CodeMirror.fold.brace, widget: "...", minFoldSize: 1})
+  out.push(cm.getAllMarks().map(m => rangeStr(m.find()) + " " + (m.replacedWith && m.replacedWith.textContent)).join(";"))
+  cm.foldCode(CodeMirror.Pos(1, 0), null, "fold")
+  out.push(cm.getAllMarks().length)
+  cm.foldCode(CodeMirror.Pos(1, 0), null, "unfold")
+  out.push(cm.getAllMarks().length)
+  cm.execCommand("foldAll")
+  out.push(cm.getAllMarks().map(m => rangeStr(m.find())).join(";"))
+  cm.execCommand("unfoldAll")
+  out.push(cm.getAllMarks().length)
+  cm.setCursor(2, 4); cm.execCommand("fold"); out.push(cm.getAllMarks().length)
+  cm.setCursor(2, 4); cm.execCommand("unfold"); out.push(cm.getAllMarks().length)
+  cm.foldCode(CodeMirror.Pos(5, 0), {scanUp: true}); out.push(cm.getAllMarks().map(m => rangeStr(m.find())).join(";"))
+  cm.setOption("foldOptions", {widget: (from, to) => "<" + (to.line - from.line) + ">"})
+  cm.execCommand("unfoldAll"); cm.foldCode(CodeMirror.Pos(0, 0))
+  out.push(cm.getAllMarks().map(m => m.replacedWith && m.replacedWith.textContent).join(";"))
+  out.push(typeof cm.foldOption(null, "rangeFinder"), cm.foldOption({minFoldSize: 3}, "minFoldSize"), cm.foldOption(null, "scanUp"))
+  return out.join(" | ") + " || " + events.join(", ")
+}
+ADDON_CASES.fold_gutter = async place => {
+  const cm = CodeMirror(place, {value: jsSample, mode: "javascript", gutters: ["CodeMirror-foldgutter"], foldGutter: true})
+  const markers = () => { const r = []; cm.eachLine(l => { const g = l.gutterMarkers && l.gutterMarkers["CodeMirror-foldgutter"]; r.push(g ? g.className : "-") }); return r.join(",") }
+  const out = [markers()]
+  cm.replaceRange("\n", CodeMirror.Pos(0, 0)); await addonSleep(700); out.push(markers())
+  cm.foldCode(CodeMirror.Pos(1, 0)); out.push(markers())
+  const gutter = cm.getGutterElement().querySelector(".CodeMirror-foldgutter")
+  cm.setOption("foldGutter", {indicatorOpen: "open-x", minFoldSize: 2}); out.push(markers())
+  cm.setOption("foldGutter", false); out.push(markers())
+  return out.join(" | ")
+}
+ADDON_CASES.fold_tags = place => {
+  const cm = CodeMirror(place, {value: "<a>\n  <b x=\"1\"><c/></b>\n  <d>\n    text\n  </d>\n</a>", mode: "xml"})
+  const t = r => r ? (r.tag + "@" + rangeStr(r)) : String(r)
+  const out = []
+  for (const [l, ch] of [[0, 1], [1, 4], [1, 11], [1, 13], [2, 3], [3, 4], [4, 3], [5, 2]]) {
+    const m = CodeMirror.findMatchingTag(cm, CodeMirror.Pos(l, ch))
+    out.push(m ? `${m.at}:${t(m.open)}/${t(m.close)}` : String(m))
+    const e = CodeMirror.findEnclosingTag(cm, CodeMirror.Pos(l, ch))
+    out.push(e ? `${t(e.open)}~${t(e.close)}` : String(e))
+  }
+  out.push(t(CodeMirror.scanForClosingTag(cm, CodeMirror.Pos(2, 5), "d")))
+  out.push(t(CodeMirror.scanForClosingTag(cm, CodeMirror.Pos(0, 3), "a", 3)))
+  return out.join(" ")
 }
