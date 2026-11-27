@@ -260,6 +260,7 @@ pub fn Editor::add_line_widget(
   handle_mouse_events~ : Bool = false,
   insert_at? : Int32,
   class_name? : String,
+  height? : Double,
 ) -> LineWidget {
   self.doc.add_line_widget(
     line,
@@ -270,6 +271,7 @@ pub fn Editor::add_line_widget(
     handle_mouse_events~,
     insert_at?,
     class_name?,
+    height?,
   )
 }
 

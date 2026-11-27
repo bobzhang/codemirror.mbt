@@ -325,6 +325,11 @@ fn install_doc(b : BridgeBuilder) -> Unit {
         handle_mouse_events=bo("handleMouseEvents"),
         insert_at?=opt_int_of(opts.get("insertAt")),
         class_name?=opt_str_of(opts.get("className")),
+        height?=if opts.get("height").is_number() {
+          Some(opts.get("height").as_double())
+        } else {
+          None
+        },
       )
       widget_to(w)
     }),

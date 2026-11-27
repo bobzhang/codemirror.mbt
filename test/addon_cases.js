@@ -614,3 +614,122 @@ ADDON_CASES.mode_addons = async place => {
   return out.join(" | ")
 }
 ADDON_UPSTREAM.push('addon/mode/overlay.js', 'addon/mode/multiplex.js', 'addon/mode/simple.js', 'addon/mode/loadmode.js')
+
+// ---- merge ----
+// A small deterministic stand-in for the diff_match_patch library (character
+// LCS diff), so both pages diff the same way.
+if (!window.diff_match_patch) {
+  window.DIFF_DELETE = -1; window.DIFF_INSERT = 1; window.DIFF_EQUAL = 0
+  window.diff_match_patch = function() {}
+  diff_match_patch.prototype.diff_main = function(a, b) {
+    const n = a.length, m = b.length, w = m + 1
+    const t = new Uint16Array((n + 1) * w)
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--)
+      t[i * w + j] = a[i] == b[j] ? t[(i + 1) * w + j + 1] + 1 : Math.max(t[(i + 1) * w + j], t[i * w + j + 1])
+    const out = []
+    const add = (op, ch) => { const l = out[out.length - 1]; if (l && l[0] == op) l[1] += ch; else out.push([op, ch]) }
+    let i = 0, j = 0
+    while (i < n || j < m) {
+      if (i < n && j < m && a[i] == b[j]) { add(0, a[i]); i++; j++ }
+      else if (j >= m || (i < n && t[(i + 1) * w + j] >= t[i * w + j + 1])) add(-1, a[i++])
+      else add(1, b[j++])
+    }
+    return out
+  }
+  diff_match_patch.prototype.diff_cleanupSemantic = function() {}
+}
+
+function mergeState(mv) {
+  const out = []
+  const eds = [["edit", mv.editor()]]
+  if (mv.leftOriginal()) eds.push(["left", mv.leftOriginal()])
+  if (mv.rightOriginal()) eds.push(["right", mv.rightOriginal()])
+  for (const [name, cm] of eds) {
+    const lines = []
+    cm.eachLine(l => { lines.push([l.bgClass, l.wrapClass, l.textClass].filter(x => x).join("+")) })
+    const marks = cm.getAllMarks().map(m => { const r = m.find(); return (m.className || (m.replacedWith ? "W" : "?")) + "@" + (r ? posRange(r.from, r.to) : "-") })
+    out.push(name + "[" + lines.join(",") + "] {" + marks.sort().join(",") + "}")
+  }
+  if (mv.right) out.push("R " + JSON.stringify(mv.rightChunks()))
+  if (mv.left) out.push("L " + JSON.stringify(mv.leftChunks()))
+  const wrap = mv.wrap
+  out.push("copy " + wrap.querySelectorAll(".CodeMirror-merge-copy").length + "/" + wrap.querySelectorAll(".CodeMirror-merge-copy-reverse").length +
+           " path " + wrap.querySelectorAll("path").length + " spacer " + wrap.querySelectorAll(".CodeMirror-merge-spacer").length)
+  return out.join(" ; ")
+}
+function posRange(a, b) { return a.line + ":" + a.ch + "-" + b.line + ":" + b.ch }
+
+const MERGE_ORIG = "one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\nnine\nten\neleven\ntwelve"
+const MERGE_EDIT = "one\ntwo!\nthree\nfive\nsix\nseven\nSEVEN and a half\neight\nnine\nten\neleven\ntwelve\nthirteen"
+
+ADDON_CASES.merge_two_pane = async place => {
+  const out = []
+  const mv = CodeMirror.MergeView(place, {value: MERGE_EDIT, orig: MERGE_ORIG, mode: "text/plain", lineNumbers: true})
+  out.push(mergeState(mv))
+  const ed = mv.editor()
+  ed.setCursor(0, 0)
+  ed.execCommand("goNextDiff"); out.push(ed.getCursor().line)
+  ed.execCommand("goNextDiff"); out.push(ed.getCursor().line)
+  ed.execCommand("goNextDiff"); out.push(ed.getCursor().line)
+  ed.execCommand("goPrevDiff"); out.push(ed.getCursor().line)
+  let diffs = 0
+  ed.on("updateDiff", d => { diffs++; out.push("diff " + JSON.stringify(d).length) })
+  ed.replaceRange("TWO", {line: 1, ch: 0}, {line: 1, ch: 4})
+  await addonSleep(350)
+  out.push(mergeState(mv))
+  // Revert the first chunk with its copy button
+  const btn = mv.wrap.querySelector(".CodeMirror-merge-copy")
+  btn.dispatchEvent(new MouseEvent("click", {bubbles: true}))
+  await addonSleep(350)
+  out.push(ed.getValue().split("\n").slice(0, 3).join("/"))
+  mv.setShowDifferences(false)
+  out.push(mergeState(mv))
+  mv.setShowDifferences(true)
+  out.push(mergeState(mv), diffs)
+  out.push(typeof mv.right.orig.getValue, mv.right.type, mv.options.orig.length, mv.edit === ed)
+  return out.join(" | ")
+}
+
+ADDON_CASES.merge_three_pane_align = async place => {
+  const out = []
+  const mv = CodeMirror.MergeView(place, {value: MERGE_EDIT, origLeft: MERGE_ORIG.replace("four\n", ""), orig: MERGE_ORIG,
+    mode: "text/plain", connect: "align", allowEditingOriginals: true, revertButtons: true})
+  out.push(mergeState(mv), mv.aligners.length)
+  const h = [mv.editor(), mv.leftOriginal(), mv.rightOriginal()].map(cm => cm.getScrollInfo().height)
+  out.push(h[0] == h[1] && h[1] == h[2])
+  mv.rightOriginal().replaceRange("", {line: 0, ch: 0}, {line: 2, ch: 0})
+  await addonSleep(350)
+  out.push(mergeState(mv), mv.aligners.length)
+  const rev = mv.wrap.querySelector(".CodeMirror-merge-copybuttons-right .CodeMirror-merge-copy-reverse")
+  if (rev) { rev.dispatchEvent(new MouseEvent("click", {bubbles: true})); await addonSleep(350) }
+  out.push(mv.rightOriginal().getValue().split("\n").slice(0, 3).join("/"))
+  return out.join(" | ")
+}
+
+ADDON_CASES.merge_collapse = async place => {
+  const out = []
+  const calls = []
+  const orig = Array.from({length: 30}, (_, i) => "line " + i).join("\n")
+  const edit = orig.replace("line 3\n", "line three\n").replace("line 25", "line XXV")
+  const mv = CodeMirror.MergeView(place, {value: edit, orig, mode: "text/plain", collapseIdentical: 3,
+    onCollapse: (v, line, size, mark) => calls.push(line + "+" + size + ":" + typeof v.editor + ":" + typeof mark.clear)})
+  out.push(calls.join(","), mergeState(mv))
+  const w = mv.wrap.querySelector(".CodeMirror-merge-collapsed-widget")
+  w.dispatchEvent(new MouseEvent("click", {bubbles: true}))
+  out.push(mergeState(mv))
+  return out.join(" | ")
+}
+
+ADDON_CASES.merge_revert_handler = async place => {
+  const out = []
+  const mv = CodeMirror.MergeView(place, {value: "a\nb\nc", orig: "a\nB\nc\nd", mode: "text/plain", ignoreWhitespace: true,
+    chunkClassLocation: ["background", "gutter"],
+    revertChunk: (v, from, fFrom, fTo, to, tFrom, tTo) => out.push("revert " + posRange(fFrom, fTo) + " " + posRange(tFrom, tTo) + " " + (from === v.rightOriginal()))})
+  out.push(mergeState(mv))
+  for (const b of mv.wrap.querySelectorAll(".CodeMirror-merge-copy")) b.dispatchEvent(new MouseEvent("click", {bubbles: true}))
+  const d = mv.editor().getDoc()
+  mv.editor().swapDoc(CodeMirror.Doc("a\nc\nd", "text/plain"))
+  out.push(mergeState(mv))
+  return out.join(" | ")
+}
+ADDON_UPSTREAM.push('addon/merge/merge.js')

@@ -291,8 +291,12 @@
                             typeof handle == "number" ? null : handle.__mb, where, cls == null ? null : cls)
     },
     addLineWidget(handle, node, options) {
-      return B.docAddLineWidget(this.__mb, typeof handle == "number" ? handle : null,
-                                typeof handle == "number" ? null : handle.__mb, node, options || {})
+      let w = B.docAddLineWidget(this.__mb, typeof handle == "number" ? handle : null,
+                                 typeof handle == "number" ? null : handle.__mb, node, options || {})
+      // Like CodeMirror's copyObj: custom option properties end up on the widget.
+      if (options) for (let k in options)
+        if (!(k in LineWidget.prototype) && !(k in w)) w[k] = options[k]
+      return w
     },
     removeLineWidget(widget) { widget.clear() },
     markText(from, to, options) {

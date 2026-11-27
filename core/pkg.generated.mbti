@@ -438,7 +438,7 @@ pub struct Doc {
   emitter : Emitter
 }
 pub fn Doc::add_line_class(Self, LineRef, String, String) -> Line?
-pub fn Doc::add_line_widget(Self, LineRef, @js.Node, cover_gutter? : Bool, no_h_scroll? : Bool, above? : Bool, handle_mouse_events? : Bool, insert_at? : Int32, class_name? : String) -> LineWidget
+pub fn Doc::add_line_widget(Self, LineRef, @js.Node, cover_gutter? : Bool, no_h_scroll? : Bool, above? : Bool, handle_mouse_events? : Bool, insert_at? : Int32, class_name? : String, height? : Double) -> LineWidget
 pub fn Doc::add_selection(Self, Pos, head? : Pos, scroll? : Bool, origin? : String) -> Unit
 pub fn Doc::change_generation(Self, force_split? : Bool) -> Int32
 pub fn Doc::clear_gutter(Self, String) -> Unit
@@ -550,7 +550,7 @@ pub struct Editor {
 pub fn Editor::add_key_map(Self, KeyMap, bottom? : Bool) -> Unit
 pub fn Editor::add_key_map_named(Self, String, bottom? : Bool) -> Unit
 pub fn Editor::add_line_class(Self, LineRef, String, String) -> Line?
-pub fn Editor::add_line_widget(Self, LineRef, @js.Node, cover_gutter? : Bool, no_h_scroll? : Bool, above? : Bool, handle_mouse_events? : Bool, insert_at? : Int32, class_name? : String) -> LineWidget
+pub fn Editor::add_line_widget(Self, LineRef, @js.Node, cover_gutter? : Bool, no_h_scroll? : Bool, above? : Bool, handle_mouse_events? : Bool, insert_at? : Int32, class_name? : String, height? : Double) -> LineWidget
 pub fn Editor::add_overlay(Self, @mode.Mode, is_opaque? : Bool, priority? : Int32) -> Unit
 pub fn Editor::add_selection(Self, Pos, head? : Pos) -> Unit
 pub fn Editor::add_widget(Self, Pos, @js.Node, scroll? : Bool, vert? : String, horiz? : String) -> Unit

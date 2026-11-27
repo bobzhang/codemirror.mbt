@@ -780,6 +780,7 @@ pub fn Doc::add_line_widget(
   handle_mouse_events~ : Bool = false,
   insert_at? : Int32,
   class_name? : String,
+  height? : Double,
 ) -> LineWidget {
   self.op_val(() => {
     add_line_widget(
@@ -792,6 +793,7 @@ pub fn Doc::add_line_widget(
       handle_mouse_events~,
       insert_at?,
       class_name?,
+      height?,
     )
   })
 }

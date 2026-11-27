@@ -99,12 +99,13 @@ fn add_line_widget(
   handle_mouse_events~ : Bool = false,
   insert_at? : Int32,
   class_name? : String,
+  height? : Double,
 ) -> LineWidget {
   let widget : LineWidget = {
     doc,
     node,
     line: None,
-    height: None,
+    height,
     cover_gutter,
     no_h_scroll,
     above,
