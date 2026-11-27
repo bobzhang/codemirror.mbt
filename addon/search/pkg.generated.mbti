@@ -1,0 +1,45 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "codemirror/cm5/addon/search"
+
+import {
+  "codemirror/cm5/core",
+  "codemirror/cm5/js",
+}
+
+// Values
+pub fn cursor_to_js(SearchCursor) -> @js.JsVal
+
+pub fn get_search_cursor(@core.Editor, Query, pos? : @core.Pos) -> SearchCursor
+
+pub fn select_matches(@core.Editor, Query) -> Unit
+
+// Errors
+
+// Types and methods
+pub enum Query {
+  Text(String, case_fold~ : Bool)
+  Pattern(@js.RegExp, multiline~ : Bool)
+}
+
+pub struct SearchCursor {
+  doc : @core.Doc
+  query : Query
+  mut at_occurrence : Bool
+  mut after_empty_match : Bool
+  mut pos_from : @core.Pos
+  mut pos_to : @core.Pos
+  mut matched : @js.JsVal?
+}
+pub fn SearchCursor::find(Self, Bool) -> Bool
+pub fn SearchCursor::find_next(Self) -> Bool
+pub fn SearchCursor::find_previous(Self) -> Bool
+pub fn SearchCursor::from(Self) -> @core.Pos?
+pub fn SearchCursor::match_array(Self) -> @js.JsVal?
+pub fn SearchCursor::match_group(Self, Int32) -> String?
+pub fn SearchCursor::new(@core.Doc, Query, pos? : @core.Pos) -> Self
+pub fn SearchCursor::replace(Self, String, origin? : String) -> Unit
+pub fn SearchCursor::to(Self) -> @core.Pos?
+
+// Type aliases
+
+// Traits

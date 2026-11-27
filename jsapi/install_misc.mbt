@@ -244,5 +244,6 @@ pub fn install_global() -> JsVal {
   })
   let cm = j("CodeMirror")
   @js.global_this().set("CodeMirror", cm)
+  run_installers(cm)
   cm
 }

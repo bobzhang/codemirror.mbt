@@ -71,6 +71,8 @@ pub fn ensure_core_initialized() -> Unit
 
 pub fn equal_cursor_pos(Pos, Pos) -> Bool
 
+pub fn ext_option_names() -> Array[String]
+
 pub fn extend_range(Range, Pos, Pos?, Bool) -> Range
 
 pub fn extend_selection(Doc, Pos, other? : Pos, extend_? : Bool, scroll? : Bool, origin? : String) -> Unit

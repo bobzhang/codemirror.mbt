@@ -102,6 +102,12 @@ pub fn define_option(
 }
 
 ///|
+/// The names of the options defined with `define_option` (by addons).
+pub fn ext_option_names() -> Array[String] {
+  ext_options.keys().collect()
+}
+
+///|
 let init_hooks : Array[(Editor) -> Unit] = []
 
 ///|

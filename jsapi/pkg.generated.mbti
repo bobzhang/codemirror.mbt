@@ -2,11 +2,81 @@
 package "codemirror/cm5/jsapi"
 
 import {
+  "codemirror/cm5/core",
   "codemirror/cm5/js",
+  "moonbitlang/core/json",
 }
 
 // Values
+pub fn coords_to_js(@core.Coords) -> @js.JsVal
+
+pub fn define_doc_extension(String, (@js.JsVal, @js.JsVal) -> @js.JsVal) -> Unit
+
+pub fn define_extension(String, (@js.JsVal, @js.JsVal) -> @js.JsVal) -> Unit
+
+pub fn doc_of_js(@js.JsVal) -> @core.Doc
+
+pub fn doc_to_js(@core.Doc) -> @js.JsVal
+
+pub fn editor_of_js(@js.JsVal) -> @core.Editor
+
+pub fn editor_to_js(@core.Editor) -> @js.JsVal
+
+pub fn ev_arg_to_js(@core.EvArg) -> @js.JsVal
+
 pub fn install_global() -> @js.JsVal
+
+pub fn is_js_editor(@js.JsVal) -> Bool
+
+pub fn js_array_of(Array[@js.JsVal]) -> @js.JsVal
+
+pub fn js_boolean(Bool) -> @js.JsVal
+
+pub fn js_codemirror() -> @js.JsVal
+
+pub fn js_function((@js.JsVal) -> @js.JsVal) -> @js.JsVal
+
+pub fn js_internal(String) -> @js.JsVal
+
+pub fn js_method((@js.JsVal, @js.JsVal) -> @js.JsVal) -> @js.JsVal
+
+pub fn js_number(Int32) -> @js.JsVal
+
+pub fn js_option(@core.Editor, String) -> @js.JsVal
+
+pub fn js_pass() -> @js.JsVal
+
+pub fn js_string(String) -> @js.JsVal
+
+pub fn js_to_json(@js.JsVal) -> @json.Json
+
+pub fn json_value_to_js(@json.Json) -> @js.JsVal
+
+pub fn line_of_js(@js.JsVal) -> @core.Line
+
+pub fn line_to_js(@core.Line) -> @js.JsVal
+
+pub fn mark_options_of_js(@js.JsVal) -> @core.MarkOptions
+
+pub fn marker_of_js(@js.JsVal) -> @core.TextMarker
+
+pub fn marker_to_js(@core.TextMarker) -> @js.JsVal
+
+pub fn pos_of_js(@js.JsVal) -> @core.Pos
+
+pub fn pos_to_js(@core.Pos) -> @js.JsVal
+
+pub fn range_to_js(@core.Range) -> @js.JsVal
+
+pub fn register_installer((@js.JsVal) -> Unit) -> Unit
+
+pub fn register_js_helper(String, String, @js.JsVal) -> Unit
+
+pub fn rich_json_of(@js.JsVal) -> @json.Json
+
+pub fn token_to_js(@core.Token) -> @js.JsVal
+
+pub fn widget_to_js(@core.LineWidget) -> @js.JsVal
 
 // Errors
 

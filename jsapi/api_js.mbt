@@ -367,6 +367,8 @@ extern "js" fn install_api(bridge : @js.JsVal) -> @js.JsVal =
   #|  // Options whose JS value is kept as given (not normalized by the core).
   #|  const jsMirrored = new Set(["mode", "extraKeys", "lineNumberFormatter", "specialCharPlaceholder",
   #|                              "configureMouse", "specialChars", "gutters", "phrases"])
+  #|  // Addon options keep their JS value too (the core gets a JSON copy).
+  #|  for (const name of B.extOptionNames()) jsMirrored.add(name)
   #|  const initHooks = []
   #|
   #|  function CodeMirror(place, options) {

@@ -118,6 +118,7 @@ fn create_editor(place : JsVal, options : JsVal, doc_mb : JsVal) -> JsVal {
     @core.define_init_hook(cm => ignore(j("initEditor").call1(JsVal::wrap(cm))))
   }
   let core_names = @core.all_option_names()
+  let ext_names = @core.ext_option_names()
   let config : Map[String, Json] = Map([])
   for k in options.keys() {
     let v = options.get(k)
@@ -127,6 +128,8 @@ fn create_editor(place : JsVal, options : JsVal, doc_mb : JsVal) -> JsVal {
       if v.is_string() {
         config[k] = Json::string(v.as_string())
       }
+    } else if ext_names.contains(k) {
+      config[k] = rich_json_of(v)
     } else if core_names.contains(k) ||
       k == "pasteLinesPerSelection" ||
       k == "lineWiseCopyCut" ||
@@ -200,6 +203,8 @@ fn set_option(cm : @core.Editor, name : String, v : JsVal) -> Unit {
     }
   } else if name == "mode" {
     cm.set_option(name, mode_json_of(v))
+  } else if @core.ext_option_names().contains(name) {
+    cm.set_option(name, rich_json_of(v))
   } else {
     cm.set_option(name, json_of(v))
   }
@@ -328,7 +333,15 @@ fn install() -> JsVal {
   let b : BridgeBuilder = { obj: JsVal::object(), }
   // Editor creation and options
   b.add("create", w3(create_editor))
-  b.add("coreOptionNames", w0(() => js_str_array(@core.all_option_names())))
+  b.add(
+    "coreOptionNames",
+    w0(() => {
+      let names = @core.all_option_names()
+      names.append(@core.ext_option_names())
+      js_str_array(names)
+    }),
+  )
+  b.add("extOptionNames", w0(() => js_str_array(@core.ext_option_names())))
   b.add(
     "defaultOption",
     w1(name => js_of_json(@core.Options::default().get_json(name.as_string()))),
