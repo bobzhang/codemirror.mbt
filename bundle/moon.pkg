@@ -117,6 +117,7 @@ import {
   "codemirror/cm5/modes/pug",
   "codemirror/cm5/modes/stylus",
   "codemirror/cm5/modes/vue",
+  "codemirror/cm5/modes/livescript",
 }
 
 supported_targets = "js"
