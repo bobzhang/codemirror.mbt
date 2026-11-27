@@ -1,0 +1,53 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "codemirror/cm5/addon/edit"
+
+import {
+  "codemirror/cm5/core",
+  "codemirror/cm5/js",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn bracket_config_of_json(@json.Json) -> BracketConfig
+
+pub fn find_matching_bracket(@core.Editor, @core.Pos, config? : BracketConfig) -> BracketMatch?
+
+pub fn match_brackets(@core.Editor, Bool, config? : BracketConfig) -> (() -> Unit)?
+
+pub fn scan_for_bracket(@core.Editor, @core.Pos, Int32, StyleFilter, config? : BracketConfig) -> BracketScan
+
+// Errors
+
+// Types and methods
+pub struct BracketConfig {
+  bracket_regex : @js.RegExp?
+  after_cursor : Bool?
+  strict : Bool
+  max_scan_line_length : Int32?
+  max_scan_lines : Int32?
+  highlight_non_matching : Bool
+  max_highlight_line_length : Int32?
+}
+pub fn BracketConfig::new(bracket_regex? : @js.RegExp, after_cursor? : Bool, strict? : Bool, max_scan_line_length? : Int32, max_scan_lines? : Int32, highlight_non_matching? : Bool, max_highlight_line_length? : Int32) -> Self
+
+pub struct BracketMatch {
+  from : @core.Pos
+  to : @core.Pos?
+  is_match : Bool
+  forward : Bool
+}
+
+pub enum BracketScan {
+  Found(@core.Pos, String)
+  NotFound
+  GaveUp
+}
+
+pub enum StyleFilter {
+  AnyStyle
+  WithStyle(String?)
+}
+
+// Type aliases
+
+// Traits

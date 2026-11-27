@@ -15,7 +15,7 @@ native_addons = set()
 for dirpath, _, files in os.walk(os.path.join(root, "addon")):
     for f in files:
         if f.endswith(".mbt"):
-            for m in re.finditer(r"port of addon/([\w./-]+?)\.js", open(os.path.join(dirpath, f)).read()):
+            for m in re.finditer(r"port of\s*(?://\s*)?addon/([\w./-]+?)\.js", open(os.path.join(dirpath, f)).read()):
                 native_addons.add(m.group(1))
 for a in sorted(native_addons):
     s = s.replace('<script src="../.repos/codemirror5/addon/%s.js"></script>' % a, "")

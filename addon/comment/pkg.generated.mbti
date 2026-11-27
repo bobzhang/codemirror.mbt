@@ -3,10 +3,13 @@ package "codemirror/cm5/addon/comment"
 
 import {
   "codemirror/cm5/core",
+  "codemirror/cm5/js",
 }
 
 // Values
 pub fn block_comment(@core.Editor, @core.Pos, @core.Pos, CommentOptions) -> Unit
+
+pub fn comment_options_of_js(@js.JsVal) -> CommentOptions
 
 pub fn line_comment(@core.Editor, @core.Pos, @core.Pos, CommentOptions) -> Unit
 
