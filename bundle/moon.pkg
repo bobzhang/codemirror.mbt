@@ -12,6 +12,7 @@ import {
   "codemirror/cm5/addon/wrap",
   "codemirror/cm5/addon/runmode",
   "codemirror/cm5/addon/hint",
+  "codemirror/cm5/addon/lint",
   "codemirror/cm5/modes/xml",
   "codemirror/cm5/modes/css",
   "codemirror/cm5/modes/javascript",

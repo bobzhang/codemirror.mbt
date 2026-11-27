@@ -536,3 +536,35 @@ ADDON_CASES.hint_auto = place => {
 ADDON_UPSTREAM.push('mode/coffeescript/coffeescript.js', 'addon/hint/show-hint.js', 'addon/hint/anyword-hint.js',
   'addon/hint/css-hint.js', 'addon/hint/xml-hint.js', 'addon/hint/html-hint.js', 'addon/hint/javascript-hint.js',
   'addon/hint/sql-hint.js')
+
+// ---- lint ----
+ADDON_CASES.lint = async place => {
+  const anns = text => text.split("\n").flatMap((l, i) => l.includes("bad") ? [{from: CodeMirror.Pos(i, l.indexOf("bad")), to: CodeMirror.Pos(i, l.indexOf("bad") + 3), message: "bad word", severity: l.includes("warn") ? "warning" : undefined}] : [])
+  const state = cm => {
+    const marks = cm.getAllMarks().map(m => m.className + "@" + rangeStr(m.find()) + ":" + (m.__annotation && m.__annotation.message)).join(";")
+    const gut = []; cm.eachLine(l => { const g = l.gutterMarkers && l.gutterMarkers["CodeMirror-lint-markers"]; gut.push(g ? g.className + (g.firstChild ? "/" + g.firstChild.className : "") : "-") })
+    const lines = []; cm.eachLine(l => { lines.push(l.wrapClass || "-") })
+    return marks + " # " + gut.join(",") + " # " + lines.join(",")
+  }
+  const out = [], updates = []
+  let cm = CodeMirror(place, {value: "ok\nbad one\nwarn bad bad\n", gutters: ["CodeMirror-lint-markers"],
+    lint: {getAnnotations: anns, highlightLines: true, delay: 10, onUpdateLinting: (a, byLine) => updates.push(a.length + "/" + byLine.length),
+           formatAnnotation: a => Object.assign({}, a, {message: a.message.toUpperCase()})}})
+  out.push(state(cm))
+  cm.replaceRange("bad ", CodeMirror.Pos(0, 0)); await addonSleep(60); out.push(state(cm))
+  cm.setOption("lint", false); out.push(state(cm))
+  const asyncLint = (text, cb) => setTimeout(() => cb(anns(text)), 5); asyncLint.async = true
+  cm.setOption("lint", {getAnnotations: asyncLint, lintOnChange: false}); await addonSleep(30); out.push(state(cm))
+  cm.setOption("lint", false)
+  cm.setOption("lint", text => Promise.resolve(anns(text))); await addonSleep(10); out.push(state(cm))
+  cm.setValue("bad"); cm.performLint(); await addonSleep(10); out.push(state(cm))
+  cm.getWrapperElement().remove()
+  window.jsonlint = {parse(t) { if (t.includes("x")) this.parseError("Parse error on x", {loc: {first_line: 1, first_column: 2, last_line: 1, last_column: 3}}) }}
+  cm = CodeMirror(place, {value: "{x}", mode: "application/json", lint: true}); out.push(state(cm)); cm.getWrapperElement().remove()
+  window.CSSLint = {verify(t, o) { return {messages: [{line: 1, col: 2, message: "css issue " + JSON.stringify(o), type: "warning"}]} }}
+  cm = CodeMirror(place, {value: "a {}", mode: "css", lint: {options: {rule: 1}}}); out.push(state(cm)); cm.getWrapperElement().remove()
+  delete window.jsonlint; delete window.CSSLint
+  return out.join(" | ") + " || " + updates.join(",")
+}
+ADDON_UPSTREAM.push('addon/lint/lint.js', 'addon/lint/javascript-lint.js', 'addon/lint/css-lint.js',
+  'addon/lint/html-lint.js', 'addon/lint/json-lint.js', 'addon/lint/yaml-lint.js', 'addon/lint/coffeescript-lint.js')

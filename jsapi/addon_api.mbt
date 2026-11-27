@@ -250,3 +250,14 @@ pub fn js_array_of(items : Array[JsVal]) -> JsVal {
 pub fn js_pass() -> JsVal {
   j("Pass")
 }
+
+///|
+extern "js" fn rich_json_to_js_string(s : String, deref : JsVal) -> JsVal =
+  #|(s, deref) => JSON.parse(s, (k, v) => v && typeof v == "object" && !Array.isArray(v) && typeof v.$jsref == "number" && Object.keys(v).length == 1 ? deref(v.$jsref) : v)
+
+///|
+/// The JS value of a rich JSON value (see `rich_json_of`): `$jsref`s are
+/// resolved to the values they stand for.
+pub fn rich_json_to_js(value : Json) -> JsVal {
+  rich_json_to_js_string(value.stringify(), j("deref"))
+}
