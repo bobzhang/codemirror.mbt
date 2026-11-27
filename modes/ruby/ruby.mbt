@@ -546,6 +546,8 @@ impl @mode.ModeState for RubyState with fn get(self, key) {
     "indented" => Json::number(self.indented.to_double())
     "continuedLine" => Json::boolean(self.continued_line)
     "varList" => Json::boolean(self.var_list)
+    // Whether `context.prev` is set (read by the slim mode).
+    "context.prev" => Json::boolean(self.context.prev is Some(_))
     "lastTok" =>
       match self.last_tok {
         Some(s) => Json::string(s)
