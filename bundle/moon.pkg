@@ -115,6 +115,7 @@ import {
   "codemirror/cm5/modes/soy",
   "codemirror/cm5/modes/slim",
   "codemirror/cm5/modes/pug",
+  "codemirror/cm5/modes/stylus",
 }
 
 supported_targets = "js"
