@@ -14,6 +14,7 @@ import {
   "codemirror/cm5/addon/hint",
   "codemirror/cm5/addon/lint",
   "codemirror/cm5/addon/merge",
+  "codemirror/cm5/addon/tern",
   "codemirror/cm5/addon/mode",
   "codemirror/cm5/modes/xml",
   "codemirror/cm5/modes/css",

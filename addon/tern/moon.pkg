@@ -1,0 +1,11 @@
+import {
+  "codemirror/cm5/js",
+  "codemirror/cm5/core",
+  "codemirror/cm5/jsapi",
+  "codemirror/cm5/mode",
+  "codemirror/cm5/addon/hint",
+  "codemirror/cm5/addon/dialog",
+  "codemirror/cm5/addon/search",
+}
+
+supported_targets = "js"

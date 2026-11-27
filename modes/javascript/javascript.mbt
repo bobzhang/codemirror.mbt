@@ -2023,7 +2023,7 @@ fn var_names_json(v : Var?) -> Json {
 
 ///|
 fn lexical_json(l : Lexical) -> Json {
-  {
+  let o : Json = {
     "indented": Json::number(l.indented.to_double()),
     "column": Json::number(l.column.to_double()),
     "type": Json::string(l.ty),
@@ -2036,6 +2036,13 @@ fn lexical_json(l : Lexical) -> Json {
       None => Json::null()
     },
   }
+  // The argument position in call contexts (unset in the original until the
+  // first comma), read by the tern addon.
+  match o {
+    Object(m) if l.pos > 0 => m["pos"] = Json::number(l.pos.to_double())
+    _ => ()
+  }
+  o
 }
 
 ///|

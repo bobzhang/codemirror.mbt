@@ -733,3 +733,159 @@ ADDON_CASES.merge_revert_handler = async place => {
   return out.join(" | ")
 }
 ADDON_UPSTREAM.push('addon/merge/merge.js')
+
+// ---- tern ----
+// A fake Tern server: logs what the glue sends and answers with canned data.
+function fakeTern(log, answers) {
+  window.tern = {Server: function(opts) {
+    log.push("server " + Object.keys(opts).join(",") + " " + JSON.stringify(opts.plugins) + " async=" + opts.async + " defs=" + JSON.stringify(opts.defs))
+    this.getFile = opts.getFile
+    this.addFile = (name, text) => log.push("add " + name + " " + JSON.stringify(text))
+    this.delFile = name => log.push("del " + name)
+    this.request = (body, c) => {
+      log.push("req " + JSON.stringify(body))
+      const q = body.query
+      if (!q) return c(null)
+      const a = answers[q.type]
+      const r = typeof a == "function" ? a(q) : a
+      if (r && r.error) c(r.error)
+      else c(null, r)
+    }
+  }}
+}
+function ternTips() {
+  const tips = [...document.querySelectorAll(".CodeMirror-Tern-tooltip")]
+  const s = tips.map(t => t.className + ":" + t.innerHTML).join(" / ")
+  tips.forEach(t => t.remove())
+  return s
+}
+
+ADDON_CASES.tern_basic = async place => {
+  const out = [], log = []
+  fakeTern(log, {
+    type: q => q.preferFunction ? {type: "fn(a: number, b: {x: [string]}, ?) -> bool", exprName: "f", guess: true}
+                                : {type: "number", doc: "A number", url: "http://example.com/x"},
+    documentation: {type: "string", doc: "Some docs"},
+    completions: q => ({start: {line: q.end.line, ch: q.end.ch - 1}, end: q.end, completions: [
+      {name: "foo", type: "fn(a: number) -> string", doc: "Foo doc"}, {name: "bar", type: "number"},
+      {name: "baz", type: "?", displayName: "Baz!"}, {name: "arr", type: "[string]"}, {name: "obj", type: "{}"}]}),
+    definition: {file: "[doc]", start: {line: 0, ch: 4}, end: {line: 0, ch: 5}, context: "x = 1;", contextOffset: 0},
+    refs: {refs: [{file: "[doc]", start: {line: 0, ch: 4}, end: {line: 0, ch: 5}}, {file: "other", start: {line: 0, ch: 0}, end: {line: 0, ch: 1}},
+                  {file: "[doc]", start: {line: 3, ch: 0}, end: {line: 3, ch: 1}}]},
+    rename: q => ({changes: [{file: "[doc]", start: {line: 0, ch: 4}, end: {line: 0, ch: 5}, text: q.newName},
+                             {file: "[doc]", start: {line: 3, ch: 0}, end: {line: 3, ch: 1}, text: q.newName}, {file: "nope", start: {line: 0, ch: 0}, end: {line: 0, ch: 0}, text: "z"}]})
+  })
+  const cm = CodeMirror(place, {value: "var x = 1;\nfunction f(a, b) {}\nf(1, \nx + 1", mode: "javascript"})
+  const opts = {defs: [{"!name": "d"}], plugins: {node: {}}, queryOptions: {type: {depth: 2}}}
+  const ts = new CodeMirror.TernServer(opts)
+  out.push(JSON.stringify(opts.plugins), typeof ts.getHint, ts.getHint.async, Object.keys(ts.docs).length)
+  ts.request(cm, "type", (e, d) => out.push("cb " + e + " " + JSON.stringify(d)))
+  out.push(Object.keys(ts.docs).join(","), JSON.stringify(ts.docs["[doc]"].changed), ts.docs["[doc]"].doc === cm.getDoc())
+  cm.replaceRange("y", {line: 1, ch: 9}, {line: 1, ch: 10})
+  await addonSleep(10)
+  out.push(JSON.stringify(ts.docs["[doc]"].changed))
+  cm.setSelection(CodeMirror.Pos(0, 4), CodeMirror.Pos(0, 5))
+  ts.request(cm, {type: "type", fullDocs: true}, (e, d) => out.push("cb2 " + JSON.stringify(d)), {line: 0, ch: 2})
+  // Argument hints
+  cm.setCursor(2, 5)
+  ts.updateArgHints(cm)
+  out.push(ts.activeArgHints && ts.activeArgHints.className + ":" + ts.activeArgHints.innerHTML, JSON.stringify(ts.cachedArgHints && Object.assign({}, ts.cachedArgHints, {doc: !!ts.cachedArgHints.doc})))
+  cm.setCursor(2, 2); ts.updateArgHints(cm)
+  out.push(ts.activeArgHints && ts.activeArgHints.querySelector(".CodeMirror-Tern-farg-current") && ts.activeArgHints.querySelector(".CodeMirror-Tern-farg-current").textContent)
+  await addonSleep(40)
+  cm.setCursor(0, 0)
+  out.push(ts.activeArgHints)
+  // Completion
+  cm.setCursor(3, 1)
+  ts.complete(cm)
+  await addonSleep(10)
+  const ul = document.querySelector(".CodeMirror-hints")
+  out.push(ul ? [...ul.children].map(li => li.textContent + "=" + li.className).join(",") : "none")
+  out.push(ternTips())
+  press(cm, [{key: "Down"}])
+  out.push(ternTips())
+  press(cm, [{key: "Enter"}])
+  out.push(cm.getLine(3))
+  // Type and docs tooltips
+  cm.setCursor(0, 4)
+  ts.showType(cm, null, () => out.push("shown"))
+  out.push(ternTips())
+  ts.showDocs(cm, {line: 0, ch: 1})
+  out.push(ternTips())
+  // Definitions
+  cm.setCursor(3, 1)
+  ts.jumpToDef(cm)
+  out.push(sel(cm), JSON.stringify(ts.jumpStack))
+  ts.jumpBack(cm)
+  out.push(sel(cm), ts.jumpStack.length)
+  cm.setCursor(3, 0); cm.replaceRange(" ", {line: 3, ch: 0}); cm.setCursor(3, 0)
+  ts.jumpToDef(cm)
+  out.push(dialogEnter(cm, "x"), sel(cm))
+  // Refs and rename
+  cm.setCursor(0, 4)
+  ts.selectName(cm)
+  out.push(sel(cm))
+  cm.setCursor(0, 4)
+  ts.rename(cm)
+  out.push(dialogEnter(cm, "zz"), cm.getValue())
+  cm.setCursor(2, 4)
+  ts.rename(cm)
+  out.push(ternTips())
+  ts.hideDoc(cm)
+  ts.delDoc("[doc]")
+  out.push(Object.keys(ts.docs).length)
+  ts.destroy()
+  out.push(log.join("\n  "))
+  return out.join(" | ")
+}
+
+ADDON_CASES.tern_options = async place => {
+  const out = [], log = []
+  fakeTern(log, {
+    type: q => ({type: "fn() -> " + q.file}),
+    definition: q => ({url: "about:blank#nope"}),
+    documentation: {error: "boom"},
+    completions: q => ({start: {line: 0, ch: 2}, end: {line: 0, ch: 2}, guess: true, completions: [{name: "k", type: "string", doc: "K"}]})
+  })
+  const lines = []
+  for (let i = 0; i < 300; i++) lines.push(i % 40 == 5 ? "  function g" + i + "() {" : i % 40 == 30 ? "  }" : "    v" + i + ";")
+  const cm = CodeMirror(place, {value: lines.join("\n"), mode: "javascript"})
+  const cm2 = CodeMirror(place, {value: "a[\"\"]", mode: "javascript"})
+  const ts = new CodeMirror.TernServer({
+    fileFilter: (v, name, doc) => v.length + ":" + name + ":" + (doc === cm.getDoc() || doc === cm2.getDoc()),
+    responseFilter: (doc, query, req, err, data) => { out.push("filter " + doc.name + " " + JSON.stringify(query) + " " + req.files.length); return data },
+    showError: (c, msg) => out.push("error " + (c === cm || c === cm2) + " " + msg),
+    completionTip: d => "tip:" + d.doc,
+    typeTip: d => "TT " + d.type,
+    getFile: (name, c) => { out.push("getFile " + name); c("text of " + name) },
+    switchToDoc: (name, doc) => out.push("switch " + name)
+  })
+  ts.addDoc("main.js", cm.getDoc())
+  ts.addDoc("two.js", cm2.getDoc())
+  out.push(Object.keys(ts.docs).join(","))
+  ts.server.getFile("main.js", t => out.push("gf " + t))
+  ts.server.getFile("lib.js", t => out.push("gf " + t))
+  cm.replaceRange("x", {line: 150, ch: 4})
+  cm2.replaceRange("b", {line: 0, ch: 0})
+  await addonSleep(10)
+  cm.setCursor(150, 2)
+  ts.request(cm, "type", (e, d) => out.push("cb " + JSON.stringify(d)))
+  ts.showType(cm)
+  out.push(ternTips())
+  ts.showDocs(cm)
+  ts.jumpToDef(cm)
+  cm2.setCursor(0, 3)
+  ts.complete(cm2)
+  await addonSleep(10)
+  const ul = document.querySelector(".CodeMirror-hints")
+  out.push(ul ? [...ul.children].map(li => li.textContent + "=" + li.className).join(",") : "none", ternTips())
+  press(cm2, [{key: "Enter"}])
+  out.push(cm2.getValue())
+  ts.delDoc(cm2)
+  ts.delDoc(cm2.getDoc())
+  ts.delDoc(42)
+  out.push(Object.keys(ts.docs).join(","))
+  out.push(log.map(l => l.length > 300 ? l.slice(0, 300) + "..." : l).join("\n  "))
+  return out.join(" | ")
+}
+ADDON_UPSTREAM.push('addon/tern/tern.js')
