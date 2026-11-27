@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CodeMirror 5 in MoonBit</title>
+<link rel="stylesheet" href="css/codemirror.css">
+<link rel="stylesheet" href="addon/fold/foldgutter.css">
+<link rel="stylesheet" href="addon/hint/show-hint.css">
+<link rel="stylesheet" href="addon/dialog/dialog.css">
+<link rel="stylesheet" href="addon/search/matchesonscrollbar.css">
+<style>
+  :root { color-scheme: light; }
+  body { font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; color: #1f2328; background: #f6f8fa; }
+  main { max-width: 980px; margin: 0 auto; padding: 28px 20px 40px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  .lede { margin: 0 0 18px; color: #57606a; }
+  .lede a { color: #0969da; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin-bottom: 10px; font-size: 14px; }
+  .bar label { display: inline-flex; gap: 6px; align-items: center; }
+  select { font: inherit; padding: 2px 4px; }
+  .panel { border: 1px solid #d0d7de; border-radius: 6px; overflow: hidden; background: #fff; }
+  .CodeMirror { height: 460px; font-size: 14px; }
+  .CodeMirror-matchhighlight { background: rgba(255, 200, 0, .25); }
+  .CodeMirror-activeline-background { background: rgba(0, 0, 0, .04); }
+  #status { font-size: 13px; color: #57606a; margin-top: 8px; min-height: 1.5em; }
+  .keys { margin-top: 18px; font-size: 14px; color: #57606a; }
+  kbd { font: 12px ui-monospace, monospace; background: #fff; border: 1px solid #d0d7de; border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; }
+  footer { margin-top: 24px; font-size: 13px; color: #57606a; }
+</style>
+</head>
+<body>
+<main>
+  <h1>CodeMirror 5, ported to MoonBit</h1>
+  <p class="lede">The editor core, all language modes and all addons on this page are MoonBit, compiled to
+    JavaScript, behind the same <code>CodeMirror</code> API as the original.
+    <a href="https://github.com/bobzhang/codemirror.mbt">Source on GitHub</a> &middot;
+    <a href="https://mooncakes.io/docs/bobzhang/codemirror">mooncakes.io</a></p>
+  <div class="bar">
+    <label>Mode <select id="mode"></select></label>
+    <label>Theme <select id="theme">
+        <option>default</option>
+        <option>3024-day</option>
+        <option>3024-night</option>
+        <option>abbott</option>
+        <option>abcdef</option>
+        <option>ambiance-mobile</option>
+        <option>ambiance</option>
+        <option>ayu-dark</option>
+        <option>ayu-mirage</option>
+        <option>base16-dark</option>
+        <option>base16-light</option>
+        <option>bespin</option>
+        <option>blackboard</option>
+        <option>cobalt</option>
+        <option>colorforth</option>
+        <option>darcula</option>
+        <option>dracula</option>
+        <option>duotone-dark</option>
+        <option>duotone-light</option>
+        <option>eclipse</option>
+        <option>elegant</option>
+        <option>erlang-dark</option>
+        <option>gruvbox-dark</option>
+        <option>hopscotch</option>
+        <option>icecoder</option>
+        <option>idea</option>
+        <option>isotope</option>
+        <option>juejin</option>
+        <option>lesser-dark</option>
+        <option>liquibyte</option>
+        <option>lucario</option>
+        <option>material-darker</option>
+        <option>material-ocean</option>
+        <option>material-palenight</option>
+        <option>material</option>
+        <option>mbo</option>
+        <option>mdn-like</option>
+        <option>midnight</option>
+        <option>monokai</option>
+        <option>moxer</option>
+        <option>neat</option>
+        <option>neo</option>
+        <option>night</option>
+        <option>nord</option>
+        <option>oceanic-next</option>
+        <option>panda-syntax</option>
+        <option>paraiso-dark</option>
+        <option>paraiso-light</option>
+        <option>pastel-on-dark</option>
+        <option>railscasts</option>
+        <option>rubyblue</option>
+        <option>seti</option>
+        <option>shadowfox</option>
+        <option>solarized</option>
+        <option>ssms</option>
+        <option>the-matrix</option>
+        <option>tomorrow-night-bright</option>
+        <option>tomorrow-night-eighties</option>
+        <option>ttcn</option>
+        <option>twilight</option>
+        <option>vibrant-ink</option>
+        <option>xq-dark</option>
+        <option>xq-light</option>
+        <option>yeti</option>
+        <option>yonce</option>
+        <option>zenburn</option>
+    </select></label>
+    <label><input type="checkbox" id="wrap"> Wrap lines</label>
+    <label><input type="checkbox" id="ce"> contenteditable input</label>
+  </div>
+  <div class="panel"><div id="editor"></div></div>
+  <div id="status"></div>
+  <p class="keys">
+    <kbd>Ctrl-Space</kbd> complete &middot; <kbd>Ctrl-Q</kbd> fold &middot;
+    <kbd>Ctrl-F</kbd> / <kbd>Ctrl-G</kbd> search &middot; <kbd>Shift-Ctrl-F</kbd> replace &middot;
+    <kbd>Ctrl-/</kbd> toggle comment &middot; <kbd>Alt-G</kbd> jump to line &middot;
+    <kbd>Ctrl-Z</kbd> undo &middot; on macOS use <kbd>Cmd</kbd>.
+    Brackets close themselves, matching brackets and selected words are highlighted.
+  </p>
+  <footer>A port of <a href="https://codemirror.net/5/">CodeMirror 5</a> (MIT) by Marijn Haverbeke and others.</footer>
+</main>
+<script src="codemirror.js"></script>
+<script>
+const samples = {
+  "text/x-moonbit": `///|
+/// A tiny expression evaluator.
+enum Expr {
+  Num(Int)
+  Add(Expr, Expr)
+  Mul(Expr, Expr)
+} derive(Show)
+
+///|
+fn eval(e : Expr) -> Int {
+  match e {
+    Num(n) => n
+    Add(a, b) => eval(a) + eval(b)
+    Mul(a, b) => eval(a) * eval(b)
+  }
+}
+
+///|
+pub fn greet(name~ : String, times? : Int = 1) -> String {
+  let parts = []
+  for i in 0..<times {
+    parts.push("Hello, \\{name}! (\\{i + 1})")
+  }
+  parts.join("\\n")
+}
+
+///|
+test "eval" {
+  let e = Add(Num(1), Mul(Num(2), Num(3)))
+  inspect(eval(e), content="7")
+  let doc =
+    #|multiline strings
+    #|keep "quotes" as is
+  println(@json.stringify(doc))
+}
+`,
+  "javascript": `// Fibonacci, with a twist
+function fib(n) {
+  let [a, b] = [0, 1];
+  for (let i = 0; i < n; i++) [a, b] = [b, a + b];
+  return a;
+}
+
+const nums = Array.from({length: 10}, (_, i) => fib(i));
+console.log(\`fib: \${nums.join(", ")}\`, /\\d+/g.test("42"));
+`,
+  "text/x-python": `import math
+
+class Circle:
+    """A circle with a radius."""
+    def __init__(self, r: float):
+        self.r = r
+
+    @property
+    def area(self) -> float:
+        return math.pi * self.r ** 2
+
+print([Circle(r).area for r in range(1, 4)])
+`,
+  "text/x-rustsrc": `use std::collections::HashMap;
+
+fn word_counts(text: &str) -> HashMap<&str, usize> {
+    let mut counts = HashMap::new();
+    for w in text.split_whitespace() {
+        *counts.entry(w).or_insert(0) += 1;
+    }
+    counts
+}
+`,
+  "text/x-go": `package main
+
+import "fmt"
+
+func main() {
+\tch := make(chan int)
+\tgo func() { ch <- 42 }()
+\tfmt.Println("answer:", <-ch)
+}
+`,
+  "text/x-haskell": `module Main where
+
+quicksort :: Ord a => [a] -> [a]
+quicksort [] = []
+quicksort (p:xs) = quicksort [x | x <- xs, x < p] ++ [p] ++ quicksort [x | x <- xs, x >= p]
+
+main = print (quicksort [3, 1, 4, 1, 5, 9, 2, 6])
+`,
+  "text/x-ocaml": `let rec fold_left f acc = function
+  | [] -> acc
+  | x :: xs -> fold_left f (f acc x) xs
+
+let () = Printf.printf "%d\\n" (fold_left ( + ) 0 [1; 2; 3])
+`,
+  "text/x-csrc": `#include <stdio.h>
+
+/* Print the first few squares. */
+int main(void) {
+    for (int i = 1; i <= 5; i++)
+        printf("%d\\n", i * i);
+    return 0;
+}
+`,
+  "css": `/* A tiny stylesheet */
+@media screen and (max-width: 600px) {
+  body { margin: 0; }
+}
+
+.CodeMirror {
+  border: 1px solid #ccc;
+  font-family: monospace;
+  color: #333 !important;
+}
+`,
+  "htmlmixed": `<!doctype html>
+<html>
+  <head>
+    <style>
+      h1 { color: tomato; }
+    </style>
+  </head>
+  <body>
+    <h1 class="title">Hello &amp; welcome</h1>
+    <script>
+      document.querySelector("h1").onclick = () => alert("hi");
+    <\/script>
+  </body>
+</html>
+`,
+  "text/x-markdown": `# Markdown
+
+Some *emphasis*, **strong** text and \`code\`.
+
+- a list
+- with [a link](https://codemirror.net/5/)
+
+\`\`\`js
+console.log("fenced code")
+\`\`\`
+`,
+  "text/x-sql": `-- Top customers
+SELECT c.name, SUM(o.total) AS spent
+FROM customers c
+JOIN orders o ON o.customer_id = c.id
+WHERE o.created_at >= DATE '2024-01-01'
+GROUP BY c.name
+ORDER BY spent DESC
+LIMIT 10;
+`,
+  "text/x-yaml": `# Service config
+name: demo
+replicas: 3
+env:
+  - name: LOG_LEVEL
+    value: debug
+ports: [80, 443]
+`,
+  "text/x-sh": `#!/bin/sh
+for f in *.txt; do
+  echo "processing $f"
+  wc -l "$f" | awk '{ print $1 }'
+done
+`,
+}
+const names = {"text/x-moonbit": "MoonBit", "javascript": "JavaScript", "text/x-python": "Python", "text/x-rustsrc": "Rust",
+  "text/x-go": "Go", "text/x-haskell": "Haskell", "text/x-ocaml": "OCaml", "text/x-csrc": "C", "css": "CSS",
+  "htmlmixed": "HTML", "text/x-markdown": "Markdown", "text/x-sql": "SQL", "text/x-yaml": "YAML", "text/x-sh": "Shell"}
+
+const modeSel = document.getElementById("mode")
+for (const m of Object.keys(samples)) modeSel.add(new Option(names[m], m))
+
+const params = new URLSearchParams(location.search)
+const startMode = samples[params.get("mode")] ? params.get("mode") : "text/x-moonbit"
+const startTheme = params.get("theme") || "default"
+modeSel.value = startMode
+
+const cm = CodeMirror(document.getElementById("editor"), {
+  value: samples[startMode],
+  mode: startMode,
+  lineNumbers: true,
+  indentUnit: 2,
+  tabSize: 4,
+  foldGutter: true,
+  gutters: ["CodeMirror-linenumbers", "CodeMirror-foldgutter"],
+  matchBrackets: true,
+  autoCloseBrackets: true,
+  styleActiveLine: true,
+  highlightSelectionMatches: {showToken: /\w/, annotateScrollbar: true},
+  extraKeys: {
+    "Ctrl-Space": "autocomplete",
+    "Ctrl-Q": cm => cm.foldCode(cm.getCursor()),
+    "Ctrl-/": "toggleComment", "Cmd-/": "toggleComment",
+  },
+  hintOptions: {completeSingle: false},
+})
+
+function loadTheme(name) {
+  if (name != "default" && !document.getElementById("theme-" + name)) {
+    const l = document.createElement("link")
+    l.rel = "stylesheet"; l.id = "theme-" + name; l.href = "css/theme/" + name + ".css"
+    document.head.appendChild(l)
+  }
+  cm.setOption("theme", name)
+  document.getElementById("theme").value = name
+}
+loadTheme(startTheme)
+
+function updateUrl() {
+  const p = new URLSearchParams()
+  if (modeSel.value != "text/x-moonbit") p.set("mode", modeSel.value)
+  if (cm.getOption("theme") != "default") p.set("theme", cm.getOption("theme"))
+  history.replaceState(null, "", p.toString() ? "?" + p : location.pathname)
+}
+modeSel.onchange = () => {
+  cm.setOption("mode", modeSel.value)
+  cm.setValue(samples[modeSel.value])
+  cm.clearHistory()
+  updateUrl()
+  cm.focus()
+}
+document.getElementById("theme").onchange = e => { loadTheme(e.target.value); updateUrl() }
+document.getElementById("wrap").onchange = e => cm.setOption("lineWrapping", e.target.checked)
+document.getElementById("ce").onchange = e => cm.setOption("inputStyle", e.target.checked ? "contenteditable" : "textarea")
+
+const status = document.getElementById("status")
+function showStatus() {
+  const pos = cm.getCursor(), tok = cm.getTokenAt(pos, true)
+  status.textContent = "Line " + (pos.line + 1) + ", column " + (pos.ch + 1) +
+    (tok.type ? " · token: " + tok.type : "") + " · mode: " + cm.getModeAt(pos).name
+}
+cm.on("cursorActivity", showStatus)
+showStatus()
+cm.focus()
+</script>
+</body>
+</html>

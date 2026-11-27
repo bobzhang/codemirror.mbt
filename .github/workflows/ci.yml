@@ -10,7 +10,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Install MoonBit
         run: |
@@ -30,6 +30,9 @@ jobs:
           moon info --target js
           git diff --exit-code -- '*.mbti'
 
+      - name: Unit tests
+        run: moon test --target js
+
       - name: Build
         run: moon build --target js
 
@@ -39,7 +42,7 @@ jobs:
           git -C .repos/codemirror5 fetch -q --depth 1 https://github.com/codemirror/codemirror5 9b4f0603cb042286a7ac2262b98245493d0d7e4b
           git -C .repos/codemirror5 checkout -q FETCH_HEAD
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
 

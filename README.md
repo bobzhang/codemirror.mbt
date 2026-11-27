@@ -7,6 +7,10 @@ A port of [CodeMirror 5](https://codemirror.net/5/) (v5.65.21) to
 backend. The editor core is a faithful, file-by-file translation of
 `src/` from the upstream repository, and runs in the browser.
 
+**[Live demo](https://bobzhang.github.io/codemirror.mbt/)**: the port running
+in your browser, with the MoonBit mode, 13 other languages, all themes and
+the main addons. It is built from `site/` by `.github/workflows/pages.yml`.
+
 ## Status
 
 - **Editor core: complete.** Document model (B-tree of lines, marked text,
@@ -27,6 +31,12 @@ backend. The editor core is a faithful, file-by-file translation of
   `tools/extract_simple_modes.js`. The remaining upstream modes run through
   the JavaScript API. `test/compare_tokens.js` compares token output of
   native modes with upstream.
+- **A MoonBit mode** (`modes/moonbit`, MIME `text/x-moonbit`), which isn't
+  part of upstream. It is a simple-mode rule table covering keywords, types,
+  definitions, labelled arguments (`x~`, `y?`), `@pkg` qualifiers,
+  attributes, numbers, `//` and `///|` comments, strings with nested `\{...}`
+  interpolation, and `#|` / `$|` multiline strings. Indentation follows
+  brackets, with folding, comment toggling and bracket closing configured.
 - **Native MoonBit addons** (all of upstream's `addon/` scripts, in
   `addon/<group>/`): `comment` (comment, continuecomment), `dialog`,
   `display` (autorefresh, fullscreen, panel, placeholder, rulers), `edit`
