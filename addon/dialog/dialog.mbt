@@ -9,7 +9,7 @@ using @core {type Editor}
 
 ///|
 /// What to show in a dialog: HTML source or a (detached) DOM element.
-pub enum Template {
+pub(all) enum Template {
   Html(String)
   Element(Node)
 }

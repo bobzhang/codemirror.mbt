@@ -29,7 +29,7 @@ pub struct DialogOptions {
 }
 pub fn DialogOptions::new(bottom? : Bool, value? : String, select_value_on_open? : Bool, on_input? : (@js.Event, String, (String?) -> Unit) -> Unit, on_key_up? : (@js.Event, String, (String?) -> Unit) -> Unit, on_key_down? : (@js.Event, String, (String?) -> Unit) -> Bool, close_on_enter? : Bool, close_on_blur? : Bool, on_close? : (@js.Node) -> Unit) -> Self
 
-pub enum Template {
+pub(all) enum Template {
   Html(String)
   Element(@js.Node)
 }

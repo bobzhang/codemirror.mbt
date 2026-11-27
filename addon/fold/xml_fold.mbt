@@ -359,7 +359,7 @@ fn xml_find(cm : Editor, start : Pos) -> (FoldRange?, Bool) {
 
 ///|
 /// Whether the cursor is at the opening or closing tag.
-pub enum TagSide {
+pub(all) enum TagSide {
   AtOpen
   AtClose
 }

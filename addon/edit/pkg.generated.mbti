@@ -43,13 +43,13 @@ pub struct BracketMatch {
   forward : Bool
 }
 
-pub enum BracketScan {
+pub(all) enum BracketScan {
   Found(@core.Pos, String)
   NotFound
   GaveUp
 }
 
-pub enum StyleFilter {
+pub(all) enum StyleFilter {
   AnyStyle
   WithStyle(String?)
 }

@@ -206,3 +206,108 @@ window.ADDON_UPSTREAM = ['mode/javascript/javascript.js', 'mode/css/css.js', 'mo
   'addon/fold/indent-fold.js', 'addon/fold/markdown-fold.js', 'addon/fold/xml-fold.js',
   'addon/fold/foldgutter.js', 'addon/edit/closebrackets.js', 'addon/edit/closetag.js',
   'addon/edit/matchtags.js', 'addon/edit/continuelist.js', 'addon/edit/trailingspace.js']
+
+// ---- search ----
+function dialogEnter(cm, value, shift) {
+  const inp = cm.getWrapperElement().querySelector(".CodeMirror-dialog input")
+  if (!inp) return "no-dialog"
+  inp.value = value
+  inp.dispatchEvent(new KeyboardEvent("keydown", {keyCode: 13, shiftKey: !!shift, bubbles: true}))
+  return "ok"
+}
+function dialogs(cm) { return cm.getWrapperElement().querySelectorAll(".CodeMirror-dialog").length }
+function clickButton(cm, i) {
+  const b = cm.getWrapperElement().querySelectorAll(".CodeMirror-dialog button")[i]
+  if (!b) return "no-button"
+  b.dispatchEvent(new MouseEvent("click", {bubbles: true}))
+  return "ok"
+}
+function sel(cm) { return cm.listSelections().map(r => `${r.anchor.line}:${r.anchor.ch}-${r.head.line}:${r.head.ch}`).join(",") }
+const searchText = "foo bar Foo\nbaz foo\nfoofoo\nlast foo"
+ADDON_CASES.search_find = place => {
+  const cm = CodeMirror(place, {value: searchText})
+  const out = []
+  cm.execCommand("find"); out.push(dialogs(cm), dialogEnter(cm, "foo"), sel(cm), dialogs(cm))
+  out.push(cm.getWrapperElement().querySelectorAll(".cm-searching").length)
+  cm.execCommand("findNext"); out.push(sel(cm))
+  cm.execCommand("findNext"); out.push(sel(cm))
+  cm.execCommand("findPrev"); out.push(sel(cm))
+  cm.execCommand("clearSearch"); out.push(cm.getWrapperElement().querySelectorAll(".cm-searching").length)
+  cm.setCursor(0, 0); cm.execCommand("find"); dialogEnter(cm, "/f(o+)/i"); out.push(sel(cm))
+  cm.execCommand("findNext"); out.push(sel(cm))
+  cm.execCommand("clearSearch")
+  cm.setCursor(0, 0); cm.execCommand("find"); dialogEnter(cm, "Foo"); out.push(sel(cm))
+  cm.execCommand("clearSearch")
+  cm.setCursor(0, 0); cm.execCommand("find"); dialogEnter(cm, "a\\nb"); out.push(sel(cm))
+  cm.execCommand("clearSearch")
+  cm.setCursor(0, 0); cm.execCommand("find"); dialogEnter(cm, "zzz"); out.push(sel(cm))
+  cm.execCommand("clearSearch")
+  return out.join(" | ")
+}
+ADDON_CASES.search_persistent = place => {
+  const cm = CodeMirror(place, {value: searchText})
+  const out = []
+  cm.execCommand("findPersistent"); out.push(dialogs(cm), dialogEnter(cm, "foo"), sel(cm), dialogs(cm))
+  dialogEnter(cm, "foo"); out.push(sel(cm))
+  dialogEnter(cm, "foo", true); out.push(sel(cm))
+  dialogEnter(cm, "baz"); out.push(sel(cm))
+  const inp = cm.getWrapperElement().querySelector(".CodeMirror-dialog input")
+  inp.dispatchEvent(new KeyboardEvent("keydown", {keyCode: 27, bubbles: true})); out.push(dialogs(cm))
+  cm.setSelection(CodeMirror.Pos(1, 4), CodeMirror.Pos(1, 7))
+  cm.execCommand("findPersistentNext"); out.push(sel(cm), dialogs(cm))
+  return out.join(" | ")
+}
+ADDON_CASES.search_replace = place => {
+  const cm = CodeMirror(place, {value: searchText})
+  const out = []
+  cm.execCommand("replaceAll"); out.push(dialogEnter(cm, "foo")); out.push(dialogEnter(cm, "X\\tY")); out.push(JSON.stringify(cm.getValue()))
+  cm.setValue(searchText)
+  cm.execCommand("replaceAll"); dialogEnter(cm, "/f(o+)/"); dialogEnter(cm, "<$1|$2>"); out.push(JSON.stringify(cm.getValue()))
+  cm.setValue(searchText); cm.setCursor(0, 0)
+  cm.execCommand("replace"); dialogEnter(cm, "foo"); dialogEnter(cm, "Q")
+  out.push(sel(cm), clickButton(cm, 0), JSON.stringify(cm.getValue()), sel(cm))
+  out.push(clickButton(cm, 1), sel(cm))
+  out.push(clickButton(cm, 2), JSON.stringify(cm.getValue()), dialogs(cm))
+  return out.join(" | ")
+}
+ADDON_CASES.search_jump = place => {
+  const cm = CodeMirror(place, {value: "a\nb\nc\nd\ne\nf\ng\nh\ni\nj"})
+  const out = []
+  for (const v of ["3:1", "50%", "+2", "-1", ":7", "+10%", "junk", ""]) {
+    cm.execCommand("jumpToLine"); dialogEnter(cm, v); out.push(sel(cm))
+    if (dialogs(cm)) cm.getWrapperElement().querySelector(".CodeMirror-dialog").remove()
+  }
+  out.push(CodeMirror.keyMap["default"]["Alt-G"])
+  return out.join(" | ")
+}
+ADDON_CASES.search_highlighter = async place => {
+  const cm = CodeMirror(place, {value: "foo bar foo\nfoofoo foo_x\nbar foo"})
+  const count = () => cm.getWrapperElement().querySelectorAll(".cm-matchhighlight").length
+  const out = []
+  cm.setOption("highlightSelectionMatches", true); cm.focus()
+  cm.setSelection(CodeMirror.Pos(0, 0), CodeMirror.Pos(0, 3)); await addonSleep(150); out.push(count())
+  cm.setSelection(CodeMirror.Pos(0, 0), CodeMirror.Pos(0, 1)); await addonSleep(150); out.push(count())
+  cm.setOption("highlightSelectionMatches", {showToken: /\w/, annotateScrollbar: true}); cm.focus()
+  cm.setCursor(0, 1); await addonSleep(150); out.push(count())
+  cm.setOption("highlightSelectionMatches", {wordsOnly: true, minChars: 1})
+  cm.setSelection(CodeMirror.Pos(1, 0), CodeMirror.Pos(1, 3)); await addonSleep(150); out.push(count())
+  cm.setSelection(CodeMirror.Pos(0, 4), CodeMirror.Pos(0, 7)); await addonSleep(150); out.push(count())
+  cm.setOption("highlightSelectionMatches", false); out.push(count())
+  return out.join(" | ")
+}
+ADDON_CASES.search_annotations = place => {
+  const cm = CodeMirror(place, {value: searchText + "\n" + "x\n".repeat(30) + "foo"})
+  cm.display.barWidth = 5
+  const ann = cm.showMatchesOnScrollbar("foo", true, "my-match")
+  const n1 = cm.getWrapperElement().querySelectorAll(".my-match").length
+  ann.clear()
+  const n2 = cm.getWrapperElement().querySelectorAll(".my-match").length
+  const a = cm.annotateScrollbar("other")
+  a.update([{from: CodeMirror.Pos(0, 0), to: CodeMirror.Pos(0, 1), id: "x"}, {from: CodeMirror.Pos(20, 0), to: CodeMirror.Pos(20, 1)}])
+  const els = [...cm.getWrapperElement().querySelectorAll(".other")].map(e => e.getAttribute("annotation-id"))
+  a.clear()
+  return [n1, n2, JSON.stringify(els), a.options.className].join(" | ")
+}
+ADDON_UPSTREAM.push('addon/dialog/dialog.js', 'addon/search/searchcursor.js', 'addon/scroll/annotatescrollbar.js',
+  'addon/search/matchesonscrollbar.js', 'addon/search/search.js', 'addon/search/jump-to-line.js',
+  'addon/search/match-highlighter.js')

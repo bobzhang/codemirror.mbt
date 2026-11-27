@@ -89,7 +89,7 @@ pub struct BracketMatch {
 
 ///|
 /// The result of scanning for a bracket.
-pub enum BracketScan {
+pub(all) enum BracketScan {
   Found(Pos, String)
   /// No bracket up to the document's edge.
   NotFound
@@ -99,7 +99,7 @@ pub enum BracketScan {
 
 ///|
 /// Which token style brackets must have to count.
-pub enum StyleFilter {
+pub(all) enum StyleFilter {
   AnyStyle
   /// The token type (`None` for unstyled text).
   WithStyle(String?)

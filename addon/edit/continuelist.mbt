@@ -2,14 +2,16 @@
 
 ///|
 let list_re : RegExp = RegExp::new(
-  #|^(\s*)(>[> ]*|[*+-] \[[x ]\]\s|[*+-]\s|(\d+)([.)]))(\s*)
-  ,
+  (
+    #|^(\s*)(>[> ]*|[*+-] \[[x ]\]\s|[*+-]\s|(\d+)([.)]))(\s*)
+  ),
 )
 
 ///|
 let empty_list_re : RegExp = RegExp::new(
-  #|^(\s*)(>[> ]*|[*+-] \[[x ]\]|[*+-]|(\d+)[.)])(\s*)$
-  ,
+  (
+    #|^(\s*)(>[> ]*|[*+-] \[[x ]\]|[*+-]|(\d+)[.)])(\s*)$
+  ),
 )
 
 ///|
@@ -22,7 +24,7 @@ let blank_re : RegExp = RegExp::new("^\\s*$")
 let quote_end_re : RegExp = RegExp::new(">\\s*$")
 
 ///|
-fn group(m : @js.Match, i : Int) -> String {
+fn group(m : @js.Match, i : Int32) -> String {
   m.group(i).unwrap_or("undefined")
 }
 
@@ -33,8 +35,7 @@ extern "js" fn parse_int(s : String) -> Double = "(s) => parseInt(s, 10)"
 extern "js" fn number_string(d : Double) -> String = "(d) => String(d)"
 
 ///|
-extern "js" fn js_replace(s : String, re : RegExp, rep : String) -> String =
-  "(s, r, p) => s.replace(r, p)"
+extern "js" fn js_replace(s : String, re : RegExp, rep : String) -> String = "(s, r, p) => s.replace(r, p)"
 
 ///|
 fn run_newline_and_indent(cm : Editor) -> Unit raise {
@@ -56,7 +57,8 @@ pub fn newline_and_indent_continue_markdown_list(cm : Editor) -> Unit raise {
       cm.get_mode(),
       cm.get_state_after(line=pos.line),
     )
-    if inner_mode.name != "markdown" && inner_mode.helper_type != Some("markdown") {
+    if inner_mode.name != "markdown" &&
+      inner_mode.helper_type != Some("markdown") {
       run_newline_and_indent(cm)
       return
     }
@@ -76,16 +78,19 @@ pub fn newline_and_indent_continue_markdown_list(cm : Editor) -> Unit raise {
       let end_of_quote = in_quote && quote_end_re.matches(line)
       let end_of_list = !quote_end_re.matches(line)
       if end_of_quote || end_of_list {
-        cm.replace_range("", Pos::new(pos.line, 0), to=Pos::new(pos.line, pos.ch + 1))
+        cm.replace_range(
+          "",
+          Pos::new(pos.line, 0),
+          to=Pos::new(pos.line, pos.ch + 1),
+        )
       }
       replacements.push("\n")
     } else {
       let indent = group(m, 1)
       let after = group(m, 5)
       let marker = group(m, 2)
-      let numbered = !(
-        unordered_list_re.matches(marker) || @js.str_index_of(marker, ">", 0) >= 0
-      )
+      let numbered = !(unordered_list_re.matches(marker) ||
+        @js.str_index_of(marker, ">", 0) >= 0)
       let bullet = if numbered {
         number_string(parse_int(group(m, 3)) + 1.0) + group(m, 4)
       } else {
@@ -159,7 +164,6 @@ fn increment_remaining_markdown_list_numbers(cm : Editor, pos : Pos) -> Unit {
 ///|
 fn init {
   @core.define_command(
-    "newlineAndIndentContinueMarkdownList",
-    newline_and_indent_continue_markdown_list,
+    "newlineAndIndentContinueMarkdownList", newline_and_indent_continue_markdown_list,
   )
 }

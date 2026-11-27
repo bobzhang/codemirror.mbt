@@ -2,24 +2,47 @@
 package "codemirror/cm5/addon/search"
 
 import {
+  "codemirror/cm5/addon/scroll",
   "codemirror/cm5/core",
   "codemirror/cm5/js",
 }
 
 // Values
+pub fn clear_search(@core.Editor) -> Unit
+
 pub fn cursor_to_js(SearchCursor) -> @js.JsVal
 
 pub fn get_search_cursor(@core.Editor, Query, pos? : @core.Pos) -> SearchCursor
 
+pub fn jump_to_line(@core.Editor) -> Unit
+
+pub fn parse_query(String) -> SearchQuery
+
 pub fn select_matches(@core.Editor, Query) -> Unit
+
+pub fn show_matches_on_scrollbar(@core.Editor, Query, class_name? : String, max_matches? : Int32, scroll_button_height? : Int32) -> SearchAnnotation
 
 // Errors
 
 // Types and methods
-pub enum Query {
+type Gap
+
+pub(all) enum Query {
   Text(String, case_fold~ : Bool)
   Pattern(@js.RegExp, multiline~ : Bool)
 }
+
+pub struct SearchAnnotation {
+  cm : @core.Editor
+  annotation : @scroll.Annotation
+  query : Query
+  max_matches : Int32
+  mut gap : Gap?
+  matches : Array[@scroll.ScrollAnnotation]
+  mut update : Int32?
+  mut change_handler : (Array[@core.EvArg]) -> Unit
+}
+pub fn SearchAnnotation::clear(Self) -> Unit
 
 pub struct SearchCursor {
   doc : @core.Doc
@@ -39,6 +62,11 @@ pub fn SearchCursor::match_group(Self, Int32) -> String?
 pub fn SearchCursor::new(@core.Doc, Query, pos? : @core.Pos) -> Self
 pub fn SearchCursor::replace(Self, String, origin? : String) -> Unit
 pub fn SearchCursor::to(Self) -> @core.Pos?
+
+pub(all) enum SearchQuery {
+  QueryString(String)
+  QueryRegExp(@js.RegExp)
+}
 
 // Type aliases
 

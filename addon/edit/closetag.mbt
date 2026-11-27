@@ -2,15 +2,15 @@
 
 ///|
 let html_dont_close : Array[String] = [
-  "area", "base", "br", "col", "command", "embed", "hr", "img", "input", "keygen", "link",
-  "meta", "param", "source", "track", "wbr",
+  "area", "base", "br", "col", "command", "embed", "hr", "img", "input", "keygen",
+  "link", "meta", "param", "source", "track", "wbr",
 ]
 
 ///|
 let html_indent : Array[String] = [
   "applet", "blockquote", "body", "button", "div", "dl", "fieldset", "form", "frameset",
-  "h1", "h2", "h3", "h4", "h5", "h6", "head", "html", "iframe", "layer", "legend", "object",
-  "ol", "p", "select", "table", "ul",
+  "h1", "h2", "h3", "h4", "h5", "h6", "head", "html", "iframe", "layer", "legend",
+  "object", "ol", "p", "select", "table", "ul",
 ]
 
 ///|
@@ -18,9 +18,11 @@ fn json_strings(j : Json?) -> Array[String]? {
   match j {
     Some(Array(a)) =>
       Some(
-        a.map(x => match x {
-          String(s) => s
-          _ => x.stringify()
+        a.map(x => {
+          match x {
+            String(s) => s
+            _ => x.stringify()
+          }
         }),
       )
     _ => None
@@ -81,7 +83,11 @@ fn auto_close_gt(cm : Editor) -> Unit raise {
       None => if html { Some(html_indent) } else { None }
     }
     if tok.end > pos.ch {
-      tag_name = @js.str_slice(tag_name, 0, tag_name.length() - tok.end + pos.ch)
+      tag_name = @js.str_slice(
+        tag_name,
+        0,
+        tag_name.length() - tok.end + pos.ch,
+      )
     }
     let lower_tag_name = @js.to_lower(tag_name)
     let tag_close = match tag_info {
@@ -104,12 +110,10 @@ fn auto_close_gt(cm : Editor) -> Unit raise {
       ) ||
       (tok.type_ == Some("tag") && tag_close) ||
       @js.str_index_of(tok.string, "/", 0) == pos.ch - tok.start - 1 ||
-      (
-        match dont_close_tags {
-          Some(t) => t.contains(lower_tag_name)
-          None => false
-        }
-      ) ||
+      (match dont_close_tags {
+        Some(t) => t.contains(lower_tag_name)
+        None => false
+      }) ||
       closing_tag_exists(cm, context, tag_name, pos, true) {
       raise @core.Pass
     }
@@ -139,7 +143,12 @@ fn auto_close_gt(cm : Editor) -> Unit raise {
   let dont_indent = json_truthy(tag_option(opt, "dontIndentOnAutoClose"))
   for i = ranges.length() - 1; i >= 0; i = i - 1 {
     let (indent, text, new_pos) = replacements[i]
-    cm.replace_range(text, ranges[i].head(), to=ranges[i].anchor(), origin="+insert")
+    cm.replace_range(
+      text,
+      ranges[i].head(),
+      to=ranges[i].anchor(),
+      origin="+insert",
+    )
     let sel = cm.list_selections().copy()
     sel[i] = @core.Range::new(new_pos, new_pos)
     cm.set_selections(sel)
@@ -192,7 +201,8 @@ fn auto_close_current(cm : Editor, typing_slash : Bool) -> Unit raise {
       } else {
         ""
       }
-      if context.length() > 0 && closing_tag_exists(cm, context, top, pos, false) {
+      if context.length() > 0 &&
+        closing_tag_exists(cm, context, top, pos, false) {
         raise @core.Pass
       }
       head + top

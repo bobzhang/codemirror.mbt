@@ -55,7 +55,7 @@ pub fn xml_finder(@core.Editor, @core.Pos) -> FoldRange?
 // Errors
 
 // Types and methods
-pub enum FoldForce {
+pub(all) enum FoldForce {
   Toggle
   Fold
   Unfold
@@ -80,14 +80,14 @@ pub(all) struct FoldRange {
   to : @core.Pos
 }
 
-pub enum FoldWidget {
+pub(all) enum FoldWidget {
   WidgetText(String)
   WidgetNode(@js.Node)
   WidgetFn((@core.Pos, @core.Pos) -> FoldWidget)
   NoWidget
 }
 
-pub enum Indicator {
+pub(all) enum Indicator {
   IndicatorClass(String)
   IndicatorNode(@js.Node)
 }
@@ -110,7 +110,7 @@ pub struct TagPos {
   to : @core.Pos
 }
 
-pub enum TagSide {
+pub(all) enum TagSide {
   AtOpen
   AtClose
 }

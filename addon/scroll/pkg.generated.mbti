@@ -1,0 +1,48 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "codemirror/cm5/addon/scroll"
+
+import {
+  "codemirror/cm5/core",
+  "codemirror/cm5/js",
+}
+
+// Values
+pub fn annotate_scrollbar(@core.Editor, AnnotationOptions) -> Annotation
+
+pub fn annotation_to_js(Annotation, @js.JsVal) -> @js.JsVal
+
+// Errors
+
+// Types and methods
+pub struct Annotation {
+  cm : @core.Editor
+  options : AnnotationOptions
+  button_height : Int32
+  mut annotations : Array[ScrollAnnotation]
+  mut do_redraw : Int32?
+  mut do_update : Int32?
+  div : @js.Node
+  mut h_scale : Double
+  handlers : Array[(String, (Array[@core.EvArg]) -> Unit)]
+}
+pub fn Annotation::clear(Self) -> Unit
+pub fn Annotation::compute_scale(Self) -> Bool
+pub fn Annotation::redraw(Self, compute? : Bool) -> Unit
+pub fn Annotation::update(Self, Array[ScrollAnnotation]) -> Unit
+
+pub struct AnnotationOptions {
+  class_name : String
+  scroll_button_height : Int32?
+  listen_for_changes : Bool
+}
+pub fn AnnotationOptions::new(class_name? : String, scroll_button_height? : Int32, listen_for_changes? : Bool) -> Self
+
+pub(all) struct ScrollAnnotation {
+  from : @core.Pos
+  to : @core.Pos
+  id : String?
+}
+
+// Type aliases
+
+// Traits

@@ -437,7 +437,7 @@ fn search_string_backward(
 
 ///|
 /// What a search cursor looks for.
-pub enum Query {
+pub(all) enum Query {
   /// A literal string, optionally case-insensitive.
   Text(String, case_fold~ : Bool)
   /// A regular expression; `multiline` (the default) lets matches span

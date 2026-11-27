@@ -19,7 +19,7 @@ pub type RangeFinder = (Editor, Pos) -> FoldRange?
 
 ///|
 /// What replaces folded code.
-pub enum FoldWidget {
+pub(all) enum FoldWidget {
   WidgetText(String)
   WidgetNode(Node)
   WidgetFn((Pos, Pos) -> FoldWidget)
@@ -29,7 +29,7 @@ pub enum FoldWidget {
 
 ///|
 /// A gutter indicator: a class name or an element (cloned for each line).
-pub enum Indicator {
+pub(all) enum Indicator {
   IndicatorClass(String)
   IndicatorNode(Node)
 }
@@ -162,7 +162,7 @@ extern "js" fn clone_node(n : Node) -> Node = "(n) => n.cloneNode(true)"
 
 ///|
 /// How `fold_code` treats an existing fold.
-pub enum FoldForce {
+pub(all) enum FoldForce {
   /// Fold if unfolded, unfold if folded.
   Toggle
   /// Only fold.
