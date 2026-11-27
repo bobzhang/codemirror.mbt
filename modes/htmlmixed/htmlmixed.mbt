@@ -273,6 +273,35 @@ impl @mode.ModeState for HtmlState with fn get(self, key) {
 }
 
 ///|
+extern "js" fn to_regexp(v : @js.JsVal) -> @js.RegExp =
+  #|(v) => v instanceof RegExp ? v : new RegExp(String(v))
+
+///|
+/// A regexp given in the mode options: a source string, an object with
+/// `source` and `flags`, or a JavaScript RegExp passed by reference.
+fn regexp_of_json(j : Json) -> @js.RegExp? {
+  match j {
+    String(s) => Some(re(s))
+    Object(o) if o.get("source") is Some(String(src)) =>
+      Some(
+        re(
+          src,
+          flags=match o.get("flags") {
+            Some(String(f)) => f
+            _ => ""
+          },
+        ),
+      )
+    Null => None
+    _ =>
+      match @mode.foreign_value(j) {
+        Some(v) => Some(to_regexp(v))
+        None => None
+      }
+  }
+}
+
+///|
 /// Create an HTML mode with embedded JavaScript and CSS.
 pub fn htmlmixed_mode(
   config : @mode.ModeConfig,
@@ -293,17 +322,48 @@ pub fn htmlmixed_mode(
     @mode.ModeSpec::new("xml", options=xml_opts),
   )
   let tags = default_tags()
-  // Extra script types: [{matches: regexp source, mode: spec}].
+  // Extra tags: {tag: [[attr, regexp, mode], ...]}, added in front of the
+  // defaults like the original's `addTags`.
+  match spec.get("tags") {
+    Some(Object(config_tags)) =>
+      for tag, add in config_tags {
+        let to = match tags.get(tag) {
+          Some(t) => t
+          None => {
+            let t = []
+            tags[tag] = t
+            t
+          }
+        }
+        guard add is Array(add) else { continue }
+        for i = add.length() - 1; i >= 0; i = i - 1 {
+          match add[i] {
+            Array([attr, pat, String(mode), ..]) =>
+              to.insert(0, {
+                attr: match attr {
+                  String(a) if a != "" => Some(a)
+                  _ => None
+                },
+                re: regexp_of_json(pat),
+                mode,
+              })
+            _ => ()
+          }
+        }
+      }
+    _ => ()
+  }
+  // Extra script types: [{matches: regexp, mode: spec}].
   match spec.get("scriptTypes") {
     Some(Array(types)) =>
       for i = types.length() - 1; i >= 0; i = i - 1 {
         match types[i] {
           Object(o) =>
             match (o.get("matches"), o.get("mode")) {
-              (Some(String(m)), Some(String(mode))) =>
+              (Some(m), Some(String(mode))) =>
                 tags["script"].insert(0, {
                   attr: Some("type"),
-                  re: Some(re(m)),
+                  re: regexp_of_json(m),
                   mode,
                 })
               _ => ()

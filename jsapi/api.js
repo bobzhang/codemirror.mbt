@@ -597,10 +597,22 @@
     for (const k in v) if (!isPlainJson(v[k], depth + 1)) return false
     return true
   }
+  // RegExps (as {source, flags}) in the options that take them as data.
+  function regexpsToJson(v, depth) {
+    if (v instanceof RegExp) return {source: v.source, flags: v.flags}
+    if (depth > 8 || v == null || typeof v != "object") return v
+    if (Array.isArray(v)) return v.map(x => regexpsToJson(x, depth + 1))
+    let proto = Object.getPrototypeOf(v)
+    if (proto != Object.prototype && proto != null) return v
+    let o = {}
+    for (const k in v) o[k] = regexpsToJson(v[k], depth + 1)
+    return o
+  }
   function specToJson(spec) {
     let o = {}
     for (const k in spec) {
       let v = spec[k]
+      if (k == "tags" || k == "scriptTypes") v = regexpsToJson(v, 0)
       if (isPlainJson(v, 0)) o[k] = v
       else o[k] = {$jsref: J.ref(v)}
     }
