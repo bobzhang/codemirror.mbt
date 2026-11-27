@@ -73,6 +73,17 @@ merge views, a fake Tern server, ...) and records the results. Running it on
 scripts) and comparing the two transcripts with `diffTranscript` gives
 identical output.
 
+### Known differences
+
+- **Position identity.** Upstream's `clipPos` returns an in-range position
+  object unchanged, so `getCursor()`, `listSelections()` and similar calls
+  can hand back the very `{line, ch}` object passed to `setSelection` and
+  friends. This port always returns fresh `CodeMirror.Pos` objects (with
+  `sticky: null`). The difference only shows when comparing a result with
+  `===` against the object you passed in, or when serializing it and
+  expecting no `sticky` key. Fresh objects also keep later changes to your
+  own object from silently affecting the editor's selection.
+
 ## Layout
 
 | Package | Contents |
