@@ -9,14 +9,21 @@ native = sorted(d for d in os.listdir(os.path.join(root, "modes"))
 s = open(os.path.join(here, "index.html")).read()
 for m in native:
     s = s.replace('<script src="../.repos/codemirror5/mode/%s/%s.js"></script>' % (m, m), "")
-# Addons ported natively: every addon/**/*.mbt file names the upstream
-# script it ports ("port of addon/<dir>/<name>.js").
+# Addons ported natively: the leading comment of an addon/**/*.mbt file
+# names the upstream scripts it ports ("port of addon/<dir>/<name>.js").
 native_addons = set()
 for dirpath, _, files in os.walk(os.path.join(root, "addon")):
     for f in files:
         if f.endswith(".mbt"):
-            for m in re.finditer(r"port of\s*(?://\s*)?addon/([\w./-]+?)\.js", open(os.path.join(dirpath, f)).read()):
-                native_addons.add(m.group(1))
+            head = []
+            for line in open(os.path.join(dirpath, f)):
+                if not line.startswith("//"):
+                    break
+                head.append(line)
+            text = "".join(head)
+            if "port" in text:
+                for m in re.finditer(r"addon/([\w./-]+?)\.js", text):
+                    native_addons.add(m.group(1))
 for a in sorted(native_addons):
     s = s.replace('<script src="../.repos/codemirror5/addon/%s.js"></script>' % a, "")
 print("native addons:", sorted(native_addons))

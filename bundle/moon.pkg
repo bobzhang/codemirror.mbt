@@ -7,6 +7,8 @@ import {
   "codemirror/cm5/addon/edit",
   "codemirror/cm5/addon/fold",
   "codemirror/cm5/addon/scroll",
+  "codemirror/cm5/addon/selection",
+  "codemirror/cm5/addon/display",
   "codemirror/cm5/modes/xml",
   "codemirror/cm5/modes/css",
   "codemirror/cm5/modes/javascript",

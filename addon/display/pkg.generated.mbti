@@ -1,0 +1,37 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "codemirror/cm5/addon/display"
+
+import {
+  "codemirror/cm5/core",
+  "codemirror/cm5/js",
+}
+
+// Values
+pub fn add_panel(@core.Editor, @js.Node, options? : PanelOptions) -> Panel
+
+// Errors
+
+// Types and methods
+pub struct Panel {
+  cm : @core.Editor
+  node : @js.Node
+  options : PanelOptions
+  mut height : Double
+  mut cleared : Bool
+}
+pub fn Panel::changed(Self) -> Unit
+pub fn Panel::clear(Self, skip_remove? : Bool) -> Unit
+
+pub struct PanelOptions {
+  position : String?
+  after : Panel?
+  before : Panel?
+  replace : Panel?
+  height : Double?
+  stable : Bool
+}
+pub fn PanelOptions::new(position? : String, after? : Panel, before? : Panel, replace? : Panel, height? : Double, stable? : Bool) -> Self
+
+// Type aliases
+
+// Traits

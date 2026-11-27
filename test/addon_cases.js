@@ -311,3 +311,96 @@ ADDON_CASES.search_annotations = place => {
 ADDON_UPSTREAM.push('addon/dialog/dialog.js', 'addon/search/searchcursor.js', 'addon/scroll/annotatescrollbar.js',
   'addon/search/matchesonscrollbar.js', 'addon/search/search.js', 'addon/search/jump-to-line.js',
   'addon/search/match-highlighter.js')
+
+// ---- selection / display ----
+function lineClasses(cm) {
+  const r = []
+  cm.eachLine(l => { r.push([l.wrapClass, l.bgClass, l.gutterClass].map(x => x || "-").join("/")) })
+  return r.join(",")
+}
+ADDON_CASES.sel_activeLine = place => {
+  const cm = CodeMirror(place, {value: "a\nb\nc\nd", styleActiveLine: true})
+  const out = [lineClasses(cm)]
+  cm.setCursor(2, 0); out.push(lineClasses(cm))
+  cm.setSelections([{anchor: {line: 0, ch: 0}, head: {line: 0, ch: 0}}, {anchor: {line: 3, ch: 0}, head: {line: 3, ch: 1}}]); out.push(lineClasses(cm))
+  cm.setOption("styleActiveLine", {nonEmpty: true}); out.push(lineClasses(cm))
+  cm.setSelection({line: 1, ch: 0}, {line: 2, ch: 0}); out.push(lineClasses(cm))
+  cm.setOption("styleActiveLine", false); out.push(lineClasses(cm))
+  return out.join(" | ")
+}
+ADDON_CASES.sel_markSelection = place => {
+  const cm = CodeMirror(place, {value: Array.from({length: 40}, (_, i) => "line " + i).join("\n"), styleSelectedText: true})
+  const marks = () => cm.getAllMarks().filter(m => m.className == "CodeMirror-selectedtext").map(m => rangeStr(m.find())).join(";")
+  const out = []
+  cm.setSelection({line: 0, ch: 2}, {line: 3, ch: 1}); out.push(marks())
+  cm.setSelection({line: 0, ch: 2}, {line: 30, ch: 1}); out.push(marks())
+  cm.setSelection({line: 5, ch: 0}, {line: 30, ch: 1}); out.push(marks())
+  cm.setSelection({line: 5, ch: 0}, {line: 20, ch: 1}); out.push(marks())
+  cm.setSelection({line: 2, ch: 0}, {line: 25, ch: 1}); out.push(marks())
+  cm.replaceRange("x", {line: 39, ch: 0}); out.push(marks())
+  cm.setCursor(0, 0); out.push(marks())
+  cm.setOption("styleSelectedText", "custom"); cm.setOption("styleSelectedText", false); out.push(cm.getAllMarks().length)
+  return out.join(" | ")
+}
+ADDON_CASES.sel_pointer = async place => {
+  const cm = CodeMirror(place, {value: "hello world", selectionPointer: "pointer"})
+  cm.setSelection({line: 0, ch: 0}, {line: 0, ch: 5})
+  await addonSleep(80)
+  const r = cm.display.selectionDiv.firstChild && cm.display.selectionDiv.firstChild.getBoundingClientRect()
+  if (r) cm.getWrapperElement().dispatchEvent(new MouseEvent("mousemove", {clientX: r.left + 2, clientY: r.top + 2, bubbles: true}))
+  await addonSleep(80)
+  const a = cm.display.lineDiv.style.cursor
+  cm.setOption("selectionPointer", false)
+  return [!!r, a, cm.display.lineDiv.style.cursor].join(" | ")
+}
+ADDON_CASES.display_placeholder = place => {
+  const cm = CodeMirror(place, {value: "", placeholder: "Type here"})
+  const ph = () => { const e = cm.getWrapperElement().querySelector(".CodeMirror-placeholder"); return (e ? e.textContent : "none") + "/" + /CodeMirror-empty/.test(cm.getWrapperElement().className) }
+  const out = [ph()]
+  cm.setValue("x"); out.push(ph())
+  cm.setValue(""); out.push(ph())
+  const span = document.createElement("b"); span.textContent = "node"
+  cm.setOption("placeholder", span); out.push(ph())
+  cm.setOption("placeholder", ""); out.push(ph())
+  return out.join(" | ")
+}
+ADDON_CASES.display_rulers = place => {
+  const cm = CodeMirror(place, {value: "abc", rulers: [10, {column: 20, className: "r2", color: "red", lineStyle: "dashed", width: "2px"}]})
+  const rs = () => [...cm.getWrapperElement().querySelectorAll(".CodeMirror-ruler")].map(e => e.className + "@" + e.style.left + "/" + e.style.borderColor + "/" + e.style.borderLeftStyle + "/" + e.style.borderLeftWidth).join(";")
+  const out = [rs(), !!cm.getWrapperElement().querySelector(".CodeMirror-rulers")]
+  cm.setOption("rulers", [5]); out.push(rs())
+  cm.setOption("rulers", []); out.push(rs(), !!cm.getWrapperElement().querySelector(".CodeMirror-rulers"))
+  return out.join(" | ")
+}
+ADDON_CASES.display_fullscreen = place => {
+  const cm = CodeMirror(place, {value: "abc"})
+  cm.setSize(300, 100)
+  const st = () => [cm.getWrapperElement().className.includes("CodeMirror-fullscreen"), cm.getWrapperElement().style.width, cm.getWrapperElement().style.height, document.documentElement.style.overflow].join("/")
+  const out = [st()]
+  cm.setOption("fullScreen", true); out.push(st())
+  cm.setOption("fullScreen", false); out.push(st())
+  return out.join(" | ")
+}
+ADDON_CASES.display_panel = place => {
+  const cm = CodeMirror(place, {value: "a\nb\nc"})
+  cm.setSize(null, 200)
+  const mk = t => { const d = document.createElement("div"); d.textContent = t; d.style.height = "20px"; return d }
+  const order = () => [...cm.getWrapperElement().parentNode.children].map(e => e.classList.contains("CodeMirror") ? "CM" : e.textContent).join(",")
+  const out = []
+  const p1 = cm.addPanel(mk("top"))
+  const p2 = cm.addPanel(mk("bottom"), {position: "bottom"})
+  const p3 = cm.addPanel(mk("after-top"), {position: "after-top"})
+  const p4 = cm.addPanel(mk("before-bottom"), {position: "before-bottom"})
+  out.push(order(), cm.getWrapperElement().style.height, p1.height, p1.cleared)
+  const p5 = cm.addPanel(mk("replaced"), {replace: p1})
+  out.push(order(), p1.cleared)
+  const p6 = cm.addPanel(mk("before-p2"), {before: p2})
+  out.push(order())
+  cm.setSize(null, 300); out.push(cm.getWrapperElement().style.height)
+  for (const p of [p2, p3, p4, p5, p6]) p.clear()
+  out.push(cm.getWrapperElement().parentNode == place, cm.getWrapperElement().style.height)
+  return out.join(" | ")
+}
+ADDON_UPSTREAM.push('addon/selection/active-line.js', 'addon/selection/mark-selection.js',
+  'addon/selection/selection-pointer.js', 'addon/display/placeholder.js', 'addon/display/rulers.js',
+  'addon/display/fullscreen.js', 'addon/display/panel.js', 'addon/display/autorefresh.js')
