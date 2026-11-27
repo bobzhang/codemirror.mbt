@@ -1,0 +1,8 @@
+import {
+  "codemirror/cm5/js",
+  "codemirror/cm5/core",
+  "codemirror/cm5/jsapi",
+  "codemirror/cm5/mode",
+}
+
+supported_targets = "js"

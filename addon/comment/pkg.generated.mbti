@@ -1,0 +1,34 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "codemirror/cm5/addon/comment"
+
+import {
+  "codemirror/cm5/core",
+}
+
+// Values
+pub fn block_comment(@core.Editor, @core.Pos, @core.Pos, CommentOptions) -> Unit
+
+pub fn line_comment(@core.Editor, @core.Pos, @core.Pos, CommentOptions) -> Unit
+
+pub fn toggle_comment(@core.Editor, CommentOptions) -> Unit
+
+pub fn uncomment(@core.Editor, @core.Pos, @core.Pos, CommentOptions) -> Bool
+
+// Errors
+
+// Types and methods
+pub struct CommentOptions {
+  line_comment : String?
+  block_comment_start : String?
+  block_comment_end : String?
+  block_comment_lead : String?
+  padding : String?
+  comment_blank_lines : Bool
+  indent : Bool
+  mut full_lines : Bool?
+}
+pub fn CommentOptions::new(line_comment? : String, block_comment_start? : String, block_comment_end? : String, block_comment_lead? : String, padding? : String, comment_blank_lines? : Bool, indent? : Bool, full_lines? : Bool) -> Self
+
+// Type aliases
+
+// Traits
