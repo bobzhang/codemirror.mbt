@@ -889,3 +889,46 @@ ADDON_CASES.tern_options = async place => {
   return out.join(" | ")
 }
 ADDON_UPSTREAM.push('addon/tern/tern.js')
+
+// ---- continuecomment ----
+ADDON_CASES.continuecomment = place => {
+  const out = []
+  const run = (opts, value, cursors, keys) => {
+    const cm = CodeMirror(place, Object.assign({value, mode: "javascript", continueComments: true}, opts))
+    cm.setSelections(cursors.map(([l, c]) => ({anchor: {line: l, ch: c}, head: {line: l, ch: c}})))
+    for (const k of keys || [{key: "Enter"}]) {
+      if (k == "Ctrl-J") cm.triggerOnKeyDown({type: "keydown", keyCode: 74, ctrlKey: true, target: cm.getInputField(), preventDefault() {}, stopPropagation() {}})
+      else press(cm, [k])
+    }
+    const r = JSON.stringify(cm.getValue()) + "@" + sel(cm)
+    cm.getWrapperElement().remove()
+    return r
+  }
+  out.push(run({}, "/* foo", [[0, 6]]))
+  out.push(run({}, "  /**\n   * bar", [[1, 8]]))
+  out.push(run({}, "  /**\n   * bar", [[1, 5]]))
+  out.push(run({}, "x = 1; /* foo", [[0, 13]]))
+  out.push(run({indentWithTabs: true, tabSize: 4}, "\t\tx = 1; /* foo", [[0, 15]]))
+  out.push(run({}, "x /* c */", [[0, 9]]))
+  out.push(run({}, "// hello", [[0, 8]]))
+  out.push(run({}, "// hello\n// next", [[0, 8]]))
+  out.push(run({}, "  //   abc def", [[0, 10]]))
+  out.push(run({}, "// x", [[0, 0]]))
+  out.push(run({}, "x = 1; // tail", [[0, 14]]))
+  out.push(run({}, "var a = 1", [[0, 3]]))
+  out.push(run({continueComments: {continueLineComment: false}}, "// abc def", [[0, 5]]))
+  out.push(run({continueComments: {continueLineComment: false}}, "/* abc", [[0, 6]]))
+  out.push(run({continueComments: "Ctrl-J"}, "// abc def", [[0, 5]], ["Ctrl-J"]))
+  out.push(run({continueComments: {key: "Ctrl-J"}}, "// abc def", [[0, 5]], [{key: "Enter"}]))
+  out.push(run({}, "// a b\n// c d", [[0, 4], [1, 4]]))
+  out.push(run({}, "// a b\nvar x", [[0, 4], [1, 4]]))
+  out.push(run({mode: "python"}, "# comment here", [[0, 5]]))
+  out.push(run({mode: "css"}, "/* css\n * more", [[1, 7]]))
+  const cm = CodeMirror(place, {value: "// abc def", mode: "javascript", continueComments: true})
+  cm.setOption("continueComments", false)
+  cm.setCursor(0, 5); press(cm, [{key: "Enter"}]); out.push(JSON.stringify(cm.getValue()))
+  cm.setOption("continueComments", "Enter")
+  cm.setCursor(0, 5); press(cm, [{key: "Enter"}]); out.push(JSON.stringify(cm.getValue()))
+  return out.join(" | ")
+}
+ADDON_UPSTREAM.push('mode/python/python.js', 'addon/comment/continuecomment.js')

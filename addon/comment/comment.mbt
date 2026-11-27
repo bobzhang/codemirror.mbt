@@ -1,4 +1,5 @@
-// Commenting and uncommenting code (port of addon/comment/comment.js).
+// Commenting and uncommenting code (port of addon/comment/comment.js), and
+// continuing comments on Enter (port of addon/comment/continuecomment.js).
 
 ///|
 using @core {type Pos, type Editor}

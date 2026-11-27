@@ -25,6 +25,24 @@ backend. The editor core is a faithful, file-by-file translation of
   `tools/extract_simple_modes.js`. The remaining upstream modes run through
   the JavaScript API. `test/compare_tokens.js` compares token output of
   native modes with upstream.
+- **Native MoonBit addons** (all of upstream's `addon/` scripts, in
+  `addon/<group>/`): `comment` (comment, continuecomment), `dialog`,
+  `display` (autorefresh, fullscreen, panel, placeholder, rulers), `edit`
+  (closebrackets, closetag, continuelist, matchbrackets, matchtags,
+  trailingspace), `fold` (foldcode, foldgutter, brace/comment/indent/markdown/xml
+  folding), `hint` (show-hint, anyword, css, html, javascript, sql, xml),
+  `lint` (lint plus the javascript, css, html, json, yaml and coffeescript
+  linter wrappers), `merge`, `mode` (overlay, multiplex, simple, loadmode),
+  `runmode` (runmode, colorize), `scroll` (annotatescrollbar, scrollpastend,
+  simplescrollbars), `search` (search, searchcursor, jump-to-line,
+  match-highlighter, matchesonscrollbar), `selection` (active-line,
+  mark-selection, selection-pointer), `tern` and `wrap` (hardwrap). Each one
+  registers the same options, commands, helpers and `CodeMirror.*` functions
+  as its upstream script, so JavaScript code using them is unchanged.
+  External libraries stay external: lint wraps JSHint, CSSLint and so on,
+  merge uses `diff_match_patch`, and tern uses the Tern server.
+  `addon/tern/worker.js` stays a plain script: it runs Tern in a Web Worker
+  and never touches CodeMirror.
 - **Overlays and multiplexing:** `@mode.overlay_mode` and
   `@mode.multiplexing_mode` are native ports of `addon/mode/overlay.js` and
   `addon/mode/multiplex.js`.
@@ -41,12 +59,19 @@ search, keymaps, addons and ~40 modes) runs against this port:
 | Page | What runs | Result |
 | --- | --- | --- |
 | `test/index.html` | MoonBit core + upstream JS modes/addons | 1481 / 1485 |
-| `test/native.html` | MoonBit core + native MoonBit modes | 1481 / 1485 |
+| `test/native.html` | MoonBit core + native MoonBit modes and addons | 1481 / 1485 |
 | `test/baseline.html` | upstream CodeMirror itself (from `src/`) | 1481 / 1485 |
 
 The four failures (`core_move_bidi_*` ×2, `core_issue_4878`,
 `scroll_movedown_resize`) are identical for upstream CodeMirror in the same
 browser, i.e. they are environment-dependent, not port regressions.
+
+Beyond the upstream suite, `test/addon_cases.js` drives every native addon
+through scripted scenarios (typing, commands, dialogs, hints, folding,
+merge views, a fake Tern server, ...) and records the results. Running it on
+`test/native.html` and on `test/baseline.html` (which loads upstream's addon
+scripts) and comparing the two transcripts with `diffTranscript` gives
+identical output.
 
 ## Layout
 
@@ -56,6 +81,7 @@ browser, i.e. they are environment-dependent, not port regressions.
 | `mode/` | Mode API: `StringStream`, `ModeState` trait, `Mode`, registry |
 | `core/` | The editor (model, display, input, edit) |
 | `modes/<name>/` | Native language modes |
+| `addon/<group>/` | Native addons |
 | `jsapi/` | JS-compatible `CodeMirror` API (`api.js` glue, generated into `api_js.mbt` by `gen.py`) |
 | `bundle/` | Entry point producing a `codemirror.js` replacement |
 | `demo/` | Demo page using the MoonBit API directly |
