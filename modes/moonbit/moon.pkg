@@ -1,0 +1,7 @@
+import {
+  "bobzhang/codemirror/js",
+  "bobzhang/codemirror/mode",
+  "bobzhang/codemirror/mode/simple",
+}
+
+supported_targets = "js"
