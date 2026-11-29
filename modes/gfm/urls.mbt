@@ -23,6 +23,15 @@ let schemes : Set[String] = Set::from_array([
 ])
 
 ///|
+let max_scheme_length : Int32 = {
+  let mut max_length = 0
+  for scheme in schemes {
+    max_length = max_length.max(scheme.length())
+  }
+  max_length
+}
+
+///|
 fn letter(c : UInt16) -> Bool {
   c is ('A'..<='Z' | 'a'..<='z')
 }
@@ -96,7 +105,12 @@ fn url_body(line : String, start : Int32) -> Int32? {
 }
 
 ///|
-fn url_end(line : String, pos : Int32) -> Int32? {
+fn GfmOverlay::url_end(
+  self : GfmOverlay,
+  line : String,
+  pos : Int32,
+  immutable : Bool,
+) -> Int32? {
   guard line.get(pos) is Some(first) && domain_unit(first) else { return None }
   if first is ('W' | 'w') &&
     line.get(pos + 1) is Some('W' | 'w') &&
@@ -109,9 +123,39 @@ fn url_end(line : String, pos : Int32) -> Int32? {
       return Some(end)
     }
   }
-  let stop = @lexer.take_while(line, pos + 1, domain_unit)
+  // Only a bare hostname can still match after the longest registered scheme.
+  let cap = pos + max_scheme_length.min(line.length() - pos)
+  let mut stop = pos + 1
+  while stop < cap && domain_unit(line[stop]) {
+    stop += 1
+  }
+  if line.get(stop) is Some(c) && domain_unit(c) {
+    // Raw editor callbacks can re-enter the same long word at every offset.
+    // A previous miss is usable only after checking today's delimiter and
+    // the absence of the mandatory hostname slash in the remaining interval.
+    let until = self.host_end
+    if pos >= self.host_start &&
+      stop < until &&
+      (
+        immutable ||
+        (
+          until <= line.length() &&
+          !(line.get(until) is Some(c) && (domain_unit(c) || c == '/')) &&
+          line.unsafe_view(start=stop, end=until).to_owned().find_code_unit('/')
+          is None
+        )
+      ) {
+      return None
+    }
+    stop = @lexer.take_while(line, stop + 1, domain_unit)
+    if line.get(stop) != Some('/') {
+      self.host_start = pos
+      self.host_end = stop
+    }
+  }
   match line.get(stop) {
-    Some(':') if letter(first) &&
+    Some(':') if stop - pos <= max_scheme_length &&
+      letter(first) &&
       line.get(stop + 1) is Some(next) &&
       (next == '/' || next == '%' || letter(next) || number(next)) => {
       // Even when the colon is followed by up to three slashes, the regex

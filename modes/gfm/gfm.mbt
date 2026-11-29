@@ -6,6 +6,8 @@ priv struct OverlayConf {
 
 ///|
 priv struct GfmOverlay {
+  mut host_start : Int32
+  mut host_end : Int32
   conf : OverlayConf
   mut code : Bool
   mut code_block : Bool
@@ -94,6 +96,7 @@ fn GfmOverlay::read(
   pos : Int32,
   start : Int32,
   sol : Bool,
+  immutable~ : Bool = false,
 ) -> (Int32, String?) {
   self.combine_tokens = false
   let from = slice_at(line, pos)
@@ -141,7 +144,7 @@ fn GfmOverlay::read(
       return (pos + (end - from), Some("link"))
     }
   }
-  if url_end(line, from) is Some(end) {
+  if self.url_end(line, from, immutable) is Some(end) {
     let before = slice_at(line, start - 2)
     let stop = slice_at(line, start)
     let inline_link = stop - before == 2 &&
@@ -206,6 +209,8 @@ pub fn State::new(
       code: false,
       code_block: false,
       ate_space: false,
+      host_start: 0,
+      host_end: 0,
       combine_tokens: false,
     },
   }
@@ -232,8 +237,9 @@ pub fn State::tokenize_line(
     self.overlay.code = false
     return []
   }
+  self.overlay.host_end = 0
   let shade = @lexer.spans_from_code_units(line, pos => {
-    self.overlay.read(line, pos, pos, pos == 0)
+    self.overlay.read(line, pos, pos, pos == 0, immutable=true)
   })
   let out : Array[@tokenizer.Span] = []
   let mut b = 0

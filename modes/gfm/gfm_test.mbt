@@ -59,3 +59,13 @@ test "GFM passes the physical next line to SETEXT and fences to Markdown" {
     .any(t => t.style.unwrap_or("").contains("strikethrough")),
   )
 }
+
+///|
+test "unknown long schemes stay plain and long hostnames can still link" {
+  let s = @gfm.State::new()
+  let word = "A".repeat(4096)
+  let plain = s.tokenize_line(word + ":abc")
+  assert_true(plain.iter().all(t => !t.style.unwrap_or("").contains("link")))
+  let host = s.tokenize_line(word + ".example.org/path")
+  assert_true(host.iter().all(t => t.style.unwrap_or("").contains("link")))
+}
