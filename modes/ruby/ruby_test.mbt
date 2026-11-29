@@ -88,3 +88,10 @@ test "heredoc and column-aware indentation carry through incremental lines" {
   assert_eq(tokens(s, "=end"), [("=end", Some("comment"))])
   assert_eq(@ruby.tokenize("a\r\n\rb\n").map(l => l.length()), [1, 0, 1, 0])
 }
+
+///|
+test "zero tab width uses the editor's eight-column default" {
+  let s = @ruby.State::new()
+  ignore(s.tokenize_line("\tif ready", tab_size=0))
+  assert_eq(s.indent("end"), Some(8))
+}
