@@ -1,325 +1,208 @@
-// ECL mode (port of mode/ecl/ecl.js).
-
 ///|
-using @js {type RegExp}
-
-///|
-fn words(s : String) -> Map[String, Unit] {
-  let m = Map([])
-  for w in @js.str_split(s, " ") {
-    m[w] = ()
-  }
-  m
+fn words(s : String) -> Set[String] {
+  Set::from_array(s.split(" ").map(v => v.to_owned()).collect())
 }
 
 ///|
-let keyword : Map[String, Unit] = words(keyword_str)
-
-///|
-let variable : Map[String, Unit] = words(variable_str)
-
-///|
-let variable_2 : Map[String, Unit] = words(variable_2_str)
-
-///|
-let variable_3 : Map[String, Unit] = words(variable_3_str)
-
-///|
-let builtin : Map[String, Unit] = words(builtin_str)
-
-///|
-let block_keywords : Map[String, Unit] = words(
+let block_keywords : Set[String] = words(
   "catch class do else finally for if switch try while",
 )
 
 ///|
-let atoms : Map[String, Unit] = words("true false null")
+let data_types : Set[String] = words(variable_3_str)
 
 ///|
-let operator_re : RegExp = RegExp::new("[+\\-*&%=<>!?|\\/]")
-
-///|
-let punc_re : RegExp = RegExp::new("[\\[\\]{}\\(\\),;\\:\\.]")
-
-///|
-let digit_re : RegExp = RegExp::new("\\d")
-
-///|
-let number_re : RegExp = RegExp::new("[\\w\\.]")
-
-///|
-let word_re : RegExp = RegExp::new("[\\w\\$_]")
-
-///|
-priv struct Ctx {
-  indented : Int32
-  column : Int32
-  type_ : String
-  mut align : Bool?
-  prev : Ctx?
+let styles : Map[String, String] = {
+  let map = Map([])
+  for
+    (keys, style) in [
+      ("true false null", "atom"),
+      (builtin_str, "builtin"),
+      (variable_3_str, "variable-3"),
+      (variable_2_str, "variable-2"),
+      (variable_str, "variable"),
+      (keyword_str, "keyword"),
+    ] {
+    for word in keys.split(" ") {
+      map[word.to_owned()] = style
+    }
+  }
+  map
 }
 
 ///|
-priv enum Tok {
-  Str(String)
+priv enum Phase {
+  Base
+  Quoted(UInt16)
   Comment
 }
 
 ///|
-priv struct EclState {
-  indent_unit : Int32
-  cur_punc : Ref[String?]
-  mut tokenize : Tok?
-  mut context : Ctx
-  mut indented : Int32
-  mut start_of_line : Bool
+pub struct State {
+  priv mut phase : Phase
+  priv mut line_start : Bool
 }
 
 ///|
-fn token_base(stream : @mode.StringStream, state : EclState) -> String? {
-  let ch = stream.next().unwrap_or("")
-  if ch == "#" && state.start_of_line {
-    stream.skip_to_end()
-    return Some("meta")
+/// Start an ECL document in ordinary tokenization mode.
+pub fn State::new() -> State {
+  { phase: Base, line_start: true, }
+}
+
+///|
+fn operator(c : UInt16) -> Bool {
+  c is ('+' | '-' | '*' | '&' | '%' | '=' | '<' | '>' | '!' | '?' | '|' | '/')
+}
+
+///|
+fn State::quoted(
+  self : State,
+  line : String,
+  pos : Int32,
+  quote : UInt16,
+) -> (Int32, String?) {
+  let (end, continued) = @lexer.quoted_end(line, pos.max(0), quote)
+  self.phase = if continued { Quoted(quote) } else { Base }
+  (end.max(pos), Some("string"))
+}
+
+///|
+fn State::comment(self : State, line : String, pos : Int32) -> (Int32, String?) {
+  if pos < 0 {
+    // The raw StringStream character at a negative position is the empty string.
+    return (pos + 1, Some("comment"))
   }
-  if ch == "\"" || ch == "'" {
-    state.tokenize = Some(Str(ch))
-    return run(Str(ch), stream, state)
-  }
-  if punc_re.matches(ch) {
-    state.cur_punc.val = Some(ch)
-    return None
-  }
-  if digit_re.matches(ch) {
-    ignore(stream.eat_while_re(number_re))
-    return Some("number")
-  }
-  if ch == "/" {
-    if stream.eat("*") is Some(_) {
-      state.tokenize = Some(Comment)
-      return run(Comment, stream, state)
+  let mut i = pos
+  while i + 1 < line.length() {
+    if line[i] == '*' && line[i + 1] == '/' {
+      self.phase = Base
+      return (i + 2, Some("comment"))
     }
-    if stream.eat("/") is Some(_) {
-      stream.skip_to_end()
-      return Some("comment")
+    i += 1
+  }
+  (line.length().max(pos), Some("comment"))
+}
+
+///|
+fn State::base(
+  self : State,
+  input : @lexer.Input,
+  pos : Int32,
+  punctuation : (String) -> Unit,
+) -> (Int32, String?) {
+  let line = input.line
+  let c = line.get(pos)
+  let next = match c {
+    Some(c) => pos + (input.width)(c)
+    None if pos < line.length() => pos + 1
+    None => pos
+  }
+  match c {
+    Some('#') if self.line_start => return (line.length(), Some("meta"))
+    Some('"' | '\'' as quote) => return self.quoted(line, next, quote)
+    Some('[' | ']' | '{' | '}' | '(' | ')' | ',' | ';' | ':' | '.') => {
+      punctuation(line[pos:next].to_owned())
+      return (next, None)
     }
-  }
-  if operator_re.matches(ch) {
-    ignore(stream.eat_while_re(operator_re))
-    return Some("operator")
-  }
-  ignore(stream.eat_while_re(word_re))
-  let cur = @js.to_lower(stream.current())
-  for
-    group in [
-      (keyword, "keyword"),
-      (variable, "variable"),
-      (variable_2, "variable-2"),
-      (variable_3, "variable-3"),
-      (builtin, "builtin"),
-    ] {
-    let (set, style) = group
-    if set.contains(cur) {
-      if block_keywords.contains(cur) {
-        state.cur_punc.val = Some("newstatement")
-      }
-      return Some(style)
+    Some('0'..<='9') =>
+      return (
+        @lexer.take_while(line, next, c => @lexer.ascii_word(c) || c == '.'),
+        Some("number"),
+      )
+    Some('/') if line.get(next) == Some('*') => {
+      self.phase = Comment
+      return self.comment(line, next + 1)
     }
+    Some('/') if line.get(next) == Some('/') =>
+      return (line.length(), Some("comment"))
+    Some(c) if operator(c) =>
+      return (@lexer.take_while(line, next, operator), Some("operator"))
+    _ => ()
   }
-  // Data types are of from KEYWORD##
-  let mut i = cur.length() - 1
-  while i >= 0 {
-    let c = @js.str_char_at(cur, i)
-    if digit_re.matches(c) || c == "_" {
-      i -= 1
-    } else {
+  let end = if next >= 0 && next < line.length() {
+    @lexer.take_while(line, next, c => @lexer.ascii_word(c) || c == '$')
+  } else {
+    next
+  }
+  let word = (input.lowercase_word)(pos, end)
+  if styles.get(word) is Some(style) {
+    if block_keywords.contains(word) {
+      punctuation("newstatement")
+    }
+    return (end, Some(style))
+  }
+  // Upstream isNaN() also accepts ECMAScript whitespace in a delegated
+  // stream.current(), whose start can precede the token's own cursor.
+  let mut stem = word.length()
+  while stem > 0 {
+    let c = word[stem - 1]
+    if !(c is ('0'..<='9' | '_')) && !@tokenizer.is_space(c) {
       break
     }
+    stem -= 1
   }
-  if i > 0 {
-    let cur2 = @js.str_slice(cur, 0, i + 1)
-    if variable_3.contains(cur2) {
-      if block_keywords.contains(cur2) {
-        state.cur_punc.val = Some("newstatement")
-      }
-      return Some("variable-3")
-    }
-  }
-  if atoms.contains(cur) {
-    return Some("atom")
-  }
-  None
-}
-
-///|
-fn run(tok : Tok, stream : @mode.StringStream, state : EclState) -> String? {
-  match tok {
-    Str(quote) => {
-      let mut escaped = false
-      let mut end = false
-      while stream.next() is Some(next) {
-        if next == quote && !escaped {
-          end = true
-          break
-        }
-        escaped = !escaped && next == "\\"
-      }
-      if end || !escaped {
-        state.tokenize = None
-      }
-      Some("string")
-    }
-    Comment => {
-      let mut maybe_end = false
-      while stream.next() is Some(ch) {
-        if ch == "/" && maybe_end {
-          state.tokenize = None
-          break
-        }
-        maybe_end = ch == "*"
-      }
-      Some("comment")
-    }
-  }
-}
-
-///|
-fn push_context(state : EclState, col : Int32, type_ : String) -> Ctx {
-  state.context = {
-    indented: state.indented,
-    column: col,
-    type_,
-    align: None,
-    prev: Some(state.context),
-  }
-  state.context
-}
-
-///|
-fn pop_context(state : EclState) -> Ctx {
-  let t = state.context.type_
-  if t == ")" || t == "]" || t == "}" {
-    state.indented = state.context.indented
-  }
-  match state.context.prev {
-    Some(p) => state.context = p
-    None => ()
-  }
-  state.context
-}
-
-///|
-impl @mode.ModeState for EclState with fn copy(self) {
-  { ..self, }
-}
-
-///|
-impl @mode.ModeState for EclState with fn token(self, stream) {
-  let state = self
-  let mut ctx = state.context
-  if stream.sol() {
-    if ctx.align is None {
-      ctx.align = Some(false)
-    }
-    state.indented = stream.indentation()
-    state.start_of_line = true
-  }
-  if stream.eat_space() {
-    return None
-  }
-  state.cur_punc.val = None
-  let style = match state.tokenize {
-    Some(t) => run(t, stream, state)
-    None => token_base(stream, state)
-  }
-  if style == Some("comment") || style == Some("meta") {
-    return style
-  }
-  if ctx.align is None {
-    ctx.align = Some(true)
-  }
-  let cur_punc = state.cur_punc.val
-  if (cur_punc == Some(";") || cur_punc == Some(":")) &&
-    ctx.type_ == "statement" {
-    ignore(pop_context(state))
-  } else if cur_punc == Some("{") {
-    ignore(push_context(state, stream.column(), "}"))
-  } else if cur_punc == Some("[") {
-    ignore(push_context(state, stream.column(), "]"))
-  } else if cur_punc == Some("(") {
-    ignore(push_context(state, stream.column(), ")"))
-  } else if cur_punc == Some("}") {
-    while ctx.type_ == "statement" {
-      ctx = pop_context(state)
-    }
-    if ctx.type_ == "}" {
-      ctx = pop_context(state)
-    }
-    while ctx.type_ == "statement" {
-      ctx = pop_context(state)
-    }
-  } else if cur_punc == Some(ctx.type_) {
-    ignore(pop_context(state))
-  } else if ctx.type_ == "}" ||
-    ctx.type_ == "top" ||
-    (ctx.type_ == "statement" && cur_punc == Some("newstatement")) {
-    ignore(push_context(state, stream.column(), "statement"))
-  }
-  state.start_of_line = false
-  style
-}
-
-///|
-impl @mode.ModeState for EclState with fn indent(self, text_after, _line) {
-  if self.tokenize is Some(_) {
-    return Some(0)
-  }
-  let mut ctx = self.context
-  let first_char = @js.str_char_at(text_after, 0)
-  if ctx.type_ == "statement" && first_char == "}" {
-    ctx = ctx.prev.unwrap_or(ctx)
-  }
-  let closing = first_char == ctx.type_
-  if ctx.type_ == "statement" {
-    Some(ctx.indented + (if first_char == "{" { 0 } else { self.indent_unit }))
-  } else if ctx.align == Some(true) {
-    Some(ctx.column + (if closing { 0 } else { 1 }))
+  let style = if stem > 1 &&
+    stem < word.length() &&
+    data_types.contains(word[:stem].to_owned()) {
+    Some("variable-3")
   } else {
-    Some(ctx.indented + (if closing { 0 } else { self.indent_unit }))
+    None
   }
+  (end, style)
 }
 
 ///|
-pub fn register() -> Unit {
-  @mode.define_mode("ecl", (config, _) => {
-    let cur_punc : Ref[String?] = { val: None, }
-    @mode.Mode::new(
-      "ecl",
-      basecolumn => {
-        let st : EclState = {
-          indent_unit: config.indent_unit,
-          cur_punc,
-          tokenize: None,
-          context: {
-            indented: basecolumn - config.indent_unit,
-            column: 0,
-            type_: "top",
-            align: Some(false),
-            prev: None,
-          },
-          indented: 0,
-          start_of_line: true,
-        }
-        st
-      },
-      has_indent=true,
-      electric_chars="{}",
-    )
+fn State::read_nonspace(
+  self : State,
+  input : @lexer.Input,
+  pos : Int32,
+  punctuation : (String) -> Unit,
+) -> (Int32, String?) {
+  let (end, style) = match self.phase {
+    Base => self.base(input, pos, punctuation)
+    Quoted(quote) => self.quoted(input.line, pos, quote)
+    Comment => self.comment(input.line, pos)
+  }
+  if !(style is Some("comment" | "meta")) {
+    self.line_start = false
+  }
+  (end, style)
+}
+
+///|
+/// Highlight one ECL source line, carrying escaped strings and block comments.
+///
+/// ```mbt check
+/// test {
+///   assert_eq(
+///     @ecl.State::new().tokenize_line("INTEGER4")[0].style,
+///     Some("variable-3"),
+///   )
+/// }
+/// ```
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+) -> Array[@tokenizer.Span] {
+  self.line_start = true
+  @lexer.tokenize_line(line, (input, pos) => {
+    if @tokenizer.is_space(line[pos]) {
+      (@tokenizer.whitespace_end(line, pos), None)
+    } else {
+      self.read_nonspace(input, pos, _ => ())
+    }
   })
-  @mode.define_mime("text/x-ecl", @mode.ModeSpec::new("ecl"))
 }
 
 ///|
-fn init {
-  register()
+/// Return separate UTF-16 span arrays for the input lines.
+///
+/// ```mbt check
+/// test {
+///   assert_eq(@ecl.tokenize("x\r\n").length(), 2)
+/// }
+/// ```
+pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new()
+  @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }
