@@ -32,13 +32,12 @@ pub fn State::new(
 ///|
 fn Child::reader(
   self : Child,
-  line : String,
-  tab_size : Int32,
+  source : @tokenizer.Line,
 ) -> (Int32) -> (Int32, String?) {
   match self {
-    JavaScript(s) => s.line_reader(line, tab_size~)
-    Css(s) => s.line_reader(line, tab_size~)
-    Plain => _ => (line.length(), None)
+    JavaScript(s) => s.line_reader(source)
+    Css(s) => s.line_reader(source)
+    Plain => _ => (source.text.length(), None)
   }
 }
 
@@ -49,8 +48,9 @@ pub fn State::tokenize_line(
   line : String,
   tab_size~ : Int32 = 8,
 ) -> Array[@tokenizer.Span] {
-  let html = self.html.line_reader(line, tab_size~)
-  let mut read_local = self.embedded.map(pair => pair.1.reader(line, tab_size))
+  let source = @tokenizer.Line::new(line, tab_size~)
+  let html = self.html.line_reader(source)
+  let mut read_local = self.embedded.map(pair => pair.1.reader(source))
   @tokenizer.spans(line, pos => {
     if self.embedded is Some((closing, _)) && read_local is Some(read) {
       if (closing.at)(line, pos, line.length()) {
@@ -83,7 +83,7 @@ pub fn State::tokenize_line(
         _ => Plain
       }
       self.embedded = Some((Closing::named(name), child))
-      read_local = Some(child.reader(line, tab_size))
+      read_local = Some(child.reader(source))
     }
     (end, style)
   }).collect()

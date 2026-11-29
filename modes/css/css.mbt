@@ -499,7 +499,10 @@ pub fn State::tokenize_line(
   line : String,
   tab_size~ : Int32 = 8,
 ) -> Array[@tokenizer.Span] {
-  @tokenizer.spans(line, self.line_reader(line, tab_size~)).collect()
+  @tokenizer.spans(
+    line,
+    self.line_reader(@tokenizer.Line::new(line, tab_size~)),
+  ).collect()
 }
 
 ///|
@@ -507,14 +510,9 @@ pub fn State::tokenize_line(
 /// An embedded mode can begin in the middle of the line and stop at its closing tag.
 pub fn State::line_reader(
   self : State,
-  line : String,
-  tab_size~ : Int32 = 8,
+  source : @tokenizer.Line,
 ) -> (Int32) -> (Int32, String?) {
-  let tab = if tab_size == 0 { 8 } else { tab_size }
-  let mut column = 0
-  for i in 0..<@tokenizer.whitespace_end(line, 0) {
-    column += if line[i] == '\t' { tab - column % tab } else { 1 }
-  }
+  let line = source.text
   let stream : Stream = {
     line,
     start: 0,
@@ -522,7 +520,7 @@ pub fn State::line_reader(
     width: @tokenizer.scalar_width,
     slice: (start, end) => line[start:end].to_owned(),
     lowercase: w => w.to_lower(),
-    indentation: () => column,
+    indentation: () => source.indentation(),
   }
   pos => {
     stream.start = pos

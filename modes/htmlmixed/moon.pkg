@@ -1,5 +1,6 @@
 import {
   "bobzhang/codemirror/tokenizer",
+  "moonbitlang/core/list",
   "bobzhang/codemirror/modes/xml",
   "bobzhang/codemirror/modes/javascript",
   "bobzhang/codemirror/modes/css",

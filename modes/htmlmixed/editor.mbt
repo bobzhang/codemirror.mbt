@@ -76,7 +76,7 @@ fn closing_for(name : String) -> Closing {
   let anywhere = get_tag_regexp(name, false)
   {
     at: (line, from, limit) => {
-      anchored.matches(@js.str_slice(line, from, limit))
+      anchored.search(@js.str_slice(line, from, limit)) == 0
     },
     find: (line, from, limit) => {
       let index = anywhere.search(@js.str_slice(line, from, limit))
@@ -200,7 +200,7 @@ impl @mode.ModeState for HtmlState with fn get(self, key) {
   match key {
     "inTag" =>
       match self.routing.in_tag {
-        Some(t) => Json::string(t)
+        Some(t) => Json::string(t.name + " " + t.attributes())
         None => Json::null()
       }
     "localMode" =>
