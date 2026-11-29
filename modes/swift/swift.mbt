@@ -1,269 +1,232 @@
-// Swift mode (port of mode/swift/swift.js).
-
-///|
-using @js {type RegExp}
-
-///|
-fn re(s : String) -> RegExp {
-  RegExp::new(s)
-}
-
-///|
-let keywords : Array[String] = [
-  "_", "var", "let", "actor", "class", "enum", "extension", "import", "protocol",
-  "struct", "func", "typealias", "associatedtype", "open", "public", "internal",
-  "fileprivate", "private", "deinit", "init", "new", "override", "self", "subscript",
-  "super", "convenience", "dynamic", "final", "indirect", "lazy", "required", "static",
-  "unowned", "unowned(safe)", "unowned(unsafe)", "weak", "as", "is", "break", "case",
-  "continue", "default", "else", "fallthrough", "for", "guard", "if", "in", "repeat",
-  "switch", "where", "while", "defer", "return", "inout", "mutating", "nonmutating",
-  "isolated", "nonisolated", "catch", "do", "rethrows", "throw", "throws", "async",
-  "await", "try", "didSet", "get", "set", "willSet", "assignment", "associativity",
-  "infix", "left", "none", "operator", "postfix", "precedence", "precedencegroup",
-  "prefix", "right", "Any", "AnyObject", "Type", "dynamicType", "Self", "Protocol",
-  "__COLUMN__", "__FILE__", "__FUNCTION__", "__LINE__",
-]
-
-///|
-let defining_keywords : Array[String] = [
-  "var", "let", "actor", "class", "enum", "extension", "import", "protocol", "struct",
-  "func", "typealias", "associatedtype", "for",
-]
-
-///|
-let atoms : Array[String] = ["true", "false", "nil", "self", "super", "_"]
-
-///|
-let types : Array[String] = [
-  "Array", "Bool", "Character", "Dictionary", "Double", "Float", "Int", "Int8", "Int16",
-  "Int32", "Int64", "Never", "Optional", "Set", "String", "UInt8", "UInt16", "UInt32",
-  "UInt64", "Void",
-]
-
-///|
-let operators : String = "+-/*%=|&<>~^?!"
-
-///|
-let punc : String = ":;,.(){}[]"
-
-///|
-let binary : RegExp = re("^\\-?0b[01][01_]*")
-
-///|
-let octal : RegExp = re("^\\-?0o[0-7][0-7_]*")
-
-///|
-let hexadecimal : RegExp = re(
-  "^\\-?0x[\\dA-Fa-f][\\dA-Fa-f_]*(?:(?:\\.[\\dA-Fa-f][\\dA-Fa-f_]*)?[Pp]\\-?\\d[\\d_]*)?",
-)
-
-///|
-let decimal : RegExp = re(
-  "^\\-?\\d[\\d_]*(?:\\.\\d[\\d_]*)?(?:[Ee]\\-?\\d[\\d_]*)?",
-)
-
-///|
-let identifier : RegExp = re("^\\$\\d+|(`?)[_A-Za-z][_A-Za-z$0-9]*\\1")
-
-///|
-let property : RegExp = re("^\\.(?:\\$\\d+|(`?)[_A-Za-z][_A-Za-z$0-9]*\\1)")
-
-///|
-let instruction : RegExp = re("^\\#[A-Za-z]+")
-
-///|
-let attribute : RegExp = re("^@(?:\\$\\d+|(`?)[_A-Za-z][_A-Za-z$0-9]*\\1)")
-
-///|
-let string_open_re : RegExp = re("(\"\"\"|\"|')")
-
 ///|
 priv enum Tok {
-  Str(String)
+  Str(UInt16, Bool)
   Comment
-  /// The paren depth is shared between copies, like the original's closure
-  /// variable.
   UntilClosingParen(Ref[Int32])
 }
 
 ///|
-priv struct Ctx {
-  prev : Ctx?
-  align : Int32?
-  indented : Int32
+pub struct State {
+  priv mut prev : String?
+  priv stack : Array[Tok]
 }
 
 ///|
-priv struct SwiftState {
-  indent_unit : Int32
-  mut prev : String?
-  mut context : Ctx?
-  mut indented : Int32
-  tokenize : Array[Tok]
+/// Start a Swift document outside a string or block comment.
+pub fn State::new() -> State {
+  { prev: None, stack: [], }
 }
 
 ///|
-fn contains_char(s : String, ch : String) -> Bool {
-  ch != "" && @js.str_index_of(s, ch, 0) > -1
+priv struct Cursor {
+  line : String
+  start : Int32
+  mut pos : Int32
 }
 
 ///|
-fn token_base(
-  stream : @mode.StringStream,
-  state : SwiftState,
-  prev : String?,
-) -> String? {
-  if stream.sol() {
-    state.indented = stream.indentation()
+fn index_at(line : String, pos : Int32) -> Int32 {
+  if pos < 0 {
+    (line.length() + pos).max(0)
+  } else {
+    pos.min(line.length())
   }
-  if stream.eat_space() {
+}
+
+///|
+fn Cursor::eat(s : Cursor, c : UInt16) -> Bool {
+  if s.line.get(s.pos) == Some(c) {
+    s.pos += 1
+    true
+  } else {
+    false
+  }
+}
+
+///|
+fn Cursor::advance(s : Cursor) -> Unit {
+  if s.pos < s.line.length() {
+    s.pos += 1
+  }
+}
+
+///|
+fn Cursor::match_text(s : Cursor, text : String) -> Bool {
+  let i = index_at(s.line, s.pos)
+  let n = text.length()
+  if index_at(s.line, s.pos + n) - i == n &&
+    s.line.unsafe_range_equal(start=i, text, other_start=0, len=n) {
+    s.pos += n
+    true
+  } else {
+    false
+  }
+}
+
+///|
+fn Cursor::one_unit(s : Cursor, c : UInt16) -> Bool {
+  let a = index_at(s.line, s.start)
+  index_at(s.line, s.pos) - a == 1 && s.line[a] == c
+}
+
+///|
+fn ascii_letter(c : UInt16) -> Bool {
+  c is ('a'..<='z' | 'A'..<='Z')
+}
+
+///|
+fn identifier_end(line : String, from : Int32) -> Int32? {
+  if line.get(from) == Some('$') {
+    let digits = @lexer.take_while(line, from + 1, c => c is ('0'..<='9'))
+    return if digits > from + 1 { Some(digits) } else { None }
+  }
+  let quoted = line.get(from) == Some('`')
+  let first = if quoted { from + 1 } else { from }
+  guard line.get(first) is Some(c) && (ascii_letter(c) || c == '_') else {
     return None
   }
-  let ch = stream.peek().unwrap_or("")
-  if ch == "/" {
-    if stream.match_str("//") {
-      stream.skip_to_end()
+  let end = @lexer.take_while(line, first + 1, c => {
+    @lexer.ascii_word(c) || c == '$'
+  })
+  if !quoted {
+    Some(end)
+  } else if line.get(end) == Some('`') {
+    Some(end + 1)
+  } else {
+    None
+  }
+}
+
+///|
+fn number_length(tail : StringView) -> Int32? {
+  lexmatch tail with longest {
+    (
+      re"^-?(?:0b[01][01_]*|0o[0-7][0-7_]*|0x[0-9A-Fa-f][0-9A-Fa-f_]*(?:(?:\.[0-9A-Fa-f][0-9A-Fa-f_]*)?[Pp]-?[0-9][0-9_]*)?|[0-9][0-9_]*(?:\.[0-9][0-9_]*)?(?:[Ee]-?[0-9][0-9_]*)?)" as num,
+      after=_,
+    ) => Some(num.length())
+    _ => None
+  }
+}
+
+///|
+fn State::base(self : State, s : Cursor, previous : String?) -> String? {
+  let line = s.line
+  let raw = line.get(s.pos)
+  if raw is Some(c) && @tokenizer.is_space(c) {
+    s.pos = @tokenizer.whitespace_end(line, s.pos)
+    return None
+  }
+  if raw == Some('/') {
+    if s.match_text("//") {
+      s.pos = line.length()
       return Some("comment")
     }
-    if stream.match_str("/*") {
-      state.tokenize.push(Comment)
-      return token_comment(stream, state)
+    if s.match_text("/*") {
+      self.stack.push(Comment)
+      return self.comment(s)
     }
   }
-  if stream.matches(instruction) {
-    return Some("builtin")
+  let i = index_at(line, s.pos)
+  let unit = line.get(i)
+  match unit {
+    Some('#') if line.get(i + 1) is Some(c) && ascii_letter(c) => {
+      s.pos += @lexer.take_while(line, i + 2, ascii_letter) - i
+      return Some("builtin")
+    }
+    Some('@' | '.' as prefix) if identifier_end(line, i + 1) is Some(end) => {
+      s.pos += end - i
+      return if prefix == '@' { Some("attribute") } else { Some("property") }
+    }
+    Some('0'..<='9' | '-') if number_length(line[i:]) is Some(n) => {
+      s.pos += n
+      return Some("number")
+    }
+    _ => ()
   }
-  if stream.matches(attribute) {
-    return Some("attribute")
-  }
-  if stream.matches(binary) ||
-    stream.matches(octal) ||
-    stream.matches(hexadecimal) ||
-    stream.matches(decimal) {
-    return Some("number")
-  }
-  if stream.matches(property) {
-    return Some("property")
-  }
-  if contains_char(operators, ch) {
-    ignore(stream.next())
+  if raw is Some(c) && operators.contains_code_unit(c) {
+    s.advance()
     return Some("operator")
   }
-  if contains_char(punc, ch) {
-    ignore(stream.next())
-    ignore(stream.match_str(".."))
+  if raw is Some(c) && punc.contains_code_unit(c) {
+    s.advance()
+    ignore(s.match_text(".."))
     return Some("punctuation")
   }
-  match stream.match_re(string_open_re) {
-    Some(m) => {
-      let tok = Str(m.text())
-      state.tokenize.push(tok)
-      return run_tok(tok, stream, state, None)
-    }
-    None => ()
+  if unit is Some('"' | '\'' as q) {
+    let triple = q == '"' &&
+      line.get(i + 1) == Some('"') &&
+      line.get(i + 2) == Some('"')
+    s.pos += if triple { 3 } else { 1 }
+    self.stack.push(Str(q, triple))
+    return self.string(s, q, triple)
   }
-  if stream.matches(identifier) {
-    let ident = stream.current()
-    if types.contains(ident) {
-      return Some("variable-2")
-    }
-    if atoms.contains(ident) {
-      return Some("atom")
-    }
-    if keywords.contains(ident) {
-      if defining_keywords.contains(ident) {
-        state.prev = Some("define")
+  if identifier_end(line, i) is Some(end) {
+    s.pos += end - i
+    let from = index_at(line, s.start)
+    let limit = index_at(line, s.pos)
+    if limit > from &&
+      limit - from <= longest_word &&
+      !line[from].is_trailing_surrogate() &&
+      !line[limit - 1].is_leading_surrogate() {
+      if vocabulary.get(line[from:limit].to_owned()) is Some(style) {
+        if style == "define" {
+          self.prev = Some("define")
+          return Some("keyword")
+        }
+        return Some(style)
       }
-      return Some("keyword")
     }
-    if prev == Some("define") {
-      return Some("def")
+    return if previous == Some("define") {
+      Some("def")
+    } else {
+      Some("variable")
     }
-    return Some("variable")
   }
-  ignore(stream.next())
+  s.advance()
   None
 }
 
 ///|
-fn run_tok(
-  tok : Tok,
-  stream : @mode.StringStream,
-  state : SwiftState,
-  prev : String?,
+fn State::string(
+  self : State,
+  s : Cursor,
+  q : UInt16,
+  triple : Bool,
 ) -> String? {
-  match tok {
-    Str(q) => token_string(q, stream, state)
-    Comment => token_comment(stream, state)
-    UntilClosingParen(depth) => {
-      let inner = token_base(stream, state, prev)
-      if inner == Some("punctuation") {
-        if stream.current() == "(" {
-          depth.val += 1
-        } else if stream.current() == ")" {
-          if depth.val == 0 {
-            stream.back_up(1)
-            ignore(state.tokenize.pop())
-            return current_tok(stream, state, None)
-          } else {
-            depth.val -= 1
-          }
-        }
-      }
-      inner
-    }
-  }
-}
-
-///|
-fn current_tok(
-  stream : @mode.StringStream,
-  state : SwiftState,
-  prev : String?,
-) -> String? {
-  match state.tokenize.last() {
-    Some(t) => run_tok(t, stream, state, prev)
-    None => token_base(stream, state, prev)
-  }
-}
-
-///|
-fn token_string(
-  open_quote : String,
-  stream : @mode.StringStream,
-  state : SwiftState,
-) -> String? {
-  let single_line = open_quote.length() == 1
+  let delimiter = if triple { "\"\"\"" } else if q == '"' { "\"" } else { "'" }
   let mut escaped = false
-  while stream.peek() is Some(ch) {
+  while s.pos < s.line.length() {
+    let c = s.line.get(s.pos)
     if escaped {
-      ignore(stream.next())
-      if ch == "(" {
-        state.tokenize.push(UntilClosingParen({ val: 0, }))
+      s.advance()
+      if c == Some('(') {
+        self.stack.push(UntilClosingParen(Ref(0)))
         return Some("string")
       }
       escaped = false
-    } else if stream.match_str(open_quote) {
-      ignore(state.tokenize.pop())
+    } else if s.match_text(delimiter) {
+      ignore(self.stack.pop())
       return Some("string")
     } else {
-      ignore(stream.next())
-      escaped = ch == "\\"
+      s.advance()
+      escaped = c == Some('\\')
     }
   }
-  if single_line {
-    ignore(state.tokenize.pop())
+  if !triple {
+    ignore(self.stack.pop())
   }
   Some("string")
 }
 
 ///|
-fn token_comment(stream : @mode.StringStream, state : SwiftState) -> String? {
-  while stream.next() is Some(ch) {
-    if ch == "/" && stream.eat("*") is Some(_) {
-      state.tokenize.push(Comment)
-    } else if ch == "*" && stream.eat("/") is Some(_) {
-      ignore(state.tokenize.pop())
+fn State::comment(self : State, s : Cursor) -> String? {
+  while s.pos < s.line.length() {
+    let c = s.line.get(s.pos)
+    s.advance()
+    if c == Some('/') && s.eat('*') {
+      self.stack.push(Comment)
+    } else if c == Some('*') && s.eat('/') {
+      ignore(self.stack.pop())
       break
     }
   }
@@ -271,127 +234,71 @@ fn token_comment(stream : @mode.StringStream, state : SwiftState) -> String? {
 }
 
 ///|
-let align_none_re : RegExp = re("^\\s*($|\\/[\\/\\*])")
-
-///|
-fn push_context(state : SwiftState, stream : @mode.StringStream) -> Unit {
-  let align = if stream.matches(align_none_re, consume=false) {
-    None
-  } else {
-    Some(stream.column() + 1)
-  }
-  state.context = Some({ prev: state.context, align, indented: state.indented, })
-}
-
-///|
-fn pop_context(state : SwiftState) -> Unit {
-  match state.context {
-    Some(c) => {
-      state.indented = c.indented
-      state.context = c.prev
-    }
-    None => ()
-  }
-}
-
-///|
-let bracket_re : RegExp = re("[\\(\\[\\{]|([\\]\\)\\}])")
-
-///|
-impl @mode.ModeState for SwiftState with fn copy(self) {
-  { ..self, tokenize: self.tokenize.copy(), }
-}
-
-///|
-impl @mode.ModeState for SwiftState with fn token(self, stream) {
-  let state = self
-  let prev = state.prev
-  state.prev = None
-  let style = current_tok(stream, state, prev)
-  match style {
-    None | Some("comment") | Some("") => state.prev = prev
-    Some(s) => if state.prev is None { state.prev = Some(s) }
-  }
-  if style == Some("punctuation") {
-    match bracket_re.exec(stream.current()) {
-      Some(m) =>
-        if m.group(1) is Some(_) {
-          pop_context(state)
-        } else {
-          push_context(state, stream)
+fn State::current(self : State, s : Cursor, previous : String?) -> String? {
+  match self.stack.last() {
+    None => self.base(s, previous)
+    Some(Str(q, t)) => self.string(s, q, t)
+    Some(Comment) => self.comment(s)
+    Some(UntilClosingParen(depth)) => {
+      let style = self.base(s, previous)
+      if style == Some("punctuation") {
+        if s.one_unit('(') {
+          depth.val += 1
+        } else if s.one_unit(')') {
+          if depth.val == 0 {
+            s.pos -= 1
+            ignore(self.stack.pop())
+            return self.current(s, None)
+          }
+          depth.val -= 1
         }
-      None => ()
+      }
+      style
     }
+  }
+}
+
+///|
+fn State::read(self : State, s : Cursor) -> String? {
+  let previous = self.prev
+  self.prev = None
+  let style = self.current(s, previous)
+  match style {
+    None | Some("comment") => self.prev = previous
+    Some(k) => if self.prev is None { self.prev = Some(k) }
   }
   style
 }
 
 ///|
-let closing_re : RegExp = re("^[\\]\\}\\)]")
-
-///|
-impl @mode.ModeState for SwiftState with fn indent(self, text_after, _line) {
-  match self.context {
-    None => Some(0)
-    Some(cx) => {
-      let closing = closing_re.matches(text_after)
-      match cx.align {
-        Some(a) => Some(a - (if closing { 1 } else { 0 }))
-        None => Some(cx.indented + (if closing { 0 } else { self.indent_unit }))
-      }
-    }
-  }
+/// Tokenize one line of Swift, retaining definition, string interpolation and
+/// nested comment state. Endpoints are scalar-aligned UTF-16 offsets.
+///
+/// ```mbt check
+/// test {
+///   assert_eq(@swift.State::new().tokenize_line("let x")[2].style, Some("def"))
+/// }
+/// ```
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+) -> Array[@tokenizer.Span] {
+  @lexer.spans_from_code_units(line, pos => {
+    let s : Cursor = { line, start: pos, pos, }
+    let k = self.read(s)
+    (s.pos, k)
+  })
 }
 
 ///|
-impl @mode.ModeState for SwiftState with fn get(self, key) {
-  match key {
-    "indented" => Json::number(self.indented.to_double())
-    "prev" =>
-      match self.prev {
-        Some(s) => Json::string(s)
-        None => Json::null()
-      }
-    _ => Json::null()
-  }
-}
-
-///|
-pub fn swift_mode(
-  config : @mode.ModeConfig,
-  _spec : @mode.ModeSpec,
-) -> @mode.Mode {
-  @mode.Mode::new(
-    "swift",
-    _ => {
-      let st : SwiftState = {
-        indent_unit: config.indent_unit,
-        prev: None,
-        context: None,
-        indented: 0,
-        tokenize: [],
-      }
-      st
-    },
-    has_indent=true,
-    electric_input=re("^\\s*[\\)\\}\\]]$"),
-    line_comment="//",
-    block_comment_start="/*",
-    block_comment_end="*/",
-    props={
-      "fold": Json::string("brace"),
-      "closeBrackets": Json::string("()[]{}''\"\"``"),
-    },
-  )
-}
-
-///|
-pub fn register() -> Unit {
-  @mode.define_mode("swift", swift_mode)
-  @mode.define_mime("text/x-swift", @mode.ModeSpec::new("swift"))
-}
-
-///|
-fn init {
-  register()
+/// Highlight a Swift document by line, preserving empty lines.
+///
+/// ```mbt check
+/// test {
+///   assert_eq(@swift.tokenize("let x\r\n")[1], [])
+/// }
+/// ```
+pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
+  let st = State::new()
+  @tokenizer.lines(text).map(line => st.tokenize_line(line)).collect()
 }
