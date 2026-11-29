@@ -48,3 +48,71 @@ test "PHP closes at a signed raw cursor and preserves a deep context without ser
   }
   assert_eq(nested.token(@mode.StringStream::new("?>")), Some("meta"))
 }
+
+///|
+priv struct InjectedPhp {
+  prev : Json
+  at_top : Bool
+  generation : Int32
+}
+
+///|
+impl @mode.ModeState for InjectedPhp with fn copy(self) {
+  self
+}
+
+///|
+impl @mode.ModeState for InjectedPhp with fn token(self, stream) {
+  ignore(stream.next())
+  Some(self.generation.to_string())
+}
+
+///|
+impl @mode.ModeState for InjectedPhp with fn get(self, key) {
+  match key {
+    "atTop" => Json::boolean(self.at_top)
+    "context" => { "prev": self.prev }
+    _ => Json::null()
+  }
+}
+
+///|
+test "PHP islands inspect an injected child's context even when its state defines atTop" {
+  let original = @mode.mime_spec("text/x-php").unwrap()
+  let observed = []
+  for at_top in [true, false] {
+    let mut generation = 0
+    @mode.define_mode("php-island-test-child", (_, _) => {
+      @mode.Mode::new("php-island-test-child", _ => {
+        generation += 1
+        let child : InjectedPhp = {
+          prev: if at_top {
+            Json::object(Map([]))
+          } else {
+            Json::null()
+          },
+          at_top,
+          generation,
+        }
+        child
+      })
+    })
+    @mode.define_mime(
+      "text/x-php",
+      @mode.ModeSpec::new("php-island-test-child"),
+    )
+    let st = @mode.start_state(
+      @php.php_mode(@mode.ModeConfig::new(), @mode.ModeSpec::new("php")),
+    )
+    @mode.define_mime("text/x-php", original)
+    let stream = @mode.StringStream::new("<?php x?><?php y?>")
+    while !stream.eol() {
+      stream.start = stream.pos
+      let style = st.token(stream)
+      if stream.current() is ("x" | "y") {
+        observed.push(style)
+      }
+    }
+  }
+  assert_eq(observed, [Some("1"), Some("1"), Some("1"), Some("2")])
+}

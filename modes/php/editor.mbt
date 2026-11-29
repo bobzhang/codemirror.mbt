@@ -75,6 +75,16 @@ pub fn php_mode(config : @mode.ModeConfig, spec : @mode.ModeSpec) -> @mode.Mode 
   )
   let php_mode = @mode.get_mode(config, @mode.ModeSpec::new("text/x-php"))
   let start_open = spec.get_bool("startOpen")
+  let at_top : (&@mode.ModeState) -> Bool = match php_mode.funcs.get("atTop") {
+    Some(f) => p => f(p) is True
+    None =>
+      p => {
+        match p.get("context") {
+          Object(o) => o.get("prev") is (None | Some(Null))
+          _ => true
+        }
+      }
+  }
   @mode.Mode::new(
     "php",
     _ => {
@@ -91,17 +101,7 @@ pub fn php_mode(config : @mode.ModeConfig, spec : @mode.ModeSpec) -> @mode.Mode 
           },
           pending: None,
           in_token: p => !(p.get("tokenize") is Null),
-          at_top: p => {
-            match p.get("atTop") {
-              True => true
-              False => false
-              _ =>
-                match p.get("context") {
-                  Object(o) => o.get("prev") is (None | Some(Null))
-                  _ => true
-                }
-            }
-          },
+          at_top,
         },
       }
       editor

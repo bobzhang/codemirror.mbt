@@ -296,7 +296,7 @@ pub fn clike_mode(
     "kotlin" | "ceylon" => props["closeBrackets"] = { "triples": "\"" }
     _ => ()
   }
-  @mode.Mode::new(
+  let m = @mode.Mode::new(
     "clike",
     basecolumn => {
       let e : Editor = {
@@ -319,6 +319,8 @@ pub fn clike_mode(
     line_comment="//",
     props~,
   )
+  m.funcs["atTop"] = st => st.get("atTop")
+  m
 }
 
 ///|
