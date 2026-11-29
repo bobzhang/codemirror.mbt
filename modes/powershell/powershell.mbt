@@ -25,6 +25,7 @@ pub struct State {
   priv mut bracket_nesting : Int32
   priv mut tokenize : Tok
   priv mut start_quote : UInt16
+  priv mut rewound_literal : (String, (Int32, String)?)?
 }
 
 ///|
@@ -57,7 +58,22 @@ fn token_base(stream : Cursor, state : State) -> String? {
     return Some("punctuation")
   }
   let from = slice_from(stream.line, stream.pos)
-  if literal(stream.line, from) is Some((end, style)) {
+  let token = if stream.pos < -stream.line.length() {
+    // JS slice clamps every position before -length to the same offset.
+    // Repeated callbacks there can otherwise rescan one long identifier.
+    match state.rewound_literal {
+      Some((line, result)) if physical_equal(line, stream.line) => result
+      _ => {
+        let result = literal(stream.line, from)
+        state.rewound_literal = Some((stream.line, result))
+        result
+      }
+    }
+  } else {
+    state.rewound_literal = None
+    literal(stream.line, from)
+  }
+  if token is Some((end, style)) {
     stream.pos += end - from
     return Some(style)
   }
@@ -242,7 +258,13 @@ fn run(tok : Tok, stream : Cursor, state : State) -> String? {
 
 ///|
 pub fn State::new() -> State {
-  { return_stack: [], bracket_nesting: 0, tokenize: Base, start_quote: 0, }
+  {
+    return_stack: [],
+    bracket_nesting: 0,
+    tokenize: Base,
+    start_quote: 0,
+    rewound_literal: None,
+  }
 }
 
 ///|

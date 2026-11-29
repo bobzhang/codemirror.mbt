@@ -193,7 +193,7 @@ fn literal(line : String, pos : Int32) -> (Int32, String)? {
       !(line.get(pos + 2) is Some(n) && name_char(n)) {
       return Some((pos + 2, "builtin"))
     }
-    if listed_end(line, pos, builtins, 33, name_char) is Some(end) {
+    if listed_end(line, pos, builtins, 27, name_char) is Some(end) {
       return Some((end, "builtin"))
     }
   }

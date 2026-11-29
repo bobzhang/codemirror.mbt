@@ -20,11 +20,21 @@ ADDON_CASES.runmode_powershell = async () => {
     }
     return out
   }
+  const rewound = CodeMirror.startState(mode), probes = []
+  for (const text of ['a' + '-'.repeat(16), 'if'.padEnd(17), '-v' + 'x'.repeat(15)]) {
+    const stream = new CodeMirror.StringStream(text)
+    stream.pos = -2 * text.length
+    for (let i = 0; i < 12; i++) {
+      stream.start = stream.pos
+      const style = mode.token(stream, rewound)
+      probes.push([stream.pos, style])
+    }
+  }
   const rows = [line(state, '@"'), line(state, 'A$("B$(1+2)C")D😀')]
   rows.push(line(state, 'value $('))
   const copy = CodeMirror.copyState(mode, state)
   rows.push(line(state, '1)original'), line(copy, '2)copy'), line(state, 'z"@;42', 1), line(copy, '"@'), line(copy, 'Get-ChildItem'))
-  return JSON.stringify([names, rows, runModeTranscript('application/x-powershell', demo),
+  return JSON.stringify([names, probes, rows, runModeTranscript('application/x-powershell', demo),
     runModeTranscript('powershell', "0xeL 12. 1.e2 .2dKB 12.5e-2tb C:\\test get-x--- $$ $? ${abc\nb😀} <# x\n#> @("),
     runModeTranscript('powershell', 'if-or -Icontains-foo abc--- @\"x @q A: _:' )])
 }
