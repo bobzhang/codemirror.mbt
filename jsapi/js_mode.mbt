@@ -17,8 +17,7 @@ extern "js" fn sync_stream_in(
   tab : Int32,
 ) -> Unit =
   #|(js, string, pos, start, lineStart, tab) => {
-  #|  if (js.string !== string || js.tabSize !== tab) js.lastColumnPos = js.lastColumnValue = 0
-  #|  js.string = string
+  #|  if (js.string !== string) { js.string = string; js.lastColumnPos = js.lastColumnValue = 0 }
   #|  js.pos = pos; js.start = start; js.lineStart = lineStart; js.tabSize = tab
   #|}
 
@@ -72,118 +71,6 @@ fn js_stream_for(stream : @mode.StringStream) -> JsVal {
 }
 
 ///|
-/// A nested JS wrapper can call a MoonBit child on a different facade for
-/// the same underlying stream. A forwarded hook must see that active facade.
-extern "js" fn stream_method(call : (JsVal, JsVal) -> JsVal) -> JsVal =
-  #|call => (js, state) => {
-  #|  const holder = js.__mbstream
-  #|  if (!holder || holder.__cmSourceStream === js) return call(js, state)
-  #|  const previous = holder.__cmSourceStream
-  #|  holder.__cmSourceStream = js
-  #|  try { return call(js, state) }
-  #|  finally {
-  #|    if (previous === undefined) delete holder.__cmSourceStream
-  #|    else holder.__cmSourceStream = previous
-  #|  }
-  #|}
-
-///|
-/// A JS hook sees the caller's actual StringStream with the current child
-/// window. Nested modes may temporarily shorten that window or rewind it.
-/// Restore the caller's fields even if a foreign hook throws.
-extern "js" fn with_stream_window(
-  holder : JsVal,
-  stream : JsVal,
-  text : String,
-  child_pos : Int32,
-  child_start : Int32,
-  origin : Int32,
-  tab : Int32,
-  call : () -> JsVal,
-) -> JsVal =
-  #|(holder, s, text, childPos, childStart, origin, tab, call) => {
-  #|  const {string, pos, start, lineStart, tabSize, lastColumnPos, lastColumnValue} = s
-  #|  const same = text === string && origin === lineStart && tab === tabSize
-  #|  let memo = holder.__cmChildColumns
-  #|  if (!same) {
-  #|    const reuse = memo && memo.source === s && memo.origin === origin && memo.tab === tab &&
-  #|      memo.pos <= childStart && memo.text === text
-  #|    s.lastColumnPos = reuse ? memo.pos : 0
-  #|    s.lastColumnValue = reuse ? memo.value : 0
-  #|  }
-  #|  Object.assign(s, {string: text, pos: childPos, start: childStart, lineStart: origin, tabSize: tab})
-  #|  let keep = false
-  #|  try {
-  #|    const value = call()
-  #|    if (s.string === text && s.lineStart === origin && s.tabSize === tab) {
-  #|      if (same) keep = true
-  #|      else {
-  #|        if (!memo) memo = holder.__cmChildColumns
-  #|        if (!memo) Object.defineProperty(holder, "__cmChildColumns", {value: memo = {}})
-  #|        Object.assign(memo, {source: s, text, origin, tab, pos: s.lastColumnPos, value: s.lastColumnValue})
-  #|      }
-  #|    }
-  #|    return value
-  #|  } finally {
-  #|    if (!keep) {
-  #|      s.lastColumnPos = lastColumnPos
-  #|      s.lastColumnValue = lastColumnValue
-  #|    }
-  #|    Object.assign(s, {string, pos, start, lineStart, tabSize})
-  #|  }
-  #|}
-
-///|
-extern "js" fn with_stream_restore(
-  call : () -> JsVal,
-  restore : () -> Unit,
-) -> JsVal = "(call, restore) => { try { return call() } finally { restore() } }"
-
-///|
-fn on_active_stream(
-  stream : @mode.StringStream,
-  call : (JsVal) -> JsVal,
-) -> JsVal {
-  fn invoke(js) {
-    // A foreign mode can reenter MoonBit on a temporary slice of this stream.
-    // The caller will inspect its own token after the foreign call returns.
-    let text = stream.string
-    let origin = stream.line_start
-    let start = stream.start
-    let pos = stream.pos
-    let column_pos = stream.last_column_pos
-    let column_value = stream.last_column_value
-    let result = with_stream_restore(() => call(js), () => {
-      stream.start = start
-      stream.pos = pos
-      if stream.string != text || stream.line_start != origin {
-        stream.string = text
-        stream.line_start = origin
-        stream.last_column_pos = column_pos
-        stream.last_column_value = column_value
-      }
-    })
-    sync_stream_out(js, stream)
-    result
-  }
-  let holder = JsVal::wrap(stream)
-  let source = holder.get("__cmSourceStream")
-  if source.is_nullish() {
-    return invoke(js_stream_for(stream))
-  }
-  with_stream_window(
-    holder,
-    source,
-    stream.string,
-    stream.pos,
-    stream.start,
-    stream.line_start,
-    stream.tab_size,
-    () => invoke(source),
-  )
-}
-
-///|
 extern "js" fn make_oracle(
   look_ahead : (Int32) -> JsVal,
   base_token : (Int32) -> JsVal,
@@ -212,9 +99,10 @@ impl @mode.ModeState for JsModeState with fn copy(self) {
 
 ///|
 impl @mode.ModeState for JsModeState with fn token(self, stream) {
-  opt_str_of(
-    on_active_stream(stream, js => call_token(self.js_mode, js, self.state)),
-  )
+  let js = js_stream_for(stream)
+  let r = call_token(self.js_mode, js, self.state)
+  sync_stream_out(js, stream)
+  opt_str_of(r)
 }
 
 ///|
@@ -338,17 +226,20 @@ fn mode_of_js(js_mode : JsVal, fresh~ : Bool = false) -> @mode.Mode {
   }
   let ei = js_mode.get("electricInput")
   let fs = js_mode.get("flattenSpans")
-  fn start(base : JsVal) -> &@mode.ModeState {
-    let st = if has_start {
-      call_method(js_mode, "startState", js_array([base]))
-    } else {
-      js_bool(true)
-    }
-    new_js_state(js_mode, st)
-  }
   let m = @mode.Mode::new(
     js_prop_str(js_mode, "name").unwrap_or(""),
-    base => start(js_int(base)),
+    base => {
+      let st = if has_start {
+        call_method(
+          js_mode,
+          "startState",
+          js_array([if base == 0 { JsVal::undefined() } else { js_int(base) }]),
+        )
+      } else {
+        js_bool(true)
+      }
+      new_js_state(js_mode, st)
+    },
     has_state=has_start,
     has_inner_mode=has_method(js_mode, "innerMode"),
     has_indent=has_method(js_mode, "indent"),
@@ -367,32 +258,6 @@ fn mode_of_js(js_mode : JsVal, fresh~ : Bool = false) -> @mode.Mode {
     helper_type?=js_prop_str(js_mode, "helperType"),
     props~,
   )
-  let default_start = () => start(JsVal::undefined())
-  JsVal::wrap(m.start_state).set_hidden(
-    "__cmStartWithoutBase",
-    JsVal::wrap(default_start),
-  )
-  if has_method(js_mode, "expressionAllowed") {
-    m.stream_funcs["expressionAllowed"] = (stream, state) => {
-      Json::boolean(
-        on_active_stream(stream, js => {
-          call_method(
-            js_mode,
-            "expressionAllowed",
-            js_array([js, state_to_js(state)]),
-          )
-        }).truthy(),
-      )
-    }
-  }
-  if has_method(js_mode, "skipExpression") {
-    m.funcs["skipExpression"] = state => {
-      ignore(
-        call_method(js_mode, "skipExpression", js_array([state_to_js(state)])),
-      )
-      Json::null()
-    }
-  }
   JsVal::wrap(m).set_hidden("__js", js_mode)
   js_mode.set_hidden("__mbmode", JsVal::wrap(m))
   m
@@ -462,10 +327,7 @@ fn mode_to_js(m : @mode.Mode) -> JsVal {
       "startState",
       JsVal::wrap(fn(base : JsVal) -> JsVal {
         state_to_js(
-          @mode.start_state(
-            m,
-            base?=if base.is_number() { Some(base.as_int()) } else { None },
-          ),
+          (m.start_state)(if base.is_number() { base.as_int() } else { 0 }),
         )
       }),
     )
@@ -481,10 +343,10 @@ fn mode_to_js(m : @mode.Mode) -> JsVal {
   }
   facade.set(
     "token",
-    stream_method(fn(js : JsVal, st : JsVal) -> JsVal {
+    JsVal::wrap(fn(js : JsVal, st : JsVal) -> JsVal {
       let state = match mbstate_of(st) {
         Some(s) => s
-        None => @mode.start_state(m)
+        None => (m.start_state)(0)
       }
       let stream = mb_stream_of(js)
       // External modes can pass a cursor before their sliced buffer (JS Slim
@@ -580,7 +442,7 @@ fn mode_to_js(m : @mode.Mode) -> JsVal {
   for name, f in m.stream_funcs {
     facade.set(
       name,
-      stream_method(fn(js : JsVal, st : JsVal) -> JsVal {
+      JsVal::wrap(fn(js : JsVal, st : JsVal) -> JsVal {
         match mbstate_of(st) {
           Some(s) => {
             let stream = mb_stream_of(js)
@@ -677,9 +539,7 @@ fn mb_stream_of(js : JsVal) -> @mode.StringStream {
       tab_size=js_get_int(js, "tabSize"),
       oracle=JsOracle::{ js, },
     )
-    let holder = JsVal::wrap(s)
-    js.set_hidden("__mbstream", holder)
-    holder.set_hidden("__cmSourceStream", js)
+    js.set_hidden("__mbstream", JsVal::wrap(s))
     s
   }
   stream.pos = js_get_int(js, "pos")

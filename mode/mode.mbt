@@ -294,17 +294,8 @@ pub fn inner_mode(mode : Mode, state : &ModeState) -> (Mode, &ModeState) {
 }
 
 ///|
-pub fn start_state(mode : Mode, base? : Int32) -> &ModeState {
-  if base is None {
-    // The JS bridge attaches the original no-argument constructor to its
-    // factory. Native MoonBit factories receive their usual zero default.
-    let cb = @js.JsVal::wrap(mode.start_state).get("__cmStartWithoutBase")
-    if !cb.is_nullish() {
-      let start : () -> &ModeState = cb.unsafe_cast()
-      return start()
-    }
-  }
-  (mode.start_state)(base.unwrap_or(0))
+pub fn start_state(mode : Mode, base~ : Int32 = 0) -> &ModeState {
+  (mode.start_state)(base)
 }
 
 // ---- Registry -----------------------------------------------------------

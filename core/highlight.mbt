@@ -125,7 +125,7 @@ fn highlight_line(
     context.base_tokens = Some(st)
     let mut i = 0
     let mut at = 0
-    context.state = @mode.start_state(overlay.mode)
+    context.state = (overlay.mode.start_state)(0)
     run_mode(
       cm,
       line.text,
@@ -235,7 +235,7 @@ fn get_context_before(
   let doc = cm.doc
   let display = cm.display
   if !doc.mode.has_state {
-    return Context::new(doc, @mode.start_state(doc.mode), n)
+    return Context::new(doc, (doc.mode.start_state)(0), n)
   }
   let start = find_start_line(cm, n, precise)
   let saved = if start > doc.first {

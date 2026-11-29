@@ -46,3 +46,39 @@ test "JSX retains the raw signed cursor when matching a tag comment" {
     assert_eq(signed.pos, end)
   }
 }
+
+///|
+test "JSX uses a registered MoonBit base's expression callbacks" {
+  let allowed = []
+  let skipped = []
+  let child = @mode.Mode::stateless("portable-jsx-moonbit-hooks", stream => {
+    ignore(stream.next())
+    Some("custom")
+  })
+  child.stream_funcs["expressionAllowed"] = (stream, _) => {
+    allowed.push(stream.pos)
+    Json::boolean(true)
+  }
+  child.funcs["skipExpression"] = _ => {
+    skipped.push(true)
+    Json::null()
+  }
+  @mode.define_mode(child.name, (_, _) => child)
+  let mode = @jsx.jsx_mode(@mode.ModeConfig::new(), {
+    name: "jsx",
+    options: { "base": Json::string(child.name) },
+  })
+  let state = @mode.start_state(mode)
+  let stream = @mode.StringStream::new("<A/>x")
+  assert_eq(state.token(stream), None)
+  assert_eq(state.inner_mode().unwrap().0.name, "xml")
+  assert_eq(allowed, [0])
+  assert_eq(skipped, [true])
+  while stream.pos < 4 {
+    stream.start = stream.pos
+    ignore(state.token(stream))
+  }
+  assert_eq(state.inner_mode().unwrap().0.name, child.name)
+  stream.start = stream.pos
+  assert_eq(state.token(stream), Some("custom"))
+}
