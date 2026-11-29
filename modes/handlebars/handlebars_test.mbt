@@ -1,0 +1,56 @@
+///|
+fn styled(s : @handlebars.State, line : String) -> Array[(String, String?)] {
+  s.tokenize_line(line).map(t => (line[t.start:t.end].to_owned(), t.style))
+}
+
+///|
+test "Handlebars paths, helpers, atoms and quoted values share exact offsets" {
+  let s = @handlebars.State::new()
+  let got = styled(s, "{{#if ../x trueValue this.x foo='😀' 123}}")
+  for
+    token in [
+      ("{{", Some("tag")),
+      ("#if", Some("keyword")),
+      ("../x", Some("variable-2")),
+      ("true", Some("atom")),
+      ("Value", Some("variable-2")),
+      ("this", Some("keyword")),
+      ("'😀'", Some("string")),
+      ("123", Some("number")),
+      ("}}", Some("tag")),
+    ] {
+    assert_true(got.contains(token))
+  }
+}
+
+///|
+test "raw expressions and comments retain their delimiter state across lines" {
+  let src = "{{{raw\r\n😀}}} {{!-- x\n😀--}}"
+  let got = @handlebars.tokenize(src)
+  assert_eq(got.length(), 3)
+  assert_eq(got[1][0], { start: 0, end: 2, style: None, })
+  assert_eq(got[2][0], { start: 0, end: 2, style: Some("comment"), })
+  assert_eq(got[2].last().unwrap().style, Some("comment"))
+}
+
+///|
+test "HTML base resumes around embedded tags on the same line and across lines" {
+  let html = @htmlmixed.State::new()
+  let s = @handlebars.State::new(base=source => html.line_reader(source))
+  let text = "<b title='{{foo}}'>{{#if ok}}😀</b><script>const x={{n}}</script>"
+  let got = styled(s, text)
+  for
+    token in [
+      ("b", Some("tag")),
+      ("foo", Some("variable-2")),
+      ("#if", Some("keyword")),
+      ("😀", None),
+      ("const", Some("keyword")),
+      ("n", Some("variable-2")),
+      ("script", Some("tag")),
+    ] {
+    assert_true(got.contains(token))
+  }
+  ignore(styled(s, "<div>{{! open"))
+  assert_true(styled(s, "comment}}<i>x</i></div>").contains(("i", Some("tag"))))
+}
