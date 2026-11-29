@@ -1,15 +1,10 @@
 ///|
-test "failed changelog ranges end before a later valid address" {
-  let run = "x".repeat(2048)
-  let edited = run + " other@d"
-  for i in [0, 17, 1024] {
-    guard email_at(edited, i) is NoAddressBefore(end) else {
-      abort("unexpected email")
-    }
-    assert_eq(end, 2049)
-  }
-  guard email_at(edited, 2049) is AddressTo(end) else {
-    abort("expected email")
-  }
-  assert_eq(end, 2056)
+test "a changed local fragment or boundary invalidates a failed email" {
+  let scan = EmailScan::new(immutable_line=false)
+  assert_eq(scan.length_at("aaa@ ", 0), 0)
+  assert_eq(scan.length_at("aza@d", 1), 4)
+  assert_eq(scan.length_at("aaa x", 0), 0)
+  assert_eq(scan.length_at("a@b x", 0), 3)
+  assert_eq(scan.length_at("bbb", 0), 0)
+  assert_eq(scan.length_at("bbb@c", 1), 4)
 }

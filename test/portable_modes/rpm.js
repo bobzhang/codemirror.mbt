@@ -33,7 +33,19 @@ ADDON_CASES.runmode_rpm = async () => {
     if (style === 'string') addresses++
     calls++
   }
-  return JSON.stringify([afterEdit, [calls, addresses],
+  const threshold = [16,17].map(n => {
+    const text = ('x'.repeat(n) + ' ').repeat(1024)
+    const stream = new CodeMirror.StringStream(text)
+    let count = 0
+    while (!stream.eol()) {
+      stream.start = stream.pos
+      const style = changes.token(stream,true)
+      if (style != null || stream.pos !== stream.start + 1) throw new Error('Incorrect changelog word boundary')
+      count++
+    }
+    return count
+  })
+  return JSON.stringify([afterEdit, [calls, addresses], threshold,
     [opened, step(mode, copy, 'alphaev6'), step(mode, copy, '=='),
      step(mode, state, '=='), step(mode, state, 'xxName:', 2, 2),
      step(mode, state, '😀%prep', 1, 1), step(changes, true, '😀a@b', 1, 1)],

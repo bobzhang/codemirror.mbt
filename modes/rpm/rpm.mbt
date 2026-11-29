@@ -88,50 +88,83 @@ fn email_local(c : UInt16) -> Bool {
 }
 
 ///|
-priv enum Email {
-  AddressTo(Int32)
-  NoAddressBefore(Int32)
+priv struct EmailScan {
+  // The standalone cursor only visits one immutable line.
+  immutable_line : Bool
+  mut from : Int32
+  mut until : Int32
+  mut previous : String
 }
 
 ///|
-fn email_at(line : String, start : Int32) -> Email {
-  // Stop at nearby separators in ordinary changelog prose. For a long run
-  // search for the required @ with the standard library's code-unit search.
-  let stop = (start + 16).min(line.length())
-  let mut pos = start
-  while pos < stop && email_local(line[pos]) {
-    pos += 1
+fn EmailScan::new(immutable_line~ : Bool) -> EmailScan {
+  { immutable_line, from: 0, until: 0, previous: "", }
+}
+
+///|
+fn EmailScan::failed(self : EmailScan, line : String, start : Int32) -> Bool {
+  if start < self.from || start >= self.until {
+    return false
   }
-  let at = if pos == stop && stop < line.length() {
-    match line[pos:].find_code_unit('@') {
-      Some(i) => pos + i
-      None => return NoAddressBefore(line.length())
-    }
-  } else if line.get(pos) == Some('@') {
-    pos
+  if self.immutable_line {
+    return true
+  }
+  let end = self.until
+  if end > line.length() {
+    return false
+  }
+  let delimiter = line.get(end)
+  if delimiter is Some(c) &&
+    (
+      email_local(c) ||
+      (c == '@' && line.get(end + 1) is Some(d) && email_domain(d))
+    ) {
+    return false
+  }
+  // Multiplexing can supply a different prefix at every callback. Validate
+  // just the failed local part and its terminating delimiter in the new text.
+  let now = line.unsafe_view(start~, end~).to_owned()
+  let old = self.previous
+    .unsafe_view(start=start - self.from, end=end - self.from)
+    .to_owned()
+  now == old
+}
+
+///|
+fn EmailScan::length_at(
+  self : EmailScan,
+  line : String,
+  start : Int32,
+) -> Int32 {
+  if self.failed(line, start) {
+    return 0
+  }
+  let at = @lexer.take_while(line, start, email_local)
+  if at > start &&
+    line.get(at) == Some('@') &&
+    line.get(at + 1) is Some(c) &&
+    email_domain(c) {
+    self.until = 0
+    self.previous = ""
+    return @lexer.take_while(line, at + 2, email_domain) - start
+  }
+  self.from = start
+  self.until = at
+  self.previous = if self.immutable_line || at == start {
+    ""
   } else {
-    return NoAddressBefore(pos + 1)
+    line.unsafe_view(start~, end=at).to_owned()
   }
-  if at == start || !(line.get(at + 1) is Some(c) && email_domain(c)) {
-    return NoAddressBefore(at + 1)
-  }
-  // A separator between this cursor and the first @ disqualifies all
-  // starts before it. Scan from the @ so a later, separate address is cheap.
-  for i = at - 1; i >= pos; i = i - 1 {
-    if !email_local(line[i]) {
-      return NoAddressBefore(i + 1)
-    }
-  }
-  AddressTo(@lexer.take_while(line, at + 2, email_domain))
+  0
 }
 
 ///|
-fn changes_token(
+fn EmailScan::changes_token(
+  self : EmailScan,
   line : String,
   pos : Int32,
   sol : Bool,
   width : (UInt16) -> Int32,
-  failed_until? : Ref[Int32],
 ) -> (Int32, String?) {
   let input = suffix(line, pos)
   if input.get(0) is Some(c) && c < 128 {
@@ -141,15 +174,9 @@ fn changes_token(
         return (pos + n, Some("tag"))
       }
     }
-    let start = input.start_offset()
-    if !(failed_until is Some(cache) && start < cache.val) {
-      match email_at(line, start) {
-        AddressTo(end) => return (pos + (end - start), Some("string"))
-        NoAddressBefore(end) =>
-          if failed_until is Some(cache) {
-            cache.val = end
-          }
-      }
+    let n = self.length_at(line, input.start_offset())
+    if n > 0 {
+      return (pos + n, Some("string"))
     }
   }
   (advance(line, pos, width), None)
@@ -263,15 +290,9 @@ pub fn State::tokenize_line(
 ) -> Array[@tokenizer.Span] {
   match self.format {
     Changes => {
-      let failed_until = Ref(0)
+      let scan = EmailScan::new(immutable_line=true)
       @tokenizer.spans(line, pos => {
-        changes_token(
-          line,
-          pos,
-          pos == 0,
-          @tokenizer.scalar_width,
-          failed_until~,
-        )
+        scan.changes_token(line, pos, pos == 0, @tokenizer.scalar_width)
       }).collect()
     }
     Spec =>
