@@ -539,7 +539,17 @@ ADDON_CASES.troff_hidden_prefix = () => {
   const style = stream.hideFirstChars(2, () => mode.token(stream, CodeMirror.startState(mode)))
   return JSON.stringify([stream.start, stream.pos, stream.current(), style])
 }
-ADDON_UPSTREAM.push('mode/brainfuck/brainfuck.js', 'mode/idl/idl.js', 'mode/troff/troff.js')
+ADDON_CASES.runmode_protobuf = async place => {
+  const response = await fetch("/.repos/codemirror5/mode/protobuf/index.html")
+  const doc = new DOMParser().parseFromString(await response.text(), "text/html")
+  const proto2 = doc.querySelector("#code").value
+  const proto3 = doc.querySelector("#code2").value
+  const cm = CodeMirror(place, {mode: "text/x-protobuf"})
+  const sample = [proto2, proto3, 'MeSsAgE名 😀x = -.5D-2; //𠮷', '"a""b" 0xF 1E+'].join("\r\n")
+  return JSON.stringify([cm.getMode().fold, cm.getHelper(CodeMirror.Pos(0, 0), "hintWords"),
+    runModeTranscript("text/x-protobuf", sample)])
+}
+ADDON_UPSTREAM.push('mode/brainfuck/brainfuck.js', 'mode/idl/idl.js', 'mode/troff/troff.js', 'mode/protobuf/protobuf.js')
 ADDON_UPSTREAM.push('mode/diff/diff.js', 'mode/properties/properties.js', 'mode/go/go.js', 'mode/pascal/pascal.js', 'mode/fortran/fortran.js', 'mode/cmake/cmake.js', 'mode/python/python.js', 'addon/wrap/hardwrap.js', 'addon/scroll/scrollpastend.js',
   'addon/scroll/simplescrollbars.js', 'addon/runmode/runmode.js', 'addon/runmode/colorize.js')
 

@@ -1,7 +1,4 @@
-// Protocol Buffers mode (port of mode/protobuf/protobuf.js).
-
-///|
-using @js {type RegExp}
+// Protocol Buffers (CodeMirror 5 mode/protobuf).
 
 ///|
 let keyword_array : Array[String] = [
@@ -12,85 +9,64 @@ let keyword_array : Array[String] = [
 ]
 
 ///|
-let keywords : RegExp = RegExp::new(
-  "^((" + keyword_array.join(")|(") + "))\\b",
-  flags="i",
-)
+let keywords : Set[String] = Set::from_iter(keyword_array.iter())
 
 ///|
-let identifiers : RegExp = RegExp::new(
-  "^[_A-Za-z\\xa1-\\uffff][_A-Za-z0-9\\xa1-\\uffff]*",
-)
-
-///|
-let number_start_re : RegExp = RegExp::new("^[0-9\\.+-]")
-
-///|
-let hex_re : RegExp = RegExp::new("^[+-]?0x[0-9a-fA-F]+")
-
-///|
-let float_re : RegExp = RegExp::new("^[+-]?\\d*\\.\\d+([EeDd][+-]?\\d+)?")
-
-///|
-let int_re : RegExp = RegExp::new("^[+-]?\\d+([EeDd][+-]?\\d+)?")
-
-///|
-let dq_re : RegExp = RegExp::new("^\"([^\"]|(\"\"))*\"")
-
-///|
-let sq_re : RegExp = RegExp::new("^'([^']|(''))*'")
-
-///|
-fn token_base(stream : @mode.StringStream) -> String? {
-  // whitespaces
-  if stream.eat_space() {
-    return None
+fn read_token(line : String, pos : Int32) -> (Int32, String?) {
+  let space_end = @tokenizer.whitespace_end(line, pos)
+  if space_end > pos || pos >= line.length() {
+    return (space_end, None)
   }
-  // Handle one line Comments
-  if stream.match_str("//") {
-    stream.skip_to_end()
-    return Some("comment")
+  let c = line[pos]
+  if c == '/' && line.get(pos + 1) == Some('/') {
+    return (line.length(), Some("comment"))
   }
-  // Handle Number Literals
-  if stream.matches(number_start_re, consume=false) {
-    if stream.matches(hex_re) ||
-      stream.matches(float_re) ||
-      stream.matches(int_re) {
-      return Some("number")
+  if c is ('A'..<='Z' | 'a'..<='z' | '_') || c >= 0xA1 {
+    let ascii_end = @lexer.take_while(line, pos, @lexer.ascii_word)
+    // Upstream recognizes keywords at an ASCII word boundary even before
+    // a non-ASCII identifier, as in "message名".
+    if ascii_end > pos &&
+      keywords.contains(
+        line.clamped_view(start=pos, end=ascii_end).to_lower().to_owned(),
+      ) {
+      return (ascii_end, Some("keyword"))
     }
+    let end = @lexer.take_while(line, ascii_end, u => {
+      u >= 0xA1 || @lexer.ascii_word(u)
+    })
+    return (end, Some("variable"))
   }
-  // Handle Strings
-  if stream.matches(dq_re) || stream.matches(sq_re) {
-    return Some("string")
+  lexmatch line[pos:] with longest {
+    (re"^[+\-]?0x[0-9A-Fa-f]+" as n, after=_) =>
+      (pos + n.length(), Some("number"))
+    (re"^[+\-]?([0-9]*[.][0-9]+|[0-9]+)([EeDd][+\-]?[0-9]+)?" as n, after=_) =>
+      (pos + n.length(), Some("number"))
+    (re"^\"([^\"]|\"\")*\"" as s, after=_) => (pos + s.length(), Some("string"))
+    (re"^'([^']|'')*'" as s, after=_) => (pos + s.length(), Some("string"))
+    _ => (pos + 1, None)
   }
-  // Handle words
-  if stream.matches(keywords) {
-    return Some("keyword")
-  }
-  if stream.matches(identifiers) {
-    return Some("variable")
-  }
-  // Handle non-detected items
-  ignore(stream.next())
-  None
 }
 
 ///|
-pub fn register() -> Unit {
-  let hint = @js.JsVal::array()
-  for w in keyword_array {
-    hint.push(@js.JsVal::from_string(w))
-  }
-  @mode.register_helper("hintWords", "protobuf", hint)
-  @mode.define_mode("protobuf", (_, _) => {
-    let m = @mode.Mode::stateless("protobuf", token_base)
-    m.props["fold"] = Json::string("brace")
-    m
-  })
-  @mode.define_mime("text/x-protobuf", @mode.ModeSpec::new("protobuf"))
+/// Tokenize a Protocol Buffers line into half-open UTF-16 spans.
+///
+/// ```mbt check
+/// test {
+///   assert_eq(@protobuf.tokenize_line("message")[0].style, Some("keyword"))
+/// }
+/// ```
+pub fn tokenize_line(line : String) -> Array[@tokenizer.Span] {
+  @tokenizer.spans(line, pos => read_token(line, pos)).collect()
 }
 
 ///|
-fn init {
-  register()
+/// Tokenize a Protocol Buffers document, returning one span array per line.
+///
+/// ```mbt check
+/// test {
+///   assert_eq(@protobuf.tokenize("// comment\r\n").length(), 2)
+/// }
+/// ```
+pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
+  @tokenizer.lines(text).map(tokenize_line).collect()
 }

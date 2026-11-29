@@ -148,7 +148,8 @@ moon add bobzhang/codemirror
 ```
 
 The editor targets JavaScript (`--target js`). The Go, Diff, Properties/INI,
-Pascal, Fortran, CMake, Brainfuck, IDL, and troff tokenizers support JavaScript, Native, and Wasm GC.
+Pascal, Fortran, CMake, Brainfuck, IDL, troff, and Protocol Buffers tokenizers
+support JavaScript, Native, and Wasm GC.
 
 Import `bobzhang/codemirror/modes/go` in your `moon.pkg` to tokenize Go source:
 
@@ -175,9 +176,9 @@ Fortran (`bobzhang/codemirror/modes/fortran`), CMake (`bobzhang/codemirror/modes
 and Brainfuck (`bobzhang/codemirror/modes/brainfuck`) provide the same `tokenize(text)`,
 `State::new()` and `state.tokenize_line(line)` entry points.
 
-IDL (`bobzhang/codemirror/modes/idl`) and troff (`bobzhang/codemirror/modes/troff`)
-are stateless. Both provide `tokenize(text)` for a document and
-`tokenize_line(line)` for one line.
+IDL (`bobzhang/codemirror/modes/idl`), troff (`bobzhang/codemirror/modes/troff`),
+and Protocol Buffers (`bobzhang/codemirror/modes/protobuf`) are stateless.
+Each provides `tokenize(text)` for a document and `tokenize_line(line)` for one line.
 
 The editor and standalone tokenizers take well-formed UTF-16 source text.
 Each standalone span has a style and half-open UTF-16 offsets into the original
