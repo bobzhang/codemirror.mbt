@@ -532,6 +532,13 @@ ADDON_CASES.runmode_troff = async () => {
   const manual = doc.querySelector("textarea#code").value
   return runModeTranscript("text/troff", manual + '\n😀name\\m[紫😀]x\r\n.\\\" comment')
 }
+ADDON_CASES.troff_hidden_prefix = () => {
+  const mode = CodeMirror.getMode({}, "application/x-troff")
+  const stream = new CodeMirror.StringStream("😀.SH NAME", 4)
+  stream.start = stream.pos = 2
+  const style = stream.hideFirstChars(2, () => mode.token(stream, CodeMirror.startState(mode)))
+  return JSON.stringify([stream.start, stream.pos, stream.current(), style])
+}
 ADDON_UPSTREAM.push('mode/brainfuck/brainfuck.js', 'mode/idl/idl.js', 'mode/troff/troff.js')
 ADDON_UPSTREAM.push('mode/diff/diff.js', 'mode/properties/properties.js', 'mode/go/go.js', 'mode/pascal/pascal.js', 'mode/fortran/fortran.js', 'mode/cmake/cmake.js', 'mode/python/python.js', 'addon/wrap/hardwrap.js', 'addon/scroll/scrollpastend.js',
   'addon/scroll/simplescrollbars.js', 'addon/runmode/runmode.js', 'addon/runmode/colorize.js')
