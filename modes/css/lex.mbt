@@ -3,9 +3,9 @@ fn token_comment(stream : Stream, st : State) -> (String?, String?) {
   let line = stream.line
   let from = stream.pos.max(0)
   if from < line.length() {
-    match line.unsafe_view(start=from, end=line.length()).find("*/") {
+    match (stream.find_literal)("*/", from) {
       Some(i) => {
-        stream.pos = from + i + 2
+        stream.pos = i + 2
         st.tokenize = None
       }
       None => stream.pos = line.length()
