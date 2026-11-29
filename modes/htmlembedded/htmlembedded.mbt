@@ -240,16 +240,12 @@ pub fn State::raw_line_reader(
           return (limit, Some("comment"))
         }
         let (origin, _, read) = match active {
-          Some(cache) if cache.1 == limit &&
-            pos >= cache.0 &&
-            (self.part is Script || start >= cache.0) => cache
+          Some(cache) if cache.1 == limit && pos >= cache.0 => cache
           _ => {
             let from = if limit == line.length() {
               0
             } else {
-              (if self.part is Script { pos } else { start.min(pos) })
-              .max(0)
-              .min(limit)
+              pos.max(0).min(limit)
             }
             let from = if line.get(from) is Some(c) && c.is_trailing_surrogate() {
               (from - 1).max(0)

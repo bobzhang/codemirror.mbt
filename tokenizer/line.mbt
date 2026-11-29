@@ -6,13 +6,13 @@ pub struct Line {
   text : String
   start : Int32
   priv offset : Int32
+  priv origin_column : Int32
   priv columns : Columns
 }
 
 ///|
 priv struct Columns {
   text : String
-  origin_column : Int32
   tab_size : Int32
   indentation : Int32
   whitespace_end : Int32
@@ -48,11 +48,11 @@ pub fn Line::new(
     text,
     start,
     offset: 0,
+    origin_column: origin,
     columns: {
       text,
-      origin_column: origin,
       tab_size: size,
-      indentation: indent - origin,
+      indentation: indent,
       whitespace_end: prefix,
       searches: None,
       last_offset: 0,
@@ -68,7 +68,7 @@ pub fn Line::indentation(self : Line) -> Int32 {
   if self.offset + self.text.length() < self.columns.whitespace_end {
     self.column(self.text.length())
   } else {
-    self.columns.indentation
+    self.columns.indentation - self.origin_column
   }
 }
 
@@ -92,7 +92,7 @@ pub fn Line::column(self : Line, offset : Int32) -> Int32 {
     }
   }
   physical.last_offset = offset
-  physical.last_column - physical.origin_column
+  physical.last_column - self.origin_column
 }
 
 ///|
@@ -101,8 +101,17 @@ pub fn Line::column(self : Line, offset : Int32) -> Int32 {
 pub fn Line::segment(self : Line, from : Int32, to : Int32) -> Line {
   let view = self.text.clamped_view(start=from, end=to)
   let from = view.start_offset()
+  let end = from + view.length()
+  // A hidden prefix extending past a multiplex cutoff counts the missing
+  // units as columns; physical tabs beyond the cutoff are not visible.
+  let origin = if self.start > end {
+    self.origin_column + self.column(end) + (self.start - end)
+  } else {
+    self.origin_column
+  }
   {
     text: view.to_owned(),
+    origin_column: origin,
     start: self.start - from,
     offset: self.offset + from,
     columns: self.columns,

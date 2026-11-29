@@ -162,7 +162,7 @@ fn State::reader(
           }
         }
         let (end, style) = read(start, pos)
-        return (closing.clip(line, start, end), style)
+        return (closing.clip(source.physical_view(), start, end), style)
       }
       let (close, read) = match active_reader {
         Some(pair) if pos <= pair.0 => pair
@@ -178,11 +178,14 @@ fn State::reader(
         return (pos, None)
       } else {
         let (end, style) = read(start, pos)
-        return (closing.clip(line, start, end), style)
+        return (closing.clip(source.physical_view(), start, end), style)
       }
     }
     let (end, style) = html(start, pos)
-    let current = @lexer.scalar_slice(line, start, end)
+    if self.routing.in_tag is None && !tag_style(style) {
+      return (end, style)
+    }
+    let current = @lexer.token_text(source.physical_view(), start, end)
     let tag = () => self.html.tag_name().map(n => n.to_lower())
     if self.routing.observe(
         style,

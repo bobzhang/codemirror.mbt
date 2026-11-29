@@ -141,3 +141,36 @@ test "a retained raw reader follows the active script region" {
   ignore(s.tokenize_line("%><% '"))
   assert_eq(read(0, 0), (3, Some("string")))
 }
+
+///|
+test "a held physical token start controls the EJS HTML-style line comment" {
+  let read = @htmlembedded.State::new(script=JavaScript).raw_line_reader(
+    @tokenizer.Line::new("<%  -->(%>"),
+  )
+  assert_eq(read(0, 0), (2, None))
+  assert_eq(read(0, 2), (4, None))
+  assert_eq(read(0, 4), (8, Some("comment")))
+}
+
+///|
+test "a host-supplied prefix completes the HTML script tag" {
+  let s = @htmlembedded.State::new(script=JavaScript)
+  let line = @tokenizer.Line::new("<script>let n=1")
+  assert_eq(s.raw_line_reader(line)(0, 0), (1, Some("tag bracket")))
+  let read = s.raw_line_reader(line.segment(2, line.text.length()))
+  assert_eq(read(-1, 0), (5, Some("tag")))
+  assert_eq(read(5, 5), (6, Some("tag bracket")))
+  assert_eq(read(6, 6), (9, Some("keyword")))
+}
+
+///|
+test "tabs past a script cutoff are hidden from the child indentation" {
+  let s = @htmlembedded.State::new(script=Java)
+  ignore(s.tokenize_line("<%"))
+  let read = s.raw_line_reader(
+    @tokenizer.Line::new("(x %>\t\tX", tab_size=4, start=7),
+  )
+  assert_eq(read(0, 0).0, 1)
+  assert_eq(read(1, 1).0, 2)
+  assert_eq(s.indent("x"), Some(-6))
+}

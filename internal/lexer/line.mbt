@@ -140,3 +140,11 @@ pub fn token_view(
   let last = resolve(end)
   fragment.data().unsafe_view(start=resolve(start).min(last), end=last)
 }
+
+///|
+/// The physical token text with any unmatched UTF-16 boundary units replaced.
+pub fn token_text(fragment : StringView, start : Int32, end : Int32) -> String {
+  let token = token_view(fragment, start, end)
+  let from = token.start_offset()
+  scalar_slice(token.data(), from, from + token.length())
+}
