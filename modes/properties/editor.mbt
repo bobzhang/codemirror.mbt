@@ -6,9 +6,10 @@ impl @mode.ModeState for State with fn copy(self) {
 ///|
 impl @mode.ModeState for State with fn token(self, stream) {
   // CodeMirror 5's StringStream.next() consumes one UTF-16 code unit.
-  let (end, style) = self.read_token(stream.string, stream.pos, stream.sol(), _ => {
-    1
-  })
+  let (end, style) = self.read_token(stream.string, stream.pos, stream.sol(), (
+    _,
+    start,
+  ) => start + 1)
   stream.pos = end
   style
 }

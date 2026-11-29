@@ -8,6 +8,18 @@ fn go_state() -> &@mode.ModeState {
 }
 
 ///|
+test "standalone Go accepts an isolated low surrogate from a JS editor slice" {
+  let stream = @mode.StringStream::new("😀")
+  stream.pos = 1
+  let low = stream.next().unwrap()
+  let tokens = @go.State::new().tokenize_line("(" + low)
+  assert_eq(tokens.map(t => (t.start, t.end, t.style)), [
+    (0, 1, None),
+    (1, 2, Some("variable")),
+  ])
+}
+
+///|
 fn check_line(
   state : &@mode.ModeState,
   line : String,
