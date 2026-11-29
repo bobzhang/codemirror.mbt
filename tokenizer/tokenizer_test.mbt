@@ -12,7 +12,8 @@ test "embedded readers share visual columns across jumps and hidden tabs" {
 ///|
 test "embedded segments share physical tab stops, indentation and virtual origins" {
   let line = @tokenizer.Line::new("\t<h>\t😀</h>", tab_size=4)
-  let code = line.segment(4, 7)
+  let split : (@tokenizer.Line, Int32, Int32) -> @tokenizer.Line = @tokenizer.Line::segment
+  let code = split(line, 4, 7)
   assert_eq(code.text, "\t😀")
   assert_eq(code.start, -4)
   assert_eq(code.column(1), 8)
@@ -50,14 +51,14 @@ test "fragments share tab stops across changing visible virtual starts" {
   assert_eq(ln.column(2), 4)
   assert_eq(ln.column(3), 5)
   assert_eq(ln.column(6), 8)
-  let prefix = ln.segment(0, 1, start=3)
+  let prefix = ln.segment_with_start(0, 1, 3)
   assert_eq(prefix.column(0), -3)
-  let later = ln.segment(2, 5, start=2)
+  let later = ln.segment_with_start(2, 5, 2)
   assert_eq(later.column(2), 2)
 }
 
 ///|
 test "a far negative virtual start still has a representable column at zero" {
   let line = @tokenizer.Line::new("ab")
-  assert_eq(line.segment(0, 2, start=-2147483647).column(0), 2147483647)
+  assert_eq(line.segment_with_start(0, 2, -2147483647).column(0), 2147483647)
 }

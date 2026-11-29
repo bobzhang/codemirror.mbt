@@ -104,7 +104,7 @@ pub fn State::tokenize_line(
             let segment = if from == 0 && limit == line.length() && hidden == 0 {
               physical
             } else {
-              physical.segment(from, limit, start=hidden)
+              physical.segment_with_start(from, limit, hidden)
             }
             let read_child = child.reader(segment)
             let r = (start, pos) => {

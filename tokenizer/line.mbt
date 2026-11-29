@@ -86,14 +86,30 @@ pub fn Line::column(self : Line, offset : Int32) -> Int32 {
 }
 
 ///|
-/// Read an embedded fragment with local offsets and physical tab stops. By
-/// default it inherits the virtual start and indentation. Supplying a new start
-/// chooses its offset in this source and measures it through the visible end.
-pub fn Line::segment(
+/// Read an embedded fragment with local offsets, inherited indentation
+/// and the same physical tab stops.
+pub fn Line::segment(self : Line, from : Int32, to : Int32) -> Line {
+  self.fragment(from, to, None)
+}
+
+///|
+/// Read an embedded fragment with a virtual start relative to this source.
+/// Code units beyond its visible end each have width one.
+pub fn Line::segment_with_start(
   self : Line,
   from : Int32,
   to : Int32,
-  start? : Int32,
+  start : Int32,
+) -> Line {
+  self.fragment(from, to, Some(start))
+}
+
+///|
+fn Line::fragment(
+  self : Line,
+  from : Int32,
+  to : Int32,
+  start : Int32?,
 ) -> Line {
   let view = self.text.clamped_view(start=from, end=to)
   let from = view.start_offset()
