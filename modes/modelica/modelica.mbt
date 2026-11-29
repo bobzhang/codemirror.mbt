@@ -1,280 +1,238 @@
-// Modelica mode (port of mode/modelica/modelica.js).
+// Modelica highlighting and structural indentation, from CodeMirror 5.
 
 ///|
-using @js {type RegExp}
-
-///|
-let single_op_re : RegExp = RegExp::new("[;=\\(:\\),{}.*<>+\\-\\/^\\[\\]]")
-
-///|
-let double_op_re : RegExp = RegExp::new(
-  "(:=|<=|>=|==|<>|\\.\\+|\\.\\-|\\.\\*|\\.\\/|\\.\\^)",
-)
-
-///|
-let digit_re : RegExp = RegExp::new("[0-9]")
-
-///|
-let non_digit_re : RegExp = RegExp::new("[_a-zA-Z]")
-
-///|
-let not_quote_re : RegExp = RegExp::new("[^']")
-
-///|
-let indent_res : Array[RegExp] = [
-  RegExp::new("(algorithm)"),
-  RegExp::new("(equation)"),
-  RegExp::new("(initial algorithm)"),
-  RegExp::new("(initial equation)"),
-  RegExp::new("(end)"),
-]
-
-///|
-priv enum Tok {
-  LineComment
+priv enum Context {
+  Normal
   BlockComment
-  Str
-  Ident
-  QIdent
-  UnsignedNumber
+  Quoted
 }
 
 ///|
-priv struct Conf {
-  indent_unit : Int32
-  keywords : Map[String, Unit]
-  builtin : Map[String, Unit]
-  atoms : Map[String, Unit]
+pub struct State {
+  priv indent_unit : Int32
+  priv styles : Map[String, String]
+  priv mut context : Context
+  priv mut level : Int32
+  priv mut first_word : Bool
 }
 
 ///|
-priv struct ModelicaState {
-  conf : Conf
-  mut tokenize : Tok?
-  mut level : Int32
-  mut sol : Bool
+let standard_styles : Map[String, String] = {
+  let styles = Map([])
+  for
+    (list, style) in [
+      (keywords_str, "keyword"),
+      (builtin_str, "builtin"),
+      (atoms_str, "atom"),
+    ] {
+    for w in list.split(" ") {
+      styles[w.to_owned()] = style
+    }
+  }
+  styles
 }
 
 ///|
-fn run(
-  tok : Tok,
-  stream : @mode.StringStream,
-  state : ModelicaState,
-) -> String? {
-  match tok {
-    LineComment => {
-      stream.skip_to_end()
-      state.tokenize = None
-      Some("comment")
-    }
-    BlockComment => {
-      let mut maybe_end = false
-      while stream.next() is Some(ch) {
-        if maybe_end && ch == "/" {
-          state.tokenize = None
-          break
-        }
-        maybe_end = ch == "*"
-      }
-      Some("comment")
-    }
-    Str => {
-      let mut escaped = false
-      while stream.next() is Some(ch) {
-        if ch == "\"" && !escaped {
-          state.tokenize = None
-          state.sol = false
-          break
-        }
-        escaped = !escaped && ch == "\\"
-      }
-      Some("string")
-    }
-    Ident => {
-      ignore(stream.eat_while_re(digit_re))
-      while stream.eat_re(digit_re) is Some(_) ||
-            stream.eat_re(non_digit_re) is Some(_) {
+/// Start highlighting a Modelica document with the standard MIME vocabulary.
+/// A custom word-to-style table may replace that vocabulary.
+pub fn State::new(
+  indent_unit~ : Int32 = 2,
+  word_styles~ : Map[String, String] = standard_styles,
+) -> State {
+  {
+    indent_unit,
+    styles: word_styles,
+    context: Normal,
+    level: 0,
+    first_word: true,
+  }
+}
 
-      }
-      let cur = stream.current()
-      if state.sol &&
-        (
-          cur == "package" ||
-          cur == "model" ||
-          cur == "when" ||
-          cur == "connector"
-        ) {
-        state.level += 1
-      } else if state.sol && cur == "end" && state.level > 0 {
-        state.level -= 1
-      }
-      state.tokenize = None
-      state.sol = false
-      let conf = state.conf
-      if conf.keywords.contains(cur) {
-        Some("keyword")
-      } else if conf.builtin.contains(cur) {
-        Some("builtin")
-      } else if conf.atoms.contains(cur) {
-        Some("atom")
+///|
+fn State::block_comment(
+  self : State,
+  line : String,
+  pos : Int32,
+) -> (Int32, String?) {
+  // An embedded stream's next() at a negative position returns the empty
+  // string and advances once, which ends this particular scan in CodeMirror.
+  if pos < 0 {
+    return (pos + 1, Some("comment"))
+  }
+  for i in pos..<(line.length() - 1) {
+    if line[i] == '*' && line[i + 1] == '/' {
+      self.context = Normal
+      return (i + 2, Some("comment"))
+    }
+  }
+  (pos.max(line.length()), Some("comment"))
+}
+
+///|
+fn State::quoted(self : State, line : String, pos : Int32) -> (Int32, String?) {
+  let mut escaped = false
+  for i in pos.max(0)..<line.length() {
+    let c = line[i]
+    if c == '"' && !escaped {
+      self.context = Normal
+      self.first_word = false
+      return (i + 1, Some("string"))
+    }
+    escaped = !escaped && c == '\\'
+  }
+  (pos.max(line.length()), Some("string"))
+}
+
+///|
+fn number_end(line : String, pos : Int32) -> Int32 {
+  let digit = fn(c : UInt16) { c is ('0'..<='9') }
+  let mut end = @lexer.take_while(line, pos, digit)
+  if line.get(end) == Some('.') {
+    end = @lexer.take_while(line, end + 1, digit)
+  }
+  if line.get(end) is Some('e' | 'E') {
+    end += 1
+    if line.get(end) is Some('-' | '+') {
+      end += 1
+    }
+    end = @lexer.take_while(line, end, digit)
+  }
+  end
+}
+
+///|
+fn double_operator(first : UInt16, next : UInt16?) -> Bool {
+  match (first, next) {
+    (':' | '<' | '>' | '=', Some('='))
+    | ('<', Some('>'))
+    | ('.', Some('+' | '-' | '*' | '/' | '^')) => true
+    _ => false
+  }
+}
+
+///|
+fn State::identifier_style(self : State, word : String) -> String? {
+  if self.first_word {
+    match word {
+      "package" | "model" | "when" | "connector" => self.level += 1
+      "end" if self.level > 0 => self.level -= 1
+      _ => ()
+    }
+  }
+  self.first_word = false
+  Some(self.styles.get(word).unwrap_or("variable"))
+}
+
+///|
+fn State::read_token(
+  self : State,
+  line : String,
+  pos : Int32,
+  sol : Bool,
+  width : (UInt16) -> Int32,
+  current : (Int32) -> String,
+) -> (Int32, String?) {
+  match self.context {
+    BlockComment => return self.block_comment(line, pos)
+    Quoted => return self.quoted(line, pos)
+    Normal => ()
+  }
+  if sol {
+    self.first_word = true
+  }
+  guard line.get(pos) is Some(c) else {
+    if pos < 0 {
+      return (pos + 1, Some("error"))
+    }
+    // CodeMirror's identifier-start regexp also matches JS undefined at EOL.
+    return (pos, self.identifier_style(current(pos)))
+  }
+  if @tokenizer.is_space(c) {
+    return (@tokenizer.whitespace_end(line, pos), None)
+  }
+  let next = line.get(pos + 1)
+  match c {
+    '/' if next == Some('/') => (line.length(), Some("comment"))
+    '/' if next == Some('*') => {
+      self.context = BlockComment
+      self.block_comment(line, pos + 2)
+    }
+    _ if double_operator(c, next) => (pos + 2, Some("operator"))
+    _ if ";=():,{}.*<>+-/^[]".contains_code_unit(c) =>
+      (pos + 1, Some("operator"))
+    '_' | 'a'..<='z' | 'A'..<='Z' => {
+      let end = @lexer.take_while(line, pos + 1, @lexer.ascii_word)
+      (end, self.identifier_style(current(end)))
+    }
+    '\'' if next is Some(after) && after != '\'' => {
+      self.first_word = false
+      let close = @lexer.take_while(line, pos + 1, c => c != '\'')
+      if close < line.length() {
+        (close + 1, Some("variable"))
       } else {
-        Some("variable")
+        (close, Some("error"))
       }
     }
-    QIdent => {
-      while stream.eat_re(not_quote_re) is Some(_) {
-
-      }
-      state.tokenize = None
-      state.sol = false
-      if stream.eat("'") is Some(_) {
-        Some("variable")
-      } else {
-        Some("error")
-      }
+    '"' => {
+      self.context = Quoted
+      self.quoted(line, pos + 1)
     }
-    UnsignedNumber => {
-      ignore(stream.eat_while_re(digit_re))
-      if stream.eat(".") is Some(_) {
-        ignore(stream.eat_while_re(digit_re))
-      }
-      if stream.eat("e") is Some(_) || stream.eat("E") is Some(_) {
-        if stream.eat("-") is None {
-          ignore(stream.eat("+"))
-        }
-        ignore(stream.eat_while_re(digit_re))
-      }
-      state.tokenize = None
-      state.sol = false
-      Some("number")
+    '0'..<='9' => {
+      self.first_word = false
+      (number_end(line, pos + 1), Some("number"))
     }
+    _ => (pos + width(c), Some("error"))
   }
 }
 
 ///|
-impl @mode.ModeState for ModelicaState with fn copy(self) {
-  { ..self, }
-}
-
-///|
-impl @mode.ModeState for ModelicaState with fn token(self, stream) {
-  let state = self
-  match state.tokenize {
-    Some(t) => return run(t, stream, state)
-    None => ()
-  }
-  if stream.sol() {
-    state.sol = true
-  }
-  // WHITESPACE
-  if stream.eat_space() {
-    state.tokenize = None
-    return None
-  }
-  let ch = stream.next().unwrap_or("")
-  let tok = if ch == "/" && stream.eat("/") is Some(_) {
-    LineComment
-  } else if ch == "/" && stream.eat("*") is Some(_) {
-    BlockComment
-  } else if double_op_re.matches(ch + stream.peek().unwrap_or("undefined")) {
-    ignore(stream.next())
-    state.tokenize = None
-    return Some("operator")
-  } else if single_op_re.matches(ch) {
-    state.tokenize = None
-    return Some("operator")
-  } else if non_digit_re.matches(ch) {
-    Ident
-  } else if ch == "'" && stream.peek() is Some(p) && p != "'" {
-    QIdent
-  } else if ch == "\"" {
-    Str
-  } else if digit_re.matches(ch) {
-    UnsignedNumber
-  } else {
-    state.tokenize = None
-    return Some("error")
-  }
-  state.tokenize = Some(tok)
-  run(tok, stream, state)
-}
-
-///|
-impl @mode.ModeState for ModelicaState with fn indent(self, text_after, _line) {
-  if self.tokenize is Some(_) {
-    return None
-  }
+/// Return the suggested indentation in columns. An open block comment or
+/// string defers indentation to the editor.
+pub fn State::indent(self : State, text_after : String) -> Int32? {
+  guard self.context is Normal else { return None }
   let mut level = self.level
-  for r in indent_res {
-    if r.matches(text_after) {
+  for
+    marker in [
+      "algorithm", "equation", "initial algorithm", "initial equation", "end",
+    ] {
+    if text_after.contains(marker) {
       level -= 1
     }
   }
-  Some(if level > 0 { self.conf.indent_unit * level } else { 0 })
+  Some(self.indent_unit * level.max(0))
 }
 
 ///|
-fn spec_set(spec : @mode.ModeSpec, key : String) -> Map[String, Unit] {
-  let m = Map([])
-  match spec.get(key) {
-    Some(Object(o)) =>
-      for k, _ in o {
-        m[k] = ()
-      }
-    _ => ()
-  }
-  m
+/// Tokenize a line, retaining indentation, quoted-string and block-comment state.
+///
+/// ```mbt check
+/// test {
+///   let s = @modelica.State::new()
+///   assert_eq(s.tokenize_line("model M")[0].style, Some("keyword"))
+///   assert_eq(s.indent("Real x;"), Some(2))
+/// }
+/// ```
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+) -> Array[@tokenizer.Span] {
+  @tokenizer.spans(line, pos => {
+    self.read_token(line, pos, pos == 0, @tokenizer.scalar_width, end => {
+      line[pos:end].to_owned()
+    })
+  }).collect()
 }
 
 ///|
-fn word_object(s : String) -> Json {
-  let o : Map[String, Json] = Map([])
-  for w in @js.str_split(s, " ") {
-    o[w] = Json::boolean(true)
-  }
-  Json::object(o)
-}
-
-///|
-pub fn register() -> Unit {
-  @mode.define_mode("modelica", (config, spec) => {
-    let conf : Conf = {
-      indent_unit: config.indent_unit,
-      keywords: spec_set(spec, "keywords"),
-      builtin: spec_set(spec, "builtin"),
-      atoms: spec_set(spec, "atoms"),
-    }
-    @mode.Mode::new(
-      "modelica",
-      _ => {
-        let st : ModelicaState = { conf, tokenize: None, level: 0, sol: true, }
-        st
-      },
-      has_indent=true,
-      block_comment_start="/*",
-      block_comment_end="*/",
-      line_comment="//",
-    )
-  })
-  let hint = @js.JsVal::array()
-  for list in [keywords_str, builtin_str, atoms_str] {
-    for w in @js.str_split(list, " ") {
-      hint.push(@js.JsVal::from_string(w))
-    }
-  }
-  @mode.register_helper("hintWords", "text/x-modelica", hint)
-  @mode.define_mime("text/x-modelica", {
-    name: "modelica",
-    options: {
-      "keywords": word_object(keywords_str),
-      "builtin": word_object(builtin_str),
-      "atoms": word_object(atoms_str),
-      "helperType": Json::string("text/x-modelica"),
-    },
-  })
-}
-
-///|
-fn init {
-  register()
+/// Highlight a Modelica document with the standard language vocabulary.
+/// Span endpoints are UTF-16 offsets at complete Unicode scalar boundaries.
+///
+/// ```mbt check
+/// test {
+///   assert_eq(@modelica.tokenize("Real x;\r\n").length(), 2)
+/// }
+/// ```
+pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new()
+  @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }
