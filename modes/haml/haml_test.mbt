@@ -77,3 +77,22 @@ test "an EOL child read after a Haml hash keeps the current style or script embe
   ignore(words(js, "%a{%skip"))
   assert_true(words(js, "foo();").contains(("foo", Some("variable"))))
 }
+
+///|
+test "Haml preserves closing tags in consumed prefixes and empty CSS callbacks" {
+  for tag in ["style", "script"] {
+    let s = @haml.State::new()
+    ignore(words(s, "<" + tag + ">"))
+    let close = words(s, "%a{%</" + tag + ">")
+    assert_true(close.contains(("</", Some("tag bracket"))))
+    assert_eq(words(s, "p{color:red}"), [("p{color:red}", None)])
+  }
+  let s = @haml.State::new()
+  ignore(words(s, "<style>"))
+  ignore(words(s, "p{background:url(foo"))
+  assert_true(words(s, "%a){color:red}").contains(("color", Some("property"))))
+  let quoted = @haml.State::new()
+  ignore(words(quoted, "<style>"))
+  ignore(words(quoted, "a{content:'foo\\"))
+  assert_true(words(quoted, "%a{%skip").contains(("{%skip", Some("string"))))
+}
