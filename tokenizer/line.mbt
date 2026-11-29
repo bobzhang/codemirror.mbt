@@ -187,10 +187,20 @@ fn Line::cached_find(
 }
 
 ///|
-// Locate the run containing the code unit before pos. The same run can end
-// many overlapping fragments or contain the starts of several child readers.
-fn Columns::backslash_run(self : Columns, pos : Int32) -> (Int32, Int32) {
-  guard pos > 0 && self.text[pos - 1] == '\\' else { return (pos, pos) }
+// Find the contiguous backslashes touching a cursor within [lo, hi). A
+// forward query needs only the part after its origin, and a trailing-parity
+// query needs only the part before the visible end. Join observed intervals
+// when a later lookup reaches them from either direction.
+fn Columns::backslash_run(
+  self : Columns,
+  lo : Int32,
+  pos : Int32,
+  hi : Int32,
+) -> (Int32, Int32) {
+  guard (pos > lo && self.text[pos - 1] == '\\') ||
+    (pos < hi && self.text[pos] == '\\') else {
+    return (pos, pos)
+  }
   let runs = match self.backslashes {
     Some(known) => known
     None => {
@@ -199,19 +209,40 @@ fn Columns::backslash_run(self : Columns, pos : Int32) -> (Int32, Int32) {
       runs
     }
   }
-  if runs.first_ge(pos) is Some((end, start)) && start < pos {
-    return (start, end)
+  let known = match runs.first_ge(pos) {
+    Some((end, start)) if start <= pos => (start, end)
+    _ => (pos, pos)
   }
-  let mut start = pos - 1
-  while start > 0 && self.text[start - 1] == '\\' {
-    start -= 1
+  let mut start = known.0
+  let mut end = known.1
+  if start <= lo && end >= hi {
+    return (lo, hi)
   }
-  let mut end = pos
-  while end < self.text.length() && self.text[end] == '\\' {
-    end += 1
+  while start > lo {
+    let prev = runs.last_le(start)
+    let bound = prev.map(r => r.0).unwrap_or(lo).max(lo)
+    while start > bound && self.text[start - 1] == '\\' {
+      start -= 1
+    }
+    guard prev is Some((right, left)) && start == right else { break }
+    runs.remove(right)
+    start = left
+  }
+  while end < hi {
+    let next = runs.first_gt(end)
+    let bound = next.map(r => r.1).unwrap_or(hi).min(hi)
+    while end < bound && self.text[end] == '\\' {
+      end += 1
+    }
+    guard next is Some((right, left)) && end == left else { break }
+    runs.remove(right)
+    end = right
+  }
+  if end != known.1 {
+    runs.remove(known.1)
   }
   runs[end] = start
-  (start, end)
+  (start.max(lo), end.min(hi))
 }
 
 ///|
@@ -281,8 +312,15 @@ pub fn Line::closing_delimiter(
   if start > 0 && self.columns.text[start - 1] == '\\' {
     // Only the first non-backslash following our origin can disagree with
     // the physical-line parity. Once past it, all later answers are shared.
-    let (_, end) = self.columns.backslash_run(start)
-    scan = (end - self.offset).min(text.length())
+    let (_, end) = self.columns.backslash_run(
+      start,
+      start,
+      self.offset + text.length(),
+    )
+    scan = end - self.offset
+    if scan == text.length() {
+      return (None, (scan - from) % 2 == 1)
+    }
     if scan <= text.length() - needle.length() &&
       text.unsafe_range_equal(
         start=scan,
@@ -301,6 +339,6 @@ pub fn Line::closing_delimiter(
     return (hit, false)
   }
   let end = self.offset + text.length()
-  let (run_start, _) = self.columns.backslash_run(end)
+  let (run_start, _) = self.columns.backslash_run(start, end, end)
   (None, (end - run_start.max(start)) % 2 == 1)
 }

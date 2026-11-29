@@ -153,7 +153,11 @@ fn State::reader(
       // beyond a candidate closing tag, then clip the returned token like
       // the editor. A progressive consumer can bound its entire scan instead.
       if raw {
-        let from = if pos < 0 { (line.length() + pos).max(0) } else { pos }
+        let from = if pos < 0 {
+          (line.length() + pos).max(0)
+        } else {
+          pos.min(line.length())
+        }
         if (closing.at)(line, from, line.length()) {
           self.embedded = None
           active_reader = None
@@ -195,7 +199,7 @@ fn State::reader(
         style,
         current,
         tag,
-        end == line.length(),
+        end >= line.length(),
         default_tag,
         default_mode,
       )
