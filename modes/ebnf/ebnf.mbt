@@ -40,12 +40,17 @@ fn alpha(c : UInt16) -> Bool {
 }
 
 ///|
+fn child_text(line : String, start : Int32, end : Int32) -> StringView {
+  let stop = slice_index(line, end)
+  line.unsafe_view(start=slice_index(line, start).min(stop), end=stop)
+}
+
+///|
 fn Grammar::read(
   self : Grammar,
   line : String,
-  start : Int32,
   pos : Int32,
-  nested : ((Int32) -> (Int32, String?))?,
+  nested : ((Int32) -> (Int32, String?, StringView))?,
 ) -> (Int32, String?) {
   let mut i = pos
   if self.phase is Base {
@@ -101,11 +106,14 @@ fn Grammar::read(
       return (i, Some("comment"))
     }
     CharacterClass => {
-      let from = slice_index(line, i)
-      let end = @lexer.take_while(line, from, c => !(c is (']' | '\\')))
-      i += end - from
-      if i < line.length() {
-        self.phase = Base
+      while i < line.length() {
+        let from = slice_index(line, i)
+        let end = @lexer.take_while(line, from, c => !(c is (']' | '\\')))
+        if from == end {
+          self.phase = Base
+          break
+        }
+        i += end - from
       }
       return (i, Some("operator"))
     }
@@ -113,17 +121,16 @@ fn Grammar::read(
   }
   let c = line.get(pos)
   if nested is Some(read) && (self.braced != 0 || c == Some('{')) {
-    let (end, child_style) = read(pos)
+    let (end, child_style, text) = read(pos)
     let mut style = child_style
     if style is (None | Some("")) {
-      let from = slice_index(line, start)
-      for j in from..<slice_index(line, end) {
-        if line[j] == '{' {
+      for c in text.code_units() {
+        if c == '{' {
           if self.braced == 0 {
             style = Some("matchingbracket")
           }
           self.braced += 1
-        } else if line[j] == '}' {
+        } else if c == '}' {
           self.braced -= 1
           if self.braced == 0 {
             style = Some("matchingbracket")
@@ -208,8 +215,8 @@ fn Grammar::read(
 
 ///|
 /// A child language supplies one token reader for an immutable source line
-/// and tab size. Retain the child's state across line-reader calls.
-pub type BracesMode = (String, Int32) -> (Int32) -> (Int32, String?)
+/// with its visual columns. Retain the child's state across line-reader calls.
+pub type BracesMode = (@tokenizer.Line) -> (Int32) -> (Int32, String?)
 
 ///|
 pub struct State {
@@ -233,22 +240,28 @@ pub fn State::tokenize_line(
   let mut child : ((Int32) -> (Int32, String?))? = None
   let nested = self.braces_mode.map(factory => {
     pos => {
-      if child is Some(read) {
-        return read(pos)
+      let read = match child {
+        Some(f) => f
+        None => {
+          let f = factory(@tokenizer.Line::new(line, tab_size~))
+          child = Some(f)
+          f
+        }
       }
-      let read = factory(line, tab_size)
-      child = Some(read)
-      read(pos)
+      let (end, style) = read(pos)
+      (end, style, child_text(line, pos, end))
     }
   })
   @lexer.spans_from_code_units(line, pos => {
-    let was_class = self.grammar.phase is CharacterClass
-    let result = self.grammar.read(line, pos, pos, nested)
-    if was_class && result.0 == pos && self.grammar.phase is Base {
-      // The editor observes this zero-width transition before a ']' or '\'.
-      self.grammar.read(line, pos, pos, nested)
-    } else {
-      result
+    // The editor's read_token permits up to ten zero-width state transitions,
+    // including those in an embedded mode, before requiring progress.
+    for _ in 0..<10 {
+      let token = self.grammar.read(line, pos, nested)
+      if token.0 != pos {
+        break token
+      }
+    } nobreak {
+      abort("EBNF mode failed to advance stream")
     }
   })
 }

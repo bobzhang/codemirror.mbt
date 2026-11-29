@@ -24,15 +24,10 @@ impl @mode.ModeState for EditorState with fn token(self, stream) {
         }
       }
       let style = state.token(stream)
-      (stream.pos, style)
+      (stream.pos, style, child_text(stream.string, stream.start, stream.pos))
     }
   })
-  let (end, style) = self.grammar.read(
-    stream.string,
-    stream.start,
-    stream.pos,
-    nested,
-  )
+  let (end, style) = self.grammar.read(stream.string, stream.pos, nested)
   stream.pos = end
   style
 }

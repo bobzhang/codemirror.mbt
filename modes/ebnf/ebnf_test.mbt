@@ -55,9 +55,7 @@ test "multiline quotes and both comment forms resume through Unicode line separa
 ///|
 test "JavaScript action blocks share its incremental scope and nested brace depth" {
   let js = @javascript.State::new()
-  let s = @ebnf.State::new(braces_mode=(line, tab) => {
-    js.line_reader(line, tab_size=tab)
-  })
+  let s = @ebnf.State::new(braces_mode=source => js.line_reader(source))
   let first = tokens(s, "calc: { function f(arg) {")
   assert_true(first.contains(("{", Some("matchingbracket"))))
   assert_true(first.contains(("function", Some("keyword"))))
@@ -66,4 +64,23 @@ test "JavaScript action blocks share its incremental scope and nested brace dept
   assert_true(next.contains(("arg", Some("variable-2"))))
   assert_true(next.contains(("}", Some("matchingbracket"))))
   assert_true(next.contains(("next", Some("def"))))
+}
+
+///|
+test "standalone child may transition without consuming before a styled token" {
+  let mut first = true
+  let s = @ebnf.State::new(braces_mode=_ => {
+    pos => {
+      if first {
+        first = false
+        (pos, None)
+      } else {
+        (pos + 1, None)
+      }
+    }
+  })
+  assert_eq(tokens(s, "{}"), [
+    ("{", Some("matchingbracket")),
+    ("}", Some("matchingbracket")),
+  ])
 }

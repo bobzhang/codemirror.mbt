@@ -19,10 +19,19 @@ ADDON_CASES.runmode_ebnf = async () => {
   const cm=CodeMirror(host,{mode:'text/x-ebnf',bracesMode:{name:'javascript'},value:'item: { return 3; }'})
   let inEditor
   try { inEditor=cm.getLineTokens(0,true).map(t=>[t.start,t.end,t.type]) } finally { host.remove() }
+  CodeMirror.defineMode('ebnf-changing-start',()=>({
+    token(stream){stream.next();stream.start=stream.pos;stream.next();return null}
+  }))
+  const custom=CodeMirror.getMode({bracesMode:'ebnf-changing-start'},'ebnf')
+  const customState=CodeMirror.startState(custom)
+  const childStream=new CodeMirror.StringStream('{x')
+  const childStyle=custom.token(childStream,customState)
+  const afterStream=new CodeMirror.StringStream('rule:')
+  const child=[childStyle,childStream.pos,custom.token(afterStream,customState),afterStream.pos]
   const demoState=CodeMirror.startState(mode)
   const action=line(state,'item: { function f(x) {')
   const copy=CodeMirror.copyState(mode,state)
-  return JSON.stringify([inEditor,sample.split(/\r?\n/).map(l=>line(demoState,l)), action,
+  return JSON.stringify([child,inEditor,sample.split(/\r?\n/).map(l=>line(demoState,l)), action,
     line(copy,' return x+1; }'),line(state,' return "}"; }'), line(state,'} ; after: rule'),
     runModeTranscript('text/x-ebnf',[
       "a: [ab] [] [\\w] <<TOKEN>> $2 $$ %name %% %} // old",
