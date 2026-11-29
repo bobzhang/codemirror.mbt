@@ -1,172 +1,248 @@
-// RPM changes and spec file modes (port of mode/rpm/rpm.js).
-
 ///|
-using @js {type RegExp}
-
-///|
-let header_separator : RegExp = RegExp::new("^-+$")
-
-///|
-let header_line : RegExp = RegExp::new(
-  "^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)  ?\\d{1,2} \\d{2}:\\d{2}(:\\d{2})? [A-Z]{3,4} \\d{4} - ",
-)
-
-///|
-let simple_email : RegExp = RegExp::new("^[\\w+.-]+@[\\w.-]+")
-
-///|
-fn changes_token(stream : @mode.StringStream) -> String? {
-  if stream.sol() {
-    if stream.matches(header_separator) || stream.matches(header_line) {
-      return Some("tag")
-    }
-  }
-  if stream.matches(simple_email) {
-    return Some("string")
-  }
-  ignore(stream.next())
-  None
+pub(all) enum Format {
+  Spec
+  Changes
 }
 
 ///|
-let arch : RegExp = RegExp::new(
-  "^(i386|i586|i686|x86_64|ppc64le|ppc64|ppc|ia64|s390x|s390|sparc64|sparcv9|sparc|noarch|alphaev6|alpha|hppa|mipsel)",
-)
-
-///|
-let preamble : RegExp = RegExp::new("^[a-zA-Z0-9()]+:")
-
-///|
-let section : RegExp = RegExp::new(
-  "^%(debug_package|package|description|prep|build|install|files|clean|changelog|preinstall|preun|postinstall|postun|pretrans|posttrans|pre|post|triggerin|triggerun|verifyscript|check|triggerpostun|triggerprein|trigger)",
-)
-
-///|
-let control_flow_complex : RegExp = RegExp::new("^%(ifnarch|ifarch|if)")
-
-///|
-let control_flow_simple : RegExp = RegExp::new("^%(else|endif)")
-
-///|
-let operators : RegExp = RegExp::new(
-  "^(\\!|\\?|\\<\\=|\\<|\\>\\=|\\>|\\=\\=|\\&\\&|\\|\\|)",
-)
-
-///|
-let var_re : RegExp = RegExp::new("^\\$\\w+")
-
-///|
-let var_brace_re : RegExp = RegExp::new("^\\$\\{\\w+\\}")
-
-///|
-let digits_paren_re : RegExp = RegExp::new("^(\\d+)")
-
-///|
-let macro_re : RegExp = RegExp::new("^%[\\w]+")
-
-///|
-let digits_re : RegExp = RegExp::new("^\\d+")
-
-///|
-let cond_macro_re : RegExp = RegExp::new("^%\\{\\??[\\w \\-\\:\\!]+\\}")
-
-///|
-priv struct SpecState {
-  mut control_flow : Bool
-  mut macro_parameters : Bool
+pub struct State {
+  priv format : Format
+  priv mut control_flow : Bool
+  priv mut macro_parameters : Bool
 }
 
 ///|
-impl @mode.ModeState for SpecState with fn copy(self) {
-  { ..self, }
+/// Start highlighting an RPM spec file or a package change log.
+pub fn State::new(format~ : Format = Spec) -> State {
+  { format, control_flow: false, macro_parameters: false, }
 }
 
 ///|
-impl @mode.ModeState for SpecState with fn token(self, stream) {
-  let state = self
-  if stream.peek() == Some("#") {
-    stream.skip_to_end()
-    return Some("comment")
+let header : @string.Regex = re"^(-+$|(Mon|Tue|Wed|Thu|Fri|Sat|Sun) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)  ?[0-9]{1,2} [0-9]{2}:[0-9]{2}(:[0-9]{2})? [A-Z]{3,4} [0-9]{4} - )"
+
+///|
+let preamble : @string.Regex = re"^[a-zA-Z0-9()]+:"
+
+///|
+let section : @string.Regex = re"^%(debug_package|package|description|prep|build|install|files|clean|changelog|preinstall|preun|postinstall|postun|pretrans|posttrans|pre|post|triggerin|triggerun|verifyscript|check|triggerpostun|triggerprein|trigger)"
+
+///|
+let architecture : @string.Regex = re"^(i386|i586|i686|x86_64|ppc64le|ppc64|ppc|ia64|s390x|s390|sparc64|sparcv9|sparc|noarch|alphaev6|alpha|hppa|mipsel)"
+
+///|
+let variable : @string.Regex = re"^\$([A-Za-z0-9_]+|[{][A-Za-z0-9_]+[}])"
+
+///|
+let simple_control : @string.Regex = re"^%(else|endif)"
+
+///|
+let complex_control : @string.Regex = re"^%(ifnarch|ifarch|if)"
+
+///|
+let operator : @string.Regex = re"^(!|\?|<=|<|>=|>|==|&&|\|\|)"
+
+///|
+let macro_name : @string.Regex = re"^%[A-Za-z0-9_]+"
+
+///|
+let conditional_macro : @string.Regex = re"^%[{]\??[A-Za-z0-9_ :!\-]+[}]"
+
+///|
+fn match_length(pattern : @string.Regex, input : StringView) -> Int32 {
+  match pattern.execute(input) {
+    Some(m) => m.content().length()
+    None => 0
   }
-  if stream.sol() {
-    if stream.matches(preamble) {
-      return Some("header")
-    }
-    if stream.matches(section) {
-      return Some("atom")
-    }
-  }
-  // Variables like '$RPM_BUILD_ROOT' or '${RPM_BUILD_ROOT}'
-  if stream.matches(var_re) || stream.matches(var_brace_re) {
-    return Some("def")
-  }
-  if stream.matches(control_flow_simple) {
-    return Some("keyword")
-  }
-  if stream.matches(control_flow_complex) {
-    state.control_flow = true
-    return Some("keyword")
-  }
-  if state.control_flow {
-    if stream.matches(operators) {
-      return Some("operator")
-    }
-    if stream.matches(digits_paren_re) {
-      return Some("number")
-    }
-    if stream.eol() {
-      state.control_flow = false
-    }
-  }
-  if stream.matches(arch) {
-    if stream.eol() {
-      state.control_flow = false
-    }
-    return Some("number")
-  }
-  // Macros like '%make_install' or '%attr(0775,root,root)'
-  if stream.matches(macro_re) {
-    if stream.match_str("(") {
-      state.macro_parameters = true
-    }
-    return Some("keyword")
-  }
-  if state.macro_parameters {
-    if stream.matches(digits_re) {
-      return Some("number")
-    }
-    if stream.match_str(")") {
-      state.macro_parameters = false
-      return Some("keyword")
-    }
-  }
-  // Macros like '%{defined fedora}'
-  if stream.matches(cond_macro_re) {
-    if stream.eol() {
-      state.control_flow = false
-    }
-    return Some("def")
-  }
-  ignore(stream.next())
-  None
 }
 
 ///|
-pub fn register() -> Unit {
-  @mode.define_mode("rpm-changes", (_, _) => {
-    @mode.Mode::stateless("rpm-changes", changes_token)
-  })
-  @mode.define_mime("text/x-rpm-changes", @mode.ModeSpec::new("rpm-changes"))
-  @mode.define_mode("rpm-spec", (_, _) => {
-    @mode.Mode::new("rpm-spec", _ => {
-      let st : SpecState = { control_flow: false, macro_parameters: false, }
-      st
-    })
-  })
-  @mode.define_mime("text/x-rpm-spec", @mode.ModeSpec::new("rpm-spec"))
+/// StringStream.match runs a regexp on string.slice(pos).
+fn suffix(line : String, pos : Int32) -> StringView {
+  let start = if pos < 0 {
+    (line.length() + pos).max(0)
+  } else {
+    pos.min(line.length())
+  }
+  line.unsafe_view(start~, end=line.length())
 }
 
 ///|
-fn init {
-  register()
+fn advance(line : String, pos : Int32, width : (UInt16) -> Int32) -> Int32 {
+  if line.get(pos) is Some(c) {
+    pos + width(c)
+  } else if pos < 0 {
+    pos + 1
+  } else {
+    pos
+  }
+}
+
+///|
+fn email_domain(c : UInt16) -> Bool {
+  @lexer.ascii_word(c) || c is ('.' | '-')
+}
+
+///|
+fn email_local(c : UInt16) -> Bool {
+  email_domain(c) || c == '+'
+}
+
+///|
+fn changes_token(
+  line : String,
+  pos : Int32,
+  sol : Bool,
+  width : (UInt16) -> Int32,
+) -> (Int32, String?) {
+  let input = suffix(line, pos)
+  if sol && input.get(0) is Some(c) && c < 128 {
+    let n = match_length(header, input)
+    if n > 0 {
+      return (pos + n, Some("tag"))
+    }
+  }
+  let start = input.start_offset()
+  let at = @lexer.take_while(line, start, email_local)
+  if at > start {
+    if line.get(at) == Some('@') &&
+      line.get(at + 1) is Some(c) &&
+      email_domain(c) {
+      let end = @lexer.take_while(line, at + 2, email_domain)
+      return (pos + (end - start), Some("string"))
+    }
+    // Each suffix of this local part reaches the same invalid delimiter.
+    // Negative editor positions retain StringStream's single-step fallback.
+    if pos >= 0 {
+      return (at, None)
+    }
+  }
+  (advance(line, pos, width), None)
+}
+
+///|
+/// CodeMirror checks a literal with slice(pos, pos + 1).
+fn matches_unit(line : String, pos : Int32, c : UInt16) -> Bool {
+  pos != -1 && pos >= -line.length() && suffix(line, pos).get(0) == Some(c)
+}
+
+///|
+fn State::spec_token(
+  self : State,
+  line : String,
+  pos : Int32,
+  sol : Bool,
+  width : (UInt16) -> Int32,
+) -> (Int32, String?) {
+  if line.get(pos) == Some('#') {
+    return (line.length(), Some("comment"))
+  }
+  let input = suffix(line, pos)
+  guard input.get(0) is Some(c) else {
+    if pos >= line.length() {
+      self.control_flow = false
+    }
+    return (advance(line, pos, width), None)
+  }
+  if sol {
+    let n = match_length(preamble, input)
+    if n > 0 {
+      return (pos + n, Some("header"))
+    }
+  }
+  match c {
+    '%' => {
+      if sol {
+        let n = match_length(section, input)
+        if n > 0 {
+          return (pos + n, Some("atom"))
+        }
+      }
+      let simple = match_length(simple_control, input)
+      if simple > 0 {
+        return (pos + simple, Some("keyword"))
+      }
+      let complex = match_length(complex_control, input)
+      if complex > 0 {
+        self.control_flow = true
+        return (pos + complex, Some("keyword"))
+      }
+      let name = match_length(macro_name, input)
+      if name > 0 {
+        let end = pos + name
+        if matches_unit(line, end, '(') {
+          self.macro_parameters = true
+          return (end + 1, Some("keyword"))
+        }
+        return (end, Some("keyword"))
+      }
+      let n = match_length(conditional_macro, input)
+      if n > 0 {
+        if pos + n >= line.length() {
+          self.control_flow = false
+        }
+        return (pos + n, Some("def"))
+      }
+    }
+    '$' => {
+      let n = match_length(variable, input)
+      if n > 0 {
+        return (pos + n, Some("def"))
+      }
+    }
+    '0'..<='9' if self.control_flow || self.macro_parameters => {
+      let end = @lexer.take_while(line, input.start_offset(), u => {
+        u is ('0'..<='9')
+      })
+      return (pos + (end - input.start_offset()), Some("number"))
+    }
+    ')' if self.macro_parameters && matches_unit(line, pos, ')') => {
+      self.macro_parameters = false
+      return (pos + 1, Some("keyword"))
+    }
+    'a'..<='z' => {
+      let n = match_length(architecture, input)
+      if n > 0 {
+        if pos + n >= line.length() {
+          self.control_flow = false
+        }
+        return (pos + n, Some("number"))
+      }
+    }
+    _ if self.control_flow && c < 128 => {
+      let n = match_length(operator, input)
+      if n > 0 {
+        return (pos + n, Some("operator"))
+      }
+    }
+    _ => ()
+  }
+  (advance(line, pos, width), None)
+}
+
+///|
+/// Highlight one line while retaining spec macro state across lines.
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+) -> Array[@tokenizer.Span] {
+  match self.format {
+    Changes =>
+      @tokenizer.spans(line, pos => {
+        changes_token(line, pos, pos == 0, @tokenizer.scalar_width)
+      }).collect()
+    Spec =>
+      @tokenizer.spans(line, pos => {
+        self.spec_token(line, pos, pos == 0, @tokenizer.scalar_width)
+      }).collect()
+  }
+}
+
+///|
+/// Return scalar-aligned UTF-16 spans for an RPM document.
+pub fn tokenize(
+  text : String,
+  format~ : Format = Spec,
+) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new(format~)
+  @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }
