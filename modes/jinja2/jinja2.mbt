@@ -186,8 +186,9 @@ fn State::inside(
     }
     _ => ()
   }
-  if tag is Line &&
-    column() == 1 &&
+  // The editor column query updates its stream cache even in expression tags.
+  if column() == 1 &&
+    tag is Line &&
     value(line, i, keyword=true) is Some((end, "keyword")) {
     return (end, Some("keyword"))
   }

@@ -17,5 +17,11 @@ ADDON_CASES.runmode_jinja2=async()=>{
   line(st,'{{ "unfinished')
   const copy=CodeMirror.copyState(mode,st)
   rows.push(line(copy,'end" }}'),line(st,'still 😀'))
-  return JSON.stringify([rows,runModeTranscript('text/jinja2',demo)])
+  const rewound=new CodeMirror.StringStream('#if{{x}}'),rewoundState=CodeMirror.startState(mode)
+  const rewinds=[3,5,6,0,1].map(pos=>{
+    rewound.start=rewound.pos=pos
+    const style=mode.token(rewound,rewoundState)
+    return [rewound.pos,style]
+  })
+  return JSON.stringify([rewinds,rows,runModeTranscript('text/jinja2',demo)])
 }
