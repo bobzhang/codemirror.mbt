@@ -33,6 +33,31 @@ fn word_char(ch : UInt16) -> Bool {
 }
 
 ///|
+fn canonical_number(word : StringView) -> Bool {
+  let mut input = word
+  if word.length() >= 20 && word.iter().all(c => c is ('0'..<='9')) {
+    // Fixed-point binary64 integers have at most 21 digits, of which at most
+    // 17 are significant. Strip required trailing zeroes before parsing to
+    // keep integer IDs on the short-decimal conversion path on every backend.
+    guard word.length() <= 21 && word[0] != '0' else { return false }
+    let mut digits = word.length()
+    while digits > 1 && word[digits - 1] == '0' {
+      digits -= 1
+    }
+    guard digits <= 17 else { return false }
+    let compact = word[:digits].to_owned() +
+      "e" +
+      (word.length() - digits).to_string()
+    input = compact[:]
+  }
+  try @string.parse_double(input) catch {
+    _ => false
+  } noraise {
+    n => n.to_string()[:] == word
+  }
+}
+
+///|
 fn word_style(line : String, start : Int32, end : Int32) -> String {
   // A canonical binary64 has at most 17 significant digits. Its longest
   // fixed-point spelling has "0." followed by five zeroes and 17 digits.
@@ -47,15 +72,8 @@ fn word_style(line : String, start : Int32, end : Int32) -> String {
     if word == "NaN" || word == "Infinity" {
       return "number"
     }
-    if line[start] is ('0'..<='9') {
-      let value = try @string.parse_double(word) catch {
-        _ => None
-      } noraise {
-        n => Some(n)
-      }
-      if value is Some(n) && n.to_string()[:] == word {
-        return "number"
-      }
+    if line[start] is ('0'..<='9') && canonical_number(word) {
+      return "number"
     }
   }
   if end < line.length() && line[end] == ':' {
@@ -72,7 +90,8 @@ fn State::read(self : State, line : String, pos : Int32) -> (Int32, String?) {
   }
   let mut i = pos
   if !self.quoted {
-    guard i < line.length() else { return (i, None) }
+    // At a temporary end-of-stream, the upstream word callback returns string.
+    guard i < line.length() else { return (i, Some("string")) }
     // A backed-up StringStream returns an empty character until offset zero.
     guard i >= 0 else { return (i + 1, None) }
     let ch = line[i]

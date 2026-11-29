@@ -15,12 +15,14 @@ ADDON_CASES.runmode_solr = async () => {
     }
     return out
   }
+  const temporaryEnd = new CodeMirror.StringStream("")
+  const atEnd = [mode.token(temporaryEnd, state), temporaryEnd.pos]
   const start = read(state, '"continued\\')
   const branch = CodeMirror.copyState(mode, state)
   return JSON.stringify([
     runModeTranscript("text/x-solr", doc.querySelector("textarea").value),
     runModeTranscript("solr", 'id:😀AND (^2 && a|b) "hey\\\r\n  😀\\\"" OR NaN 0.000001 1.0'),
-    start, read(branch,' branch\\'), read(state,'end" AND x'), read(branch,' \\"end"'),
+    atEnd, start, read(branch,' branch\\'), read(state,'end" AND x'), read(branch,' \\"end"'),
     read(state,"😀AND:x",1), read(state,"f:x",-1),
   ])
 }
