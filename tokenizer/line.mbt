@@ -16,7 +16,8 @@ priv struct Columns {
   tab_size : Int32
   indentation : Int32
   whitespace_end : Int32
-  mut searches : Map[(String, Bool), (Int32, Int32?)]?
+  mut searches : Map[(String, Bool), DelimiterHits]?
+  mut backslashes : Array[(Int32, Int32)]?
   mut last_offset : Int32
   mut last_column : Int32
 }
@@ -54,6 +55,7 @@ pub fn Line::new(
       indentation: indent - origin,
       whitespace_end: prefix,
       searches: None,
+      backslashes: None,
       last_offset: 0,
       last_column: 0,
     },
@@ -116,6 +118,12 @@ pub fn Line::find_literal(self : Line, needle : String, from : Int32) -> Int32? 
 }
 
 ///|
+priv struct DelimiterHits {
+  offsets : Array[Int32]
+  mut finished : Bool
+}
+
+///|
 fn Line::cached_find(
   self : Line,
   needle : String,
@@ -136,13 +144,36 @@ fn Line::cached_find(
   }
   let start = self.offset + from
   let key = (needle, unescaped)
-  let hit = match searches.get(key) {
-    Some((lo, found)) if lo <= start &&
-      start <= found.unwrap_or(physical.text.length()) => found
-    _ => {
-      let found = next_occurrence(physical.text, needle, start, 0, unescaped)
-      searches[key] = (start, found)
-      found
+  let index = match searches.get(key) {
+    Some(found) => found
+    None => {
+      let fresh = { offsets: [], finished: false, }
+      searches[key] = fresh
+      fresh
+    }
+  }
+  // Lookahead and tokenization can alternate between any number of hits.
+  // Extend the index once and use it for every reader of this physical line.
+  let hit = if index.offsets.last() is Some(last) && start <= last {
+    let i = match index.offsets.binary_search(start) {
+      Ok(i) | Err(i) => i
+    }
+    Some(index.offsets[i])
+  } else {
+    let mut cursor = index.offsets.last().map(i => i + 1).unwrap_or(0)
+    while !index.finished {
+      match next_occurrence(physical.text, needle, cursor, 0, unescaped) {
+        Some(i) => {
+          index.offsets.push(i)
+          if i >= start {
+            break Some(i)
+          }
+          cursor = i + 1
+        }
+        None => index.finished = true
+      }
+    } nobreak {
+      None
     }
   }
   match hit {
@@ -150,6 +181,40 @@ fn Line::cached_find(
       Some(i - self.offset)
     _ => None
   }
+}
+
+///|
+// Locate the run containing the code unit before pos. The same run can end
+// many overlapping fragments or contain the starts of several child readers.
+fn Columns::backslash_run(self : Columns, pos : Int32) -> (Int32, Int32) {
+  guard pos > 0 && self.text[pos - 1] == '\\' else { return (pos, pos) }
+  let runs = match self.backslashes {
+    Some(known) => known
+    None => {
+      let runs = []
+      for i = 0; i < self.text.length(); {
+        guard self.text
+          .unsafe_view(start=i, end=self.text.length())
+          .find_code_unit('\\')
+          is Some(delta) else {
+          break
+        }
+        let start = i + delta
+        let mut end = start + 1
+        while end < self.text.length() && self.text[end] == '\\' {
+          end += 1
+        }
+        runs.push((start, end))
+        continue end
+      }
+      self.backslashes = Some(runs)
+      runs
+    }
+  }
+  let i = match runs.binary_search_by(run => run.1.compare(pos)) {
+    Ok(i) | Err(i) => i
+  }
+  runs[i]
 }
 
 ///|
@@ -218,9 +283,8 @@ pub fn Line::closing_delimiter(
   if start > 0 && self.columns.text[start - 1] == '\\' {
     // Only the first non-backslash following our origin can disagree with
     // the physical-line parity. Once past it, all later answers are shared.
-    while scan < text.length() && text[scan] == '\\' {
-      scan += 1
-    }
+    let (_, end) = self.columns.backslash_run(start)
+    scan = (end - self.offset).min(text.length())
     if scan <= text.length() - needle.length() &&
       text.unsafe_range_equal(
         start=scan,
@@ -235,5 +299,10 @@ pub fn Line::closing_delimiter(
     }
   }
   let hit = self.cached_find(needle, scan, true)
-  (hit, hit is None && escaped_at(text, from, text.length()))
+  if hit is Some(_) {
+    return (hit, false)
+  }
+  let end = self.offset + text.length()
+  let (run_start, _) = self.columns.backslash_run(end)
+  (None, (end - run_start.max(start)) % 2 == 1)
 }
