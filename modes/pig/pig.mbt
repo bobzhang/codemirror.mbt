@@ -1,225 +1,215 @@
-// Pig Latin mode (port of mode/pig/pig.js).
-
 ///|
-using @js {type RegExp}
-
-///|
-let p_builtins : String = "ABS ACOS ARITY ASIN ATAN AVG BAGSIZE BINSTORAGE BLOOM BUILDBLOOM CBRT CEIL " +
-  "CONCAT COR COS COSH COUNT COUNT_STAR COV CONSTANTSIZE CUBEDIMENSIONS DIFF DISTINCT DOUBLEABS " +
-  "DOUBLEAVG DOUBLEBASE DOUBLEMAX DOUBLEMIN DOUBLEROUND DOUBLESUM EXP FLOOR FLOATABS FLOATAVG " +
-  "FLOATMAX FLOATMIN FLOATROUND FLOATSUM GENERICINVOKER INDEXOF INTABS INTAVG INTMAX INTMIN " +
-  "INTSUM INVOKEFORDOUBLE INVOKEFORFLOAT INVOKEFORINT INVOKEFORLONG INVOKEFORSTRING INVOKER " +
-  "ISEMPTY JSONLOADER JSONMETADATA JSONSTORAGE LAST_INDEX_OF LCFIRST LOG LOG10 LOWER LONGABS " +
-  "LONGAVG LONGMAX LONGMIN LONGSUM MAX MIN MAPSIZE MONITOREDUDF NONDETERMINISTIC OUTPUTSCHEMA  " +
-  "PIGSTORAGE PIGSTREAMING RANDOM REGEX_EXTRACT REGEX_EXTRACT_ALL REPLACE ROUND SIN SINH SIZE " +
-  "SQRT STRSPLIT SUBSTRING SUM STRINGCONCAT STRINGMAX STRINGMIN STRINGSIZE TAN TANH TOBAG " +
-  "TOKENIZE TOMAP TOP TOTUPLE TRIM TEXTLOADER TUPLESIZE UCFIRST UPPER UTF8STORAGECONVERTER "
-
-///|
-let p_keywords : String = "VOID IMPORT RETURNS DEFINE LOAD FILTER FOREACH ORDER CUBE DISTINCT COGROUP " +
-  "JOIN CROSS UNION SPLIT INTO IF OTHERWISE ALL AS BY USING INNER OUTER ONSCHEMA PARALLEL " +
-  "PARTITION GROUP AND OR NOT GENERATE FLATTEN ASC DESC IS STREAM THROUGH STORE MAPREDUCE " +
-  "SHIP CACHE INPUT OUTPUT STDERROR STDIN STDOUT LIMIT SAMPLE LEFT RIGHT FULL EQ GT LT GTE LTE " +
-  "NEQ MATCHES TRUE FALSE DUMP"
-
-///|
-let p_types : String = "BOOLEAN INT LONG FLOAT DOUBLE CHARARRAY BYTEARRAY BAG TUPLE MAP "
-
-///|
-fn word_object(s : String) -> Json {
-  let o : Map[String, Json] = Map([])
-  for w in @js.str_split(s, " ") {
-    o[w] = Json::boolean(true)
-  }
-  Json::object(o)
-}
-
-///|
-fn spec_set(spec : @mode.ModeSpec, key : String) -> Map[String, Unit]? {
-  match spec.get(key) {
-    Some(Object(o)) => {
-      let m = Map([])
-      for k, _ in o {
-        m[k] = ()
-      }
-      Some(m)
-    }
-    _ => None
-  }
-}
-
-///|
-let operator_re : RegExp = RegExp::new("[*+\\-%<>=&?:\\/!|]")
-
-///|
-let punc_re : RegExp = RegExp::new("[\\[\\]{}\\(\\),;\\.]")
-
-///|
-let digit_re : RegExp = RegExp::new("\\d")
-
-///|
-let number_re : RegExp = RegExp::new("[\\w\\.]")
-
-///|
-let word_re : RegExp = RegExp::new("[\\w\\$_]")
-
-///|
-priv struct Conf {
-  keywords : Map[String, Unit]?
-  builtins : Map[String, Unit]?
-  types : Map[String, Unit]?
+priv struct Config {
+  keywords : Set[String]
+  builtins : Set[String]
+  types : Set[String]
   multi_line_strings : Bool
 }
 
 ///|
-priv enum Tok {
+priv enum Phase {
   Base
   Comment
-  Str(String)
+  Quoted(UInt16)
 }
 
 ///|
-priv struct PigState {
-  conf : Conf
-  mut tokenize : Tok
+pub struct State {
+  priv conf : Config
+  priv mut phase : Phase
 }
 
 ///|
-fn has(set : Map[String, Unit]?, w : String) -> Bool {
-  match set {
-    Some(m) => m.contains(w)
-    None => false
-  }
-}
-
-///|
-fn chain(stream : @mode.StringStream, state : PigState, f : Tok) -> String? {
-  state.tokenize = f
-  run(f, stream, state)
-}
-
-///|
-fn run(tok : Tok, stream : @mode.StringStream, state : PigState) -> String? {
-  match tok {
-    Comment => {
-      let mut is_end = false
-      while stream.next() is Some(ch) {
-        if ch == "/" && is_end {
-          state.tokenize = Base
-          break
-        }
-        is_end = ch == "*"
-      }
-      Some("comment")
-    }
-    Str(quote) => {
-      let mut escaped = false
-      let mut end = false
-      while stream.next() is Some(next) {
-        if next == quote && !escaped {
-          end = true
-          break
-        }
-        escaped = !escaped && next == "\\"
-      }
-      if end || !(escaped || state.conf.multi_line_strings) {
-        state.tokenize = Base
-      }
-      Some("error")
-    }
-    Base => {
-      let conf = state.conf
-      let ch = stream.next().unwrap_or("")
-      if ch == "\"" || ch == "'" {
-        chain(stream, state, Str(ch))
-      } else if punc_re.matches(ch) {
-        None
-      } else if digit_re.matches(ch) {
-        ignore(stream.eat_while_re(number_re))
-        Some("number")
-      } else if ch == "/" {
-        if stream.eat("*") is Some(_) {
-          chain(stream, state, Comment)
-        } else {
-          ignore(stream.eat_while_re(operator_re))
-          Some("operator")
-        }
-      } else if ch == "-" {
-        if stream.eat("-") is Some(_) {
-          stream.skip_to_end()
-          Some("comment")
-        } else {
-          ignore(stream.eat_while_re(operator_re))
-          Some("operator")
-        }
-      } else if operator_re.matches(ch) {
-        ignore(stream.eat_while_re(operator_re))
-        Some("operator")
-      } else {
-        ignore(stream.eat_while_re(word_re))
-        let upper = @js.to_upper(stream.current())
-        if has(conf.keywords, upper) {
-          // keywords can be used as variables like flatten(group), group.$0
-          if stream.eat(")") is None && stream.eat(".") is None {
-            return Some("keyword")
-          }
-        }
-        let upper = @js.to_upper(stream.current())
-        if has(conf.builtins, upper) {
-          return Some("variable-2")
-        }
-        if has(conf.types, upper) {
-          return Some("variable-3")
-        }
-        Some("variable")
-      }
-    }
-  }
-}
-
-///|
-impl @mode.ModeState for PigState with fn copy(self) {
-  { ..self, }
-}
-
-///|
-impl @mode.ModeState for PigState with fn token(self, stream) {
-  if stream.eat_space() {
-    return None
-  }
-  run(self.tokenize, stream, self)
-}
-
-///|
-pub fn register() -> Unit {
-  @mode.define_mode("pig", (_, spec) => {
-    let conf : Conf = {
-      keywords: spec_set(spec, "keywords"),
-      builtins: spec_set(spec, "builtins"),
-      types: spec_set(spec, "types"),
-      multi_line_strings: spec.get_bool("multiLineStrings"),
-    }
-    @mode.Mode::new("pig", _ => {
-      let st : PigState = { conf, tokenize: Base, }
-      st
-    })
-  })
-  @mode.define_mime("text/x-pig", {
-    name: "pig",
-    options: {
-      "builtins": word_object(p_builtins),
-      "keywords": word_object(p_keywords),
-      "types": word_object(p_types),
+/// Start a Pig Latin document using the built-in Pig word lists. Custom lists
+/// replace the corresponding defaults; use uppercase spellings as dictionary
+/// keys. Word comparisons use Unicode 18 full uppercase mapping.
+pub fn State::new(
+  keywords? : Array[String],
+  builtins? : Array[String],
+  types? : Array[String],
+  multi_line_strings~ : Bool = false,
+) -> State {
+  let conf : Config = {
+    keywords: match keywords {
+      Some(xs) => Set::from_array(xs)
+      None => default_keywords
     },
-  })
-  let hint = @js.JsVal::array()
-  for w in @js.str_split(p_builtins + p_types + p_keywords, " ") {
-    hint.push(@js.JsVal::from_string(w))
+    builtins: match builtins {
+      Some(xs) => Set::from_array(xs)
+      None => default_builtins
+    },
+    types: match types {
+      Some(xs) => Set::from_array(xs)
+      None => default_types
+    },
+    multi_line_strings,
   }
-  @mode.register_helper("hintWords", "pig", hint)
+  { conf, phase: Base, }
 }
 
 ///|
-fn init {
-  register()
+fn operator(c : UInt16) -> Bool {
+  c
+  is ('*'
+  | '+'
+  | '-'
+  | '%'
+  | '<'
+  | '>'
+  | '='
+  | '&'
+  | '?'
+  | ':'
+  | '/'
+  | '!'
+  | '|')
+}
+
+///|
+fn State::comment(self : State, line : String, pos : Int32) -> (Int32, String?) {
+  if pos < 0 {
+    return (pos + 1, Some("comment"))
+  }
+  for i in pos..<line.length() {
+    if line[i] == '*' && line.get(i + 1) == Some('/') {
+      self.phase = Base
+      return (i + 2, Some("comment"))
+    }
+  }
+  (line.length().max(pos), Some("comment"))
+}
+
+///|
+fn State::quoted(
+  self : State,
+  line : String,
+  pos : Int32,
+  quote : UInt16,
+) -> (Int32, String?) {
+  let mut escaped = false
+  for i in pos.max(0)..<line.length() {
+    let c = line[i]
+    if c == quote && !escaped {
+      self.phase = Base
+      return (i + 1, Some("error"))
+    }
+    escaped = !escaped && c == '\\'
+  }
+  self.phase = if escaped || self.conf.multi_line_strings {
+    Quoted(quote)
+  } else {
+    Base
+  }
+  (line.length().max(pos), Some("error"))
+}
+
+///|
+fn slice_index(line : String, pos : Int32) -> Int32 {
+  if pos < 0 {
+    (line.length() + pos).max(0)
+  } else {
+    pos.min(line.length())
+  }
+}
+
+///|
+fn State::read_token(
+  self : State,
+  line : String,
+  pos : Int32,
+  start : Int32,
+  width : (UInt16) -> Int32,
+) -> (Int32, String?) {
+  let ch = line.get(pos)
+  if ch is Some(c) && @tokenizer.is_space(c) {
+    return (@tokenizer.whitespace_end(line, pos), None)
+  }
+  match self.phase {
+    Quoted(q) => return self.quoted(line, pos, q)
+    Comment => return self.comment(line, pos)
+    Base => ()
+  }
+  let next = match ch {
+    Some(c) => pos + width(c)
+    None if pos < line.length() => pos + 1
+    None => pos
+  }
+  match ch {
+    Some('\'' | '"' as quote) => return self.quoted(line, next, quote)
+    Some('[' | ']' | '{' | '}' | '(' | ')' | ',' | ';' | '.') =>
+      return (next, None)
+    Some('0'..<='9') =>
+      return (
+        @lexer.take_while(line, next, c => @lexer.ascii_word(c) || c == '.'),
+        Some("number"),
+      )
+    Some('/') if line.get(next) == Some('*') => {
+      self.phase = Comment
+      return self.comment(line, next + 1)
+    }
+    Some('-') if line.get(next) == Some('-') =>
+      return (line.length(), Some("comment"))
+    Some(c) if operator(c) =>
+      return (@lexer.take_while(line, next, operator), Some("operator"))
+    _ => ()
+  }
+  let mut end = if next >= 0 && next < line.length() {
+    @lexer.take_while(line, next, c => @lexer.ascii_word(c) || c == '$')
+  } else {
+    next
+  }
+  let from = slice_index(line, start)
+  let until = slice_index(line, end).max(from)
+  // StringStream.current() can include unpaired code units at either end
+  // when a parent mode delegates from inside a supplementary character.
+  let mut upper = @case_mapping.uppercase(
+    line.unsafe_view(start=from, end=until),
+  )
+  if self.conf.keywords.contains(upper) {
+    match line.get(end) {
+      Some(')' | '.' as c) => {
+        end += 1
+        upper += if c == ')' { ")" } else { "." }
+      }
+      _ => return (end, Some("keyword"))
+    }
+  }
+  let style = if self.conf.builtins.contains(upper) {
+    "variable-2"
+  } else if self.conf.types.contains(upper) {
+    "variable-3"
+  } else {
+    "variable"
+  }
+  (end, Some(style))
+}
+
+///|
+/// Highlight one Pig Latin line, retaining multiline comments and strings.
+///
+/// ```mbt check
+/// test {
+///   assert_eq(@pig.State::new().tokenize_line("LOAD")[0].style, Some("keyword"))
+/// }
+/// ```
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+) -> Array[@tokenizer.Span] {
+  @tokenizer.spans(line, pos => {
+    self.read_token(line, pos, pos, @tokenizer.scalar_width)
+  }).collect()
+}
+
+///|
+/// Highlight a Pig Latin document using the default MIME configuration.
+///
+/// ```mbt check
+/// test {
+///   assert_eq(@pig.tokenize("LOAD\r\n").length(), 2)
+/// }
+/// ```
+pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new()
+  @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }
