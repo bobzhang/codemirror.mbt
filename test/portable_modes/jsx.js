@@ -26,16 +26,27 @@ ADDON_CASES.runmode_jsx = async () => {
     scan(state, "const fragment = <><A {...props}/></>;")
     scan(state, "const generic = <X<Y>, > (x: X) => x;")
   }
+  const customStreams = new WeakSet()
+  let activeParent
   CodeMirror.defineMode("portable-jsx-hook-base", () => ({
     startState(base = 17) { out.push(["child-base",base]); return {skipped: 0} },
     token(stream, state) { return /[{}]/.test(stream.next()) ? null : state.skipped ? "after" : "before" },
-    expressionAllowed(stream, state) { out.push(["allowed",stream.pos,state.skipped]); return true },
-    skipExpression(state) { ++state.skipped; out.push(["skipped",state.skipped]) },
+    expressionAllowed(stream, state) {
+      out.push(["allowed",stream.pos,state.skipped,customStreams.has(stream)]); return true
+    },
+    skipExpression(state) {
+      ++state.skipped
+      const copied = CodeMirror.copyState(custom, activeParent)
+      out.push(["skipped",state.skipped,CodeMirror.innerMode(custom, activeParent).mode.name,
+        CodeMirror.innerMode(custom, copied).mode.name])
+    },
     indent() { return 0 },
   }))
   const custom = CodeMirror.getMode({indentUnit:2}, {name:"jsx",base:"portable-jsx-hook-base"})
   function scanCustom(st, text) {
     const raw = new CodeMirror.StringStream(text)
+    customStreams.add(raw)
+    activeParent = st
     let zero = 0
     while (!raw.eol()) {
       raw.start = raw.pos

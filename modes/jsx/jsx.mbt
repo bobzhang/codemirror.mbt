@@ -39,17 +39,14 @@ pub fn State::new(
     frame: { child: JsChild(js(0)), section: JavaScript(None), prev: None, },
     enter_xml: (child, _) => {
       match child {
-        JsChild(s) => {
-          let x = xml(s.indentation("").unwrap_or(0))
-          s.skip_expression()
-          XmlChild(x)
-        }
+        JsChild(s) => XmlChild(xml(s.indentation("").unwrap_or(0)))
         XmlChild(s) => {
           s.skip_attribute()
           XmlChild(xml(s.indent("", ignore_tag=true).unwrap_or(0)))
         }
       }
     },
+    skip_expression: child => if child is JsChild(s) { s.skip_expression() },
     enter_js: (child, parent, in_tag, ends_tag) => {
       guard child is XmlChild(x) else {
         abort("JSX expression requires an XML parent")
@@ -101,7 +98,7 @@ pub fn State::tokenize_line(
             _ => {
               let read = match frame.child {
                 JsChild(j) => j.line_reader(source)
-                XmlChild(x) => x.line_reader(source, text_stop='{')
+                XmlChild(x) => x.line_reader_until(source, '{')
               }
               active = Some((frame, read))
               read

@@ -119,14 +119,10 @@ pub fn jsx_mode(config : @mode.ModeConfig, spec : @mode.ModeSpec) -> @mode.Mode 
             call(xml_mode, "skipAttribute", child)
             @mode.start_state(xml_mode, base=flat_indent(child))
           } else {
-            let x = @mode.start_state(
-              xml_mode,
-              base=child.indent("", "").unwrap_or(0),
-            )
-            call(js_mode, "skipExpression", child)
-            x
+            @mode.start_state(xml_mode, base=child.indent("", "").unwrap_or(0))
           }
         },
+        skip_expression: child => call(js_mode, "skipExpression", child),
         enter_js: (child, parent, in_tag, ends_tag) => {
           call(xml_mode, "skipAttribute", child)
           let flat = flat_indent(child)

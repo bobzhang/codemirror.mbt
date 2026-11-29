@@ -127,6 +127,7 @@ priv struct Context {
   tag_name : String
   indent : Int32
   start_of_line : Bool
+  enclosing_line_start : Bool
   // Cached indentation of the enclosing line so inline siblings share it.
   enclosing_indent : Int32
   no_indent : Bool
@@ -157,6 +158,8 @@ fn new_context(st : State, tag_name : String, start_of_line : Bool) -> Context {
     tag_name,
     indent: st.indented,
     start_of_line,
+    enclosing_line_start: start_of_line ||
+    (st.context is Some(parent) && parent.enclosing_line_start),
     enclosing_indent: match st.context {
       Some(parent) => parent.line_indent()
       None => st.indented
@@ -471,17 +474,29 @@ pub fn State::tokenize_line(
 
 ///|
 /// Read one token at a scalar-aligned UTF-16 offset in an immutable line.
-/// An enclosing language can end plain XML text at a single-unit delimiter.
-/// Surrogate units are ignored so this reader always ends on scalar boundaries.
 pub fn State::line_reader(
   self : State,
   source : @tokenizer.Line,
-  text_stop? : UInt16,
 ) -> (Int32) -> (Int32, String?) {
-  let safe = text_stop.filter(c => {
-    !c.is_leading_surrogate() && !c.is_trailing_surrogate()
-  })
-  let read = self.raw_line_reader(source, text_stop?=safe)
+  let read = self.raw_line_reader(source)
+  pos => read(pos, pos)
+}
+
+///|
+/// End plain XML text at the supplied single-unit character. A surrogate
+/// delimiter is ignored so that the returned end is always a scalar boundary.
+pub fn State::line_reader_until(
+  self : State,
+  source : @tokenizer.Line,
+  delimiter : UInt16,
+) -> (Int32) -> (Int32, String?) {
+  let stop = if delimiter.is_leading_surrogate() ||
+    delimiter.is_trailing_surrogate() {
+    None
+  } else {
+    Some(delimiter)
+  }
+  let read = self.reader(source, stop)
   pos => read(pos, pos)
 }
 
@@ -491,7 +506,15 @@ pub fn State::line_reader(
 pub fn State::raw_line_reader(
   self : State,
   source : @tokenizer.Line,
-  text_stop? : UInt16,
+) -> (Int32, Int32) -> (Int32, String?) {
+  self.reader(source, None)
+}
+
+///|
+fn State::reader(
+  self : State,
+  source : @tokenizer.Line,
+  text_stop : UInt16?,
 ) -> (Int32, Int32) -> (Int32, String?) {
   let line = source.text
   let mut pos = 0
@@ -554,14 +577,7 @@ pub fn State::in_element(self : State) -> Bool {
 ///|
 /// Whether an open enclosing element started its line.
 pub fn State::element_starts_line(self : State) -> Bool {
-  let mut c = self.context
-  while c is Some(cx) {
-    if cx.start_of_line {
-      return true
-    }
-    c = cx.prev
-  }
-  false
+  self.context is Some(c) && c.enclosing_line_start
 }
 
 ///|

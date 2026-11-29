@@ -237,7 +237,6 @@ fn mode_of_js(js_mode : JsVal, fresh~ : Bool = false) -> @mode.Mode {
   let m = @mode.Mode::new(
     js_prop_str(js_mode, "name").unwrap_or(""),
     base => start(js_int(base)),
-    start_without_base=() => start(JsVal::undefined()),
     has_state=has_start,
     has_inner_mode=has_method(js_mode, "innerMode"),
     has_indent=has_method(js_mode, "indent"),
@@ -255,6 +254,11 @@ fn mode_of_js(js_mode : JsVal, fresh~ : Bool = false) -> @mode.Mode {
     flatten_spans?=if fs.is_bool() { Some(fs.as_bool()) } else { None },
     helper_type?=js_prop_str(js_mode, "helperType"),
     props~,
+  )
+  let default_start = () => start(JsVal::undefined())
+  JsVal::wrap(m.start_state).set_hidden(
+    "__cmStartWithoutBase",
+    JsVal::wrap(default_start),
   )
   if has_method(js_mode, "expressionAllowed") {
     m.stream_funcs["expressionAllowed"] = (stream, state) => {
@@ -560,7 +564,9 @@ fn mb_stream_of(js : JsVal) -> @mode.StringStream {
       tab_size=js_get_int(js, "tabSize"),
       oracle=JsOracle::{ js, },
     )
-    js.set_hidden("__mbstream", JsVal::wrap(s))
+    let holder = JsVal::wrap(s)
+    js.set_hidden("__mbstream", holder)
+    holder.set_hidden("__jsstream", js)
     s
   }
   stream.pos = js_get_int(js, "pos")
