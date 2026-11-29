@@ -33,6 +33,7 @@ pub struct State {
 
 ///|
 /// Begin interpreting a Forth document with an empty user dictionary.
+/// Word names use Unicode 18 full uppercase mapping on every backend.
 pub fn State::new() -> State {
   { compiling: false, words: Set([]), }
 }
@@ -62,6 +63,39 @@ fn through(line : String, pos : Int32, close : UInt16) -> Int32 {
 }
 
 ///|
+/// Decide whether a syntactically valid decimal rounds to the excluded value.
+/// Only positive values with 11 integer digits can round to 68719476735.
+/// Moving the decimal point before parsing also handles huge, cancelling
+/// exponents without relying on the floating-point parser's exponent limit.
+fn is_excluded_decimal(word : StringView) -> Bool {
+  guard word[0] != '-' else { return false }
+  let unsigned = word.trim_start(chars="+")
+  let mantissa_end = unsigned
+    .find_by(c => c is ('e' | 'E'))
+    .unwrap_or(unsigned.length())
+  let mantissa = unsigned[:mantissa_end]
+  guard mantissa.find_by(c => c is ('1'..<='9')) is Some(first) else {
+    return false
+  }
+  let point = mantissa.find(".").unwrap_or(mantissa.length())
+  let integer_digits = point - first + (if point < first { 1 } else { 0 })
+  let exponent = if mantissa_end == unsigned.length() {
+    0L
+  } else {
+    @string.parse_int64(unsigned[mantissa_end + 1:], radix=10) catch {
+      _ => return false
+    }
+  }
+  guard exponent == 11L - integer_digits.to_int64() else { return false }
+  let fraction = mantissa[first + 1:].replace(old=".", new="")
+  let leading = mantissa[first:first + 1]
+  let normalized = "\{leading}.\{fraction}e10"
+  try @string.parse_double(normalized) == 68719476735.0 catch {
+    _ => false
+  }
+}
+
+///|
 /// Upstream classifies by the truthiness of Number(word) - 0xfffffffff.
 /// Validate JavaScript number syntax before parsing; overflows still count.
 fn number_like(word : StringView) -> Bool {
@@ -75,9 +109,7 @@ fn number_like(word : StringView) -> Bool {
     re"^0[oO][0-7]+$" => 8
     re"^0[bB][01]+$" => 2
     re"^[+\-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+\-]?[0-9]+)?$" =>
-      return try @string.parse_double(word) != 68719476735.0 catch {
-        _ => true
-      }
+      return !is_excluded_decimal(word)
     _ => return false
   }
   try @string.parse_uint64(word[2:], radix~) != 0xfffffffffUL catch {

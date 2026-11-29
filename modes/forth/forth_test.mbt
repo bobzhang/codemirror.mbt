@@ -27,6 +27,8 @@ test "definitions keep their Unicode names across lines and shadow builtins" {
     ("CREATE σςﬀ ", Some("def")),
     ("ΣΣFF", Some("variable")),
   ])
+  // The portable dictionary uses Unicode 18 on JS, Native, and Wasm GC.
+  assert_eq(state.tokenize_line("variable ɷ ꟝")[1].style, Some("variable"))
   let spans = state.tokenize_line("VALUE 𐐨😀 𐐀😀")
   assert_eq(spans.map(t => (t.start, t.end, t.style)), [
     (0, 11, Some("def")),
@@ -101,4 +103,21 @@ test "numeric coercion accepts decimal and radix forms and excludes the upstream
     ] {
     assert_eq(tokens(state, word), [(word, Some("atom"))])
   }
+}
+
+///|
+test "long decimal significand and exponent can cancel exactly" {
+  let state = @forth.State::new()
+  let mantissa = "." + "0".repeat(65525) + "68719476735"
+  assert_eq(state.tokenize_line(mantissa + "e65536")[0].style, Some("atom"))
+  assert_eq(state.tokenize_line(mantissa + "e655360")[0].style, Some("number"))
+  let zeros = "0".repeat(65525)
+  assert_eq(
+    state.tokenize_line("68719476735" + zeros + "e-65525")[0].style,
+    Some("atom"),
+  )
+  assert_eq(
+    state.tokenize_line("687194767350e-" + zeros + "1")[0].style,
+    Some("atom"),
+  )
 }
