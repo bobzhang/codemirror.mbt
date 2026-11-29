@@ -258,6 +258,26 @@ fn mode_of_js(js_mode : JsVal, fresh~ : Bool = false) -> @mode.Mode {
     helper_type?=js_prop_str(js_mode, "helperType"),
     props~,
   )
+  if has_method(js_mode, "expressionAllowed") {
+    m.stream_funcs["expressionAllowed"] = (stream, state) => {
+      let js = js_stream_for(stream)
+      let result = call_method(
+        js_mode,
+        "expressionAllowed",
+        js_array([js, state_to_js(state)]),
+      )
+      sync_stream_out(js, stream)
+      Json::boolean(result.truthy())
+    }
+  }
+  if has_method(js_mode, "skipExpression") {
+    m.funcs["skipExpression"] = state => {
+      ignore(
+        call_method(js_mode, "skipExpression", js_array([state_to_js(state)])),
+      )
+      Json::null()
+    }
+  }
   JsVal::wrap(m).set_hidden("__js", js_mode)
   js_mode.set_hidden("__mbmode", JsVal::wrap(m))
   m

@@ -357,6 +357,7 @@ pub fn State::indent(
   self : State,
   text_after : String,
   full_line~ : String = "",
+  ignore_tag~ : Bool = false,
 ) -> Int32? {
   let conf = self.conf
   let mut context = self.context
@@ -378,7 +379,7 @@ pub fn State::indent(
   }
   // Indent the starts of attribute names.
   match self.tag_name {
-    Some(tn) =>
+    Some(tn) if !ignore_tag =>
       return Some(
         if conf.multiline_tag_indent_past_tag {
           self.tag_start.unwrap_or(0) + tn.length() + 2
@@ -387,7 +388,7 @@ pub fn State::indent(
           conf.indent_unit * conf.multiline_tag_indent_factor
         },
       )
-    None => ()
+    _ => ()
   }
   if conf.align_cdata && text_after.contains("<![CDATA[") {
     return Some(0)
@@ -470,12 +471,13 @@ pub fn State::tokenize_line(
 
 ///|
 /// Read one token at a scalar-aligned UTF-16 offset in an immutable line.
-/// An embedded mode can begin in the middle of the line and stop at its closing tag.
+/// An enclosing language can end plain XML text at an additional delimiter.
 pub fn State::line_reader(
   self : State,
   source : @tokenizer.Line,
+  text_stop? : UInt16,
 ) -> (Int32) -> (Int32, String?) {
-  let read = self.raw_line_reader(source)
+  let read = self.raw_line_reader(source, text_stop?)
   pos => read(pos, pos)
 }
 
@@ -485,12 +487,14 @@ pub fn State::line_reader(
 pub fn State::raw_line_reader(
   self : State,
   source : @tokenizer.Line,
+  text_stop? : UInt16,
 ) -> (Int32, Int32) -> (Int32, String?) {
   let line = source.text
   let mut pos = 0
   let stream : Cursor = {
     line,
     trailing_slashes_end: 0,
+    text_stop,
     start: 0,
     pos: 0,
     column: () => source.column(pos),
@@ -527,6 +531,33 @@ pub fn tokenize(
   @tokenizer.lines(text)
   .map(line => state.tokenize_line(line, tab_size~))
   .collect()
+}
+
+///|
+/// Treat an attribute supplied by an embedded expression as complete.
+pub fn State::skip_attribute(self : State) -> Unit {
+  if self.state is AttrValue {
+    self.state = Attr
+  }
+}
+
+///|
+/// Whether the XML parser currently has an open element.
+pub fn State::in_element(self : State) -> Bool {
+  self.context is Some(_)
+}
+
+///|
+/// Whether an open enclosing element started its line.
+pub fn State::element_starts_line(self : State) -> Bool {
+  let mut c = self.context
+  while c is Some(cx) {
+    if cx.start_of_line {
+      return true
+    }
+    c = cx.prev
+  }
+  false
 }
 
 ///|
