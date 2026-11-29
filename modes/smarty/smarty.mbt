@@ -1,287 +1,278 @@
-// Smarty templates mode (port of mode/smarty/smarty.js).
-
 ///|
-using @js {type RegExp}
-
-///|
-let key_functions : Array[String] = [
-  "debug", "extends", "function", "include", "literal",
-]
-
-///|
-let operator_chars : RegExp = RegExp::new("[+\\-*&%=<>!?]")
-
-///|
-let valid_identifier : RegExp = RegExp::new("[a-zA-Z0-9_]")
-
-///|
-let string_char : RegExp = RegExp::new("['\"]")
-
-///|
-let space_re : RegExp = RegExp::new("\\s")
-
-///|
-let digit_re : RegExp = RegExp::new("\\d")
-
-///|
-priv struct Conf {
-  right : String
-  left : String
-  version : Int32
-  base_mode : @mode.Mode
-  /// The last token type (a closure variable of the original).
-  last : Ref[String?]
-}
-
-///|
-priv enum Tok {
+priv enum Phase {
   Top
-  Smarty
-  Attribute(String)
-  Block(String, String)
+  Template
+  Quoted(UInt16)
+  Comment
 }
 
 ///|
-priv struct SmartyState {
-  conf : Conf
-  base : &@mode.ModeState
-  mut tokenize : Tok
-  mut last : String?
-  mut depth : Int32
+priv enum Last {
+  Other
+  Variable
+  Pipe
+  Property
+  Whitespace
 }
 
 ///|
-fn cont(state : SmartyState, style : String?, last_type : String?) -> String? {
-  state.conf.last.val = last_type
-  style
+priv struct Config {
+  left : String
+  right : String
+  stop_comment : String
+  version : Int32
+  mut last : Last
 }
 
 ///|
-fn does_not_count(
-  conf : Conf,
-  stream : @mode.StringStream,
-  pos : Int32,
-) -> Bool {
-  conf.version == 3 &&
-  conf.left == "{" &&
-  (
-    pos == stream.string.length() ||
-    space_re.matches(@js.str_char_at(stream.string, pos))
-  )
+fn Config::new(left : String, right : String, version : Int32) -> Config {
+  let left = if left.is_empty() { "{" } else { left }
+  let right = if right.is_empty() { "}" } else { right }
+  { left, right, stop_comment: "*" + right, version, last: Other, }
 }
 
 ///|
-fn token_top(stream : @mode.StringStream, state : SmartyState) -> String? {
-  let conf = state.conf
-  let string = stream.string
-  let mut scan = stream.pos
-  let mut next_match = -1
-  while true {
-    next_match = @js.str_index_of(string, conf.left, scan)
-    scan = next_match + conf.left.length()
-    if next_match == -1 ||
-      !does_not_count(conf, stream, next_match + conf.left.length()) {
+pub struct State {
+  priv config : Config
+  priv mut phase : Phase
+  priv mut last : Last
+  priv mut depth : Int32
+}
+
+///|
+/// Start a Smarty template using its plain-text base mode.
+pub fn State::new(
+  left_delimiter~ : String = "{",
+  right_delimiter~ : String = "}",
+  version~ : Int32 = 2,
+) -> State {
+  State::start(Config::new(left_delimiter, right_delimiter, version))
+}
+
+///|
+fn State::start(config : Config) -> State {
+  { config, phase: Top, last: Other, depth: 0, }
+}
+
+///|
+fn offset(line : String, pos : Int32) -> Int32 {
+  if pos < 0 {
+    (line.length() + pos).max(0)
+  } else {
+    pos.min(line.length())
+  }
+}
+
+///|
+fn matches(line : String, pos : Int32, delim : String) -> Bool {
+  let at = offset(line, pos)
+  line.unsafe_view(start=at, end=line.length()).has_prefix(delim[:])
+}
+
+///|
+fn State::left_boundary(self : State, line : String, pos : Int32) -> Int32 {
+  let conf = self.config
+  let mut at = pos.max(0)
+  while at <= line.length() {
+    guard line.unsafe_view(start=at, end=line.length()).find(conf.left[:])
+      is Some(delta) else {
       break
     }
-  }
-  if next_match == stream.pos {
-    ignore(stream.match_str(conf.left))
-    if stream.eat("*") is Some(_) {
-      let t = Block("comment", "*" + conf.right)
-      state.tokenize = t
-      return run(t, stream, state)
-    } else {
-      state.depth += 1
-      state.tokenize = Smarty
-      conf.last.val = Some("startTag")
-      return Some("tag")
+    let found = at + delta
+    at = found + conf.left.length()
+    if conf.version != 3 ||
+      conf.left != "{" ||
+      (at < line.length() && !@tokenizer.is_space(line[at])) {
+      return found
     }
   }
-  if next_match > -1 {
-    stream.string = @js.str_slice(string, 0, next_match)
-  }
-  let token = state.base.token(stream)
-  if next_match > -1 {
-    stream.string = string
-  }
-  token
+  -1
 }
 
 ///|
-fn token_smarty(stream : @mode.StringStream, state : SmartyState) -> String? {
-  let conf = state.conf
-  if stream.match_str(conf.right) {
+fn State::comment(self : State, line : String, pos : Int32) -> (Int32, String?) {
+  let close = self.config.stop_comment
+  // A signed StringStream literal match uses substr; a failed match advances
+  // one raw unit, including before the start of the string.
+  if pos < 0 {
+    for at = pos
+        at < 0
+        at = (if at < -line.length() { -line.length() } else { at + 1 }) {
+      if matches(line, at, close) {
+        self.phase = Top
+        return (at + close.length(), Some("comment"))
+      }
+    }
+  }
+  let at = pos.clamp(min=0, max=line.length())
+  if line.unsafe_view(start=at, end=line.length()).find(close[:]) is Some(delta) {
+    self.phase = Top
+    return (at + delta + close.length(), Some("comment"))
+  }
+  (pos.max(line.length()), Some("comment"))
+}
+
+///|
+fn operator(c : UInt16) -> Bool {
+  c is ('+' | '-' | '*' | '&' | '%' | '=' | '<' | '>' | '!' | '?')
+}
+
+///|
+fn State::template(
+  self : State,
+  line : String,
+  pos : Int32,
+) -> (Int32, String?) {
+  let conf = self.config
+  if matches(line, pos, conf.right) {
     if conf.version == 3 {
-      state.depth -= 1
-      if state.depth <= 0 {
-        state.tokenize = Top
+      self.depth -= 1
+      if self.depth <= 0 {
+        self.phase = Top
       }
     } else {
-      state.tokenize = Top
+      self.phase = Top
     }
-    return cont(state, Some("tag"), None)
+    conf.last = Other
+    return (pos + conf.right.length(), Some("tag"))
   }
-  if stream.match_str(conf.left) {
-    state.depth += 1
-    return cont(state, Some("tag"), Some("startTag"))
+  if matches(line, pos, conf.left) {
+    self.depth += 1
+    conf.last = Other
+    return (pos + conf.left.length(), Some("tag"))
   }
-  let ch = stream.next().unwrap_or("")
-  if ch == "$" {
-    ignore(stream.eat_while_re(valid_identifier))
-    cont(state, Some("variable-2"), Some("variable"))
-  } else if ch == "|" {
-    cont(state, Some("operator"), Some("pipe"))
-  } else if ch == "." {
-    cont(state, Some("operator"), Some("property"))
-  } else if string_char.matches(ch) {
-    state.tokenize = Attribute(ch)
-    cont(state, Some("string"), Some("string"))
-  } else if operator_chars.matches(ch) {
-    ignore(stream.eat_while_re(operator_chars))
-    cont(state, Some("operator"), Some("operator"))
-  } else if ch == "[" || ch == "]" {
-    cont(state, Some("bracket"), Some("bracket"))
-  } else if ch == "(" || ch == ")" {
-    cont(state, Some("bracket"), Some("operator"))
-  } else if digit_re.matches(ch) {
-    ignore(stream.eat_while_re(digit_re))
-    cont(state, Some("number"), Some("number"))
-  } else {
-    if state.last == Some("variable") {
-      if ch == "@" {
-        ignore(stream.eat_while_re(valid_identifier))
-        return cont(state, Some("property"), Some("property"))
-      } else if ch == "|" {
-        ignore(stream.eat_while_re(valid_identifier))
-        return cont(state, Some("qualifier"), Some("modifier"))
-      }
-    } else if state.last == Some("pipe") {
-      ignore(stream.eat_while_re(valid_identifier))
-      return cont(state, Some("qualifier"), Some("modifier"))
-    } else if state.last == Some("whitespace") {
-      ignore(stream.eat_while_re(valid_identifier))
-      return cont(state, Some("attribute"), Some("modifier"))
+  let ch = line.get(pos)
+  let next = if pos < line.length() { pos + 1 } else { pos }
+  let ident = () => {
+    if next >= 0 && next < line.length() {
+      @lexer.take_while(line, next, @lexer.ascii_word)
+    } else {
+      next
     }
-    if state.last == Some("property") {
-      ignore(stream.eat_while_re(valid_identifier))
-      return cont(state, Some("property"), None)
-    } else if space_re.matches(ch) {
-      conf.last.val = Some("whitespace")
-      return None
-    }
-    let mut str = if ch != "/" { ch } else { "" }
-    while stream.eat_re(valid_identifier) is Some(c) {
-      str += c
-    }
-    if key_functions.contains(str) {
-      return cont(state, Some("keyword"), Some("keyword"))
-    }
-    if space_re.matches(ch) {
-      return None
-    }
-    cont(state, Some("tag"), Some("tag"))
   }
+  conf.last = Other
+  match ch {
+    Some('$') => {
+      conf.last = Variable
+      return (ident(), Some("variable-2"))
+    }
+    Some('|') => {
+      conf.last = Pipe
+      return (next, Some("operator"))
+    }
+    Some('.') => {
+      conf.last = Property
+      return (next, Some("operator"))
+    }
+    Some('"' | '\'' as q) => {
+      self.phase = Quoted(q)
+      return (next, Some("string"))
+    }
+    Some(c) if operator(c) =>
+      return (@lexer.take_while(line, next, operator), Some("operator"))
+    Some('[' | ']' | '(' | ')') => return (next, Some("bracket"))
+    Some('0'..<='9') =>
+      return (
+        @lexer.take_while(line, next, c => c is ('0'..<='9')),
+        Some("number"),
+      )
+    _ => ()
+  }
+  match self.last {
+    Variable if ch == Some('@') => {
+      conf.last = Property
+      return (ident(), Some("property"))
+    }
+    Pipe => return (ident(), Some("qualifier"))
+    Whitespace => return (ident(), Some("attribute"))
+    Property => return (ident(), Some("property"))
+    _ => ()
+  }
+  if ch is Some(c) && @tokenizer.is_space(c) {
+    conf.last = Whitespace
+    return (next, None)
+  }
+  let end = ident()
+  let from = if ch == Some('/') || ch is None { next } else { pos }
+  if from >= 0 &&
+    end <= line.length() &&
+    end > from &&
+    end - from <= 8 &&
+    line.get(from) is Some('a'..<='z') {
+    let word = line.unsafe_view(start=from, end~)
+    if word is ("debug" | "extends" | "function" | "include" | "literal") {
+      return (end, Some("keyword"))
+    }
+  }
+  (end, Some("tag"))
 }
 
 ///|
-fn run(tok : Tok, stream : @mode.StringStream, state : SmartyState) -> String? {
-  match tok {
-    Top => token_top(stream, state)
-    Smarty => token_smarty(stream, state)
-    Attribute(quote) => {
-      let mut prev_char = None
-      while !stream.eol() {
-        let curr_char = stream.peek()
-        if stream.next() == Some(quote) && prev_char != Some("\\") {
-          state.tokenize = Smarty
+fn State::read(
+  self : State,
+  line : String,
+  pos : Int32,
+  base : (Int32) -> (Int32, String?),
+) -> (Int32, String?) {
+  let result = match self.phase {
+    Top => {
+      let boundary = self.left_boundary(line, pos)
+      if boundary == pos {
+        let next = if matches(line, pos, self.config.left) {
+          pos + self.config.left.length()
+        } else {
+          pos
+        }
+        if line.get(next) == Some('*') {
+          self.phase = Comment
+          self.comment(line, next + 1)
+        } else {
+          self.depth += 1
+          self.phase = Template
+          self.config.last = Other
+          (next, Some("tag"))
+        }
+      } else {
+        base(if boundary < 0 { line.length() } else { boundary })
+      }
+    }
+    Template => self.template(line, pos)
+    Comment => self.comment(line, pos)
+    Quoted(q) => {
+      let mut end = line.length().max(pos)
+      for at in pos.max(0)..<line.length() {
+        if line[at] == q && (at == pos || line.get(at - 1) != Some('\\')) {
+          self.phase = Template
+          end = at + 1
           break
         }
-        prev_char = curr_char
       }
-      Some("string")
-    }
-    Block(style, terminator) => {
-      while !stream.eol() {
-        if stream.match_str(terminator) {
-          state.tokenize = Top
-          break
-        }
-        ignore(stream.next())
-      }
-      Some(style)
+      (end, Some("string"))
     }
   }
+  self.last = self.config.last
+  result
 }
 
 ///|
-impl @mode.ModeState for SmartyState with fn copy(self) {
-  { ..self, base: self.base.copy(), }
-}
-
-///|
-impl @mode.ModeState for SmartyState with fn token(self, stream) {
-  let style = run(self.tokenize, stream, self)
-  self.last = self.conf.last.val
-  style
-}
-
-///|
-impl @mode.ModeState for SmartyState with fn inner_mode(self) {
-  if self.tokenize is Top {
-    Some((self.conf.base_mode, self.base))
-  } else {
-    None
-  }
-}
-
-///|
-impl @mode.ModeState for SmartyState with fn indent(self, text, line) {
-  if self.tokenize is Top && self.conf.base_mode.has_indent {
-    self.base.indent(text, line)
-  } else {
-    None
-  }
-}
-
-///|
-pub fn register() -> Unit {
-  @mode.define_mode("smarty", (config, spec) => {
-    let right = spec.get_string("rightDelimiter").unwrap_or("}")
-    let left = spec.get_string("leftDelimiter").unwrap_or("{")
-    let version = match spec.get_int("version") {
-      Some(v) if v != 0 => v
-      _ => 2
-    }
-    let base_mode = @mode.get_mode(
-      config,
-      match spec.get("baseMode") {
-        Some(Null) | None => @mode.ModeSpec::new("null")
-        Some(j) => @mode.ModeSpec::from_json(j)
-      },
-    )
-    let conf : Conf = { right, left, version, base_mode, last: { val: None, }, }
-    @mode.Mode::new(
-      "smarty",
-      _ => {
-        let st : SmartyState = {
-          conf,
-          base: @mode.start_state(base_mode),
-          tokenize: Top,
-          last: None,
-          depth: 0,
-        }
-        st
-      },
-      has_inner_mode=true,
-      has_indent=true,
-      block_comment_start=left + "*",
-      block_comment_end="*" + right,
-    )
+/// Highlight a Smarty line, retaining open tags, strings and comments.
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+) -> Array[@tokenizer.Span] {
+  @lexer.spans_from_code_units(line, pos => {
+    self.read(line, pos, limit => (limit, None))
   })
-  @mode.define_mime("text/x-smarty", @mode.ModeSpec::new("smarty"))
 }
 
 ///|
-fn init {
-  register()
+/// Highlight a Smarty document with line-relative UTF-16 offsets.
+pub fn tokenize(
+  text : String,
+  left_delimiter~ : String = "{",
+  right_delimiter~ : String = "}",
+  version~ : Int32 = 2,
+) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new(left_delimiter~, right_delimiter~, version~)
+  @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }
