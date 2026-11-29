@@ -1,6 +1,7 @@
 ///|
 /// A fresh stateful highlighter for a fenced block. Its tokens use UTF-16
-/// offsets relative to the line, including any leading indentation.
+/// offsets relative to the line, including any leading indentation. Markdown
+/// preserves the styles and scalar-aligned spans supplied by the resolver.
 pub struct FencedMode {
   tokenize_line : (String, Int32) -> Array[@tokenizer.Span]
   indent : (String, String?) -> Int32?
@@ -15,9 +16,26 @@ pub fn FencedMode::new(
 }
 
 ///|
+priv struct Builtin {
+  read : (@tokenizer.Line) -> (Int32, Int32) -> (Int32, String?)
+  indent : (String, String?) -> Int32?
+  html_ended : () -> Bool
+}
+
+///|
 priv enum Child {
-  Html(@htmlmixed.State)
-  Fence(FencedMode)
+  Raw(Builtin)
+  Custom(FencedMode)
+}
+
+///|
+fn html_child(indent_unit : Int32) -> Child {
+  let html = @htmlmixed.State::new(indent_unit~)
+  Raw({
+    read: source => html.raw_line_reader(source),
+    indent: (after, full_line) => html.indent(after, full_line?),
+    html_ended: () => html.at_document_level(),
+  })
 }
 
 ///|
@@ -26,7 +44,7 @@ pub struct State {
 }
 
 ///|
-fn builtin_fence(name : String, indent_unit : Int32) -> FencedMode? {
+fn builtin_fence(name : String, indent_unit : Int32) -> Child? {
   let name = name.to_lower()
   match name {
     "javascript"
@@ -50,30 +68,24 @@ fn builtin_fence(name : String, indent_unit : Int32) -> FencedMode? {
       }
       let js = @javascript.State::new(dialect~, indent_unit~)
       Some(
-        FencedMode::new((line, tab) => js.tokenize_line(line, tab_size=tab), indent=(
-          after,
-          _,
-        ) => js.indentation(after)),
+        Raw({
+          read: source => js.raw_line_reader(source),
+          indent: (after, _) => js.indentation(after),
+          html_ended: () => false,
+        }),
       )
     }
     "css" | "text/css" => {
       let css = @css.State::new(indent_unit~)
       Some(
-        FencedMode::new((line, tab) => css.tokenize_line(line, tab_size=tab), indent=(
-          after,
-          _,
-        ) => Some(css.indent(after))),
+        Raw({
+          read: source => css.raw_line_reader(source),
+          indent: (after, _) => Some(css.indent(after)),
+          html_ended: () => false,
+        }),
       )
     }
-    "html" | "htmlmixed" | "text/html" => {
-      let html = @htmlmixed.State::new(indent_unit~)
-      Some(
-        FencedMode::new((line, tab) => html.tokenize_line(line, tab_size=tab), indent=(
-          after,
-          full_line,
-        ) => html.indent(after, full_line?)),
-      )
-    }
+    "html" | "htmlmixed" | "text/html" => Some(html_child(indent_unit))
     _ => None
   }
 }
@@ -88,22 +100,21 @@ pub fn State::new(
   resolve_fence~ : (String) -> FencedMode? = _ => None,
 ) -> State {
   let start_fence = (name : String) => {
-    let mode = match resolve_fence(name) {
-      Some(custom) => Some(custom)
+    match resolve_fence(name) {
+      Some(custom) => Some(Custom(custom))
       None => builtin_fence(name, indent_unit)
     }
-    mode.map(m => Fence(m))
   }
   {
     markdown: MdState::new(
       Conf::new(
         options,
-        () => Html(@htmlmixed.State::new(indent_unit~)),
+        () => html_child(indent_unit),
         start_fence,
         child => {
           match child {
-            Html(s) => s.at_document_level()
-            Fence(_) => false
+            Raw(m) => (m.html_ended)()
+            Custom(_) => false
           }
         },
         false,
@@ -126,7 +137,7 @@ pub fn State::tokenize_line(
     return []
   }
   let source = @tokenizer.Line::new(text, tab_size~)
-  let mut html : (@htmlmixed.State, (Int32, Int32) -> (Int32, String?))? = None
+  let mut raw : (Builtin, (Int32, Int32) -> (Int32, String?))? = None
   let mut fenced : Array[@tokenizer.Span]? = None
   let mut fence_index = 0
   let mut same_line = false
@@ -140,19 +151,19 @@ pub fn State::tokenize_line(
     visual_column: offset => source.column(offset),
     delegate: (child, start, pos) => {
       match child {
-        Html(s) => {
-          let read = match html {
+        Raw(s) => {
+          let read = match raw {
             Some((state, read)) if physical_equal(state, s) => read
             _ => {
-              let fn_ = s.raw_line_reader(source)
-              html = Some((s, fn_))
+              let fn_ = (s.read)(source)
+              raw = Some((s, fn_))
               fn_
             }
           }
           let (end, style) = read(start, pos)
           (start, end, style)
         }
-        Fence(mode) => {
+        Custom(mode) => {
           let spans = match fenced {
             Some(tokens) => tokens
             None => {
@@ -200,8 +211,8 @@ pub fn State::indent(
   full_line? : String,
 ) -> Int32? {
   match self.markdown.active_child() {
-    Some(Html(s)) => s.indent(after, full_line?)
-    Some(Fence(m)) => (m.indent)(after, full_line)
+    Some(Raw(m)) => (m.indent)(after, full_line)
+    Some(Custom(m)) => (m.indent)(after, full_line)
     None => None
   }
 }

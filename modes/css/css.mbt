@@ -556,7 +556,20 @@ fn State::reader(
       } else {
         end.min(line.length())
       }
-      line.unsafe_view(start=i, end=j.max(i)).to_owned()
+      guard j > i else { return "" }
+      // A raw callback can start or end inside a scalar. Preserve the unmatched
+      // unit as a replacement for word lookup without constructing invalid UTF-16.
+      let split_start = line[i].is_trailing_surrogate()
+      let split_end = j < line.length() && line[j].is_trailing_surrogate()
+      if split_start || split_end {
+        let lo = if split_start { i + 1 } else { i }
+        let hi = if split_end { j - 1 } else { j }
+        (if split_start { "�" } else { "" }) +
+        line[lo:hi].to_owned() +
+        (if split_end { "�" } else { "" })
+      } else {
+        line[i:j].to_owned()
+      }
     },
     lowercase: w => w.to_lower(),
     indentation: () => source.indentation(),
