@@ -334,7 +334,7 @@ fn[T] block_normal(stream : Cursor[T], st : MdState[T]) -> String? {
     st.list == No &&
     st.code == 0 &&
     !is_hr &&
-    link_def_re.execute((stream.lookahead)().regex_input(0)) is None {
+    !link_definition(stream.string) {
     match (stream.next_line)() {
       Some(next) => setext_header_re.execute(next[:])
       None => None

@@ -327,3 +327,26 @@ test "fences resolve built-in dialect names and registered MIME aliases" {
     }
   }
 }
+
+///|
+test "fence defaults fold display names while preserving the case of MIME keys" {
+  let parse = (name : String, line : String) => {
+    let s = @markdown.State::new(options={
+      "fencedCodeBlockDefaultMode": Json::string(name),
+    })
+    ignore(s.tokenize_line("~~~"))
+    s.tokenize_line(line)
+  }
+  let json = "{\"@id\":\"x\"}"
+  assert_eq(parse("Application/ld+json", json), parse("application/json", json))
+  assert_true(
+    parse("application/ld+json", json) != parse("application/json", json),
+  )
+  let stylesheet = "@def COLOR #fff;"
+  assert_eq(
+    parse("Closure Stylesheets (GSS)", stylesheet),
+    parse("text/x-gss", stylesheet),
+  )
+  assert_true(parse("text/x-gss", stylesheet).length() > 1)
+  assert_eq(styles(parse("TEXT/CSS", "x {}")), [Some("comment")])
+}
