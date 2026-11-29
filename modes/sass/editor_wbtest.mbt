@@ -22,14 +22,16 @@ test "raw embedded cursors preserve regex offsets and retain a base scope" {
 test "Sass editor reads registered CSS MIME tables at mode construction" {
   let original = @mode.mime_spec("text/css").unwrap()
   defer @mode.define_mime("text/css", original)
+  let colors : Map[String, Json] = { "my-tint": false }
   @mode.define_mime(
     "text/css",
     @mode.ModeSpec::new("css", options={
       "propertyKeywords": { "my-prop": true },
-      "colorKeywords": { "my-tint": true },
+      "colorKeywords": Json::object(colors),
     }),
   )
   let m = @mode.get_mode(@mode.ModeConfig::new(), @mode.ModeSpec::new("sass"))
+  colors.clear()
   let st = (m.start_state)(0)
   let s = @mode.StringStream::new("my-prop: my-tint")
   assert_eq(st.token(s), Some("property"))
