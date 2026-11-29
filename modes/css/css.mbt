@@ -512,23 +512,47 @@ pub fn State::line_reader(
   self : State,
   source : @tokenizer.Line,
 ) -> (Int32) -> (Int32, String?) {
+  let read = self.reader(source, @tokenizer.scalar_width)
+  pos => {
+    let (end, style) = read(pos, pos)
+    if end == pos && pos < source.text.length() {
+      read(pos, pos)
+    } else {
+      (end, style)
+    }
+  }
+}
+
+///|
+/// Read one child transition at the current UTF-16 position while retaining
+/// the enclosing token start. A transition can return an empty token.
+pub fn State::raw_line_reader(
+  self : State,
+  source : @tokenizer.Line,
+) -> (Int32, Int32) -> (Int32, String?) {
+  self.reader(source, _ => 1)
+}
+
+///|
+fn State::reader(
+  self : State,
+  source : @tokenizer.Line,
+  width : (UInt16) -> Int32,
+) -> (Int32, Int32) -> (Int32, String?) {
   let line = source.text
   let stream : Stream = {
     line,
     start: 0,
     pos: 0,
-    width: @tokenizer.scalar_width,
-    slice: (start, end) => line[start:end].to_owned(),
+    width,
+    slice: (start, end) => @lexer.scalar_slice(line, start, end),
     lowercase: w => w.to_lower(),
     indentation: () => source.indentation(),
   }
-  pos => {
-    stream.start = pos
+  (start, pos) => {
+    stream.start = start
     stream.pos = pos
-    let first = self.read(stream)
-    // An unquoted URL can stop immediately before a closing ')' on a new
-    // line. Let the base tokenizer consume it after the string state exits.
-    let style = if stream.pos == pos { self.read(stream) } else { first }
+    let style = self.read(stream)
     (stream.pos, style)
   }
 }

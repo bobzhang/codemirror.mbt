@@ -1,0 +1,53 @@
+///|
+test "copying after the indent of a closer can resume on a different JavaScript line" {
+  let state = @mode.start_state(
+    @mode.get_mode(@mode.ModeConfig::new(), @mode.ModeSpec::new("markdown")),
+  )
+  let line = @mode.StringStream::new("~~~javascript")
+  assert_eq(state.token(line), Some("comment"))
+  let closer = @mode.StringStream::new("  ~~~")
+  assert_eq(state.token(closer), None)
+  assert_eq(closer.pos, 2)
+  let fork = state.copy()
+  let replacement = @mode.StringStream::new("const x = 1")
+  assert_eq(fork.token(replacement), Some("keyword"))
+  assert_eq(replacement.pos, 5)
+  closer.start = closer.pos
+  assert_eq(state.token(closer), Some("comment"))
+}
+
+///|
+test "plain fences expose the actual closing line indentation" {
+  let state = @mode.start_state(
+    @mode.get_mode(@mode.ModeConfig::new(), @mode.ModeSpec::new("markdown")),
+  )
+  ignore(state.token(@mode.StringStream::new("~~~")))
+  let closer = @mode.StringStream::new("   ~~~")
+  ignore(state.token(closer))
+  assert_eq(state.get("indentation"), Json::number(3))
+}
+
+///|
+test "a parent-consumed prefix participates in closing-fence eligibility" {
+  fn run(text : String, pos : Int32, logical_start : Int32) -> String? {
+    let state = @mode.start_state(
+      @mode.get_mode(@mode.ModeConfig::new(), @mode.ModeSpec::new("markdown")),
+    )
+    ignore(state.token(@mode.StringStream::new("~~~javascript")))
+    ignore(state.token(@mode.StringStream::new("/*")))
+    let line = @mode.StringStream::new(text)
+    line.line_start = logical_start
+    line.start = pos
+    line.pos = pos
+    while !line.eol() {
+      line.start = line.pos
+      ignore(state.token(line))
+    }
+    state.token(@mode.StringStream::new("*next*"))
+  }
+  assert_eq(run("{{x}}  ~~~", 5, 0), Some("comment"))
+  assert_eq(run("    ~~~", 3, 0), Some("comment"))
+  assert_eq(run("{{x}}  ~~~", 5, 5), Some("em"))
+  assert_eq(run("  ~~~", 0, 2), Some("em"))
+  assert_eq(run("xx~~~", 0, 2), Some("comment"))
+}

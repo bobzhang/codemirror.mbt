@@ -1,12 +1,15 @@
 ///|
 fn token_comment(stream : Stream, st : State) -> (String?, String?) {
-  let mut star = false
-  while stream.next() is Some(c) {
-    if star && c == '/' {
-      st.tokenize = None
-      break
+  let line = stream.line
+  let from = stream.pos.max(0)
+  if from < line.length() {
+    match line.unsafe_view(start=from, end=line.length()).find("*/") {
+      Some(i) => {
+        stream.pos = from + i + 2
+        st.tokenize = None
+      }
+      None => stream.pos = line.length()
     }
-    star = c == '*'
   }
   (Some("comment"), Some("comment"))
 }
