@@ -1,10 +1,3 @@
-// JavaScript / JSON / TypeScript mode (port of mode/javascript/javascript.js).
-
-///|
-fn re(s : String, flags~ : String = "") -> @js.RegExp {
-  @js.RegExp::new(s, flags~)
-}
-
 ///|
 priv struct Conf {
   indent_unit : Int32
@@ -13,14 +6,14 @@ priv struct Conf {
   json_mode : Bool
   track_scope : Bool
   is_ts : Bool
-  word_re : @js.RegExp
+  word_at : (String, Int32) -> Bool
   double_indent_switch : Bool
   // Scratch variables of the original ("type", "content") and the parser
   // context ("cx").
   mut ty : String
   mut content : String
-  mut cx_state : JsState?
-  mut cx_stream : @mode.StringStream?
+  mut cx_state : State?
+  mut cx_stream : Cursor?
   mut cx_marked : String?
   mut cx_style : String?
 }
@@ -29,7 +22,7 @@ priv struct Conf {
 #derive(Eq)
 priv enum Tok {
   Base
-  Str(String)
+  Str(UInt16)
   Comment
   Quasi
 }
@@ -144,16 +137,16 @@ fn Comb::is_lex(self : Comb) -> Bool {
 }
 
 ///|
-priv struct JsState {
-  conf : Conf
-  mut tokenize : Tok
-  mut last_type : String
-  cc : Array[Comb]
-  mut lexical : Lexical
-  mut local_vars : Var?
-  mut context : Ctx?
-  mut indented : Int32
-  mut fat_arrow_at : Int32?
+pub struct State {
+  priv conf : Conf
+  priv mut tokenize : Tok
+  priv mut last_type : String
+  priv cc : Array[Comb]
+  priv mut lexical : Lexical
+  priv mut local_vars : Var?
+  priv mut context : Ctx?
+  priv mut indented : Int32
+  priv mut fat_arrow_at : Int32?
 }
 
 ///|
@@ -210,295 +203,6 @@ let keywords : Map[String, (String, String)] = {
   }
 }
 
-///|
-let is_operator_char : @js.RegExp = re("[+\\-*&%=<>!?|~^@]")
-
-///|
-let is_jsonld_keyword : @js.RegExp = re(
-  "^@(context|id|value|language|type|container|list|set|reverse|index|base|vocab|graph)\\\"",
-)
-
-///|
-fn read_regexp(stream : @mode.StringStream) -> Unit {
-  let mut escaped = false
-  let mut in_set = false
-  while stream.next() is Some(next) {
-    if !escaped {
-      if next == "/" && !in_set {
-        return
-      }
-      if next == "[" {
-        in_set = true
-      } else if in_set && next == "]" {
-        in_set = false
-      }
-    }
-    escaped = !escaped && next == "\\"
-  }
-}
-
-///|
-fn ret(st : JsState, tp : String, style? : String, cont? : String) -> String? {
-  st.conf.ty = tp
-  st.conf.content = cont.unwrap_or("")
-  style
-}
-
-///|
-let number_after_dot_re : @js.RegExp = re("^\\d[\\d_]*(?:[eE][+\\-]?[\\d_]+)?")
-
-///|
-let punct_re : @js.RegExp = re("[\\[\\]{}\\(\\),;\\:\\.]")
-
-///|
-let radix_re : @js.RegExp = re("^(?:x[\\dA-Fa-f_]+|o[0-7_]+|b[01_]+)n?")
-
-///|
-let digit_re : @js.RegExp = re("\\d")
-
-///|
-let number_re : @js.RegExp = re(
-  "^[\\d_]*(?:n|(?:\\.[\\d_]*)?(?:[eE][+\\-]?[\\d_]+)?)?",
-)
-
-///|
-let regexp_flags_re : @js.RegExp = re("^\\b(([gimyus])(?![gimyus]*\\2))+\\b")
-
-///|
-let non_space_re : @js.RegExp = re("\\S")
-
-///|
-let double_op_re : @js.RegExp = re("[<>*+\\-|&?]")
-
-///|
-let async_re : @js.RegExp = re(
-  "^(\\s|\\/\\*([^*]|\\*(?!\\/))*?\\*\\/)*[\\[\\(\\w]",
-)
-
-///|
-fn token_base(stream : @mode.StringStream, st : JsState) -> String? {
-  let conf = st.conf
-  let ch = stream.next().unwrap_or("")
-  if ch == "\"" || ch == "'" {
-    st.tokenize = Str(ch)
-    run_tokenizer(stream, st)
-  } else if ch == "." && stream.matches(number_after_dot_re) {
-    ret(st, "number", style="number")
-  } else if ch == "." && stream.match_str("..") {
-    ret(st, "spread", style="meta")
-  } else if punct_re.matches(ch) {
-    ret(st, ch)
-  } else if ch == "=" && stream.eat(">") is Some(_) {
-    ret(st, "=>", style="operator")
-  } else if ch == "0" && stream.matches(radix_re) {
-    ret(st, "number", style="number")
-  } else if digit_re.matches(ch) {
-    ignore(stream.match_re(number_re))
-    ret(st, "number", style="number")
-  } else if ch == "/" {
-    if stream.eat("*") is Some(_) {
-      st.tokenize = Comment
-      token_comment(stream, st)
-    } else if stream.eat("/") is Some(_) {
-      stream.skip_to_end()
-      ret(st, "comment", style="comment")
-    } else if expression_allowed(stream, st, 1) {
-      read_regexp(stream)
-      ignore(stream.match_re(regexp_flags_re))
-      ret(st, "regexp", style="string-2")
-    } else {
-      ignore(stream.eat("="))
-      ret(st, "operator", style="operator", cont=stream.current())
-    }
-  } else if ch == "`" {
-    st.tokenize = Quasi
-    token_quasi(stream, st)
-  } else if ch == "#" && stream.peek() == Some("!") {
-    stream.skip_to_end()
-    ret(st, "meta", style="meta")
-  } else if ch == "#" && stream.eat_while_re(conf.word_re) {
-    ret(st, "variable", style="property")
-  } else if (ch == "<" && stream.match_str("!--")) ||
-    (
-      ch == "-" &&
-      stream.match_str("->") &&
-      !non_space_re.matches(@js.str_slice(stream.string, 0, stream.start))
-    ) {
-    stream.skip_to_end()
-    ret(st, "comment", style="comment")
-  } else if is_operator_char.matches(ch) {
-    if ch != ">" || st.lexical.ty != ">" {
-      if stream.eat("=") is Some(_) {
-        if ch == "!" || ch == "=" {
-          ignore(stream.eat("="))
-        }
-      } else if double_op_re.matches(ch) {
-        ignore(stream.eat(ch))
-        if ch == ">" {
-          ignore(stream.eat(ch))
-        }
-      }
-    }
-    if ch == "?" && stream.eat(".") is Some(_) {
-      return ret(st, ".")
-    }
-    ret(st, "operator", style="operator", cont=stream.current())
-  } else if conf.word_re.matches(ch) {
-    ignore(stream.eat_while_re(conf.word_re))
-    let word = stream.current()
-    if st.last_type != "." {
-      match keywords.get(word) {
-        Some((ty, style)) => return ret(st, ty, style~, cont=word)
-        None => ()
-      }
-      if word == "async" && stream.matches(async_re, consume=false) {
-        return ret(st, "async", style="keyword", cont=word)
-      }
-    }
-    ret(st, "variable", style="variable", cont=word)
-  } else {
-    // No token type recognized: like the original, the previous type and
-    // content are kept.
-    None
-  }
-}
-
-///|
-fn token_string(
-  quote : String,
-  stream : @mode.StringStream,
-  st : JsState,
-) -> String? {
-  let mut escaped = false
-  if st.conf.jsonld_mode &&
-    stream.peek() == Some("@") &&
-    stream.matches(is_jsonld_keyword) {
-    st.tokenize = Base
-    return ret(st, "jsonld-keyword", style="meta")
-  }
-  while stream.next() is Some(next) {
-    if next == quote && !escaped {
-      break
-    }
-    escaped = !escaped && next == "\\"
-  }
-  if !escaped {
-    st.tokenize = Base
-  }
-  ret(st, "string", style="string")
-}
-
-///|
-fn token_comment(stream : @mode.StringStream, st : JsState) -> String? {
-  let mut maybe_end = false
-  while stream.next() is Some(ch) {
-    if ch == "/" && maybe_end {
-      st.tokenize = Base
-      break
-    }
-    maybe_end = ch == "*"
-  }
-  ret(st, "comment", style="comment")
-}
-
-///|
-fn token_quasi(stream : @mode.StringStream, st : JsState) -> String? {
-  let mut escaped = false
-  while stream.next() is Some(next) {
-    if !escaped && (next == "`" || (next == "$" && stream.eat("{") is Some(_))) {
-      st.tokenize = Base
-      break
-    }
-    escaped = !escaped && next == "\\"
-  }
-  ret(st, "quasi", style="string-2", cont=stream.current())
-}
-
-///|
-fn run_tokenizer(stream : @mode.StringStream, st : JsState) -> String? {
-  match st.tokenize {
-    Base => token_base(stream, st)
-    Str(q) => token_string(q, stream, st)
-    Comment => token_comment(stream, st)
-    Quasi => token_quasi(stream, st)
-  }
-}
-
-///|
-let brackets : String = "([{}])"
-
-///|
-let ts_return_type_re : @js.RegExp = re(
-  ":\\s*(?:\\w+(?:<[^>]*>|\\[\\])?|\\{[^}]*\\})\\s*$",
-)
-
-///|
-let quote_chars_re : @js.RegExp = re("[\\\"'\\/`]")
-
-///|
-/// A crude lookahead trick to notice that we're parsing the argument
-/// patterns for a fat-arrow function before we actually hit the arrow.
-fn find_fat_arrow(stream : @mode.StringStream, st : JsState) -> Unit {
-  if st.fat_arrow_at is Some(_) {
-    st.fat_arrow_at = None
-  }
-  let s = stream.string
-  let mut arrow = @js.str_index_of(s, "=>", stream.start)
-  if arrow < 0 {
-    return
-  }
-  if st.conf.is_ts {
-    // Try to skip TypeScript return type declarations after the arguments
-    match ts_return_type_re.exec(@js.str_slice(s, stream.start, arrow)) {
-      Some(m) => arrow = m.index
-      None => ()
-    }
-  }
-  let mut depth = 0
-  let mut saw_something = false
-  let mut pos = arrow - 1
-  while pos >= 0 {
-    let ch = @js.str_char_at(s, pos)
-    let bracket = @js.str_index_of(brackets, ch, 0)
-    if bracket >= 0 && bracket < 3 {
-      if depth == 0 {
-        pos += 1
-        break
-      }
-      depth -= 1
-      if depth == 0 {
-        if ch == "(" {
-          saw_something = true
-        }
-        break
-      }
-    } else if bracket >= 3 && bracket < 6 {
-      depth += 1
-    } else if st.conf.word_re.matches(ch) {
-      saw_something = true
-    } else if quote_chars_re.matches(ch) {
-      while true {
-        if pos == 0 {
-          return
-        }
-        let next = @js.str_char_at(s, pos - 1)
-        if next == ch && @js.str_char_at(s, pos - 2) != "\\" {
-          pos -= 1
-          break
-        }
-        pos -= 1
-      }
-    } else if saw_something && depth == 0 {
-      pos += 1
-      break
-    }
-    pos -= 1
-  }
-  if saw_something && depth == 0 {
-    st.fat_arrow_at = Some(if pos < 0 { 0 } else { pos })
-  }
-}
-
 // Parser
 
 ///|
@@ -507,7 +211,7 @@ let atomic_types : Array[String] = [
 ]
 
 ///|
-fn in_scope(st : JsState, varname : String) -> Bool {
+fn in_scope(st : State, varname : String) -> Bool {
   if !st.conf.track_scope {
     return false
   }
@@ -534,14 +238,19 @@ fn in_scope(st : JsState, varname : String) -> Bool {
 
 ///|
 fn parse_js(
-  st : JsState,
+  st : State,
   style : String?,
   ty : String,
   content : String,
-  stream : @mode.StringStream,
+  stream : Cursor,
 ) -> String? {
   let conf = st.conf
   // Communicate our context to the combinators.
+  // Release the temporary state and cursor references after this call on RC backends.
+  defer {
+    conf.cx_state = None
+    conf.cx_stream = None
+  }
   conf.cx_state = Some(st)
   conf.cx_stream = Some(stream)
   conf.cx_marked = None
@@ -575,7 +284,7 @@ fn parse_js(
 // Combinator utils
 
 ///|
-fn cx(conf : Conf) -> JsState {
+fn cx(conf : Conf) -> State {
   conf.cx_state.unwrap()
 }
 
@@ -675,39 +384,6 @@ let default_vars : Var = {
 }
 
 ///|
-let blank_re : @js.RegExp = re("^\\s*$")
-
-///|
-let word_after_re : @js.RegExp = re("^\\s*\\w")
-
-///|
-let inc_dec_re : @js.RegExp = re("\\+\\+|--")
-
-///|
-let ts_type_args_re : @js.RegExp = re("^([^<>]|<[^<>]*>)*>\\s*\\(")
-
-///|
-let closing_re : @js.RegExp = re("[;\\}\\)\\],]")
-
-///|
-let closing3_re : @js.RegExp = re("[\\}\\)\\]]")
-
-///|
-let colon_after_re : @js.RegExp = re("^\\s*:\\s*")
-
-///|
-let is_after_re : @js.RegExp = re("^\\s*\\w+\\s+is\\b")
-
-///|
-let typearg_re : @js.RegExp = re("^\\s*[?:]")
-
-///|
-let prop_colon_re : @js.RegExp = re("^\\s*:")
-
-///|
-let class_member_re : @js.RegExp = re("^\\s+#?[\\w$\\xa1-\\uffff]")
-
-///|
 /// Run a combinator. Returns true when the token was consumed ("cont").
 fn run_comb(conf : Conf, c : Comb, ty : String, value : String) -> Bool {
   let is_ts = conf.is_ts
@@ -749,7 +425,7 @@ fn run_comb(conf : Conf, c : Comb, ty : String, value : String) -> Bool {
       }
       st.lexical = {
         indented: indent,
-        column: conf.cx_stream.unwrap().column(),
+        column: (conf.cx_stream.unwrap().column)(),
         ty: t,
         prev: Some(st.lexical),
         info,
@@ -795,7 +471,7 @@ fn run_comb(conf : Conf, c : Comb, ty : String, value : String) -> Bool {
         cont(conf, [PushLex(")", None), MaybeExpression, Expect(")"), PopLex])
       }
     MaybeExpression =>
-      if closing_re.matches(ty) {
+      if ty.contains_any(chars=";})],") {
         pass(conf, [])
       } else {
         pass(conf, [Expression])
@@ -810,7 +486,7 @@ fn run_comb(conf : Conf, c : Comb, ty : String, value : String) -> Bool {
     Quasi =>
       if ty != "quasi" {
         pass(conf, [])
-      } else if @js.str_slice(value, value.length() - 2, value.length()) != "${" {
+      } else if !value.has_suffix("${") {
         cont(conf, [Quasi])
       } else {
         cont(conf, [MaybeExpression, ContinueQuasi])
@@ -907,7 +583,7 @@ fn run_comb(conf : Conf, c : Comb, ty : String, value : String) -> Bool {
       }
     Proceed(what, end, sep) => {
       let is_sep = match sep {
-        Some(s) => @js.str_index_of(s, ty, 0) > -1
+        Some(s) => s.contains(ty[:])
         None => ty == ","
       }
       if is_sep {
@@ -921,7 +597,7 @@ fn run_comb(conf : Conf, c : Comb, ty : String, value : String) -> Bool {
         return cont(conf, [])
       }
       match sep {
-        Some(s) if @js.str_index_of(s, ";", 0) > -1 => return pass(conf, [what])
+        Some(s) if s.contains(";") => return pass(conf, [what])
         _ => ()
       }
       cont(conf, [Expect(end)])
@@ -958,7 +634,7 @@ fn run_comb(conf : Conf, c : Comb, ty : String, value : String) -> Bool {
       }
     MaybeRetType =>
       if is_ts && ty == ":" {
-        if conf.cx_stream.unwrap().matches(is_after_re, consume=false) {
+        if conf.cx_stream.unwrap().is_after() {
           cont(conf, [Expression, IsKW, TypeExpr])
         } else {
           cont(conf, [TypeExpr])
@@ -976,7 +652,7 @@ fn run_comb(conf : Conf, c : Comb, ty : String, value : String) -> Bool {
     TypeExpr => typeexpr(conf, ty, value)
     MaybeReturnType => if ty == "=>" { cont(conf, [TypeExpr]) } else { false }
     TypeProps =>
-      if closing3_re.matches(ty) {
+      if ty.contains_any(chars="})]") {
         cont(conf, [])
       } else if ty == "," || ty == ";" {
         cont(conf, [TypeProps])
@@ -995,7 +671,7 @@ fn run_comb(conf : Conf, c : Comb, ty : String, value : String) -> Bool {
         cont(conf, [Expect("variable"), MaybeTypeOrIn, Expect("]"), TypeProp])
       } else if ty == "(" {
         pass(conf, [FunctionDecl, TypeProp])
-      } else if !closing_re.matches(ty) {
+      } else if !ty.contains_any(chars=";})],") {
         cont(conf, [])
       } else {
         false
@@ -1003,7 +679,7 @@ fn run_comb(conf : Conf, c : Comb, ty : String, value : String) -> Bool {
     QuasiType =>
       if ty != "quasi" {
         pass(conf, [])
-      } else if @js.str_slice(value, value.length() - 2, value.length()) != "${" {
+      } else if !value.has_suffix("${") {
         cont(conf, [QuasiType])
       } else {
         cont(conf, [TypeExpr, ContinueQuasiType])
@@ -1017,11 +693,7 @@ fn run_comb(conf : Conf, c : Comb, ty : String, value : String) -> Bool {
         false
       }
     TypeArg =>
-      if (
-          ty == "variable" &&
-          conf.cx_stream.unwrap().matches(typearg_re, consume=false)
-        ) ||
-        value == "?" {
+      if (ty == "variable" && conf.cx_stream.unwrap().typearg()) || value == "?" {
         cont(conf, [TypeArg])
       } else if ty == ":" {
         cont(conf, [TypeExpr])
@@ -1092,8 +764,7 @@ fn run_comb(conf : Conf, c : Comb, ty : String, value : String) -> Bool {
         false
       }
     PropPattern => {
-      if ty == "variable" &&
-        !conf.cx_stream.unwrap().matches(prop_colon_re, consume=false) {
+      if ty == "variable" && !conf.cx_stream.unwrap().prop_colon() {
         register_var(conf, value)
         return cont(conf, [MaybeAssign])
       }
@@ -1397,7 +1068,7 @@ fn statement(conf : Conf, ty : String, value : String) -> Bool {
     return cont(conf, [PushLex("form", None), Statement, PopLex])
   }
   if ty == "keyword d" {
-    return if conf.cx_stream.unwrap().matches(blank_re, consume=false) {
+    return if conf.cx_stream.unwrap().blank() {
       cont(conf, [])
     } else {
       cont(conf, [PushLex("stat", None), MaybeExpression, Expect(";"), PopLex])
@@ -1460,7 +1131,7 @@ fn statement(conf : Conf, ty : String, value : String) -> Bool {
       return cont(conf, [Statement])
     } else if is_ts &&
       (value == "module" || value == "enum" || value == "type") &&
-      conf.cx_stream.unwrap().matches(word_after_re, consume=false) {
+      conf.cx_stream.unwrap().word_after() {
       conf.cx_marked = Some("keyword")
       if value == "enum" {
         return cont(conf, [EnumDef])
@@ -1614,12 +1285,10 @@ fn maybe_operator(
     return cont(conf, [PushContext, ArrowBody, PopContext])
   }
   if ty == "operator" {
-    if inc_dec_re.matches(value) || (is_ts && value == "!") {
+    if (value.contains("++") || value.contains("--")) || (is_ts && value == "!") {
       return cont(conf, [me])
     }
-    if is_ts &&
-      value == "<" &&
-      conf.cx_stream.unwrap().matches(ts_type_args_re, consume=false) {
+    if is_ts && value == "<" && conf.cx_stream.unwrap().ts_type_args() {
       return cont(conf, [
         PushLex(">", None),
         CommaSep(TypeExpr, ">", None),
@@ -1662,7 +1331,7 @@ fn maybe_operator(
     st.last_type = "operator"
     conf.cx_marked = Some("operator")
     let stream = conf.cx_stream.unwrap()
-    stream.back_up(stream.pos - stream.start - 1)
+    stream.pos = stream.start + 1
     return cont(conf, [expr])
   }
   false
@@ -1684,8 +1353,8 @@ fn objprop(conf : Conf, ty : String, value : String) -> Bool {
     let st = cx(conf)
     let stream = conf.cx_stream.unwrap()
     if is_ts && st.fat_arrow_at == Some(stream.start) {
-      match stream.match_re(colon_after_re, consume=false) {
-        Some(m) => st.fat_arrow_at = Some(stream.pos + m.text().length())
+      match stream.colon_after() {
+        Some(end) => st.fat_arrow_at = Some(end)
         None => ()
       }
     }
@@ -1778,7 +1447,7 @@ fn class_body(conf : Conf, ty : String, value : String) -> Bool {
         value == "set" ||
         (is_ts && is_modifier(value))
       ) &&
-      conf.cx_stream.unwrap().matches(class_member_re, consume=false)
+      conf.cx_stream.unwrap().class_member()
     ) {
     conf.cx_marked = Some("keyword")
     return cont(conf, [ClassBody])
@@ -1816,354 +1485,4 @@ fn class_body(conf : Conf, ty : String, value : String) -> Bool {
     return cont(conf, [Expression, ClassBody])
   }
   false
-}
-
-///|
-let comma_dot_re : @js.RegExp = re("[,.]")
-
-///|
-fn is_continued_statement(st : JsState, text_after : String) -> Bool {
-  st.last_type == "operator" ||
-  st.last_type == "," ||
-  is_operator_char.matches(@js.str_char_at(text_after, 0)) ||
-  comma_dot_re.matches(@js.str_char_at(text_after, 0))
-}
-
-///|
-let expr_allowed_re : @js.RegExp = re(
-  "^(?:operator|sof|keyword [bcd]|case|new|export|default|spread|[\\[{}\\(,;:]|=>)$",
-)
-
-///|
-let brace_end_re : @js.RegExp = re("\\{\\s*$")
-
-///|
-fn expression_allowed(
-  stream : @mode.StringStream,
-  st : JsState,
-  back_up : Int32,
-) -> Bool {
-  (st.tokenize == Base && expr_allowed_re.matches(st.last_type)) ||
-  (
-    st.last_type == "quasi" &&
-    brace_end_re.matches(@js.str_slice(stream.string, 0, stream.pos - back_up))
-  )
-}
-
-// Interface
-
-///|
-impl @mode.ModeState for JsState with fn copy(self) {
-  // Like the default copyState: arrays are copied, other values shared.
-  { ..self, cc: self.cc.copy(), }
-}
-
-///|
-impl @mode.ModeState for JsState with fn token(self, stream) {
-  let conf = self.conf
-  if stream.sol() {
-    if self.lexical.align is None {
-      self.lexical.align = Some(false)
-    }
-    self.indented = stream.indentation()
-    find_fat_arrow(stream, self)
-  }
-  if self.tokenize != Comment && stream.eat_space() {
-    return None
-  }
-  let style = run_tokenizer(stream, self)
-  if conf.ty == "comment" {
-    return style
-  }
-  self.last_type = if conf.ty == "operator" &&
-    (conf.content == "++" || conf.content == "--") {
-    "incdec"
-  } else {
-    conf.ty
-  }
-  parse_js(self, style, conf.ty, conf.content, stream)
-}
-
-///|
-let else_re : @js.RegExp = re("^\\s*else\\b")
-
-///|
-let op_start_re : @js.RegExp = re("^[,\\.=+\\-*:?[\\(]")
-
-///|
-let case_default_re : @js.RegExp = re("^(?:case|default)\\b")
-
-///|
-impl @mode.ModeState for JsState with fn indent(self, text_after, _) {
-  let conf = self.conf
-  if self.tokenize == Comment || self.tokenize == Quasi {
-    return None
-  }
-  if self.tokenize != Base {
-    return Some(0)
-  }
-  let first_char = @js.str_char_at(text_after, 0)
-  let mut lexical = self.lexical
-  // Kludge to prevent 'maybelse' from blocking lexical scope pops
-  if !else_re.matches(text_after) {
-    for i = self.cc.length() - 1; i >= 0; i = i - 1 {
-      let c = self.cc[i]
-      if c is PopLex {
-        match lexical.prev {
-          Some(p) => lexical = p
-          None => ()
-        }
-      } else if !(c is MaybeElse) && !(c is PopContext) {
-        break
-      }
-    }
-  }
-  while (lexical.ty == "stat" || lexical.ty == "form") &&
-        (
-          first_char == "}" ||
-          (
-            (match self.cc.last() {
-              Some(MaybeOperatorComma | MaybeOperatorNoComma) => true
-              _ => false
-            }) &&
-            !op_start_re.matches(text_after)
-          )
-        ) {
-    match lexical.prev {
-      Some(p) => lexical = p
-      None => break
-    }
-  }
-  if conf.statement_indent is Some(_) && lexical.ty == ")" {
-    match lexical.prev {
-      Some(p) if p.ty == "stat" => lexical = p
-      _ => ()
-    }
-  }
-  let ty = lexical.ty
-  let closing = first_char == ty
-  let iu = conf.indent_unit
-  Some(
-    if ty == "vardef" {
-      lexical.indented +
-      (if self.last_type == "operator" || self.last_type == "," {
-        lexical.info.unwrap_or("").length() + 1
-      } else {
-        0
-      })
-    } else if ty == "form" && first_char == "{" {
-      lexical.indented
-    } else if ty == "form" {
-      lexical.indented + iu
-    } else if ty == "stat" {
-      lexical.indented +
-      (if is_continued_statement(self, text_after) {
-        conf.statement_indent.unwrap_or(iu)
-      } else {
-        0
-      })
-    } else if lexical.info == Some("switch") &&
-      !closing &&
-      conf.double_indent_switch {
-      lexical.indented +
-      (if case_default_re.matches(text_after) { iu } else { 2 * iu })
-    } else if lexical.align == Some(true) {
-      lexical.column + (if closing { 0 } else { 1 })
-    } else {
-      lexical.indented + (if closing { 0 } else { iu })
-    },
-  )
-}
-
-///|
-impl @mode.ModeState for JsState with fn get(self, key) {
-  match key {
-    "lastType" => Json::string(self.last_type)
-    "indented" => Json::number(self.indented.to_double())
-    "tokenizeIsBase" => Json::boolean(self.tokenize == Base)
-    "lexical" => lexical_json(self.lexical)
-    // The scope chain (names only), read by the javascript hint addon.
-    "localVars" => var_names_json(self.local_vars)
-    "contextVars" => {
-      let out = []
-      let mut c = self.context
-      while c is Some(cx) {
-        out.push(var_names_json(cx.vars))
-        c = cx.prev
-      }
-      Json::array(out)
-    }
-    // Side-effecting accessor backing the mode's `skipExpression` helper.
-    "skipExpression" => {
-      ignore(
-        parse_js(
-          self,
-          Some("atom"),
-          "atom",
-          "true",
-          @mode.StringStream::new("", tab_size=2),
-        ),
-      )
-      Json::null()
-    }
-    _ => Json::null()
-  }
-}
-
-///|
-fn var_names_json(v : Var?) -> Json {
-  let out = []
-  let mut v = v
-  while v is Some(x) {
-    out.push(Json::string(x.name))
-    v = x.next
-  }
-  Json::array(out)
-}
-
-///|
-fn lexical_json(l : Lexical) -> Json {
-  let o : Json = {
-    "indented": Json::number(l.indented.to_double()),
-    "column": Json::number(l.column.to_double()),
-    "type": Json::string(l.ty),
-    "info": match l.info {
-      Some(i) => Json::string(i)
-      None => Json::null()
-    },
-    "prev": match l.prev {
-      Some(p) => lexical_json(p)
-      None => Json::null()
-    },
-  }
-  // The argument position in call contexts (unset in the original until the
-  // first comma), read by the tern addon.
-  match o {
-    Object(m) if l.pos > 0 => m["pos"] = Json::number(l.pos.to_double())
-    _ => ()
-  }
-  o
-}
-
-///|
-/// Create a JavaScript mode. Options: `json`, `jsonld`, `typescript`,
-/// `statementIndent`, `trackScope`, `doubleIndentSwitch`, `wordCharacters`
-/// (a regexp source).
-pub fn javascript_mode(
-  config : @mode.ModeConfig,
-  spec : @mode.ModeSpec,
-) -> @mode.Mode {
-  let jsonld = spec.get_bool("jsonld")
-  let json = spec.get_bool("json") || jsonld
-  let conf : Conf = {
-    indent_unit: config.indent_unit,
-    statement_indent: spec.get_int("statementIndent"),
-    jsonld_mode: jsonld,
-    json_mode: json,
-    track_scope: spec.get_bool("trackScope", default=true),
-    is_ts: spec.get_bool("typescript"),
-    word_re: match spec.get_string("wordCharacters") {
-      Some(s) => re(s)
-      None => re("[\\w$\\xa1-\\uffff]")
-    },
-    double_indent_switch: spec.get_bool("doubleIndentSwitch", default=true),
-    ty: "",
-    content: "",
-    cx_state: None,
-    cx_stream: None,
-    cx_marked: None,
-    cx_style: None,
-  }
-  let m = @mode.Mode::new(
-    "javascript",
-    base => {
-      let st : JsState = {
-        conf,
-        tokenize: Base,
-        last_type: "sof",
-        cc: [],
-        lexical: {
-          indented: base - conf.indent_unit,
-          column: 0,
-          ty: "block",
-          prev: None,
-          info: None,
-          align: Some(false),
-          pos: 0,
-        },
-        local_vars: None,
-        context: None,
-        indented: base,
-        fat_arrow_at: None,
-      }
-      st
-    },
-    has_indent=true,
-    electric_input=re("^\\s*(?:case .*?:|default:|\\{|\\})$"),
-    block_comment_start?=if json { None } else { Some("/*") },
-    block_comment_end?=if json { None } else { Some("*/") },
-    block_comment_continue?=if json { None } else { Some(" * ") },
-    line_comment?=if json { None } else { Some("//") },
-    helper_type=if json { "json" } else { "javascript" },
-    props={
-      "fold": Json::string("brace"),
-      "closeBrackets": Json::string("()[]{}''\"\"``"),
-      "jsonldMode": Json::boolean(jsonld),
-      "jsonMode": Json::boolean(json),
-    },
-  )
-  m.funcs["skipExpression"] = st => st.get("skipExpression")
-  m.stream_funcs["expressionAllowed"] = (stream, st) => {
-    Json::boolean(
-      (
-        st.get("tokenizeIsBase") is True &&
-        (match st.get("lastType") {
-          String(t) => expr_allowed_re.matches(t)
-          _ => false
-        })
-      ) ||
-      (
-        st.get("lastType") == Json::string("quasi") &&
-        brace_end_re.matches(@js.str_slice(stream.string, 0, stream.pos))
-      ),
-    )
-  }
-  m
-}
-
-///|
-pub fn register() -> Unit {
-  @mode.define_mode("javascript", javascript_mode)
-  @mode.register_helper("wordChars", "javascript", re("[\\w$]").to_jsval())
-  for
-    mime in [
-      "text/javascript", "text/ecmascript", "application/javascript", "application/x-javascript",
-      "application/ecmascript",
-    ] {
-    @mode.define_mime(mime, @mode.ModeSpec::new("javascript"))
-  }
-  for
-    mime in [
-      "application/json", "application/x-json", "application/manifest+json",
-    ] {
-    @mode.define_mime(
-      mime,
-      @mode.ModeSpec::new("javascript", options={ "json": true }),
-    )
-  }
-  @mode.define_mime(
-    "application/ld+json",
-    @mode.ModeSpec::new("javascript", options={ "jsonld": true }),
-  )
-  for mime in ["text/typescript", "application/typescript"] {
-    @mode.define_mime(
-      mime,
-      @mode.ModeSpec::new("javascript", options={ "typescript": true }),
-    )
-  }
-}
-
-///|
-fn init {
-  register()
 }
