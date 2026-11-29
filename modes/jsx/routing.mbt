@@ -33,19 +33,16 @@ priv enum Step {
 }
 
 ///|
-// A possible generic closure is a comma followed only by whitespace and >.
-fn has_generic_close(line : String, from : Int32) -> Bool {
-  for start = from; start < line.length(); {
-    let rest = line.unsafe_view(start~, end=line.length())
-    guard rest.find_code_unit(',') is Some(comma) else { break false }
-    let next = @lexer.take_while(line, start + comma + 1, @tokenizer.is_space)
-    if line.get(next) == Some('>') {
-      break true
-    }
-    continue next
-  } nobreak {
-    false
+// At a closing >, only the last preceding comma could be its terminator.
+fn ends_generic(line : String, from : Int32, close : Int32) -> Bool {
+  guard close > from else { return false }
+  let last = line[close - 1]
+  if last == ',' {
+    return true
   }
+  guard @tokenizer.is_space(last) else { return false }
+  line.unsafe_view(start=from, end=close).rev_find_code_unit(',') is Some(comma) &&
+  @lexer.take_while(line, from + comma + 1, @tokenizer.is_space) == close
 }
 
 ///|
@@ -68,6 +65,7 @@ fn[T] Routing::generic_arrow(
   // An ungrouped > ends every candidate in the region. Skip whole <...>
   // groups, and only work backwards as far as a possible comma terminator.
   let mut candidate_end = pos
+  let mut probe = Some(pos + 1)
   let end = for from = pos + 1; from < line.length(); {
     let rest = line.unsafe_view(start=from, end=line.length())
     guard rest.find_code_unit('>') is Some(distance) else {
@@ -75,17 +73,31 @@ fn[T] Routing::generic_arrow(
     }
     let close = from + distance
     let part = line.unsafe_view(start=from, end=close)
-    if part.rev_find_code_unit(',') is Some(comma) &&
-      @lexer.take_while(line, from + comma + 1, @tokenizer.is_space) == close {
+    if ends_generic(line, from, close) {
       candidate_end = close + 1
     }
     if part.find_code_unit('<') is None {
       break close + 1
     }
-    if from == pos + 1 &&
-      candidate_end == pos &&
-      !has_generic_close(line, close + 1) {
-      break line.length()
+    // While advancing through groups, probe one comma/closer pair per group.
+    // Either search can disprove the match. A CSV payload or HTML tags alone
+    // can be skipped with one bulk search without walking their characters.
+    if candidate_end == pos && probe is Some(start) {
+      let rest = line.unsafe_view(start~, end=line.length())
+      guard rest.find_code_unit(',') is Some(distance) else {
+        break line.length()
+      }
+      let comma = start + distance
+      let after = line.unsafe_view(start=comma + 1, end=line.length())
+      guard after.find_code_unit('>') is Some(distance) else {
+        break line.length()
+      }
+      let next = comma + distance + 1
+      probe = if ends_generic(line, comma, next) {
+        None
+      } else {
+        Some(next + 1)
+      }
     }
     continue close + 1
   } nobreak {

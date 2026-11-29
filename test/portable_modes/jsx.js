@@ -79,9 +79,11 @@ ADDON_CASES.runmode_jsx = async () => {
     braced+'<img alt="'+'x'.repeat(4096)+'">'))
   out.push(["braced JSX siblings",bracedTokens.filter(([t,s])=>t==="x"&&s==="variable").length])
   const compareScripts='<script type="text/jsx">if(a<b) f()</script>'.repeat(32)
-  const largerLine=compareScripts+'<img src="data:image/png;base64,'+'x'.repeat(262144)+'">'
-  const compared=scanAll(scripts,CodeMirror.startState(scripts),new CodeMirror.StringStream(largerLine))
-  out.push(["comparison scripts",compared.filter(([text,style])=>text==="<" && style==="operator").length])
+  for (const value of ['data:image/png;base64,'+'x'.repeat(262144),'1,'.repeat(65536)]) {
+    const largerLine=compareScripts+'<img src="'+value+'">'
+    const compared=scanAll(scripts,CodeMirror.startState(scripts),new CodeMirror.StringStream(largerLine))
+    out.push(["comparison scripts",compared.filter(([text,style])=>text==="<" && style==="operator").length])
+  }
   // Both versions of the MoonBit JS bridge advance a negative position once
   // and clamp a negative token start. Pin its two public results separately
   // from the raw mode callbacks, whose signed positions are tested in MoonBit.
