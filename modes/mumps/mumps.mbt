@@ -18,6 +18,12 @@ let intrinsics : Set[String] = Set::from_array([
 ])
 
 ///|
+let longest_keyword : Int32 = commands
+  .iter()
+  .concat(intrinsics.iter())
+  .fold(init=0, (n, word) => n.max(word.length()))
+
+///|
 priv enum Context {
   Argument
   BeforeCommand
@@ -97,8 +103,11 @@ fn classify(
   }
   if c is ('A'..<='Z' | 'a'..<='z' | '%' | '$') {
     let body = if c == '$' { start + 1 } else { start }
-    if command || c == '$' {
-      let end = @lexer.take_while(line, body, @lexer.ascii_word)
+    let end = @lexer.take_while(line, start + 1, alphanumeric)
+    // An underscore defeats the regex word boundary but starts its own token.
+    if (command || c == '$') &&
+      end - body <= longest_keyword &&
+      line.get(end) != Some('_') {
       let word = line[body:end].to_lower().to_owned()
       if c == '$' && intrinsics.contains(word) {
         return (pos + (end - start), Some("builtin"))
@@ -108,7 +117,6 @@ fn classify(
       }
     }
     if c != '$' {
-      let end = @lexer.take_while(line, start + 1, alphanumeric)
       return (pos + (end - start), Some("variable"))
     }
   }
