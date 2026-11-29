@@ -43,3 +43,25 @@ test "here-documents use exact lines and preserve their quoted delimiter" {
   assert_eq(tokens(s, "Ω"), [("Ω", Some("string-2"))])
   assert_eq(tokens(s, "true"), [("true", Some("atom"))])
 }
+
+///|
+test "shell variables preserve the style of ASCII after a supplementary character" {
+  let s = @shell.State::new()
+  assert_eq(tokens(s, "\"$😀foo\""), [
+    ("\"", Some("string")),
+    ("$😀", Some("def")),
+    ("foo\"", Some("string")),
+  ])
+  assert_eq(tokens(s, "$(echo $😀foo)"), [
+    ("$(echo ", Some("quote")),
+    ("$😀", Some("def")),
+    ("foo)", Some("quote")),
+  ])
+  assert_eq(tokens(s, "$😀foo"), [("$😀", Some("def")), ("foo", None)])
+  assert_eq(tokens(s, "😀x=1"), [
+    ("😀", None),
+    ("x", Some("def")),
+    ("=", Some("operator")),
+    ("1", Some("number")),
+  ])
+}
