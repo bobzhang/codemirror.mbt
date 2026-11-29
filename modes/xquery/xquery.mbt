@@ -390,12 +390,22 @@ pub fn State::tokenize_line(
   self : State,
   line : String,
 ) -> Array[@tokenizer.Span] {
-  let boundaries = QuoteBoundaries::new(line)
+  let hits : Map[UInt16, (Int32, Int32?)] = Map([])
   let cursor : Cursor = {
     line,
     start: 0,
     pos: 0,
-    quote_end: (quote, from) => boundaries.next(quote, from),
+    quote_end: (quote, from) => {
+      match hits.get(quote) {
+        Some((lo, hit)) if lo <= from && from <= hit.unwrap_or(line.length()) =>
+          hit
+        _ => {
+          let hit = next_quote_boundary(line, quote, from)
+          hits[quote] = (from, hit)
+          hit
+        }
+      }
+    },
   }
   @lexer.spans_from_code_units(line, pos => {
     cursor.start = pos

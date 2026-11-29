@@ -42,7 +42,21 @@ ADDON_CASES.runmode_xquery = async () => {
     }
     return out
   }
+  const body=`'a',"b",`.repeat(4096)+'0', parent=body+'%'
+  function consume(text,st,recreate) {
+    const s=new CodeMirror.StringStream(text), styles={}
+    while(!s.eol()) {
+      if(recreate) s.string=parent.slice(0,body.length)
+      s.start=s.pos
+      const style=mode.token(s,st)
+      styles[style]=(styles[style]||0)+s.pos-s.start
+    }
+    return styles
+  }
+  const equal=(body+'\n'+body).split('\n'), repeated=CodeMirror.startState(mode)
+  const copies=[consume(equal[0],repeated,false),consume(equal[1],repeated,false),
+    consume(body,repeated,true)]
   const edited=editedQuotes("'a','u' x", "'a','u':x")
-  return JSON.stringify([names,rows,[tokens.length,counts,tokens[tokens.length-1],grouped.length,edited],runModeTranscript('application/xquery',demo),
+  return JSON.stringify([names,rows,[tokens.length,counts,tokens[tokens.length-1],grouped.length,edited,copies],runModeTranscript('application/xquery',demo),
     runModeTranscript('xquery', 'declare function "namespace":get($x){$x};\n<a x="😀"/>')])
 }

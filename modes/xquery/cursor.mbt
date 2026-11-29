@@ -36,47 +36,41 @@ fn index(line : String, pos : Int32) -> Int32 {
 }
 
 ///|
-priv struct QuoteBoundaries {
-  line : String
-  hits : Map[UInt16, (Int32, Int32?)]
-}
-
-///|
-fn QuoteBoundaries::new(line : String) -> QuoteBoundaries {
-  { line, hits: Map([]), }
-}
-
-///|
-fn QuoteBoundaries::next(
-  self : QuoteBoundaries,
-  quote : UInt16,
-  from : Int32,
-) -> Int32? {
-  match self.hits.get(quote) {
-    Some((lo, hit)) if lo <= from && from <= hit.unwrap_or(self.line.length()) =>
-      hit
-    _ => {
-      let hit = next_quote_boundary(self.line, quote, from)
-      self.hits[quote] = (from, hit)
-      hit
-    }
-  }
-}
-
-///|
 fn next_quote_boundary(line : String, quote : UInt16, from : Int32) -> Int32? {
+  let n = line.length()
   if quote == '"' {
     return line
-      .unsafe_view(start=from, end=line.length())
-      .find("\""[:])
+      .unsafe_view(start=from, end=n)
+      .find_code_unit('"')
       .map(i => from + i)
   }
-  // The single-quoted EQName pattern stops at either a double quote or the sequence `':`.
-  // Keep the first boundary so later starts can reuse it.
-  for i = from; i < line.length(); i = i + 1 {
-    if line[i] == '"' || (line[i] == '\'' && line.get(i + 1) == Some(':')) {
-      return Some(i)
+  // Either a double quote blocks this single-quoted name, or a quote-colon
+  // pair ends it. Search expanding windows so a nearby boundary is cheap
+  // regardless of the length of the remaining physical line. Colons are
+  // the useful anchor for consecutively quoted ordinary values.
+  for start = from, width = 16; start < n; {
+    let end = start + width.min(n - start)
+    let blocked = line
+      .unsafe_view(start~, end~)
+      .find_code_unit('"')
+      .map(i => start + i)
+    let until = blocked.unwrap_or(end)
+    let limit = if until < n { until + 1 } else { n }
+    for i = start + 1; i < limit; {
+      guard line.unsafe_view(start=i, end=limit).find_code_unit(':')
+        is Some(delta) else {
+        break
+      }
+      let colon = i + delta
+      if line[colon - 1] == '\'' {
+        return Some(colon - 1)
+      }
+      continue colon + 1
     }
+    if blocked is Some(_) {
+      return blocked
+    }
+    continue end, width + width.min(n - end)
   }
   None
 }
