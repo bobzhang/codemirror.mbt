@@ -25,6 +25,7 @@ pub struct Line {
   // private fields
 }
 pub fn Line::column(Self, Int32) -> Int32
+pub fn Line::find_literal(Self, String, Int32) -> Int32?
 pub fn Line::indentation(Self) -> Int32
 pub fn Line::new(String, tab_size? : Int32, start? : Int32) -> Self
 pub fn Line::physical_view(Self) -> StringView

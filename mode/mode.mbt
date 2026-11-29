@@ -172,6 +172,8 @@ pub(all) struct Mode {
   mut name : String
   /// Create a start state. The argument is the base indentation.
   start_state : (Int32) -> &ModeState
+  /// Foreign mode factories may distinguish an omitted base indentation from zero.
+  start_without_base : (() -> &ModeState)?
   /// Whether this mode has a meaningful start state. Modes without one are
   /// treated as stateless by the highlighter.
   has_state : Bool
@@ -201,6 +203,7 @@ pub(all) struct Mode {
 pub fn Mode::new(
   name : String,
   start_state : (Int32) -> &ModeState,
+  start_without_base? : () -> &ModeState,
   has_state~ : Bool = true,
   has_inner_mode~ : Bool = false,
   has_indent~ : Bool = false,
@@ -218,6 +221,7 @@ pub fn Mode::new(
   {
     name,
     start_state,
+    start_without_base,
     has_state,
     has_inner_mode,
     has_indent,
@@ -294,8 +298,11 @@ pub fn inner_mode(mode : Mode, state : &ModeState) -> (Mode, &ModeState) {
 }
 
 ///|
-pub fn start_state(mode : Mode, base~ : Int32 = 0) -> &ModeState {
-  (mode.start_state)(base)
+pub fn start_state(mode : Mode, base? : Int32) -> &ModeState {
+  match (base, mode.start_without_base) {
+    (None, Some(start)) => start()
+    _ => (mode.start_state)(base.unwrap_or(0))
+  }
 }
 
 // ---- Registry -----------------------------------------------------------
