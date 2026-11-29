@@ -19,6 +19,9 @@ jobs:
 
       - run: moon version --all
 
+      - name: Refresh the MoonBit package registry
+        run: moon update
+
       - name: Check formatting
         run: moon fmt --check
 
