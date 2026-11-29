@@ -3,6 +3,8 @@ pub(all) struct Cursor {
   line : String
   mut start : Int32
   mut pos : Int32
+  priv mut dotted_start : Int32
+  priv mut dotted_end : Int32
   priv mut digit_start : Int32
   priv mut digit_end : Int32
 }
@@ -15,7 +17,15 @@ pub fn Cursor::new(
   pos~ : Int32 = 0,
   start~ : Int32 = 0,
 ) -> Cursor {
-  { line, pos, start, digit_start: 0, digit_end: 0, }
+  {
+    line,
+    pos,
+    start,
+    dotted_start: 0,
+    dotted_end: 0,
+    digit_start: 0,
+    digit_end: 0,
+  }
 }
 
 ///|
@@ -85,7 +95,7 @@ fn digits(line : String, i : Int32) -> Int32 {
 }
 
 ///|
-pub fn Cursor::number(self : Cursor) -> Bool {
+pub fn Cursor::number(self : Cursor, float_suffix~ : Bool = true) -> Bool {
   let line = self.line
   let i = self.index()
   let first = line.get(i)
@@ -104,8 +114,8 @@ pub fn Cursor::number(self : Cursor) -> Bool {
     let fraction = digits(line, whole + 1)
     if whole > i || fraction > whole + 1 {
       let suffix = line.get(fraction)
-      let f = suffix == Some('F') ||
-        (fraction > whole + 1 && suffix == Some('f'))
+      let f = float_suffix &&
+        (suffix == Some('F') || (fraction > whole + 1 && suffix == Some('f')))
       self.pos += fraction - i + (if f { 1 } else { 0 })
       if line.get(self.pos) is Some('j' | 'J') {
         self.pos += 1
@@ -146,4 +156,39 @@ pub fn Cursor::number(self : Cursor) -> Bool {
 ///|
 pub fn ident_end(line : String, i : Int32) -> Int32 {
   @lexer.take_while(line, i, @lexer.ascii_word)
+}
+
+///|
+/// VBScript rejects numeric-looking identifiers, including chains of dots.
+/// Consecutive unsuccessful candidates share the same physical run.
+pub fn Cursor::dotted_digits_end(self : Cursor, i : Int32) -> Int32 {
+  if i >= self.dotted_start && i < self.dotted_end {
+    return self.dotted_end
+  }
+  self.dotted_start = i
+  self.dotted_end = @lexer.take_while(self.line, i, c => c is ('0'..<='9' | '.'))
+  self.dotted_end
+}
+
+///|
+/// Long rejected numeric runs produce short tokens. Their remaining lookahead
+/// can be reused by another editor callback on this physical input.
+pub fn Cursor::has_numeric_lookahead(self : Cursor) -> Bool {
+  self.pos >= self.dotted_start &&
+  self.pos < self.dotted_end &&
+  self.dotted_end - self.dotted_start >= 32
+}
+
+///|
+pub fn Cursor::resume_numeric(
+  self : Cursor,
+  line : String,
+  pos~ : Int32,
+  start~ : Int32,
+) -> Cursor {
+  if self.pos == pos && physical_equal(line, self.line) {
+    self.start = start
+    return self
+  }
+  Cursor::new(line, pos~, start~)
 }
