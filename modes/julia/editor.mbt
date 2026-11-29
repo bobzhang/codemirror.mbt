@@ -1,6 +1,6 @@
 ///|
 impl @mode.ModeState for State with fn copy(self) {
-  { ..self, scopes: self.scopes.copy(), lookahead: None, }
+  { ..self, scopes: self.scopes.copy(), }
 }
 
 ///|
@@ -8,6 +8,7 @@ impl @mode.ModeState for State with fn token(self, stream) {
   let cursor : Cursor = {
     line: stream.string,
     pos: stream.pos,
+    lookahead: None,
     start: stream.start,
     line_start: stream.line_start,
     width: _ => 1,

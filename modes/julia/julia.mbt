@@ -36,7 +36,6 @@ pub struct State {
   priv mut nested_arrays : Int32
   priv mut nested_comments : Int32
   priv mut nested_generators : Int32
-  priv mut lookahead : Lookahead?
   priv mut nested_parameters : Int32
 }
 
@@ -155,7 +154,7 @@ fn State::base(self : State, stream : Cursor) -> String? {
     self.tokenize = Char
     return self.run(stream)
   }
-  let after = self.scan_ahead(line, at, StringPrefix)
+  let after = stream.scan_ahead(at, StringPrefix)
   if line.get(at) == Some('\u0060') || line.get(after) == Some('"') {
     let end = if line.get(at) == Some('\u0060') {
       at + 1
@@ -231,7 +230,7 @@ fn State::run(self : State, stream : Cursor) -> String? {
         self.nested_parameters -= 1
       }
       if self.nested_parameters > 0 {
-        let end = self.scan_ahead(line, stream.offset(), Parameter)
+        let end = stream.scan_ahead(stream.offset(), Parameter)
         if line.get(end) is Some('{' | '}') {
           stream.consume(end)
         } else {
@@ -321,9 +320,6 @@ fn State::run(self : State, stream : Cursor) -> String? {
 ///|
 fn State::read(self : State, stream : Cursor) -> String? {
   let style = self.run(stream)
-  if stream.pos >= stream.line.length() {
-    self.lookahead = None
-  }
   if style is Some(_) {
     let current = stream.current()
     if !current.is_empty() {
@@ -347,7 +343,6 @@ pub fn State::new(indent_unit~ : Int32 = 2) -> State {
     nested_comments: 0,
     nested_generators: 0,
     nested_parameters: 0,
-    lookahead: None,
   }
 }
 
@@ -368,11 +363,14 @@ pub fn State::tokenize_line(
   self : State,
   line : String,
 ) -> Array[@tokenizer.Span] {
+  // This cursor walks a single immutable line from left to right.
+  let lookahead : Ref[Lookahead?] = { val: None, }
   @tokenizer.spans(line, pos => {
     let stream : Cursor = {
       line,
       pos,
       start: pos,
+      lookahead: Some(lookahead),
       line_start: 0,
       width: @tokenizer.scalar_width,
     }

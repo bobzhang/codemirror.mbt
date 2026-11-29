@@ -4,6 +4,7 @@ priv struct Cursor {
   mut pos : Int32
   start : Int32
   line_start : Int32
+  lookahead : Ref[Lookahead?]?
   width : (UInt16) -> Int32
 }
 
@@ -360,7 +361,6 @@ priv enum LookaheadKind {
 
 ///|
 priv struct Lookahead {
-  line : String
   from : Int32
   end : Int32
   kind : LookaheadKind
@@ -369,17 +369,17 @@ priv struct Lookahead {
 ///|
 /// A composition operator or an incomplete parameter list may return short
 /// tokens inside the same lookahead. Reuse the end of the examined range.
-fn State::scan_ahead(
-  self : State,
-  line : String,
+fn Cursor::scan_ahead(
+  self : Cursor,
   start : Int32,
   kind : LookaheadKind,
 ) -> Int32 {
-  if self.lookahead is Some(hit) &&
+  let line = self.line
+  if self.lookahead is Some(memo) &&
+    memo.val is Some(hit) &&
     hit.kind == kind &&
     start >= hit.from &&
-    start < hit.end &&
-    physical_equal(line, hit.line) {
+    start < hit.end {
     return hit.end
   }
   let end = match kind {
@@ -387,8 +387,8 @@ fn State::scan_ahead(
     Parameter =>
       @lexer.take_while(line, start, c => !(c is ('{' | '}')) && !line_break(c))
   }
-  if end - start > 1 {
-    self.lookahead = Some({ line, from: start, end, kind, })
+  if self.lookahead is Some(memo) && end - start > 1 {
+    memo.val = Some({ from: start, end, kind, })
   }
   end
 }
