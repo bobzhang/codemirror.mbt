@@ -39,6 +39,6 @@ ADDON_CASES.runmode_javascript = async () => {
   const expr = new CodeMirror.StringStream("")
   out.push(mode.expressionAllowed(expr, helperState))
   mode.skipExpression(helperState)
-  scan("+ 42", helperState)
+  scan("/x/", helperState)
   return JSON.stringify(out)
 }

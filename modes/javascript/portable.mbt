@@ -128,8 +128,17 @@ pub fn State::tokenize_line(
 }
 
 ///|
-/// Preview the indentation for a line before tokenizing it. An open block
-/// comment or template string delegates indentation to the editor.
+/// Preview indentation before tokenizing a line. Pass the text after its
+/// leading whitespace, as the editor does. An open block comment or template
+/// string delegates indentation to the editor.
+///
+/// ```mbt check
+/// test {
+///   let state = @javascript.State::new()
+///   ignore(state.tokenize_line("if (x) {"))
+///   assert_eq(state.indentation("}"), Some(0))
+/// }
+/// ```
 pub fn State::indentation(self : State, text_after : String) -> Int32? {
   self.indent_after(text_after)
 }
