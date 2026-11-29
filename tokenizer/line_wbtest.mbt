@@ -42,3 +42,36 @@ test "escape parity only examines the visible part of a backslash run" {
   assert_eq(line.columns.backslashes.unwrap().length(), 1)
   assert_eq(line.columns.backslashes.unwrap()[count], 100)
 }
+
+///|
+test "a clipped lookup records only starts at which the whole delimiter fits" {
+  let line = Line::new("!" + "a".repeat(128) + "END")
+  let clipped = line.segment(1, 5)
+  assert_eq(clipped.find_literal("longer", 0), None)
+  assert_true(line.columns.searches is None)
+  assert_eq(clipped.find_literal("END", 0), None)
+  let ranges = line.columns.searches.unwrap()[("END", false)]
+  let miss = ranges[3]
+  assert_eq(miss.first, 1)
+  assert_false(miss.last_matches)
+  assert_eq(line.segment(1, 131).find_literal("END", 0), None)
+  assert_eq(line.find_literal("END", 1), Some(129))
+  assert_eq(ranges.length(), 1)
+  assert_eq(ranges[130].first, 1)
+  assert_true(ranges[130].last_matches)
+  assert_eq(line.segment(1, 131).find_literal("END", 0), None)
+}
+
+///|
+test "a short quoted fragment ignores the first quote outside its visible text" {
+  let line = Line::new("'" + "\\".repeat(65536) + "'")
+  assert_eq(line.segment(0, 4).closing_delimiter("'", 1), (None, true))
+  assert_true(line.columns.searches is None)
+  assert_eq(line.columns.backslashes.unwrap()[4], 1)
+  assert_eq(
+    line.segment(4096, 4098).closing_delimiter("long", 0),
+    (None, false),
+  )
+  assert_true(line.columns.searches is None)
+  assert_eq(line.columns.backslashes.unwrap()[4098], 4096)
+}

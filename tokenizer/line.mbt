@@ -133,9 +133,15 @@ pub fn Line::find_literal(
 }
 
 ///|
-// Each key is a known hit (or the physical line length for a miss).
-// Its value is the earliest checked offset whose search has that result.
-type DelimiterHits = @sorted_map.SortedMap[Int32, Int32]
+// An entry covers candidate starts [first, end). Its last candidate can be
+// a hit; all earlier candidates in the interval are known misses.
+priv struct CheckedStarts {
+  first : Int32
+  last_matches : Bool
+}
+
+///|
+type DelimiterHits = @sorted_map.SortedMap[Int32, CheckedStarts]
 
 ///|
 fn Line::cached_find(
@@ -144,7 +150,8 @@ fn Line::cached_find(
   from : Int32,
   unescaped : Bool,
 ) -> Int32? {
-  guard !needle.is_empty() && from >= 0 && from <= self.text.length() else {
+  let width = needle.length()
+  guard width > 0 && from >= 0 && from <= self.text.length() - width else {
     return None
   }
   let physical = self.columns
@@ -157,32 +164,51 @@ fn Line::cached_find(
     }
   }
   let start = self.offset + from
-  let key = (needle, unescaped)
-  let ranges = searches.get_or_init(key, () => @sorted_map.SortedMap([]))
-  let length = physical.text.length()
-  let hit = match ranges.first_ge(start) {
-    Some((hit, first)) if first <= start => hit
-    next => {
-      // A needle can overlap the start of the next checked interval. Search
-      // far enough to include every occurrence starting in this unknown gap.
-      let (next_hit, first) = next.unwrap_or((length, length))
-      let limit = first + (needle.length() - 1).min(length - first)
+  let limit = self.offset + (self.text.length() - width + 1)
+  let ranges = searches.get_or_init((needle, unescaped), () => {
+    @sorted_map.SortedMap([])
+  })
+  let mut first = start
+  for pos = start {
+    let next = ranges.first_gt(pos)
+    let stop = next.map(entry => entry.1.first).unwrap_or(limit).min(limit)
+    if pos < stop {
+      // Include the tail of a needle starting at stop - 1. Its last unit is
+      // inside this fragment, even when a different view established 'next'.
       let hit = next_occurrence(
         physical.text,
         needle,
-        start,
-        limit,
-        0,
-        unescaped,
-      ).unwrap_or(next_hit)
-      ranges[hit] = start
-      hit
+        pos,
+        stop + (width - 1),
+        i => unescaped && escaped_at(physical.text, start, i),
+      )
+      if hit is Some(i) {
+        ranges[i + 1] = { first, last_matches: true, }
+        return Some(i - self.offset)
+      }
     }
-  }
-  if hit < length && hit - self.offset <= self.text.length() - needle.length() {
-    Some(hit - self.offset)
-  } else {
-    None
+    match next {
+      Some((end, checked)) if checked.first <= limit => {
+        first = first.min(checked.first)
+        if checked.last_matches || end >= limit {
+          if first < checked.first {
+            ranges[end] = { ..checked, first, }
+          }
+          return if checked.last_matches && end <= limit {
+            Some(end - 1 - self.offset)
+          } else {
+            None
+          }
+        }
+        // Join this known miss to the new interval as we continue forward.
+        ranges.remove(end)
+        continue end
+      }
+      _ => {
+        ranges[limit] = { first, last_matches: false, }
+        return None
+      }
+    }
   }
 }
 
@@ -260,15 +286,14 @@ fn next_occurrence(
   needle : String,
   pos : Int32,
   limit : Int32,
-  origin : Int32,
-  unescaped : Bool,
+  escaped : (Int32) -> Bool,
 ) -> Int32? {
   for i = pos; i < limit; {
     guard line.unsafe_view(start=i, end=limit).find(needle[:]) is Some(delta) else {
       return None
     }
     let hit = i + delta
-    if !unescaped || !escaped_at(line, origin, hit) {
+    if !escaped(hit) {
       return Some(hit)
     }
     continue hit + 1
@@ -287,7 +312,9 @@ pub fn closing_delimiter(
   guard !needle.is_empty() && from >= 0 && from <= line.length() else {
     return (None, false)
   }
-  let hit = next_occurrence(line, needle, from, line.length(), from, true)
+  let hit = next_occurrence(line, needle, from, line.length(), i => {
+    escaped_at(line, from, i)
+  })
   (hit, hit is None && escaped_at(line, from, line.length()))
 }
 
@@ -308,37 +335,29 @@ pub fn Line::closing_delimiter(
     return closing_delimiter(text, needle, from)
   }
   let start = self.offset + from
-  let mut scan = from
-  if start > 0 && self.columns.text[start - 1] == '\\' {
-    // Only the first non-backslash following our origin can disagree with
-    // the physical-line parity. Once past it, all later answers are shared.
-    let (_, end) = self.columns.backslash_run(
-      start,
-      start,
-      self.offset + text.length(),
-    )
-    scan = end - self.offset
-    if scan == text.length() {
-      return (None, (scan - from) % 2 == 1)
+  let end = self.offset + text.length()
+  if from <= text.length() - needle.length() {
+    // Only the first non-backslash can have different local and physical
+    // escape parity. Inspect it from this query’s origin, then share the rest.
+    let (_, after) = self.columns.backslash_run(start, start, end)
+    if after == end {
+      return (None, (end - start) % 2 == 1)
     }
-    if scan <= text.length() - needle.length() &&
+    let at = after - self.offset
+    if (after - start) % 2 == 0 &&
+      at <= text.length() - needle.length() &&
       text.unsafe_range_equal(
-        start=scan,
+        start=at,
         needle,
         other_start=0,
         len=needle.length(),
       ) {
-      if (scan - from) % 2 == 0 {
-        return (Some(scan), false)
-      }
-      scan += 1
+      return (Some(at), false)
+    }
+    if self.cached_find(needle, at + 1, true) is Some(hit) {
+      return (Some(hit), false)
     }
   }
-  let hit = self.cached_find(needle, scan, true)
-  if hit is Some(_) {
-    return (hit, false)
-  }
-  let end = self.offset + text.length()
   let (run_start, _) = self.columns.backslash_run(start, end, end)
-  (None, (end - run_start.max(start)) % 2 == 1)
+  (None, (end - run_start) % 2 == 1)
 }
