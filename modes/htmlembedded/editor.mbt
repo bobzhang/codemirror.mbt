@@ -53,7 +53,9 @@ fn EditorState::enter(self : EditorState, part : Part) -> Unit {
 }
 
 ///|
-fn EditorState::local(self : EditorState) -> (@mode.Mode, &@mode.ModeState) {
+fn EditorState::active_mode(
+  self : EditorState,
+) -> (@mode.Mode, &@mode.ModeState) {
   match (self.part, self.inner) {
     (Script, Some(s)) => (self.script_mode, s)
     (Comment, Some(s)) => (self.comment_mode, s)
@@ -112,7 +114,7 @@ impl @mode.ModeState for EditorState with fn token(self, stream) {
       if limit is Some(end) {
         stream.string = @js.str_slice(line, 0, end)
       }
-      let (_, s) = self.local()
+      let (_, s) = self.active_mode()
       let style = s.token(stream)
       if limit is Some(_) {
         stream.string = line
@@ -124,12 +126,12 @@ impl @mode.ModeState for EditorState with fn token(self, stream) {
 
 ///|
 impl @mode.ModeState for EditorState with fn inner_mode(self) {
-  Some(self.local())
+  Some(self.active_mode())
 }
 
 ///|
 impl @mode.ModeState for EditorState with fn indent(self, text, line) {
-  let (mode, s) = self.local()
+  let (mode, s) = self.active_mode()
   if mode.has_indent {
     s.indent(text, line)
   } else {
@@ -139,7 +141,7 @@ impl @mode.ModeState for EditorState with fn indent(self, text, line) {
 
 ///|
 impl @mode.ModeState for EditorState with fn blank_line(self) {
-  let (_, s) = self.local()
+  let (_, s) = self.active_mode()
   ignore(s.blank_line())
   // CodeMirror multiplexing supports a literal newline as a region boundary.
   match self.part {
