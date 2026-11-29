@@ -11,6 +11,9 @@ impl @mode.ModeState for State with fn token(self, editor) {
     start: editor.start,
     width: _ => 1,
     slice: (start, end) => @js.str_slice(editor.string, start, end),
+    closing_delimiter: (needle, from) => {
+      @tokenizer.closing_delimiter(editor.string, needle, from)
+    },
     find_literal: (needle, from) => {
       editor.string
       .unsafe_view(start=from, end=editor.string.length())

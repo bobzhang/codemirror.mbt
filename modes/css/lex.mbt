@@ -27,30 +27,15 @@ fn token_string(
     '"' => "\""
     _ => "'"
   }
-  // A failed or distant lookup can be shared by sibling style elements on
-  // one physical line. Only backslashes immediately before a candidate affect it.
-  fn escaped(end) {
-    let mut i = end
-    while i > from && line[i - 1] == '\\' {
-      i -= 1
+  let (hit, escaped) = (stream.closing_delimiter)(delimiter, from)
+  if hit is Some(end) {
+    stream.pos = if quote == ')' { end } else { end + 1 }
+    st.tokenize = None
+  } else {
+    stream.pos = stream.pos.max(line.length())
+    if quote != ')' && !escaped {
+      st.tokenize = None
     }
-    (end - i) % 2 == 1
-  }
-  for pos = from {
-    match (stream.find_literal)(delimiter, pos) {
-      Some(end) if escaped(end) => continue end + 1
-      Some(end) => {
-        stream.pos = if quote == ')' { end } else { end + 1 }
-        st.tokenize = None
-      }
-      None => {
-        stream.pos = stream.pos.max(line.length())
-        if quote != ')' && !escaped(line.length()) {
-          st.tokenize = None
-        }
-      }
-    }
-    break
   }
   (Some("string"), Some("string"))
 }
