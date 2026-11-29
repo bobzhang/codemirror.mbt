@@ -3,7 +3,7 @@ priv enum Tok {
   Perl
   Delimited(UInt16?, String, Bool, Bool)
   NextPart(UInt16, String, Bool)
-  UntilLine(StringView)
+  UntilLine(FixedArray[UInt16])
 }
 
 ///|
@@ -55,12 +55,13 @@ fn run(tok : Tok, stream : Cursor, state : State) -> String? {
       }
     UntilLine(string) => {
       if stream.string.length() == string.length() &&
-        stream.string[:].range_equal(
-          start=0,
-          string,
-          other_start=0,
-          len=string.length(),
-        ) {
+        (for i in 0..<string.length() {
+          if stream.string[i] != string[i] {
+            break false
+          }
+        } nobreak {
+          true
+        }) {
         state.tokenize = Perl
       }
       stream.pos = stream.string.length()
@@ -84,7 +85,9 @@ fn token_chain(
 
 ///|
 fn until_line(stream : Cursor, state : State, string : StringView) -> String? {
-  state.tokenize = UntilLine(string)
+  // A saved marker can outlive a large source line. Copy exactly its units,
+  // including any partial scalar supplied by an enclosing mode.
+  state.tokenize = UntilLine(FixedArray::makei(string.length(), i => string[i]))
   run(state.tokenize, stream, state)
 }
 

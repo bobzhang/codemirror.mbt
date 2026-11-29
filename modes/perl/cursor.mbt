@@ -91,9 +91,15 @@ fn Cursor::after_prefix(self : Cursor, drop : Int32) -> StringView {
 }
 
 ///|
+let longest_perl_word : Int32 = perl_words
+  .keys()
+  .fold(init=0, (n, word) => n.max(word.length()))
+
+///|
 fn Cursor::word_code(self : Cursor) -> Int32? {
   let view = self.after_prefix(0)
   guard !view.is_empty() &&
+    view.length() <= longest_perl_word &&
     !view[0].is_trailing_surrogate() &&
     !view[view.length() - 1].is_leading_surrogate() else {
     return None
