@@ -972,13 +972,12 @@ fn[T] MdState::read(
     if self.block == Local && self.fence is Some(opening) {
       let from = slice_index(stream.string, stream.pos)
       let origin = stream.line_start.max(0).min(stream.string.length())
-      let end = @tokenizer.whitespace_end(stream.string, origin)
+      let end = @tokenizer.whitespace_end(stream.string, origin.min(from))
       let list_indent = self.list_stack.last().unwrap_or(0)
       let width = indentation_width(
-        stream.string.unsafe_view(start=origin, end~),
+        stream.string.unsafe_view(start=origin.min(end), end~),
       )
-      if from >= origin &&
-        from <= end &&
+      if origin.max(from) <= end &&
         (width >= list_indent || self.local_state is Some(_)) &&
         width <= list_indent + 3 &&
         is_fence_end(stream.string, end, opening) {
