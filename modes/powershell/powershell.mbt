@@ -1,17 +1,3 @@
-// PowerShell mode (port of mode/powershell/powershell.js).
-
-///|
-using @js {type RegExp}
-
-///|
-let var_names : RegExp = RegExp::new("[\\w\\-:]")
-
-///|
-let quote_re : RegExp = RegExp::new("[\"']")
-
-///|
-let paren_brace_re : RegExp = RegExp::new("[({]")
-
 ///|
 priv enum Tok {
   Base
@@ -34,15 +20,15 @@ priv struct Return {
 }
 
 ///|
-priv struct PsState {
-  return_stack : Array[Return]
-  mut bracket_nesting : Int32
-  mut tokenize : Tok
-  mut start_quote : String
+pub struct State {
+  priv return_stack : Array[Return]
+  priv mut bracket_nesting : Int32
+  priv mut tokenize : Tok
+  priv mut start_quote : UInt16
 }
 
 ///|
-fn token_base(stream : @mode.StringStream, state : PsState) -> String? {
+fn token_base(stream : Cursor, state : State) -> String? {
   match state.return_stack.last() {
     Some(parent) =>
       if (match parent.nesting {
@@ -55,54 +41,59 @@ fn token_base(stream : @mode.StringStream, state : PsState) -> String? {
       }
     None => ()
   }
-  if stream.eat_space() {
+  let spaces = @tokenizer.whitespace_end(stream.line, stream.pos.max(0))
+  if stream.pos >= 0 && spaces > stream.pos {
+    stream.pos = spaces
     return None
   }
-  if stream.eat("(") is Some(_) {
+  if stream.eat('(') {
     state.bracket_nesting += 1
     return Some("punctuation")
   }
-  if stream.eat(")") is Some(_) {
+  if stream.eat(')') {
     state.bracket_nesting -= 1
     return Some("punctuation")
   }
-  for entry in grammar {
-    let (key, re) = entry
-    if stream.matches(re) {
-      return Some(key)
-    }
+  let from = slice_from(stream.line, stream.pos)
+  if literal(stream.line, from) is Some((end, style)) {
+    stream.pos += end - from
+    return Some(style)
   }
-  let ch = stream.next().unwrap_or("")
+  let ch = stream.next()
   // single-quote string
-  if ch == "'" {
+  if ch == Some('\'') {
     return token_single_quote_string(stream, state)
   }
-  if ch == "$" {
+  if ch == Some('$') {
     return token_variable(stream, state)
   }
   // double-quote string
-  if ch == "\"" {
+  if ch == Some('"') {
     return token_double_quote_string(stream, state)
   }
-  if ch == "<" && stream.eat("#") is Some(_) {
+  if ch == Some('<') && stream.eat('#') {
     state.tokenize = Comment
     return token_comment(stream, state)
   }
-  if ch == "#" {
-    stream.skip_to_end()
+  if ch == Some('#') {
+    stream.pos = stream.line.length()
     return Some("comment")
   }
-  if ch == "@" {
-    let quote_match = stream.eat_re(quote_re)
-    if quote_match is Some(q) && stream.eol() {
+  if ch == Some('@') {
+    let quote_match = stream.peek()
+    if quote_match is Some('\'' | '"') {
+      stream.pos += 1
+    }
+    if quote_match is Some('\'' | '"' as q) &&
+      stream.pos >= stream.line.length() {
       state.tokenize = MultiString
       state.start_quote = q
       return token_multi_string(stream, state)
-    } else if stream.eol() {
+    } else if stream.pos >= stream.line.length() {
       return Some("error")
-    } else if paren_brace_re.matches(stream.peek().unwrap_or("")) {
+    } else if stream.peek() is Some('(' | '{') {
       return Some("punctuation")
-    } else if var_names.matches(stream.peek().unwrap_or("")) {
+    } else if stream.peek() is Some(c) && var_char(c) {
       // splatted variable
       return token_variable(stream, state)
     }
@@ -111,13 +102,10 @@ fn token_base(stream : @mode.StringStream, state : PsState) -> String? {
 }
 
 ///|
-fn token_single_quote_string(
-  stream : @mode.StringStream,
-  state : PsState,
-) -> String? {
+fn token_single_quote_string(stream : Cursor, state : State) -> String? {
   while stream.peek() is Some(ch) {
     ignore(stream.next())
-    if ch == "'" && stream.eat("'") is None {
+    if ch == '\'' && !stream.eat('\'') {
       state.tokenize = Base
       return Some("string")
     }
@@ -126,21 +114,18 @@ fn token_single_quote_string(
 }
 
 ///|
-fn token_double_quote_string(
-  stream : @mode.StringStream,
-  state : PsState,
-) -> String? {
+fn token_double_quote_string(stream : Cursor, state : State) -> String? {
   while stream.peek() is Some(ch) {
-    if ch == "$" {
+    if ch == '$' {
       state.tokenize = StringInterpolation
       return Some("string")
     }
     ignore(stream.next())
-    if ch == "`" {
+    if ch == '`' {
       ignore(stream.next())
       continue
     }
-    if ch == "\"" && stream.eat("\"") is None {
+    if ch == '"' && !stream.eat('"') {
       state.tokenize = Base
       return Some("string")
     }
@@ -149,12 +134,8 @@ fn token_double_quote_string(
 }
 
 ///|
-fn token_interpolation(
-  stream : @mode.StringStream,
-  state : PsState,
-  parent : Tok,
-) -> String? {
-  if stream.match_str("$(") {
+fn token_interpolation(stream : Cursor, state : State, parent : Tok) -> String? {
+  if stream.match_pair('$', '(') {
     state.return_stack.push({
       nesting: Some(state.bracket_nesting),
       tokenize: parent,
@@ -171,26 +152,26 @@ fn token_interpolation(
 }
 
 ///|
-fn token_comment(stream : @mode.StringStream, state : PsState) -> String? {
+fn token_comment(stream : Cursor, state : State) -> String? {
   let mut maybe_end = false
   while stream.next() is Some(ch) {
-    if maybe_end && ch == ">" {
+    if maybe_end && ch == '>' {
       state.tokenize = Base
       break
     }
-    maybe_end = ch == "#"
+    maybe_end = ch == '#'
   }
   Some("comment")
 }
 
 ///|
-fn token_variable(stream : @mode.StringStream, state : PsState) -> String? {
+fn token_variable(stream : Cursor, state : State) -> String? {
   let ch = stream.peek()
-  if stream.eat("{") is Some(_) {
+  if stream.eat('{') {
     state.tokenize = VariableWithBraces
     token_variable_with_braces(stream, state)
-  } else if ch is Some(c) && var_names.matches(c) {
-    ignore(stream.eat_while_re(var_names))
+  } else if ch is Some(c) && var_char(c) {
+    stream.pos = @lexer.take_while(stream.line, stream.pos, var_char)
     state.tokenize = Base
     Some("variable-2")
   } else {
@@ -200,12 +181,9 @@ fn token_variable(stream : @mode.StringStream, state : PsState) -> String? {
 }
 
 ///|
-fn token_variable_with_braces(
-  stream : @mode.StringStream,
-  state : PsState,
-) -> String? {
+fn token_variable_with_braces(stream : Cursor, state : State) -> String? {
   while stream.next() is Some(ch) {
-    if ch == "}" {
+    if ch == '}' {
       state.tokenize = Base
       break
     }
@@ -214,37 +192,41 @@ fn token_variable_with_braces(
 }
 
 ///|
-fn token_multi_string(stream : @mode.StringStream, state : PsState) -> String? {
+fn token_multi_string(stream : Cursor, state : State) -> String? {
   let quote = state.start_quote
-  if stream.sol() && stream.matches(RegExp::new(quote + "@")) {
+  let at = slice_from(stream.line, stream.pos)
+  if stream.pos == stream.origin &&
+    stream.line.get(at) == Some(quote) &&
+    stream.line.get(at + 1) == Some('@') {
+    stream.pos += 2
     state.tokenize = Base
-  } else if quote == "\"" {
-    while !stream.eol() {
+  } else if quote == '"' {
+    while stream.pos < stream.line.length() {
       let ch = stream.peek()
-      if ch == Some("$") {
+      if ch == Some('$') {
         state.tokenize = HereStringInterpolation
         return Some("string")
       }
       ignore(stream.next())
-      if ch == Some("`") {
+      if ch == Some('`') {
         ignore(stream.next())
       }
     }
   } else {
-    stream.skip_to_end()
+    stream.pos = stream.line.length()
   }
   Some("string")
 }
 
 ///|
-fn run(tok : Tok, stream : @mode.StringStream, state : PsState) -> String? {
+fn run(tok : Tok, stream : Cursor, state : State) -> String? {
   match tok {
     Base => token_base(stream, state)
     DoubleQuoteString => token_double_quote_string(stream, state)
     StringInterpolation => token_interpolation(stream, state, DoubleQuoteString)
     MultiStringReturn => {
       state.tokenize = MultiString
-      state.start_quote = "\""
+      state.start_quote = '"'
       token_multi_string(stream, state)
     }
     HereStringInterpolation =>
@@ -257,42 +239,33 @@ fn run(tok : Tok, stream : @mode.StringStream, state : PsState) -> String? {
 }
 
 ///|
-impl @mode.ModeState for PsState with fn copy(self) {
-  { ..self, return_stack: self.return_stack.copy(), }
+pub fn State::new() -> State {
+  { return_stack: [], bracket_nesting: 0, tokenize: Base, start_quote: 0, }
 }
 
 ///|
-impl @mode.ModeState for PsState with fn token(self, stream) {
-  run(self.tokenize, stream, self)
-}
-
-///|
-pub fn register() -> Unit {
-  @mode.define_mode("powershell", (_, _) => {
-    @mode.Mode::new(
-      "powershell",
-      _ => {
-        let st : PsState = {
-          return_stack: [],
-          bracket_nesting: 0,
-          tokenize: Base,
-          start_quote: "",
-        }
-        st
-      },
-      block_comment_start="<#",
-      block_comment_end="#>",
-      line_comment="#",
-      props={ "fold": Json::string("brace") },
-    )
+/// Read the next physical line, retaining interpolation, comment and here-string state.
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+) -> Array[@tokenizer.Span] {
+  let cursor : Cursor = { line, pos: 0, origin: 0, }
+  @lexer.spans_from_code_units(line, pos => {
+    cursor.pos = pos
+    let style = run(self.tokenize, cursor, self)
+    // An interpolated string can hand a dollar sign to the next callback.
+    // The interpolation reader consumes it, including in a here-string.
+    if cursor.pos == pos {
+      let style = run(self.tokenize, cursor, self)
+      (cursor.pos, style)
+    } else {
+      (cursor.pos, style)
+    }
   })
-  @mode.define_mime(
-    "application/x-powershell",
-    @mode.ModeSpec::new("powershell"),
-  )
 }
 
 ///|
-fn init {
-  register()
+pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new()
+  @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }
