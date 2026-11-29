@@ -10,7 +10,7 @@ impl @mode.ModeState for EditorState with fn copy(self) {
   {
     ..self,
     grammar: { ..self.grammar, },
-    child: self.child.map(s => s.copy_array_field().unwrap_or(s)),
+    // The original editor shallow-copies its embedded mode state.
   }
 }
 
@@ -38,7 +38,10 @@ impl @mode.ModeState for EditorState with fn token(self, stream) {
 ///|
 pub fn register() -> Unit {
   @mode.define_mode("ebnf", (config, _) => {
-    let braces_mode = config.mode_option("bracesMode")
+    let braces_mode = match config.extra.get("bracesMode") {
+      Some(Null) | None => None
+      Some(j) => Some(@mode.get_mode(config, @mode.ModeSpec::from_json(j)))
+    }
     @mode.Mode::new("ebnf", _ => {
       ({ grammar: Grammar::new(), braces_mode, child: None, } : EditorState)
     })

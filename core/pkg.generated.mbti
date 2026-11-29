@@ -1081,7 +1081,6 @@ pub(all) struct Options {
   mut direction : String
   mut phrases : Map[String, String]?
   mut custom_cursor : ((Editor, Range) -> Pos?)?
-  mut resolve_mode_option : ((String) -> @mode.Mode?)?
   extra : Map[String, @json.Json]
 }
 pub fn Options::default() -> Self

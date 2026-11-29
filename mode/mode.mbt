@@ -6,9 +6,6 @@
 pub(open) trait ModeState {
   /// Produce an independent copy of the state.
   fn copy(Self) -> &ModeState
-  /// Shallow-copy an array stored as a field of an enclosing editor mode.
-  /// Other child states are shared by CodeMirror's default object copy.
-  fn copy_array_field(Self) -> &ModeState? = _
   /// Read one token from the stream, advancing it, and return its style.
   fn token(Self, StringStream) -> String?
   /// Called for blank lines. Returns an optional line style.
@@ -28,11 +25,6 @@ pub(open) trait ModeState {
   /// Store a JavaScript value in a field. Returns false to fall back to
   /// `set`.
   fn set_foreign(Self, String, @js.JsVal) -> Bool = _
-}
-
-///|
-impl ModeState with fn copy_array_field(_) {
-  None
 }
 
 ///|
@@ -77,7 +69,6 @@ pub(all) struct ModeConfig {
   tab_size : Int32
   /// Any other editor options, by name.
   extra : Map[String, Json]
-  resolve_option : ((String) -> Mode?)?
 }
 
 ///|
@@ -85,21 +76,8 @@ pub fn ModeConfig::new(
   indent_unit~ : Int32 = 2,
   tab_size~ : Int32 = 4,
   extra~ : Map[String, Json] = Map([]),
-  resolve_option? : (String) -> Mode?,
 ) -> ModeConfig {
-  { indent_unit, tab_size, extra, resolve_option, }
-}
-
-///|
-/// Resolve an editor option whose value is itself a mode specification.
-pub fn ModeConfig::mode_option(self : ModeConfig, name : String) -> Mode? {
-  if self.resolve_option is Some(resolve) {
-    return resolve(name)
-  }
-  match self.extra.get(name) {
-    None | Some(Null | False) => None
-    Some(value) => Some(get_mode(self, ModeSpec::from_json(value)))
-  }
+  { indent_unit, tab_size, extra, }
 }
 
 ///|

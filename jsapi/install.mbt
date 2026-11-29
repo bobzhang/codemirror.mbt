@@ -166,7 +166,6 @@ fn create_editor(place : JsVal, options : JsVal, doc_mb : JsVal) -> JsVal {
     config=Json::object(config),
     doc?=if doc_mb.is_nullish() { None } else { Some(doc_of(doc_mb)) },
     setup=opts => {
-      opts.resolve_mode_option = Some(name => mode_option_from_js(options, name))
       for name in special_options {
         if options.has(name) || !options.get(name).is_nullish() {
           apply_special_option(opts, name, options.get(name))

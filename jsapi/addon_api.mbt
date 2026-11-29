@@ -275,20 +275,6 @@ pub fn mode_to_js_value(m : @mode.Mode) -> JsVal {
 }
 
 ///|
-// Foreign modes receive the original spec and the live editor options.
-fn mode_option_from_js(options : JsVal, name : String) -> @mode.Mode? {
-  if options.is_nullish() {
-    return None
-  }
-  let spec = options.get(name)
-  if spec.truthy() {
-    Some(mode_of_js(j("CodeMirror").get("getMode").call2(options, spec)))
-  } else {
-    None
-  }
-}
-
-///|
 /// A mode configuration from JS editor options (`indentUnit`, `tabSize`).
 pub fn mode_config_of_js(options : JsVal) -> @mode.ModeConfig {
   let int = (k : String, d : Int32) => {
@@ -303,20 +289,7 @@ pub fn mode_config_of_js(options : JsVal) -> @mode.ModeConfig {
       d
     }
   }
-  // Only project the simple extra options consumed by built-in mode factories.
-  // Host options can contain cycles, DOM nodes and live functions.
-  let extra : Map[String, Json] = {}
-  if !options.is_nullish() {
-    for key in ["highlightNonStandardPropertyKeywords", "isASP"] {
-      let value = options.get(key)
-      if value.is_bool() {
-        extra[key] = Json::boolean(value.truthy())
-      }
-    }
-  }
   @mode.ModeConfig::new(
-    extra~,
-    resolve_option=name => mode_option_from_js(options, name),
     indent_unit=int("indentUnit", 2),
     tab_size=int("tabSize", 4),
   )

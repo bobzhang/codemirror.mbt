@@ -109,10 +109,8 @@ pub(all) struct ModeConfig {
   indent_unit : Int32
   tab_size : Int32
   extra : Map[String, @json.Json]
-  resolve_option : ((String) -> Mode?)?
 }
-pub fn ModeConfig::mode_option(Self, String) -> Mode?
-pub fn ModeConfig::new(indent_unit? : Int32, tab_size? : Int32, extra? : Map[String, @json.Json], resolve_option? : (String) -> Mode?) -> Self
+pub fn ModeConfig::new(indent_unit? : Int32, tab_size? : Int32, extra? : Map[String, @json.Json]) -> Self
 
 pub(all) struct ModeSpec {
   name : String
@@ -174,7 +172,6 @@ pub(open) trait LineOracle {
 
 pub(open) trait ModeState {
   fn copy(Self) -> &ModeState
-  fn copy_array_field(Self) -> &ModeState? = _
   fn token(Self, StringStream) -> String?
   fn blank_line(Self) -> String? = _
   fn indent(Self, String, String) -> Int32? = _

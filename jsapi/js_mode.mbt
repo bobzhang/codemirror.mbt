@@ -98,20 +98,6 @@ impl @mode.ModeState for JsModeState with fn copy(self) {
 }
 
 ///|
-impl @mode.ModeState for JsModeState with fn copy_array_field(self) {
-  if self.state.is_array() {
-    Some(
-      new_js_state(
-        self.js_mode,
-        self.state.method_call("slice", JsVal::array()),
-      ),
-    )
-  } else {
-    None
-  }
-}
-
-///|
 impl @mode.ModeState for JsModeState with fn token(self, stream) {
   let js = js_stream_for(stream)
   let r = call_token(self.js_mode, js, self.state)
@@ -371,7 +357,6 @@ fn mode_to_js(m : @mode.Mode) -> JsVal {
       }
       let r = state.token(stream)
       js.set("pos", js_int(stream.pos))
-      js.set("start", js_int(stream.start))
       js_opt_str(r)
     }),
   )
@@ -558,7 +543,8 @@ fn mb_stream_of(js : JsVal) -> @mode.StringStream {
     s
   }
   stream.pos = js_get_int(js, "pos")
-  stream.start = js_get_int(js, "start")
+  // An overlay can rewind pos to start before calling its child mode.
+  stream.start = js_get_int(js, "start").max(0)
   stream.line_start = js_get_int(js, "lineStart")
   stream
 }

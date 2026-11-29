@@ -40,9 +40,6 @@ fn json_truthy(j : Json) -> Bool {
 ///|
 impl ModeState for OverlayState with fn token(self, stream) {
   let state = self
-  // Overlays rewind to the recorded token start before each child. A sliced
-  // outer stream may begin before its buffer; resume at its first code unit.
-  stream.start = stream.start.max(0)
   let seen = match state.stream_seen {
     Some(s) => physical_equal(s, stream)
     None => false

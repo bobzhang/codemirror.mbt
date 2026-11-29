@@ -59,7 +59,12 @@ fn install_misc(b : BridgeBuilder) -> Unit {
   b.add(
     "getMbMode",
     w2((options, spec) => {
-      let config = mode_config_of_js(options)
+      let iu = options.get("indentUnit")
+      let ts = options.get("tabSize")
+      let config = @mode.ModeConfig::new(
+        indent_unit=if iu.is_number() { iu.as_int() } else { 2 },
+        tab_size=if ts.is_number() { ts.as_int() } else { 4 },
+      )
       mode_to_js(
         @mode.get_mode(config, @mode.ModeSpec::from_json(json_of(spec))),
       )

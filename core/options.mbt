@@ -72,7 +72,6 @@ pub fn Options::default() -> Options {
     phrases: None,
     custom_cursor: None,
     extra: Map([]),
-    resolve_mode_option: None,
   }
 }
 
