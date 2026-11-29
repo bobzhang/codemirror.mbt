@@ -216,9 +216,13 @@ test "HTML indentation uses Markdown's token start after a failed seven-hash hea
 
 ///|
 test "embedded CSS preserves the raw styles on either side of an astral boundary" {
-  let s = @markdown.State::new()
-  ignore(s.tokenize_line("<style>"))
-  let row = s.tokenize_line("😀f()")
-  assert_eq(row[0], { start: 0, end: 2, style: None, })
-  assert_eq(row[1], { start: 2, end: 3, style: Some("variable callee"), })
+  for prefix in [["<style>"], ["~~~css"], ["~~~html", "<style>"]] {
+    let s = @markdown.State::new()
+    for line in prefix {
+      ignore(s.tokenize_line(line))
+    }
+    let row = s.tokenize_line("😀f()")
+    assert_eq(row[0], { start: 0, end: 2, style: None, })
+    assert_eq(row[1], { start: 2, end: 3, style: Some("variable callee"), })
+  }
 }
