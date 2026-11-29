@@ -1,249 +1,246 @@
-// Lua mode (port of mode/lua/lua.js).
-
 ///|
-using @js {type RegExp}
-
-///|
-fn prefix_re(words : Array[String]) -> RegExp {
-  RegExp::new("^(?:" + words.join("|") + ")", flags="i")
-}
-
-///|
-fn word_re(words : Array[String]) -> RegExp {
-  RegExp::new("^(?:" + words.join("|") + ")$", flags="i")
-}
-
-///|
-let builtins : RegExp = word_re([
-  "_G", "_VERSION", "assert", "collectgarbage", "dofile", "error", "getfenv", "getmetatable",
-  "ipairs", "load", "loadfile", "loadstring", "module", "next", "pairs", "pcall",
-  "print", "rawequal", "rawget", "rawset", "require", "select", "setfenv", "setmetatable",
-  "tonumber", "tostring", "type", "unpack", "xpcall", "coroutine.create", "coroutine.resume",
-  "coroutine.running", "coroutine.status", "coroutine.wrap", "coroutine.yield", "debug.debug",
-  "debug.getfenv", "debug.gethook", "debug.getinfo", "debug.getlocal", "debug.getmetatable",
-  "debug.getregistry", "debug.getupvalue", "debug.setfenv", "debug.sethook", "debug.setlocal",
-  "debug.setmetatable", "debug.setupvalue", "debug.traceback", "close", "flush",
-  "lines", "read", "seek", "setvbuf", "write", "io.close", "io.flush", "io.input",
-  "io.lines", "io.open", "io.output", "io.popen", "io.read", "io.stderr", "io.stdin",
-  "io.stdout", "io.tmpfile", "io.type", "io.write", "math.abs", "math.acos", "math.asin",
-  "math.atan", "math.atan2", "math.ceil", "math.cos", "math.cosh", "math.deg", "math.exp",
-  "math.floor", "math.fmod", "math.frexp", "math.huge", "math.ldexp", "math.log",
-  "math.log10", "math.max", "math.min", "math.modf", "math.pi", "math.pow", "math.rad",
-  "math.random", "math.randomseed", "math.sin", "math.sinh", "math.sqrt", "math.tan",
-  "math.tanh", "os.clock", "os.date", "os.difftime", "os.execute", "os.exit", "os.getenv",
-  "os.remove", "os.rename", "os.setlocale", "os.time", "os.tmpname", "package.cpath",
-  "package.loaded", "package.loaders", "package.loadlib", "package.path", "package.preload",
-  "package.seeall", "string.byte", "string.char", "string.dump", "string.find", "string.format",
-  "string.gmatch", "string.gsub", "string.len", "string.lower", "string.match", "string.rep",
-  "string.reverse", "string.sub", "string.upper", "table.concat", "table.insert",
-  "table.maxn", "table.remove", "table.sort",
-])
-
-///|
-let keywords : RegExp = word_re([
-  "and", "break", "elseif", "false", "nil", "not", "or", "return", "true", "function",
-  "end", "if", "then", "else", "do", "while", "repeat", "until", "for", "in", "local",
-])
-
-///|
-let indent_tokens : RegExp = word_re([
-  "function", "if", "repeat", "do", "\\(", "{",
-])
-
-///|
-let dedent_tokens : RegExp = word_re(["end", "until", "\\)", "}"])
-
-///|
-let dedent_partial : RegExp = prefix_re([
-  "end", "until", "\\)", "}", "else", "elseif",
-])
-
-///|
-let bracket_open_re : RegExp = RegExp::new("[\\[=]")
-
-///|
-let digit_re : RegExp = RegExp::new("\\d")
-
-///|
-let number_re : RegExp = RegExp::new("[\\w.%]")
-
-///|
-let ident_start_re : RegExp = RegExp::new("[\\w_]")
-
-///|
-let ident_re : RegExp = RegExp::new("[\\w\\\\\\-_.]")
-
-///|
-priv enum Cur {
+priv enum Context {
   Normal
-  Bracketed(Int32, String)
-  Str(String)
+  LongBracket(Int32, String)
+  Quoted(UInt16)
 }
 
 ///|
-priv struct LuaState {
-  indent_unit : Int32
-  specials : RegExp
-  basecol : Int32
-  mut indent_depth : Int32
-  mut cur : Cur
+pub struct State {
+  priv indent_unit : Int32
+  priv base : Int32
+  priv is_special : (String) -> Bool
+  priv mut depth : Int32
+  priv mut context : Context
 }
 
 ///|
-fn read_bracket(stream : @mode.StringStream) -> Int32 {
-  let mut level = 0
-  while stream.eat("=") is Some(_) {
-    level += 1
-  }
-  ignore(stream.eat("["))
-  level
+/// Start a Lua document. A matching special name is styled as `variable-2`
+/// after checking the standard Lua keywords and builtins.
+pub fn State::new(
+  indent_unit~ : Int32 = 2,
+  base~ : Int32 = 0,
+  is_special~ : (String) -> Bool = _ => false,
+) -> State {
+  { indent_unit, base, is_special, depth: 0, context: Normal, }
 }
 
 ///|
-fn run(cur : Cur, stream : @mode.StringStream, state : LuaState) -> String? {
-  match cur {
-    Normal => {
-      let ch = stream.next().unwrap_or("")
-      if ch == "-" && stream.eat("-") is Some(_) {
-        if stream.eat("[") is Some(_) && stream.eat("[") is Some(_) {
-          let c = Bracketed(read_bracket(stream), "comment")
-          state.cur = c
-          return run(c, stream, state)
-        }
-        stream.skip_to_end()
-        return Some("comment")
-      }
-      if ch == "\"" || ch == "'" {
-        state.cur = Str(ch)
-        return run(Str(ch), stream, state)
-      }
-      if ch == "[" &&
-        bracket_open_re.matches(stream.peek().unwrap_or("undefined")) {
-        let c = Bracketed(read_bracket(stream), "string")
-        state.cur = c
-        return run(c, stream, state)
-      }
-      if digit_re.matches(ch) {
-        ignore(stream.eat_while_re(number_re))
-        return Some("number")
-      }
-      if ident_start_re.matches(ch) {
-        ignore(stream.eat_while_re(ident_re))
-        return Some("variable")
-      }
-      None
-    }
-    Bracketed(level, style) => {
-      let mut curlev = -1
-      while stream.next() is Some(ch) {
-        if curlev == -1 {
-          if ch == "]" {
-            curlev = 0
-          }
-        } else if ch == "=" {
-          curlev += 1
-        } else if ch == "]" && curlev == level {
-          state.cur = Normal
-          break
-        } else {
-          curlev = -1
-        }
-      }
-      Some(style)
-    }
-    Str(quote) => {
-      let mut escaped = false
-      while stream.next() is Some(ch) {
-        if ch == quote && !escaped {
-          break
-        }
-        escaped = !escaped && ch == "\\"
-      }
-      if !escaped {
-        state.cur = Normal
-      }
-      Some("string")
-    }
+fn is_keyword(word : String) -> Bool {
+  match word {
+    "and"
+    | "break"
+    | "elseif"
+    | "false"
+    | "nil"
+    | "not"
+    | "or"
+    | "return"
+    | "true"
+    | "function"
+    | "end"
+    | "if"
+    | "then"
+    | "else"
+    | "do"
+    | "while"
+    | "repeat"
+    | "until"
+    | "for"
+    | "in"
+    | "local" => true
+    _ => false
   }
 }
 
 ///|
-impl @mode.ModeState for LuaState with fn copy(self) {
-  { ..self, }
-}
-
-///|
-impl @mode.ModeState for LuaState with fn token(self, stream) {
-  let state = self
-  if stream.eat_space() {
-    return None
+fn is_builtin(word : String) -> Bool {
+  if globals.contains(word) {
+    return true
   }
-  let mut style = run(state.cur, stream, state)
-  let word = stream.current()
-  if style == Some("variable") {
-    if keywords.matches(word) {
-      style = Some("keyword")
-    } else if builtins.matches(word) {
-      style = Some("builtin")
-    } else if state.specials.matches(word) {
-      style = Some("variable-2")
+  // CodeMirror's builtin patterns use an unescaped dot between the library
+  // and its member. It matches any one code unit except a line terminator.
+  for lib, members in libraries {
+    let sep = lib.length()
+    if word.has_prefix(lib) &&
+      word.get(sep) is Some(c) &&
+      !(c is ('\r' | '\n' | '\u{2028}' | '\u{2029}')) {
+      let name = word.clamped_view(start=sep + 1)
+      return name.start_offset() == sep + 1 && members.contains(name.to_owned())
     }
   }
-  if style != Some("comment") && style != Some("string") {
-    if indent_tokens.matches(word) {
-      state.indent_depth += 1
-    } else if dedent_tokens.matches(word) {
-      state.indent_depth -= 1
-    }
-  }
-  style
+  false
 }
 
 ///|
-impl @mode.ModeState for LuaState with fn indent(self, text_after, _line) {
-  let closing = dedent_partial.matches(text_after)
-  Some(
-    self.basecol +
-    self.indent_unit * (self.indent_depth - (if closing { 1 } else { 0 })),
-  )
-}
-
-///|
-pub fn lua_mode(config : @mode.ModeConfig, spec : @mode.ModeSpec) -> @mode.Mode {
-  let specials = word_re(
-    match spec.get("specials") {
-      Some(Array(a)) =>
-        a.filter_map(x => if x is String(s) { Some(s) } else { None })
-      _ => []
-    },
-  )
-  @mode.Mode::new(
-    "lua",
-    basecol => {
-      let st : LuaState = {
-        indent_unit: config.indent_unit,
-        specials,
-        basecol,
-        indent_depth: 0,
-        cur: Normal,
+fn State::long_bracket(
+  self : State,
+  line : String,
+  pos : Int32,
+  level : Int32,
+  style : String,
+) -> (Int32, String?) {
+  let mut closing_level = -1
+  for i in pos.max(0)..<line.length() {
+    let c = line[i]
+    if closing_level < 0 {
+      if c == ']' {
+        closing_level = 0
       }
-      st
-    },
-    has_indent=true,
-    electric_input=RegExp::new("^\\s*(?:end|until|else|\\)|\\})$"),
-    line_comment="--",
-    block_comment_start="--[[",
-    block_comment_end="]]",
-  )
+    } else if c == '=' {
+      closing_level += 1
+    } else if c == ']' && closing_level == level {
+      self.context = Normal
+      return (i + 1, Some(style))
+    } else {
+      closing_level = -1
+    }
+  }
+  (pos.max(line.length()), Some(style))
 }
 
 ///|
-pub fn register() -> Unit {
-  @mode.define_mode("lua", lua_mode)
-  @mode.define_mime("text/x-lua", @mode.ModeSpec::new("lua"))
+fn State::open_bracket(
+  self : State,
+  line : String,
+  pos : Int32,
+  style : String,
+) -> (Int32, String?) {
+  let after_equals = @lexer.take_while(line, pos, c => c == '=')
+  let level = after_equals - pos
+  let start = if line.get(after_equals) == Some('[') {
+    after_equals + 1
+  } else {
+    after_equals
+  }
+  self.context = LongBracket(level, style)
+  self.long_bracket(line, start, level, style)
 }
 
 ///|
-fn init {
-  register()
+fn State::quoted(
+  self : State,
+  line : String,
+  pos : Int32,
+  quote : UInt16,
+) -> (Int32, String?) {
+  let (end, continued) = @lexer.quoted_end(line, pos.max(0), quote)
+  self.context = if continued { Quoted(quote) } else { Normal }
+  (pos.max(end), Some("string"))
+}
+
+///|
+fn State::read_token(
+  self : State,
+  line : String,
+  pos : Int32,
+  width : (UInt16) -> Int32,
+  current : (Int32) -> String,
+) -> (Int32, String?) {
+  if line.get(pos) is Some(c) && @tokenizer.is_space(c) {
+    return (@tokenizer.whitespace_end(line, pos), None)
+  }
+  match self.context {
+    LongBracket(level, style) =>
+      return self.long_bracket(line, pos, level, style)
+    Quoted(q) => return self.quoted(line, pos, q)
+    Normal => ()
+  }
+  let (end, style) = match line.get(pos) {
+    Some('-') if line.get(pos + 1) == Some('-') => {
+      if line.get(pos + 2) == Some('[') && line.get(pos + 3) == Some('[') {
+        return self.open_bracket(line, pos + 4, "comment")
+      }
+      return (line.length(), Some("comment"))
+    }
+    Some('\'' | '"' as q) => return self.quoted(line, pos + 1, q)
+    Some('[') if line.get(pos + 1) is Some('[' | '=') =>
+      return self.open_bracket(line, pos + 1, "string")
+    Some('0'..<='9') =>
+      (
+        @lexer.take_while(line, pos + 1, u => {
+          @lexer.ascii_word(u) || u is ('.' | '%')
+        }),
+        Some("number"),
+      )
+    Some(c) if @lexer.ascii_word(c) =>
+      (
+        @lexer.take_while(line, pos + 1, u => {
+          @lexer.ascii_word(u) || u is ('\\' | '-' | '.')
+        }),
+        Some("variable"),
+      )
+    Some(c) => (pos + width(c), None)
+    None if pos < 0 => (pos + 1, None)
+    // At end of line the JS mode tests /\w/ against undefined, which matches.
+    None => (pos, Some("variable"))
+  }
+  // A containing editor mode can leave stream.start behind stream.pos.
+  // Classification and indentation both use the complete current() slice.
+  let word = current(end)
+  let lower = word[:].to_lower().to_owned()
+  match lower {
+    "function" | "if" | "repeat" | "do" | "(" | "{" => self.depth += 1
+    "end" | "until" | ")" | "}" => self.depth -= 1
+    _ => ()
+  }
+  let style = if style != Some("variable") {
+    style
+  } else if is_keyword(lower) {
+    Some("keyword")
+  } else if is_builtin(lower) {
+    Some("builtin")
+  } else if (self.is_special)(word) {
+    Some("variable-2")
+  } else {
+    style
+  }
+  (end, style)
+}
+
+///|
+/// Return the indentation in columns for the following text.
+/// `text_after` starts at the first non-indentation character.
+pub fn State::indent(self : State, text_after : String) -> Int32 {
+  let closing = ["end", "until", ")", "}", "else"].any(p => {
+    text_after.clamped_view(end=p.length()).equal_ignore_ascii_case(p)
+  })
+  self.base + self.indent_unit * (self.depth - (if closing { 1 } else { 0 }))
+}
+
+///|
+/// Tokenize a Lua line and retain the indentation and lexical state.
+///
+/// ```mbt check
+/// test {
+///   let s = @lua.State::new()
+///   assert_eq(s.tokenize_line("function f()")[0].style, Some("keyword"))
+///   assert_eq(s.indent("return 0"), 2)
+/// }
+/// ```
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+) -> Array[@tokenizer.Span] {
+  @tokenizer.spans(line, pos => {
+    self.read_token(line, pos, @tokenizer.scalar_width, end => {
+      line[pos:end].to_owned()
+    })
+  }).collect()
+}
+
+///|
+/// Tokenize a Lua document into line-relative UTF-16 spans at Unicode scalar boundaries.
+///
+/// ```mbt check
+/// test {
+///   assert_eq(@lua.tokenize("[=[😀\n]=]")[1][0].style, Some("string"))
+/// }
+/// ```
+pub fn tokenize(
+  text : String,
+  is_special~ : (String) -> Bool = _ => false,
+) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new(is_special~)
+  @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }
