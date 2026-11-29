@@ -135,3 +135,50 @@ test "continued link titles may backtrack into leading whitespace for their body
     tokens.map(t => (t.start, t.end, t.style)).contains((1, 4, Some("string"))),
   )
 }
+
+///|
+test "only a line-initial fence within three columns closes even inside a child comment" {
+  for
+    (prefix, closes) in [
+      ("", true),
+      (" ", true),
+      ("  ", true),
+      ("   ", true),
+      ("    ", false),
+      ("\t", false),
+      ("x", false),
+    ] {
+    let s = @markdown.State::new()
+    ignore(s.tokenize_line("~~~javascript"))
+    ignore(s.tokenize_line("/* open"))
+    ignore(s.tokenize_line(prefix + "~~~"))
+    let following = styles(s.tokenize_line("*paragraph*"))
+    assert_eq(following.contains(Some("em")), closes)
+    if !closes {
+      assert_true(following.contains(Some("comment")))
+    }
+  }
+}
+
+///|
+test "closer indentation is relative to list content and counts a tab as four" {
+  for
+    (prefix, closes) in [
+      ("  ", true),
+      ("\t", true),
+      ("     ", true),
+      ("      ", false),
+    ] {
+    let s = @markdown.State::new()
+    ignore(s.tokenize_line("- item"))
+    ignore(s.tokenize_line("  ~~~javascript"))
+    ignore(s.tokenize_line("  /* open"))
+    ignore(s.tokenize_line(prefix + "~~~"))
+    assert_eq(
+      styles(s.tokenize_line("  *paragraph*"))
+      .iter()
+      .any(style => style is Some(value) && value.contains("em")),
+      closes,
+    )
+  }
+}

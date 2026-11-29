@@ -27,6 +27,7 @@ priv enum Fn {
   BlockNormal
   HtmlBlock
   Local
+  ClosingFence
   InlineNormal
   LinkInline
   LinkHref
@@ -129,6 +130,15 @@ fn[T] run_fn(f : Fn, stream : Cursor[T], st : MdState[T]) -> String? {
     BlockNormal => block_normal(stream, st)
     HtmlBlock => html_block(stream, st)
     Local => local_block(stream, st)
+    ClosingFence => {
+      stream.skip_to_end()
+      if st.conf.highlight_formatting {
+        st.formatting = Some(["code-block"])
+      }
+      let style = get_type(st)
+      st.leave_fence()
+      style
+    }
     InlineNormal => inline_normal(stream, st)
     LinkInline => link_inline(stream, st)
     LinkHref => link_href(stream, st)
@@ -391,37 +401,26 @@ fn[T] html_block(stream : Cursor[T], st : MdState[T]) -> String? {
 }
 
 ///|
+fn[T] MdState::leave_fence(self : MdState[T]) -> Unit {
+  self.local_state = None
+  self.block = BlockNormal
+  self.f = InlineNormal
+  self.fence = None
+  self.code = 0
+  self.this_line.fenced_code_end = true
+}
+
+///|
 fn[T] local_block(stream : Cursor[T], st : MdState[T]) -> String? {
-  let conf = st.conf
-  let curr_list_ind = st.list_stack.last().unwrap_or(0)
-  let has_exited_list = st.indentation < curr_list_ind
-  let max_fenced_end_ind = curr_list_ind + 3
-  match st.fence {
-    Some(end_re) =>
-      if st.indentation <= max_fenced_end_ind &&
-        (has_exited_list || stream.fence_end(end_re)) {
-        if conf.highlight_formatting {
-          st.formatting = Some(["code-block"])
-        }
-        let return_type = if !has_exited_list { get_type(st) } else { None }
-        st.local_state = None
-        st.block = BlockNormal
-        st.f = InlineNormal
-        st.fence = None
-        st.code = 0
-        st.this_line.fenced_code_end = true
-        if has_exited_list {
-          return switch_block(stream, st, st.block)
-        }
-        return return_type
-      }
-    None => ()
+  if st.indentation < st.list_stack.last().unwrap_or(0) {
+    st.leave_fence()
+    return switch_block(stream, st, BlockNormal)
   }
   match st.local_state {
     Some(ls) => stream.read_child(ls)
     _ => {
       stream.skip_to_end()
-      Some(conf.tt("code"))
+      Some(st.conf.tt("code"))
     }
   }
 }
@@ -961,6 +960,24 @@ fn[T] MdState::read(
     // Reset state.trailingSpace
     self.trailing_space = 0
     self.trailing_space_new_line = false
+    // A closing fence belongs to Markdown even when the child would swallow
+    // the indentation or an entire delimiter inside a multiline token.
+    if self.block == Local && self.fence is Some(opening) {
+      let from = slice_index(stream.string, stream.pos)
+      let end = @tokenizer.whitespace_end(stream.string, from)
+      let list_indent = self.list_stack.last().unwrap_or(0)
+      let width = indentation_width(stream.string.unsafe_view(start=from, end~))
+      if width >= list_indent &&
+        width <= list_indent + 3 &&
+        is_fence_end(stream.string, end, opening) {
+        self.f = ClosingFence
+        if end > from {
+          stream.pos += end - from
+          return None
+        }
+        return run_fn(ClosingFence, stream, self)
+      }
+    }
     if self.local_state is None {
       self.f = self.block
       if self.f != HtmlBlock {

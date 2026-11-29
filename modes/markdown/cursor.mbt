@@ -229,14 +229,6 @@ fn is_fence_end(line : String, from : Int32, opening : String) -> Bool {
 }
 
 ///|
-fn[T] Cursor::fence_end(self : Cursor[T], opening : String) -> Bool {
-  let from = slice_index(self.string, self.pos)
-  guard is_fence_end(self.string, from, opening) else { return false }
-  self.pos += self.string.length() - from
-  true
-}
-
-///|
 fn is_space(ch : String) -> Bool {
   ch.get(0) is Some(c) && @tokenizer.is_space(c)
 }
