@@ -29,3 +29,15 @@ test "segment bounds use the same scalar alignment as their text" {
   assert_eq(segment.whitespace_end(), -3)
   assert_eq(line.segment(100, 200).column(0), 4)
 }
+
+///|
+test "signed virtual origins retain visual columns outside the physical line" {
+  let negative = @tokenizer.Line::new("\tx", tab_size=4, start=-2)
+  assert_eq(negative.start, -2)
+  assert_eq(negative.column(1), 6)
+  assert_eq(negative.indentation(), 6)
+  let after = @tokenizer.Line::new("\tx", tab_size=4, start=5)
+  assert_eq(after.start, 5)
+  assert_eq(after.column(0), -8)
+  assert_eq(after.indentation(), -4)
+}

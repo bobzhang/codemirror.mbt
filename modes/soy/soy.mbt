@@ -117,7 +117,7 @@ fn prepend(list : Vars?, element : String) -> Vars? {
 priv struct Context {
   previous_context : Context?
   tag : String
-  mut kind : String?
+  kind : String?
   scope : Vars?
 }
 
@@ -201,7 +201,14 @@ fn[T] token_until(
       end
     }
   }
-  let (next, style) = read(last_local(state), end, state.indent)
+  // StringStream matches on a normalized suffix but cuts the original line
+  // using its signed cursor plus the match index.
+  let limit = if end == stream.string.length() {
+    end
+  } else {
+    slice_index(stream.string, stream.pos + (end - from))
+  }
+  let (next, style) = read(last_local(state), limit, state.indent)
   stream.pos = next
   style
 }
@@ -605,13 +612,12 @@ fn[T] token(stream : Stream, state : Model[T], read : LocalRead[T]) -> String? {
             match stream.match_re(Kind, consume=false) {
               Some(m) => {
                 let kind = m.capture.unwrap_or("")
-                context.kind = Some(kind)
-                let child = (conf.child)(kind)
+                state.context = Some({ ..context, kind: Some(kind), })
                 let cur = last_local(state)
                 state.indent += (conf.indent)(cur, "", "")
                   .bind(x => x)
                   .unwrap_or(0)
-                state.local_states.push(child)
+                state.local_states.push((conf.child)(kind))
               }
               None => ()
             }

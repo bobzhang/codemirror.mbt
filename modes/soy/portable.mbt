@@ -99,9 +99,8 @@ pub fn State::tokenize_line(
             lim == limit &&
             origin == hidden => r
           _ => {
-            let origin = hidden.clamp(min=0, max=line.length())
-            if physical.start != origin {
-              physical = @tokenizer.Line::new(line, tab_size~, start=origin)
+            if physical.start != hidden {
+              physical = @tokenizer.Line::new(line, tab_size~, start=hidden)
             }
             let from = cursor.start
             let segment = if from == 0 && limit == line.length() {

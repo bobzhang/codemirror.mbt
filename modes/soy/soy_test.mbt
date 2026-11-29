@@ -73,3 +73,24 @@ test "interleaved template islands retain their positions on a long HTML line" {
   assert_eq(spans.filter(t => t.style == Some("tag")).length(), 512)
   assert_eq(spans.last().unwrap().end, line.length())
 }
+
+///|
+test "short XML lines retain the enclosing Soy indentation beyond EOL" {
+  let s = @soy.State::new()
+  for line in ["{template .a}", "{if 1}", "<x"] {
+    ignore(s.tokenize_line(line))
+  }
+  assert_eq(s.indent("attr"), Some(4))
+  let neg=@soy.State::new()
+  ignore(neg.tokenize_line("</>"))
+  assert_eq(neg.indent("attr"),Some(-2))
+  ignore(neg.tokenize_line("<x"))
+  assert_eq(neg.indent("attr"),Some(4))
+}
+
+///|
+test "a literal HTML script can look through a closing tag inside a JavaScript comment" {
+  let s=@soy.State::new()
+  let line="{literal}<script>async /*</script>*/ f{/literal}"
+  assert_true(styled(s,line).contains(("async",Some("keyword"))))
+}

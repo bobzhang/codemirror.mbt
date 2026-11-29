@@ -10,3 +10,8 @@ The editor adapter resolves the configured child modes through CodeMirror.
 Standalone runs the corresponding built-in MoonBit scanners. A supplementary
 character receives the style of its first UTF-16 unit, and each span ends
 at a complete character.
+
+Copying an editor state inside a partial opening tag isolates its content kind.
+A fork that selects JavaScript or CSS can therefore finish independently of a
+fork that keeps the default HTML. CodeMirror 5 shares the partially built
+context, which can leave the other fork without a child mode on its closing tag.

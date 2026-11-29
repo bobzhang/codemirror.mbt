@@ -113,7 +113,9 @@ fn at(line : String, pos : Int32, lit : String) -> Bool {
 
 ///|
 fn Stream::match_str(self : Stream, s : String, consume~ : Bool = true) -> Bool {
-  if at(self.string, slice_index(self.string, self.pos), s) {
+  let from = slice_index(self.string, self.pos)
+  if slice_index(self.string, self.pos + s.length()) - from == s.length() &&
+    at(self.string, from, s) {
     if consume {
       self.pos += s.length()
     }

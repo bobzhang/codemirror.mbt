@@ -21,27 +21,29 @@ priv struct Columns {
 }
 
 ///|
-/// The optional virtual start is a UTF-16 offset in the line.
+/// The optional virtual start is a signed UTF-16 offset. Embedding modes
+/// can place it outside a short line. Each unit beyond either end has width one.
 pub fn Line::new(
   text : String,
   tab_size~ : Int32 = 8,
   start~ : Int32 = 0,
 ) -> Line {
   let size = if tab_size == 0 { 8 } else { tab_size }
-  let start = start.max(0).min(text.length())
+  let inside = start.clamp(min=0, max=text.length())
   let prefix = whitespace_end(text, 0)
   let mut column = 0
   let mut indent = 0
   let mut origin = 0
-  for i in 0..<start.max(prefix) {
+  for i in 0..<inside.max(prefix) {
     column += if text[i] == '\t' { size - column % size } else { 1 }
     if i + 1 == prefix {
       indent = column
     }
-    if i + 1 == start {
+    if i + 1 == inside {
       origin = column
     }
   }
+  origin += start - inside
   {
     text,
     start,
