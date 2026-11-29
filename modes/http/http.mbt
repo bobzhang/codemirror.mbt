@@ -1,156 +1,148 @@
-// HTTP mode (port of mode/http/http.js).
-
 ///|
-using @js {type RegExp}
-
-///|
-priv enum Cur {
+priv enum Phase {
   Start
-  ResponseStatusCode
-  ResponseStatusText
-  RequestPath
-  RequestProtocol
+  StatusCode
+  StatusText
+  Path
+  Protocol
   Header
   Body
 }
 
 ///|
-priv struct HttpState {
-  mut cur : Cur
+pub struct State {
+  priv mut phase : Phase
 }
 
 ///|
-fn fail_first_line(stream : @mode.StringStream, state : HttpState) -> String? {
-  stream.skip_to_end()
-  state.cur = Header
-  Some("error")
+/// Start an HTTP request or response.
+pub fn State::new() -> State {
+  { phase: Start, }
 }
 
 ///|
-let http_version_re : RegExp = RegExp::new("^HTTP\\/\\d\\.\\d")
-
-///|
-let method_re : RegExp = RegExp::new("^[A-Z]+")
-
-///|
-let blank_re : RegExp = RegExp::new("[ \\t]")
-
-///|
-let digits_re : RegExp = RegExp::new("^\\d+")
-
-///|
-let non_space_re : RegExp = RegExp::new("\\S")
-
-///|
-let protocol_re : RegExp = RegExp::new("^HTTP\\/\\d\\.\\d$")
-
-///|
-let header_name_re : RegExp = RegExp::new("^.*?:")
-
-///|
-impl @mode.ModeState for HttpState with fn copy(self) {
-  { ..self, }
-}
-
-///|
-impl @mode.ModeState for HttpState with fn token(self, stream) {
-  let state = self
-  match state.cur {
-    Header | Body => ()
-    _ => if stream.eat_space() { return None }
-  }
-  match state.cur {
-    Start =>
-      if stream.matches(http_version_re) {
-        state.cur = ResponseStatusCode
-        Some("keyword")
-      } else if stream.matches(method_re) &&
-        blank_re.matches(stream.peek().unwrap_or("undefined")) {
-        state.cur = RequestPath
-        Some("keyword")
-      } else {
-        fail_first_line(stream, state)
-      }
-    ResponseStatusCode =>
-      match stream.match_re(digits_re) {
-        None => fail_first_line(stream, state)
-        Some(code) => {
-          state.cur = ResponseStatusText
-          let mut status = 0.0
-          for c in code.text() {
-            status = status * 10.0 + (c.to_int() - '0'.to_int()).to_double()
-          }
-          Some(
-            if status >= 100.0 && status < 200.0 {
-              "positive informational"
-            } else if status >= 200.0 && status < 300.0 {
-              "positive success"
-            } else if status >= 300.0 && status < 400.0 {
-              "positive redirect"
-            } else if status >= 400.0 && status < 500.0 {
-              "negative client-error"
-            } else if status >= 500.0 && status < 600.0 {
-              "negative server-error"
-            } else {
-              "error"
-            },
-          )
-        }
-      }
-    ResponseStatusText => {
-      stream.skip_to_end()
-      state.cur = Header
-      None
-    }
-    RequestPath => {
-      ignore(stream.eat_while_re(non_space_re))
-      state.cur = RequestProtocol
-      Some("string-2")
-    }
-    RequestProtocol =>
-      if stream.matches(protocol_re) {
-        state.cur = Header
-        Some("keyword")
-      } else {
-        fail_first_line(stream, state)
-      }
-    Header =>
-      if stream.sol() && stream.eat_re(blank_re) is None {
-        if stream.matches(header_name_re) {
-          Some("atom")
-        } else {
-          stream.skip_to_end()
-          Some("error")
-        }
-      } else {
-        stream.skip_to_end()
-        Some("string")
-      }
-    Body => {
-      stream.skip_to_end()
-      None
-    }
+fn version_end(line : String, pos : Int32) -> Int32? {
+  guard line.get(pos) == Some('H') else { return None }
+  lexmatch line[pos:] {
+    (re"^HTTP/[0-9][.][0-9]" as version, after=_) =>
+      Some(pos + version.length())
+    _ => None
   }
 }
 
 ///|
-impl @mode.ModeState for HttpState with fn blank_line(self) {
-  self.cur = Body
-  None
+fn status_style(line : String, start : Int32, end : Int32) -> String {
+  // Ignore leading zeroes before classifying the three significant digits.
+  let first = @lexer.take_while(line, start, c => c == '0')
+  if end - first != 3 {
+    return "error"
+  }
+  match line[first] {
+    '1' => "positive informational"
+    '2' => "positive success"
+    '3' => "positive redirect"
+    '4' => "negative client-error"
+    '5' => "negative server-error"
+    _ => "error"
+  }
 }
 
 ///|
-pub fn register() -> Unit {
-  @mode.define_mode("http", (_, _) => {
-    @mode.Mode::new("http", _ => {
-      let st : HttpState = { cur: Start, }
-      st
-    })
-  })
-  @mode.define_mime("message/http", @mode.ModeSpec::new("http"))
+fn State::read_token(
+  self : State,
+  line : String,
+  pos : Int32,
+  sol : Bool,
+) -> (Int32, String?) {
+  let end = line.length()
+  match self.phase {
+    Body => return (end, None)
+    Header => {
+      if !sol || line.get(pos) is Some(' ' | '\t') {
+        return (end, Some("string"))
+      }
+      let colon = @lexer.take_while(line, pos, c => {
+        !(c is (':' | '\r' | '\n' | '\u{2028}' | '\u{2029}'))
+      })
+      if line.get(colon) == Some(':') {
+        return (colon + 1, Some("atom"))
+      }
+      return (end, Some("error"))
+    }
+    _ => ()
+  }
+  let space = @tokenizer.whitespace_end(line, pos)
+  if space > pos {
+    return (space, None)
+  }
+  match self.phase {
+    Start => {
+      if version_end(line, pos) is Some(next) {
+        self.phase = StatusCode
+        return (next, Some("keyword"))
+      }
+      let method_end = @lexer.take_while(line, pos, c => c is ('A'..<='Z'))
+      if method_end > pos && line.get(method_end) is Some(' ' | '\t') {
+        self.phase = Path
+        return (method_end, Some("keyword"))
+      }
+    }
+    StatusCode => {
+      let digits = @lexer.take_while(line, pos, c => c is ('0'..<='9'))
+      if digits > pos {
+        self.phase = StatusText
+        return (digits, Some(status_style(line, pos, digits)))
+      }
+    }
+    StatusText => {
+      self.phase = Header
+      return (end, None)
+    }
+    Path => {
+      self.phase = Protocol
+      return (
+        @lexer.take_while(line, pos, c => !@tokenizer.is_space(c)).max(pos),
+        Some("string-2"),
+      )
+    }
+    Protocol if version_end(line, pos) == Some(end) => {
+      self.phase = Header
+      return (end, Some("keyword"))
+    }
+    _ => ()
+  }
+  self.phase = Header
+  (end, Some("error"))
 }
 
 ///|
-fn init {
-  register()
+/// Tokenize one HTTP line, keeping the message state for subsequent lines.
+///
+/// ```mbt check
+/// test {
+///   let s = @http.State::new()
+///   assert_eq(s.tokenize_line("GET / HTTP/1.1")[2].style, Some("string-2"))
+/// }
+/// ```
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+) -> Array[@tokenizer.Span] {
+  if line.is_empty() {
+    self.phase = Body
+  }
+  @tokenizer.spans(line, pos => self.read_token(line, pos, pos == 0)).collect()
+}
+
+///|
+/// Tokenize an HTTP message into line-relative UTF-16 spans.
+///
+/// ```mbt check
+/// test {
+///   assert_eq(@http.tokenize("HTTP/1.1 200 OK\r\n").length(), 2)
+/// }
+/// ```
+pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new()
+  @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }
