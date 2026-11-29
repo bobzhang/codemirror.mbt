@@ -182,7 +182,7 @@ fn State::reader(
       }
     }
     let (end, style) = html(start, pos)
-    let current = line[start:end].to_owned()
+    let current = @lexer.scalar_slice(line, start, end)
     let tag = () => self.html.tag_name().map(n => n.to_lower())
     if self.routing.observe(
         style,
