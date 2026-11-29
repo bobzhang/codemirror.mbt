@@ -1,9 +1,6 @@
 // Go mode (port of mode/go/go.js).
 
 ///|
-using @js {type RegExp}
-
-///|
 let keywords : Array[String] = [
   "break", "case", "chan", "const", "continue", "default", "defer", "else", "fallthrough",
   "for", "func", "go", "goto", "if", "import", "interface", "map", "package", "range",
@@ -20,28 +17,26 @@ let atoms : Array[String] = [
 ]
 
 ///|
-let operator_re : RegExp = RegExp::new("[+\\-*&^%:=<>!|\\/]")
+fn ascii_word(c : UInt16) -> Bool {
+  match c {
+    'a'..<='z' | 'A'..<='Z' | '0'..<='9' | '_' => true
+    _ => false
+  }
+}
 
 ///|
-let number_start_re : RegExp = RegExp::new("[\\d\\.]")
-
-///|
-let frac_re : RegExp = RegExp::new("^[0-9_]+([eE][\\-+]?[0-9_]+)?")
-
-///|
-let hex_re : RegExp = RegExp::new("^[xX][0-9a-fA-F_]+")
-
-///|
-let oct_re : RegExp = RegExp::new("^[0-7_]+")
-
-///|
-let dec_re : RegExp = RegExp::new("^[0-9_]*\\.?[0-9_]*([eE][\\-+]?[0-9_]+)?")
-
-///|
-let punc_re : RegExp = RegExp::new("[\\[\\]{}\\(\\),;\\:\\.]")
-
-///|
-let ident_re : RegExp = RegExp::new("[\\w\\$_\\xa1-\\uffff]")
+/// Match the same numeric prefix as CodeMirror 5, including its leading-zero
+/// branch and a standalone dot. An incomplete exponent stays in the stream.
+fn number_length(rest : StringView) -> Int32 {
+  lexmatch rest with longest {
+    (re"^0[xX][0-9a-fA-F_]+" as n, after=_) => n.length()
+    (re"^0[0-7_]*" as n, after=_) => n.length()
+    (re"^[1-9][0-9_]*[.]?[0-9_]*([eE][+\-]?[0-9_]+)?" as n, after=_) =>
+      n.length()
+    (re"^[.][0-9_]+([eE][+\-]?[0-9_]+)?" as n, after=_) => n.length()
+    _ => 1
+  }
+}
 
 ///|
 /// Contexts are shared between copies of the state (their type is updated
@@ -72,24 +67,18 @@ priv struct GoState {
 
 ///|
 fn token_base(stream : @mode.StringStream, state : GoState) -> String? {
-  let ch = stream.next().unwrap_or("")
+  guard stream.next() is Some(ch) else { return None }
+  let unit = ch[0]
   if ch == "\"" || ch == "'" || ch == "`" {
     state.tokenize = Some(Str(ch))
     return run(Str(ch), stream, state)
   }
-  if number_start_re.matches(ch) {
-    if ch == "." {
-      ignore(stream.match_re(frac_re))
-    } else if ch == "0" {
-      if !stream.matches(hex_re) {
-        ignore(stream.match_re(oct_re))
-      }
-    } else {
-      ignore(stream.match_re(dec_re))
-    }
+  if (unit >= '0' && unit <= '9') || unit == '.' {
+    let start = stream.pos - 1
+    stream.pos = start + number_length(stream.string.clamped_view(start~))
     return Some("number")
   }
-  if punc_re.matches(ch) {
+  if "[]{}(),;:.".contains_code_unit(unit) {
     state.cur_punc.val = Some(ch)
     return None
   }
@@ -103,11 +92,19 @@ fn token_base(stream : @mode.StringStream, state : GoState) -> String? {
       return Some("comment")
     }
   }
-  if operator_re.matches(ch) {
-    ignore(stream.eat_while_re(operator_re))
+  let operators = "+-*&^%:=<>!|/"
+  if operators.contains_code_unit(unit) {
+    while !stream.eol() &&
+          operators.contains_code_unit(stream.string[stream.pos]) {
+      stream.pos += 1
+    }
     return Some("operator")
   }
-  ignore(stream.eat_while_re(ident_re))
+  while !stream.eol() {
+    let c = stream.string[stream.pos]
+    guard ascii_word(c) || c == '$' || c >= 0xA1 else { break }
+    stream.pos += 1
+  }
   let cur = stream.current()
   if keywords.contains(cur) {
     if cur == "case" || cur == "default" {
@@ -226,7 +223,10 @@ impl @mode.ModeState for GoState with fn token(self, stream) {
 }
 
 ///|
-let case_re : RegExp = RegExp::new("^(?:case|default)\\b")
+fn starts_label(text : String, keyword : String) -> Bool {
+  text.has_prefix(keyword) &&
+  (text.length() == keyword.length() || !ascii_word(text[keyword.length()]))
+}
 
 ///|
 impl @mode.ModeState for GoState with fn indent(self, text_after, _line) {
@@ -234,12 +234,14 @@ impl @mode.ModeState for GoState with fn indent(self, text_after, _line) {
     return None
   }
   let ctx = self.context
-  let first_char = @js.str_char_at(text_after, 0)
-  if ctx.type_ == "case" && case_re.matches(text_after) {
+  if ctx.type_ == "case" &&
+    (starts_label(text_after, "case") || starts_label(text_after, "default")) {
     self.context.type_ = "}"
     return Some(ctx.indented)
   }
-  let closing = first_char == ctx.type_
+  let closing = ctx.type_.length() == 1 &&
+    text_after.length() > 0 &&
+    text_after[0] == ctx.type_[0]
   if ctx.align == Some(true) {
     Some(ctx.column + (if closing { 0 } else { 1 }))
   } else {
