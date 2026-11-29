@@ -512,23 +512,72 @@ pub fn State::line_reader(
   self : State,
   source : @tokenizer.Line,
 ) -> (Int32) -> (Int32, String?) {
+  let read = self.reader(source, @tokenizer.scalar_width)
+  pos => {
+    let (end, style) = read(pos, pos)
+    if end == pos && pos < source.text.length() {
+      read(pos, pos)
+    } else {
+      (end, style)
+    }
+  }
+}
+
+///|
+/// Read one child transition at the current UTF-16 position while retaining
+/// the enclosing token start. A transition can return an empty token.
+pub fn State::raw_line_reader(
+  self : State,
+  source : @tokenizer.Line,
+) -> (Int32, Int32) -> (Int32, String?) {
+  self.reader(source, _ => 1)
+}
+
+///|
+fn State::reader(
+  self : State,
+  source : @tokenizer.Line,
+  width : (UInt16) -> Int32,
+) -> (Int32, Int32) -> (Int32, String?) {
   let line = source.text
   let stream : Stream = {
     line,
     start: 0,
     pos: 0,
-    width: @tokenizer.scalar_width,
-    slice: (start, end) => line[start:end].to_owned(),
+    width,
+    slice: (start, end) => {
+      let i = if start < 0 {
+        (line.length() + start).max(0)
+      } else {
+        start.min(line.length())
+      }
+      let j = if end < 0 {
+        (line.length() + end).max(0)
+      } else {
+        end.min(line.length())
+      }
+      guard j > i else { return "" }
+      // A raw callback can start or end inside a scalar. Preserve the unmatched
+      // unit as a replacement for word lookup without constructing invalid UTF-16.
+      let split_start = line[i].is_trailing_surrogate()
+      let split_end = j < line.length() && line[j].is_trailing_surrogate()
+      if split_start || split_end {
+        let lo = if split_start { i + 1 } else { i }
+        let hi = if split_end { j - 1 } else { j }
+        (if split_start { "�" } else { "" }) +
+        line[lo:hi].to_owned() +
+        (if split_end { "�" } else { "" })
+      } else {
+        line[i:j].to_owned()
+      }
+    },
     lowercase: w => w.to_lower(),
     indentation: () => source.indentation(),
   }
-  pos => {
-    stream.start = pos
+  (start, pos) => {
+    stream.start = start
     stream.pos = pos
-    let first = self.read(stream)
-    // An unquoted URL can stop immediately before a closing ')' on a new
-    // line. Let the base tokenizer consume it after the string state exits.
-    let style = if stream.pos == pos { self.read(stream) } else { first }
+    let style = self.read(stream)
     (stream.pos, style)
   }
 }
