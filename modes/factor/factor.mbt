@@ -29,6 +29,34 @@ fn line_break(c : UInt16) -> Bool {
 }
 
 ///|
+fn dot_end(line : String, from : Int32) -> Int32 {
+  let n = line.length()
+  let first = from + (n - from).min(32)
+  for i in from..<first {
+    if line_break(line[i]) {
+      return i
+    }
+  }
+  // Bounded UTF-16 searches handle long line comments without scanning
+  // past later short comments and line separators.
+  for pos = first, size = 128; pos < n; {
+    let limit = pos + (n - pos).min(size)
+    let mut stop = limit
+    for c in [('\n' : UInt16), '\r', 0x2028, 0x2029] {
+      if line.unsafe_view(start=pos, end=stop).find_code_unit(c) is Some(offset) {
+        stop = pos + offset
+      }
+    }
+    if stop < limit {
+      return stop
+    }
+    continue limit, (size * 2).min(32768)
+  } nobreak {
+    n
+  }
+}
+
+///|
 fn nonspace_end(line : String, from : Int32) -> Int32 {
   @lexer.take_while(line, from, c => !@tokenizer.is_space(c))
 }
@@ -171,13 +199,16 @@ fn State::word_end(
     from < stop {
     // An editor may shorten or replace its stream between tokens. Validate
     // only the remaining word and its terminator, including the old EOF.
+    // Compare the sliced strings: StringView equality first compares both
+    // entire backing strings on JS, including text beyond the word.
     if immutable_line ||
       (
         stop <= line.length() &&
         line.get(stop) == previous.get(stop) &&
-        line.unsafe_view(start=from, end=stop) ==
-        previous.unsafe_view(start=from, end=stop)
+        line.unsafe_view(start=from, end=stop).to_owned() ==
+        previous.unsafe_view(start=from, end=stop).to_owned()
       ) {
+      self.word_hint = Some((line, from, stop))
       return stop
     }
   }
@@ -221,11 +252,11 @@ fn State::read_token(
       let end = match self.phase {
         StringLiteral => self.quoted(line, from, false)
         TripleString => self.quoted(line, from, true)
-        _ => @lexer.take_while(line, from, c => !line_break(c))
+        _ => dot_end(line, from)
       }
       // An empty .* match at a Unicode line separator would stall the editor.
       return (
-        if end == from && pos < line.length() {
+        if end == from && c is Some(unit) && line_break(unit) {
           pos + 1
         } else {
           delta + end
@@ -257,10 +288,7 @@ fn State::read_token(
     return (delta + nonspace_end(line, from), Some("tag"))
   }
   if unit == '!' || literal(line, from, "#!") {
-    return (
-      delta + @lexer.take_while(line, from + 1, c => !line_break(c)),
-      Some("comment"),
-    )
+    return (delta + dot_end(line, from + 1), Some("comment"))
   }
   if literal(line, from, "\"\"\"") {
     self.phase = TripleString

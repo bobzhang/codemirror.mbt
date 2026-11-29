@@ -117,3 +117,16 @@ test "unterminated strings and adjacent vocabulary openings retain progress" {
     ("x\"", Some("string")),
   ])
 }
+
+///|
+test "long comments end at the first JavaScript line separator" {
+  let s = @factor.State::new()
+  let prefix = "!" + "a".repeat(40000)
+  assert_eq(tokens(s, prefix + "\u2029!b\u2028c"), [
+    (prefix, Some("comment")),
+    ("\u2029", None),
+    ("!b", Some("comment")),
+    ("\u2028", None),
+    ("c", Some("variable")),
+  ])
+}

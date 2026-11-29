@@ -44,3 +44,22 @@ test "a shortened or replaced editor word invalidates its old quote bound" {
     assert_eq(stream.pos, expected_end)
   }
 }
+
+///|
+test "empty detached streams keep their raw cursor in each string phase" {
+  let mode = @mode.get_mode(
+    @mode.ModeConfig::new(),
+    @mode.ModeSpec::new("factor"),
+  )
+  for opener in ["\"", "\"\"\"", "STRING: "] {
+    let s = @mode.start_state(mode)
+    let enter = @mode.StringStream::new(opener)
+    while !enter.eol() {
+      ignore(s.token(enter))
+    }
+    let empty = @mode.StringStream::new("")
+    empty.pos = -1
+    assert_eq(s.token(empty), Some("string"))
+    assert_eq(empty.pos, -1)
+  }
+}
