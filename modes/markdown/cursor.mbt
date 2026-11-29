@@ -289,9 +289,9 @@ fn[T] Cursor::link_body(self : Cursor[T], closing : String) -> Unit {
   let open : UInt16 = if close == ')' { '(' } else { '[' }
   let ahead = (self.lookahead)()
   let cached = if close == ')' { ahead.parens } else { ahead.brackets }
-  if cached is Some(hits) {
-    if hits[from] >= 0 {
-      self.pos += hits[from] - from
+  if cached is Some((origin, hits)) && from >= origin {
+    if hits[from - origin] >= 0 {
+      self.pos += hits[from - origin] - from
     }
     return
   }
@@ -321,7 +321,11 @@ fn[T] Cursor::link_body(self : Cursor[T], closing : String) -> Unit {
   // Ordinary successful links scan only the text they consume. A long failed
   // match, however, leaves the next raw callback just one unit further along.
   if i - from >= 32 {
-    let hits = link_closers(line, open, close)
+    let origin = match cached {
+      Some((_, old)) => (from - old.length()).max(0)
+      None => from
+    }
+    let hits = (origin, link_closers(line, origin, open, close))
     if close == ')' {
       ahead.parens = Some(hits)
     } else {
@@ -346,8 +350,9 @@ priv struct Lookahead {
   line : String
   mut regex_text : (Int32, StringView)?
   mut first_trailing_space : Int32?
-  mut parens : FixedArray[Int32]?
-  mut brackets : FixedArray[Int32]?
+  mut fence_indent : (Int32, Int32, Int32)?
+  mut parens : (Int32, FixedArray[Int32])?
+  mut brackets : (Int32, FixedArray[Int32])?
 }
 
 ///|
@@ -356,6 +361,7 @@ fn Lookahead::new(line : String) -> Lookahead {
     line,
     regex_text: None,
     first_trailing_space: None,
+    fence_indent: None,
     parens: None,
     brackets: None,
   }
@@ -429,32 +435,56 @@ fn[T] Cursor::remaining_spaces(self : Cursor[T]) -> Bool {
 /// a second opener fails, while a closer returns to the outer state.
 fn link_closers(
   line : String,
+  from : Int32,
   open : UInt16,
   close : UInt16,
 ) -> FixedArray[Int32] {
-  let hits = FixedArray::make(line.length() + 2, -1)
+  let hits = FixedArray::make(line.length() - from + 2, -1)
   let mut nested = -1
   let mut nested_after_next = -1
-  for i = line.length() - 1; i >= 0; i = i - 1 {
+  for j = line.length() - from - 1; j >= 0; j = j - 1 {
+    let i = from + j
     let old_nested = nested
     let c = line[i]
     if c == close {
-      hits[i] = i
-      nested = hits[i + 1]
+      hits[j] = i
+      nested = hits[j + 1]
     } else if c == open {
-      hits[i] = nested
+      hits[j] = nested
       nested = -1
     } else if c == '\\' {
       if line.get(i + 1) is Some(next) && dot(next) {
-        hits[i] = hits[i + 2]
+        hits[j] = hits[j + 2]
         nested = nested_after_next
       } else {
         nested = -1
       }
     } else {
-      hits[i] = hits[i + 1]
+      hits[j] = hits[j + 1]
     }
     nested_after_next = old_nested
   }
   hits
+}
+
+///|
+fn Lookahead::leading_indent(
+  self : Lookahead,
+  origin : Int32,
+) -> (Int32, Int32) {
+  if self.fence_indent is Some((saved, end, width)) && saved == origin {
+    return (end, width)
+  }
+  let mut end = origin
+  let mut width = 0
+  while end < self.line.length() {
+    match self.line[end] {
+      ' ' => width += 1
+      '\t' => width += 4
+      _ => break
+    }
+    end += 1
+  }
+  self.fence_indent = Some((origin, end, width))
+  (end, width)
 }
