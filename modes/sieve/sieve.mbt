@@ -1,209 +1,159 @@
-// Sieve mail filter mode (port of mode/sieve/sieve.js).
-
 ///|
-using @js {type RegExp}
-
-///|
-let keywords : Array[String] = ["if", "elsif", "else", "stop", "require"]
-
-///|
-let atoms : Array[String] = ["true", "false", "not"]
-
-///|
-let punc_re : RegExp = RegExp::new("[{}\\(\\),;]")
-
-///|
-let digit_re : RegExp = RegExp::new("\\d")
-
-///|
-let digits_re : RegExp = RegExp::new("[\\d]")
-
-///|
-let unit_re : RegExp = RegExp::new("[KkMmGg]")
-
-///|
-let tag_start_re : RegExp = RegExp::new("[a-zA-Z_]")
-
-///|
-let tag_re : RegExp = RegExp::new("[a-zA-Z0-9_]")
-
-///|
-let word_re : RegExp = RegExp::new("\\w")
-
-///|
-priv enum Tok {
+priv enum Phase {
   Base
-  CComment
-  Str(String)
-  MultiLineString
+  BlockComment
+  Quoted
+  Text
 }
 
 ///|
-priv struct SieveState {
-  indent_unit : Int32
-  mut tokenize : Tok
-  base_indent : Int32
-  indent : Array[String]
+pub struct State {
+  priv mut phase : Phase
+  priv mut depth : Int32
 }
 
 ///|
-fn token_base(stream : @mode.StringStream, state : SieveState) -> String? {
-  let ch = stream.next().unwrap_or("")
-  if ch == "/" && stream.eat("*") is Some(_) {
-    state.tokenize = CComment
-    return run(CComment, stream, state)
-  }
-  if ch == "#" {
-    stream.skip_to_end()
-    return Some("comment")
-  }
-  if ch == "\"" {
-    state.tokenize = Str(ch)
-    return run(Str(ch), stream, state)
-  }
-  if ch == "(" {
-    state.indent.push("(")
-    // add virtual angel wings so that editor behaves more sane in case of
-    // broken brackets
-    state.indent.push("{")
-    return None
-  }
-  if ch == "{" {
-    state.indent.push("{")
-    return None
-  }
-  if ch == ")" {
-    ignore(state.indent.pop())
-    ignore(state.indent.pop())
-  }
-  if ch == "}" {
-    ignore(state.indent.pop())
-    return None
-  }
-  if punc_re.matches(ch) {
-    return None
-  }
-  // 1*DIGIT "K" / "M" / "G"
-  if digit_re.matches(ch) {
-    ignore(stream.eat_while_re(digits_re))
-    ignore(stream.eat_re(unit_re))
-    return Some("number")
-  }
-  // ":" (ALPHA / "_") *(ALPHA / DIGIT / "_")
-  if ch == ":" {
-    ignore(stream.eat_while_re(tag_start_re))
-    ignore(stream.eat_while_re(tag_re))
-    return Some("operator")
-  }
-  ignore(stream.eat_while_re(word_re))
-  let cur = stream.current()
-  if cur == "text" && stream.eat(":") is Some(_) {
-    state.tokenize = MultiLineString
-    return Some("string")
-  }
-  if keywords.contains(cur) {
-    return Some("keyword")
-  }
-  if atoms.contains(cur) {
-    return Some("atom")
-  }
-  None
+/// Start a new Sieve script.
+pub fn State::new() -> State {
+  { phase: Base, depth: 0, }
 }
 
 ///|
-fn run(tok : Tok, stream : @mode.StringStream, state : SieveState) -> String? {
-  match tok {
-    Base => token_base(stream, state)
-    MultiLineString => {
-      // the first line is special it may contain a comment
-      if !stream.sol() {
-        ignore(stream.eat_space())
-        if stream.peek() == Some("#") {
-          stream.skip_to_end()
-          return Some("comment")
-        }
-        stream.skip_to_end()
-        return Some("string")
-      }
-      if stream.next() == Some(".") && stream.eol() {
-        state.tokenize = Base
-      }
-      Some("string")
-    }
-    CComment => {
-      let mut maybe_end = false
-      while stream.next() is Some(ch) {
-        if maybe_end && ch == "/" {
-          state.tokenize = Base
-          break
-        }
-        maybe_end = ch == "*"
-      }
-      Some("comment")
-    }
-    Str(quote) => {
-      let mut escaped = false
-      while stream.next() is Some(ch) {
-        if ch == quote && !escaped {
-          break
-        }
-        escaped = !escaped && ch == "\\"
-      }
-      if !escaped {
-        state.tokenize = Base
-      }
-      Some("string")
+fn State::comment(self : State, line : String, pos : Int32) -> (Int32, String?) {
+  for i in pos.max(0)..<(line.length() - 1) {
+    if line[i] == '*' && line[i + 1] == '/' {
+      self.phase = Base
+      return (i + 2, Some("comment"))
     }
   }
+  self.phase = BlockComment
+  (pos.max(line.length()), Some("comment"))
 }
 
 ///|
-impl @mode.ModeState for SieveState with fn copy(self) {
-  { ..self, indent: self.indent.copy(), }
+fn State::quoted(self : State, line : String, pos : Int32) -> (Int32, String?) {
+  let (end, continued) = @lexer.quoted_end(line, pos.max(0), '"')
+  self.phase = if continued { Quoted } else { Base }
+  (pos.max(end), Some("string"))
 }
 
 ///|
-impl @mode.ModeState for SieveState with fn token(self, stream) {
-  if stream.eat_space() {
-    return None
+/// StringStream.current() slices using the outer start and the inner cursor.
+fn slice_offset(offset : Int32, length : Int32) -> Int32 {
+  if offset < 0 {
+    (length + offset).max(0)
+  } else {
+    offset.min(length)
   }
-  run(self.tokenize, stream, self)
 }
 
 ///|
-impl @mode.ModeState for SieveState with fn indent(self, text_after, _line) {
-  let mut length = self.indent.length()
-  if @js.str_char_at(text_after, 0) == "}" {
-    length -= 1
+fn State::word(
+  self : State,
+  line : String,
+  start : Int32,
+  pos : Int32,
+) -> (Int32, String?) {
+  let end = if pos >= 0 && pos < line.length() {
+    @lexer.take_while(line, pos, @lexer.ascii_word)
+  } else {
+    pos
   }
-  if length < 0 {
-    length = 0
+  let hi = slice_offset(end, line.length())
+  let lo = slice_offset(start, line.length()).min(hi)
+  // Both bounds are in the line. Raw code units preserve embedded starts
+  // inside a surrogate pair when comparing to these ASCII literals.
+  match line.unsafe_view(start=lo, end=hi) {
+    "text" if line.get(end) == Some(':') => {
+      self.phase = Text
+      (end + 1, Some("string"))
+    }
+    "if" | "elsif" | "else" | "stop" | "require" => (end, Some("keyword"))
+    "true" | "false" | "not" => (end, Some("atom"))
+    _ => (end, None)
   }
-  Some(length * self.indent_unit)
 }
 
 ///|
-pub fn register() -> Unit {
-  @mode.define_mode("sieve", (config, _) => {
-    @mode.Mode::new(
-      "sieve",
-      base => {
-        let st : SieveState = {
-          indent_unit: config.indent_unit,
-          tokenize: Base,
-          base_indent: base,
-          indent: [],
-        }
-        st
-      },
-      has_indent=true,
-      electric_chars="}",
-    )
-  })
-  @mode.define_mime("application/sieve", @mode.ModeSpec::new("sieve"))
+fn State::read_token(
+  self : State,
+  line : String,
+  pos : Int32,
+  start : Int32,
+  sol : Bool,
+  width : (UInt16) -> Int32,
+) -> (Int32, String?) {
+  let unit = line.get(pos)
+  if unit is Some(c) && @tokenizer.is_space(c) {
+    return (@tokenizer.whitespace_end(line, pos), None)
+  }
+  let next = match unit {
+    Some(c) => pos + width(c)
+    None if pos < 0 => pos + 1
+    None => pos
+  }
+  match self.phase {
+    BlockComment => return self.comment(line, pos)
+    Quoted => return self.quoted(line, pos)
+    Text => {
+      if !sol {
+        return (
+          line.length(),
+          Some(if unit == Some('#') { "comment" } else { "string" }),
+        )
+      }
+      if unit == Some('.') && next == line.length() {
+        self.phase = Base
+      }
+      return (next, Some("string"))
+    }
+    Base => ()
+  }
+  match unit {
+    Some('/') if line.get(next) == Some('*') => self.comment(line, next + 1)
+    Some('#') => (line.length(), Some("comment"))
+    Some('"') => self.quoted(line, next)
+    Some('(' | '{' | ')' | '}' as bracket) => {
+      // The upstream indent stack only reads its length. A parenthesis
+      // contributes two levels to tolerate mismatched closing braces.
+      let delta = match bracket {
+        '(' => 2
+        '{' => 1
+        ')' => -2
+        _ => -1
+      }
+      self.depth = (self.depth + delta).max(0)
+      (next, None)
+    }
+    Some(',' | ';') => (next, None)
+    Some('0'..<='9') => {
+      let end = @lexer.take_while(line, next, c => c is ('0'..<='9'))
+      if line.get(end) is Some('K' | 'k' | 'M' | 'm' | 'G' | 'g') {
+        (end + 1, Some("number"))
+      } else {
+        (end, Some("number"))
+      }
+    }
+    Some(':') =>
+      (@lexer.take_while(line, next, @lexer.ascii_word), Some("operator"))
+    _ => self.word(line, start, next)
+  }
 }
 
 ///|
-fn init {
-  register()
+/// Tokenize one line while retaining literal, comment, and nesting state.
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+) -> Array[@tokenizer.Span] {
+  @tokenizer.spans(line, pos => {
+    self.read_token(line, pos, pos, pos == 0, @tokenizer.scalar_width)
+  }).collect()
+}
+
+///|
+/// Return line-relative UTF-16 spans for a Sieve script.
+pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new()
+  @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }
