@@ -96,7 +96,7 @@ and the addon transcripts must match.
 - **Tabs in Slim embedded blocks.** CodeMirror 5 uses the block’s indentation
   in display columns as a UTF-16 string offset. When a tab supplies several
   columns, that can skip source text or pass a negative position to a nested
-  mode. Slim in this port resolves the block indentation on each line using
+  mode. Slim and Pug in this port resolve block indentation on each line using
   the configured tab size. For example, a tab-indented `var` in a four-column
   Markdown Go fence highlights as one Go keyword.
 
