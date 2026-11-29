@@ -100,6 +100,16 @@ pub fn Line::segment(self : Line, from : Int32, to : Int32) -> Line {
 }
 
 ///|
+/// A view of this fragment backed by the physical line. Its start offset
+/// and backing text support lookbehind without allocating a prefix.
+pub fn Line::physical_view(self : Line) -> StringView {
+  self.columns.text.unsafe_view(
+    start=self.offset,
+    end=self.offset + self.text.length(),
+  )
+}
+
+///|
 /// Offset of the physical line's first non-whitespace code unit, relative to
 /// this segment. A negative value places it before the embedded fragment.
 pub fn Line::whitespace_end(self : Line) -> Int32 {

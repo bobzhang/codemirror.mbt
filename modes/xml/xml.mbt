@@ -475,6 +475,17 @@ pub fn State::line_reader(
   self : State,
   source : @tokenizer.Line,
 ) -> (Int32) -> (Int32, String?) {
+  let read = self.raw_line_reader(source)
+  pos => read(pos, pos)
+}
+
+///|
+/// Read one child transition at the current UTF-16 position while retaining
+/// the enclosing token start. A transition can return an empty token.
+pub fn State::raw_line_reader(
+  self : State,
+  source : @tokenizer.Line,
+) -> (Int32, Int32) -> (Int32, String?) {
   let line = source.text
   let mut pos = 0
   let stream : Cursor = {
@@ -484,15 +495,15 @@ pub fn State::line_reader(
     pos: 0,
     column: () => source.column(pos),
   }
-  i => {
+  (start, i) => {
     if i == source.start && self.tag_name is None {
       self.indented = source.indentation()
     }
     if i != stream.pos {
       stream.trailing_slashes_end = 0
     }
-    pos = i
-    stream.start = i
+    pos = start
+    stream.start = start
     stream.pos = i
     let style = self.read_token(stream)
     (stream.pos, style)
@@ -516,4 +527,10 @@ pub fn tokenize(
   @tokenizer.lines(text)
   .map(line => state.tokenize_line(line, tab_size~))
   .collect()
+}
+
+///|
+/// Whether a surrounding language can resume after an HTML block.
+pub fn State::at_document_level(self : State) -> Bool {
+  self.tag_start is None && self.context is None && self.tokenize is InText
 }
