@@ -69,3 +69,28 @@ test "unknown long schemes stay plain and long hostnames can still link" {
   let host = s.tokenize_line(word + ".example.org/path")
   assert_true(host.iter().all(t => t.style.unwrap_or("").contains("link")))
 }
+
+///|
+test "a raw fenced child can rewind without replaying GFM issue lookahead" {
+  let mut rewound = false
+  let s = @gfm.State::new(resolve_fence=_ => {
+    Some(
+      @markdown.FencedMode::from_reader(line => {
+        (_, pos) => {
+          if pos == 1 && !rewound {
+            rewound = true
+            (0, None)
+          } else {
+            ((pos + 1).min(line.text.length()), Some("s"))
+          }
+        }
+      }),
+    )
+  })
+  ignore(s.tokenize_line("~~~demo"))
+  let result = s.tokenize_line(" #42")
+  assert_true(rewound)
+  assert_true(
+    result.filter(t => t.start >= 1).every(t => t.style == Some("s link")),
+  )
+}

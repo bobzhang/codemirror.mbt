@@ -236,37 +236,21 @@ pub fn State::tokenize_line(
   next_line? : String,
   tab_size~ : Int32 = 8,
 ) -> Array[@tokenizer.Span] {
-  let base = self.markdown.tokenize_line(line, next_line?, tab_size~)
-  if line.is_empty() {
-    self.overlay.code = false
-    return []
+  if @tokenizer.whitespace_end(line, 0) == line.length() {
+    // A line-oriented custom fence observes blank content even when no
+    // token is requested. The overlay contributes no style to whitespace.
+    if line.is_empty() {
+      self.overlay.code = false
+    } else {
+      ignore(self.overlay.read(line, 0, 0, true, immutable=true))
+    }
+    return self.markdown.tokenize_line(line, next_line?, tab_size~)
   }
-  self.overlay.hostname = None
-  let shade = @lexer.spans_from_code_units(line, pos => {
-    self.overlay.read(line, pos, pos, pos == 0, immutable=true)
-  })
-  let out : Array[@tokenizer.Span] = []
-  let mut b = 0
-  let mut o = 0
-  for start = 0; start < line.length(); {
-    let m = base[b]
-    let g = shade[o]
-    let end = m.end.min(g.end)
-    let style = match (m.style, g.style) {
-      (Some(a), Some(link)) => Some(a + " " + link)
-      (_, Some(link)) => Some(link)
-      (original, None) => original
-    }
-    out.push({ start, end, style, })
-    if m.end == end {
-      b += 1
-    }
-    if g.end == end {
-      o += 1
-    }
-    continue end
-  }
-  out
+  let read = self.raw_line_reader(
+    @tokenizer.Line::new(line, tab_size~),
+    next_line?,
+  )
+  @lexer.spans_from_raw_tokens(line, read)
 }
 
 ///|
@@ -281,4 +265,55 @@ pub fn tokenize(
   lines.mapi((i, line) => {
     state.tokenize_line(line, next_line?=lines.get(i + 1), tab_size~)
   })
+}
+
+///|
+/// Read GFM at absolute positions, including when an enclosing language
+/// consumes the beginning of the first body line.
+pub fn State::raw_line_reader(
+  self : State,
+  source : @tokenizer.Line,
+  next_line? : String,
+) -> (Int32, Int32) -> (Int32, String?) {
+  let base = self.markdown.raw_line_reader(source, next_line?)
+  self.overlay.hostname = None
+  let mut last_start : Int32? = None
+  let mut base_pos = 0
+  let mut overlay_pos = 0
+  let mut base_style = None
+  let mut overlay_style = None
+  (start, pos) => {
+    if last_start == Some(start) {
+      // A child can rewind before the current token and then retry it. The
+      // other side has already advanced its own state for this interval.
+      base_pos = base_pos.max(start)
+      overlay_pos = overlay_pos.max(start)
+    } else if last_start is None || base_pos.min(overlay_pos) < start {
+      base_pos = start
+      overlay_pos = start
+    }
+    last_start = Some(start)
+    if start == base_pos {
+      let (end, style) = base(start, pos)
+      base_pos = end
+      base_style = style
+    }
+    if start == overlay_pos {
+      let (end, style) = self.overlay.read(
+        source.text,
+        start,
+        start,
+        start == source.start,
+        immutable=true,
+      )
+      overlay_pos = end
+      overlay_style = style
+    }
+    let style = match (base_style, overlay_style) {
+      (Some(a), Some(b)) if self.overlay.combine_tokens => Some(a + " " + b)
+      (_, Some(b)) => Some(b)
+      (a, None) => a
+    }
+    (base_pos.min(overlay_pos), style)
+  }
 }

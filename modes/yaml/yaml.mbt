@@ -329,3 +329,21 @@ pub fn tokenize(
   .map(line => state.tokenize_line(line, tab_size~))
   .collect()
 }
+
+///|
+/// Read one YAML editor token at a raw UTF-16 position in a physical line.
+pub fn State::raw_line_reader(
+  self : State,
+  source : @tokenizer.Line,
+) -> (Int32, Int32) -> (Int32, String?) {
+  self.key_search = None
+  (_, pos) => {
+    self.read_token(
+      source.text,
+      pos,
+      pos == source.start,
+      () => source.indentation(),
+      _ => 1,
+    )
+  }
+}
