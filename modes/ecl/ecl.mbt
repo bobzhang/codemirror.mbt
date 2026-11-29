@@ -73,7 +73,7 @@ fn State::comment(self : State, line : String, pos : Int32) -> (Int32, String?) 
     return (pos + 1, Some("comment"))
   }
   let mut i = pos
-  while i + 1 < line.length() {
+  while i < line.length() - 1 {
     if line[i] == '*' && line[i + 1] == '/' {
       self.phase = Base
       return (i + 2, Some("comment"))
