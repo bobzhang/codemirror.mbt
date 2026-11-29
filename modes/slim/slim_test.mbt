@@ -107,4 +107,11 @@ test "Pug can delegate to Slim before the hidden indentation is consumed" {
   }
   let tokens = scan_line(state, "  \t  message(1)", 4)
   assert_true(tokens.contains((5, 12, "message", Some("def"))))
+  for indent in ["\t", " ", "  ", "    "] {
+    let filter = @mode.start_state(m)
+    ignore(scan_line(filter, ":slim", 4))
+    let tag = scan_line(filter, indent + "span", 4)
+    let start = indent.length()
+    assert_true(tag.contains((start, start + 4, "span", Some("tag"))))
+  }
 }

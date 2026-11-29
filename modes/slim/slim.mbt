@@ -560,7 +560,12 @@ fn run(tok : Tok, stream : @mode.StringStream, state : SlimState) -> String? {
       style
     }
     FirstSub => {
-      state.stack = Some({ ..state.stack.unwrap(), indented: stream.column(), })
+      let indented = if state.start_of_line {
+        state.indented
+      } else {
+        stream.column()
+      }
+      state.stack = Some({ ..state.stack.unwrap(), indented, })
       state.sub_offset = stream.start
       state.line = Sub
       state.tokenize = state.line
@@ -734,27 +739,20 @@ impl @mode.ModeState for SlimState with fn copy(self) {
 ///|
 impl @mode.ModeState for SlimState with fn token(self, stream) {
   let state = self
-  // A containing mode may delegate before consuming its hidden prefix.
-  if stream.pos < stream.line_start {
-    stream.pos = stream.line_start.min(stream.string.length())
-    return None
-  }
-  let sol = stream.sol()
+  // A containing mode can delegate at the physical or visible line start.
+  let sol = stream.pos == 0 || stream.sol()
   let space = stream.eat_space()
   if sol {
     // Only the visible leading whitespace contributes to Slim indentation.
     // Count the hidden prefix so a tab still lands on its physical tab stop.
     let prefix = stream.string.clamped_view(end=stream.pos).to_owned()
-    let hidden = @mode.count_column(
-      prefix,
-      end=stream.line_start,
-      stream.tab_size,
-    )
+    let visible_start = stream.line_start.min(stream.pos)
+    let hidden = @mode.count_column(prefix, end=visible_start, stream.tab_size)
     state.indented = @mode.count_column(
         prefix,
         end=stream.pos,
         stream.tab_size,
-        start_index=stream.line_start,
+        start_index=visible_start,
         start_value=hidden,
       ) -
       hidden
