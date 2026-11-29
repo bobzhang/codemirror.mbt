@@ -43,6 +43,18 @@ fn word_end(line : String, start : Int32) -> Int32 {
 }
 
 ///|
+/// The original ASCII keyword regexps use JavaScript's non-Unicode /i.
+/// Inspect only this token's units, including in a view of a long editor line.
+fn ascii_word(word : StringView) -> Bool {
+  for i in 0..<word.length() {
+    if word[i] > 127 {
+      return false
+    }
+  }
+  true
+}
+
+///|
 fn through(line : String, pos : Int32, close : UInt16) -> Int32 {
   guard pos >= 0 else { return pos }
   let end = @lexer.take_while(line, pos, u => u != close)
@@ -104,7 +116,7 @@ fn State::read_token(
       self.compiling = false
       return (offset + end, Some("builtin compilation"))
     }
-  } else if upper is ("]" | ":NONAME") && word.code_units().all(u => u <= 127) {
+  } else if upper is ("]" | ":NONAME") && ascii_word(word) {
     self.compiling = true
     return (offset + (end + 1).min(line.length()), Some("builtin compilation"))
   }
@@ -123,7 +135,7 @@ fn State::read_token(
         | "CREATE"
         | "POSTPONE"
         | "VALUE"
-        | "WORD" => word.code_units().all(u => u <= 127)
+        | "WORD" => ascii_word(word)
         _ => false
       }
     }
