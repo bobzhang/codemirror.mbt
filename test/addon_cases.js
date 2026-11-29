@@ -460,7 +460,20 @@ ADDON_CASES.runmode_go_crlf = () => {
   })
   return JSON.stringify(tokens)
 }
-ADDON_UPSTREAM.push('mode/go/go.js', 'mode/python/python.js', 'addon/wrap/hardwrap.js', 'addon/scroll/scrollpastend.js',
+ADDON_CASES.runmode_diff_properties = () => {
+  const tokens = []
+  for (const [mime, source] of [
+    ["text/x-diff", "+😀 \t\r\n-removed\n  "],
+    ["text/x-properties", "k=😀x\r\nv:value\\\n\n  continued"],
+    ["text/x-ini", "  [😀]#comment\n[unclosed"],
+  ]) {
+    CodeMirror.runMode(source, mime, (text, style, line, start) => {
+      tokens.push([mime, text, style, line, start])
+    })
+  }
+  return JSON.stringify(tokens)
+}
+ADDON_UPSTREAM.push('mode/diff/diff.js', 'mode/properties/properties.js', 'mode/go/go.js', 'mode/python/python.js', 'addon/wrap/hardwrap.js', 'addon/scroll/scrollpastend.js',
   'addon/scroll/simplescrollbars.js', 'addon/runmode/runmode.js', 'addon/runmode/colorize.js')
 
 // ---- hint ----

@@ -1,3 +1,7 @@
+import {
+  "bobzhang/codemirror/tokenizer",
+}
+
 #cfg(target="js")
 import {
   "bobzhang/codemirror/mode",

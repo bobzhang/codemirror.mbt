@@ -1,0 +1,27 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "bobzhang/codemirror/tokenizer"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn lines(String) -> Iter[String]
+
+pub fn spans(String, (Int32) -> (Int32, String?)) -> Iter[Span]
+
+pub fn whitespace_end(String, Int32) -> Int32
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct Span {
+  start : Int32
+  end : Int32
+  style : String?
+}
+
+// Type aliases
+
+// Traits

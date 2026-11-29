@@ -45,7 +45,7 @@ fn StringStream::current(self : StringStream) -> String {
 ///|
 fn StringStream::eat_space(self : StringStream) -> Bool {
   let before = self.pos
-  self.pos = whitespace_end(self.string, before)
+  self.pos = @tokenizer.whitespace_end(self.string, before)
   self.pos > before
 }
 
@@ -74,9 +74,8 @@ fn StringStream::column(self : StringStream) -> Int32 {
 ///|
 fn StringStream::indentation(self : StringStream) -> Int32 {
   let mut col = 0
-  for i in 0..<self.string.length() {
+  for i in 0..<@tokenizer.whitespace_end(self.string, 0) {
     let c = self.string[i]
-    guard is_space(c) else { break }
     col = advance_column(col, c, self.tab_size)
   }
   col
