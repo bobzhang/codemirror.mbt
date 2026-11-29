@@ -67,48 +67,67 @@ pub struct State {
 }
 
 ///|
+let json_mime_re : @string.Regex = re"^[A-Za-z0-9_\-]+/[A-Za-z0-9_\-]+\+json$"
+
+///|
 fn builtin_fence(name : String, indent_unit : Int32) -> Child? {
-  let name = name.to_lower()
-  match name {
-    "javascript"
-    | "js"
-    | "text/javascript"
+  // mode/meta folds display names and aliases, then the mode registry looks
+  // up the resulting mode or MIME key using its original case.
+  let spec = match name.to_lower() {
+    "javascript" | "js" | "node" | "ecmascript" => "text/javascript"
+    "typescript" | "ts" => "application/typescript"
+    "json" | "json5" => "application/json"
+    "jsonld" | "json-ld" => "application/ld+json"
+    "css" => "text/css"
+    "less" => "text/x-less"
+    "scss" => "text/x-scss"
+    "closure stylesheets (gss)" => "text/x-gss"
+    "html" | "xhtml" => "text/html"
+    _ => name
+  }
+  let dialect : @javascript.Dialect? = match spec {
+    "text/javascript"
+    | "text/ecmascript"
     | "application/javascript"
-    | "typescript"
-    | "ts"
-    | "application/typescript"
-    | "text/typescript"
-    | "json"
-    | "application/json"
-    | "jsonld"
-    | "application/ld+json" => {
-      let dialect : @javascript.Dialect = match name {
-        "typescript" | "ts" | "application/typescript" | "text/typescript" =>
-          TypeScript
-        "json" | "application/json" => Json
-        "jsonld" | "application/ld+json" => JsonLd
-        _ => JavaScript
-      }
-      let js = @javascript.State::new(dialect~, indent_unit~)
-      Some(
-        Raw({
-          read: source => js.raw_line_reader(source),
-          indent: (after, _) => js.indentation(after),
-          html_ended: () => false,
-        }),
-      )
-    }
-    "css" | "text/css" => {
-      let css = @css.State::new(indent_unit~)
-      Some(
-        Raw({
-          read: source => css.raw_line_reader(source),
-          indent: (after, _) => Some(css.indent(after)),
-          html_ended: () => false,
-        }),
-      )
-    }
-    "html" | "htmlmixed" | "text/html" => Some(html_child(indent_unit))
+    | "application/x-javascript"
+    | "application/ecmascript" => Some(JavaScript)
+    "text/typescript" | "application/typescript" => Some(TypeScript)
+    "application/json" | "application/x-json" | "application/manifest+json" =>
+      Some(Json)
+    "application/ld+json" => Some(JsonLd)
+    _ if spec.has_suffix("+json") && json_mime_re.execute(spec[:]) is Some(_) =>
+      Some(Json)
+    _ => None
+  }
+  if dialect is Some(dialect) {
+    let js = @javascript.State::new(dialect~, indent_unit~)
+    return Some(
+      Raw({
+        read: source => js.raw_line_reader(source),
+        indent: (after, _) => js.indentation(after),
+        html_ended: () => false,
+      }),
+    )
+  }
+  let css_dialect : @css.Dialect? = match spec {
+    "text/css" => Some(Css)
+    "text/x-scss" => Some(Scss)
+    "text/x-less" => Some(Less)
+    "text/x-gss" => Some(Gss)
+    _ => None
+  }
+  if css_dialect is Some(dialect) {
+    let css = @css.State::new(dialect~, indent_unit~)
+    return Some(
+      Raw({
+        read: source => css.raw_line_reader(source),
+        indent: (after, _) => Some(css.indent(after)),
+        html_ended: () => false,
+      }),
+    )
+  }
+  match spec {
+    "htmlmixed" | "text/html" => Some(html_child(indent_unit))
     _ => None
   }
 }

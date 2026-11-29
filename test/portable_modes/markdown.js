@@ -28,10 +28,24 @@ ADDON_CASES.runmode_markdown=async()=>{
   }
   const changed=[changeFence('  ~~~','  ~~~ + x'),changeFence('  ~~~ + x','  ~~~'),
     changeFence('  ~~','  ~~~')]
+  function clippedLine(whole,clip,next) {
+    const physical=new CodeMirror.StringStream(whole)
+    const state=CodeMirror.startState(mode), out=[]
+    physical.string=clip(whole)
+    while(!physical.eol()) {
+      physical.start=physical.pos
+      out.push([mode.token(physical,state),physical.pos])
+    }
+    physical.string=whole
+    out.push(mode.token(new CodeMirror.StringStream(next),state))
+    return out
+  }
+  const clipped=[clippedLine('~~~javascript 😀',s=>s.slice(0,-1),'const x = 1'),
+    clippedLine('<a@😀>',s=>s.slice(0,3)+s.slice(4),'next')]
   const host=document.body.appendChild(document.createElement('div'))
   const editor=CodeMirror(host,{mode:options,value:data.join('\n')})
   try {
     const parsed=data.map((_,i)=>editor.getLineTokens(i,true).map(t=>[t.start,t.end,t.type]))
-    return JSON.stringify([changed,parsed,runModeTranscript(options,data.join('\n')),runModeTranscript('text/x-markdown',demo)])
+    return JSON.stringify([changed,clipped,parsed,runModeTranscript(options,data.join('\n')),runModeTranscript('text/x-markdown',demo)])
   } finally {host.remove()}
 }
