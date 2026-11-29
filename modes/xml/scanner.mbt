@@ -4,6 +4,7 @@ priv struct Cursor {
   mut pos : Int32
   mut start : Int32
   mut trailing_slashes_end : Int32
+  text_stop : UInt16?
   column : () -> Int32
 }
 
@@ -176,7 +177,7 @@ fn in_text(input : Cursor, st : State) -> String? {
       Some(if ok && input.eat(';') { "atom" } else { "error" })
     }
     _ => {
-      ignore(input.take(c => !(c is ('<' | '&'))))
+      ignore(input.take(c => !(c is ('<' | '&')) && input.text_stop != Some(c)))
       None
     }
   }

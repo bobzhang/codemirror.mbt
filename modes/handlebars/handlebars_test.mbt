@@ -147,3 +147,19 @@ test "a base reader sees only the visible suffix or middle fragment" {
     assert_eq(fragments, ["two"])
   }
 }
+
+///|
+test "false arrows inside comments in sibling scripts cannot name parameters in another fragment" {
+  let js = "var f=()=>0; /* )=> */"
+  let scripts = ("<script>" + js + "</script>").repeat(1200)
+  let html = @htmlmixed.State::new().tokenize_line(scripts)
+  assert_eq(html.filter(t => t.style == Some("keyword")).length(), 1200)
+  for dialect in [@javascript.JavaScript, @javascript.TypeScript] {
+    let state = @javascript.State::new(dialect~)
+    let h = @handlebars.State::new(base=source => state.line_reader(source))
+    let mixed = (js + "{{!x}}").repeat(1200)
+    let spans = h.tokenize_line(mixed)
+    assert_eq(spans.last().unwrap().end, mixed.length())
+    assert_eq(spans.filter(t => t.style == Some("comment")).length(), 4800)
+  }
+}
