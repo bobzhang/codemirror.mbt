@@ -1,5 +1,6 @@
 ///|
 priv struct Editor {
+  visible_prefix : (@mode.StringStream, String, Int32) -> String
   state : State
   base_mode : @mode.Mode
   base : &@mode.ModeState
@@ -15,7 +16,7 @@ impl @mode.ModeState for Editor with fn token(self, stream) {
   let full = stream.string
   let (end, style) = self.state.read(full, stream.pos, limit => {
     if limit < full.length() {
-      stream.string = full.unsafe_view(start=0, end=limit).to_owned()
+      stream.string = (self.visible_prefix)(stream, full, limit)
     }
     let style = self.base.token(stream)
     if limit < full.length() {
@@ -62,10 +63,12 @@ pub fn register() -> Unit {
       },
     )
     let conf = Config::new(left, right, version)
+    let visible_prefix = @mode.visible_prefix_cache()
     @mode.Mode::new(
       "smarty",
       _ => {
         let st : Editor = {
+          visible_prefix,
           state: State::start(conf),
           base_mode,
           base: @mode.start_state(base_mode),
