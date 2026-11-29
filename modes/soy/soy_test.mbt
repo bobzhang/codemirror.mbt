@@ -81,16 +81,27 @@ test "short XML lines retain the enclosing Soy indentation beyond EOL" {
     ignore(s.tokenize_line(line))
   }
   assert_eq(s.indent("attr"), Some(4))
-  let neg=@soy.State::new()
+  let neg = @soy.State::new()
   ignore(neg.tokenize_line("</>"))
-  assert_eq(neg.indent("attr"),Some(-2))
+  assert_eq(neg.indent("attr"), Some(-2))
   ignore(neg.tokenize_line("<x"))
-  assert_eq(neg.indent("attr"),Some(4))
+  assert_eq(neg.indent("attr"), Some(4))
 }
 
 ///|
 test "a literal HTML script can look through a closing tag inside a JavaScript comment" {
-  let s=@soy.State::new()
-  let line="{literal}<script>async /*</script>*/ f{/literal}"
-  assert_true(styled(s,line).contains(("async",Some("keyword"))))
+  let s = @soy.State::new()
+  let line = "{literal}<script>async /*</script>*/ f{/literal}"
+  assert_true(styled(s, line).contains(("async", Some("keyword"))))
+}
+
+///|
+test "a hidden prefix in CSS keeps its visual column through tabs and short lines" {
+  for (line, expected) in [("a{", 2), ("\ta{", 3)] {
+    let s = @soy.State::new()
+    for source in ["{template .a kind=\"css\"}", "{literal}", line] {
+      ignore(s.tokenize_line(source, tab_size=4))
+    }
+    assert_eq(s.indent("color: red"), Some(expected))
+  }
 }
