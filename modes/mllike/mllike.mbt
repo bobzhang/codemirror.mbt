@@ -1,7 +1,18 @@
-// ML-like languages mode (OCaml, F#, SML) (port of mode/mllike/mllike.js).
+// OCaml, F# and Standard ML share the CodeMirror 5 mllike scanner.
 
 ///|
-using @js {type RegExp}
+pub(all) enum Dialect {
+  ML
+  OCaml
+  FSharp
+  SML
+}
+
+///|
+priv struct Config {
+  words : Map[String, String]
+  slash_comments : Bool
+}
 
 ///|
 let base_words : Array[String] = [
@@ -10,248 +21,248 @@ let base_words : Array[String] = [
 ]
 
 ///|
-let comment_start_re : RegExp = RegExp::new("^\\*(?!\\))")
+fn Config::new(extra : Json?, slash_comments : Bool) -> Config {
+  let words = Map([])
+  for w in base_words {
+    words[w] = "keyword"
+  }
+  if extra is Some(Object(entries)) {
+    for k, v in entries {
+      if v is String(style) {
+        words[k] = style
+      }
+    }
+  }
+  { words, slash_comments, }
+}
 
 ///|
-let word_re : RegExp = RegExp::new("\\w")
+fn standard_specs() -> Array[(String, Json)] {
+  mime_specs.map(entry => {
+    let (mime, source) = entry
+    (mime, @json.parse(source) catch { _ => Json::null() })
+  })
+}
 
 ///|
-let digit_re : RegExp = RegExp::new("\\d")
+let standard_configs : Map[String, Config] = {
+  let configs = Map([])
+  configs["mllike"] = Config::new(None, false)
+  for (mime, spec) in standard_specs() {
+    if spec is Object(opts) {
+      configs[mime] = Config::new(
+        opts.get("extraWords"),
+        opts.get("slashComments") is Some(True),
+      )
+    }
+  }
+  configs
+}
 
 ///|
-let b_re : RegExp = RegExp::new("[bB]")
-
-///|
-let x_re : RegExp = RegExp::new("[xX]")
-
-///|
-let o_re : RegExp = RegExp::new("[oO]")
-
-///|
-let bin_re : RegExp = RegExp::new("[01]")
-
-///|
-let hex_re : RegExp = RegExp::new("[0-9a-fA-F]")
-
-///|
-let oct_re : RegExp = RegExp::new("[0-7]")
-
-///|
-let dec_re : RegExp = RegExp::new("[\\d_]")
-
-///|
-let frac_re : RegExp = RegExp::new("[\\d]")
-
-///|
-let e_re : RegExp = RegExp::new("[eE]")
-
-///|
-let exp_re : RegExp = RegExp::new("[\\d\\-+]")
-
-///|
-let operator_re : RegExp = RegExp::new("[+\\-*&%=<>!?|@\\.~:]")
-
-///|
-let ident_re : RegExp = RegExp::new("[\\w\\xa1-\\uffff]")
-
-///|
-priv enum Tok {
+priv enum Context {
   Base
-  Str
-  Comment
+  Quoted
   LongString
+  Comment(Int32)
 }
 
 ///|
-priv struct MlState {
-  words : Map[String, String]
-  slash_comments : Bool
-  mut tokenize : Tok
-  mut comment_level : Int32
-  mut long_string : Bool
+pub struct State {
+  priv config : Config
+  priv mut context : Context
 }
 
 ///|
-fn token_base(stream : @mode.StringStream, state : MlState) -> String? {
-  let ch = stream.next().unwrap_or("")
-  if ch == "\"" {
-    state.tokenize = Str
-    return run(Str, stream, state)
+/// Start an OCaml, F#, Standard ML or generic ML-like document. Additional
+/// word styles override the dialect's vocabulary for this document.
+pub fn State::new(
+  dialect~ : Dialect = OCaml,
+  extra_words? : Map[String, String],
+) -> State {
+  let key = match dialect {
+    ML => "mllike"
+    OCaml => "text/x-ocaml"
+    FSharp => "text/x-fsharp"
+    SML => "text/x-sml"
   }
-  if ch == "{" {
-    if stream.eat("|") is Some(_) {
-      state.long_string = true
-      state.tokenize = LongString
-      return run(LongString, stream, state)
-    }
-  }
-  if ch == "(" {
-    if stream.matches(comment_start_re) {
-      state.comment_level += 1
-      state.tokenize = Comment
-      return run(Comment, stream, state)
-    }
-  }
-  if ch == "~" || ch == "?" {
-    ignore(stream.eat_while_re(word_re))
-    return Some("variable-2")
-  }
-  if ch == "`" {
-    ignore(stream.eat_while_re(word_re))
-    return Some("quote")
-  }
-  if ch == "/" && state.slash_comments && stream.eat("/") is Some(_) {
-    stream.skip_to_end()
-    return Some("comment")
-  }
-  if digit_re.matches(ch) {
-    if ch == "0" && stream.eat_re(b_re) is Some(_) {
-      ignore(stream.eat_while_re(bin_re))
-    }
-    if ch == "0" && stream.eat_re(x_re) is Some(_) {
-      ignore(stream.eat_while_re(hex_re))
-    }
-    if ch == "0" && stream.eat_re(o_re) is Some(_) {
-      ignore(stream.eat_while_re(oct_re))
-    } else {
-      ignore(stream.eat_while_re(dec_re))
-      if stream.eat(".") is Some(_) {
-        ignore(stream.eat_while_re(frac_re))
+  let config = standard_configs[key]
+  let config = match extra_words {
+    None => config
+    Some(extra) => {
+      let words = config.words.copy()
+      for k, v in extra {
+        words[k] = v
       }
-      if stream.eat_re(e_re) is Some(_) {
-        ignore(stream.eat_while_re(exp_re))
-      }
-    }
-    return Some("number")
-  }
-  if operator_re.matches(ch) {
-    return Some("operator")
-  }
-  if ident_re.matches(ch) {
-    ignore(stream.eat_while_re(ident_re))
-    return match state.words.get(stream.current()) {
-      Some(s) => Some(s)
-      None => Some("variable")
+      { ..config, words, }
     }
   }
-  None
+  { config, context: Base, }
 }
 
 ///|
-fn run(tok : Tok, stream : @mode.StringStream, state : MlState) -> String? {
-  match tok {
-    Base => token_base(stream, state)
-    Str => {
-      let mut end = false
-      let mut escaped = false
-      while stream.next() is Some(next) {
-        if next == "\"" && !escaped {
-          end = true
-          break
+fn number_end(line : String, start : Int32, zero : Bool) -> Int32 {
+  let mut end = start
+  if zero {
+    // The original checks these prefixes in sequence. A binary or hexadecimal
+    // prefix can be followed by another prefix or a decimal continuation.
+    if line.get(end) is Some('b' | 'B') {
+      end = @lexer.take_while(line, end + 1, c => c is ('0' | '1'))
+    }
+    if line.get(end) is Some('x' | 'X') {
+      end = @lexer.take_while(line, end + 1, c => {
+        c is ('0'..<='9' | 'a'..<='f' | 'A'..<='F')
+      })
+    }
+    if line.get(end) is Some('o' | 'O') {
+      return @lexer.take_while(line, end + 1, c => c is ('0'..<='7'))
+    }
+  }
+  end = @lexer.take_while(line, end, c => c is ('0'..<='9' | '_'))
+  if line.get(end) == Some('.') {
+    end = @lexer.take_while(line, end + 1, c => c is ('0'..<='9'))
+  }
+  if line.get(end) is Some('e' | 'E') {
+    end = @lexer.take_while(line, end + 1, c => c is ('0'..<='9' | '-' | '+'))
+  }
+  end
+}
+
+///|
+fn State::quoted(self : State, line : String, start : Int32) -> Int32 {
+  let mut escaped = false
+  for i in start.max(0)..<line.length() {
+    let c = line[i]
+    if c == '"' && !escaped {
+      self.context = Base
+      return i + 1
+    }
+    escaped = !escaped && c == '\\'
+  }
+  self.context = Quoted
+  start.max(line.length())
+}
+
+///|
+fn State::long_string(self : State, line : String, start : Int32) -> Int32 {
+  let view = line.clamped_view(start=start.max(0))
+  if view.find("|}") is Some(i) {
+    self.context = Base
+    return view.start_offset() + i + 2
+  }
+  self.context = LongString
+  start.max(line.length())
+}
+
+///|
+fn State::comment(
+  self : State,
+  line : String,
+  start : Int32,
+  nesting : Int32,
+) -> Int32 {
+  if start >= line.length() {
+    self.context = Comment(nesting)
+    return start
+  }
+  let mut depth = nesting
+  let begin = start.max(0)
+  for i in (begin + 1)..<line.length() {
+    match (line[i - 1], line[i]) {
+      ('(', '*') => depth += 1
+      ('*', ')') => {
+        depth -= 1
+        if depth == 0 {
+          self.context = Base
+          return i + 1
         }
-        escaped = !escaped && next == "\\"
       }
-      if end && !escaped {
-        state.tokenize = Base
-      }
-      Some("string")
-    }
-    Comment => {
-      let mut prev = None
-      while state.comment_level > 0 {
-        guard stream.next() is Some(next) else { break }
-        if prev == Some("(") && next == "*" {
-          state.comment_level += 1
-        }
-        if prev == Some("*") && next == ")" {
-          state.comment_level -= 1
-        }
-        prev = Some(next)
-      }
-      if state.comment_level <= 0 {
-        state.tokenize = Base
-      }
-      Some("comment")
-    }
-    LongString => {
-      let mut prev = None
-      while state.long_string {
-        guard stream.next() is Some(next) else { break }
-        if prev == Some("|") && next == "}" {
-          state.long_string = false
-        }
-        prev = Some(next)
-      }
-      if !state.long_string {
-        state.tokenize = Base
-      }
-      Some("string")
-    }
-  }
-}
-
-///|
-impl @mode.ModeState for MlState with fn copy(self) {
-  { ..self, }
-}
-
-///|
-impl @mode.ModeState for MlState with fn token(self, stream) {
-  if stream.eat_space() {
-    return None
-  }
-  run(self.tokenize, stream, self)
-}
-
-///|
-pub fn register() -> Unit {
-  @mode.define_mode("mllike", (_, spec) => {
-    let words : Map[String, String] = Map([])
-    for w in base_words {
-      words[w] = "keyword"
-    }
-    match spec.get("extraWords") {
-      Some(Object(o)) =>
-        for k, v in o {
-          if v is String(s) {
-            words[k] = s
-          }
-        }
       _ => ()
     }
-    let hint = @js.JsVal::array()
-    for k, _ in words {
-      hint.push(@js.JsVal::from_string(k))
+  }
+  self.context = Comment(depth)
+  start.max(line.length())
+}
+
+///|
+fn State::read_token(
+  self : State,
+  line : String,
+  pos : Int32,
+  current : (Int32) -> String,
+) -> (Int32, String?) {
+  let ch = line.get(pos)
+  if ch is Some(c) && @tokenizer.is_space(c) {
+    return (@tokenizer.whitespace_end(line, pos), None)
+  }
+  match self.context {
+    Quoted => return (self.quoted(line, pos), Some("string"))
+    LongString => return (self.long_string(line, pos), Some("string"))
+    Comment(depth) => return (self.comment(line, pos, depth), Some("comment"))
+    Base => ()
+  }
+  let next = pos + 1
+  match ch {
+    Some('"') => (self.quoted(line, next), Some("string"))
+    Some('{') if line.get(next) == Some('|') =>
+      (self.long_string(line, next + 1), Some("string"))
+    Some('(') if line.get(next) == Some('*') && line.get(next + 1) != Some(')') =>
+      (self.comment(line, next + 1, 1), Some("comment"))
+    Some('~' | '?') =>
+      (@lexer.take_while(line, next, @lexer.ascii_word), Some("variable-2"))
+    Some('`') =>
+      (@lexer.take_while(line, next, @lexer.ascii_word), Some("quote"))
+    Some('/') if self.config.slash_comments && line.get(next) == Some('/') =>
+      (line.length(), Some("comment"))
+    Some('0'..<='9' as digit) =>
+      (number_end(line, next, digit == '0'), Some("number"))
+    Some(c) if "+-*&%=<>!?|@.~:".contains_code_unit(c) =>
+      (next, Some("operator"))
+    Some(c) if @lexer.ascii_word(c) || c >= 0xa1 => {
+      // The full non-ASCII continuation range includes both surrogate halves.
+      let end = @lexer.take_while(line, next, u => {
+        @lexer.ascii_word(u) || u >= 0xa1
+      })
+      (end, Some(self.config.words.get(current(end)).unwrap_or("variable")))
     }
-    @mode.register_helper("hintWords", "mllike", hint)
-    let slash_comments = spec.get_bool("slashComments")
-    @mode.Mode::new(
-      "mllike",
-      _ => {
-        let st : MlState = {
-          words,
-          slash_comments,
-          tokenize: Base,
-          comment_level: 0,
-          long_string: false,
-        }
-        st
-      },
-      block_comment_start="(*",
-      block_comment_end="*)",
-      line_comment?=if slash_comments { Some("//") } else { None },
-    )
-  })
-  for entry in mime_specs {
-    let (mime, text) = entry
-    @mode.define_mime(
-      mime,
-      @mode.ModeSpec::from_json(@json.parse(text) catch { _ => Json::null() }),
-    )
+    None if pos >= line.length() =>
+      // The JS identifier regexp tests true for undefined at end of line.
+      (pos, Some(self.config.words.get(current(pos)).unwrap_or("variable")))
+    _ => (next, None)
   }
 }
 
 ///|
-fn init {
-  register()
+/// Highlight a line, retaining nested-comment, quoted-string and long-string state.
+///
+/// ```mbt check
+/// test {
+///   let state = @mllike.State::new(dialect=FSharp)
+///   assert_eq(state.tokenize_line("// comment")[0].style, Some("comment"))
+/// }
+/// ```
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+) -> Array[@tokenizer.Span] {
+  @tokenizer.spans(line, pos => {
+    self.read_token(line, pos, end => line[pos:end].to_owned())
+  }).collect()
+}
+
+///|
+/// Return one array of scalar-aligned UTF-16 spans per input line.
+/// The standalone highlighter defaults to OCaml.
+///
+/// ```mbt check
+/// test {
+///   assert_eq(@mllike.tokenize("int")[0][0].style, Some("type"))
+/// }
+/// ```
+pub fn tokenize(
+  text : String,
+  dialect~ : Dialect = OCaml,
+) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new(dialect~)
+  @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }
