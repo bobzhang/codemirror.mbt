@@ -151,13 +151,11 @@ test "the scalar XML reader ignores surrogate delimiters" {
 }
 
 ///|
-test "XML factories retain their first-class signatures for enclosing modes" {
+test "the XML reader retains its first-class signature for enclosing modes" {
   let single : (@xml.State, @tokenizer.Line) -> (Int32) -> (Int32, String?) = @xml.State::line_reader
-  let raw : (@xml.State, @tokenizer.Line) -> (Int32, Int32) -> (Int32, String?) = @xml.State::raw_line_reader
-  let line = @tokenizer.Line::new("text")
   assert_eq(
-    single(@xml.State::new(), line)(0),
-    raw(@xml.State::new(), line)(0, 0),
+    single(@xml.State::new(), @tokenizer.Line::new("text"))(0),
+    (4, None),
   )
 }
 

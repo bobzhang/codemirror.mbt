@@ -12,8 +12,8 @@ pub struct State {
 ///|
 let xml_options : Map[String, Json] = {
   "allowMissing": true,
-  "allowMissingTagName": true,
   "multilineTagIndentPastTag": false,
+  "allowMissingTagName": true,
 }
 
 ///|

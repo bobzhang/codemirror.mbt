@@ -33,6 +33,22 @@ priv enum Step {
 }
 
 ///|
+// A possible generic closure is a comma followed only by whitespace and >.
+fn has_generic_close(line : String, from : Int32) -> Bool {
+  for start = from; start < line.length(); {
+    let rest = line.unsafe_view(start~, end=line.length())
+    guard rest.find_code_unit(',') is Some(comma) else { break false }
+    let next = @lexer.take_while(line, start + comma + 1, @tokenizer.is_space)
+    if line.get(next) == Some('>') {
+      break true
+    }
+    continue next
+  } nobreak {
+    false
+  }
+}
+
+///|
 // The generic prefix is a nonempty sequence of ordinary code units or
 // <...> groups followed by comma, optional whitespace and >. Work backwards:
 // tail accepts zero more items, item accepts at least one, and after_close
@@ -49,16 +65,29 @@ fn[T] Routing::generic_arrow(
     physical_equal(cached, line) {
     return starts.contains(pos)
   }
-  // The first > outside a <...> group terminates every candidate within
-  // this region. Independent script elements therefore inspect only their own
-  // tag, while a long comparison list without a closer shares a single scan.
-  let mut group = false
-  let end = for i = pos + 1; i < line.length(); i = i + 1 {
-    match line[i] {
-      '<' => group = true
-      '>' => if group { group = false } else { break i + 1 }
-      _ => ()
+  // An ungrouped > ends every candidate in the region. Skip whole <...>
+  // groups, and only work backwards as far as a possible comma terminator.
+  let mut candidate_end = pos
+  let end = for from = pos + 1; from < line.length(); {
+    let rest = line.unsafe_view(start=from, end=line.length())
+    guard rest.find_code_unit('>') is Some(distance) else {
+      break line.length()
     }
+    let close = from + distance
+    let part = line.unsafe_view(start=from, end=close)
+    if part.rev_find_code_unit(',') is Some(comma) &&
+      @lexer.take_while(line, from + comma + 1, @tokenizer.is_space) == close {
+      candidate_end = close + 1
+    }
+    if part.find_code_unit('<') is None {
+      break close + 1
+    }
+    if from == pos + 1 &&
+      candidate_end == pos &&
+      !has_generic_close(line, close + 1) {
+      break line.length()
+    }
+    continue close + 1
   } nobreak {
     line.length()
   }
@@ -67,7 +96,7 @@ fn[T] Routing::generic_arrow(
   let mut item = false
   let mut after_close = false
   let mut spaced_close = false
-  for i = end - 1; i >= pos; i = i - 1 {
+  for i = candidate_end - 1; i >= pos; i = i - 1 {
     let c = line[i]
     match c {
       '<' => {

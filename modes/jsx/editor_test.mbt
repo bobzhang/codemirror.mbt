@@ -84,4 +84,8 @@ test "JSX uses a registered MoonBit base's expression callbacks" {
   assert_eq(state.inner_mode().unwrap().0.name, child.name)
   stream.start = stream.pos
   assert_eq(state.token(stream), Some("custom"))
+  let generic = @mode.StringStream::new("<T,>(x: T)")
+  assert_eq(@mode.start_state(mode).token(generic), Some("custom"))
+  assert_eq(allowed, [0])
+  assert_eq(skipped, [true])
 }

@@ -20,14 +20,12 @@ pub fn xml_mode(@mode.ModeConfig, @mode.ModeSpec) -> @mode.Mode
 pub struct State {
   // private fields
 }
-pub fn State::at_document_level(Self) -> Bool
 pub fn State::element_starts_line(Self) -> Bool
 pub fn State::in_element(Self) -> Bool
 pub fn State::indent(Self, String, full_line? : String, ignore_tag? : Bool) -> Int32?
 pub fn State::line_reader(Self, @tokenizer.Line) -> (Int32) -> (Int32, String?)
 pub fn State::line_reader_until(Self, @tokenizer.Line, UInt16) -> (Int32) -> (Int32, String?)
 pub fn State::new(options? : Map[String, @json.Json], indent_unit? : Int32, base_indent? : Int32) -> Self
-pub fn State::raw_line_reader(Self, @tokenizer.Line) -> (Int32, Int32) -> (Int32, String?)
 pub fn State::skip_attribute(Self) -> Unit
 pub fn State::tag_name(Self) -> String?
 pub fn State::tokenize_line(Self, String, tab_size? : Int32) -> Array[@tokenizer.Span]
