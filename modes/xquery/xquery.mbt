@@ -1,7 +1,15 @@
-// XQuery mode (port of mode/xquery/xquery.js).
-
 ///|
-using @js {type RegExp}
+#derive(Eq)
+priv enum Context {
+  CodeBlock
+  Element
+  Paren
+  InComment
+  Bracket
+  Constructor
+  InString
+  InAttribute
+}
 
 ///|
 priv enum Tok {
@@ -9,55 +17,27 @@ priv enum Tok {
   XmlComment
   Cdata
   PreProcessing
-  Tag(String, Bool)
+  Tag(Bool)
   Attribute
-  Str(String, Tok?)
+  Str(UInt16, Tok?)
   Variable
   Comment
 }
 
 ///|
 priv struct Frame {
-  type_ : String
-  name : String?
+  type_ : Context
   tokenize : Tok?
 }
 
 ///|
-priv struct XqState {
-  mut tokenize : Tok
-  stack : Array[Frame]
+pub struct State {
+  priv mut tokenize : Tok
+  priv stack : Array[Frame]
 }
 
 ///|
-let tag_char_re : RegExp = RegExp::new("[^\\s\\u00a0=<>\\\"\\'\\/?]")
-
-///|
-let digit_re : RegExp = RegExp::new("\\d")
-
-///|
-let number_re : RegExp = RegExp::new("^\\d*(?:\\.\\d*)?(?:E[+\\-]?\\d+)?")
-
-///|
-let word_re : RegExp = RegExp::new("[\\w\\$_-]")
-
-///|
-let paren_ahead_re : RegExp = RegExp::new("^[ \\t]*\\(")
-
-///|
-let eqname_dq_re : RegExp = RegExp::new("^[^\\\"]+\\\"\\:")
-
-///|
-let eqname_sq_re : RegExp = RegExp::new("^[^\\\"]+\\'\\:")
-
-///|
-let attr_start_re : RegExp = RegExp::new("[a-zA-Z_:]")
-
-///|
-let attr_re : RegExp = RegExp::new("[-a-zA-Z0-9_:.]")
-
-///|
-fn is_in(state : XqState, type_ : String) -> Bool {
+fn is_in(state : State, type_ : Context) -> Bool {
   match state.stack.last() {
     Some(f) => f.type_ == type_
     None => false
@@ -65,17 +45,12 @@ fn is_in(state : XqState, type_ : String) -> Bool {
 }
 
 ///|
-fn push_frame(
-  state : XqState,
-  type_ : String,
-  name? : String,
-  tokenize? : Tok,
-) -> Unit {
-  state.stack.push({ type_, name, tokenize, })
+fn push_frame(state : State, type_ : Context, tokenize? : Tok) -> Unit {
+  state.stack.push({ type_, tokenize, })
 }
 
 ///|
-fn pop_frame(state : XqState) -> Unit {
+fn pop_frame(state : State) -> Unit {
   ignore(state.stack.pop())
   state.tokenize = match state.stack.last() {
     Some({ tokenize: Some(t), .. }) => t
@@ -84,27 +59,28 @@ fn pop_frame(state : XqState) -> Unit {
 }
 
 ///|
-fn chain(stream : @mode.StringStream, state : XqState, f : Tok) -> String? {
+fn chain(stream : Cursor, state : State, f : Tok) -> String? {
   state.tokenize = f
   run(f, stream, state)
 }
 
 ///|
-fn is_eqname_ahead(stream : @mode.StringStream) -> Bool {
-  let cur = stream.current()
-  if cur == "\"" {
-    stream.matches(eqname_dq_re, consume=false)
-  } else if cur == "'" {
-    stream.matches(eqname_sq_re, consume=false)
-  } else {
-    false
+fn is_eqname_ahead(stream : Cursor) -> Bool {
+  guard stream.current_unit() is Some(q) && q is ('\'' | '"') else {
+    return false
   }
+  let from = index(stream.line, stream.pos)
+  guard from < stream.line.length() && stream.line[from] != '"' else {
+    return false
+  }
+  guard (stream.quote_end)(q, from + 1) is Some(end) else { return false }
+  stream.line[end] == q && stream.line.get(end + 1) == Some(':')
 }
 
 ///|
 /// Consume up to and including `quote` (the original loops forever when the
 /// quote is missing; this stops at the end of the line).
-fn skip_past(stream : @mode.StringStream, quote : String) -> Unit {
+fn skip_past(stream : Cursor, quote : UInt16) -> Unit {
   while stream.next() is Some(c) {
     if c == quote {
       return
@@ -113,10 +89,10 @@ fn skip_past(stream : @mode.StringStream, quote : String) -> Unit {
 }
 
 ///|
-fn token_base(stream : @mode.StringStream, state : XqState) -> String? {
-  let ch = stream.next().unwrap_or("")
+fn token_base(stream : Cursor, state : State) -> String? {
+  let ch = stream.next().unwrap_or(0xFFFF)
   let is_eqname = is_eqname_ahead(stream)
-  if ch == "<" {
+  if ch == '<' {
     // an XML tag (if not in some sub, chained tokenizer)
     if stream.match_str("!--") {
       return chain(stream, state, XmlComment)
@@ -128,83 +104,84 @@ fn token_base(stream : @mode.StringStream, state : XqState) -> String? {
     if stream.match_str("?", consume=false) {
       return chain(stream, state, PreProcessing)
     }
-    let isclose = stream.eat("/") is Some(_)
+    let isclose = stream.eat('/') is Some(_)
     ignore(stream.eat_space())
-    let mut tag_name = ""
-    while stream.eat_re(tag_char_re) is Some(c) {
-      tag_name += c
-    }
-    return chain(stream, state, Tag(tag_name, isclose))
-  } else if ch == "{" {
+    ignore(stream.skip(tag_char))
+    return chain(stream, state, Tag(isclose))
+  } else if ch == '{' {
     // start code block
-    push_frame(state, "codeblock")
+    push_frame(state, CodeBlock)
     return None
-  } else if ch == "}" {
+  } else if ch == '}' {
     // end code block
     pop_frame(state)
     return None
-  } else if is_in(state, "tag") {
+  } else if is_in(state, Element) {
     // if we're in an XML block
-    if ch == ">" {
+    if ch == '>' {
       return Some("tag")
-    } else if ch == "/" && stream.eat(">") is Some(_) {
+    } else if ch == '/' && stream.eat('>') is Some(_) {
       pop_frame(state)
       return Some("tag")
     } else {
       return Some("variable")
     }
-  } else if digit_re.matches(ch) {
+  } else if ch is ('0'..<='9') {
     // if a number
-    ignore(stream.match_re(number_re))
+    stream.number_tail()
     return Some("atom")
-  } else if ch == "(" && stream.eat(":") is Some(_) {
+  } else if ch == '(' && stream.eat(':') is Some(_) {
     // comment start
-    push_frame(state, "comment")
+    push_frame(state, InComment)
     return chain(stream, state, Comment)
-  } else if !is_eqname && (ch == "\"" || ch == "'") {
+  } else if !is_eqname && (ch == '"' || ch == '\'') {
     // quoted string
     return chain(stream, state, Str(ch, None))
-  } else if ch == "$" {
+  } else if ch == '$' {
     // variable
     return chain(stream, state, Variable)
-  } else if ch == ":" && stream.eat("=") is Some(_) {
+  } else if ch == ':' && stream.eat('=') is Some(_) {
     // assignment
     return Some("keyword")
-  } else if ch == "(" {
-    push_frame(state, "paren")
+  } else if ch == '(' {
+    push_frame(state, Paren)
     return None
-  } else if ch == ")" {
+  } else if ch == ')' {
     pop_frame(state)
     return None
-  } else if ch == "[" {
-    push_frame(state, "bracket")
+  } else if ch == '[' {
+    push_frame(state, Bracket)
     return None
-  } else if ch == "]" {
+  } else if ch == ']' {
     pop_frame(state)
     return None
   }
-  let mut known = keywords.get(ch)
+  let mut known = if ch <= 127 {
+    keywords.get(ch.to_int().unsafe_to_char().to_string())
+  } else {
+    None
+  }
   // if there's a EQName ahead, consume the rest of the string portion, it's
   // likely a function
-  if is_eqname && (ch == "\"" || ch == "'") {
+  if is_eqname && (ch == '"' || ch == '\'') {
     skip_past(stream, ch)
   }
   // gobble up a word if the character is not known
   if known is None {
-    ignore(stream.eat_while_re(word_re))
+    ignore(stream.skip(word))
   }
   // gobble a colon in the case that is a lib func type call fn:doc
-  let found_colon = stream.eat(":") is Some(_)
+  let found_colon = stream.eat(':') is Some(_)
   // if there's not a second colon, gobble another word. Otherwise, it's
   // probably an axis specifier which should get matched as a keyword
-  if stream.eat(":") is None && found_colon {
-    ignore(stream.eat_while_re(word_re))
+  if stream.eat(':') is None && found_colon {
+    ignore(stream.skip(word))
   }
   // if the next non whitespace character is an open paren, this is probably
   // a function (if not a keyword of other sort)
-  let might_be_function = stream.matches(paren_ahead_re, consume=false)
+  let might_be_function = stream.paren_ahead()
   // is the word a keyword?
-  let word = stream.current()
+  let word = stream.keyword_text()
   known = keywords.get(word)
   // if we think it's a function call but not yet known, set style to
   // variable for now for lack of something better
@@ -213,14 +190,14 @@ fn token_base(stream : @mode.StringStream, state : XqState) -> String? {
   }
   // if the previous word was element, attribute, axis specifier, this word
   // should be the name of that
-  if is_in(state, "xmlconstructor") {
+  if is_in(state, Constructor) {
     pop_frame(state)
     return Some("variable")
   }
   if word == "element" ||
     word == "attribute" ||
     (known is Some((t, _)) && t == "axis_specifier") {
-    push_frame(state, "xmlconstructor")
+    push_frame(state, Constructor)
   }
   match known {
     Some((_, style)) => if style == "" { None } else { Some(style) }
@@ -230,12 +207,12 @@ fn token_base(stream : @mode.StringStream, state : XqState) -> String? {
 
 ///|
 fn token_string(
-  quote : String,
+  quote : UInt16,
   f : Tok?,
-  stream : @mode.StringStream,
-  state : XqState,
+  stream : Cursor,
+  state : State,
 ) -> String? {
-  if is_in(state, "string") && stream.current() == quote {
+  if is_in(state, InString) && stream.current_unit() == Some(quote) {
     pop_frame(state)
     match f {
       Some(t) => state.tokenize = t
@@ -243,9 +220,9 @@ fn token_string(
     }
     return Some("string")
   }
-  push_frame(state, "string", name=quote, tokenize=Str(quote, f))
+  push_frame(state, InString, tokenize=Str(quote, f))
   // if we're in a string and in an XML block, allow an embedded code block
-  if stream.match_str("{", consume=false) && is_in(state, "attribute") {
+  if stream.match_str("{", consume=false) && is_in(state, InAttribute) {
     state.tokenize = Base
     return Some("string")
   }
@@ -257,7 +234,7 @@ fn token_string(
         None => ()
       }
       break
-    } else if stream.match_str("{", consume=false) && is_in(state, "attribute") {
+    } else if stream.match_str("{", consume=false) && is_in(state, InAttribute) {
       // allow an embedded code block in an attribute
       state.tokenize = Base
       return Some("string")
@@ -267,7 +244,7 @@ fn token_string(
 }
 
 ///|
-fn run(tok : Tok, stream : @mode.StringStream, state : XqState) -> String? {
+fn run(tok : Tok, stream : Cursor, state : State) -> String? {
   match tok {
     Base => token_base(stream, state)
     Comment => {
@@ -275,18 +252,18 @@ fn run(tok : Tok, stream : @mode.StringStream, state : XqState) -> String? {
       let mut maybe_nested = false
       let mut nested_count = 0
       while stream.next() is Some(ch) {
-        if ch == ")" && maybe_end {
+        if ch == ')' && maybe_end {
           if nested_count > 0 {
             nested_count -= 1
           } else {
             pop_frame(state)
             break
           }
-        } else if ch == ":" && maybe_nested {
+        } else if ch == ':' && maybe_nested {
           nested_count += 1
         }
-        maybe_end = ch == ":"
-        maybe_nested = ch == "("
+        maybe_end = ch == ':'
+        maybe_nested = ch == '('
       }
       Some("comment")
     }
@@ -294,31 +271,31 @@ fn run(tok : Tok, stream : @mode.StringStream, state : XqState) -> String? {
     Variable => {
       // a variable may start with a quoted EQName so if the next character
       // is quote, consume to the next quote
-      if stream.eat("\"") is Some(_) {
-        skip_past(stream, "\"")
-        ignore(stream.eat(":"))
+      if stream.eat('"') is Some(_) {
+        skip_past(stream, '"')
+        ignore(stream.eat(':'))
       } else {
-        ignore(stream.eat_while_re(word_re))
+        ignore(stream.skip(word))
         if !stream.match_str(":=", consume=false) {
-          ignore(stream.eat(":"))
+          ignore(stream.eat(':'))
         }
       }
-      ignore(stream.eat_while_re(word_re))
+      ignore(stream.skip(word))
       state.tokenize = Base
       Some("variable")
     }
-    Tag(name, isclose) => {
+    Tag(isclose) => {
       ignore(stream.eat_space())
-      if isclose && stream.eat(">") is Some(_) {
+      if isclose && stream.eat('>') is Some(_) {
         pop_frame(state)
         state.tokenize = Base
         return Some("tag")
       }
       // self closing tag without attributes?
-      if stream.eat("/") is None {
-        push_frame(state, "tag", name~, tokenize=Base)
+      if stream.eat('/') is None {
+        push_frame(state, Element, tokenize=Base)
       }
-      if stream.eat(">") is None {
+      if stream.eat('>') is None {
         state.tokenize = Attribute
         return Some("tag")
       } else {
@@ -327,34 +304,34 @@ fn run(tok : Tok, stream : @mode.StringStream, state : XqState) -> String? {
       Some("tag")
     }
     Attribute => {
-      let ch = stream.next().unwrap_or("")
-      if ch == "/" && stream.eat(">") is Some(_) {
-        if is_in(state, "attribute") {
+      let ch = stream.next().unwrap_or(0xFFFF)
+      if ch == '/' && stream.eat('>') is Some(_) {
+        if is_in(state, InAttribute) {
           pop_frame(state)
         }
-        if is_in(state, "tag") {
-          pop_frame(state)
-        }
-        return Some("tag")
-      }
-      if ch == ">" {
-        if is_in(state, "attribute") {
+        if is_in(state, Element) {
           pop_frame(state)
         }
         return Some("tag")
       }
-      if ch == "=" {
+      if ch == '>' {
+        if is_in(state, InAttribute) {
+          pop_frame(state)
+        }
+        return Some("tag")
+      }
+      if ch == '=' {
         return None
       }
       // quoted string
-      if ch == "\"" || ch == "'" {
+      if ch == '"' || ch == '\'' {
         return chain(stream, state, Str(ch, Some(Attribute)))
       }
-      if !is_in(state, "attribute") {
-        push_frame(state, "attribute", tokenize=Attribute)
+      if !is_in(state, InAttribute) {
+        push_frame(state, InAttribute, tokenize=Attribute)
       }
-      ignore(stream.eat_re(attr_start_re))
-      ignore(stream.eat_while_re(attr_re))
+      ignore(stream.eat_if(attr_start))
+      ignore(stream.skip(attr_char))
       ignore(stream.eat_space())
       // the case where the attribute has not value and the tag was closed
       if stream.match_str(">", consume=false) ||
@@ -366,7 +343,7 @@ fn run(tok : Tok, stream : @mode.StringStream, state : XqState) -> String? {
     }
     XmlComment => {
       while stream.next() is Some(ch) {
-        if ch == "-" && stream.match_str("->") {
+        if ch == '-' && stream.match_str("->") {
           state.tokenize = Base
           return Some("comment")
         }
@@ -375,7 +352,7 @@ fn run(tok : Tok, stream : @mode.StringStream, state : XqState) -> String? {
     }
     Cdata => {
       while stream.next() is Some(ch) {
-        if ch == "]" && stream.match_str("]") {
+        if ch == ']' && stream.match_str("]") {
           state.tokenize = Base
           return Some("comment")
         }
@@ -384,7 +361,7 @@ fn run(tok : Tok, stream : @mode.StringStream, state : XqState) -> String? {
     }
     PreProcessing => {
       while stream.next() is Some(ch) {
-        if ch == "?" && stream.match_str(">") {
+        if ch == '?' && stream.match_str(">") {
           state.tokenize = Base
           return Some("comment meta")
         }
@@ -395,35 +372,51 @@ fn run(tok : Tok, stream : @mode.StringStream, state : XqState) -> String? {
 }
 
 ///|
-impl @mode.ModeState for XqState with fn copy(self) {
-  { ..self, stack: self.stack.copy(), }
+pub fn State::new() -> State {
+  { tokenize: Base, stack: [], }
 }
 
 ///|
-impl @mode.ModeState for XqState with fn token(self, stream) {
+fn State::read(self : State, stream : Cursor) -> String? {
   if stream.eat_space() {
-    return None
+    None
+  } else {
+    run(self.tokenize, stream, self)
   }
-  run(self.tokenize, stream, self)
 }
 
 ///|
-pub fn register() -> Unit {
-  @mode.define_mode("xquery", (_, _) => {
-    @mode.Mode::new(
-      "xquery",
-      _ => {
-        let st : XqState = { tokenize: Base, stack: [], }
-        st
-      },
-      block_comment_start="(:",
-      block_comment_end=":)",
-    )
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+) -> Array[@tokenizer.Span] {
+  let hits : Map[UInt16, (Int32, Int32?)] = Map([])
+  let cursor : Cursor = {
+    line,
+    start: 0,
+    pos: 0,
+    quote_end: (quote, from) => {
+      match hits.get(quote) {
+        Some((lo, hit)) if lo <= from && from <= hit.unwrap_or(line.length()) =>
+          hit
+        _ => {
+          let hit = next_quote_boundary(line, quote, from)
+          hits[quote] = (from, hit)
+          hit
+        }
+      }
+    },
+  }
+  @lexer.spans_from_code_units(line, pos => {
+    cursor.start = pos
+    cursor.pos = pos
+    let style = self.read(cursor)
+    (cursor.pos, style)
   })
-  @mode.define_mime("application/xquery", @mode.ModeSpec::new("xquery"))
 }
 
 ///|
-fn init {
-  register()
+pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new()
+  @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }

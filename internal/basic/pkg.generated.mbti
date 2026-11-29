@@ -14,12 +14,15 @@ pub(all) struct Cursor {
   // private fields
 }
 pub fn Cursor::current(Self) -> StringView
+pub fn Cursor::dotted_digits_end(Self, Int32) -> Int32
 pub fn Cursor::eat_space(Self) -> Bool
 pub fn Cursor::finish_string(Self, String) -> Bool
+pub fn Cursor::has_numeric_lookahead(Self) -> Bool
 pub fn Cursor::index(Self) -> Int32
 pub fn Cursor::literal(Self, String) -> Bool
 pub fn Cursor::new(String, pos? : Int32, start? : Int32) -> Self
-pub fn Cursor::number(Self) -> Bool
+pub fn Cursor::number(Self, float_suffix? : Bool) -> Bool
+pub fn Cursor::resume_numeric(Self, String, pos~ : Int32, start~ : Int32) -> Self
 
 // Type aliases
 

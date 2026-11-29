@@ -1,6 +1,16 @@
 import {
-  "bobzhang/codemirror/js",
+  "bobzhang/codemirror/internal/basic",
+  "bobzhang/codemirror/internal/lexer",
+  "bobzhang/codemirror/tokenizer",
+}
+
+#cfg(target="js")
+import {
   "bobzhang/codemirror/mode",
 }
 
-supported_targets = "js"
+supported_targets = "js+native+wasm-gc"
+
+options(
+  targets: { "editor.mbt": [ "js" ], "editor_wbtest.mbt": [ "js" ] },
+)

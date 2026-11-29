@@ -1,12 +1,24 @@
 // Generated using `moon info`, DON'T EDIT IT
 package "bobzhang/codemirror/modes/verilog"
 
+import {
+  "bobzhang/codemirror/tokenizer",
+}
+
 // Values
 pub fn register() -> Unit
+
+pub fn tokenize(String, tlv? : Bool, tab_size? : Int32) -> Array[Array[@tokenizer.Span]]
 
 // Errors
 
 // Types and methods
+pub struct State {
+  // private fields
+}
+pub fn State::indent(Self, String) -> Int32?
+pub fn State::new(tlv? : Bool, indent_unit? : Int32, base_column? : Int32, statement_indent_unit? : Int32, dont_align_calls? : Bool, compiler_directives_use_regular_indentation? : Bool, multi_line_strings? : Bool, no_indent_keywords? : Array[String]) -> Self
+pub fn State::tokenize_line(Self, String, tab_size? : Int32) -> Array[@tokenizer.Span]
 
 // Type aliases
 
