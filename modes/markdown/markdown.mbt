@@ -235,28 +235,16 @@ fn[T] block_normal(stream : Cursor[T], st : MdState[T]) -> String? {
     return None
   }
   if first_token_on_line && st.indentation <= max_non_code_indentation {
-    match
-      stream.match_re(
-        if conf.allow_atx_without_space {
-          atx_free
-        } else {
-          atx_header
-        },
-      ) {
-      Some(m) if m.group(1).unwrap_or("").length() <= 6 => {
-        st.quote = 0
-        st.header = m.group(1).unwrap_or("").length()
-        st.this_line.header = true
-        if conf.highlight_formatting {
-          st.formatting = Some(["header"])
-        }
-        st.f = st.inline
-        return get_type(st)
+    // The original consumes the marker even when its level exceeds six.
+    if stream.heading(conf.allow_atx_without_space) is Some(level) && level <= 6 {
+      st.quote = 0
+      st.header = level
+      st.this_line.header = true
+      if conf.highlight_formatting {
+        st.formatting = Some(["header"])
       }
-      Some(_) =>
-        // The original consumed the match even when rejecting it.
-        ()
-      None => ()
+      st.f = st.inline
+      return get_type(st)
     }
   }
   if st.indentation <= max_non_code_indentation && stream.eat(">") is Some(_) {
@@ -271,9 +259,8 @@ fn[T] block_normal(stream : Cursor[T], st : MdState[T]) -> String? {
     st.setext == 0 &&
     first_token_on_line &&
     st.indentation <= max_non_code_indentation {
-    match stream.match_re(list_re) {
-      Some(m) => {
-        let list_type = if m.group(1) is Some(_) { "ol" } else { "ul" }
+    match stream.list_marker() {
+      Some(list_type) => {
         st.indentation = line_indentation + stream.current().length()
         st.list = Yes
         st.quote = 0
@@ -297,13 +284,12 @@ fn[T] block_normal(stream : Cursor[T], st : MdState[T]) -> String? {
     }
   }
   if first_token_on_line && st.indentation <= max_non_code_indentation {
-    match stream.match_re(fenced_code_re) {
-      Some(m) => {
+    match stream.open_fence() {
+      Some((marker, lang)) => {
         st.quote = 0
-        st.fence = Some(m.group(1).unwrap().to_owned())
+        st.fence = Some(marker)
         // try switching mode
         st.local_state = if conf.fenced_code_block_highlighting {
-          let lang = m.group(2).map(v => v.to_owned()).unwrap_or("")
           (conf.start_fence)(
             if lang == "" {
               conf.fenced_code_block_default_mode
@@ -658,7 +644,7 @@ fn[T] inline_normal(stream : Cursor[T], st : MdState[T]) -> String? {
     return ty
   }
   if ch == "[" && !st.image {
-    if st.link_text && stream.matches(link_text_end_re) {
+    if st.link_text && stream.finish_link_label() {
       return get_type(st)
     }
     st.link_text = true
@@ -945,13 +931,18 @@ fn[T] MdState::closing_indent(
     return None
   }
   let line = stream.string
-  if from > origin && !(line[from - 1] is (' ' | '\t')) {
+  if from > origin && !@tokenizer.is_space(line[from - 1]) {
     return None
   }
-  guard line.get(from) is Some(c) && (c is (' ' | '\t') || c == opening[0]) else {
+  guard line.get(from) is Some(c) && (@tokenizer.is_space(c) || c == opening[0]) else {
     return None
   }
-  if (stream.lookahead)().fence_indent(opening, origin, from)
+  if (stream.lookahead)().fence_indent(
+      opening,
+      origin,
+      from,
+      child=self.local_state is Some(_),
+    )
     is Some((end, width)) &&
     width <= list_indent + 3 &&
     (width >= list_indent || self.local_state is Some(_)) {
@@ -968,10 +959,15 @@ fn[T] MdState::read(
   same_line : Bool,
 ) -> String? {
   self.formatting = None
+  let mut leading = 0
   if !same_line {
     self.header = 0
     self.hr = false
-    if stream.matches(blank_re) {
+    let from = slice_index(stream.string, stream.pos)
+    let end = @tokenizer.whitespace_end(stream.string, from)
+    leading = end - from
+    if end == stream.string.length() {
+      stream.pos += leading
       ignore(blank_line(self))
       return None
     }
@@ -1006,8 +1002,11 @@ fn[T] MdState::read(
     if self.local_state is None {
       self.f = self.block
       if self.f != HtmlBlock {
-        let m = stream.match_re(leading_ws_re).unwrap()
-        let indentation = indentation_width(m.content())
+        let from = slice_index(stream.string, stream.pos)
+        let indentation = indentation_width(
+          stream.string.unsafe_view(start=from, end=from + leading),
+        )
+        stream.pos += leading
         self.indentation = indentation
         self.indentation_diff = None
         if indentation > 0 {

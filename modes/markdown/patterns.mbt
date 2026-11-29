@@ -1,11 +1,5 @@
 ///|
-let list_re : @string.Regex = re"^(?:[*\-+]|^[0-9]+([.)]))[\u{09}-\u{0D}\u{20}\u{A0}\u{1680}\u{2000}-\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}\u{FEFF}]+"
-
-///|
 let setext_header_re : @string.Regex = re"^ {0,3}(?:={1,}|-{2,})[\u{09}-\u{0D}\u{20}\u{A0}\u{1680}\u{2000}-\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}\u{FEFF}]*$"
-
-///|
-let fenced_code_re : @string.Regex = re"^(~~~+|```+)[ \t]*([A-Za-z0-9_/+#\-]*)[^\n`]*$"
 
 ///|
 let only_hashes_re : @string.Regex = re"^#+$"
@@ -15,9 +9,6 @@ let image_re : @string.Regex = re"^\[[^\]]*\] ?(?:\(|\[)"
 
 ///|
 let image_alt_re : @string.Regex = re"^[^\]]*\](\([^\r\n\u{2028}\u{2029}]*?\)| ?\[[^\r\n\u{2028}\u{2029}]*?\])"
-
-///|
-let link_text_end_re : @string.Regex = re"^[^\r\n\u{2028}\u{2029}]*?\]"
 
 ///|
 let link_after_re : @string.Regex = re"^(?:\([^\r\n\u{2028}\u{2029}]*?\)| ?\[[^\r\n\u{2028}\u{2029}]*?\])"
@@ -54,15 +45,3 @@ let non_ws_run_re : @string.Regex = re"^[^\u{09}-\u{0D}\u{20}\u{A0}\u{1680}\u{20
 
 ///|
 let link_title_re : @string.Regex = re"^(?:[\u{09}-\u{0D}\u{20}\u{A0}\u{1680}\u{2000}-\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}\u{FEFF}]+(?:\"(?:[^\"\\]|\\[^\r\n\u{2028}\u{2029}])+\"|'(?:[^'\\]|\\[^\r\n\u{2028}\u{2029}])+'|\((?:[^)\\]|\\[^\r\n\u{2028}\u{2029}])+\)))?"
-
-///|
-let blank_re : @string.Regex = re"^[\u{09}-\u{0D}\u{20}\u{A0}\u{1680}\u{2000}-\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}\u{FEFF}]*$"
-
-///|
-let leading_ws_re : @string.Regex = re"^[\u{09}-\u{0D}\u{20}\u{A0}\u{1680}\u{2000}-\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}\u{FEFF}]*"
-
-///|
-let atx_free : @string.Regex = re"^(#+)"
-
-///|
-let atx_header : @string.Regex = re"^(#+)(?: |$)"

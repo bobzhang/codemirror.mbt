@@ -100,7 +100,9 @@ and the addon transcripts must match.
   starts a string chunk on either character.
 
 - **Markdown closing fences.** A closing fence starts at the logical line
-  indentation, up to three columns beyond the current list indentation.
+  indentation, up to three columns beyond the current list indentation. Each
+  indentation space counts as one column and each tab counts as four,
+  regardless of the tab’s position.
   Inside a `~~~javascript` block, `x;~~~` stays JavaScript, so the following
   `*after*` is still JavaScript. CodeMirror 5 can close the block after the
   semicolon and highlight `after` as Markdown emphasis.

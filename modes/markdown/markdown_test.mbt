@@ -350,3 +350,18 @@ test "fence defaults fold display names while preserving the case of MIME keys" 
   assert_true(parse("text/x-gss", stylesheet).length() > 1)
   assert_eq(styles(parse("TEXT/CSS", "x {}")), [Some("comment")])
 }
+
+///|
+test "plain fences use the opener's whitespace and a delegated mode retains its callbacks" {
+  for ws in ["\u{A0}", "\u{2003}", "\u{B}", "\u{2028}"] {
+    let plain = @markdown.State::new()
+    ignore(plain.tokenize_line(ws + "~~~"))
+    ignore(plain.tokenize_line("body"))
+    ignore(plain.tokenize_line(ws + "~~~"))
+    assert_true(styles(plain.tokenize_line("*after*")).contains(Some("em")))
+    let js = @markdown.State::new()
+    ignore(js.tokenize_line("~~~javascript"))
+    ignore(js.tokenize_line(ws + "~~~"))
+    assert_true(styles(js.tokenize_line("*after*")).contains(Some("em")))
+  }
+}

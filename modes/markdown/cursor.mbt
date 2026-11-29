@@ -183,6 +183,67 @@ fn[T] Cursor::eat_text(self : Cursor[T]) -> Bool {
 }
 
 ///|
+fn[T] Cursor::heading(self : Cursor[T], free : Bool) -> Int32? {
+  let line = self.string
+  let from = slice_index(line, self.pos)
+  guard line.get(from) == Some('#') else { return None }
+  let end = @lexer.take_while(line, from + 1, c => c == '#')
+  if free || end == line.length() {
+    self.pos += end - from
+  } else if line[end] == ' ' {
+    self.pos += end - from + 1
+  } else {
+    return None
+  }
+  Some(end - from)
+}
+
+///|
+fn[T] Cursor::list_marker(self : Cursor[T]) -> String? {
+  let line = self.string
+  let from = slice_index(line, self.pos)
+  let (marker, kind) = match line.get(from) {
+    Some('*' | '-' | '+') => (from + 1, "ul")
+    Some('0'..<='9') => {
+      let stop = @lexer.take_while(line, from + 1, c => c is ('0'..<='9'))
+      guard line.get(stop) is Some('.' | ')') else { return None }
+      (stop + 1, "ol")
+    }
+    _ => return None
+  }
+  let end = @tokenizer.whitespace_end(line, marker)
+  guard end > marker else { return None }
+  self.pos += end - from
+  Some(kind)
+}
+
+///|
+fn[T] Cursor::open_fence(self : Cursor[T]) -> (String, String)? {
+  let line = self.string
+  let from = slice_index(line, self.pos)
+  guard line.get(from) is Some(marker) && marker is ('~' | '`') else {
+    return None
+  }
+  let end = @lexer.take_while(line, from + 1, c => c == marker)
+  guard end - from >= 3 else { return None }
+  let language = @lexer.take_while(line, end, c => c is (' ' | '\t'))
+  let info = @lexer.take_while(line, language, c => {
+    @lexer.ascii_word(c) || c is ('/' | '+' | '#' | '-')
+  })
+  let tail = line.unsafe_view(start=info, end=line.length())
+  guard !tail.contains_code_unit('`') && !tail.contains_code_unit('\n') else {
+    return None
+  }
+  self.pos += line.length() - from
+  Some(
+    (
+      line.unsafe_view(start=from, end~).to_owned(),
+      line.unsafe_view(start=language, end=info).to_owned(),
+    ),
+  )
+}
+
+///|
 fn[T] Cursor::horizontal_rule(self : Cursor[T]) -> Bool {
   let from = slice_index(self.string, self.pos)
   let line = self.string
@@ -274,6 +335,35 @@ fn[T] Cursor::continued_title(self : Cursor[T], closing : String) -> Bool {
 }
 
 ///|
+// The first ']' or ECMAScript line terminator determines every nested label
+// lookup in the intervening text. A rewind can extend the known run to its left.
+fn Lookahead::label_boundary(self : Lookahead, from : Int32) -> Int32 {
+  let (limit, next) = match self.label {
+    Some((start, end)) if start <= from && from <= end => return end
+    Some((start, end)) if from < start => (start, end)
+    _ => (self.line.length(), self.line.length())
+  }
+  let end = for i in from..<limit {
+    if self.line[i] == ']' || !dot(self.line[i]) {
+      break i
+    }
+  } nobreak {
+    next
+  }
+  self.label = Some((from, end))
+  end
+}
+
+///|
+fn[T] Cursor::finish_link_label(self : Cursor[T]) -> Bool {
+  let from = slice_index(self.string, self.pos)
+  let end = (self.lookahead)().label_boundary(from)
+  guard self.string.get(end) == Some(']') else { return false }
+  self.pos += end + 1 - from
+  true
+}
+
+///|
 fn[T] Cursor::link_body(self : Cursor[T], closing : String) -> Unit {
   let line = self.string
   let from = slice_index(line, self.pos)
@@ -342,6 +432,7 @@ priv struct Lookahead {
   line : String
   mut regex_text : (Int32, StringView)?
   mut fence : FenceSuffix?
+  mut label : (Int32, Int32)?
   mut first_trailing_space : Int32?
   mut parens : (Int32, FixedArray[Int32])?
   mut brackets : (Int32, FixedArray[Int32])?
@@ -353,6 +444,7 @@ fn Lookahead::new(line : String) -> Lookahead {
     line,
     regex_text: None,
     fence: None,
+    label: None,
     first_trailing_space: None,
     parens: None,
     brackets: None,
@@ -465,6 +557,7 @@ fn link_closers(
 // whitespace immediately before it can supply indentation for a virtual line.
 priv struct FenceSuffix {
   indent : Int32
+  ascii_indent : Int32
   marker : Int32
   end : Int32
   tabs : Array[Int32] // Descending physical offsets within the indentation.
@@ -479,6 +572,7 @@ fn Lookahead::fence_suffix(self : Lookahead) -> FenceSuffix {
   let end = self.trailing_spaces()
   let mut marker = end
   let mut indent = end
+  let mut ascii_indent = end
   let tabs = []
   if end > 0 && line[end - 1] is ('~' | '`') {
     let c = line[end - 1]
@@ -486,16 +580,20 @@ fn Lookahead::fence_suffix(self : Lookahead) -> FenceSuffix {
       marker -= 1
     }
     indent = marker
+    ascii_indent = marker
     while indent > 0 {
-      match line[indent - 1] {
-        ' ' => ()
-        '\t' => tabs.push(indent - 1)
-        _ => break
+      let unit = line[indent - 1]
+      guard @tokenizer.is_space(unit) else { break }
+      if indent == ascii_indent && unit is (' ' | '\t') {
+        ascii_indent -= 1
+      }
+      if unit == '\t' {
+        tabs.push(indent - 1)
       }
       indent -= 1
     }
   }
-  let suffix = { indent, marker, end, tabs, }
+  let suffix = { indent, ascii_indent, marker, end, tabs, }
   self.fence = Some(suffix)
   suffix
 }
@@ -506,13 +604,17 @@ fn Lookahead::fence_indent(
   opening : String,
   origin : Int32,
   from : Int32,
+  child~ : Bool = false,
 ) -> (Int32, Int32)? {
   let suffix = self.fence_suffix()
   let first = origin.min(from)
   // A virtual origin can fall inside the marker run. Characters before it
   // belong to the host and cannot count toward the closing fence length.
   let marker = first.max(suffix.marker)
-  guard first >= suffix.indent &&
+  // A delegated mode gets to consume non-ASCII indentation itself. A child
+  // inside a multiline comment can consume the marker in that same callback.
+  guard (!child || from >= suffix.ascii_indent) &&
+    first >= suffix.indent &&
     origin.max(from) <= marker &&
     suffix.end - marker >= opening.length() &&
     self.line[marker] == opening[0] else {

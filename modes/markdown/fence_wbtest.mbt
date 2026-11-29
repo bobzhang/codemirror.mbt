@@ -3,7 +3,7 @@ test "closing fences retain their physical suffix across moving hidden origins" 
   fn expected(line : String, opening : String, origin : Int32, from : Int32) {
     let mut end = from.min(origin)
     let mut width = 0
-    while end < line.length() && line[end] is (' ' | '\t') {
+    while end < line.length() && @tokenizer.is_space(line[end]) {
       if end >= origin {
         width += if line[end] == '\t' { 4 } else { 1 }
       }
@@ -28,7 +28,10 @@ test "closing fences retain their physical suffix across moving hidden origins" 
       None
     }
   }
-  for prefix in ["", "    ", "\t \t\t ", "   x \t ", "~~~", "x    "] {
+  for
+    prefix in [
+      "", "    ", "\t \t\t ", "   x \t ", "~~~", "x    ", "\u00A0\t ", "x\u2003",
+    ] {
     for tail in ["", "x", "~~~", "~~~~~  ", "~~~\t", "````   ", "~~ ~~~"] {
       let line = prefix + tail
       let probe = Lookahead::new(line)

@@ -78,10 +78,44 @@ ADDON_CASES.runmode_markdown=async()=>{
     }
     return calls
   })
+  const unicodeFences=[]
+  for(const ws of ['\u00a0','\u2003','\x0b','\u2028']) {
+    for(const opening of ['~~~','~~~javascript']) {
+      unicodeFences.push(runModeTranscript('markdown',[ws+opening,'body',ws+'~~~','*after*'].join('\n')))
+    }
+  }
+  const work=[]
+  function boundedReads(size,budget,run) {
+    const original=String.prototype.charCodeAt
+    let reads=0
+    try {
+      String.prototype.charCodeAt=function(i) {
+        if(this.length===size) reads++
+        return original.call(this,i)
+      }
+      work.push(run())
+    } finally {String.prototype.charCodeAt=original}
+    if(reads>budget) throw Error('Markdown used '+reads+' source-unit reads')
+  }
+  for(const marker of ['# ','> ','- ','1) ']) {
+    const line=marker+'😀'.repeat(16384), stream=new CodeMirror.StringStream(line)
+    boundedReads(line.length,256,()=>[narrow.token(stream,CodeMirror.startState(narrow)),stream.pos])
+  }
+  const labels='['.repeat(2048), stream=new CodeMirror.StringStream(labels), nestedLabelState=CodeMirror.startState(narrow)
+  boundedReads(labels.length,labels.length*128,()=>{
+    let n=0, last
+    while(!stream.eol()){stream.start=stream.pos;last=narrow.token(stream,nestedLabelState);n++}
+    return [n,last,stream.pos]
+  })
+  for(const part of ['\r','\n','\u2028','\u2029','😀']) {
+    const line=new CodeMirror.StringStream('[[part'+part+'tail]'), state=CodeMirror.startState(narrow), tokens=[]
+    while(!line.eol()){line.start=line.pos;tokens.push([narrow.token(line,state),line.pos])}
+    work.push(tokens)
+  }
   const host=document.body.appendChild(document.createElement('div'))
   const editor=CodeMirror(host,{mode:options,value:data.join('\n')})
   try {
     const parsed=data.map((_,i)=>editor.getLineTokens(i,true).map(t=>[t.start,t.end,t.type]))
-    return JSON.stringify([changed,clipped,links,listCallbacks,hiddenCalls,runModeTranscript(options,deep),parsed,runModeTranscript(options,data.join('\n')),runModeTranscript('text/x-markdown',demo)])
+    return JSON.stringify([changed,clipped,links,listCallbacks,hiddenCalls,unicodeFences,work,runModeTranscript(options,deep),parsed,runModeTranscript(options,data.join('\n')),runModeTranscript('text/x-markdown',demo)])
   } finally {host.remove()}
 }
