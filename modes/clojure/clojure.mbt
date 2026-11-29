@@ -1,8 +1,3 @@
-// Clojure mode (port of mode/clojure/clojure.js).
-
-///|
-using @js {type RegExp}
-
 ///|
 priv enum IndentTo {
   Null
@@ -26,11 +21,11 @@ priv enum Tok {
 }
 
 ///|
-priv struct ClojureState {
-  indent_unit : Int32
-  mut ctx : Ctx
-  mut last_token : String?
-  mut tokenize : Tok
+pub struct State {
+  priv indent_unit : Int32
+  priv mut ctx : Ctx
+  priv mut last_token : String?
+  priv mut tokenize : Tok
 }
 
 ///|
@@ -52,217 +47,228 @@ let body_parameter_set : Map[String, Unit] = Map::from_array(
 )
 
 ///|
-let quote_re : RegExp = RegExp::new("^\"")
-
-///|
-let open_re : RegExp = RegExp::new("^[(\\[{]")
-
-///|
-let close_re : RegExp = RegExp::new("^[)\\]}]")
-
-///|
-let semicolon_re : RegExp = RegExp::new("^;")
-
-///|
-let meta_re : RegExp = RegExp::new("^[#'@^`~]")
-
-///|
-fn base(
-  stream : @mode.StringStream,
-  state : ClojureState,
-) -> (String?, String?) {
-  if stream.eat_space() || stream.eat(",") is Some(_) {
-    return (Some("space"), None)
-  }
-  if stream.matches(number_literal) {
-    return (None, Some("number"))
-  }
-  if stream.matches(character_literal) {
-    return (None, Some("string-2"))
-  }
-  if stream.eat_re(quote_re) is Some(_) {
-    state.tokenize = InString
-    return in_string(stream, state)
-  }
-  if stream.eat_re(open_re) is Some(_) {
-    return (Some("open"), Some("bracket"))
-  }
-  if stream.eat_re(close_re) is Some(_) {
-    return (Some("close"), Some("bracket"))
-  }
-  if stream.eat_re(semicolon_re) is Some(_) {
-    stream.skip_to_end()
-    return (Some("space"), Some("comment"))
-  }
-  if stream.eat_re(meta_re) is Some(_) {
-    return (None, Some("meta"))
-  }
-  let symbol = match stream.match_re(qualified_symbol) {
-    Some(m) => m.text()
-    None => ""
-  }
-  if symbol == "" {
-    // advance stream by at least one character so we don't get stuck.
-    ignore(stream.next())
-    ignore(stream.eat_while_fn(c => !delimiter.matches(c)))
-    return (None, Some("error"))
-  }
-  if symbol == "comment" && state.last_token == Some("(") {
-    state.tokenize = InComment
-    return in_comment(stream, state)
-  }
-  if atom_set.contains(symbol) || @js.str_char_at(symbol, 0) == ":" {
-    return (Some("symbol"), Some("atom"))
-  }
-  if special_form_set.contains(symbol) || core_symbol_set.contains(symbol) {
-    return (Some("symbol"), Some("keyword"))
-  }
-  if state.last_token == Some("(") {
-    return (Some("symbol"), Some("builtin")) // other operator
-  }
-  (Some("symbol"), Some("variable"))
+priv enum Kind {
+  Space
+  Open
+  Close
+  Symbol
+  Other
 }
 
 ///|
-fn in_string(
-  stream : @mode.StringStream,
-  state : ClojureState,
-) -> (String?, String?) {
+fn slice_index(line : String, pos : Int32) -> Int32 {
+  if pos < 0 {
+    (line.length() + pos).max(0)
+  } else {
+    pos.min(line.length())
+  }
+}
+
+///|
+fn State::quoted(
+  self : State,
+  line : String,
+  from : Int32,
+) -> (Int32, Kind, String?) {
+  // A rewound StringStream.next() advances once and yields an empty string.
+  if from < 0 {
+    return (from + 1, Other, Some("string"))
+  }
   let mut escaped = false
-  while stream.next() is Some(next) {
-    if next == "\"" && !escaped {
-      state.tokenize = Base
-      break
+  for i in from..<line.length() {
+    let c = line[i]
+    if c == '"' && !escaped {
+      self.tokenize = Base
+      return (i + 1, Other, Some("string"))
     }
-    escaped = !escaped && next == "\\"
+    escaped = !escaped && c == '\\'
   }
-  (None, Some("string"))
+  (line.length().max(from), Other, Some("string"))
 }
 
 ///|
-fn in_comment(
-  stream : @mode.StringStream,
-  state : ClojureState,
-) -> (String?, String?) {
-  let mut parenthesis_count = 1
-  while stream.next() is Some(next) {
-    if next == ")" {
-      parenthesis_count -= 1
-    }
-    if next == "(" {
-      parenthesis_count += 1
-    }
-    if parenthesis_count == 0 {
-      stream.back_up(1)
-      state.tokenize = Base
-      break
+fn State::comment(
+  self : State,
+  line : String,
+  from : Int32,
+) -> (Int32, Kind, String?) {
+  if from < 0 {
+    return (from + 1, Space, Some("comment"))
+  }
+  let mut depth = 1
+  for i in from..<line.length() {
+    match line[i] {
+      '(' => depth += 1
+      ')' => {
+        depth -= 1
+        if depth == 0 {
+          self.tokenize = Base
+          return (i, Space, Some("comment"))
+        }
+      }
+      _ => ()
     }
   }
-  (Some("space"), Some("comment"))
+  (line.length().max(from), Space, Some("comment"))
 }
 
 ///|
-impl @mode.ModeState for ClojureState with fn copy(self) {
-  { ..self, }
+fn State::base(
+  self : State,
+  line : String,
+  pos : Int32,
+) -> (Int32, Kind, String?) {
+  let c = line.get(pos)
+  if c is Some(ch) && @tokenizer.is_space(ch) {
+    return (@tokenizer.whitespace_end(line, pos), Space, None)
+  }
+  if c == Some(',') {
+    return (pos + 1, Space, None)
+  }
+  // StringStream.match runs on string.slice(pos), including a parent rewind.
+  let from = slice_index(line, pos)
+  if number_end(line, from) is Some(end) {
+    return (pos + (end - from), Other, Some("number"))
+  }
+  if character_end(line, from) is Some(end) {
+    return (pos + (end - from), Other, Some("string-2"))
+  }
+  match c {
+    Some('"') => {
+      self.tokenize = InString
+      return self.quoted(line, pos + 1)
+    }
+    Some('(' | '[' | '{') => return (pos + 1, Open, Some("bracket"))
+    Some(')' | ']' | '}') => return (pos + 1, Close, Some("bracket"))
+    Some(';') => return (line.length(), Space, Some("comment"))
+    Some('#' | '\'' | '@' | '^' | '\u0060' | '~') =>
+      return (pos + 1, Other, Some("meta"))
+    _ => ()
+  }
+  guard symbol_end(line, from) is Some(end) else {
+    let after = if pos < line.length() { pos + 1 } else { pos }
+    let end = if after >= 0 && after < line.length() {
+      @lexer.take_while(line, after, c => !delimiter(c))
+    } else {
+      after
+    }
+    return (end, Other, Some("error"))
+  }
+  let word = line.unsafe_view(start=from, end~).to_owned()
+  let next = pos + (end - from)
+  if word == "comment" && self.last_token == Some("(") {
+    self.tokenize = InComment
+    return self.comment(line, next)
+  }
+  let style = if atom_set.contains(word) || line[from] == ':' {
+    "atom"
+  } else if special_form_set.contains(word) || core_symbol_set.contains(word) {
+    "keyword"
+  } else if self.last_token == Some("(") {
+    "builtin"
+  } else {
+    "variable"
+  }
+  (next, Symbol, Some(style))
 }
 
 ///|
-impl @mode.ModeState for ClojureState with fn token(self, stream) {
-  let state = self
-  if stream.sol() && !(state.ctx.indent_to is At(_)) {
-    state.ctx.indent_to = At(state.ctx.start + 1)
+fn State::read_token(
+  self : State,
+  line : String,
+  pos : Int32,
+  start : Int32,
+  sol : Bool,
+  column : () -> Int32,
+) -> (Int32, String?) {
+  if sol && !(self.ctx.indent_to is At(_)) {
+    self.ctx.indent_to = At(self.ctx.start + 1)
   }
-  let (type_, style) = match state.tokenize {
-    Base => base(stream, state)
-    InString => in_string(stream, state)
-    InComment => in_comment(stream, state)
+  let (end, kind, style) = match self.tokenize {
+    Base => self.base(line, pos)
+    InString => self.quoted(line, pos)
+    InComment => self.comment(line, pos)
   }
-  let current = stream.current()
-  if type_ != Some("space") {
-    if state.last_token == Some("(") && state.ctx.indent_to is Null {
-      if type_ == Some("symbol") && body_parameter_set.contains(current) {
-        state.ctx.indent_to = At(state.ctx.start + state.indent_unit)
+  if !(kind is Space) {
+    let from = slice_index(line, start)
+    let current = line
+      .unsafe_view(start=from, end=slice_index(line, end).max(from))
+      .to_owned()
+    if self.last_token == Some("(") && self.ctx.indent_to is Null {
+      self.ctx.indent_to = if kind is Symbol &&
+        body_parameter_set.contains(current) {
+        At(self.ctx.start + self.indent_unit)
       } else {
-        state.ctx.indent_to = Next
+        Next
       }
-    } else if state.ctx.indent_to is Next {
-      state.ctx.indent_to = At(stream.column())
+    } else if self.ctx.indent_to is Next {
+      self.ctx.indent_to = At(column())
     }
-    state.last_token = Some(current)
+    self.last_token = Some(current)
   }
-  if type_ == Some("open") {
-    state.ctx = {
-      prev: Some(state.ctx),
-      start: stream.column(),
-      indent_to: Null,
-    }
-  } else if type_ == Some("close") {
-    state.ctx = state.ctx.prev.unwrap_or(state.ctx)
+  match kind {
+    Open =>
+      self.ctx = { prev: Some(self.ctx), start: column(), indent_to: Null, }
+    Close => self.ctx = self.ctx.prev.unwrap_or(self.ctx)
+    _ => ()
   }
-  style
+  (end, style)
 }
 
 ///|
-impl @mode.ModeState for ClojureState with fn indent(self, _text_after, _line) {
+/// Start an incremental Clojure, ClojureScript or EDN document.
+pub fn State::new(indent_unit~ : Int32 = 2) -> State {
+  {
+    indent_unit,
+    ctx: { prev: None, start: 0, indent_to: At(0), },
+    last_token: None,
+    tokenize: Base,
+  }
+}
+
+///|
+/// Preview the indentation of the next line.
+pub fn State::indentation(self : State) -> Int32 {
   match self.ctx.indent_to {
-    At(i) => Some(i)
-    _ => Some(self.ctx.start + 1)
+    At(n) => n
+    _ => self.ctx.start + 1
   }
 }
 
 ///|
-impl @mode.ModeState for ClojureState with fn get(self, key) {
-  match key {
-    "lastToken" =>
-      match self.last_token {
-        Some(s) => Json::string(s)
-        None => Json::null()
-      }
-    _ => Json::null()
-  }
-}
-
-///|
-pub fn clojure_mode(
-  config : @mode.ModeConfig,
-  _spec : @mode.ModeSpec,
-) -> @mode.Mode {
-  @mode.Mode::new(
-    "clojure",
-    _ => {
-      let st : ClojureState = {
-        indent_unit: config.indent_unit,
-        ctx: { prev: None, start: 0, indent_to: At(0), },
-        last_token: None,
-        tokenize: Base,
-      }
-      st
-    },
-    has_indent=true,
-    line_comment=";;",
-    props={
-      "closeBrackets": { "pairs": "()[]{}\"\"" },
-      "fold": Json::string("brace"),
-    },
-  )
-}
-
-///|
-pub fn register() -> Unit {
-  let hint = @js.JsVal::array()
-  for list in [atoms, special_forms, core_symbols] {
-    for w in list {
-      hint.push(@js.JsVal::from_string(w))
+/// Highlight a line and retain its bracket, string and comment state.
+/// Offsets count UTF-16 code units and fall on Unicode scalar boundaries.
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+  tab_size~ : Int32 = 8,
+) -> Array[@tokenizer.Span] {
+  let tab = if tab_size == 0 { 8 } else { tab_size }
+  let mut col = 0
+  @tokenizer.spans(line, pos => {
+    let column = () => col
+    let (after, style) = self.read_token(line, pos, pos, pos == 0, column)
+    // A closing parenthesis ends a (comment ...) and is then read as a bracket.
+    let (end, style) = if after == pos {
+      self.read_token(line, pos, pos, pos == 0, column)
+    } else {
+      (after, style)
     }
-  }
-  @mode.register_helper("hintWords", "clojure", hint)
-  @mode.define_mode("clojure", clojure_mode)
-  for mime in ["text/x-clojure", "text/x-clojurescript", "application/edn"] {
-    @mode.define_mime(mime, @mode.ModeSpec::new("clojure"))
-  }
+    for i in pos..<end {
+      col += if line[i] == '\t' { tab - col % tab } else { 1 }
+    }
+    (end, style)
+  }).collect()
 }
 
 ///|
-fn init {
-  register()
+/// Highlight a complete document with line-relative UTF-16 token spans.
+pub fn tokenize(
+  text : String,
+  tab_size~ : Int32 = 8,
+) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new()
+  @tokenizer.lines(text)
+  .map(line => state.tokenize_line(line, tab_size~))
+  .collect()
 }
