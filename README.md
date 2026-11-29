@@ -93,6 +93,10 @@ and the addon transcripts must match.
 
 ### Known differences
 
+- **Unicode line separators in TOML strings.** The tokenizer consumes U+2028
+  and U+2029 inside a quoted string. The upstream scanner can stall when it
+  starts a string chunk on either character.
+
 - **Incomplete troff color escapes.** While typing `\m[red`, the tokenizer
   highlights the unfinished escape through the end of the line. CodeMirror 5
   stops after the first character of the unclosed color name.
@@ -148,7 +152,7 @@ moon add bobzhang/codemirror
 ```
 
 The editor targets JavaScript (`--target js`). The Go, Diff, Properties/INI,
-Pascal, Fortran, CMake, Brainfuck, IDL, troff, Protocol Buffers, and N-Triples/N-Quads tokenizers
+Pascal, Fortran, CMake, Brainfuck, IDL, troff, Protocol Buffers, N-Triples/N-Quads, and TOML tokenizers
 support JavaScript, Native, and Wasm GC.
 
 Import `bobzhang/codemirror/modes/go` in your `moon.pkg` to tokenize Go source:
@@ -173,7 +177,7 @@ calls to `state.tokenize_line(line)` so block comments and continued strings
 carry over to the next line.
 
 Fortran (`bobzhang/codemirror/modes/fortran`), CMake (`bobzhang/codemirror/modes/cmake`),
-and Brainfuck (`bobzhang/codemirror/modes/brainfuck`) provide the same `tokenize(text)`,
+Brainfuck (`bobzhang/codemirror/modes/brainfuck`), and TOML (`bobzhang/codemirror/modes/toml`) provide the same `tokenize(text)`,
 `State::new()` and `state.tokenize_line(line)` entry points.
 
 IDL (`bobzhang/codemirror/modes/idl`), troff (`bobzhang/codemirror/modes/troff`),

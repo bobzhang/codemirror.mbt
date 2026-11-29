@@ -1,115 +1,123 @@
-// TOML mode (port of mode/toml/toml.js).
-
 ///|
-using @js {type RegExp}
-
-///|
-priv struct TomlState {
-  mut in_string : Bool
-  mut string_type : String
-  mut lhs : Bool
-  mut in_array : Int32
+pub struct State {
+  priv mut quote : UInt16?
+  priv mut lhs : Bool
+  priv mut array_depth : Int32
 }
 
 ///|
-let string_chunk_re : RegExp = RegExp::new("^.[^\\\\\\\"\\']*")
-
-///|
-let date_re : RegExp = RegExp::new("^\\d\\d\\d\\d[\\d\\-\\:\\.T]*Z")
-
-///|
-let number_re : RegExp = RegExp::new("^\\-?\\d+(?:\\.\\d+)?")
-
-///|
-impl @mode.ModeState for TomlState with fn copy(self) {
-  { ..self, }
+/// Start highlighting a TOML document.
+pub fn State::new() -> State {
+  { quote: None, lhs: true, array_depth: 0, }
 }
 
 ///|
-impl @mode.ModeState for TomlState with fn token(self, stream) {
-  let state = self
-  //check for state changes
-  if !state.in_string &&
-    (stream.peek() == Some("\"") || stream.peek() == Some("'")) {
-    state.string_type = stream.peek().unwrap()
-    ignore(stream.next()) // Skip quote
-    state.in_string = true // Update state
+fn State::read_token(
+  self : State,
+  line : String,
+  pos : Int32,
+  line_start : Int32,
+  width : (UInt16) -> Int32,
+) -> (Int32, String?) {
+  let mut cursor = pos
+  if self.quote is None && line.get(pos) is Some('"' | '\'' as quote) {
+    self.quote = Some(quote)
+    cursor += 1
   }
-  if stream.sol() && state.in_array == 0 {
-    state.lhs = true
+  // CodeMirror checks sol after consuming an opening quote.
+  if cursor == line_start && self.array_depth == 0 {
+    self.lhs = true
   }
-  //return state
-  if state.in_string {
-    while state.in_string && !stream.eol() {
-      if stream.peek() == Some(state.string_type) {
-        ignore(stream.next()) // Skip quote
-        state.in_string = false // Clear flag
-      } else if stream.peek() == Some("\\") {
-        ignore(stream.next())
-        ignore(stream.next())
+  if self.quote is Some(quote) {
+    while cursor < line.length() {
+      let c = line[cursor]
+      cursor += 1
+      if c == quote {
+        self.quote = None
+        break
+      }
+      if c == '\\' && cursor < line.length() {
+        cursor += 1
+      }
+    }
+    return (cursor, Some(if self.lhs { "property string" } else { "string" }))
+  }
+  guard line.get(pos) is Some(c) else { return (pos, None) }
+  if self.array_depth > 0 && c == ']' {
+    self.array_depth -= 1
+    return (pos + 1, Some("bracket"))
+  }
+  if self.lhs && c == '[' {
+    let close = @lexer.take_while(line, pos + 1, u => u != ']')
+    if close < line.length() {
+      let end = if line.get(close + 1) == Some(']') {
+        close + 2
       } else {
-        ignore(stream.match_re(string_chunk_re))
+        close + 1
       }
+      return (end, Some("atom"))
     }
-    Some(if state.lhs { "property string" } else { "string" }) // Token style
-  } else if state.in_array != 0 && stream.peek() == Some("]") {
-    ignore(stream.next())
-    state.in_array -= 1
-    Some("bracket")
-  } else if state.lhs && stream.peek() == Some("[") && stream.skip_to("]") {
-    ignore(stream.next()) //skip closing ]
-    // array of objects has an extra open & close []
-    if stream.peek() == Some("]") {
-      ignore(stream.next())
-    }
-    Some("atom")
-  } else if stream.peek() == Some("#") {
-    stream.skip_to_end()
-    Some("comment")
-  } else if stream.eat_space() {
-    None
-  } else if state.lhs && stream.eat_while_fn(c => c != "=" && c != " ") {
-    Some("property")
-  } else if state.lhs && stream.peek() == Some("=") {
-    ignore(stream.next())
-    state.lhs = false
-    None
-  } else if !state.lhs && stream.matches(date_re) {
-    Some("atom") //date
-  } else if !state.lhs &&
-    (stream.match_str("true") || stream.match_str("false")) {
-    Some("atom")
-  } else if !state.lhs && stream.peek() == Some("[") {
-    state.in_array += 1
-    ignore(stream.next())
-    Some("bracket")
-  } else if !state.lhs && stream.matches(number_re) {
-    Some("number")
-  } else {
-    if !stream.eat_space() {
-      ignore(stream.next())
-    }
-    None
   }
+  if c == '#' {
+    return (line.length(), Some("comment"))
+  }
+  if @tokenizer.is_space(c) {
+    return (@tokenizer.whitespace_end(line, pos), None)
+  }
+  if self.lhs {
+    if c == '=' {
+      self.lhs = false
+      return (pos + 1, None)
+    }
+    return (
+      @lexer.take_while(line, pos, u => u != '=' && u != ' '),
+      Some("property"),
+    )
+  }
+  if c == '[' {
+    self.array_depth += 1
+    return (pos + 1, Some("bracket"))
+  }
+  if c is ('0'..<='9' | '-' | 't' | 'f') {
+    lexmatch line[pos:] with longest {
+      (re"^[0-9]{4}[0-9.:T\-]*Z|^true|^false" as atom, after=_) =>
+        return (pos + atom.length(), Some("atom"))
+      (re"^-?[0-9]+([.][0-9]+)?" as number, after=_) =>
+        return (pos + number.length(), Some("number"))
+      _ => ()
+    }
+  }
+  (pos + width(c), None)
 }
 
 ///|
-pub fn register() -> Unit {
-  @mode.define_mode("toml", (_, _) => {
-    @mode.Mode::new("toml", _ => {
-      let st : TomlState = {
-        in_string: false,
-        string_type: "",
-        lhs: true,
-        in_array: 0,
-      }
-      st
-    })
-  })
-  @mode.define_mime("text/x-toml", @mode.ModeSpec::new("toml"))
+/// Highlight one line, keeping nested array and string state for the next line.
+///
+/// ```mbt check
+/// test {
+///   let state = @toml.State::new()
+///   assert_eq(state.tokenize_line("a = [")[4].style, Some("bracket"))
+///   assert_eq(state.tokenize_line("true]")[0].style, Some("atom"))
+/// }
+/// ```
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+) -> Array[@tokenizer.Span] {
+  @tokenizer.spans(line, pos => {
+    self.read_token(line, pos, 0, @tokenizer.scalar_width)
+  }).collect()
 }
 
 ///|
-fn init {
-  register()
+/// Tokenize a TOML document into line-relative UTF-16 spans.
+///
+/// ```mbt check
+/// test {
+///   assert_eq(@toml.tokenize("[[items]]\r\n").length(), 2)
+/// }
+/// ```
+pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new()
+  @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }
