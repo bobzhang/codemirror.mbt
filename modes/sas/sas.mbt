@@ -29,6 +29,7 @@ let longest_word : Int32 = words
 priv struct Cursor {
   line : String
   mut pos : Int32
+  space_miss : Ref[Bool]?
 }
 
 ///|
@@ -59,11 +60,17 @@ fn Cursor::take(self : Cursor, pred : (UInt16) -> Bool) -> Unit {
 
 ///|
 fn Cursor::skip_to(self : Cursor, c : UInt16) -> Bool {
-  for at in self.pos.max(0)..<self.line.length() {
-    if self.line[at] == c {
-      self.pos = at
-      return true
-    }
+  if c == ' ' && self.space_miss is Some(miss) && miss.val {
+    return false
+  }
+  let from = self.pos.clamp(min=0, max=self.line.length())
+  if self.line.unsafe_view(start=from, end=self.line.length()).find_code_unit(c)
+    is Some(delta) {
+    self.pos = from + delta
+    return true
+  }
+  if c == ' ' && self.space_miss is Some(miss) {
+    miss.val = true
   }
   false
 }
@@ -362,8 +369,10 @@ pub fn State::tokenize_line(
   line : String,
 ) -> Array[@tokenizer.Span] {
   let indent = @tokenizer.whitespace_end(line, 0)
+  // Only this monotonically advancing standalone cursor can reuse a miss.
+  let space_miss : Ref[Bool] = { val: false, }
   @lexer.spans_from_code_units(line, pos => {
-    let cur : Cursor = { line, pos, }
+    let cur : Cursor = { line, pos, space_miss: Some(space_miss), }
     let style = self.read(cur, pos, () => pos == indent)
     (cur.pos, style)
   })

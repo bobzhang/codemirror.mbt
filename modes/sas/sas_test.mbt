@@ -88,3 +88,19 @@ test "SAS number prefixes, textual operators and UTF-16 projection" {
   assert_eq(tokens(s, "𠮷foo"), [("𠮷", None), ("foo", None)])
   assert_eq(@sas.tokenize("𠮷\r\n").length(), 2)
 }
+
+///|
+test "tab-separated SAS names keep the cursor on the dot when there is no literal space" {
+  let s = @sas.State::new()
+  let block = "data\twork.x;\trun\t;\t"
+  let once = s.tokenize_line(block)
+  let repeated = s.tokenize_line(block.repeat(2000))
+  assert_eq(repeated.length(), once.length() * 2000)
+  assert_eq(repeated[2].end, 9)
+  assert_eq(repeated[2].style, Some("variable-2"))
+  let emoji = @sas.State::new().tokenize_line("😀&")
+  assert_eq(emoji.map(t => (t.start, t.end, t.style)), [
+    (0, 2, None),
+    (2, 3, Some("variable")),
+  ])
+}
