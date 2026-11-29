@@ -87,3 +87,18 @@ test "HTML sibling comments share failed terminator searches" {
   )
   assert_eq(row.filter(t => t.style == Some("comment")).length(), 1500)
 }
+
+///|
+test "reopened script regions share their mode instance and start fresh parser state" {
+  let s = @htmlembedded.State::new(script=JavaScript)
+  ignore(s.tokenize_line("<% if (ok) { %>"))
+  ignore(s.tokenize_line("<% \\u0061();"))
+  assert_eq(s.indent("next"), Some(4))
+}
+
+///|
+test "many whitespace-delimited Java islands share physical type lookbehind" {
+  let s = @htmlembedded.State::new(script=Java, open="\t", close="\t")
+  let line = "x" + "\t \t".repeat(2000)
+  assert_eq(s.tokenize_line(line).last().unwrap().end, line.length())
+}

@@ -17,6 +17,7 @@ priv struct Columns {
   indentation : Int32
   whitespace_end : Int32
   mut searches : Map[String, (Int32, Int32?)]?
+  mut space_run : (Int32, Int32)
   mut last_offset : Int32
   mut last_column : Int32
 }
@@ -55,6 +56,7 @@ pub fn Line::new(
       whitespace_end: prefix,
       searches: None,
       last_offset: 0,
+      space_run: (0, 0),
       last_column: 0,
     },
   }
@@ -156,4 +158,26 @@ pub fn Line::find_literal(self : Line, needle : String, from : Int32) -> Int32? 
       Some(i - self.offset)
     _ => None
   }
+}
+
+///|
+/// Start of the physical whitespace run immediately before this offset, relative
+/// to the visible fragment. A negative result lies in the enclosing prefix.
+pub fn Line::whitespace_start(self : Line, at : Int32) -> Int32 {
+  let physical = self.columns
+  let end = (self.offset + at).max(0).min(self.offset + self.text.length())
+  let (lo, hi) = physical.space_run
+  if lo <= end && end <= hi {
+    return lo - self.offset
+  }
+  let mut i = end
+  while i > 0 && is_space(physical.text[i - 1]) {
+    if i == hi {
+      i = lo
+      break
+    }
+    i -= 1
+  }
+  physical.space_run = (i, end)
+  i - self.offset
 }

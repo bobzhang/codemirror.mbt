@@ -27,6 +27,7 @@ pub struct State {
   // private fields
 }
 pub fn State::expression_allowed(Self, String, Int32) -> Bool
+pub fn State::factory(dialect? : Dialect, indent_unit? : Int32, track_scope? : Bool, statement_indent? : Int32, double_indent_switch? : Bool) -> (Int32) -> Self
 pub fn State::indentation(Self, String) -> Int32?
 pub fn State::lexical_indent(Self) -> Int32
 pub fn State::line_reader(Self, @tokenizer.Line) -> (Int32) -> (Int32, String?)
