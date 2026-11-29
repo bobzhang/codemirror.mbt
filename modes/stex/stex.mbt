@@ -294,7 +294,17 @@ pub fn State::tokenize_line(
   if line.is_empty() {
     self.blank()
   }
-  @lexer.spans_from_code_units(line, pos => self.read(line, pos, pos))
+  @lexer.spans_from_code_units(line, self.line_reader(line))
+}
+
+///|
+/// Read one raw UTF-16 token at a given offset on an immutable line.
+/// Embedded modes may stop between tokens and resume the same TeX state later.
+pub fn State::line_reader(
+  self : State,
+  line : String,
+) -> (Int32) -> (Int32, String?) {
+  pos => self.read(line, pos, pos)
 }
 
 ///|
