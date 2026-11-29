@@ -75,10 +75,10 @@ fn is_newline(d : Delim?) -> Bool {
 }
 
 ///|
-// Each multiplex layer presents its inner/outer mode with a truncated line.
-// Reuse the same immutable text on consecutive callbacks with the same cut.
-// Weak keys keep cached prefixes out of saved mode states and document lines.
-extern "js" fn visible_prefix_cache() -> (StringStream, String, Int32) -> String =
+/// Create a per-mode cache for clipping raw editor streams at embedded mode delimiters.
+/// Consecutive callbacks with the same stream, visible text and boundary reuse
+/// the same prefix. Weak keys release prefixes when the stream is collected.
+pub extern "js" fn visible_prefix_cache() -> (StringStream, String, Int32) -> String =
   #|() => {
   #|  const byStream = new WeakMap()
   #|  return (stream, text, end) => {

@@ -59,6 +59,8 @@ pub fn space_str(Int32) -> String
 
 pub fn start_state(Mode, base? : Int32) -> &ModeState
 
+pub fn visible_prefix_cache() -> (StringStream, String, Int32) -> String
+
 // Errors
 
 // Types and methods
