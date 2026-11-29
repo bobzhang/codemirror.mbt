@@ -57,7 +57,10 @@ fn read_nonspace(
   // current() can begin before a nested mode's cursor.
   let from = slice_index(line, token_start)
   let until = slice_index(line, end)
-  if until > from && until - from <= longest_word {
+  if until > from &&
+    until - from <= longest_word &&
+    line[from] is ('A'..<='Z' | 'a'..<='z') &&
+    @lexer.ascii_word(line[until - 1]) {
     let word = line[from:until].to_lower().to_owned()
     if word_styles.get(word) is Some(style) {
       return (end, Some(style))

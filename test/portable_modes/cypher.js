@@ -11,6 +11,8 @@ ADDON_CASES.runmode_cypher = async () => {
     const copy = CodeMirror.copyState(mode, state)
     indents.push(mode.indent(copy, "]"), mode.indent(state, ""))
   }
-  return JSON.stringify([indents, runModeTranscript("application/x-cypher-query",
+  CodeMirror.defineMode("cypher-delimiter-test", config => CodeMirror.multiplexingMode(
+    CodeMirror.getMode(config, "text/plain"), {open: /@./, close: ";", mode: CodeMirror.getMode(config, "cypher")}))
+  return JSON.stringify([indents, runModeTranscript("cypher-delimiter-test", "@😀MATCH;"), runModeTranscript("application/x-cypher-query",
     doc.querySelector("#code").value + "\r\nRETURN 'unclosed\n(n:node-1) 😀x 12 //𠮷")])
 }
