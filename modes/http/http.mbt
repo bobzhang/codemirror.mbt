@@ -61,11 +61,15 @@ fn State::read_token(
       if !sol || line.get(pos) is Some(' ' | '\t') {
         return (end, Some("string"))
       }
-      let colon = @lexer.take_while(line, pos, c => {
-        !(c is (':' | '\r' | '\n' | '\u{2028}' | '\u{2029}'))
-      })
-      if line.get(colon) == Some(':') {
-        return (colon + 1, Some("atom"))
+      let rest = line.clamped_view(start=pos)
+      if rest.find_code_unit(':') is Some(colon) {
+        let name = rest[:colon]
+        if name.find_code_unit('\r') is None &&
+          name.find_code_unit('\n') is None &&
+          name.find_code_unit('\u{2028}') is None &&
+          name.find_code_unit('\u{2029}') is None {
+          return (rest.start_offset() + colon + 1, Some("atom"))
+        }
       }
       return (end, Some("error"))
     }

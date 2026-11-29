@@ -71,13 +71,15 @@ async function addonTranscript(url, names) {
 
 let native = await addonTranscript("native.html")
 let upstream = await addonTranscript("baseline.html")
-let diff = [...upstream.keys()].filter(k => native.get(k) !== upstream.get(k))
+// A fixture exception on both pages is still a failed test.
+const differs = k => native.get(k) !== upstream.get(k) || /^\w+: ERROR /.test(upstream.get(k))
+let diff = [...upstream.keys()].filter(differs)
 console.log(`addon cases: ${upstream.size} on baseline, ${native.size} native, ${diff.length} differing`)
 if (diff.length) {
   console.log(`  retrying: ${diff.join(", ")}`)
   native = await addonTranscript("native.html", diff)
   upstream = await addonTranscript("baseline.html", diff)
-  diff = diff.filter(k => native.get(k) !== upstream.get(k))
+  diff = diff.filter(differs)
   for (const k of diff) {
     console.log(`  native  : ${(native.get(k) || "(missing)").slice(0, 2000)}`)
     console.log(`  upstream: ${(upstream.get(k) || "(missing)").slice(0, 2000)}`)
