@@ -944,13 +944,17 @@ fn[T] MdState::closing_indent(
   if from - origin > list_indent + 3 {
     return None
   }
-  let end = @lexer.take_while(stream.string, origin.min(from), c => {
-    c is (' ' | '\t')
-  })
-  let width = indentation_width(
-    stream.string.unsafe_view(start=origin.min(end), end~),
-  )
-  if origin.max(from) <= end &&
+  // A host can call before its hidden origin. Non-whitespace in that
+  // pre-consumed physical prefix disqualifies a closing fence.
+  if from < origin {
+    for i in from..<origin {
+      if !(stream.string[i] is (' ' | '\t')) {
+        return None
+      }
+    }
+  }
+  let (end, width) = (stream.lookahead)().leading_indent(origin)
+  if from <= end &&
     (width >= list_indent || self.local_state is Some(_)) &&
     width <= list_indent + 3 &&
     is_fence_end(stream.string, end, opening) {

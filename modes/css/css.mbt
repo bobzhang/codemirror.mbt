@@ -515,7 +515,7 @@ pub fn State::line_reader(
   let read = self.reader(source, @tokenizer.scalar_width)
   pos => {
     let (end, style) = read(pos, pos)
-    if end == pos && pos < source.text.length() {
+    if end == pos {
       read(pos, pos)
     } else {
       (end, style)
