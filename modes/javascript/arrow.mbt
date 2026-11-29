@@ -86,10 +86,17 @@ fn find_fat_arrow(stream : Cursor, st : State) -> Unit {
     // That substring-relative index becomes the absolute search position.
     arrow = relative
   }
+  // fat_arrow_at is compared with token starts in this fragment. A
+  // separator immediately to its left can still place the candidate at its
+  // first unit. Farther-left results cannot name a parameter in this input.
+  let floor = physical.start_offset().min(raw).max(0)
   let mut depth = 0
   let mut saw = false
   let mut pos = arrow - 1
   while pos >= 0 {
+    if pos < floor - 1 {
+      return
+    }
     let ch = line[pos]
     match ch {
       '(' | '[' | '{' => {
@@ -109,7 +116,7 @@ fn find_fat_arrow(stream : Cursor, st : State) -> Unit {
       _ if (st.conf.word_at)(line, pos) => saw = true
       '"' | '\'' | '/' | '`' =>
         while true {
-          if pos == 0 {
+          if pos <= floor {
             return
           }
           let before = line[pos - 1]
@@ -127,7 +134,7 @@ fn find_fat_arrow(stream : Cursor, st : State) -> Unit {
     }
     pos -= 1
   }
-  if saw && depth == 0 {
+  if saw && depth == 0 && pos.max(0) >= floor {
     st.fat_arrow_at = Some(pos.max(0))
   }
 }
