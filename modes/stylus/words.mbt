@@ -64,7 +64,7 @@ let property_keywords_list : Array[String] = [
   "drop-initial-before-align", "drop-initial-size", "drop-initial-value", "elevation",
   "empty-cells", "fit", "fit-position", "flex", "flex-basis", "flex-direction", "flex-flow",
   "flex-grow", "flex-shrink", "flex-wrap", "float", "float-offset", "flow-from",
-  "flow-into", "font", "font-feature-settings", "font-family", "font-kerning", "font-language-override",
+  "flow-into", "font", "font-feature-settings", "font-family", "font-kerning", "font-language-override_style",
   "font-size", "font-size-adjust", "font-stretch", "font-style", "font-synthesis",
   "font-variant", "font-variant-alternates", "font-variant-caps", "font-variant-east-asian",
   "font-variant-ligatures", "font-variant-numeric", "font-variant-position", "font-weight",
@@ -159,7 +159,7 @@ let value_keywords_list : Array[String] = [
   "ahead", "alias", "all", "all-scroll", "alphabetic", "alternate", "always", "amharic",
   "amharic-abegede", "antialiased", "appworkspace", "arabic-indic", "armenian", "asterisks",
   "attr", "auto", "avoid", "avoid-column", "avoid-page", "avoid-region", "background",
-  "backwards", "baseline", "below", "bidi-override", "binary", "bengali", "blink",
+  "backwards", "baseline", "below", "bidi-override_style", "binary", "bengali", "blink",
   "block", "block-axis", "bold", "bolder", "border", "border-box", "both", "bottom",
   "break", "break-all", "break-word", "bullets", "button", "buttonface", "buttonhighlight",
   "buttonshadow", "buttontext", "calc", "cambodian", "capitalize", "caps-lock-indicator",
@@ -289,7 +289,7 @@ let hint_words_list : Array[String] = [
   "drop-initial-before-align", "drop-initial-size", "drop-initial-value", "elevation",
   "empty-cells", "fit", "fit-position", "flex", "flex-basis", "flex-direction", "flex-flow",
   "flex-grow", "flex-shrink", "flex-wrap", "float", "float-offset", "flow-from",
-  "flow-into", "font", "font-feature-settings", "font-family", "font-kerning", "font-language-override",
+  "flow-into", "font", "font-feature-settings", "font-family", "font-kerning", "font-language-override_style",
   "font-size", "font-size-adjust", "font-stretch", "font-style", "font-synthesis",
   "font-variant", "font-variant-alternates", "font-variant-caps", "font-variant-east-asian",
   "font-variant-ligatures", "font-variant-numeric", "font-variant-position", "font-weight",
@@ -364,7 +364,7 @@ let hint_words_list : Array[String] = [
   "ahead", "alias", "all", "all-scroll", "alphabetic", "alternate", "always", "amharic",
   "amharic-abegede", "antialiased", "appworkspace", "arabic-indic", "armenian", "asterisks",
   "attr", "auto", "avoid", "avoid-column", "avoid-page", "avoid-region", "background",
-  "backwards", "baseline", "below", "bidi-override", "binary", "bengali", "blink",
+  "backwards", "baseline", "below", "bidi-override_style", "binary", "bengali", "blink",
   "block", "block-axis", "bold", "bolder", "border", "border-box", "both", "bottom",
   "break", "break-all", "break-word", "bullets", "button", "buttonface", "buttonhighlight",
   "buttonshadow", "buttontext", "calc", "cambodian", "capitalize", "caps-lock-indicator",
@@ -442,11 +442,3 @@ let hint_words_list : Array[String] = [
   "type", "not-allowed", "readonly", "disabled", "@font-face", "@keyframes", "@media",
   "@viewport", "@page", "@host", "@supports", "@block", "@css",
 ]
-
-///|
-/// The source of `documentTypesRegexp` (after the original's sort).
-let document_types_re_src : String = "^((domain)|(regexp)|(url-prefix)|(url))\\b"
-
-///|
-/// The source of `wordOperatorKeywordsRegexp` (after the original's sort).
-let word_operator_re_src : String = "^((in)|(and)|(or)|(not)|(is not)|(is a)|(is)|(isnt)|(defined)|(if unless))\\b"
