@@ -186,3 +186,15 @@ test "standalone indentation follows ECMAScript whitespace and tab stops" {
     { start: 0, end: 2, text: "\u{85}x", style: Some("variable"), },
   ])
 }
+
+///|
+test "standalone indentation can preview switch labels repeatedly" {
+  let state = @go.State::new()
+  ignore(state.tokenize_line("switch x {"))
+  ignore(state.tokenize_line("case 1:"))
+  assert_eq(state.indent("default:"), Some(0))
+  assert_eq(state.indent("casey()"), Some(2))
+  assert_eq(state.indent("default:"), Some(0))
+  ignore(state.tokenize_line("default:"))
+  assert_eq(state.indent("return"), Some(2))
+}

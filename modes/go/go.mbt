@@ -226,14 +226,20 @@ fn starts_label(text : StringView, keyword : String) -> Bool {
 }
 
 ///|
-fn State::indent_after(self : State, text_after : StringView) -> Int32? {
+fn State::indent_after(
+  self : State,
+  text_after : StringView,
+  consume_case~ : Bool,
+) -> Int32? {
   if self.tokenize is Some(_) {
     return None
   }
   let ctx = self.context
   if ctx.type_ == "case" &&
     (starts_label(text_after, "case") || starts_label(text_after, "default")) {
-    self.context.type_ = "}"
+    if consume_case {
+      self.context.type_ = "}"
+    }
     return Some(ctx.indented)
   }
   let closing = ctx.type_.length() == 1 &&
