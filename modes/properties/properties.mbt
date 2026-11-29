@@ -70,13 +70,7 @@ pub fn State::tokenize_line(
   line : String,
 ) -> Array[@tokenizer.Span] {
   @tokenizer.spans(line, pos => {
-    self.read_token(line, pos, pos == 0, unit => {
-      if unit.is_leading_surrogate() {
-        2
-      } else {
-        1
-      }
-    })
+    self.read_token(line, pos, pos == 0, @tokenizer.scalar_width)
   }).collect()
 }
 

@@ -1,183 +1,166 @@
 // Pascal mode (port of mode/pascal/pascal.js).
 
 ///|
-using @js {type RegExp}
+let keywords : Set[String] = Set::from_iter(
+  ("absolute and array asm begin case const constructor destructor div do " +
+  "downto else end file for function goto if implementation in inherited " +
+  "inline interface label mod nil not object of operator or packed procedure " +
+  "program record reintroduce repeat self set shl shr string then to type " +
+  "unit until uses var while with xor as class dispinterface except exports " +
+  "finalization finally initialization inline is library on out packed " +
+  "property raise resourcestring threadvar try absolute abstract alias " +
+  "assembler bitpacked break cdecl continue cppdecl cvar default deprecated " +
+  "dynamic enumerator experimental export external far far16 forward generic " +
+  "helper implements index interrupt iocheck local message name near " +
+  "nodefault noreturn nostackframe oldfpccall otherwise overload override " +
+  "pascal platform private protected public published read register " +
+  "reintroduce result safecall saveregisters softfloat specialize static " +
+  "stdcall stored strict unaligned unimplemented varargs virtual write")
+  .split(" ")
+  .map(word => word.to_owned()),
+)
 
 ///|
-let keywords : Map[String, Unit] = {
-  let m = Map([])
-  for
-    w in @js.str_split(
-      "absolute and array asm begin case const constructor destructor div do " +
-      "downto else end file for function goto if implementation in inherited " +
-      "inline interface label mod nil not object of operator or packed procedure " +
-      "program record reintroduce repeat self set shl shr string then to type " +
-      "unit until uses var while with xor as class dispinterface except exports " +
-      "finalization finally initialization inline is library on out packed " +
-      "property raise resourcestring threadvar try absolute abstract alias " +
-      "assembler bitpacked break cdecl continue cppdecl cvar default deprecated " +
-      "dynamic enumerator experimental export external far far16 forward generic " +
-      "helper implements index interrupt iocheck local message name near " +
-      "nodefault noreturn nostackframe oldfpccall otherwise overload override " +
-      "pascal platform private protected public published read register " +
-      "reintroduce result safecall saveregisters softfloat specialize static " +
-      "stdcall stored strict unaligned unimplemented varargs virtual write",
-      " ",
-    ) {
-    m[w] = ()
-  }
-  m
+priv enum Body {
+  Quoted(UInt16)
+  Comment(String)
 }
 
 ///|
-let operator_re : RegExp = RegExp::new("[+\\-*&%=<>!?|\\/]")
-
-///|
-let punc_re : RegExp = RegExp::new("[\\[\\]\\(\\),;\\:\\.]")
-
-///|
-let digit_re : RegExp = RegExp::new("\\d")
-
-///|
-let number_re : RegExp = RegExp::new("[\\w\\.]")
-
-///|
-let word_re : RegExp = RegExp::new("[\\w\\$_]")
-
-///|
-priv enum Tok {
-  Str(String)
-  Comment
-  CommentBraces
+pub struct State {
+  priv mut continuation : Body?
 }
 
 ///|
-priv struct PascalState {
-  mut tokenize : Tok?
-  /// Never set by the original; `#` directives are thus never recognized.
-  start_of_line : Bool
+pub fn State::new() -> State {
+  { continuation: None, }
 }
 
 ///|
-fn token_base(stream : @mode.StringStream, state : PascalState) -> String? {
-  let ch = stream.next().unwrap_or("")
-  if ch == "#" && state.start_of_line {
-    stream.skip_to_end()
-    return Some("meta")
-  }
-  if ch == "\"" || ch == "'" {
-    state.tokenize = Some(Str(ch))
-    return run(Str(ch), stream, state)
-  }
-  if ch == "(" && stream.eat("*") is Some(_) {
-    state.tokenize = Some(Comment)
-    return run(Comment, stream, state)
-  }
-  if ch == "{" {
-    state.tokenize = Some(CommentBraces)
-    return run(CommentBraces, stream, state)
-  }
-  if punc_re.matches(ch) {
-    return None
-  }
-  if digit_re.matches(ch) {
-    ignore(stream.eat_while_re(number_re))
-    return Some("number")
-  }
-  if ch == "/" {
-    if stream.eat("/") is Some(_) {
-      stream.skip_to_end()
-      return Some("comment")
+fn State::read_body(
+  self : State,
+  body : Body,
+  line : String,
+  pos : Int32,
+) -> (Int32, String?) {
+  match body {
+    Comment(close) => {
+      let rest = line.clamped_view(start=pos)
+      match rest.find(close) {
+        Some(offset) => {
+          self.continuation = None
+          (rest.start_offset() + offset + close.length(), Some("comment"))
+        }
+        None => {
+          self.continuation = Some(body)
+          (line.length(), Some("comment"))
+        }
+      }
     }
-  }
-  if operator_re.matches(ch) {
-    ignore(stream.eat_while_re(operator_re))
-    return Some("operator")
-  }
-  ignore(stream.eat_while_re(word_re))
-  let cur = @js.to_lower(stream.current())
-  if keywords.contains(cur) {
-    return Some("keyword")
-  }
-  if cur == "null" {
-    return Some("atom")
-  }
-  Some("variable")
-}
-
-///|
-fn run(tok : Tok, stream : @mode.StringStream, state : PascalState) -> String? {
-  match tok {
-    Str(quote) => {
+    Quoted(quote) => {
       let mut escaped = false
-      let mut end = false
-      while stream.next() is Some(next) {
-        if next == quote && !escaped {
-          end = true
-          break
+      for i in pos..<line.length() {
+        let c = line[i]
+        if c == quote && !escaped {
+          self.continuation = None
+          return (i + 1, Some("string"))
         }
-        escaped = !escaped && next == "\\"
+        escaped = !escaped && c == '\\'
       }
-      if end || !escaped {
-        state.tokenize = None
-      }
-      Some("string")
-    }
-    Comment => {
-      let mut maybe_end = false
-      while stream.next() is Some(ch) {
-        if ch == ")" && maybe_end {
-          state.tokenize = None
-          break
-        }
-        maybe_end = ch == "*"
-      }
-      Some("comment")
-    }
-    CommentBraces => {
-      while stream.next() is Some(ch) {
-        if ch == "}" {
-          state.tokenize = None
-          break
-        }
-      }
-      Some("comment")
+      self.continuation = if escaped { Some(body) } else { None }
+      (line.length(), Some("string"))
     }
   }
 }
 
 ///|
-impl @mode.ModeState for PascalState with fn copy(self) {
-  { ..self, }
-}
-
-///|
-impl @mode.ModeState for PascalState with fn token(self, stream) {
-  if stream.eat_space() {
-    return None
-  }
-  match self.tokenize {
-    Some(t) => run(t, stream, self)
-    None => token_base(stream, self)
+fn word_unit(c : UInt16) -> Bool {
+  match c {
+    'A'..<='Z' | 'a'..<='z' | '0'..<='9' | '_' => true
+    _ => false
   }
 }
 
 ///|
-pub fn register() -> Unit {
-  @mode.define_mode("pascal", (_, _) => {
-    @mode.Mode::new(
-      "pascal",
-      _ => {
-        let st : PascalState = { tokenize: None, start_of_line: false, }
-        st
-      },
-      electric_chars="{}",
-    )
-  })
-  @mode.define_mime("text/x-pascal", @mode.ModeSpec::new("pascal"))
+fn operator_unit(c : UInt16) -> Bool {
+  "+-*&%=<>!?|/".contains_code_unit(c)
 }
 
 ///|
-fn init {
-  register()
+fn take_while(line : String, pos : Int32, accept : (UInt16) -> Bool) -> Int32 {
+  for i = pos; i < line.length(); i = i + 1 {
+    guard accept(line[i]) else { break i }
+  } nobreak {
+    line.length()
+  }
+}
+
+///|
+fn word_style(lower : String) -> String {
+  if keywords.contains(lower) {
+    "keyword"
+  } else if lower == "null" {
+    "atom"
+  } else {
+    "variable"
+  }
+}
+
+///|
+fn State::read_token(
+  self : State,
+  line : String,
+  pos : Int32,
+  width : (UInt16) -> Int32,
+  lowercase_word : (Int32) -> String,
+) -> (Int32, String?) {
+  let end = @tokenizer.whitespace_end(line, pos)
+  if end > pos {
+    return (end, None)
+  }
+  if self.continuation is Some(body) {
+    return self.read_body(body, line, pos)
+  }
+  guard line.get(pos) is Some(c) else {
+    return (pos, Some(word_style(lowercase_word(pos))))
+  }
+  let end = pos + width(c)
+  match c {
+    '"' | '\'' => self.read_body(Quoted(c), line, end)
+    '{' => self.read_body(Comment("}"), line, end)
+    '(' if line.get(end) == Some('*') =>
+      self.read_body(Comment("*)"), line, end + 1)
+    '[' | ']' | '(' | ')' | ',' | ';' | ':' | '.' => (end, None)
+    '0'..<='9' =>
+      (take_while(line, end, u => word_unit(u) || u == '.'), Some("number"))
+    '/' if line.get(end) == Some('/') => (line.length(), Some("comment"))
+    _ if operator_unit(c) =>
+      (take_while(line, end, operator_unit), Some("operator"))
+    _ => {
+      let end = take_while(line, end, u => word_unit(u) || u == '$')
+      (end, Some(word_style(lowercase_word(end))))
+    }
+  }
+}
+
+///|
+/// Tokenize a source line. Reuse the state across lines for comments and
+/// strings continued with a trailing backslash.
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+) -> Array[@tokenizer.Span] {
+  @tokenizer.spans(line, start => {
+    self.read_token(line, start, @tokenizer.scalar_width, end => {
+      line.clamped_view(start~, end~).to_owned().to_lower()
+    })
+  }).collect()
+}
+
+///|
+/// Tokenize a Pascal document. For example, `@pascal.tokenize("END.")[0][0]`
+/// has style `Some("keyword")` and UTF-16 offsets `[0, 3)`.
+pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new()
+  @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }

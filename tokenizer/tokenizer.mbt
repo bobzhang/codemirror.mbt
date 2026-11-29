@@ -9,6 +9,17 @@ pub(all) struct Span {
 }
 
 ///|
+/// Number of UTF-16 code units in a scalar, given its first code unit in
+/// well-formed source text.
+pub fn scalar_width(first : UInt16) -> Int32 {
+  if first.is_leading_surrogate() {
+    2
+  } else {
+    1
+  }
+}
+
+///|
 /// Visit tokens in a well-formed UTF-16 line. The mode returns an exclusive end offset and style
 /// for the token at start. Every token must advance to a scalar boundary within the line.
 pub fn spans(line : String, read : (Int32) -> (Int32, String?)) -> Iter[Span] {

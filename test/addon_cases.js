@@ -473,7 +473,29 @@ ADDON_CASES.runmode_diff_properties = () => {
   }
   return JSON.stringify(tokens)
 }
-ADDON_UPSTREAM.push('mode/diff/diff.js', 'mode/properties/properties.js', 'mode/go/go.js', 'mode/python/python.js', 'addon/wrap/hardwrap.js', 'addon/scroll/scrollpastend.js',
+ADDON_CASES.runmode_pascal = () => {
+  const tokens = []
+  const source = "BeGiN 42.0; NULL\r\n{😀\r  }end\n'a\\\n  b'\n😀end+𠮷"
+  CodeMirror.runMode(source, "text/x-pascal", (text, style, line, start) => {
+    tokens.push([text, style, line, start])
+  })
+  const mode = CodeMirror.getMode({indentUnit: 2}, "text/x-pascal")
+  const state = CodeMirror.startState(mode)
+  function scan(line, state) {
+    const stream = new CodeMirror.StringStream(line)
+    while (!stream.eol()) {
+      const style = mode.token(stream, state)
+      tokens.push([stream.current(), style, stream.start, stream.pos])
+      stream.start = stream.pos
+    }
+  }
+  scan("(* open", state)
+  const copy = CodeMirror.copyState(mode, state)
+  scan("*)end", state)
+  scan("still a comment *)", copy)
+  return JSON.stringify(tokens)
+}
+ADDON_UPSTREAM.push('mode/diff/diff.js', 'mode/properties/properties.js', 'mode/go/go.js', 'mode/pascal/pascal.js', 'mode/python/python.js', 'addon/wrap/hardwrap.js', 'addon/scroll/scrollpastend.js',
   'addon/scroll/simplescrollbars.js', 'addon/runmode/runmode.js', 'addon/runmode/colorize.js')
 
 // ---- hint ----
