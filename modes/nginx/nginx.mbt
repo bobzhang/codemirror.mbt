@@ -203,22 +203,7 @@ pub fn State::tokenize_line(
   self : State,
   line : String,
 ) -> Array[@tokenizer.Span] {
-  let spans : Array[@tokenizer.Span] = []
-  let mut start = 0
-  for pos = 0; pos < line.length(); {
-    let (end, style) = self.read_token(line, pos, pos)
-    let aligned = if end < line.length() && line[end].is_trailing_surrogate() {
-      end + 1
-    } else {
-      end
-    }
-    if aligned > start {
-      spans.push({ start, end: aligned, style, })
-      start = aligned
-    }
-    continue end
-  }
-  spans
+  @lexer.spans_from_code_units(line, pos => self.read_token(line, pos, pos))
 }
 
 ///|
