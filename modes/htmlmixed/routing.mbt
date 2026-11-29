@@ -1,7 +1,19 @@
 ///|
+priv struct PendingTag {
+  name : String
+  // New chunks are prepended so parser copies can share an immutable prefix.
+  reversed : @list.List[String]
+}
+
+///|
+fn PendingTag::attributes(self : PendingTag) -> String {
+  self.reversed.rev().iter().join("")
+}
+
+///|
 priv struct Routing {
   // Exposed by the editor while it gathers an opening tag's attributes.
-  mut in_tag : String?
+  mut in_tag : PendingTag?
 }
 
 ///|
@@ -141,28 +153,36 @@ fn Routing::observe(
     .code_units()
     .iter()
     .any(c => @tokenizer.is_space(c) || c is ('<' | '>' | '/')) {
-    self.in_tag = Some(name + " ")
+    self.in_tag = Some({ name, reversed: @list.List([]), })
   } else if self.in_tag is Some(it) {
     if tag && current.has_suffix(">") {
       self.in_tag = None
-      let sep = it.find_code_unit(' ').unwrap()
-      let name = it[:sep].to_owned()
+      let name = it.name
+      let attrs = it.attributes()
       // The original .* stops at an embedded JS line separator.
-      let end = for i in (sep + 1)..<it.length() {
-        if js_line_break(it[i]) {
+      let end = for i in 0..<attrs.length() {
+        if js_line_break(attrs[i]) {
           break i
         }
       } nobreak {
-        it.length()
+        attrs.length()
       }
       let mode = if current == ">" {
-        select(name, it[sep + 1:end].to_owned())
+        select(name, attrs[:end].to_owned())
       } else {
         "null"
       }
       return Some((name, mode))
     }
-    self.in_tag = Some(it + current + (if at_eol { " " } else { "" }))
+    let reversed = @list.cons(current, it.reversed)
+    self.in_tag = Some({
+      ..it,
+      reversed: if at_eol {
+        @list.cons(" ", reversed)
+      } else {
+        reversed
+      },
+    })
   }
   None
 }

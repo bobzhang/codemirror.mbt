@@ -2,7 +2,7 @@ ADDON_UPSTREAM.push('mode/xml/xml.js','mode/javascript/javascript.js','mode/css/
 ADDON_CASES.runmode_htmlmixed = async () => {
   const demo = await (await fetch('/.repos/codemirror5/mode/htmlmixed/index.html')).text()
   const sample = new DOMParser().parseFromString(demo,'text/html').querySelector('textarea').value
-  const spec = {name:'htmlmixed', tags:{custom:[['role',/code/i,'javascript'],[null,null,'text/plain']]},
+  const spec = {name:'htmlmixed', tags:{'x|y':[[null,null,'javascript']],custom:[['role',/code/i,'javascript'],[null,null,'text/plain']]},
     scriptTypes:[{matches:/json/i,mode:'application/json'}]}
   const mode=CodeMirror.getMode({indentUnit:3},spec), state=CodeMirror.startState(mode)
   const line=(st,source)=>{
@@ -25,6 +25,7 @@ ADDON_CASES.runmode_htmlmixed = async () => {
   const ext=[
     head,line(copy,'"application/json">{"n": 12}</script>'),line(state,'"invented">plain 😀</sCrIpT >'),
     line(copy,'<custom role="code">const x="<'),line(copy,'/custom>still in a string";</custom>'),
+    line(copy,'<x|y>let n=1;</x|y>'),
     line(state,'<style>p { color: red }</style><script/>alt</script>'),
   ]
   const mixed='<script lang="babel" type="bogus">const x="😀<\/script>";</script>' +

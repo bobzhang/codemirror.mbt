@@ -51,3 +51,15 @@ test "embedded string tokens stop at closing tags and indentation follows the ac
   assert_eq(s.indent("anything"), None)
   assert_true(s.indent("  </script>") is Some(_))
 }
+
+///|
+test "many inline children and attributes share their line's absolute offsets" {
+  let s = @htmlmixed.State::new()
+  let scripts = "<script>x</script>".repeat(1000)
+  let spans = s.tokenize_line(scripts)
+  assert_eq(spans.filter(t => t.style == Some("variable")).length(), 1000)
+  assert_eq(spans.last().unwrap().end, scripts.length())
+  let data = "<script" + " data-x='value'".repeat(1000) + " type='text/plain'>"
+  ignore(s.tokenize_line(data))
+  assert_eq(styled(s, "outside JS</script>")[0], ("outside JS", None))
+}

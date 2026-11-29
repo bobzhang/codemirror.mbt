@@ -78,21 +78,6 @@ pub fn State::new(
 }
 
 ///|
-fn columns(
-  line : String,
-  start : Int32,
-  end : Int32,
-  initial : Int32,
-  tab : Int32,
-) -> Int32 {
-  let mut col = initial
-  for i in start..<end {
-    col += if line[i] == '\t' { tab - col % tab } else { 1 }
-  }
-  col
-}
-
-///|
 /// Highlight a single line using UTF-16 offsets at complete character boundaries.
 ///
 /// ```mbt check
@@ -106,7 +91,10 @@ pub fn State::tokenize_line(
   line : String,
   tab_size~ : Int32 = 8,
 ) -> Array[@tokenizer.Span] {
-  @tokenizer.spans(line, self.line_reader(line, tab_size~)).collect()
+  @tokenizer.spans(
+    line,
+    self.line_reader(@tokenizer.Line::new(line, tab_size~)),
+  ).collect()
 }
 
 ///|
@@ -114,30 +102,21 @@ pub fn State::tokenize_line(
 /// An embedded mode can begin in the middle of the line and stop at its closing tag.
 pub fn State::line_reader(
   self : State,
-  line : String,
-  tab_size~ : Int32 = 8,
+  source : @tokenizer.Line,
 ) -> (Int32) -> (Int32, String?) {
-  let tab = if tab_size == 0 { 8 } else { tab_size }
-  let mut col = 0
-  let mut last = 0
+  let line = source.text
+  let mut pos = 0
   let stream : Cursor = {
     string: line,
     pos: 0,
     start: 0,
-    line_start: 0,
+    line_start: source.start,
     width: @tokenizer.scalar_width,
-    indentation: () => {
-      columns(line, 0, @tokenizer.whitespace_end(line, 0), 0, tab)
-    },
-    column: () => col,
+    indentation: () => source.indentation(),
+    column: () => source.column(pos),
   }
   start => {
-    if start < last {
-      col = 0
-      last = 0
-    }
-    col = columns(line, last, start, col, tab)
-    last = start
+    pos = start
     stream.start = start
     stream.pos = start
     let style = self.read_token(stream)

@@ -19,6 +19,15 @@ pub fn whitespace_end(String, Int32) -> Int32
 // Errors
 
 // Types and methods
+pub struct Line {
+  text : String
+  start : Int32
+  // private fields
+}
+pub fn Line::column(Self, Int32) -> Int32
+pub fn Line::indentation(Self) -> Int32
+pub fn Line::new(String, tab_size? : Int32, start? : Int32) -> Self
+
 #derive(Eq, @debug.Debug)
 pub(all) struct Span {
   start : Int32
