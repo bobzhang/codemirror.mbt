@@ -57,3 +57,19 @@ test "the upstream editor allows async lookahead to extend beyond a script close
   }
   assert_eq(async_style, Some("keyword"))
 }
+
+///|
+test "a past-EOL embedded token stays rewound when its partial delimiter cannot replay" {
+  let state = @mode.start_state(
+    @mode.get_mode(@mode.ModeConfig::new(), @mode.ModeSpec::new("text/html")),
+  )
+  let opening = @mode.StringStream::new("<style>")
+  while !opening.eol() {
+    opening.start = opening.pos
+    ignore(state.token(opening))
+  }
+  let stream = @mode.StringStream::new("x<")
+  stream.pos = 3
+  assert_eq(state.token(stream), Some("tag"))
+  assert_eq(stream.pos, 1)
+}
