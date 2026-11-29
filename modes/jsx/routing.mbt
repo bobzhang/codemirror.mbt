@@ -14,19 +14,10 @@ priv struct Frame[T] {
 }
 
 ///|
-priv struct GenericRegion {
-  line : String
-  from : Int32
-  end : Int32
-  grouped : Bool
-  last_openers : Map[Int32, Bool]
-}
-
-///|
 priv struct Routing[T] {
   mut frame : Frame[T]
+  mut generics : (String, Int32, Int32, Bool)?
   mut tag_end : (String, Int32, Int32, Bool)?
-  mut generics : GenericRegion?
   // Entering a child also advances the parent's parser over its embedded value.
   enter_xml : (T, Bool) -> T
   skip_expression : (T) -> Unit
@@ -42,22 +33,20 @@ priv enum Step {
 }
 
 ///|
-// A generic list ends in a comma followed only by optional whitespace and >.
-fn generic_comma(line : String, from : Int32, close : Int32) -> Int32? {
-  guard close > from else { return None }
-  let last = line[close - 1]
-  if last == ',' {
-    return Some(close - 1)
-  }
-  guard @tokenizer.is_space(last) &&
-    line.unsafe_view(start=from, end=close).rev_find_code_unit(',') is Some(i) else {
-    return None
-  }
-  let comma = from + i
-  if @lexer.take_while(line, comma + 1, @tokenizer.is_space) == close {
-    Some(comma)
-  } else {
-    None
+// An initial ordinary item or one complete <...> group must precede the comma.
+// Spaces after that comma use the ECMAScript whitespace class.
+fn generic_ending(text : StringView, needs_item : Bool) -> Bool {
+  let first = if needs_item { 1 } else { 0 }
+  guard first < text.length() else { return false }
+  // Only the final comma before the close could terminate the generic list.
+  let body = text.unsafe_view(start=first, end=text.length())
+  guard body.rev_find_code_unit(',') is Some(comma) else { return false }
+  lexmatch body.unsafe_view(start=comma, end=body.length()) with longest {
+    (
+      re"^,[\u0009-\u000d \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]*$",
+      after=_,
+    ) => true
+    _ => false
   }
 }
 
@@ -67,43 +56,50 @@ fn[T] Routing::generic_arrow(
   line : String,
   pos : Int32,
 ) -> Bool {
-  if self.generics is Some(region) &&
-    region.from <= pos &&
-    pos < region.end &&
-    physical_equal(region.line, line) {
-    return region.last_openers.get(pos).unwrap_or(region.grouped)
+  if self.generics is Some((source, first, end, result)) &&
+    first <= pos &&
+    pos < end &&
+    physical_equal(source, line) {
+    // Starts with another opener before the next > consume the same group.
+    if first == pos {
+      return result
+    }
+    let tail = line.unsafe_view(start=pos + 1, end~)
+    lexmatch tail with longest {
+      (re"^[^<>]*<", after=_) => return result
+      _ => ()
+    }
   }
-  // Within each <...> group, the last < can start a separate generic only
-  // if there is at least one ordinary code unit before that group's comma.
-  // Every earlier < consumes a whole group, so all those candidates have
-  // the same answer at the first ungrouped >.
-  let last_openers : Map[Int32, Bool] = Map([])
-  let (end, grouped) = for start = pos + 1; start < line.length(); {
-    let suffix = line.unsafe_view(start~, end=line.length())
-    guard suffix.find_code_unit('>') is Some(distance) else {
+  let (end, result) = for from = pos + 1; from < line.length(); {
+    let tail = line.unsafe_view(start=from, end=line.length())
+    guard tail.find_code_unit('>') is Some(n) else {
       break (line.length(), false)
     }
-    let close = start + distance
-    let part = line.unsafe_view(start~, end=close)
-    let comma = generic_comma(line, start, close)
-    match part.rev_find_code_unit('<') {
-      Some(i) => {
-        let opener = start + i
-        last_openers[opener] = comma is Some(c) && c > opener + 1
-        continue close + 1
+    let close = from + n
+    let part = line.unsafe_view(start=from, end=close)
+    if part.find_code_unit('<') is None {
+      if from == pos + 1 {
+        return generic_ending(part, true)
       }
-      None => {
-        if start == pos + 1 {
-          last_openers[pos] = comma is Some(c) && c > pos + 1
-        }
-        break (close + 1, comma is Some(_))
-      }
+      break (close + 1, generic_ending(part, false))
     }
+    let next = close + 1
+    // Consume short adjacent groups in one regular-expression pass. Bound
+    // this view so a long group body still uses the bulk delimiter search.
+    let window = line.unsafe_view(
+      start=next,
+      end=next + (line.length() - next).min(1024),
+    )
+    let skipped = lexmatch window with longest {
+      (re"^(?:[^<>]*<[^>]*>)+" as groups, after=_) => groups.length()
+      _ => 0
+    }
+    continue next + skipped
   } nobreak {
     (line.length(), false)
   }
-  self.generics = Some({ line, from: pos, end, grouped, last_openers, })
-  last_openers.get(pos).unwrap_or(grouped)
+  self.generics = Some((line, pos, end, result))
+  result
 }
 
 ///|

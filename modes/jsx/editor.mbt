@@ -51,14 +51,9 @@ impl @mode.ModeState for Editor with fn token(self, stream) {
   let frame = self.routing.frame
   match
     self.routing.before(frame, stream.string, stream.pos, (child, is_tag) => {
-      match self.js_mode.stream_funcs.get("expressionAllowed") {
-        None => false
-        Some(f) if physical_equal(f, @javascript.editor_expression_allowed) =>
-          f(stream, child) is True && is_tag()
-        // Registered modes may observe the callback; ask them only after
-        // filtering TypeScript generic syntax, as in the original editor.
-        Some(f) => is_tag() && f(stream, child) is True
-      }
+      self.js_mode.stream_funcs.get("expressionAllowed") is Some(f) &&
+      is_tag() &&
+      f(stream, child) is True
     }) {
     Switch => None
     Comment(next) => {
