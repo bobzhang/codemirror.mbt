@@ -78,60 +78,60 @@ fn advance(line : String, pos : Int32, width : (UInt16) -> Int32) -> Int32 {
 }
 
 ///|
-priv struct EmailScan {
-  mut line : String
-  mut failed_start : Int32
-  mut failed_end : Int32
-}
-
-///|
-fn EmailScan::new() -> EmailScan {
-  { line: "", failed_start: 0, failed_end: 0, }
-}
-
-///|
 fn email_domain(c : UInt16) -> Bool {
   @lexer.ascii_word(c) || c is ('.' | '-')
 }
 
 ///|
-/// Every suffix of a failed local-part run ends at the same separator.
-/// Keep the one-unit fallback tokens without rescanning the run for each one.
-fn EmailScan::length_at(
-  self : EmailScan,
-  line : String,
-  start : Int32,
-) -> Int32 {
-  if self.failed_start <= start && start < self.failed_end {
-    let same = physical_equal(line, self.line)
-    // JS may compare the contents of two separately allocated strings.
-    // Keep the current line so the next lookup compares the same instance.
-    self.line = line
-    if same {
-      return 0
-    }
-    self.failed_end = 0
-  }
-  let at = @lexer.take_while(line, start, c => email_domain(c) || c == '+')
-  if at == start {
-    return 0
-  }
-  if line.get(at) == Some('@') && line.get(at + 1) is Some(c) && email_domain(c) {
-    return @lexer.take_while(line, at + 2, email_domain) - start
-  }
-  self.line = line
-  self.failed_start = start
-  self.failed_end = at
-  0
+fn email_local(c : UInt16) -> Bool {
+  email_domain(c) || c == '+'
 }
 
 ///|
-fn EmailScan::changes_token(
-  self : EmailScan,
+priv enum Email {
+  AddressTo(Int32)
+  NoAddressBefore(Int32)
+}
+
+///|
+fn email_at(line : String, start : Int32) -> Email {
+  // Stop at nearby separators in ordinary changelog prose. For a long run
+  // search for the required @ with the standard library's code-unit search.
+  let stop = (start + 16).min(line.length())
+  let mut pos = start
+  while pos < stop && email_local(line[pos]) {
+    pos += 1
+  }
+  let at = if pos == stop && stop < line.length() {
+    match line[pos:].find_code_unit('@') {
+      Some(i) => pos + i
+      None => return NoAddressBefore(line.length())
+    }
+  } else if line.get(pos) == Some('@') {
+    pos
+  } else {
+    return NoAddressBefore(pos + 1)
+  }
+  if at == start || !(line.get(at + 1) is Some(c) && email_domain(c)) {
+    return NoAddressBefore(at + 1)
+  }
+  // A separator between this cursor and the first @ disqualifies all
+  // starts before it. Scan from the @ so a later, separate address is cheap.
+  for i = at - 1; i >= pos; i = i - 1 {
+    if !email_local(line[i]) {
+      return NoAddressBefore(i + 1)
+    }
+  }
+  AddressTo(@lexer.take_while(line, at + 2, email_domain))
+}
+
+///|
+fn changes_token(
   line : String,
   pos : Int32,
   sol : Bool,
   width : (UInt16) -> Int32,
+  failed_until? : Ref[Int32],
 ) -> (Int32, String?) {
   let input = suffix(line, pos)
   if input.get(0) is Some(c) && c < 128 {
@@ -141,9 +141,15 @@ fn EmailScan::changes_token(
         return (pos + n, Some("tag"))
       }
     }
-    let n = self.length_at(line, input.start_offset())
-    if n > 0 {
-      return (pos + n, Some("string"))
+    let start = input.start_offset()
+    if !(failed_until is Some(cache) && start < cache.val) {
+      match email_at(line, start) {
+        AddressTo(end) => return (pos + (end - start), Some("string"))
+        NoAddressBefore(end) =>
+          if failed_until is Some(cache) {
+            cache.val = end
+          }
+      }
     }
   }
   (advance(line, pos, width), None)
@@ -257,9 +263,15 @@ pub fn State::tokenize_line(
 ) -> Array[@tokenizer.Span] {
   match self.format {
     Changes => {
-      let scan = EmailScan::new()
+      let failed_until = Ref(0)
       @tokenizer.spans(line, pos => {
-        scan.changes_token(line, pos, pos == 0, @tokenizer.scalar_width)
+        changes_token(
+          line,
+          pos,
+          pos == 0,
+          @tokenizer.scalar_width,
+          failed_until~,
+        )
       }).collect()
     }
     Spec =>

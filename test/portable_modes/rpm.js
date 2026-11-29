@@ -21,7 +21,19 @@ ADDON_CASES.runmode_rpm = async () => {
     step(changes, true, edited),
     step(changes, true, edited, 2050),
   ]
-  return JSON.stringify([afterEdit,
+  const mux = CodeMirror.multiplexingMode(CodeMirror.getMode({}, 'text/plain'),
+    {open: '<', close: />$/, mode: changes})
+  const embedded = CodeMirror.startState(mux)
+  const stream = new CodeMirror.StringStream('<' + 'ab '.repeat(1024) + 'a@d>')
+  let calls = 0, addresses = 0
+  while (!stream.eol()) {
+    stream.start = stream.pos
+    const style = mux.token(stream, embedded)
+    if (stream.pos <= stream.start) throw new Error('No progress in multiplexed rpm-changes')
+    if (style === 'string') addresses++
+    calls++
+  }
+  return JSON.stringify([afterEdit, [calls, addresses],
     [opened, step(mode, copy, 'alphaev6'), step(mode, copy, '=='),
      step(mode, state, '=='), step(mode, state, 'xxName:', 2, 2),
      step(mode, state, '😀%prep', 1, 1), step(changes, true, '😀a@b', 1, 1)],
