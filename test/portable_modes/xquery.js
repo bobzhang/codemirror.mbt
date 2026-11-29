@@ -1,0 +1,30 @@
+ADDON_UPSTREAM.push('mode/xquery/xquery.js')
+ADDON_CASES.runmode_xquery = async () => {
+  const get = async path => (await fetch('/.repos/codemirror5/' + path)).text()
+  const [page, harness, suite] = await Promise.all([
+    get('mode/xquery/index.html'), get('test/mode_test.js'), get('mode/xquery/test.js')
+  ])
+  const names = [], test = (name, run) => { run(); names.push(name) }
+  new Function('test', 'Failure', harness)(test, Error)
+  new Function('test', suite)(test)
+  const demo = new DOMParser().parseFromString(page, 'text/html').querySelector('textarea').value
+  const mode=CodeMirror.getMode({},'xquery'), state=CodeMirror.startState(mode)
+  function line(st, text) {
+    const stream=new CodeMirror.StringStream(text,4), out=[]
+    let calls=0
+    while(!stream.eol()){
+      if (++calls > text.length*3 + 6) throw Error('XQuery did not advance')
+      stream.start=stream.pos
+      const style=mode.token(stream,st)
+      out.push([stream.pos,style])
+    }
+    return out
+  }
+  const rows=[line(state,"<outer a='quoted")]
+  const copy=CodeMirror.copyState(mode,state)
+  rows.push(line(state,"text'>😀{declare function fn:a() { 3.4E+8 }}</outer>"),
+            line(copy,"rest'/>"), line(state,'(: nested (: x :)'),line(state,' end :) let $x:=2'),
+            line(copy,'<![CDATA[a]]><?target x?>'))
+  return JSON.stringify([names,rows,runModeTranscript('application/xquery',demo),
+    runModeTranscript('xquery', 'declare function "namespace":get($x){$x};\n<a x="😀"/>')])
+}
