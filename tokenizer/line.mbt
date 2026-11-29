@@ -16,6 +16,7 @@ priv struct Columns {
   tab_size : Int32
   indentation : Int32
   whitespace_end : Int32
+  mut searches : Map[String, (Int32, Int32?)]?
   mut last_offset : Int32
   mut last_column : Int32
 }
@@ -52,6 +53,7 @@ pub fn Line::new(
       tab_size: size,
       indentation: indent - origin,
       whitespace_end: prefix,
+      searches: None,
       last_offset: 0,
       last_column: 0,
     },
@@ -104,4 +106,40 @@ pub fn Line::segment(self : Line, from : Int32, to : Int32) -> Line {
 /// this segment. A negative value places it before the embedded fragment.
 pub fn Line::whitespace_end(self : Line) -> Int32 {
   self.columns.whitespace_end - self.offset
+}
+
+///|
+/// Find a nonempty literal at or after a UTF-16 offset, within this fragment.
+/// Embedded readers of one physical line share forward delimiter searches.
+pub fn Line::find_literal(self : Line, needle : String, from : Int32) -> Int32? {
+  guard !needle.is_empty() && from >= 0 && from <= self.text.length() else {
+    return None
+  }
+  let physical = self.columns
+  let searches = match physical.searches {
+    Some(cached) => cached
+    None => {
+      let table = Map([])
+      physical.searches = Some(table)
+      table
+    }
+  }
+  let start = self.offset + from
+  let hit = match searches.get(needle) {
+    Some((lo, found)) if lo <= start &&
+      start <= found.unwrap_or(physical.text.length()) => found
+    _ => {
+      let found = physical.text
+        .unsafe_view(start~, end=physical.text.length())
+        .find(needle[:])
+        .map(i => start + i)
+      searches[needle] = (start, found)
+      found
+    }
+  }
+  match hit {
+    Some(i) if i - self.offset <= self.text.length() - needle.length() =>
+      Some(i - self.offset)
+    _ => None
+  }
 }

@@ -47,9 +47,6 @@ let non_ws_start_re : @string.Regex = re"^[^\u{09}-\u{0D}\u{20}\u{A0}\u{1680}\u{
 let emoji_re : @string.Regex = re"^(?:[a-z_0-9+][a-z_0-9+\-]*|-[a-z_0-9+][a-z_0-9+\-]*):"
 
 ///|
-let trailing_spaces_re : @string.Regex = re"^ +$"
-
-///|
 let footnote_re : @string.Regex = re"^([^\]\\]|\\[^\r\n\u{2028}\u{2029}])*\]:"
 
 ///|
