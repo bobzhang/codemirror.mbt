@@ -734,6 +734,11 @@ impl @mode.ModeState for SlimState with fn copy(self) {
 ///|
 impl @mode.ModeState for SlimState with fn token(self, stream) {
   let state = self
+  // A containing mode may delegate before consuming its hidden prefix.
+  if stream.pos < stream.line_start {
+    stream.pos = stream.line_start.min(stream.string.length())
+    return None
+  }
   let sol = stream.sol()
   let space = stream.eat_space()
   if sol {

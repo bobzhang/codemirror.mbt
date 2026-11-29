@@ -19,18 +19,6 @@ fn variable_end(line : String, pos : Int32) -> Int32? {
 }
 
 ///|
-fn definition_end(line : String, pos : Int32) -> Int32? {
-  let start = @tokenizer.whitespace_end(line, pos)
-  let end = @lexer.take_while(line, start, @lexer.ascii_word)
-  guard end > start else { return None }
-  match line.get(end) {
-    Some('(') => Some(end)
-    Some(' ') if line.get(end + 1) == Some('(') => Some(end + 1)
-    _ => None
-  }
-}
-
-///|
 fn State::read_string(
   self : State,
   line : String,
@@ -80,21 +68,22 @@ fn State::read_token(
   if self.quote is Some(q) {
     return self.read_string(line, pos, q)
   }
-  // Upstream tests for a command after consuming its first character.
-  if definition_end(line, end) is Some(close) {
-    return (close, Some("def"))
-  }
   match c {
     '#' => (line.length(), Some("comment"))
     '\'' | '"' => self.read_string(line, end, c)
     '(' | ')' => (end, Some("bracket"))
     '0'..<='9' =>
       (@lexer.take_while(line, end, u => u is ('0'..<='9')), Some("number"))
-    _ =>
-      (
-        @lexer.take_while(line, end, u => @lexer.ascii_word(u) || u == '-'),
-        None,
-      )
+    'a'..<='z' | 'A'..<='Z' | '_' => {
+      let name_end = @lexer.take_while(line, end, @lexer.ascii_word)
+      let args = @lexer.take_while(line, name_end, u => u == ' ' || u == '\t')
+      if line.get(args) == Some('(') {
+        (args, Some("def"))
+      } else {
+        (name_end, None)
+      }
+    }
+    _ => (end, None)
   }
 }
 

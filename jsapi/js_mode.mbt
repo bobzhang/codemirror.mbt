@@ -350,9 +350,9 @@ fn mode_to_js(m : @mode.Mode) -> JsVal {
       }
       let stream = mb_stream_of(js)
       // External modes can pass a cursor before their sliced buffer (JS Slim
-      // does this with tabs). Resume at its start before reading source text.
+      // does this with tabs). Consume one outer code unit without reading it.
       if stream.pos < 0 {
-        js.set("pos", js_int(0))
+        js.set("pos", js_int(stream.pos + 1))
         return JsVal::null()
       }
       let r = state.token(stream)

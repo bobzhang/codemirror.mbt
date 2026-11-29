@@ -90,3 +90,21 @@ test "Slim dedents after unstyled embedded text" {
   ignore(scan_line(state, "\tfoo_bar_baz", 4))
   assert_eq(scan_line(state, "p", 4), [(0, 1, "p", Some("tag"))])
 }
+
+///|
+test "Pug can delegate to Slim before the hidden indentation is consumed" {
+  @pug.register()
+  @slim.register()
+  @markdown.register()
+  @cmake.register()
+  let m = @mode.get_mode(
+    @mode.ModeConfig::new(tab_size=4),
+    @mode.ModeSpec::new("pug"),
+  )
+  let state = @mode.start_state(m)
+  for line in [":slim", "  markdown:", "      ~~~cmake"] {
+    ignore(scan_line(state, line, 4))
+  }
+  let tokens = scan_line(state, "  \t  message(1)", 4)
+  assert_true(tokens.contains((5, 12, "message", Some("def"))))
+}

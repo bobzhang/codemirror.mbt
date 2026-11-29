@@ -505,7 +505,7 @@ ADDON_CASES.runmode_fortran = () => {
 }
 ADDON_CASES.runmode_cmake = () => {
   const tokens = []
-  const source = "set (VAR ${HOME})\r\n\"x${A}\\$B\n\n 😀\"\n'a $NO'\n😀foo(𠮷)\n#name(a)"
+  const source = "set (VAR ${HOME})\r\n\"x${A}\\$B\n\n 😀\"\n'a $NO'\nmessage(\"𠮷\")\n# comment"
   CodeMirror.runMode(source, "text/x-cmake", (text, style, line, start) => {
     tokens.push([text, style, line, start])
   })

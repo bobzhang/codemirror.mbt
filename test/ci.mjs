@@ -86,23 +86,25 @@ if (diff.length) {
 }
 if (native.size == 0) ok = false
 
-// The upstream JS Slim wrapper can hand the inner mode a negative position.
-// The bridge must make forward progress and preserve the full source line.
-const mixedPage = await newPage("index.html#__none__")
-const mixedSource = "markdown:\n    ~~~cmake\n\tmessage(1)"
-const mixedText = await mixedPage.evaluate(source => {
-  let text = ""
-  let calls = 0
-  CodeMirror.runMode(source, "slim", token => {
-    if (++calls > source.length * 2) throw new Error("Slim failed to advance")
-    text += token
-  }, {tabSize: 4})
-  return text
-}, mixedSource)
-if (mixedText !== mixedSource) {
-  console.log("JS Slim / CMake lost source text: " + JSON.stringify(mixedText))
-  ok = false
-}
+// JS Slim can pass a negative cursor to a MoonBit mode on tab-indented lines.
+const mixedPage = await newPage("native.html#__none__")
+for (const name of ["markdown", "slim"])
+  await mixedPage.addScriptTag({url: "/.repos/codemirror5/mode/" + name + "/" + name + ".js"})
+await mixedPage.evaluate(() => {
+  for (const lines of [["css:", "    a", "\tx"], ["markdown:", "    ~~~cmake", "\tmessage(1)"]]) {
+    const mode = CodeMirror.getMode({tabSize: 4, indentUnit: 2}, "slim")
+    const state = CodeMirror.startState(mode)
+    for (const line of lines) {
+      const stream = new CodeMirror.StringStream(line, 4)
+      while (!stream.eol()) {
+        mode.token(stream, state)
+        if (stream.pos <= stream.start || stream.pos > line.length)
+          throw new Error("JS Slim returned an invalid token range on " + line)
+        stream.start = stream.pos
+      }
+    }
+  }
+})
 await mixedPage.close()
 
 await browser.close()

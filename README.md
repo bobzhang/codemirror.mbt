@@ -100,7 +100,10 @@ and the addon transcripts must match.
   the configured tab size. For example, a tab-indented `var` in a four-column
   Markdown Go fence highlights as one Go keyword.
 
-- **CMake numbers.** A run of decimal digits gets one `number` span. CodeMirror
+- **CMake commands and numbers.** The mode recognizes a command from its
+  identifier before an opening parenthesis. This keeps a line such as
+  `#name(a)` entirely within a comment and recognizes one-letter names.
+  A run of decimal digits gets one `number` span. CodeMirror
   5 emits a callback per digit and repeats its command lookahead at each digit.
   Grouping the digits keeps the same highlighting and scans long numbers in
   linear time.

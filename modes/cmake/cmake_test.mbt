@@ -4,7 +4,7 @@ fn spans(state : @cmake.State, line : String) -> Array[(Int32, Int32, String?)] 
 }
 
 ///|
-test "CMake commands, variables, and brackets use upstream boundaries" {
+test "CMake recognizes commands, variables, brackets and comments" {
   let state = @cmake.State::new()
   assert_eq(spans(state, "set (VAR ${HOME})"), [
     (0, 4, Some("def")),
@@ -14,12 +14,7 @@ test "CMake commands, variables, and brackets use upstream boundaries" {
     (9, 16, Some("variable-2")),
     (16, 17, Some("bracket")),
   ])
-  assert_eq(spans(state, "#name(a)"), [
-    (0, 5, Some("def")),
-    (5, 6, Some("bracket")),
-    (6, 7, None),
-    (7, 8, Some("bracket")),
-  ])
+  assert_eq(spans(state, "#name(a)"), [(0, 8, Some("comment"))])
   assert_eq(spans(state, "$x} $${z} ${-"), [
     (0, 3, Some("variable-2")),
     (3, 4, None),
@@ -27,7 +22,8 @@ test "CMake commands, variables, and brackets use upstream boundaries" {
     (5, 9, Some("variable-2")),
     (9, 10, None),
     (10, 11, Some("variable")),
-    (11, 13, None),
+    (11, 12, None),
+    (12, 13, None),
   ])
 }
 
@@ -48,7 +44,8 @@ test "CMake variables interrupt double-quoted and continued strings" {
 test "CMake recognizes a command after consuming a complete supplementary scalar" {
   assert_eq(@cmake.tokenize("😀foo(𠮷)\r\n#comment\r"), [
     [
-      { start: 0, end: 5, style: Some("def"), },
+      { start: 0, end: 2, style: None, },
+      { start: 2, end: 5, style: Some("def"), },
       { start: 5, end: 6, style: Some("bracket"), },
       { start: 6, end: 8, style: None, },
       { start: 8, end: 9, style: Some("bracket"), },
@@ -62,4 +59,16 @@ test "CMake recognizes a command after consuming a complete supplementary scalar
 test "CMake highlights a long decimal as one number" {
   let number = "7".repeat(8000)
   assert_eq(spans(@cmake.State::new(), number), [(0, 8000, Some("number"))])
+}
+
+///|
+test "CMake recognizes single-letter commands after numbers of any length" {
+  for digits in ["1", "12"] {
+    let line = "set(v " + digits + " x(y))"
+    let words = @cmake.tokenize(line)[0].filter(s => s.style == Some("def"))
+    assert_eq(
+      words.map(s => line.clamped_view(start=s.start, end=s.end).to_owned()),
+      ["set", "x"],
+    )
+  }
 }
