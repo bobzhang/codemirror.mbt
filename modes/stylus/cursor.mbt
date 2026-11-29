@@ -3,6 +3,8 @@ priv struct Words {
   line : String
   mut first : String?
   mut simple : String?
+  mut brackets : Bool?
+  leading : Int32
 }
 
 ///|
@@ -10,7 +12,13 @@ fn Conf::words(self : Conf, line : String) -> Words {
   if self.recent is Some(w) && physical_equal(w.line, line) {
     return w
   }
-  let w = { line, first: None, simple: None, }
+  let w = {
+    line,
+    first: None,
+    simple: None,
+    brackets: None,
+    leading: @tokenizer.whitespace_end(line, 0),
+  }
   self.recent = Some(w)
   w
 }
@@ -187,24 +195,25 @@ fn Stream::hex(self : Stream) -> Bool {
 
 ///|
 fn Stream::matches_leading_token(self : Stream) -> Bool {
-  let text = self.current()
-  let ws = @tokenizer.whitespace_end(self.string, 0)
-  // A parent can supply a token start that includes prefix whitespace.
-  for i = ws; i >= 0; i = i - 1 {
-    if text.length() <= self.string.length() - i &&
-      self.string.unsafe_range_equal(
-        start=i,
-        text,
-        other_start=0,
-        len=text.length(),
-      ) {
-      return true
-    }
-    if text.get(0) is Some(c) && !@tokenizer.is_space(c) {
-      return false
-    }
+  let leading = self.words.leading
+  if index(self.string, self.start) <= leading {
+    return true
   }
-  false
+  let word = self.current()
+  let spaces = @tokenizer.whitespace_end(word, 0)
+  if spaces == word.length() {
+    return self.string[:leading].find(word) is Some(_)
+  }
+  // The first non-whitespace code unit fixes the only possible match.
+  let at = leading - spaces
+  at >= 0 &&
+  word.length() <= self.string.length() - at &&
+  self.string.unsafe_range_equal(
+    start=at,
+    word,
+    other_start=0,
+    len=word.length(),
+  )
 }
 
 ///|
@@ -255,7 +264,18 @@ fn lower(s : String) -> String {
 }
 
 ///|
-fn bracket_word(line : String, word : String) -> Bool {
+fn Stream::bracket_word(self : Stream, word : String) -> Bool {
+  let line = self.string
+  let brackets = match self.words.brackets {
+    Some(b) => b
+    None => {
+      let b = line[:].find_code_unit('[') is Some(_) ||
+        line[:].find_code_unit(']') is Some(_)
+      self.words.brackets = Some(b)
+      b
+    }
+  }
+  guard brackets else { return false }
   // This branch only runs for a known HTML tag, whose spelling is literal.
   let mut i = 0
   while i < line.length() {

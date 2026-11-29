@@ -63,3 +63,30 @@ test "Stylus keeps Unicode scalars intact before ordinary ASCII tokens" {
   assert_eq(spans[0].end, 2)
   assert_eq(spans[1].end, 5)
 }
+
+///|
+test "CSS override names are recognized in property and value dictionaries" {
+  let s = @stylus.State::new()
+  ignore(words(s, "body"))
+  assert_true(
+    words(s, "    font-language-override normal").contains(
+      ("font-language-override", Some("property")),
+    ),
+  )
+  assert_true(
+    words(s, "    unicode-bidi bidi-override").contains(
+      ("bidi-override", Some("atom")),
+    ),
+  )
+}
+
+///|
+test "continued comments retain leading whitespace in their span" {
+  let s = @stylus.State::new()
+  ignore(words(s, "/* open"))
+  let spaces = " ".repeat(4096)
+  let line = spaces + "*/" + spaces
+  let spans = s.tokenize_line(line)
+  assert_eq(spans[0], { start: 0, end: 4098, style: Some("comment"), })
+  assert_eq(spans.last().unwrap().end, line.length())
+}

@@ -1,5 +1,5 @@
 ADDON_UPSTREAM.push("mode/stylus/stylus.js")
-ADDON_CASES.runmode_stylus = async () => {
+ADDON_CASES.runmode_stylus = async place => {
   const response = await fetch("/.repos/codemirror5/mode/stylus/index.html")
   const doc = new DOMParser().parseFromString(await response.text(),"text/html")
   const out = [runModeTranscript("text/x-styl",doc.querySelector("textarea").value)]
@@ -23,5 +23,14 @@ ADDON_CASES.runmode_stylus = async () => {
   scan(state," still comment */ mix(foo)")
   scan(state,".x { color: red !important } 😀")
   out.push([mode.fold,mode.lineComment,mode.blockCommentStart,mode.blockCommentEnd,mode.electricChars])
+  const editor = CodeMirror(place,{mode:"text/x-styl"})
+  out.push(editor.getHelper(CodeMirror.Pos(0,0),"hintWords"))
+  const nested = CodeMirror.startState(mode)
+  for (const [line,start,pos] of [["    /*abc*/",0,4],["    /*abc*/",2,4],["p [div] div",2,3]]) {
+    const stream = new CodeMirror.StringStream(line)
+    stream.start=start
+    stream.pos=pos
+    out.push([mode.token(stream,nested),stream.current(),stream.pos])
+  }
   return JSON.stringify(out)
 }

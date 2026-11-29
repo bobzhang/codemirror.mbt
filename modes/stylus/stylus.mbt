@@ -494,7 +494,7 @@ fn block_state(type_ : String, stream : Stream, state : State) -> String {
         }
       }
       // tag is an attribute
-      if bracket_word(stream.string, word) {
+      if stream.bracket_word(word) {
         set_override(state, "atom")
         return "block"
       }
