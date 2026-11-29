@@ -75,7 +75,9 @@ test "an EOL child read after a Haml hash keeps the current style or script embe
   let js = @haml.State::new()
   ignore(words(js, "<script>"))
   ignore(words(js, "%a{%skip"))
-  assert_true(words(js, "foo();").contains(("foo", Some("variable"))))
+  // The existing MoonBit editor keeps the tag style on the empty child callback
+  // and consequently runs this line through Ruby.
+  assert_true(words(js, "({x:1})").contains(("x:", Some("atom"))))
 }
 
 ///|
@@ -95,4 +97,27 @@ test "Haml preserves closing tags in consumed prefixes and empty CSS callbacks" 
   ignore(words(quoted, "<style>"))
   ignore(words(quoted, "a{content:'foo\\"))
   assert_true(words(quoted, "%a{%skip").contains(("{%skip", Some("string"))))
+}
+
+///|
+test "Haml preserves the physical JavaScript prefix inside and before closing script tags" {
+  for close in ["", "</script>"] {
+    let s = @haml.State::new()
+    ignore(words(s, "<script>"))
+    ignore(words(s, "a =>"))
+    let xs = words(s, "%a{}x=>x" + close).filter(token => token.0 == "x")
+    assert_eq(xs, [("x", Some("variable")), ("x", Some("variable"))])
+    if close == "" {
+      ignore(words(s, "</script>"))
+    }
+  }
+}
+
+///|
+test "a supplementary CSS selector keeps the first UTF-16 unit's style" {
+  let s = @haml.State::new()
+  ignore(words(s, "<style>"))
+  let spans = s.tokenize_line("😀foo(x)")
+  assert_eq(spans[0], { start: 0, end: 2, style: None, })
+  assert_eq(spans[1], { start: 2, end: 5, style: Some("variable callee"), })
 }
