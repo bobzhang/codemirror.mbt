@@ -111,6 +111,7 @@ pub fn State::line_reader(
     pos: 0,
     start: 0,
     line_start: source.start,
+    whitespace_end: () => source.whitespace_end(),
     width: @tokenizer.scalar_width,
     indentation: () => source.indentation(),
     column: () => source.column(pos),

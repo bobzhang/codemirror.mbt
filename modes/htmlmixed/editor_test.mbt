@@ -8,9 +8,9 @@ test "standalone routing matches editor starts, ends, styles and indentation" {
   let portable = @htmlmixed.State::new(indent_unit=3)
   for
     line in [
-      "\t<main><script", " type='module'>function run(x) {", "\t return x+'😀'",
-      "}</SCRIPT><style>p, .test {", "  color: red", "}</style>", "<script type='application/json'>{\"a\":42}</script><p>😀</p>",
-      "<STYLE type=\"application/x-bogus\">🍊</STYLE></main>",
+      "<script>-->x()</script>", "\t<main><script", " type='module'>function run(x) {",
+      "\t return x+'😀'", "}</SCRIPT><style>p, .test {", "  color: red", "}</style>",
+      "<script type='application/json'>{\"a\":42}</script><p>😀</p>", "<STYLE type=\"application/x-bogus\">🍊</STYLE></main>",
     ] {
     let input = @mode.StringStream::new(line, tab_size=4)
     let expected = []
@@ -39,4 +39,21 @@ test "standalone routing matches editor starts, ends, styles and indentation" {
       )
     }
   }
+}
+
+///|
+test "the upstream editor allows async lookahead to extend beyond a script close" {
+  let editor = @mode.start_state(
+    @mode.get_mode(@mode.ModeConfig::new(), @mode.ModeSpec::new("text/html")),
+  )
+  let stream = @mode.StringStream::new("<script>async /*</script>*/ f")
+  let mut async_style = None
+  while !stream.eol() {
+    stream.start = stream.pos
+    let style = editor.token(stream)
+    if stream.current() == "async" {
+      async_style = style
+    }
+  }
+  assert_eq(async_style, Some("keyword"))
 }

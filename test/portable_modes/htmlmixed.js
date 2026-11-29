@@ -32,5 +32,6 @@ ADDON_CASES.runmode_htmlmixed = async () => {
     '<style type="text/x-css">.a { color:green }</style>' +
     '<script type="application/json">{"ok":true}</script><p>é😀</p>'
   return JSON.stringify([ext,runModeTranscript('text/html',sample),runModeTranscript('htmlmixed',mixed),
+    runModeTranscript('htmlmixed','<script>-->x()</script><script>async /*</script>*/ f'),
     runModeTranscript(spec,'<custom role="code">function f(){return 1}</custom>')])
 }
