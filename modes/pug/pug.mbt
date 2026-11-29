@@ -48,7 +48,6 @@ priv struct PugState {
   mut attribute_is_type : Bool
   mut attr_value : String
   mut indent_of : Int32
-  mut inner_offset : Int32
   mut indent_token : String?
   mut inner_mode : @mode.Mode?
   mut inner_state : &@mode.ModeState?
@@ -504,23 +503,14 @@ fn inner_mode(
             s
           }
         }
-        if stream.pos == 0 || stream.sol() || force {
-          // Pug measures block indentation in columns. The child stream hides
-          // UTF-16 units, and its start must stay within the leading whitespace.
-          let columns = (state.indent_of + 2).min(indentation).max(0)
-          let start = stream.line_start
-          let prefix = stream.string
-            .clamped_view(end=start + columns)
-            .to_owned()
-          let base = @mode.count_column(prefix, end=start, stream.tab_size)
-          state.inner_offset = @mode.find_column(
-              prefix,
-              base + columns,
-              stream.tab_size,
-            ) -
-            start
-        }
-        return stream.hide_first_chars(state.inner_offset, () => {
+        // A parent may have consumed the indentation before delegating. The
+        // hidden offset depends only on this line's prefix and tab stops.
+        let columns = (state.indent_of + 2).min(indentation).max(0)
+        let start = stream.line_start
+        let prefix = stream.string.clamped_view(end=start + columns).to_owned()
+        let base = @mode.count_column(prefix, end=start, stream.tab_size)
+        let offset = @mode.find_column(prefix, base + columns, stream.tab_size)
+        return stream.hide_first_chars(offset - start, () => {
           or_true(inner_state.token(stream))
         })
       }
@@ -700,7 +690,6 @@ pub fn register() -> Unit {
         attribute_is_type: false,
         attr_value: "",
         indent_of: infinity,
-        inner_offset: 0,
         indent_token: Some(""),
         inner_mode: None,
         inner_state: None,

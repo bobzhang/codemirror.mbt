@@ -116,3 +116,23 @@ test "Pug can delegate to Slim before the hidden indentation is consumed" {
     assert_true(tag.contains((start + 2, start + 7, "Hello", None)))
   }
 }
+
+///|
+test "Pug resolves its offset when Markdown has already consumed indentation" {
+  @slim.register()
+  @markdown.register()
+  @pug.register()
+  let mode = @mode.get_mode(
+    @mode.ModeConfig::new(tab_size=4),
+    @mode.ModeSpec::new("slim"),
+  )
+  let state = @mode.start_state(mode)
+  for line in ["markdown:", "  ~~~pug", "  :slim"] {
+    ignore(scan_line(state, line, 4))
+  }
+  for text in ["Hello", "World"] {
+    let tokens = scan_line(state, "    p " + text, 4)
+    assert_true(tokens.contains((4, 5, "p", Some("tag"))))
+    assert_true(tokens.contains((6, 11, text, None)))
+  }
+}
