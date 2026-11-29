@@ -77,10 +77,22 @@ pub fn State::tokenize_line(
   line : String,
   tab_size~ : Int32 = 8,
 ) -> Array[@tokenizer.Span] {
-  let source = @tokenizer.Line::new(line, tab_size~)
+  @tokenizer.spans(
+    line,
+    self.line_reader(@tokenizer.Line::new(line, tab_size~)),
+  ).collect()
+}
+
+///|
+/// Read one mixed HTML token at a scalar boundary, preserving embedded state.
+pub fn State::line_reader(
+  self : State,
+  source : @tokenizer.Line,
+) -> (Int32) -> (Int32, String?) {
+  let line = source.text
   let html = self.html.line_reader(source)
   let mut active_reader : (Int32, (Int32) -> (Int32, String?))? = None
-  @tokenizer.spans(line, pos => {
+  pos => {
     if self.embedded is Some((closing, child)) {
       let (close, read) = match active_reader {
         Some(pair) if pos <= pair.0 => pair
@@ -123,7 +135,13 @@ pub fn State::tokenize_line(
       active_reader = None
     }
     (end, style)
-  }).collect()
+  }
+}
+
+///|
+/// Whether embedded HTML has finished a root element, comment or declaration.
+pub fn State::at_document_level(self : State) -> Bool {
+  self.embedded is None && self.html.at_document_level()
 }
 
 ///|

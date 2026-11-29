@@ -505,3 +505,9 @@ pub fn tokenize(
   .map(line => state.tokenize_line(line, tab_size~))
   .collect()
 }
+
+///|
+/// Whether a surrounding language can resume after an HTML block.
+pub fn State::at_document_level(self : State) -> Bool {
+  self.tag_start is None && self.context is None && self.tokenize is InText
+}
