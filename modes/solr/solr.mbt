@@ -35,20 +35,45 @@ fn word_char(ch : UInt16) -> Bool {
 ///|
 fn canonical_number(word : StringView) -> Bool {
   let mut input = word
-  if word.length() >= 20 && word.iter().all(c => c is ('0'..<='9')) {
-    // Fixed-point binary64 integers have at most 21 digits, of which at most
-    // 17 are significant. Strip required trailing zeroes before parsing to
-    // keep integer IDs on the short-decimal conversion path on every backend.
-    guard word.length() <= 21 && word[0] != '0' else { return false }
-    let mut digits = word.length()
-    while digits > 1 && word[digits - 1] == '0' {
-      digits -= 1
+  if word.length() > 17 {
+    // The signs in canonical exponential notation are separate Solr operators,
+    // so a canonical numeric word here must be a fixed-point decimal.
+    let mut point = word.length()
+    let mut first = word.length()
+    let mut last = -1
+    for i in 0..<word.length() {
+      match word[i] {
+        '0' => ()
+        '1'..<='9' => {
+          first = first.min(i)
+          last = i
+        }
+        '.' if point == word.length() => point = i
+        _ => return false
+      }
     }
+    guard last >= 0 && (word[0] != '0' || point == 1) else { return false }
+    if point == word.length() {
+      guard point <= 21 else { return false }
+    } else {
+      guard last == word.length() - 1 else { return false }
+    }
+    let crosses_point = first < point && point < last
+    let digits = last - first + 1 - (if crosses_point { 1 } else { 0 })
     guard digits <= 17 else { return false }
-    let compact = word[:digits].to_owned() +
-      "e" +
-      (word.length() - digits).to_string()
-    input = compact[:]
+    // Keep the decimal converter on its short-significand path. Preserve the
+    // exact original value, including significant zeroes within a fraction.
+    if word.length() > 19 {
+      let coefficient = word[first:last + 1]
+      let coefficient = if crosses_point {
+        coefficient.replace_all(old=".", new="")
+      } else {
+        coefficient
+      }
+      let exponent = point - last - (if point > last { 1 } else { 0 })
+      let compact = coefficient.to_owned() + "e" + exponent.to_string()
+      input = compact[:]
+    }
   }
   try @string.parse_double(input) catch {
     _ => false
