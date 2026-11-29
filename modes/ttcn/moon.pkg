@@ -1,11 +1,12 @@
 import {
-  "moonbitlang/core/json",
+  "bobzhang/codemirror/internal/ttcn" @ttcn_vocab,
   "bobzhang/codemirror/internal/lexer",
   "bobzhang/codemirror/tokenizer",
 }
 
 #cfg(target="js")
 import {
+  "moonbitlang/core/json",
   "bobzhang/codemirror/js",
   "bobzhang/codemirror/mode",
 }
