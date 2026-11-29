@@ -208,7 +208,12 @@ pub fn State::raw_line_reader(
 ) -> (Int32, Int32) -> (Int32, String?) {
   let line = source.text
   let mut active : (Int32, Int32, (Int32, Int32) -> (Int32, String?))? = None
+  let mut owner = self.inner
   (start, pos) => {
+    if !physical_equal(owner, self.inner) {
+      owner = self.inner
+      active = None
+    }
     let find = mark => {
       source.find_literal(self.marks.get(mark), pos.max(0).min(line.length()))
     }
@@ -235,13 +240,16 @@ pub fn State::raw_line_reader(
           return (limit, Some("comment"))
         }
         let (origin, _, read) = match active {
-          Some(cache) if cache.1 == limit && start >= cache.0 && pos >= cache.0 =>
-            cache
+          Some(cache) if cache.1 == limit &&
+            pos >= cache.0 &&
+            (self.part is Script || start >= cache.0) => cache
           _ => {
             let from = if limit == line.length() {
               0
             } else {
-              start.min(pos).max(0).min(limit)
+              (if self.part is Script { pos } else { start.min(pos) })
+              .max(0)
+              .min(limit)
             }
             let from = if line.get(from) is Some(c) && c.is_trailing_surrogate() {
               (from - 1).max(0)

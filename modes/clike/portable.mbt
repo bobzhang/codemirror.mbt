@@ -126,7 +126,11 @@ pub fn State::raw_line_reader(
     start: 0,
     pos: 0,
     line_start: source.start,
-    slice: (start, end) => @lexer.scalar_slice(line, start, end),
+    slice: (start, end) => {
+      let token = @lexer.token_view(source.physical_view(), start, end)
+      let i = token.start_offset()
+      @lexer.scalar_slice(token.data(), i, i + token.length())
+    },
     indentation: () => source.indentation(),
     column: () => source.column(at),
     hook: None,

@@ -117,3 +117,26 @@ pub fn scalar_slice(line : String, start : Int32, end : Int32) -> String {
   line[first:last].to_owned() +
   (if cut_right { "�" } else { "" })
 }
+
+///|
+/// The current token in a bounded fragment. The host's token start may fall
+/// before the fragment. Negative physical positions follow String.slice,
+/// using the visible right edge of the input.
+pub fn token_view(
+  fragment : StringView,
+  start : Int32,
+  end : Int32,
+) -> StringView {
+  let offset = fragment.start_offset()
+  let limit = offset + fragment.length()
+  let resolve = (local : Int32) => {
+    let raw = offset + local
+    if raw < 0 {
+      (limit + raw).max(0)
+    } else {
+      raw.min(limit)
+    }
+  }
+  let last = resolve(end)
+  fragment.data().unsafe_view(start=resolve(start).min(last), end=last)
+}

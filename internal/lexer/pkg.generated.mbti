@@ -19,6 +19,8 @@ pub fn spans_from_code_units(String, (Int32) -> (Int32, String?)) -> Array[@toke
 
 pub fn take_while(String, Int32, (UInt16) -> Bool) -> Int32
 
+pub fn token_view(StringView, Int32, Int32) -> StringView
+
 pub fn tokenize_line(String, (Input, Int32) -> (Int32, String?)) -> Array[@tokenizer.Span]
 
 // Errors

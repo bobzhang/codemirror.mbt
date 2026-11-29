@@ -76,7 +76,9 @@ pub fn Line::indentation(self : Line) -> Int32 {
 /// The visual column of a UTF-16 offset. Consecutive forward calls scan each
 /// code unit once, even when several embedded readers share the line.
 pub fn Line::column(self : Line, offset : Int32) -> Int32 {
-  let offset = self.offset + offset.max(0).min(self.text.length())
+  let offset = (self.offset + offset)
+    .max(0)
+    .min(self.offset + self.text.length())
   let physical = self.columns
   if offset < physical.last_offset {
     physical.last_offset = 0

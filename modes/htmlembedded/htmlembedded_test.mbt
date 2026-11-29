@@ -102,3 +102,42 @@ test "many whitespace-delimited Java islands share physical type lookbehind" {
   let line = "x" + "\t \t".repeat(2000)
   assert_eq(s.tokenize_line(line).last().unwrap().end, line.length())
 }
+
+///|
+test "script keywords can start before a host fragment" {
+  for
+    (script, word) in [
+      (@htmlembedded.Ruby, "def"),
+      (@htmlembedded.Java, "class"),
+      (@htmlembedded.CSharp, "class"),
+      (@htmlembedded.JavaScript, "const"),
+    ] {
+    let state = @htmlembedded.State::new(script~)
+    ignore(state.tokenize_line("<%"))
+    let text = @tokenizer.Line::new(word)
+    let read = state.raw_line_reader(text.segment(1, word.length()))
+    assert_eq(read(-1, 0), (word.length() - 1, Some("keyword")))
+  }
+}
+
+///|
+test "held token starts across repeated ERB regions" {
+  let state = @htmlembedded.State::new(script=Ruby)
+  let text = @tokenizer.Line::new("<%x%>".repeat(2048))
+  let read = state.raw_line_reader(text)
+  for pos = 0; pos < text.text.length(); {
+    let (end, _) = read(0, pos)
+    assert_true(end > pos)
+    continue end
+  }
+}
+
+///|
+test "a retained raw reader follows the active script region" {
+  let s = @htmlembedded.State::new(script=Ruby)
+  ignore(s.tokenize_line("<%"))
+  let read = s.raw_line_reader(@tokenizer.Line::new("def"))
+  assert_eq(read(0, 0), (3, Some("keyword")))
+  ignore(s.tokenize_line("%><% '"))
+  assert_eq(read(0, 0), (3, Some("string")))
+}
