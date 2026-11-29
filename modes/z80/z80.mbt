@@ -1,165 +1,230 @@
-// Z80 assembly mode (port of mode/z80/z80.js).
+// Z80 and eZ80 assembly highlighting follows CodeMirror 5.
 
 ///|
-using @js {type RegExp}
-
-///|
-fn rei(s : String) -> RegExp {
-  RegExp::new(s, flags="i")
+priv enum Context {
+  Initial
+  Operand
+  Condition
+  AfterRegister
 }
 
 ///|
-let variables1 : RegExp = rei("^(af?|bc?|c|de?|e|hl?|l|i[xy]?|r|sp)\\b")
-
-///|
-let variables2 : RegExp = rei("^(n?[zc]|p[oe]?|m)\\b")
-
-///|
-let errors : RegExp = rei("^([hl][xy]|i[xy][hl]|slia|sll)\\b")
-
-///|
-let numbers : RegExp = rei("^([\\da-f]+h|[0-7]+o|[01]+b|\\d+d?)\\b")
-
-///|
-let word_re : RegExp = RegExp::new("\\w")
-
-///|
-let char_re : RegExp = RegExp::new("\\\\?.'")
-
-///|
-let hex_re : RegExp = rei("[\\da-f]")
-
-///|
-let bin_re : RegExp = RegExp::new("[01]")
-
-///|
-priv struct Z80State {
+priv struct State {
   ez80 : Bool
-  keywords1 : RegExp
-  keywords2 : RegExp
-  mut context : Int32
+  mut context : Context
 }
 
 ///|
-impl @mode.ModeState for Z80State with fn copy(self) {
-  { ..self, }
-}
-
-///|
-impl @mode.ModeState for Z80State with fn token(self, stream) {
-  let state = self
-  if stream.column() == 0 {
-    state.context = 0
+fn opcode(word : StringView, ez80 : Bool) -> Context? {
+  lexmatch word {
+    re"^(exx?|(ld|cp)([di]r?)?|pop|push|ad[cd]|cpl|daa|dec|inc|neg|sbc|sub|and|bit|[cs]cf|x?or|res|set|r[lr]c?a?|r[lr]d|s[lr]a|srl|djnz|nop|[de]i|halt|im)$" =>
+      return Some(Operand)
+    re"^(call|j[pr]|ret[in]?)$" => return Some(Condition)
+    _ => ()
   }
-  if stream.eat_space() {
-    return None
-  }
-  if stream.eat_while_re(word_re) {
-    if state.ez80 && stream.eat(".") is Some(_) {
-      ignore(stream.eat_while_re(word_re))
-    }
-    let w = stream.current()
-    if stream.indentation() != 0 {
-      if (state.context == 1 || state.context == 4) && variables1.matches(w) {
-        state.context = 4
-        return Some("var2")
-      }
-      if state.context == 2 && variables2.matches(w) {
-        state.context = 4
-        return Some("var3")
-      }
-      if state.keywords1.matches(w) {
-        state.context = 1
-        return Some("keyword")
-      } else if state.keywords2.matches(w) {
-        state.context = 2
-        return Some("keyword")
-      } else if state.context == 4 && numbers.matches(w) {
-        return Some("number")
-      }
-      if errors.matches(w) {
-        return Some("error")
-      }
-    } else if stream.matches(numbers) {
-      return Some("number")
-    } else {
-      return None
-    }
-  } else if stream.eat(";") is Some(_) {
-    stream.skip_to_end()
-    return Some("comment")
-  } else if stream.eat("\"") is Some(_) {
-    while stream.next() is Some(w) {
-      if w == "\"" {
-        break
-      }
-      if w == "\\" {
-        ignore(stream.next())
-      }
-    }
-    return Some("string")
-  } else if stream.eat("'") is Some(_) {
-    if stream.matches(char_re) {
-      return Some("number")
-    }
-  } else if stream.eat(".") is Some(_) ||
-    (stream.sol() && stream.eat("#") is Some(_)) {
-    state.context = 5
-    if stream.eat_while_re(word_re) {
-      return Some("def")
-    }
-  } else if stream.eat("$") is Some(_) {
-    if stream.eat_while_re(hex_re) {
-      return Some("number")
-    }
-  } else if stream.eat("%") is Some(_) {
-    if stream.eat_while_re(bin_re) {
-      return Some("number")
+  if ez80 {
+    lexmatch word {
+      re"^([lp]ea|in([di]mr?|ir?|irx|2r?)|ot(dmr?|[id]rx|imr?)|out(0?|[di]r?|[di]2r?)|tst(io)?|slp)$" =>
+        Some(Operand)
+      re"^(rst|(rs|st)mix)$" => Some(Condition)
+      _ => None
     }
   } else {
-    ignore(stream.next())
+    lexmatch word {
+      re"^(in([di]r?)?|rst|ot[di]r|out[di]?)$" => Some(Operand)
+      re"^(b_?(call|jump))$" => Some(Condition)
+      _ => None
+    }
   }
-  None
 }
 
 ///|
-pub fn z80_mode(
-  _config : @mode.ModeConfig,
-  spec : @mode.ModeSpec,
-) -> @mode.Mode {
-  let ez80 = spec.get_bool("ez80")
-  let (keywords1, keywords2) = if ez80 {
-    (
-      rei(
-        "^(exx?|(ld|cp)([di]r?)?|[lp]ea|pop|push|ad[cd]|cpl|daa|dec|inc|neg|sbc|sub|and|bit|[cs]cf|x?or|res|set|r[lr]c?a?|r[lr]d|s[lr]a|srl|djnz|nop|[de]i|halt|im|in([di]mr?|ir?|irx|2r?)|ot(dmr?|[id]rx|imr?)|out(0?|[di]r?|[di]2r?)|tst(io)?|slp)(\\.([sl]?i)?[sl])?\\b",
-      ),
-      rei("^(((call|j[pr]|rst|ret[in]?)(\\.([sl]?i)?[sl])?)|(rs|st)mix)\\b"),
-    )
+fn State::word_style(self : State, raw : String) -> String? {
+  // Each upstream pattern is anchored and ends at an ASCII word boundary.
+  // An eZ80 suffix (also an unrecognized one) does not change the opcode
+  // match before its dot. Embedded modes can supply a longer current() slice.
+  let end = @lexer.take_while(raw, 0, @lexer.ascii_word)
+  guard end > 0 else { return None }
+  let word = raw[:end].to_lower()
+  match self.context {
+    Operand | AfterRegister =>
+      match word {
+        "a"
+        | "af"
+        | "b"
+        | "bc"
+        | "c"
+        | "d"
+        | "de"
+        | "e"
+        | "h"
+        | "hl"
+        | "l"
+        | "i"
+        | "ix"
+        | "iy"
+        | "r"
+        | "sp" => {
+          self.context = AfterRegister
+          return Some("var2")
+        }
+        _ => ()
+      }
+    Condition =>
+      match word {
+        "z" | "nz" | "c" | "nc" | "p" | "po" | "pe" | "m" => {
+          self.context = AfterRegister
+          return Some("var3")
+        }
+        _ => ()
+      }
+    Initial => ()
+  }
+  if opcode(word, self.ez80) is Some(context) {
+    self.context = context
+    return Some("keyword")
+  }
+  if self.context is AfterRegister {
+    lexmatch word {
+      re"^([0-9a-f]+h|[0-7]+o|[01]+b|[0-9]+d?)$" => return Some("number")
+      _ => ()
+    }
+  }
+  match word {
+    "hx"
+    | "hy"
+    | "lx"
+    | "ly"
+    | "ixh"
+    | "ixl"
+    | "iyh"
+    | "iyl"
+    | "slia"
+    | "sll" => Some("error")
+    _ => None
+  }
+}
+
+///|
+fn char_literal_end(line : String, start : Int32) -> Int32 {
+  // In the upstream /\\?.'/ pattern the dot consumes one UTF-16 code unit.
+  // The optional backslash may itself be that unit.
+  fn matches_at(pos : Int32) -> Bool {
+    line.get(pos) is Some(c) &&
+    !(c is ('\n' | '\r' | '\u{2028}' | '\u{2029}')) &&
+    line.get(pos + 1) == Some('\'')
+  }
+  if line.get(start) == Some('\\') && matches_at(start + 1) {
+    start + 3
+  } else if matches_at(start) {
+    start + 2
   } else {
-    (
-      rei(
-        "^(exx?|(ld|cp|in)([di]r?)?|pop|push|ad[cd]|cpl|daa|dec|inc|neg|sbc|sub|and|bit|[cs]cf|x?or|res|set|r[lr]c?a?|r[lr]d|s[lr]a|srl|djnz|nop|rst|[de]i|halt|im|ot[di]r|out[di]?)\\b",
-      ),
-      rei("^(call|j[pr]|ret[in]?|b_?(call|jump))\\b"),
-    )
+    start
   }
-  @mode.Mode::new("z80", _ => {
-    let st : Z80State = { ez80, keywords1, keywords2, context: 0, }
-    st
-  })
 }
 
 ///|
-pub fn register() -> Unit {
-  @mode.define_mode("z80", z80_mode)
-  @mode.define_mime("text/x-z80", @mode.ModeSpec::new("z80"))
-  @mode.define_mime("text/x-ez80", {
-    name: "z80",
-    options: { "ez80": Json::boolean(true) },
-  })
+fn State::read_token(
+  self : State,
+  line : String,
+  pos : Int32,
+  sol : Bool,
+  first_column : Bool,
+  indented : () -> Bool,
+  current : (Int32) -> String,
+  width : (UInt16) -> Int32,
+) -> (Int32, String?) {
+  if first_column {
+    self.context = Initial
+  }
+  guard line.get(pos) is Some(c) else {
+    return (if pos < 0 { pos + 1 } else { pos }, None)
+  }
+  if @tokenizer.is_space(c) {
+    return (@tokenizer.whitespace_end(line, pos), None)
+  }
+  if @lexer.ascii_word(c) {
+    let mut end = @lexer.take_while(line, pos + 1, @lexer.ascii_word)
+    if self.ez80 && line.get(end) == Some('.') {
+      end = @lexer.take_while(line, end + 1, @lexer.ascii_word)
+    }
+    // Unindented labels have no style. At this point the longest word has
+    // already been consumed, so no number can start at the following offset.
+    return (end, if indented() { self.word_style(current(end)) } else { None })
+  }
+  let next = pos + 1
+  match c {
+    ';' => (line.length(), Some("comment"))
+    '"' => {
+      let (end, _) = @lexer.quoted_end(line, next, '"')
+      (end, Some("string"))
+    }
+    '\'' => {
+      let end = char_literal_end(line, next)
+      (end, if end > next { Some("number") } else { None })
+    }
+    '.' | '#' if c == '.' || sol => {
+      self.context = Initial
+      let end = @lexer.take_while(line, next, @lexer.ascii_word)
+      (end, if end > next { Some("def") } else { None })
+    }
+    '$' => {
+      let end = @lexer.take_while(line, next, u => {
+        u is ('0'..<='9' | 'a'..<='f' | 'A'..<='F')
+      })
+      (end, if end > next { Some("number") } else { None })
+    }
+    '%' => {
+      let end = @lexer.take_while(line, next, u => u is ('0' | '1'))
+      (end, if end > next { Some("number") } else { None })
+    }
+    _ => (pos + width(c), None)
+  }
 }
 
 ///|
-fn init {
-  register()
+/// Tokenize one Z80 or eZ80 assembly line. Instruction operands on an
+/// indented line share context; a new line starts in label context.
+///
+/// ```mbt check
+/// test {
+///   assert_eq(@z80.tokenize_line("  ld a,10")[2].style, None)
+///   assert_eq(@z80.tokenize_line("  ld a,10")[3].style, Some("var2"))
+/// }
+/// ```
+pub fn tokenize_line(
+  line : String,
+  ez80~ : Bool = false,
+) -> Array[@tokenizer.Span] {
+  let state = { ez80, context: Initial, }
+  let indented = line.get(0) is Some(c) && @tokenizer.is_space(c)
+  @tokenizer.spans(line, pos => {
+    state.read_token(
+      line,
+      pos,
+      pos == 0,
+      pos == 0,
+      () => indented,
+      end => line[pos:end].to_owned(),
+      @tokenizer.scalar_width,
+    )
+  }).collect()
+}
+
+///|
+/// Tokenize a document into line-relative UTF-16 spans at Unicode scalar boundaries.
+///
+/// ```mbt check
+/// test {
+///   assert_eq(
+///     @z80.tokenize("  lea.lil ix\r\n", ez80=true)[0][1].style,
+///     Some("keyword"),
+///   )
+/// }
+/// ```
+pub fn tokenize(
+  text : String,
+  ez80~ : Bool = false,
+) -> Array[Array[@tokenizer.Span]] {
+  @tokenizer.lines(text).map(line => tokenize_line(line, ez80~)).collect()
 }
