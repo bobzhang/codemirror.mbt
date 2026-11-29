@@ -139,6 +139,7 @@ priv struct Model[T] {
   mut context : Context?
   mut lookup_variables : Bool
   local_states : Array[T]
+  mut comment_gap : (String, Int32, Int32)?
   mut boundary : (String, Bool, Int32, Int32)?
 }
 
@@ -154,6 +155,7 @@ fn[T] Model::new(conf : Config[T]) -> Model[T] {
     context: None,
     lookup_variables: true,
     local_states: [(conf.child)("html")],
+    comment_gap: None,
     boundary: None,
   }
 }
@@ -287,6 +289,34 @@ fn[T] expression(stream : Stream, state : Model[T]) -> String? {
 }
 
 ///|
+fn[T] Model::line_comment(self : Model[T], stream : Stream) -> Bool {
+  let line = stream.string
+  let from = slice_index(line, stream.pos)
+  let begin = if line.get(from) is Some(c) && @tokenizer.is_space(c) {
+    match self.comment_gap {
+      Some((text, a, b)) if physical_equal(text, line) && a <= from && from < b =>
+        b
+      _ => {
+        let b = @tokenizer.whitespace_end(line, from)
+        self.comment_gap = Some((line, from, b))
+        b
+      }
+    }
+  } else if stream.sol() {
+    from
+  } else {
+    return false
+  }
+  if at(line, begin, "//") {
+    let end = @lexer.take_while(line, begin + 2, c => !terminator(c))
+    stream.pos += end - from
+    true
+  } else {
+    false
+  }
+}
+
+///|
 fn[T] token(stream : Stream, state : Model[T], read : LocalRead[T]) -> String? {
   let conf = state.conf
   let indent_unit = conf.indent_unit
@@ -322,13 +352,7 @@ fn[T] token(stream : Stream, state : Model[T], read : LocalRead[T]) -> String? {
     if stream.matches(BlockComment) {
       state.soy_state.push("comment")
       return Some("comment")
-    } else if stream.matches(
-        if stream.sol() {
-          SolComment
-        } else {
-          InlineComment
-        },
-      ) {
+    } else if state.line_comment(stream) {
       return Some("comment")
     }
   }

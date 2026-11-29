@@ -35,8 +35,6 @@ priv enum Rule {
   CallAttr
   TagOpen
   Import
-  SolComment
-  InlineComment
 }
 
 ///|
@@ -283,14 +281,6 @@ fn Rule::read(self : Rule, line : String, from : Int32) -> (Int32, Int32?)? {
         }
         i += 1
       } nobreak {
-        None
-      }
-    }
-    SolComment | InlineComment => {
-      let begin = @tokenizer.whitespace_end(line, from)
-      if (self is SolComment || begin > from) && at(line, begin, "//") {
-        Some(@lexer.take_while(line, begin + 2, c => !terminator(c)))
-      } else {
         None
       }
     }

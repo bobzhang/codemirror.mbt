@@ -101,11 +101,13 @@ pub fn Line::segment(
   let (origin, indent_end) = match start {
     None => (self.origin_column, self.indentation_end)
     Some(start) => {
-      let pos = self.offset + start
-      (
-        self.columns.at(pos.min(end)) + (pos - end).max(0),
-        self.indentation_end.min(end),
-      )
+      let limit = end - self.offset
+      let origin = if start <= limit {
+        self.columns.at(self.offset + start)
+      } else {
+        self.columns.at(end) + (start - limit)
+      }
+      (origin, self.indentation_end.min(end))
     }
   }
   {

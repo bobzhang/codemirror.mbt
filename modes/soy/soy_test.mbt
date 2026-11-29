@@ -127,3 +127,17 @@ test "separate CSS content blocks reuse mode callbacks and fresh parser contexts
   let tokens = styled(s, "-widget")
   assert_true(tokens.contains(("-", Some("tag"))))
 }
+
+///|
+test "spaces before a Soy expression preserve each callback unless they introduce a comment" {
+  let line = "{if" + " ".repeat(4096) + "true}"
+  let tokens = @soy.State::new().tokenize_line(line)
+  assert_eq(tokens[tokens.length() - 2].style, Some("atom"))
+  assert_eq(
+    tokens[tokens.length() - 3].end - tokens[tokens.length() - 3].start,
+    1,
+  )
+  let comment = @soy.State::new().tokenize_line("{if   // note")
+  assert_eq(comment.last().unwrap().start, 3)
+  assert_eq(comment.last().unwrap().style, Some("comment"))
+}

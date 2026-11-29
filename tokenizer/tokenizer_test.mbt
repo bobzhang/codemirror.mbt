@@ -55,3 +55,9 @@ test "fragments share tab stops across changing visible virtual starts" {
   let later = ln.segment(2, 5, start=2)
   assert_eq(later.column(2), 2)
 }
+
+///|
+test "a far negative virtual start still has a representable column at zero" {
+  let line = @tokenizer.Line::new("ab")
+  assert_eq(line.segment(0, 2, start=-2147483647).column(0), 2147483647)
+}
