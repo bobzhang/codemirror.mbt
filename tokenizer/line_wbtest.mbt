@@ -75,3 +75,17 @@ test "a short quoted fragment ignores the first quote outside its visible text" 
   assert_true(line.columns.searches is None)
   assert_eq(line.columns.backslashes.unwrap()[4098], 4096)
 }
+
+///|
+test "forward and reverse adjacent misses form a single checked interval" {
+  for reverse in [false, true] {
+    let line = Line::new("x".repeat(1025))
+    for step in 0..<1024 {
+      let i = if reverse { 1023 - step } else { step }
+      assert_eq(line.segment(i, i + 2).find_literal("*/", 0), None)
+    }
+    let ranges = line.columns.searches.unwrap()[("*/", false)]
+    assert_eq(ranges.length(), 1)
+    assert_eq(ranges[1024].first, 0)
+  }
+}
