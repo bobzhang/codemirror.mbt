@@ -1,6 +1,5 @@
 import {
   "bobzhang/codemirror/tokenizer",
-  "moonbitlang/core/string",
 }
 
 #cfg(target="js")

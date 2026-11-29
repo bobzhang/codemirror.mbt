@@ -33,53 +33,95 @@ fn word_char(ch : UInt16) -> Bool {
 }
 
 ///|
+// Every power from 10^0 through 10^22 is exactly representable in binary64.
+let powers_of_ten : Array[Double] = {
+  let values = [1.0]
+  for _ in 0..<22 {
+    values.push(values[values.length() - 1] * 10.0)
+  }
+  values
+}
+
+///|
+fn scale_decimal(n : Double, exponent : Int32) -> Double {
+  if exponent >= 0 {
+    n * powers_of_ten[exponent]
+  } else {
+    n / powers_of_ten[-exponent]
+  }
+}
+
+///|
 fn canonical_number(word : StringView) -> Bool {
-  let mut input = word
-  if word.length() > 17 {
-    // The signs in canonical exponential notation are separate Solr operators,
-    // so a canonical numeric word here must be a fixed-point decimal.
-    let mut point = word.length()
-    let mut first = word.length()
-    let mut last = -1
-    for i in 0..<word.length() {
-      match word[i] {
-        '0' => ()
-        '1'..<='9' => {
-          first = first.min(i)
-          last = i
-        }
-        '.' if point == word.length() => point = i
-        _ => return false
+  // The signs of exponential notation are separate Solr operators. Only
+  // fixed-point decimal spellings can form one canonical numeric word.
+  let len = word.length()
+  let mut point = len
+  let mut first = len
+  let mut last = -1
+  for i in 0..<len {
+    match word[i] {
+      '0' => ()
+      '1'..<='9' => {
+        first = first.min(i)
+        last = i
       }
-    }
-    guard last >= 0 && (word[0] != '0' || point == 1) else { return false }
-    if point == word.length() {
-      guard point <= 21 else { return false }
-    } else {
-      guard last == word.length() - 1 else { return false }
-    }
-    let crosses_point = first < point && point < last
-    let digits = last - first + 1 - (if crosses_point { 1 } else { 0 })
-    guard digits <= 17 else { return false }
-    // Keep the decimal converter on its short-significand path. Preserve the
-    // exact original value, including significant zeroes within a fraction.
-    if word.length() > 19 {
-      let coefficient = word[first:last + 1]
-      let coefficient = if crosses_point {
-        coefficient.replace_all(old=".", new="")
-      } else {
-        coefficient
-      }
-      let exponent = point - last - (if point > last { 1 } else { 0 })
-      let compact = coefficient.to_owned() + "e" + exponent.to_string()
-      input = compact[:]
+      '.' if point == len => point = i
+      _ => return false
     }
   }
-  try @string.parse_double(input) catch {
-    _ => false
-  } noraise {
-    n => n.to_string()[:] == word
+  if last < 0 {
+    return word == "0"
   }
+  guard word[0] != '0' || point == 1 else { return false }
+  if point == len {
+    guard len <= 21 else { return false }
+    if len <= 15 {
+      return true
+    }
+  } else {
+    guard last == len - 1 && (word[0] != '0' || first <= 7) else {
+      return false
+    }
+  }
+  let digits = last -
+    first +
+    1 -
+    (if first < point && point < last { 1 } else { 0 })
+  guard digits <= 17 else { return false }
+  let mut coefficient = 0UL
+  for i in first..<(last + 1) {
+    if i != point {
+      coefficient = coefficient * 10UL + (word[i].to_int() - 48).to_uint64()
+    }
+  }
+  let exponent = point - last - (if point > last { 1 } else { 0 })
+  let rounded = coefficient.to_double()
+  let scaled = scale_decimal(rounded, exponent)
+  if scaled.to_string()[:] == word {
+    return true
+  }
+  if exponent == 0 || rounded.to_uint64() == coefficient {
+    return false
+  }
+  // The exact integer coefficient lies between two adjacent doubles. Scaling
+  // by an exact power of ten is monotonic, so its correctly rounded decimal
+  // value lies between their scaled images. Only a spelling match qualifies.
+  let upward = rounded.to_uint64() < coefficient
+  let other_bits = if upward {
+    rounded.reinterpret_as_uint64() + 1UL
+  } else {
+    rounded.reinterpret_as_uint64() - 1UL
+  }
+  let limit = scale_decimal(other_bits.reinterpret_as_double(), exponent).reinterpret_as_uint64()
+  let mut bits = scaled.reinterpret_as_uint64()
+  while bits != limit {
+    bits = if upward { bits + 1UL } else { bits - 1UL }
+    if bits.reinterpret_as_double().to_string()[:] == word {
+      return true
+    }
+  }
+  false
 }
 
 ///|
