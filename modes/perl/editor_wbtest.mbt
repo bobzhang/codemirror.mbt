@@ -21,3 +21,25 @@ test "a copied state retains exactly the heredoc marker across edits" {
     assert_eq(state.token(@mode.StringStream::new("42")), Some("number"))
   }
 }
+
+///|
+test "operator runs keep slice semantics at backed-up editor positions" {
+  let state : &@mode.ModeState = State::new()
+  let variable = @mode.StringStream::new("${print+")
+  variable.start = 2
+  assert_eq(state.token(variable), None)
+  assert_eq(variable.pos, 7)
+  let repeated = @mode.StringStream::new("!".repeat(16000))
+  repeated.start = -1
+  while !repeated.eol() {
+    let pos = repeated.pos
+    ignore(state.token(repeated))
+    assert_eq(repeated.pos, pos + 1)
+  }
+  for (text, expected_end) in [("!!!a!!!!:", 1), ("!!!!!!!!:", 9)] {
+    let stream = @mode.StringStream::new(text)
+    stream.start = -1
+    ignore(state.token(stream))
+    assert_eq(stream.pos, expected_end)
+  }
+}

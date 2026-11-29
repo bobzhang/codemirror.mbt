@@ -9,6 +9,7 @@ priv enum Tok {
 ///|
 pub struct State {
   priv mut tokenize : Tok
+  priv mut operator_barrier : Int32
 }
 
 ///|
@@ -335,23 +336,8 @@ fn token_perl(stream : Cursor, state : State) -> String? {
       return Some("comment")
     }
   }
-  if op_char(ch) {
-    let p = stream.pos
-    // No operator in the Perl table exceeds three code units. A longer
-    // run falls back to this single character. A host may have already
-    // consumed a prefix of the enclosing token.
-    if stream.start >= 0 && stream.start <= p {
-      while stream.pos - stream.start <= 3 && stream.eat_if(op_char) is Some(_) {
-
-      }
-    } else {
-      ignore(stream.skip(op_char))
-    }
-    if stream.word_code() is Some(_) {
-      return Some("operator")
-    } else {
-      stream.pos = p
-    }
+  if op_char(ch) && state.operator(stream) {
+    return Some("operator")
   }
   if ch == '_' {
     if stream.pos == 1 {
@@ -399,7 +385,7 @@ fn token_perl(stream : Cursor, state : State) -> String? {
 
 ///|
 pub fn State::new() -> State {
-  { tokenize: Perl, }
+  { tokenize: Perl, operator_barrier: -1, }
 }
 
 ///|

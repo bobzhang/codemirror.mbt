@@ -171,3 +171,43 @@ fn number_end(line : String, pos : Int32) -> Int32? {
   }
   Some(exponent_end(line, whole))
 }
+
+///|
+/// Only a full operator run can match. A rewound parent may put the start of
+/// its lookup key after the current cursor, even when its start is negative.
+fn State::operator(self : State, stream : Cursor) -> Bool {
+  let line = stream.string
+  let p = stream.pos
+  guard p >= 0 && p < line.length() else {
+    return stream.word_code() is Some(_)
+  }
+  let start = index(line, stream.start)
+  let mut end = p.max(start)
+  while end - start <= longest_perl_word &&
+        line.get(end) is Some(c) &&
+        op_char(c) {
+    end += 1
+  }
+  stream.pos = end
+  if stream.word_code() is Some(_) {
+    if p < start {
+      // The operator run must reach the beginning of the key. One current
+      // nonoperator in the gap suffices, including on edited or replaced text.
+      let barrier = self.operator_barrier
+      if p <= barrier && barrier < start && !op_char(line[barrier]) {
+        stream.pos = p
+        return false
+      }
+      for i in p..<start {
+        if !op_char(line[i]) {
+          self.operator_barrier = i
+          stream.pos = p
+          return false
+        }
+      }
+    }
+    return true
+  }
+  stream.pos = p
+  false
+}
