@@ -453,7 +453,14 @@ ADDON_CASES.runmode = place => {
   out.push(p2.innerHTML, p2.className)
   return out.join(" ")
 }
-ADDON_UPSTREAM.push('mode/python/python.js', 'addon/wrap/hardwrap.js', 'addon/scroll/scrollpastend.js',
+ADDON_CASES.runmode_go_crlf = () => {
+  const tokens = []
+  CodeMirror.runMode("/* first\r\n\r\nlast */ 变量😀x++", "text/x-go", (text, style, line, start) => {
+    tokens.push([text, style, line, start])
+  })
+  return JSON.stringify(tokens)
+}
+ADDON_UPSTREAM.push('mode/go/go.js', 'mode/python/python.js', 'addon/wrap/hardwrap.js', 'addon/scroll/scrollpastend.js',
   'addon/scroll/simplescrollbars.js', 'addon/runmode/runmode.js', 'addon/runmode/colorize.js')
 
 // ---- hint ----
