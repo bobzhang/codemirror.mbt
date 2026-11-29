@@ -23,5 +23,19 @@ ADDON_CASES.runmode_q = async () => {
   scan("\\",state)
   scan("\\  ",state)
   scan("comment to EOF",state)
+  const layered = CodeMirror.startState(mode)
+  const stream = new CodeMirror.StringStream("prefix:select+x",4)
+  stream.pos = 7
+  stream.lineStart = 7
+  stream.start = 0
+  while (!stream.eol()) {
+    const style = mode.token(stream, layered)
+    out.push([stream.pos, style])
+  }
+  const quoted = CodeMirror.startState(mode)
+  scan('"open', quoted)
+  const quotedCopy = CodeMirror.copyState(mode, quoted)
+  scan('end" select', quotedCopy)
+  scan('still open', quoted)
   return JSON.stringify(out)
 }

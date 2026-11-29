@@ -88,26 +88,109 @@ fn bracket(c : UInt16) -> Bool {
 }
 
 ///|
-fn numeric(line : String, at : Int32) -> (Int32, String) {
-  // Entry is always an ASCII digit, or a dot followed by one. Temporal
-  // patterns have priority when a decimal shares their prefix.
-  lexmatch line[at:] with longest {
-    (
-      re"^[0-9]{4}[.][0-9]{2}(m|[.][0-9]{2}([DT]([0-9]{2}(:[0-9]{2}(:[0-9]{2}([.][0-9]{1,9})?)?)?)?)?)" as t,
-      after=_,
-    ) => (at + t.length(), "temporal")
-    (
-      re"^[0-9]+D([0-9]{2}(:[0-9]{2}(:[0-9]{2}([.][0-9]{1,9})?)?)?)" as t,
-      after=_,
-    ) => (at + t.length(), "temporal")
-    (re"^[0-9]{2}:[0-9]{2}(:[0-9]{2}([.][0-9]{1,9})?)?" as t, after=_) =>
-      (at + t.length(), "temporal")
-    (re"^[0-9]+[ptuv]" as t, after=_) => (at + t.length(), "temporal")
-    (re"^0[NwW]|^0x[0-9a-fA-F]*|^[01]+b|^[0-9]+[chijn]" as n, after=_) =>
-      (at + n.length(), "number")
-    (re"^[0-9]*([.][0-9]*)?(e[+\-]?[0-9]+)?[ef]?" as n, after=_) =>
-      (at + n.length(), "number")
+fn digit(c : UInt16) -> Bool {
+  c is ('0'..<='9')
+}
+
+///|
+fn two_digits(line : String, at : Int32) -> Bool {
+  line.get(at) is Some('0'..<='9') && line.get(at + 1) is Some('0'..<='9')
+}
+
+///|
+/// A time starts at a two-digit hour. Minutes and seconds are optional
+/// pairs. A fraction is valid only after seconds, with up to nine digits.
+fn time_end(line : String, hour : Int32) -> Int32 {
+  let mut end = hour + 2
+  for _ in 0..<2 {
+    if line.get(end) != Some(':') || !two_digits(line, end + 1) {
+      return end
+    }
+    end += 3
   }
+  if line.get(end) == Some('.') && line.get(end + 1) is Some('0'..<='9') {
+    let first = end + 1
+    end = first
+    while end - first < 9 && line.get(end) is Some('0'..<='9') {
+      end += 1
+    }
+  }
+  end
+}
+
+///|
+fn numeric(line : String, at : Int32) -> (Int32, String) {
+  let digits = @lexer.take_while(line, at, digit)
+  let suffix = line.get(digits)
+  if digits - at == 4 && suffix == Some('.') && two_digits(line, digits + 1) {
+    let month = digits + 3
+    if line.get(month) == Some('m') {
+      return (month + 1, "temporal")
+    }
+    if line.get(month) == Some('.') && two_digits(line, month + 1) {
+      let day = month + 3
+      if line.get(day) is Some('D' | 'T') {
+        let hour = day + 1
+        return (
+          if two_digits(line, hour) {
+            time_end(line, hour)
+          } else {
+            hour
+          },
+          "temporal",
+        )
+      }
+      return (day, "temporal")
+    }
+  }
+  if suffix == Some('D') && two_digits(line, digits + 1) {
+    return (time_end(line, digits + 1), "temporal")
+  }
+  if digits - at == 2 && suffix == Some(':') && two_digits(line, digits + 1) {
+    return (time_end(line, at), "temporal")
+  }
+  if digits > at {
+    match suffix {
+      Some('p' | 't' | 'u' | 'v') => return (digits + 1, "temporal")
+      Some('c' | 'h' | 'i' | 'j' | 'n') => return (digits + 1, "number")
+      Some('b') if @lexer.take_while(line, at, c => c is ('0' | '1')) == digits =>
+        return (digits + 1, "number")
+      _ => ()
+    }
+  }
+  if digits == at + 1 && line[at] == '0' {
+    match suffix {
+      Some('N' | 'w' | 'W') => return (digits + 1, "number")
+      Some('x') =>
+        return (
+          @lexer.take_while(line, digits + 1, c => {
+            digit(c) || c is ('a'..<='f' | 'A'..<='F')
+          }),
+          "number",
+        )
+      _ => ()
+    }
+  }
+  let mut end = if suffix == Some('.') {
+    @lexer.take_while(line, digits + 1, digit)
+  } else {
+    digits
+  }
+  if line.get(end) == Some('e') {
+    let exp = if line.get(end + 1) is Some('+' | '-') {
+      end + 2
+    } else {
+      end + 1
+    }
+    let last = @lexer.take_while(line, exp, digit)
+    if last > exp {
+      end = last
+    }
+  }
+  if line.get(end) is Some('e' | 'f') {
+    end += 1
+  }
+  (end, "number")
 }
 
 ///|
@@ -204,9 +287,10 @@ fn State::read(
     let end = @lexer.take_while(line, next, c => {
       @lexer.ascii_word(c) || c == '.'
     })
-    let style = if keywords.contains(
-        line.unsafe_view(start=from, end=end.max(from)).to_owned(),
-      ) {
+    // reciprocal is the longest q keyword. Embeddings may retain an outer start.
+    let style = if end > from &&
+      end - from <= 10 &&
+      keywords.contains(line.unsafe_view(start=from, end~).to_owned()) {
       "keyword"
     } else {
       "variable"
