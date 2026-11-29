@@ -1,18 +1,27 @@
 ///|
-fn words(s : String) -> Set[String] {
-  Set::from_array(s.split(" ").map(v => v.to_owned()).collect())
+let word_styles : Map[String, String] = {
+  let table = Map([])
+  for
+    (list, style) in [
+      (
+        "TRUE FALSE ZEROES ZEROS ZERO SPACES SPACE LOW-VALUE LOW-VALUES ", "atom",
+      ),
+      ("- * ** / + < <= = > >= ", "builtin"),
+      (keywords_str, "keyword"),
+    ] {
+    for word in list.split(" ") {
+      table[word.to_owned()] = style
+    }
+  }
+  table
 }
 
 ///|
-let keywords : Set[String] = words(keywords_str)
-
-///|
-let atoms : Set[String] = words(
-  "TRUE FALSE ZEROES ZEROS ZERO SPACES SPACE LOW-VALUE LOW-VALUES ",
-)
-
-///|
-let builtins : Set[String] = words("- * ** / + < <= = > >= ")
+/// Each source scalar contributes at least one code unit to its uppercase
+/// spelling and occupies at most two UTF-16 units before conversion.
+let longest_source_word : Int32 = word_styles
+  .keys()
+  .fold(init=0, (n, word) => n.max(word.length() * 2))
 
 ///|
 pub struct State {
@@ -78,7 +87,6 @@ fn State::read_token(
   pos : Int32,
   start : Int32,
   column : () -> Int32,
-  width : (UInt16) -> Int32,
 ) -> (Int32, String?) {
   let ch = line.get(pos)
   if ch is Some(c) && @tokenizer.is_space(c) {
@@ -94,7 +102,7 @@ fn State::read_token(
     return (line.length().max(pos), Some("string"))
   }
   let next = match ch {
-    Some(c) => pos + width(c)
+    Some(_) => pos + 1
     None if pos < line.length() => pos + 1
     None => pos
   }
@@ -129,15 +137,12 @@ fn State::read_token(
     }
   }
   let until = slice_index(line, end).max(from)
-  let upper = @case_mapping.uppercase(line.unsafe_view(start=from, end=until))
-  let style = if keywords.contains(upper) {
-    Some("keyword")
-  } else if builtins.contains(upper) {
-    Some("builtin")
-  } else if atoms.contains(upper) {
-    Some("atom")
-  } else {
+  let style = if until - from > longest_source_word {
     None
+  } else {
+    word_styles.get(
+      @case_mapping.uppercase(line.unsafe_view(start=from, end=until)),
+    )
   }
   (end, style)
 }
@@ -161,19 +166,13 @@ pub fn State::tokenize_line(
 ) -> Array[@tokenizer.Span] {
   let tab = if tab_size == 0 { 8 } else { tab_size }
   let mut col = 0
-  @tokenizer.spans(line, pos => {
-    let (end, style) = self.read_token(
-      line,
-      pos,
-      pos,
-      () => col,
-      @tokenizer.scalar_width,
-    )
+  @lexer.spans_from_code_units(line, pos => {
+    let (end, style) = self.read_token(line, pos, pos, () => col)
     for i in pos..<end {
       col += if line[i] == '\t' { tab - col % tab } else { 1 }
     }
     (end, style)
-  }).collect()
+  })
 }
 
 ///|

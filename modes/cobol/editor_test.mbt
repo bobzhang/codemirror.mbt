@@ -11,3 +11,18 @@ test "the COBOL editor observes the parent token start when classifying modified
   assert_eq(s.token(emoji), Some("def"))
   assert_eq(emoji.pos, 1)
 }
+
+///|
+test "rewinding an embedded COBOL cursor scans an open string to its quote" {
+  let m = @mode.get_mode(@mode.ModeConfig::new(), @mode.ModeSpec::new("cobol"))
+  let state = @mode.start_state(m)
+  let open = @mode.StringStream::new("       '")
+  open.start = 7
+  open.pos = 7
+  assert_eq(state.token(open), Some("string"))
+  let next = @mode.StringStream::new("x' abc")
+  next.start = -2
+  next.pos = -2
+  assert_eq(state.token(next), Some("string"))
+  assert_eq(next.pos, 2)
+}

@@ -54,3 +54,16 @@ test "quotes resume across lines and COBOL numbers retain optional exponent digi
     ("0xfA", Some("number")),
   ])
 }
+
+///|
+test "header on a trailing surrogate keeps its quote out of the next line" {
+  let s = @cobol.State::new()
+  let prefix = " ".repeat(71)
+  let header = " ".repeat(7) + "'"
+  assert_eq(tokens(s, prefix + "😀" + header), [
+    (prefix, None),
+    ("😀", None),
+    (header, Some("header")),
+  ])
+  assert_eq(tokens(s, "000100 MOVE X")[7], ("MOVE", Some("keyword")))
+}

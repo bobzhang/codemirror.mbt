@@ -61,3 +61,31 @@ pub fn quoted_end(line : String, pos : Int32, quote : UInt16) -> (Int32, Bool) {
   }
   (line.length(), escaped)
 }
+
+///|
+/// Run every token transition of a code-unit scanner, including a transition
+/// starting on a trailing surrogate. The scalar takes its first unit's style.
+pub fn spans_from_code_units(
+  line : String,
+  read : (Int32) -> (Int32, String?),
+) -> Array[@tokenizer.Span] {
+  let spans : Array[@tokenizer.Span] = []
+  let mut start = 0
+  for pos = 0; pos < line.length(); {
+    let (end, style) = read(pos)
+    guard pos < end && end <= line.length() else {
+      abort("invalid token end offset")
+    }
+    let aligned = if end < line.length() && line[end].is_trailing_surrogate() {
+      end + 1
+    } else {
+      end
+    }
+    if aligned > start {
+      spans.push({ start, end: aligned, style, })
+      start = aligned
+    }
+    continue end
+  }
+  spans
+}

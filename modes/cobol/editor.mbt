@@ -19,7 +19,6 @@ impl @mode.ModeState for EditorState with fn token(self, stream) {
     stream.pos,
     stream.start,
     () => stream.column(),
-    _ => 1,
   )
   stream.pos = end
   style
