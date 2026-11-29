@@ -41,17 +41,3 @@ test "Properties preserves upstream continuation and INI section boundaries" {
     { start: 2, end: 3, style: Some("def"), },
   ])
 }
-
-///|
-#cfg(target="js")
-test "isolated high surrogate from a JS editor slice preserves delimiters and EOL" {
-  let high = @mode.StringStream::new("😀").next().unwrap()
-  assert_eq(@properties.tokenize(" " + high + "=x\n" + high), [
-    [
-      { start: 0, end: 2, style: Some("def"), },
-      { start: 2, end: 3, style: None, },
-      { start: 3, end: 4, style: Some("quote"), },
-    ],
-    [{ start: 0, end: 1, style: Some("def"), }],
-  ])
-}

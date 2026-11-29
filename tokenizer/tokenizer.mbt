@@ -1,6 +1,6 @@
 ///|
-/// Half-open UTF-16 code-unit offsets into the original line. Standalone
-/// tokenizers return endpoints on Unicode scalar boundaries.
+/// Half-open UTF-16 code-unit offsets into a well-formed source line.
+/// Standalone tokenizers return endpoints on Unicode scalar boundaries.
 #derive(Eq, Debug)
 pub(all) struct Span {
   start : Int32
@@ -9,26 +9,7 @@ pub(all) struct Span {
 }
 
 ///|
-fn splits_pair(line : String, boundary : Int32) -> Bool {
-  boundary < line.length() &&
-  line[boundary - 1].is_leading_surrogate() &&
-  line[boundary].is_trailing_surrogate()
-}
-
-///|
-/// Return the exclusive UTF-16 end of the character at an in-bounds offset.
-/// An unpaired code unit supplied by a JS caller advances by one.
-pub fn next_char_end(line : String, start : Int32) -> Int32 {
-  let boundary = start + 1
-  if splits_pair(line, boundary) {
-    boundary + 1
-  } else {
-    boundary
-  }
-}
-
-///|
-/// Visit tokens in order. The mode returns an exclusive end offset and style
+/// Visit tokens in a well-formed UTF-16 line. The mode returns an exclusive end offset and style
 /// for the token at start. Every token must advance to a scalar boundary within the line.
 pub fn spans(line : String, read : (Int32) -> (Int32, String?)) -> Iter[Span] {
   let mut pos = 0
@@ -39,7 +20,7 @@ pub fn spans(line : String, read : (Int32) -> (Int32, String?)) -> Iter[Span] {
     guard start < end && end <= line.length() else {
       abort("invalid token end offset")
     }
-    guard !splits_pair(line, end) else {
+    guard end == line.length() || !line[end].is_trailing_surrogate() else {
       abort("token end splits a UTF-16 surrogate pair")
     }
     pos = end

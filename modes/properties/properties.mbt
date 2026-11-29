@@ -18,7 +18,7 @@ fn State::read_token(
   line : String,
   pos : Int32,
   sol : Bool,
-  next_end : (String, Int32) -> Int32,
+  width : (UInt16) -> Int32,
 ) -> (Int32, String?) {
   let sol = sol || self.after_section
   self.after_section = false
@@ -34,7 +34,7 @@ fn State::read_token(
   }
   let start = if sol { @tokenizer.whitespace_end(line, pos) } else { pos }
   guard line.get(start) is Some(ch) else { return (start, Some(self.position)) }
-  let end = next_end(line, start)
+  let end = start + width(ch)
   match ch {
     '#' | '!' | ';' if sol => {
       self.position = "comment"
@@ -70,7 +70,13 @@ pub fn State::tokenize_line(
   line : String,
 ) -> Array[@tokenizer.Span] {
   @tokenizer.spans(line, pos => {
-    self.read_token(line, pos, pos == 0, @tokenizer.next_char_end)
+    self.read_token(line, pos, pos == 0, unit => {
+      if unit.is_leading_surrogate() {
+        2
+      } else {
+        1
+      }
+    })
   }).collect()
 }
 

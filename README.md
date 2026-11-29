@@ -140,6 +140,7 @@ for `@diff.tokenize(text)` or `@properties.tokenize(text)`. Both return one arra
 of spans per line. For incremental input, call `@diff.tokenize_line(line)` or
 reuse a `@properties.State::new()` across calls to `state.tokenize_line(line)`.
 
+The editor and standalone tokenizers take well-formed UTF-16 source text.
 Each standalone span has a style and half-open UTF-16 offsets into the original
 line. Its endpoints are Unicode scalar boundaries. In `k=😀x`, Properties
 returns one span from 2 to 4 for the emoji. The JS editor preserves CodeMirror
