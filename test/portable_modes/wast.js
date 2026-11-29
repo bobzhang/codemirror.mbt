@@ -19,9 +19,12 @@ ADDON_CASES.runmode_wast = async () => {
   }
   const open = step(state, '\t(', 1)
   const copy = CodeMirror.copyState(mode,state)
+  const closed = step(copy,')')
+  const copiedDepths = [mode.indent(state,''), mode.indent(copy,'')]
+  if (copiedDepths[0] !== 7 || copiedDepths[1] !== 0) throw Error('WAST indentation stack copy')
   const doc = new DOMParser().parseFromString(demo,'text/html')
   return JSON.stringify([
-    names, open, step(copy,')'), step(state,'(;'), step(state,'x;)'), step(copy,'xxfunc',2),
+    names, open, closed, copiedDepths, step(state,'(;'), step(state,'x;)'), step(copy,'xxfunc',2),
     runModeTranscript('text/webassembly',doc.querySelector('textarea').value),
     runModeTranscript('wast','(module\n (func $test f32.const 0x8p/2 (; 👾\n ;) ))\nfuncé v128😀load v128Xload ;;tail'),
   ])
