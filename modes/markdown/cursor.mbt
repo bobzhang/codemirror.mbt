@@ -137,7 +137,9 @@ fn[T] Cursor::match_re(
 ) -> @string.MatchResult? {
   let from = slice_index(self.string, self.pos)
   let result = re_.execute(
-    self.string.unsafe_view(start=from, end=self.string.length()),
+    (self.lookahead)()
+    .regex_input()
+    .unsafe_view(start=from, end=self.string.length()),
   )
   if result is Some(m) && m.before().is_empty() {
     if consume {
@@ -331,6 +333,7 @@ fn indentation_width(text : StringView) -> Int32 {
 ///|
 priv struct Lookahead {
   line : String
+  mut regex_text : String?
   mut first_trailing_space : Int32?
   mut parens : FixedArray[Int32]?
   mut brackets : FixedArray[Int32]?
@@ -338,7 +341,51 @@ priv struct Lookahead {
 
 ///|
 fn Lookahead::new(line : String) -> Lookahead {
-  { line, first_trailing_space: None, parens: None, brackets: None, }
+  {
+    line,
+    regex_text: None,
+    first_trailing_space: None,
+    parens: None,
+    brackets: None,
+  }
+}
+
+///|
+// Markdown's regular expressions distinguish ASCII syntax and whitespace.
+// Their other character classes match one UTF-16 unit in CodeMirror. Map
+// surrogate units to equally wide ordinary characters for those matches,
+// including a half exposed when a raw host truncates its physical line.
+fn Lookahead::regex_input(self : Lookahead) -> String {
+  if self.regex_text is Some(s) {
+    return s
+  }
+  let text = self.line
+  let mut start = 0
+  let mut output : StringBuilder? = None
+  for i in 0..<text.length() {
+    if text[i] is (0xD800..<=0xDFFF) {
+      let b = match output {
+        Some(b) => b
+        None => {
+          let b = StringBuilder()
+          output = Some(b)
+          b
+        }
+      }
+      b.write_view(text.unsafe_view(start~, end=i))
+      b.write_char('\uFFFD')
+      start = i + 1
+    }
+  }
+  let result = match output {
+    None => text
+    Some(b) => {
+      b.write_view(text.unsafe_view(start~, end=text.length()))
+      b.to_string()
+    }
+  }
+  self.regex_text = Some(result)
+  result
 }
 
 ///|

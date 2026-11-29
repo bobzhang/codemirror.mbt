@@ -284,3 +284,46 @@ test "long failed link bodies and trailing spaces preserve each raw token" {
   assert_eq(spaces.length(), 2001)
   assert_eq(spaces.last().unwrap().style, Some("trailing-space-new-line"))
 }
+
+///|
+test "fences resolve built-in dialect names and registered MIME aliases" {
+  for
+    (canonical, aliases, text) in [
+      (
+        "javascript",
+        [
+          "text/ecmascript", "application/ecmascript", "application/x-javascript",
+          "node", "ecmascript",
+        ],
+        "const n = 12",
+      ),
+      (
+        "json",
+        [
+          "application/x-json", "application/manifest+json", "application/custom+json",
+          "json5",
+        ],
+        "{\"key\": true}",
+      ),
+      ("jsonld", ["application/ld+json", "JSON-LD"], "{\"@id\": \"an:id\"}"),
+      (
+        "ts",
+        ["text/typescript", "application/typescript"],
+        "interface I {field: string}",
+      ),
+      ("scss", ["text/x-scss"], "$blue: #00f;"),
+      ("less", ["text/x-less"], "@blue: #00f;"),
+      ("html", ["xhtml", "text/html"], "<b>text</b>"),
+    ] {
+    let highlight = (name : String) => {
+      let state = @markdown.State::new()
+      ignore(state.tokenize_line("~~~" + name))
+      state.tokenize_line(text)
+    }
+    let expected = highlight(canonical)
+    assert_true(expected.length() > 1)
+    for name in aliases {
+      assert_eq(highlight(name), expected)
+    }
+  }
+}
