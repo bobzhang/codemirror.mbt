@@ -72,7 +72,7 @@ fn find_fat_arrow(stream : Cursor, st : State) -> Unit {
   let physical = stream.physical
   let line = physical.data()
   let limit = physical.start_offset() + physical.length()
-  let raw = physical.start_offset() + stream.start
+  let raw = stream.physical_start()
   let start = raw.max(0).min(limit)
   guard line.unsafe_view(start~, end=limit).find("=>") is Some(offset) else {
     return

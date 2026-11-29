@@ -1212,7 +1212,7 @@ fn expression_inner(
   let is_ts = conf.is_ts
   let st = cx(conf)
   let stream = conf.cx_stream.unwrap()
-  if st.arrow_at(stream.physical.start_offset() + stream.start) {
+  if st.arrow_at(stream.physical_start()) {
     let body = if no_comma { ArrowBodyNoComma } else { ArrowBody }
     if ty == "(" {
       return cont(conf, [
@@ -1352,7 +1352,7 @@ fn objprop(conf : Conf, ty : String, value : String) -> Bool {
     // typed arrow params
     let st = cx(conf)
     let stream = conf.cx_stream.unwrap()
-    if is_ts && st.arrow_at(stream.physical.start_offset() + stream.start) {
+    if is_ts && st.arrow_at(stream.physical_start()) {
       match stream.colon_after() {
         Some(end) =>
           st.fat_arrow_at = Some(At(stream.physical.start_offset() + end))

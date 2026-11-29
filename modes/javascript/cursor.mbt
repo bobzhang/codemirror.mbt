@@ -175,3 +175,9 @@ fn Cursor::ts_type_args(self : Cursor) -> Bool {
   }
   false
 }
+
+///|
+fn Cursor::physical_start(self : Cursor) -> Int32 {
+  let offset = self.physical.start_offset()
+  offset + self.start.min(@int.MAX_VALUE - offset)
+}
