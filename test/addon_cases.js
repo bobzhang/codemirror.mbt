@@ -555,6 +555,13 @@ ADDON_CASES.runmode_protobuf = async place => {
   return JSON.stringify([[style, stream.pos], mode.fold, cm.getHelper(CodeMirror.Pos(0, 0), "hintWords"),
     runModeTranscript("text/x-protobuf", sample)])
 }
+ADDON_CASES.runmode_toml = async () => {
+  const response = await fetch("/.repos/codemirror5/mode/toml/index.html")
+  const doc = new DOMParser().parseFromString(await response.text(), "text/html")
+  return runModeTranscript("text/x-toml",
+    doc.querySelector("#code").value + '\r\na = [[\n"𠮷\\"x",\n\nfalse]]\n"名"=😀 # note')
+}
+ADDON_UPSTREAM.push('mode/toml/toml.js')
 ADDON_CASES.runmode_ntriples = async () => {
   const response = await fetch("/.repos/codemirror5/mode/ntriples/index.html")
   const doc = new DOMParser().parseFromString(await response.text(), "text/html")
