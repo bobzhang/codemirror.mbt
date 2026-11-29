@@ -124,7 +124,8 @@ fn Grammar::read(
     let (end, child_style, text) = read(pos)
     let mut style = child_style
     if style is (None | Some("")) {
-      for c in text.code_units() {
+      for i in 0..<text.length() {
+        let c = text[i]
         if c == '{' {
           if self.braced == 0 {
             style = Some("matchingbracket")

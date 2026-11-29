@@ -289,9 +289,17 @@ pub fn mode_config_of_js(options : JsVal) -> @mode.ModeConfig {
       d
     }
   }
+  let extra = Map([])
+  if !options.is_nullish() {
+    for k in options.keys() {
+      if !(k is ("indentUnit" | "tabSize" | "value")) {
+        extra[k] = mode_option_of_js(k, options.get(k))
+      }
+    }
+  }
   @mode.ModeConfig::new(
     indent_unit=int("indentUnit", 2),
     tab_size=int("tabSize", 4),
-    extra=mode_options_of_js(options),
+    extra~,
   )
 }

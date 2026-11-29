@@ -98,6 +98,20 @@ impl @mode.ModeState for JsModeState with fn copy(self) {
 }
 
 ///|
+impl @mode.ModeState for JsModeState with fn copy_array_field(self) {
+  if self.state.is_array() {
+    Some(
+      new_js_state(
+        self.js_mode,
+        self.state.method_call("slice", JsVal::array()),
+      ),
+    )
+  } else {
+    None
+  }
+}
+
+///|
 impl @mode.ModeState for JsModeState with fn token(self, stream) {
   let js = js_stream_for(stream)
   let r = call_token(self.js_mode, js, self.state)
@@ -357,6 +371,7 @@ fn mode_to_js(m : @mode.Mode) -> JsVal {
       }
       let r = state.token(stream)
       js.set("pos", js_int(stream.pos))
+      js.set("start", js_int(stream.start))
       js_opt_str(r)
     }),
   )
@@ -466,7 +481,7 @@ fn js_options_of_config(config : @mode.ModeConfig) -> JsVal {
   o.set("indentUnit", js_int(config.indent_unit))
   o.set("tabSize", js_int(config.tab_size))
   for k, v in config.extra {
-    o.set(k, js_of_json(v))
+    o.set(k, rich_json_to_js(v))
   }
   o
 }

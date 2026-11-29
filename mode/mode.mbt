@@ -6,6 +6,9 @@
 pub(open) trait ModeState {
   /// Produce an independent copy of the state.
   fn copy(Self) -> &ModeState
+  /// Shallow-copy an array stored as a field of an enclosing editor mode.
+  /// Other child states are shared by CodeMirror's default object copy.
+  fn copy_array_field(Self) -> &ModeState? = _
   /// Read one token from the stream, advancing it, and return its style.
   fn token(Self, StringStream) -> String?
   /// Called for blank lines. Returns an optional line style.
@@ -25,6 +28,11 @@ pub(open) trait ModeState {
   /// Store a JavaScript value in a field. Returns false to fall back to
   /// `set`.
   fn set_foreign(Self, String, @js.JsVal) -> Bool = _
+}
+
+///|
+impl ModeState with fn copy_array_field(_) {
+  None
 }
 
 ///|

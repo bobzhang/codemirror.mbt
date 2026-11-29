@@ -7,8 +7,11 @@ priv struct EditorState {
 
 ///|
 impl @mode.ModeState for EditorState with fn copy(self) {
-  // The original copies the nested mode state by reference.
-  { ..self, grammar: { ..self.grammar, }, }
+  {
+    ..self,
+    grammar: { ..self.grammar, },
+    child: self.child.map(s => s.copy_array_field().unwrap_or(s)),
+  }
 }
 
 ///|

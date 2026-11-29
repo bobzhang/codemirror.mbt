@@ -26,17 +26,17 @@ fn mode_json_of(v : JsVal) -> Json {
 }
 
 ///|
-// bracesMode is a mode spec on the editor options, as used by the EBNF
-// demo. Pass its object form through the same conversion as the main mode.
-fn mode_options_of_js(options : JsVal) -> Map[String, Json] {
-  let extra = {}
-  if !options.is_nullish() {
-    let braces = options.get("bracesMode")
-    if braces.truthy() {
-      extra["bracesMode"] = mode_json_of(braces)
+// An editor-level mode spec can contain a foreign regexp or a callback.
+fn mode_option_of_js(name : String, value : JsVal) -> Json {
+  if name == "bracesMode" {
+    if value.truthy() {
+      mode_json_of(value)
+    } else {
+      Json::null()
     }
+  } else {
+    rich_json_of(value)
   }
-  extra
 }
 
 ///|
@@ -133,7 +133,7 @@ fn create_editor(place : JsVal, options : JsVal, doc_mb : JsVal) -> JsVal {
   }
   let core_names = @core.all_option_names()
   let ext_names = @core.ext_option_names()
-  let config = mode_options_of_js(options)
+  let config = Map([])
   for k in options.keys() {
     let v = options.get(k)
     if k == "mode" {
@@ -168,6 +168,9 @@ fn create_editor(place : JsVal, options : JsVal, doc_mb : JsVal) -> JsVal {
       if !v.is_function() && !v.is_regexp() {
         config[k] = json_of(v)
       }
+    } else if !special_options.contains(k) {
+      // Extra editor options are visible to embedded mode factories.
+      config[k] = mode_option_of_js(k, v)
     }
   }
   let place_fn = if place.is_nullish() {
@@ -217,6 +220,8 @@ fn set_option(cm : @core.Editor, name : String, v : JsVal) -> Unit {
     }
   } else if name == "mode" {
     cm.set_option(name, mode_json_of(v))
+  } else if name == "bracesMode" {
+    cm.set_option(name, mode_option_of_js(name, v))
   } else if @core.ext_option_names().contains(name) {
     cm.set_option(name, rich_json_of(v))
   } else {

@@ -1,4 +1,4 @@
-ADDON_UPSTREAM.push('mode/javascript/javascript.js','mode/ebnf/ebnf.js')
+ADDON_UPSTREAM.push('mode/javascript/javascript.js','mode/css/css.js','mode/ebnf/ebnf.js')
 ADDON_CASES.runmode_ebnf = async () => {
   const demo = await (await fetch('/.repos/codemirror5/mode/ebnf/index.html')).text()
   const sample = new DOMParser().parseFromString(demo,'text/html').querySelector('textarea').value
@@ -27,11 +27,31 @@ ADDON_CASES.runmode_ebnf = async () => {
   const childStream=new CodeMirror.StringStream('{x')
   const childStyle=custom.token(childStream,customState)
   const afterStream=new CodeMirror.StringStream('rule:')
-  const child=[childStyle,childStream.pos,custom.token(afterStream,customState),afterStream.pos]
+  const child=[childStyle,childStream.start,childStream.current(),childStream.pos,custom.token(afterStream,customState),afterStream.pos]
+  CodeMirror.defineMode('ebnf-array-state',()=>({
+    startState(){ return [0] },
+    token(stream,st){ const unit=stream.next();return unit==='{'?null:String(++st[0]) }
+  }))
+  const arrayMode=CodeMirror.getMode({bracesMode:'ebnf-array-state'},'ebnf')
+  const original=CodeMirror.startState(arrayMode)
+  arrayMode.token(new CodeMirror.StringStream('{'),original)
+  const arrayClone=CodeMirror.copyState(arrayMode,original)
+  const arrayStyles=[arrayClone,original].map(st=>arrayMode.token(new CodeMirror.StringStream('x'),st))
+  const cssOptions={bracesMode:'text/css',highlightNonStandardPropertyKeywords:false}
+  const css=CodeMirror.getMode(cssOptions,'ebnf'), cs=CodeMirror.startState(css)
+  const cssStream=new CodeMirror.StringStream('{zoom:1}'), cssStyles=[]
+  while(!cssStream.eol()){
+    cssStream.start=cssStream.pos
+    cssStyles.push([css.token(cssStream,cs),cssStream.current()])
+  }
+  const cssHost=document.body.appendChild(document.createElement('div'))
+  const cssEditor=CodeMirror(cssHost,{mode:'ebnf',value:'{zoom:1}',...cssOptions})
+  let cssTokens
+  try { cssTokens=cssEditor.getLineTokens(0,true).map(t=>[t.string,t.type]) } finally { cssHost.remove() }
   const demoState=CodeMirror.startState(mode)
   const action=line(state,'item: { function f(x) {')
   const copy=CodeMirror.copyState(mode,state)
-  return JSON.stringify([child,inEditor,sample.split(/\r?\n/).map(l=>line(demoState,l)), action,
+  return JSON.stringify([arrayStyles,cssStyles,cssTokens,child,inEditor,sample.split(/\r?\n/).map(l=>line(demoState,l)), action,
     line(copy,' return x+1; }'),line(state,' return "}"; }'), line(state,'} ; after: rule'),
     runModeTranscript('text/x-ebnf',[
       "a: [ab] [] [\\w] <<TOKEN>> $2 $$ %name %% %} // old",

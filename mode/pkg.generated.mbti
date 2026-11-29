@@ -172,6 +172,7 @@ pub(open) trait LineOracle {
 
 pub(open) trait ModeState {
   fn copy(Self) -> &ModeState
+  fn copy_array_field(Self) -> &ModeState? = _
   fn token(Self, StringStream) -> String?
   fn blank_line(Self) -> String? = _
   fn indent(Self, String, String) -> Int32? = _
