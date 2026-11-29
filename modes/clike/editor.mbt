@@ -43,7 +43,7 @@ impl @mode.ModeState for Editor with fn get(self, key) {
         None => Json::null()
         Some(_) => Json::string("tokenize")
       }
-    "atTop" => Json::boolean(self.state.at_top())
+    "__cmClikeAtTop" => Json::boolean(self.state.at_top())
     "context" => self.state.context.to_json()
     "indented" => Json::number(self.state.indented.to_double())
     "startOfLine" => Json::boolean(self.state.start_of_line)
@@ -296,7 +296,7 @@ pub fn clike_mode(
     "kotlin" | "ceylon" => props["closeBrackets"] = { "triples": "\"" }
     _ => ()
   }
-  let m = @mode.Mode::new(
+  @mode.Mode::new(
     "clike",
     basecolumn => {
       let e : Editor = {
@@ -319,8 +319,6 @@ pub fn clike_mode(
     line_comment="//",
     props~,
   )
-  m.funcs["atTop"] = st => st.get("atTop")
-  m
 }
 
 ///|

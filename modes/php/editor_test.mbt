@@ -77,13 +77,13 @@ impl @mode.ModeState for InjectedPhp with fn get(self, key) {
 }
 
 ///|
-test "PHP islands inspect an injected child's context even when its state defines atTop" {
+test "PHP islands inspect an injected child's context even when both mode and state define atTop" {
   let original = @mode.mime_spec("text/x-php").unwrap()
   let observed = []
   for at_top in [true, false] {
     let mut generation = 0
     @mode.define_mode("php-island-test-child", (_, _) => {
-      @mode.Mode::new("php-island-test-child", _ => {
+      let child_mode = @mode.Mode::new("php-island-test-child", _ => {
         generation += 1
         let child : InjectedPhp = {
           prev: if at_top {
@@ -96,6 +96,8 @@ test "PHP islands inspect an injected child's context even when its state define
         }
         child
       })
+      child_mode.funcs["atTop"] = child => child.get("atTop")
+      child_mode
     })
     @mode.define_mime(
       "text/x-php",
