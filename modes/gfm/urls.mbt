@@ -109,8 +109,8 @@ fn GfmOverlay::url_end(
   self : GfmOverlay,
   line : String,
   pos : Int32,
+  hint : (String, Int32)?,
   immutable : Bool,
-  hint : Int32,
 ) -> Int32? {
   guard line.get(pos) is Some(first) && domain_unit(first) else { return None }
   if first is ('W' | 'w') &&
@@ -131,29 +131,25 @@ fn GfmOverlay::url_end(
     stop += 1
   }
   if line.get(stop) is Some(c) && domain_unit(c) {
-    // Raw editor callbacks can re-enter the same long word at every offset.
-    // Carry a miss only into the immediately following callback in that run.
-    // A new line, a different word or a rewind begins an independent search.
-    // A host can also change a suffix in place, so validate the slash again.
-    let until = hint
-    if stop < until &&
+    // A long hostname can be revisited at every raw editor callback. Prove
+    // its remaining units and end, then classify the current slash or colon.
+    // Hosts may replace the visible line with a new equal-length string.
+    stop = if hint is Some((previous, end)) &&
+      stop < end &&
       (
         immutable ||
         (
-          until <= line.length() &&
-          !(line.get(until) is Some(c) && (domain_unit(c) || c == '/')) &&
-          line.unsafe_view(start=stop, end=until).find_code_unit('/') is None
+          end <= line.length() &&
+          !(line.get(end) is Some(c) && domain_unit(c)) &&
+          previous.unsafe_view(start=stop, end~).to_owned() ==
+          line.unsafe_view(start=stop, end~).to_owned()
         )
       ) {
-      self.host_next = pos + 1
-      self.host_end = until
-      return None
+      end
+    } else {
+      @lexer.take_while(line, stop + 1, domain_unit)
     }
-    stop = @lexer.take_while(line, stop + 1, domain_unit)
-    if line.get(stop) != Some('/') {
-      self.host_next = pos + 1
-      self.host_end = stop
-    }
+    self.hostname = Some((line, pos + 1, stop))
   }
   match line.get(stop) {
     Some(':') if stop - pos <= max_scheme_length &&

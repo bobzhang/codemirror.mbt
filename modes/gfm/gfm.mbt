@@ -6,8 +6,7 @@ priv struct OverlayConf {
 
 ///|
 priv struct GfmOverlay {
-  mut host_next : Int32
-  mut host_end : Int32
+  mut hostname : (String, Int32, Int32)?
   conf : OverlayConf
   mut code : Bool
   mut code_block : Bool
@@ -99,8 +98,11 @@ fn GfmOverlay::read(
   immutable~ : Bool = false,
 ) -> (Int32, String?) {
   self.combine_tokens = false
-  let hint = if !sol && pos == self.host_next { self.host_end } else { 0 }
-  self.host_end = 0
+  let hint = match self.hostname {
+    Some((text, next, end)) if !sol && pos == next => Some((text, end))
+    _ => None
+  }
+  self.hostname = None
   let from = slice_at(line, pos)
   let ticks = if line.get(from) == Some('`') {
     @lexer.take_while(line, from + 1, c => c == '`') - from
@@ -146,7 +148,8 @@ fn GfmOverlay::read(
       return (pos + (end - from), Some("link"))
     }
   }
-  if self.url_end(line, from, immutable, hint) is Some(end) {
+  if self.url_end(line, from, hint, immutable) is Some(end) {
+    self.hostname = None
     let before = slice_at(line, start - 2)
     let stop = slice_at(line, start)
     let inline_link = stop - before == 2 &&
@@ -211,8 +214,7 @@ pub fn State::new(
       code: false,
       code_block: false,
       ate_space: false,
-      host_next: -1,
-      host_end: 0,
+      hostname: None,
       combine_tokens: false,
     },
   }
@@ -239,7 +241,7 @@ pub fn State::tokenize_line(
     self.overlay.code = false
     return []
   }
-  self.overlay.host_end = 0
+  self.overlay.hostname = None
   let shade = @lexer.spans_from_code_units(line, pos => {
     self.overlay.read(line, pos, pos, pos == 0, immutable=true)
   })

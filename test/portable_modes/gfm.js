@@ -16,17 +16,54 @@ ADDON_CASES.runmode_gfm=async()=>{
   })
   const mux=CodeMirror.multiplexingMode(CodeMirror.getMode({},'text/x-gfm'),{
     open:'{',close:'}',mode:CodeMirror.getMode({},'text/plain')})
-  const state=CodeMirror.startState(mux), callbacks=[]
-  for(const text of ['x-www.'.padEnd(49152,'b'),('{}'+'a'.repeat(47)+' www.').padEnd(49152,'b')]){
-    const stream=new CodeMirror.StringStream(text)
+  const size=49152, callbacks=[]
+  function readLine(mode,state,stream) {
     let count=0
     while(!stream.eol()) {
       stream.start=stream.pos
-      mux.token(stream,state)
-      if(++count>text.length*2) throw Error('GFM multiplex did not advance')
+      mode.token(stream,state)
+      if(++count>stream.string.length*2) throw Error('GFM did not advance')
     }
-    callbacks.push(count)
+    return count
   }
+  // A stale hostname miss previously searched over a million units for a slash
+  // in these short runs. The output and the number of callbacks were unchanged.
+  function boundedSearch(read) {
+    const original=String.prototype.indexOf
+    let visited=0
+    try {
+      String.prototype.indexOf=function(needle,from=0) {
+        const index=original.call(this,needle,from)
+        if(needle==='/') visited+=(index<0?this.length:index+1)-from
+        return index
+      }
+      const count=read()
+      if(visited>4096) throw Error('GFM slash search visited '+visited+' code units')
+      return count
+    } finally {String.prototype.indexOf=original}
+  }
+  const changed=('{}'+'a'.repeat(47)+' www.').padEnd(size,'b')
+  for(const warm of [false,true]) {
+    const state=CodeMirror.startState(mux)
+    if(warm) readLine(mux,state,new CodeMirror.StringStream('x-www.'.padEnd(size,'b')))
+    callbacks.push(boundedSearch(()=>readLine(mux,state,new CodeMirror.StringStream(changed))))
+  }
+  const gfm=CodeMirror.getMode({},'text/x-gfm'), replaced=('a'.repeat(48)+' www.').padEnd(size,'b')
+  for(const first of [replaced,'a'.repeat(size)]) {
+    const state=CodeMirror.startState(gfm), stream=new CodeMirror.StringStream(first)
+    gfm.token(stream,state)
+    stream.string=replaced
+    callbacks.push(boundedSearch(()=>readLine(gfm,state,stream)))
+  }
+  // A slash without a valid hostname is also revisited one raw callback at
+  // a time. Count actual code-unit reads to catch repeated hostname scans.
+  const slash='a'.repeat(2048)+'/', raw=String.prototype.charCodeAt
+  let reads=0
+  try {
+    String.prototype.charCodeAt=function(offset) { reads++; return raw.call(this,offset) }
+    callbacks.push(readLine(gfm,CodeMirror.startState(gfm),new CodeMirror.StringStream(slash)))
+  } finally {String.prototype.charCodeAt=raw}
+  if(reads>slash.length*180) throw Error('GFM hostname scan read '+reads+' code units')
   return JSON.stringify([[words,links,callbacks],runModeTranscript('text/x-gfm',demo),runModeTranscript('text/x-gfm',data.join('\n')),
     runModeTranscript({name:'gfm',gitHubSpice:false},data.join('\n'))])
 }
