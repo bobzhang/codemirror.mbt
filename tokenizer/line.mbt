@@ -5,11 +5,18 @@
 pub struct Line {
   text : String
   start : Int32
-  priv origin_column : Int32
-  priv tab_size : Int32
-  priv indentation : Int32
-  priv mut last_offset : Int32
-  priv mut last_column : Int32
+  priv offset : Int32
+  priv columns : Columns
+}
+
+///|
+priv struct Columns {
+  text : String
+  origin_column : Int32
+  tab_size : Int32
+  indentation : Int32
+  mut last_offset : Int32
+  mut last_column : Int32
 }
 
 ///|
@@ -37,36 +44,53 @@ pub fn Line::new(
   {
     text,
     start,
-    origin_column: origin,
-    tab_size: size,
-    indentation: indent - origin,
-    last_offset: 0,
-    last_column: 0,
+    offset: 0,
+    columns: {
+      text,
+      origin_column: origin,
+      tab_size: size,
+      indentation: indent - origin,
+      last_offset: 0,
+      last_column: 0,
+    },
   }
 }
 
 ///|
 /// The visual width of this line's leading ECMAScript whitespace.
 pub fn Line::indentation(self : Line) -> Int32 {
-  self.indentation
+  self.columns.indentation
 }
 
 ///|
 /// The visual column of a UTF-16 offset. Consecutive forward calls scan each
 /// code unit once, even when several embedded readers share the line.
 pub fn Line::column(self : Line, offset : Int32) -> Int32 {
-  let offset = offset.max(0).min(self.text.length())
-  if offset < self.last_offset {
-    self.last_offset = 0
-    self.last_column = 0
+  let offset = self.offset + offset.max(0).min(self.text.length())
+  let physical = self.columns
+  if offset < physical.last_offset {
+    physical.last_offset = 0
+    physical.last_column = 0
   }
-  for i in self.last_offset..<offset {
-    self.last_column += if self.text[i] == '\t' {
-      self.tab_size - self.last_column % self.tab_size
+  for i in physical.last_offset..<offset {
+    physical.last_column += if physical.text[i] == '\t' {
+      physical.tab_size - physical.last_column % physical.tab_size
     } else {
       1
     }
   }
-  self.last_offset = offset
-  self.last_column - self.origin_column
+  physical.last_offset = offset
+  physical.last_column - physical.origin_column
+}
+
+///|
+/// Read an embedded fragment using local offsets while keeping its physical
+/// indentation, tab stops and start-of-line tests. Only the fragment is copied.
+pub fn Line::segment(self : Line, from : Int32, to : Int32) -> Line {
+  {
+    text: self.text[from:to].to_owned(),
+    start: self.start - from,
+    offset: self.offset + from,
+    columns: self.columns,
+  }
 }

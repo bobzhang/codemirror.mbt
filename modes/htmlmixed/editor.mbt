@@ -110,9 +110,11 @@ priv struct HtmlState {
 fn html(stream : @mode.StringStream, st : HtmlState) -> String? {
   let conf = st.conf
   let style = st.html_state.token(stream)
-  let tag = match st.html_state.get("tagName") {
-    String(n) => Some(@js.to_lower(n))
-    _ => None
+  let tag = () => {
+    match st.html_state.get("tagName") {
+      String(n) => Some(@js.to_lower(n))
+      _ => None
+    }
   }
   let enter = st.routing.observe(
     style,

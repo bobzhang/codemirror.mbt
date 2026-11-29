@@ -63,3 +63,11 @@ test "many inline children and attributes share their line's absolute offsets" {
   ignore(s.tokenize_line(data))
   assert_eq(styled(s, "outside JS</script>")[0], ("outside JS", None))
 }
+
+///|
+test "unterminated comments are confined to each embedded CSS fragment" {
+  let line = "<style>/*😀</StYLe >".repeat(1000)
+  let spans = @htmlmixed.State::new().tokenize_line(line)
+  assert_eq(spans.filter(t => t.style == Some("comment")).length(), 1000)
+  assert_eq(spans.last().unwrap().end, line.length())
+}

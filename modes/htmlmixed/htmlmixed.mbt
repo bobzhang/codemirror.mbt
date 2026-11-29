@@ -42,6 +42,35 @@ fn Child::reader(
 }
 
 ///|
+/// Find the closing delimiter once per embedded section. Keep the delimiter in
+/// the child input because its initial '<' and '/' can complete a child token.
+fn Child::bounded_reader(
+  self : Child,
+  closing : Closing,
+  source : @tokenizer.Line,
+  from : Int32,
+) -> (Int32, (Int32) -> (Int32, String?)) {
+  let line = source.text
+  guard (closing.find)(line, from, line.length()) is Some(close) else {
+    return (line.length(), self.reader(source))
+  }
+  let end = close +
+    line
+    .unsafe_view(start=close, end=line.length())
+    .find_code_unit('>')
+    .unwrap() +
+    1
+  let read = self.reader(source.segment(from, end))
+  (
+    close,
+    pos => {
+      let (next, style) = read(pos - from)
+      (from + next, style)
+    },
+  )
+}
+
+///|
 /// Read one line and keep the HTML and active embedded language state.
 pub fn State::tokenize_line(
   self : State,
@@ -50,12 +79,20 @@ pub fn State::tokenize_line(
 ) -> Array[@tokenizer.Span] {
   let source = @tokenizer.Line::new(line, tab_size~)
   let html = self.html.line_reader(source)
-  let mut read_local = self.embedded.map(pair => pair.1.reader(source))
+  let mut active_reader : (Int32, (Int32) -> (Int32, String?))? = None
   @tokenizer.spans(line, pos => {
-    if self.embedded is Some((closing, _)) && read_local is Some(read) {
-      if (closing.at)(line, pos, line.length()) {
+    if self.embedded is Some((closing, child)) {
+      let (close, read) = match active_reader {
+        Some(pair) if pos <= pair.0 => pair
+        _ => {
+          let pair = child.bounded_reader(closing, source, pos)
+          active_reader = Some(pair)
+          pair
+        }
+      }
+      if close == pos {
         self.embedded = None
-        read_local = None
+        active_reader = None
       } else {
         let (end, style) = read(pos)
         return (closing.clip(line, pos, end), style)
@@ -63,7 +100,7 @@ pub fn State::tokenize_line(
     }
     let (end, style) = html(pos)
     let current = line[pos:end].to_owned()
-    let tag = self.html.tag_name().map(n => n.to_lower())
+    let tag = () => self.html.tag_name().map(n => n.to_lower())
     if self.routing.observe(
         style,
         current,
@@ -83,7 +120,7 @@ pub fn State::tokenize_line(
         _ => Plain
       }
       self.embedded = Some((Closing::named(name), child))
-      read_local = Some(child.reader(source))
+      active_reader = None
     }
     (end, style)
   }).collect()
