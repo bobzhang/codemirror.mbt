@@ -206,3 +206,10 @@ test "a known child in a list recognizes a dedented explicit closer" {
     assert_true(styles(s.tokenize_line("*next*")).contains(Some("em")))
   }
 }
+
+///|
+test "HTML indentation uses Markdown's token start after a failed seven-hash heading" {
+  let s = @markdown.State::new()
+  ignore(s.tokenize_line("####### <div"))
+  assert_eq(s.indent("id=x"), Some(5))
+}
