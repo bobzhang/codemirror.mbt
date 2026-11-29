@@ -9,12 +9,10 @@ priv struct XmlConfig {
   allow_unquoted : Bool
   allow_missing : Bool
   allow_missing_tag_name : Bool
-  case_fold : Bool
   match_closing : Bool
   multiline_tag_indent_past_tag : Bool
   multiline_tag_indent_factor : Int32
   align_cdata : Bool
-  html_mode : Bool
   indent_unit : Int32
   // Closure-level variables of the original tokenizer.
   mut ty : String?
@@ -46,9 +44,18 @@ fn html_grabbers() -> Map[String, Array[String]] {
 }
 
 ///|
-fn make_config(indent_unit : Int32, spec : @mode.ModeSpec) -> XmlConfig {
-  let html = spec.get_bool("htmlMode")
-  let b = (k : String, d : Bool) => spec.get_bool(k, default=d)
+fn make_config(indent_unit : Int32, options : Map[String, Json]) -> XmlConfig {
+  let b = (key : String, default : Bool) => {
+    match options.get(key) {
+      Some(True) => true
+      Some(False | Null) => false
+      Some(Number(n, ..)) => n != 0
+      Some(String(v)) => !v.is_empty()
+      Some(_) => true
+      None => default
+    }
+  }
+  let html = b("htmlMode", false)
   {
     auto_self_closers: if html {
       [
@@ -79,14 +86,13 @@ fn make_config(indent_unit : Int32, spec : @mode.ModeSpec) -> XmlConfig {
     allow_unquoted: b("allowUnquoted", html),
     allow_missing: b("allowMissing", html),
     allow_missing_tag_name: b("allowMissingTagName", false),
-    case_fold: b("caseFold", html),
     match_closing: b("matchClosing", true),
     multiline_tag_indent_past_tag: b("multilineTagIndentPastTag", true),
-    multiline_tag_indent_factor: spec
-    .get_int("multilineTagIndentFactor")
-    .unwrap_or(1),
+    multiline_tag_indent_factor: match options.get("multilineTagIndentFactor") {
+      Some(Number(n, ..)) => n.to_int()
+      _ => 1
+    },
     align_cdata: b("alignCDATA", false),
-    html_mode: html,
     indent_unit,
     ty: None,
     set_style: None,
@@ -94,17 +100,15 @@ fn make_config(indent_unit : Int32, spec : @mode.ModeSpec) -> XmlConfig {
 }
 
 ///|
-#derive(Eq)
 priv enum Tokenizer {
   InText
   InTag
-  InAttribute(String)
+  InAttribute(UInt16)
   InBlock(String, String)
   Doctype(Int32)
 }
 
 ///|
-#derive(Eq)
 priv enum StateFn {
   Base
   TagName
@@ -127,207 +131,25 @@ priv struct Context {
 }
 
 ///|
-priv struct XmlState {
-  conf : XmlConfig
-  mut tokenize : Tokenizer
-  mut state : StateFn
-  mut indented : Int32
-  mut tag_name : String?
-  mut tag_start : Int32?
-  mut context : Context?
-  mut string_start_col : Int32
-  base_indent : Int32?
+pub struct State {
+  priv conf : XmlConfig
+  priv mut tokenize : Tokenizer
+  priv mut state : StateFn
+  priv mut indented : Int32
+  priv mut tag_name : String?
+  priv mut tag_start : Int32?
+  priv mut context : Context?
+  priv mut string_start_col : Int32
+  priv base_indent : Int32?
 }
 
 ///|
 fn lower(s : String) -> String {
-  @js.to_lower(s)
+  @case_mapping.lowercase(s[:])
 }
 
 ///|
-let name_chars_re : @js.RegExp = @js.RegExp::new("[\\w\\._\\-]")
-
-///|
-let hex_re : @js.RegExp = @js.RegExp::new("[a-fA-F\\d]")
-
-///|
-let digit_re : @js.RegExp = @js.RegExp::new("[\\d]")
-
-///|
-let entity_re : @js.RegExp = @js.RegExp::new("[\\w\\.\\-:]")
-
-///|
-let text_re : @js.RegExp = @js.RegExp::new("[^&<]")
-
-///|
-let quote_re : @js.RegExp = @js.RegExp::new("[\\'\\\"]")
-
-///|
-let word_re : @js.RegExp = @js.RegExp::new(
-  "^[^\\s\\u00a0=<>\\\"\\']*[^\\s\\u00a0=<>\\\"\\'\\/]",
-)
-
-///|
-fn run_tokenizer(stream : @mode.StringStream, st : XmlState) -> String? {
-  match st.tokenize {
-    InText => in_text(stream, st)
-    InTag => in_tag(stream, st)
-    InAttribute(q) => in_attribute(q, stream, st)
-    InBlock(style, term) => in_block(style, term, stream, st)
-    Doctype(d) => doctype(d, stream, st)
-  }
-}
-
-///|
-fn chain(stream : @mode.StringStream, st : XmlState, t : Tokenizer) -> String? {
-  st.tokenize = t
-  run_tokenizer(stream, st)
-}
-
-///|
-fn in_text(stream : @mode.StringStream, st : XmlState) -> String? {
-  let ch = stream.next()
-  if ch == Some("<") {
-    if stream.eat("!") is Some(_) {
-      if stream.eat("[") is Some(_) {
-        if stream.match_str("CDATA[") {
-          chain(stream, st, InBlock("atom", "]]>"))
-        } else {
-          None
-        }
-      } else if stream.match_str("--") {
-        chain(stream, st, InBlock("comment", "-->"))
-      } else if stream.match_str("DOCTYPE", case_insensitive=true) {
-        ignore(stream.eat_while_re(name_chars_re))
-        chain(stream, st, Doctype(1))
-      } else {
-        None
-      }
-    } else if stream.eat("?") is Some(_) {
-      ignore(stream.eat_while_re(name_chars_re))
-      st.tokenize = InBlock("meta", "?>")
-      Some("meta")
-    } else {
-      st.conf.ty = Some(
-        if stream.eat("/") is Some(_) {
-          "closeTag"
-        } else {
-          "openTag"
-        },
-      )
-      st.tokenize = InTag
-      Some("tag bracket")
-    }
-  } else if ch == Some("&") {
-    let ok = if stream.eat("#") is Some(_) {
-      if stream.eat("x") is Some(_) {
-        stream.eat_while_re(hex_re) && stream.eat(";") is Some(_)
-      } else {
-        stream.eat_while_re(digit_re) && stream.eat(";") is Some(_)
-      }
-    } else {
-      stream.eat_while_re(entity_re) && stream.eat(";") is Some(_)
-    }
-    Some(if ok { "atom" } else { "error" })
-  } else {
-    ignore(stream.eat_while_re(text_re))
-    None
-  }
-}
-
-///|
-fn in_tag(stream : @mode.StringStream, st : XmlState) -> String? {
-  let ch = stream.next().unwrap_or("")
-  if ch == ">" || (ch == "/" && stream.eat(">") is Some(_)) {
-    st.tokenize = InText
-    st.conf.ty = Some(if ch == ">" { "endTag" } else { "selfcloseTag" })
-    Some("tag bracket")
-  } else if ch == "=" {
-    st.conf.ty = Some("equals")
-    None
-  } else if ch == "<" {
-    st.tokenize = InText
-    st.state = Base
-    st.tag_name = None
-    st.tag_start = None
-    let next = run_tokenizer(stream, st)
-    Some(
-      match next {
-        Some(n) => n + " tag error"
-        None => "tag error"
-      },
-    )
-  } else if quote_re.matches(ch) {
-    st.tokenize = InAttribute(ch)
-    st.string_start_col = stream.column()
-    run_tokenizer(stream, st)
-  } else {
-    ignore(stream.match_re(word_re))
-    Some("word")
-  }
-}
-
-///|
-fn in_attribute(
-  quote : String,
-  stream : @mode.StringStream,
-  st : XmlState,
-) -> String? {
-  while !stream.eol() {
-    if stream.next() == Some(quote) {
-      st.tokenize = InTag
-      break
-    }
-  }
-  Some("string")
-}
-
-///|
-fn in_block(
-  style : String,
-  terminator : String,
-  stream : @mode.StringStream,
-  st : XmlState,
-) -> String? {
-  while !stream.eol() {
-    if stream.match_str(terminator) {
-      st.tokenize = InText
-      break
-    }
-    ignore(stream.next())
-  }
-  Some(style)
-}
-
-///|
-fn doctype(
-  depth : Int32,
-  stream : @mode.StringStream,
-  st : XmlState,
-) -> String? {
-  while stream.next() is Some(ch) {
-    if ch == "<" {
-      st.tokenize = Doctype(depth + 1)
-      return run_tokenizer(stream, st)
-    } else if ch == ">" {
-      if depth == 1 {
-        st.tokenize = InText
-        break
-      } else {
-        st.tokenize = Doctype(depth - 1)
-        return run_tokenizer(stream, st)
-      }
-    }
-  }
-  Some("meta")
-}
-
-///|
-fn new_context(
-  st : XmlState,
-  tag_name : String,
-  start_of_line : Bool,
-) -> Context {
+fn new_context(st : State, tag_name : String, start_of_line : Bool) -> Context {
   {
     prev: st.context,
     tag_name,
@@ -342,7 +164,7 @@ fn new_context(
 }
 
 ///|
-fn pop_context(st : XmlState) -> Unit {
+fn pop_context(st : State) -> Unit {
   match st.context {
     Some(c) => st.context = c.prev
     None => ()
@@ -350,7 +172,8 @@ fn pop_context(st : XmlState) -> Unit {
 }
 
 ///|
-fn maybe_pop_context(st : XmlState, next_tag_name : String) -> Unit {
+fn maybe_pop_context(st : State, next_tag_name : String) -> Unit {
+  guard !st.conf.context_grabbers.is_empty() else { return }
   while true {
     guard st.context is Some(c) else { return }
     match st.conf.context_grabbers.get(lower(c.tag_name)) {
@@ -362,17 +185,12 @@ fn maybe_pop_context(st : XmlState, next_tag_name : String) -> Unit {
 }
 
 ///|
-fn run_state(
-  f : StateFn,
-  ty : String,
-  stream : @mode.StringStream,
-  st : XmlState,
-) -> StateFn {
+fn run_state(f : StateFn, ty : String, stream : Cursor, st : State) -> StateFn {
   let conf = st.conf
   match f {
     Base =>
       if ty == "openTag" {
-        st.tag_start = Some(stream.column())
+        st.tag_start = Some((stream.column)())
         TagName
       } else if ty == "closeTag" {
         CloseTagName
@@ -441,11 +259,13 @@ fn run_state(
         let tag_start = st.tag_start
         st.tag_name = None
         st.tag_start = None
-        if ty == "selfcloseTag" ||
-          conf.auto_self_closers.contains(lower(tag_name)) {
-          maybe_pop_context(st, tag_name)
-        } else {
-          maybe_pop_context(st, tag_name)
+        let self_closing = ty == "selfcloseTag" ||
+          (
+            !conf.auto_self_closers.is_empty() &&
+            conf.auto_self_closers.contains(lower(tag_name))
+          )
+        maybe_pop_context(st, tag_name)
+        if !self_closing {
           st.context = Some(
             new_context(st, tag_name, tag_start == Some(st.indented)),
           )
@@ -484,16 +304,9 @@ fn run_state(
 }
 
 ///|
-impl @mode.ModeState for XmlState with fn copy(self) {
-  { ..self, }
-}
-
-///|
-impl @mode.ModeState for XmlState with fn token(self, stream) {
-  if self.tag_name is None && stream.sol() {
-    self.indented = stream.indentation()
-  }
-  if stream.eat_space() {
+fn State::read_token(self : State, stream : Cursor) -> String? {
+  if stream.line.get(stream.pos) is Some(c) && @tokenizer.is_space(c) {
+    stream.pos = @tokenizer.whitespace_end(stream.line, stream.pos)
     return None
   }
   self.conf.ty = None
@@ -524,16 +337,12 @@ impl @mode.ModeState for XmlState with fn token(self, stream) {
 }
 
 ///|
-let leading_ws_re : @js.RegExp = @js.RegExp::new("^(\\s*)")
-
-///|
-let cdata_re : @js.RegExp = @js.RegExp::new("<!\\[CDATA\\[")
-
-///|
-let tag_after_re : @js.RegExp = @js.RegExp::new("^<(\\/)?([\\w_:\\.-]*)")
-
-///|
-impl @mode.ModeState for XmlState with fn indent(self, text_after, full_line) {
+/// Compute indentation from the current XML/HTML parser context.
+pub fn State::indent(
+  self : State,
+  text_after : String,
+  full_line~ : String = "",
+) -> Int32? {
   let conf = self.conf
   let mut context = self.context
   // Indent multi-line strings (e.g. css).
@@ -550,12 +359,7 @@ impl @mode.ModeState for XmlState with fn indent(self, text_after, full_line) {
     return None
   }
   if !(self.tokenize is InTag) && !(self.tokenize is InText) {
-    return Some(
-      match leading_ws_re.exec(full_line) {
-        Some(m) => m.text().length()
-        None => 0
-      },
-    )
+    return Some(@tokenizer.whitespace_end(full_line, 0))
   }
   // Indent the starts of attribute names.
   match self.tag_name {
@@ -570,35 +374,36 @@ impl @mode.ModeState for XmlState with fn indent(self, text_after, full_line) {
       )
     None => ()
   }
-  if conf.align_cdata && cdata_re.matches(text_after) {
+  if conf.align_cdata && text_after.contains("<![CDATA[") {
     return Some(0)
   }
-  match tag_after_re.exec(text_after) {
-    Some(m) =>
-      if m.group(1) is Some(_) {
-        // Closing tag spotted
-        let name = m.group(2).unwrap_or("")
-        while context is Some(c) {
-          if c.tag_name == name {
-            context = c.prev
-            break
-          } else if conf.implicitly_closed.contains(lower(c.tag_name)) {
-            context = c.prev
-          } else {
-            break
-          }
-        }
-      } else {
-        // Opening tag spotted
-        let name = lower(m.group(2).unwrap_or(""))
-        while context is Some(c) {
-          match conf.context_grabbers.get(lower(c.tag_name)) {
-            Some(g) if g.contains(name) => context = c.prev
-            _ => break
-          }
+  if text_after.get(0) == Some('<') {
+    let closing = text_after.get(1) == Some('/')
+    let from = if closing { 2 } else { 1 }
+    let end = @lexer.take_while(text_after, from, c => name_unit(c) || c == ':')
+    let name = text_after[from:end].to_owned()
+    if closing {
+      // Closing tag spotted
+      while context is Some(c) {
+        if c.tag_name == name {
+          context = c.prev
+          break
+        } else if conf.implicitly_closed.contains(lower(c.tag_name)) {
+          context = c.prev
+        } else {
+          break
         }
       }
-    None => ()
+    } else {
+      // Opening tag spotted
+      let name = lower(name)
+      while context is Some(c) {
+        match conf.context_grabbers.get(lower(c.tag_name)) {
+          Some(g) if g.contains(name) => context = c.prev
+          _ => break
+        }
+      }
+    }
   }
   while context is Some(c) && c.prev is Some(p) && !c.start_of_line {
     context = Some(p)
@@ -610,153 +415,82 @@ impl @mode.ModeState for XmlState with fn indent(self, text_after, full_line) {
 }
 
 ///|
-impl @mode.ModeState for XmlState with fn get(self, key) {
-  match key {
-    "tagName" =>
-      match self.tag_name {
-        Some(t) => Json::string(t)
-        None => Json::null()
-      }
-    "tagStart" =>
-      match self.tag_start {
-        Some(t) => Json::number(t.to_double())
-        None => Json::null()
-      }
-    "type" =>
-      match self.conf.ty {
-        Some(t) => Json::string(t)
-        None => Json::null()
-      }
-    "indented" => Json::number(self.indented.to_double())
-    // The open tags, outermost first (xmlCurrentContext).
-    "contextTags" => {
-      let tags = []
-      let mut cx = self.context
-      while cx is Some(c) {
-        tags.push(Json::string(c.tag_name))
-        cx = c.prev
-      }
-      tags.rev_in_place()
-      Json::array(tags)
-    }
-    "context" =>
-      match self.context {
-        Some(c) => context_json(c)
-        None => Json::null()
-      }
-    // Mimics the tokenizer function properties inspected by other modes.
-    "tokenize" =>
-      {
-        "isInText": Json::boolean(self.tokenize is InText),
-        "isInAttribute": Json::boolean(self.tokenize is InAttribute(_)),
-      }
-    // Side-effecting accessor backing the mode's `skipAttribute` helper.
-    "skipAttribute" => {
-      if self.state == AttrValue {
-        self.state = Attr
-      }
-      Json::null()
-    }
-    "inText" => Json::boolean(self.tokenize is InText)
-    "inTag" => Json::boolean(self.tokenize is InTag)
-    "inAttribute" => Json::boolean(self.tokenize is InAttribute(_))
-    _ => Json::null()
-  }
-}
-
-///|
-impl @mode.ModeState for XmlState with fn set(self, key, v) {
-  match key {
-    "tagName" =>
-      self.tag_name = match v {
-        String(s) => Some(s)
-        _ => None
-      }
-    "tagStart" =>
-      self.tag_start = match v {
-        Number(n, ..) => Some(n.to_int())
-        _ => None
-      }
-    "indented" =>
-      match v {
-        Number(n, ..) => self.indented = n.to_int()
-        _ => ()
-      }
-    _ => ()
-  }
-}
-
-///|
-fn context_json(c : Context) -> Json {
+fn start_state(conf : XmlConfig, base : Int32) -> State {
   {
-    "tagName": Json::string(c.tag_name),
-    "indent": Json::number(c.indent.to_double()),
-    "startOfLine": Json::boolean(c.start_of_line),
-    "prev": match c.prev {
-      Some(p) => context_json(p)
-      None => Json::null()
+    conf,
+    tokenize: InText,
+    state: Base,
+    indented: base,
+    tag_name: None,
+    tag_start: None,
+    context: None,
+    string_start_col: 0,
+    base_indent: if base == 0 {
+      None
+    } else {
+      Some(base)
     },
   }
 }
 
 ///|
-/// Create an XML (or HTML, with `htmlMode`) mode.
-pub fn xml_mode(config : @mode.ModeConfig, spec : @mode.ModeSpec) -> @mode.Mode {
-  let conf = make_config(config.indent_unit, spec)
-  let html = conf.html_mode
-  let m = @mode.Mode::new(
-    "xml",
-    base => {
-      let st : XmlState = {
-        conf,
-        tokenize: InText,
-        state: Base,
-        indented: base,
-        tag_name: None,
-        tag_start: None,
-        context: None,
-        string_start_col: 0,
-        base_indent: if base == 0 {
-          None
-        } else {
-          Some(base)
-        },
-      }
-      st
-    },
-    has_indent=true,
-    electric_input=@js.RegExp::new("<\\/[\\s\\w:]+>$"),
-    block_comment_start="<!--",
-    block_comment_end="-->",
-    helper_type=if html { "html" } else { "xml" },
-    props={ "configuration": Json::string(if html { "html" } else { "xml" }) },
-  )
-  m.funcs["xmlCurrentTag"] = st => {
-    match st.get("tagName") {
-      String(name) =>
-        { "name": Json::string(name), "close": Json::boolean(false) }
-      _ => Json::null()
+/// Start an XML document. Pass the CodeMirror XML options, e.g. `{ "htmlMode": true }` for HTML.
+pub fn State::new(
+  options~ : Map[String, Json] = {},
+  indent_unit~ : Int32 = 2,
+  base_indent~ : Int32 = 0,
+) -> State {
+  start_state(make_config(indent_unit, options), base_indent)
+}
+
+///|
+/// Tokenize one line. Tabs expand to eight columns by default.
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+  tab_size~ : Int32 = 8,
+) -> Array[@tokenizer.Span] {
+  let size = tab_size.max(1)
+  let mut last_pos = 0
+  let mut last_col = 0
+  let column_at = (end : Int32) => {
+    for i in last_pos..<end {
+      last_col += if line[i] == '\t' { size - last_col % size } else { 1 }
     }
+    last_pos = end
+    last_col
   }
-  m.funcs["xmlCurrentContext"] = st => st.get("contextTags")
-  m.funcs["skipAttribute"] = st => st.get("skipAttribute")
-  m
+  if !line.is_empty() && self.tag_name is None {
+    self.indented = column_at(@tokenizer.whitespace_end(line, 0))
+    last_col = 0
+    last_pos = 0
+  }
+  let mut pos = 0
+  let stream : Cursor = {
+    line,
+    trailing_slashes_end: 0,
+    start: 0,
+    pos: 0,
+    column: () => column_at(pos),
+  }
+  @tokenizer.spans(line, i => {
+    pos = i
+    stream.start = i
+    stream.pos = i
+    let style = self.read_token(stream)
+    (stream.pos, style)
+  }).collect()
 }
 
 ///|
-pub fn register() -> Unit {
-  @mode.define_mode("xml", xml_mode)
-  @mode.define_mime("text/xml", @mode.ModeSpec::new("xml"))
-  @mode.define_mime("application/xml", @mode.ModeSpec::new("xml"))
-  if @mode.mime_spec("text/html") is None {
-    @mode.define_mime(
-      "text/html",
-      @mode.ModeSpec::new("xml", options={ "htmlMode": Json::boolean(true) }),
-    )
-  }
-}
-
-///|
-fn init {
-  register()
+/// Tokenize XML or HTML into scalar-aligned, line-relative UTF-16 offsets.
+pub fn tokenize(
+  text : String,
+  options~ : Map[String, Json] = {},
+  tab_size~ : Int32 = 8,
+) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new(options~)
+  @tokenizer.lines(text)
+  .map(line => state.tokenize_line(line, tab_size~))
+  .collect()
 }
