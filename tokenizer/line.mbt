@@ -119,7 +119,8 @@ pub fn Line::find_literal(self : Line, needle : String, from : Int32) -> Int32? 
 
 ///|
 priv struct DelimiterHits {
-  offsets : Array[Int32]
+  mut offsets : Array[Int32]
+  mut origin : Int32
   mut finished : Bool
 }
 
@@ -147,20 +148,38 @@ fn Line::cached_find(
   let index = match searches.get(key) {
     Some(found) => found
     None => {
-      let fresh = { offsets: [], finished: false, }
+      let fresh = { offsets: [], origin: start, finished: false, }
       searches[key] = fresh
       fresh
     }
   }
-  // Lookahead and tokenization can alternate between any number of hits.
-  // Extend the index once and use it for every reader of this physical line.
+  // Start where the first caller reads. Only a rewind across that origin
+  // needs the earlier part; fill it once without disturbing later offsets.
+  if start < index.origin {
+    let earlier = []
+    for cursor = 0; cursor < index.origin; {
+      guard next_occurrence(physical.text, needle, cursor, 0, unescaped)
+        is Some(i) &&
+        i < index.origin else {
+        break
+      }
+      earlier.push(i)
+      continue i + 1
+    }
+    earlier.append(index.offsets)
+    index.offsets = earlier
+    index.origin = 0
+  }
   let hit = if index.offsets.last() is Some(last) && start <= last {
     let i = match index.offsets.binary_search(start) {
       Ok(i) | Err(i) => i
     }
     Some(index.offsets[i])
   } else {
-    let mut cursor = index.offsets.last().map(i => i + 1).unwrap_or(0)
+    let mut cursor = index.offsets
+      .last()
+      .map(i => i + 1)
+      .unwrap_or(index.origin)
     while !index.finished {
       match next_occurrence(physical.text, needle, cursor, 0, unescaped) {
         Some(i) => {

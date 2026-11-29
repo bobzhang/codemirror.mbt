@@ -334,7 +334,7 @@ fn[T] block_normal(stream : Cursor[T], st : MdState[T]) -> String? {
     st.list == No &&
     st.code == 0 &&
     !is_hr &&
-    link_def_re.execute(stream.string[:]) is None {
+    link_def_re.execute((stream.lookahead)().regex_input(0)) is None {
     match (stream.next_line)() {
       Some(next) => setext_header_re.execute(next[:])
       None => None
@@ -693,10 +693,10 @@ fn[T] inline_normal(stream : Cursor[T], st : MdState[T]) -> String? {
   if conf.xml && ch == "<" && stream.matches(html_open_re, consume=false) {
     let end = stream.find_gt()
     if end != -1 {
-      let atts = stream.string.unsafe_view(
-        start=stream.start.max(0).min(end),
-        end~,
-      )
+      let from = stream.start.max(0).min(end)
+      let atts = (stream.lookahead)()
+        .regex_input(from)
+        .unsafe_view(start=0, end=end - from)
       if md_attr_re.execute(atts) is Some(_) {
         st.md_inside = true
       }
