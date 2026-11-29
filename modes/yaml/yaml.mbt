@@ -304,14 +304,9 @@ pub fn State::tokenize_line(
   tab_size~ : Int32 = 8,
 ) -> Array[@tokenizer.Span] {
   let size = if tab_size == 0 { 8 } else { tab_size }
+  let column = indentation(line, size)
   let spans = @tokenizer.spans(line, pos => {
-    self.read_token(
-      line,
-      pos,
-      pos == 0,
-      () => indentation(line, size),
-      @tokenizer.scalar_width,
-    )
+    self.read_token(line, pos, pos == 0, () => column, @tokenizer.scalar_width)
   }).collect()
   self.key_search = None
   spans
