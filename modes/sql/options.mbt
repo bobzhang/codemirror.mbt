@@ -73,7 +73,11 @@ fn read_words(
   foreign : (Json) -> Words?,
 ) -> Words {
   match opts.get(key) {
-    Some(Object(o) as j) => foreign(j).unwrap_or(table(o))
+    Some(Object(o) as j) =>
+      match foreign(j) {
+        Some(live) => live
+        None => table(o.copy())
+      }
     _ => fallback
   }
 }
@@ -96,7 +100,7 @@ fn literal_class(j : Json) -> UnitRule? {
       i += 1
       guard i < src.length() - 1 else { return None }
       c = src[i]
-    } else if c is ('-' | '[' | ']') || (i == 2 && c == '^') {
+    } else if c is ('-' | ']') || (i == 2 && c == '^') {
       return None
     }
     guard c < 128 && !@lexer.ascii_word(c) else { return None }

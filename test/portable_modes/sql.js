@@ -39,5 +39,9 @@ ADDON_CASES.runmode_sql = async () => {
   const copy = CodeMirror.copyState(mode, state)
   scan("close */ )", copy)
   scan("comment stays */ )", state)
+  const rewind = CodeMirror.getMode({}, {name:"sql",support:{decimallessFloat:true},
+    hooks:{"1":s => { s.backUp(3); return false }}})
+  const raw = new CodeMirror.StringStream("1x.z")
+  out.push([rewind.token(raw,CodeMirror.startState(rewind)),raw.pos])
   return JSON.stringify(out)
 }

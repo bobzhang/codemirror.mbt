@@ -17,3 +17,16 @@ test "custom SQL dictionaries, copied comment state and a parent token start" {
   assert_eq(copy.token(@mode.StringStream::new("both")), Some("atom"))
   assert_eq(state.token(@mode.StringStream::new("both")), Some("comment"))
 }
+
+///|
+test "SQL takes a snapshot of caller-owned MoonBit dictionaries" {
+  let keys = Map([("old", Json::boolean(true))])
+  let spec = @mode.ModeSpec::new("sql", options={
+    "keywords": Json::object(keys),
+  })
+  let m = @sql.sql_mode(@mode.ModeConfig::new(), spec)
+  let s = @mode.start_state(m)
+  keys["added"] = Json::boolean(true)
+  assert_eq(s.token(@mode.StringStream::new("old")), Some("keyword"))
+  assert_eq(s.token(@mode.StringStream::new("added")), None)
+}

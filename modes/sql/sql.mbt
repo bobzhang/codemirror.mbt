@@ -103,9 +103,10 @@ fn State::base(self : State, s : Cursor) -> String? {
   }
   if ch is Some('0'..<='9') {
     ignore(s.prefix(Number))
+    let next = slice_index(s.line, s.pos)
     if support.has("decimallessFloat") &&
-      s.line.get(s.pos) == Some('.') &&
-      s.line.get(s.pos + 1) != Some('.') {
+      s.line.get(next) == Some('.') &&
+      s.line.get(next + 1) != Some('.') {
       s.pos += 1
     }
     return Some("number")

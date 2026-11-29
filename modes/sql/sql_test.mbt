@@ -102,3 +102,11 @@ test "nested comments retain state, Unicode ranges and aligned indentation" {
     (2, 5, None),
   ])
 }
+
+///|
+test "Trino brackets and vertical bars share an operator token without opening indentation" {
+  let s = @sql.State::new(dialect=Trino)
+  assert_eq(tokens(s, "[+"), [("[+", Some("operator"))])
+  assert_eq(s.indent("z"), None)
+  assert_eq(tokens(s, "~a"), [("~a", None)])
+}
