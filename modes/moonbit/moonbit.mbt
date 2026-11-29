@@ -226,11 +226,20 @@ fn number_end(line : String, pos : Int32) -> Int32 {
 }
 
 ///|
+fn generic_tail(line : String, open : Int32) -> (Int32, Int32)? {
+  let rest = line.unsafe_view(start=open + 1, end=line.length())
+  guard rest.find_code_unit(']') is Some(index) else { return None }
+  let end = open + index + 2
+  Some((end, @tokenizer.whitespace_end(line, end)))
+}
+
+///|
 fn State::definition(
   self : State,
   line : String,
   end : Int32,
   word : String,
+  generic : (Int32) -> (Int32, Int32)?,
 ) -> Bool {
   let function = word == "fn"
   let binding = word == "let"
@@ -243,14 +252,12 @@ fn State::definition(
     | "typealias"
     | "traitalias")
   guard function || binding || type_def else { return false }
-  let generic_end = if function && line.get(end) == Some('[') {
-    let rest = line.unsafe_view(start=end + 1, end=line.length())
-    guard rest.find_code_unit(']') is Some(n) else { return false }
-    end + n + 2
+  let (generic_end, first) = if function && line.get(end) == Some('[') {
+    guard generic(end) is Some(tail) else { return false }
+    tail
   } else {
-    end
+    (end, @tokenizer.whitespace_end(line, end))
   }
-  let first = @tokenizer.whitespace_end(line, generic_end)
   guard first > generic_end &&
     line.get(first) is Some(initial) &&
     ident(initial) else {
@@ -314,6 +321,7 @@ fn State::code(
   line : String,
   pos : Int32,
   indent : () -> Int32,
+  generic : (Int32) -> (Int32, Int32)?,
 ) -> (Int32, String?) {
   let c = line[pos]
   let next = line.get(pos + 1)
@@ -364,7 +372,7 @@ fn State::code(
   if ident(c) {
     let end = @lexer.take_while(line, pos + 1, @lexer.ascii_word)
     let word = line.unsafe_view(start=pos, end~).to_owned()
-    if self.definition(line, end, word) {
+    if self.definition(line, end, word, generic) {
       return (end, Some("keyword"))
     }
     if word_style(word) is Some(style) {
@@ -412,6 +420,7 @@ fn State::read(
   offset : Int32,
   sol : Bool,
   indent : () -> Int32,
+  generic : (Int32) -> (Int32, Int32)?,
 ) -> (Int32, String?) {
   if !self.pending.is_empty() {
     let (n, style) = self.pending.remove(0)
@@ -426,9 +435,11 @@ fn State::read(
   } else {
     offset.min(line.length())
   }
-  guard pos < line.length() else { return (offset, None) }
+  guard pos < line.length() else {
+    return (if offset < line.length() { offset + 1 } else { offset }, None)
+  }
   let (end, style) = match self.phase {
-    Code | Interpolation | Brace => self.code(line, pos, indent)
+    Code | Interpolation | Brace => self.code(line, pos, indent, generic)
     Quoted | LineString => {
       let c = line[pos]
       if c == '\\' && line.get(pos + 1) == Some('{') {
@@ -485,10 +496,27 @@ pub fn State::tokenize_line(
   tab_size~ : Int32 = 8,
 ) -> Array[@tokenizer.Span] {
   let source = @tokenizer.Line::new(line, tab_size~)
+  let mut checked_until = 0
+  let mut tail : (Int32, Int32)? = None
+  let generic = open => {
+    // Token offsets advance monotonically in an immutable physical line.
+    // Every opener before this closing bracket shares the same suffix.
+    if open >= checked_until {
+      tail = generic_tail(line, open)
+      checked_until = tail.map(pair => pair.0).unwrap_or(line.length())
+    }
+    tail
+  }
   @lexer.spans_from_code_units(line, pos => {
-    let first = self.read(line, pos, pos == 0, () => source.indentation())
+    let first = self.read(
+      line,
+      pos,
+      pos == 0,
+      () => source.indentation(),
+      generic,
+    )
     if first.0 == pos {
-      self.read(line, pos, pos == 0, () => source.indentation())
+      self.read(line, pos, pos == 0, () => source.indentation(), generic)
     } else {
       first
     }

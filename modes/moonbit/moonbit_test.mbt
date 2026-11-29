@@ -133,3 +133,24 @@ test "character escapes, number bases and labelled argument boundaries" {
     assert_true(tokens.contains(expected))
   }
 }
+
+///|
+test "unfinished generic openers share the next closing bracket" {
+  let state = @moonbit.State::new()
+  let unfinished = "fn[".repeat(4000)
+  assert_false(
+    state.tokenize_line(unfinished).iter().any(t => t.style == Some("def")),
+  )
+  assert_false(
+    state
+    .tokenize_line(unfinished + "]" + " ".repeat(4000) + "!")
+    .iter()
+    .any(t => t.style == Some("def")),
+  )
+  assert_true(
+    state
+    .tokenize_line("fn[T] Good::method")
+    .iter()
+    .any(t => t.style == Some("def")),
+  )
+}

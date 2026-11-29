@@ -41,3 +41,14 @@ test "an unterminated string pops in a zero-width callback at virtual SOL" {
   assert_eq(line.pos, 2)
   assert_eq(st.token(line), Some("keyword"))
 }
+
+///|
+test "a negative position on an empty stream still advances" {
+  let s = @mode.start_state(
+    @mode.get_mode(@mode.ModeConfig::new(), @mode.ModeSpec::new("moonbit")),
+  )
+  let line = @mode.StringStream::new("")
+  line.pos = -1
+  assert_eq(s.token(line), None)
+  assert_eq(line.pos, 0)
+}

@@ -21,9 +21,25 @@ impl @mode.ModeState for State with fn copy(self) {
 
 ///|
 impl @mode.ModeState for State with fn token(self, stream) {
-  let (end, style) = self.read(stream.string, stream.pos, stream.sol(), () => {
-    stream.indentation()
-  })
+  let line = stream.string
+  let (end, style) = self.read(
+    line,
+    stream.pos,
+    stream.sol(),
+    () => {
+      // The layout only needs the leading whitespace and the hidden prefix.
+      if stream.line_start < 0 || stream.line_start > line.length() {
+        stream.indentation()
+      } else {
+        @tokenizer.Line::new(
+          line,
+          start=stream.line_start,
+          tab_size=stream.tab_size,
+        ).indentation()
+      }
+    },
+    open => generic_tail(line, open),
+  )
   stream.pos = end
   style
 }
