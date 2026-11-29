@@ -88,3 +88,15 @@ test "change log separators, date headers and email addresses" {
     [1, 0, 0],
   )
 }
+
+///|
+test "failed email runs keep their boundaries and do not affect later lines" {
+  let state = @rpm.State::new(format=Changes)
+  let run = "x".repeat(5000)
+  let tokens = state.tokenize_line(run + "@ " + run + "@d")
+  assert_eq(tokens.length(), 5003)
+  assert_eq(tokens[0].end, 1)
+  assert_eq(tokens[4999].style, None)
+  assert_eq(tokens[5002].style, Some("string"))
+  assert_eq(state.tokenize_line(run + "@d")[0].style, Some("string"))
+}

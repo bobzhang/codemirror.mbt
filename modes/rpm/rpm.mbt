@@ -21,9 +21,6 @@ pub fn State::new(format~ : Format = Spec) -> State {
 let header : @string.Regex = re"^(-+$|(Mon|Tue|Wed|Thu|Fri|Sat|Sun) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)  ?[0-9]{1,2} [0-9]{2}:[0-9]{2}(:[0-9]{2})? [A-Z]{3,4} [0-9]{4} - )"
 
 ///|
-let email : @string.Regex = re"^[a-zA-Z0-9_+.\-]+@[a-zA-Z0-9_.\-]+"
-
-///|
 let preamble : @string.Regex = re"^[a-zA-Z0-9()]+:"
 
 ///|
@@ -81,7 +78,51 @@ fn advance(line : String, pos : Int32, width : (UInt16) -> Int32) -> Int32 {
 }
 
 ///|
-fn changes_token(
+priv struct EmailScan {
+  mut line : String
+  mut failed_start : Int32
+  mut failed_end : Int32
+}
+
+///|
+fn EmailScan::new() -> EmailScan {
+  { line: "", failed_start: 0, failed_end: 0, }
+}
+
+///|
+fn email_domain(c : UInt16) -> Bool {
+  @lexer.ascii_word(c) || c is ('.' | '-')
+}
+
+///|
+/// Every suffix of a failed local-part run ends at the same separator.
+/// Keep the one-unit fallback tokens without rescanning the run for each one.
+fn EmailScan::length_at(
+  self : EmailScan,
+  line : String,
+  start : Int32,
+) -> Int32 {
+  if self.failed_start <= start &&
+    start < self.failed_end &&
+    physical_equal(line, self.line) {
+    return 0
+  }
+  let at = @lexer.take_while(line, start, c => email_domain(c) || c == '+')
+  if at == start {
+    return 0
+  }
+  if line.get(at) == Some('@') && line.get(at + 1) is Some(c) && email_domain(c) {
+    return @lexer.take_while(line, at + 2, email_domain) - start
+  }
+  self.line = line
+  self.failed_start = start
+  self.failed_end = at
+  0
+}
+
+///|
+fn EmailScan::changes_token(
+  self : EmailScan,
   line : String,
   pos : Int32,
   sol : Bool,
@@ -95,7 +136,7 @@ fn changes_token(
         return (pos + n, Some("tag"))
       }
     }
-    let n = match_length(email, input)
+    let n = self.length_at(line, input.start_offset())
     if n > 0 {
       return (pos + n, Some("string"))
     }
@@ -209,12 +250,18 @@ pub fn State::tokenize_line(
   self : State,
   line : String,
 ) -> Array[@tokenizer.Span] {
-  @tokenizer.spans(line, pos => {
-    match self.format {
-      Changes => changes_token(line, pos, pos == 0, @tokenizer.scalar_width)
-      Spec => self.spec_token(line, pos, pos == 0, @tokenizer.scalar_width)
+  match self.format {
+    Changes => {
+      let scan = EmailScan::new()
+      @tokenizer.spans(line, pos => {
+        scan.changes_token(line, pos, pos == 0, @tokenizer.scalar_width)
+      }).collect()
     }
-  }).collect()
+    Spec =>
+      @tokenizer.spans(line, pos => {
+        self.spec_token(line, pos, pos == 0, @tokenizer.scalar_width)
+      }).collect()
+  }
 }
 
 ///|
