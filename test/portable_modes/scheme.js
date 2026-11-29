@@ -20,5 +20,11 @@ ADDON_CASES.runmode_scheme = async () => {
   scan("in comment |# #x#e-ff+fi", copy)
   scan("still comment |# #e#b101/10)", state)
   out.push(runModeTranscript("text/x-scheme", "+i -2 2##.# 1/2 1-2i #d1@-2 \\o '#; ) |quoted symbol|"))
+
+  const delegated = new CodeMirror.StringStream("ab(f x", 4)
+  delegated.start = 0
+  delegated.pos = 2
+  const fresh = CodeMirror.startState(mode)
+  out.push([mode.token(delegated, fresh), delegated.pos, mode.indent(fresh, "")])
   return JSON.stringify(out)
 }
