@@ -210,8 +210,9 @@ fn exp_end(line : String, at : Int32, underscores~ : Bool) -> Int32 {
 }
 
 ///|
-fn number_end(line : String, at : Int32) -> Int32 {
-  let mut pos = at
+fn Cursor::number(self : Cursor) -> Unit {
+  let line = self.line
+  let pos = self.offset()
   if line.get(pos) == Some('0') &&
     line.get(pos + 1) is Some('x' | 'X') &&
     line.get(pos + 2) == Some('.') {
@@ -219,12 +220,13 @@ fn number_end(line : String, at : Int32) -> Int32 {
     if e > pos + 3 && line.get(e) is Some('p' | 'P') {
       let end = exp_end(line, e, underscores=true)
       if end > e {
-        pos = end
+        self.consume(end)
       }
     }
   }
   // The pinned rules run successively rather than choosing a single radix.
   for prefix in ['x', 'b', 'o'] {
+    let pos = self.offset()
     if line.get(pos) == Some('0') &&
       line.get(pos + 1) is Some(c) &&
       (c.to_int() | 32) == prefix.to_int() {
@@ -237,10 +239,11 @@ fn number_end(line : String, at : Int32) -> Int32 {
         })
       })
       if e > pos + 2 {
-        pos = e
+        self.consume(e)
       }
     }
   }
+  let mut pos = self.offset()
   let integer = digits(line, pos)
   if line.get(integer) == Some('.') && line.get(integer + 1) != Some('.') {
     pos = digits(line, integer + 1)
@@ -248,6 +251,8 @@ fn number_end(line : String, at : Int32) -> Int32 {
   if line.get(pos) is Some('e' | 'E' | 'f' | 'F') {
     pos = exp_end(line, pos, underscores=true)
   }
+  self.consume(pos)
+  let mut pos = self.offset()
   let e = digits(line, pos)
   if e > pos {
     pos = e
@@ -255,10 +260,10 @@ fn number_end(line : String, at : Int32) -> Int32 {
       pos = exp_end(line, pos, underscores=false)
     }
   }
-  if named(line, pos, "im") {
-    pos + 2
-  } else {
-    pos
+  self.consume(pos)
+  let suffix = self.offset()
+  if named(line, suffix, "im") {
+    self.consume(suffix + 2)
   }
 }
 
@@ -344,4 +349,46 @@ fn prefixed_end(line : String, start : Int32) -> Int32? {
     Some(end) => Some(end)
     None => operator_end(line, start, prefixed=true)
   }
+}
+
+///|
+#derive(Eq)
+priv enum LookaheadKind {
+  StringPrefix
+  Parameter
+}
+
+///|
+priv struct Lookahead {
+  line : String
+  from : Int32
+  end : Int32
+  kind : LookaheadKind
+}
+
+///|
+/// A composition operator or an incomplete parameter list may return short
+/// tokens inside the same lookahead. Reuse the end of the examined range.
+fn State::scan_ahead(
+  self : State,
+  line : String,
+  start : Int32,
+  kind : LookaheadKind,
+) -> Int32 {
+  if self.lookahead is Some(hit) &&
+    hit.kind == kind &&
+    start >= hit.from &&
+    start < hit.end &&
+    physical_equal(line, hit.line) {
+    return hit.end
+  }
+  let end = match kind {
+    StringPrefix => @lexer.take_while(line, start, identifier_start)
+    Parameter =>
+      @lexer.take_while(line, start, c => !(c is ('{' | '}')) && !line_break(c))
+  }
+  if end - start > 1 {
+    self.lookahead = Some({ line, from: start, end, kind, })
+  }
+  end
 }

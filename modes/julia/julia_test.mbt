@@ -70,3 +70,21 @@ test "nested block comments and escaped supplementary characters" {
     ("\"", Some("string")),
   ])
 }
+
+///|
+test "consecutive Julia tokens can reuse a scan to a brace or quote" {
+  let s = @julia.State::new()
+  let word = "x∘".repeat(2000) + "x"
+  assert_eq(s.tokenize_line(word).length(), 4001)
+  let line = "::T{" + ",".repeat(2000)
+  assert_eq(s.tokenize_line(line).length(), 2000)
+  assert_eq(tokens(s, "} 3"), [
+    ("}", Some("builtin")),
+    (" ", None),
+    ("3", Some("number")),
+  ])
+  assert_eq(tokens(s, "x∘a\"ok\""), [
+    ("x∘a\"ok", Some("string")),
+    ("\"", Some("string")),
+  ])
+}

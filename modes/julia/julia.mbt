@@ -36,6 +36,7 @@ pub struct State {
   priv mut nested_arrays : Int32
   priv mut nested_comments : Int32
   priv mut nested_generators : Int32
+  priv mut lookahead : Lookahead?
   priv mut nested_parameters : Int32
 }
 
@@ -146,7 +147,7 @@ fn State::base(self : State, stream : Cursor) -> String? {
     return Some("operator")
   }
   if line.get(at) is Some(c) && digit(c) {
-    stream.consume(number_end(line, at))
+    stream.number()
     self.leaving_expr = true
     return Some("number")
   }
@@ -154,7 +155,7 @@ fn State::base(self : State, stream : Cursor) -> String? {
     self.tokenize = Char
     return self.run(stream)
   }
-  let after = @lexer.take_while(line, at, identifier_start)
+  let after = self.scan_ahead(line, at, StringPrefix)
   if line.get(at) == Some('\u0060') || line.get(after) == Some('"') {
     let end = if line.get(at) == Some('\u0060') {
       at + 1
@@ -230,9 +231,7 @@ fn State::run(self : State, stream : Cursor) -> String? {
         self.nested_parameters -= 1
       }
       if self.nested_parameters > 0 {
-        let end = @lexer.take_while(line, stream.offset(), c => {
-          !(c is ('{' | '}')) && !line_break(c)
-        })
+        let end = self.scan_ahead(line, stream.offset(), Parameter)
         if line.get(end) is Some('{' | '}') {
           stream.consume(end)
         } else {
@@ -322,6 +321,9 @@ fn State::run(self : State, stream : Cursor) -> String? {
 ///|
 fn State::read(self : State, stream : Cursor) -> String? {
   let style = self.run(stream)
+  if stream.pos >= stream.line.length() {
+    self.lookahead = None
+  }
   if style is Some(_) {
     let current = stream.current()
     if !current.is_empty() {
@@ -345,6 +347,7 @@ pub fn State::new(indent_unit~ : Int32 = 2) -> State {
     nested_comments: 0,
     nested_generators: 0,
     nested_parameters: 0,
+    lookahead: None,
   }
 }
 

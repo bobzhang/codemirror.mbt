@@ -1,6 +1,6 @@
 ///|
 impl @mode.ModeState for State with fn copy(self) {
-  { ..self, scopes: self.scopes.copy(), }
+  { ..self, scopes: self.scopes.copy(), lookahead: None, }
 }
 
 ///|
