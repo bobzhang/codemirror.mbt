@@ -121,23 +121,3 @@ let have_body_parameter : Array[String] = [
   "with-local-vars", "with-meta", "with-open", "with-out-str", "with-precision",
   "with-redefs", "with-redefs-fn",
 ]
-
-///|
-let delimiter : @js.RegExp = @js.RegExp::new(
-  "^(?:[\\\\\\[\\]\\s\"(),;@^`{}~]|$)",
-)
-
-///|
-let number_literal : @js.RegExp = @js.RegExp::new(
-  "^(?:[+\\-]?\\d+(?:(?:N|(?:[eE][+\\-]?\\d+))|(?:\\.?\\d*(?:M|(?:[eE][+\\-]?\\d+))?)|\\/\\d+|[xX][0-9a-fA-F]+|r[0-9a-zA-Z]+)?(?=[\\\\\\[\\]\\s\"#'(),;@^`{}~]|$))",
-)
-
-///|
-let character_literal : @js.RegExp = @js.RegExp::new(
-  "^(?:\\\\(?:backspace|formfeed|newline|return|space|tab|o[0-7]{3}|u[0-9A-Fa-f]{4}|x[0-9A-Fa-f]{4}|.)?(?=[\\\\\\[\\]\\s\"(),;@^`{}~]|$))",
-)
-
-///|
-let qualified_symbol : @js.RegExp = @js.RegExp::new(
-  "^(?:(?:[^\\\\\\/\\[\\]\\d\\s\"#'(),;@^`{}~.][^\\\\\\[\\]\\s\"(),;@^`{}~.\\/]*(?:\\.[^\\\\\\/\\[\\]\\d\\s\"#'(),;@^`{}~.][^\\\\\\[\\]\\s\"(),;@^`{}~.\\/]*)*\\/)?(?:\\/|[^\\\\\\/\\[\\]\\d\\s\"#'(),;@^`{}~][^\\\\\\[\\]\\s\"(),;@^`{}~]*)*(?=[\\\\\\[\\]\\s\"(),;@^`{}~]|$))",
-)
