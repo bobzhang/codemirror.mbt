@@ -14,7 +14,14 @@ ADDON_CASES.runmode_rpm = async () => {
   const opened = step(mode, state, '%ifarch')
   const copy = CodeMirror.copyState(mode, state)
   const changes = CodeMirror.getMode({}, 'text/x-rpm-changes')
-  return JSON.stringify([
+  const run = 'x'.repeat(2048)
+  const edited = run + '@d' + ' '.repeat(2046)
+  const afterEdit = [
+    step(changes, true, run + run),
+    step(changes, true, edited),
+    step(changes, true, edited, 2050),
+  ]
+  return JSON.stringify([afterEdit,
     [opened, step(mode, copy, 'alphaev6'), step(mode, copy, '=='),
      step(mode, state, '=='), step(mode, state, 'xxName:', 2, 2),
      step(mode, state, '😀%prep', 1, 1), step(changes, true, '😀a@b', 1, 1)],

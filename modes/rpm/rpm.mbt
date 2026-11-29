@@ -102,10 +102,15 @@ fn EmailScan::length_at(
   line : String,
   start : Int32,
 ) -> Int32 {
-  if self.failed_start <= start &&
-    start < self.failed_end &&
-    physical_equal(line, self.line) {
-    return 0
+  if self.failed_start <= start && start < self.failed_end {
+    let same = physical_equal(line, self.line)
+    // JS may compare the contents of two separately allocated strings.
+    // Keep the current line so the next lookup compares the same instance.
+    self.line = line
+    if same {
+      return 0
+    }
+    self.failed_end = 0
   }
   let at = @lexer.take_while(line, start, c => email_domain(c) || c == '+')
   if at == start {
