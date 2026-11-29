@@ -1,10 +1,5 @@
-// Eiffel mode (port of mode/eiffel/eiffel.js).
-
 ///|
-using @js {type RegExp}
-
-///|
-let keywords : Array[String] = [
+let keywords : Set[String] = Set([
   "note", "across", "when", "variant", "until", "unique", "undefine", "then", "strip",
   "select", "retry", "rescue", "require", "rename", "reference", "redefine", "prefix",
   "once", "old", "obsolete", "loop", "local", "like", "is", "inspect", "infix", "include",
@@ -13,140 +8,124 @@ let keywords : Array[String] = [
   "inherit", "indexing", "feature", "expanded", "deferred", "class", "Void", "True",
   "Result", "Precursor", "False", "Current", "create", "attached", "detachable",
   "as", "and", "implies", "not", "or",
-]
+])
 
 ///|
-let operators : Array[String] = [":=", "and then", "and", "or", "<<", ">>"]
-
-///|
-let digit_re : RegExp = RegExp::new("[0-9]")
-
-///|
-let number_chars_re : RegExp = RegExp::new("[xXbBCc0-9\\.]")
-
-///|
-let suffix_re : RegExp = RegExp::new("[\\?\\!]")
-
-///|
-let ident_re : RegExp = RegExp::new("[a-zA-Z_0-9]")
-
-///|
-let operator_re : RegExp = RegExp::new("[=+\\-\\/*^%<>~]")
-
-///|
-let ident_styles : Array[(RegExp, String)] = [
-  (RegExp::new("^[A-Z][A-Z_0-9]*$"), "tag"),
-  (RegExp::new("^0[bB][0-1]+$"), "number"),
-  (RegExp::new("^0[cC][0-7]+$"), "number"),
-  (RegExp::new("^0[xX][a-fA-F0-9]+$"), "number"),
-  (RegExp::new("^([0-9]+\\.[0-9]*)|([0-9]*\\.[0-9]+)$"), "number"),
-  (RegExp::new("^[0-9]+$"), "number"),
-]
-
-///|
-priv enum Tok {
-  Base
-  Quoted(String)
+pub struct State {
+  priv mut quote : UInt16?
 }
 
 ///|
-priv struct EiffelState {
-  tokenize : Array[Tok]
+/// Start highlighting an Eiffel document outside a literal.
+pub fn State::new() -> State {
+  { quote: None, }
 }
 
 ///|
-fn token_base(stream : @mode.StringStream, state : EiffelState) -> String? {
-  if stream.eat_space() {
-    return None
+fn operator(c : UInt16) -> Bool {
+  c is ('=' | '+' | '-' | '/' | '*' | '^' | '%' | '<' | '>' | '~')
+}
+
+///|
+fn classify(word : StringView) -> String {
+  if keywords.contains(word.to_owned()) {
+    return "keyword"
   }
-  let ch = stream.next().unwrap_or("")
-  if ch == "\"" || ch == "'" {
-    state.tokenize.push(Quoted(ch))
-    read_quoted(ch, stream, state)
-  } else if ch == "-" && stream.eat("-") is Some(_) {
-    stream.skip_to_end()
-    Some("comment")
-  } else if ch == ":" && stream.eat("=") is Some(_) {
-    Some("operator")
-  } else if digit_re.matches(ch) {
-    ignore(stream.eat_while_re(number_chars_re))
-    ignore(stream.eat_re(suffix_re))
-    Some("ident")
-  } else if ident_re.matches(ch) {
-    ignore(stream.eat_while_re(ident_re))
-    ignore(stream.eat_re(suffix_re))
-    Some("ident")
-  } else if operator_re.matches(ch) {
-    ignore(stream.eat_while_re(operator_re))
-    Some("operator")
-  } else {
-    None
+  if word is (":=" | "and then" | "<<" | ">>") {
+    return "operator"
+  }
+  lexmatch word {
+    re"^[A-Z][A-Z_0-9]*$" => "tag"
+    re"^(0[bB][01]+|0[cC][0-7]+|0[xX][a-fA-F0-9]+|[0-9]+)$" => "number"
+    // In CodeMirror's decimal regexp only the first alternative is anchored
+    // at the start; only the second is anchored at the end.
+    (re"^[0-9]+[.]|[.][0-9]+$", before=_, after=_) => "number"
+    _ => "variable"
   }
 }
 
 ///|
-fn read_quoted(
-  quote : String,
-  stream : @mode.StringStream,
-  state : EiffelState,
-) -> String? {
+fn State::quoted(
+  self : State,
+  line : String,
+  pos : Int32,
+  quote : UInt16,
+) -> (Int32, String?) {
   let mut escaped = false
-  while stream.next() is Some(ch) {
-    if ch == quote && !escaped {
-      ignore(state.tokenize.pop())
-      break
+  for i in pos.max(0)..<line.length() {
+    let c = line[i]
+    if c == quote && !escaped {
+      self.quote = None
+      return (i + 1, Some("string"))
     }
-    escaped = !escaped && ch == "%"
+    escaped = c == '%' && !escaped
   }
-  Some("string")
+  self.quote = Some(quote)
+  (line.length().max(pos), Some("string"))
 }
 
 ///|
-impl @mode.ModeState for EiffelState with fn copy(self) {
-  { tokenize: self.tokenize.copy(), }
-}
-
-///|
-impl @mode.ModeState for EiffelState with fn token(self, stream) {
-  let style = match self.tokenize.last() {
-    Some(Quoted(q)) => read_quoted(q, stream, self)
-    _ => token_base(stream, self)
+fn State::read_token(
+  self : State,
+  line : String,
+  pos : Int32,
+  start : Int32,
+  width : (UInt16) -> Int32,
+) -> (Int32, String?) {
+  if self.quote is Some(quote) {
+    return self.quoted(line, pos, quote)
   }
-  if style == Some("ident") {
-    let word = stream.current()
-    if keywords.contains(word) {
-      return Some("keyword")
-    }
-    if operators.contains(word) {
-      return Some("operator")
-    }
-    for entry in ident_styles {
-      let (re, s) = entry
-      if re.matches(word) {
-        return Some(s)
-      }
-    }
-    return Some("variable")
+  guard line.get(pos) is Some(c) else {
+    return (if pos < 0 { pos + 1 } else { pos }, None)
   }
-  style
+  if @tokenizer.is_space(c) {
+    return (@tokenizer.whitespace_end(line, pos), None)
+  }
+  if c is ('"' | '\'') {
+    return self.quoted(line, pos + 1, c)
+  }
+  if c == '-' && line.get(pos + 1) == Some('-') {
+    return (line.length(), Some("comment"))
+  }
+  if c == ':' && line.get(pos + 1) == Some('=') {
+    return (pos + 2, Some("operator"))
+  }
+  if operator(c) {
+    return (@lexer.take_while(line, pos + 1, operator), Some("operator"))
+  }
+  guard @lexer.ascii_word(c) else { return (pos + width(c), None) }
+  let body_end = if c is ('0'..<='9') {
+    @lexer.take_while(line, pos + 1, u => {
+      u is ('x' | 'X' | 'b' | 'B' | 'c' | 'C' | '0'..<='9' | '.')
+    })
+  } else {
+    @lexer.take_while(line, pos + 1, @lexer.ascii_word)
+  }
+  let end = if line.get(body_end) is Some('?' | '!') {
+    body_end + 1
+  } else {
+    body_end
+  }
+  // A nested stream's current() may begin before pos or inside a surrogate pair.
+  let from = if start < 0 { (line.length() + start).max(0) } else { start }
+  let word = line.unsafe_view(start=from.min(end), end~)
+  (end, Some(classify(word)))
 }
 
 ///|
-pub fn register() -> Unit {
-  @mode.define_mode("eiffel", (_, _) => {
-    @mode.Mode::new(
-      "eiffel",
-      _ => {
-        let st : EiffelState = { tokenize: [Base], }
-        st
-      },
-      line_comment="--",
-    )
-  })
-  @mode.define_mime("text/x-eiffel", @mode.ModeSpec::new("eiffel"))
+/// Highlight one source line, carrying an open string or character literal forward.
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+) -> Array[@tokenizer.Span] {
+  @tokenizer.spans(line, pos => {
+    self.read_token(line, pos, pos, @tokenizer.scalar_width)
+  }).collect()
 }
 
 ///|
-fn init {
-  register()
+/// Return line-relative UTF-16 spans for an Eiffel document.
+pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new()
+  @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }
