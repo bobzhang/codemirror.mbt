@@ -27,7 +27,6 @@ priv enum Fn {
   BlockNormal
   HtmlBlock
   Local
-  ClosingFence
   InlineNormal
   LinkInline
   LinkHref
@@ -130,19 +129,6 @@ fn[T] run_fn(f : Fn, stream : Cursor[T], st : MdState[T]) -> String? {
     BlockNormal => block_normal(stream, st)
     HtmlBlock => html_block(stream, st)
     Local => local_block(stream, st)
-    ClosingFence => {
-      guard st.closing_indent(stream) is Some((from, end, _)) && from == end else {
-        st.f = Local
-        return local_block(stream, st)
-      }
-      stream.skip_to_end()
-      if st.conf.highlight_formatting {
-        st.formatting = Some(["code-block"])
-      }
-      let style = get_type(st)
-      st.leave_fence()
-      style
-    }
     InlineNormal => inline_normal(stream, st)
     LinkInline => link_inline(stream, st)
     LinkHref => link_href(stream, st)
@@ -982,10 +968,6 @@ fn[T] MdState::read(
 ) -> String? {
   self.formatting = None
   if !same_line {
-    // A copied editor state may continue on another line after only the indent.
-    if self.f == ClosingFence {
-      self.f = Local
-    }
     self.header = 0
     self.hr = false
     if stream.matches(blank_re) {
@@ -999,20 +981,35 @@ fn[T] MdState::read(
     // Reset state.trailingSpace
     self.trailing_space = 0
     self.trailing_space_new_line = false
-    // A closing fence belongs to Markdown even when the child would swallow
-    // the indentation or an entire delimiter inside a multiline token.
+  }
+  // The host can change the visible stream between the indent and delimiter.
+  // Decide on the current text before handing an eligible token to the child.
+  let pos = stream.pos
+  if !same_line ||
+    (
+      pos >= 0 &&
+      pos < stream.string.length() &&
+      stream.string[pos] is ('~' | '`')
+    ) {
     if self.closing_indent(stream) is Some((from, end, width)) {
       if self.local_state is None {
         self.indentation = width
         self.indentation_diff = None
       }
-      self.f = ClosingFence
       if end > from {
         stream.pos += end - from
         return None
       }
-      return run_fn(ClosingFence, stream, self)
+      stream.skip_to_end()
+      if self.conf.highlight_formatting {
+        self.formatting = Some(["code-block"])
+      }
+      let style = get_type(self)
+      self.leave_fence()
+      return style
     }
+  }
+  if !same_line {
     if self.local_state is None {
       self.f = self.block
       if self.f != HtmlBlock {
