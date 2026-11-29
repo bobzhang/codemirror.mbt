@@ -979,7 +979,7 @@ fn[T] MdState::read(
       )
       if from >= origin &&
         from <= end &&
-        width >= list_indent &&
+        (width >= list_indent || self.local_state is Some(_)) &&
         width <= list_indent + 3 &&
         is_fence_end(stream.string, end, opening) {
         if self.local_state is None {

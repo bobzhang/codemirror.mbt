@@ -194,3 +194,15 @@ test "implicit exit from an unknown list fence retains the formatting style" {
     Some("formatting formatting-code-block"),
   ])
 }
+
+///|
+test "a known child in a list recognizes a dedented explicit closer" {
+  for prefix in ["", " "] {
+    let s = @markdown.State::new()
+    ignore(s.tokenize_line("- item"))
+    ignore(s.tokenize_line("  ~~~javascript"))
+    ignore(s.tokenize_line("  /* open"))
+    ignore(s.tokenize_line(prefix + "~~~"))
+    assert_true(styles(s.tokenize_line("*next*")).contains(Some("em")))
+  }
+}
