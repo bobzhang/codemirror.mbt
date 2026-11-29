@@ -131,6 +131,10 @@ fn[T] run_fn(f : Fn, stream : Cursor[T], st : MdState[T]) -> String? {
     HtmlBlock => html_block(stream, st)
     Local => local_block(stream, st)
     ClosingFence => {
+      guard st.closing_indent(stream) is Some((from, end, _)) && from == end else {
+        st.f = Local
+        return local_block(stream, st)
+      }
       stream.skip_to_end()
       if st.conf.highlight_formatting {
         st.formatting = Some(["code-block"])
@@ -834,7 +838,7 @@ fn[T] inline_normal(stream : Cursor[T], st : MdState[T]) -> String? {
     return ret_type
   }
   if ch == " " {
-    if stream.matches(trailing_spaces_re, consume=false) {
+    if stream.remaining_spaces() {
       st.trailing_space += 1
     } else if st.trailing_space != 0 {
       st.trailing_space_new_line = true
@@ -943,6 +947,34 @@ fn[T] footnote_url(stream : Cursor[T], st : MdState[T]) -> String? {
 }
 
 ///|
+fn[T] MdState::closing_indent(
+  self : MdState[T],
+  stream : Cursor[T],
+) -> (Int32, Int32, Int32)? {
+  guard self.block == Local && self.fence is Some(opening) else { return None }
+  let from = slice_index(stream.string, stream.pos)
+  let origin = stream.line_start.max(0).min(stream.string.length())
+  let list_indent = self.list_stack.last().unwrap_or(0)
+  if from - origin > list_indent + 3 {
+    return None
+  }
+  let end = @lexer.take_while(stream.string, origin.min(from), c => {
+    c is (' ' | '\t')
+  })
+  let width = indentation_width(
+    stream.string.unsafe_view(start=origin.min(end), end~),
+  )
+  if origin.max(from) <= end &&
+    (width >= list_indent || self.local_state is Some(_)) &&
+    width <= list_indent + 3 &&
+    is_fence_end(stream.string, end, opening) {
+    Some((from, end, width))
+  } else {
+    None
+  }
+}
+
+///|
 fn[T] MdState::read(
   self : MdState[T],
   stream : Cursor[T],
@@ -969,31 +1001,17 @@ fn[T] MdState::read(
     self.trailing_space_new_line = false
     // A closing fence belongs to Markdown even when the child would swallow
     // the indentation or an entire delimiter inside a multiline token.
-    if self.block == Local && self.fence is Some(opening) {
-      let from = slice_index(stream.string, stream.pos)
-      let origin = stream.line_start.max(0).min(stream.string.length())
-      let end = @lexer.take_while(stream.string, origin.min(from), c => {
-        c is (' ' | '\t')
-      })
-      let list_indent = self.list_stack.last().unwrap_or(0)
-      let width = indentation_width(
-        stream.string.unsafe_view(start=origin.min(end), end~),
-      )
-      if origin.max(from) <= end &&
-        (width >= list_indent || self.local_state is Some(_)) &&
-        width <= list_indent + 3 &&
-        is_fence_end(stream.string, end, opening) {
-        if self.local_state is None {
-          self.indentation = width
-          self.indentation_diff = None
-        }
-        self.f = ClosingFence
-        if end > from {
-          stream.pos += end - from
-          return None
-        }
-        return run_fn(ClosingFence, stream, self)
+    if self.closing_indent(stream) is Some((from, end, width)) {
+      if self.local_state is None {
+        self.indentation = width
+        self.indentation_diff = None
       }
+      self.f = ClosingFence
+      if end > from {
+        stream.pos += end - from
+        return None
+      }
+      return run_fn(ClosingFence, stream, self)
     }
     if self.local_state is None {
       self.f = self.block

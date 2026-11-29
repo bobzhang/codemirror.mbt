@@ -8,6 +8,7 @@ priv struct Stream {
   mut start : Int32
   width : (UInt16) -> Int32
   slice : (Int32, Int32) -> String
+  closing_delimiter : (String, Int32) -> (Int32?, Bool)
   find_literal : (String, Int32) -> Int32?
   lowercase : (String) -> String
   indentation : () -> Int32

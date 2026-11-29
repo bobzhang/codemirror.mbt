@@ -5,6 +5,7 @@ priv struct Cursor[T] {
   mut pos : Int32
   mut start : Int32
   visual_column : (Int32) -> Int32
+  lookahead : () -> Lookahead
   line_text : () -> String
   next_line : () -> String?
   delegate : (T, Int32, Int32) -> (Int32, Int32, String?)
@@ -269,20 +270,30 @@ fn[T] Cursor::continued_title(self : Cursor[T], closing : String) -> Bool {
 
 ///|
 fn[T] Cursor::link_body(self : Cursor[T], closing : String) -> Unit {
-  let close = closing[0]
-  let open : UInt16 = if close == ')' { '(' } else { '[' }
   let line = self.string
   let from = slice_index(line, self.pos)
+  let close = closing[0]
+  let open : UInt16 = if close == ')' { '(' } else { '[' }
+  let ahead = (self.lookahead)()
+  let cached = if close == ')' { ahead.parens } else { ahead.brackets }
+  if cached is Some(hits) {
+    if hits[from] >= 0 {
+      self.pos += hits[from] - from
+    }
+    return
+  }
   let mut nested = false
-  for i = from; i < line.length(); {
+  let mut i = from
+  while i < line.length() {
     let c = line[i]
     if c == '\\' {
-      guard line.get(i + 1) is Some(next) && dot(next) else { return }
-      continue i + 2
+      guard line.get(i + 1) is Some(next) && dot(next) else { break }
+      i += 2
+      continue
     }
     if c == open {
       if nested {
-        return
+        break
       }
       nested = true
     } else if c == close {
@@ -292,7 +303,17 @@ fn[T] Cursor::link_body(self : Cursor[T], closing : String) -> Unit {
       }
       nested = false
     }
-    continue i + 1
+    i += 1
+  }
+  // Ordinary successful links scan only the text they consume. A long failed
+  // match, however, leaves the next raw callback just one unit further along.
+  if i - from >= 32 {
+    let hits = link_closers(line, open, close)
+    if close == ')' {
+      ahead.parens = Some(hits)
+    } else {
+      ahead.brackets = Some(hits)
+    }
   }
 }
 
@@ -305,4 +326,72 @@ fn indentation_width(text : StringView) -> Int32 {
     }
   }
   width
+}
+
+///|
+priv struct Lookahead {
+  line : String
+  mut first_trailing_space : Int32?
+  mut parens : FixedArray[Int32]?
+  mut brackets : FixedArray[Int32]?
+}
+
+///|
+fn Lookahead::new(line : String) -> Lookahead {
+  { line, first_trailing_space: None, parens: None, brackets: None, }
+}
+
+///|
+fn[T] Cursor::remaining_spaces(self : Cursor[T]) -> Bool {
+  let from = slice_index(self.string, self.pos)
+  guard self.string.get(from) == Some(' ') else { return false }
+  let ahead = (self.lookahead)()
+  let first = match ahead.first_trailing_space {
+    Some(first) => first
+    None => {
+      let mut first = self.string.length()
+      while first > 0 && self.string[first - 1] == ' ' {
+        first -= 1
+      }
+      ahead.first_trailing_space = Some(first)
+      first
+    }
+  }
+  from >= first
+}
+
+///|
+/// For each possible start, find the next closer under Markdown's one-level
+/// nesting rule. 'nested' is the outcome starting inside a matched opener:
+/// a second opener fails, while a closer returns to the outer state.
+fn link_closers(
+  line : String,
+  open : UInt16,
+  close : UInt16,
+) -> FixedArray[Int32] {
+  let hits = FixedArray::make(line.length() + 2, -1)
+  let mut nested = -1
+  let mut nested_after_next = -1
+  for i = line.length() - 1; i >= 0; i = i - 1 {
+    let old_nested = nested
+    let c = line[i]
+    if c == close {
+      hits[i] = i
+      nested = hits[i + 1]
+    } else if c == open {
+      hits[i] = nested
+      nested = -1
+    } else if c == '\\' {
+      if line.get(i + 1) is Some(next) && dot(next) {
+        hits[i] = hits[i + 2]
+        nested = nested_after_next
+      } else {
+        nested = -1
+      }
+    } else {
+      hits[i] = hits[i + 1]
+    }
+    nested_after_next = old_nested
+  }
+  hits
 }

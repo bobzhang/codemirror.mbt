@@ -118,3 +118,51 @@ test "CSS classifies the complete word after a host consumes its Unicode prefix"
   let color = s.raw_line_reader(@tokenizer.Line::new("darKKhaKi"))
   assert_eq(color(0, 5), (9, Some("keyword")))
 }
+
+///|
+test "raw siblings share physical searches across comments, regexp classes and CSS URLs" {
+  for
+    (part, style) in [
+      ("<script>/*x</script>", "comment"),
+      ("<script>const r=/[x</script>", "string-2"),
+      ("<style>a{background:url(x</style>", "string"),
+    ] {
+    let line = part.repeat(512)
+    let state = @htmlmixed.State::new()
+    let raw = state.raw_line_reader(@tokenizer.Line::new(line))
+    let mut count = 0
+    for pos = 0; pos < line.length(); {
+      let (end, sty) = raw(pos, pos)
+      if sty == Some(style) {
+        count += 1
+      }
+      continue end
+    }
+    assert_eq(count, 512)
+  }
+}
+
+///|
+test "resuming an earlier raw reader follows the currently active embedded state" {
+  let line = "<script>x</script><style>a{color:red}</style>"
+  let s = @htmlmixed.State::new()
+  let source = @tokenizer.Line::new(line)
+  let a = s.raw_line_reader(source)
+  let b = s.raw_line_reader(source)
+  let mut pos = 0
+  while pos < 9 {
+    pos = a(pos, pos).0
+  }
+  while pos < 25 {
+    pos = b(pos, pos).0
+  }
+  let mut found = false
+  while pos < line.length() {
+    let (end, style) = a(pos, pos)
+    if style == Some("property") {
+      found = true
+    }
+    pos = end
+  }
+  assert_true(found)
+}
