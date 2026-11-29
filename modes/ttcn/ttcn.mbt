@@ -18,38 +18,10 @@ let classes : Array[(String, String)] = [
 ]
 
 ///|
-priv struct Config {
-  styles : Map[String, String]
-  longest : Int32
-  multiline : Bool
-}
-
-///|
-fn config(get : (String) -> Json?, multiline : Bool) -> Config {
-  let styles : Map[String, String] = Map([])
-  let mut longest = 0
-  for entry in classes {
-    let (name, style) = entry
-    if get(name) is Some(Object(items)) {
-      for word, _ in items {
-        if !styles.contains(word) {
-          styles[word] = style
-          longest = longest.max(word.length())
-        }
-      }
-    }
-  }
-  { styles, longest, multiline, }
-}
-
-///|
-let standard : Config = {
-  let spec = @json.parse(mime_specs[0].1) catch {
-    _ => abort("invalid built-in TTCN MIME")
-  }
-  guard spec is Object(options) else { abort("invalid built-in TTCN MIME") }
-  config(key => options.get(key), options.get("multiLineStrings") is Some(True))
-}
+let standard : @ttcn_vocab.Config = @ttcn_vocab.Config::from_mime(
+  classes,
+  mime_specs[0].1,
+)
 
 ///|
 priv enum Phase {
@@ -60,7 +32,7 @@ priv enum Phase {
 
 ///|
 pub struct State {
-  priv conf : Config
+  priv conf : @ttcn_vocab.Config
   priv mut phase : Phase
 }
 
@@ -82,22 +54,9 @@ fn State::quoted(
   pos : Int32,
   q : UInt16,
 ) -> (Int32, String?) {
-  let mut escaped = false
-  for i in pos.max(0)..<line.length() {
-    let c = line[i]
-    if c == q && !escaped {
-      self.phase = Base
-      let end = if line.get(i + 1) is Some('b' | 'B' | 'h' | 'H' | 'o' | 'O') {
-        i + 2
-      } else {
-        i + 1
-      }
-      return (end, Some("string"))
-    }
-    escaped = !escaped && c == '\\'
-  }
-  self.phase = if self.conf.multiline || escaped { Quoted(q) } else { Base }
-  (line.length().max(pos), Some("string"))
+  let (end, open) = self.conf.string_end(line, pos, q)
+  self.phase = if open { Quoted(q) } else { Base }
+  (end, Some("string"))
 }
 
 ///|
@@ -112,15 +71,6 @@ fn State::comment(self : State, line : String, pos : Int32) -> (Int32, String?) 
   }
   self.phase = Comment
   (line.length().max(pos), Some("comment"))
-}
-
-///|
-fn offset(line : String, pos : Int32) -> Int32 {
-  if pos < 0 {
-    (line.length() + pos).max(0)
-  } else {
-    pos.min(line.length())
-  }
 }
 
 ///|
@@ -179,16 +129,7 @@ fn State::read(
   } else {
     next
   }
-  let from = offset(line, start)
-  let till = offset(line, end).max(from)
-  let style = if till - from <= self.conf.longest {
-    self.conf.styles
-    .get(line.unsafe_view(start=from, end=till).to_owned())
-    .unwrap_or("variable")
-  } else {
-    "variable"
-  }
-  (end, Some(style))
+  (end, Some(self.conf.word_style(line, start, end)))
 }
 
 ///|

@@ -13,7 +13,11 @@ impl @mode.ModeState for State with fn token(self, stream) {
 ///|
 pub fn register() -> Unit {
   @mode.define_mode("ttcn", (_, spec) => {
-    let conf = config(key => spec.get(key), spec.get_bool("multiLineStrings"))
+    let conf = @ttcn_vocab.Config::new(
+      classes,
+      key => spec.get(key),
+      spec.get_bool("multiLineStrings"),
+    )
     @mode.Mode::new(
       "ttcn",
       _ => {
