@@ -40,8 +40,7 @@ fn[P] Routing::read(
   if self.inside && self.php is Some(php) {
     if !(self.in_token)(php) &&
       line.get(from) == Some('?') &&
-      line.get(from + 1) == Some('>') &&
-      slice_index(line, pos + 2) - from == 2 {
+      line.get(from + 1) == Some('>') {
       self.inside = false
       if (self.at_top)(php) {
         self.php = None

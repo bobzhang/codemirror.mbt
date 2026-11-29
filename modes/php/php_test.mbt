@@ -70,3 +70,23 @@ test "PHP can start inside an HTMLMixed script token or end inside a line commen
   ])
   assert_eq(@php.tokenize("a\r\n").length(), 2)
 }
+
+///|
+test "apparent HTML closing tags inside PHP leave embedded CSS and JS ready to resume" {
+  let css = words(
+    @php.State::new(),
+    "<style>/*<?php $end='</style>'; echo '*/'; ?>a{color:red}</style>",
+  )
+  assert_true(css.contains(("a", Some("tag"))))
+  assert_true(css.contains(("color", Some("property"))))
+  let js = words(
+    @php.State::new(),
+    "<script>`<?php $end='</script>'; echo '`'; ?>alert(1)</script>",
+  )
+  assert_true(js.contains(("alert", Some("variable"))))
+  let s = @php.State::new()
+  ignore(words(s, "<script>"))
+  ignore(words(s, "const result ="))
+  let inline = words(s, "/* x => */<?php echo 0; ?>   y;<?php echo 1; ?>")
+  assert_true(inline.contains(("y", Some("variable"))))
+}

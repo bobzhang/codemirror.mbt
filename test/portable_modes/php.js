@@ -25,6 +25,12 @@ ADDON_CASES.runmode_php = async () => {
     read(state,'$x ?>end">😀</a>')
     read(copy,'<script>const s = "<?php echo 2;?>";</script>')
     read(state,'<?php // hi ?>x<?=3?>')
+    read(state,"<style>/*<?php $end='</style>'; echo '*/'; ?>a{color:red}</style>")
+    read(state,"<script>`<?php $end='</script>'; echo '`'; ?>alert(1)</script>")
+    read(state,"<script>")
+    read(state,"const result =")
+    read(state,"/* x => */<?php echo 0; ?>   y;<?php echo 1; ?>")
+    read(state,"</script>")
     if(mime.endsWith("-open")) read(state,'<?php } ?>')
   }
   return JSON.stringify(out)

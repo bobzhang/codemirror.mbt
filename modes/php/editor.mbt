@@ -92,9 +92,14 @@ pub fn php_mode(config : @mode.ModeConfig, spec : @mode.ModeSpec) -> @mode.Mode 
           pending: None,
           in_token: p => !(p.get("tokenize") is Null),
           at_top: p => {
-            match p.get("context") {
-              Object(o) => o.get("prev") is (None | Some(Null))
-              _ => true
+            match p.get("atTop") {
+              True => true
+              False => false
+              _ =>
+                match p.get("context") {
+                  Object(o) => o.get("prev") is (None | Some(Null))
+                  _ => true
+                }
             }
           },
         },

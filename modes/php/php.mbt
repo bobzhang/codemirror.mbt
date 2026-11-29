@@ -36,7 +36,7 @@ pub fn State::tokenize_line(
   tab_size~ : Int32 = 8,
 ) -> Array[@tokenizer.Span] {
   let source = @tokenizer.Line::new(line, tab_size~)
-  let html = self.html.line_reader(source)
+  let html = self.html.raw_line_reader(source)
   let mut active : (@clike.State, (Int32) -> (Int32, String?))? = None
   let start_php = () => {
     @clike.State::new(
@@ -45,7 +45,7 @@ pub fn State::tokenize_line(
       base=self.html.indent("").unwrap_or(0),
     )
   }
-  @tokenizer.spans(line, pos => {
+  @lexer.spans_from_code_units(line, pos => {
     let read_php = p => {
       let read = match active {
         Some((child, read)) if physical_equal(child, p) => read
@@ -64,8 +64,8 @@ pub fn State::tokenize_line(
         pos == 0,
         start_php,
         read_php,
-        () => html(pos),
-        end => line[pos:end],
+        () => html(pos, pos),
+        end => line.unsafe_view(start=pos, end~),
       )
       if end > pos {
         break (end, style)
@@ -73,7 +73,7 @@ pub fn State::tokenize_line(
     } nobreak {
       abort("unreachable")
     }
-  }).collect()
+  })
 }
 
 ///|
