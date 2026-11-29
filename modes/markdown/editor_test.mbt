@@ -26,3 +26,26 @@ test "plain fences expose the actual closing line indentation" {
   ignore(state.token(closer))
   assert_eq(state.get("indentation"), Json::number(3))
 }
+
+///|
+test "a parent-consumed prefix participates in closing-fence eligibility" {
+  fn run(text : String, pos : Int32, logical_start : Int32) -> String? {
+    let state = @mode.start_state(
+      @mode.get_mode(@mode.ModeConfig::new(), @mode.ModeSpec::new("markdown")),
+    )
+    ignore(state.token(@mode.StringStream::new("~~~javascript")))
+    ignore(state.token(@mode.StringStream::new("/*")))
+    let line = @mode.StringStream::new(text)
+    line.line_start = logical_start
+    line.start = pos
+    line.pos = pos
+    while !line.eol() {
+      line.start = line.pos
+      ignore(state.token(line))
+    }
+    state.token(@mode.StringStream::new("*next*"))
+  }
+  assert_eq(run("{{x}}  ~~~", 5, 0), Some("comment"))
+  assert_eq(run("    ~~~", 3, 0), Some("comment"))
+  assert_eq(run("{{x}}  ~~~", 5, 5), Some("em"))
+}

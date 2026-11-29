@@ -132,6 +132,7 @@ pub fn State::tokenize_line(
   let mut same_line = false
   let cursor : Cursor[Child] = {
     string: text,
+    line_start: 0,
     pos: 0,
     start: 0,
     line_text: () => text,

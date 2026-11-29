@@ -971,10 +971,15 @@ fn[T] MdState::read(
     // the indentation or an entire delimiter inside a multiline token.
     if self.block == Local && self.fence is Some(opening) {
       let from = slice_index(stream.string, stream.pos)
-      let end = @tokenizer.whitespace_end(stream.string, from)
+      let origin = stream.line_start.max(0).min(stream.string.length())
+      let end = @tokenizer.whitespace_end(stream.string, origin)
       let list_indent = self.list_stack.last().unwrap_or(0)
-      let width = indentation_width(stream.string.unsafe_view(start=from, end~))
-      if width >= list_indent &&
+      let width = indentation_width(
+        stream.string.unsafe_view(start=origin, end~),
+      )
+      if from >= origin &&
+        from <= end &&
+        width >= list_indent &&
         width <= list_indent + 3 &&
         is_fence_end(stream.string, end, opening) {
         if self.local_state is None {
