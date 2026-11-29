@@ -50,3 +50,24 @@ test "a visible fragment can end inside the physical leading indentation" {
   assert_eq(line.segment(1, 2).indentation(), 3)
   assert_eq(line.segment(2, 5).indentation(), 7)
 }
+
+///|
+test "closing searches reuse escaped failures but count slashes from each requested origin" {
+  for
+    text in [
+      "x\\)y\\)z", "\\\\)tail", "\\\\\\)q", "x\\\\)x", "a\\)", "\\\\", "ab\\",
+    ] {
+    let source = @tokenizer.Line::new(text)
+    for i in 0..<=text.length() {
+      for end in i..<=text.length() {
+        let fragment = source.segment(i, end)
+        for pos in 0..<=fragment.text.length() {
+          assert_eq(
+            fragment.closing_delimiter(")", pos),
+            @tokenizer.closing_delimiter(fragment.text, ")", pos),
+          )
+        }
+      }
+    }
+  }
+}
