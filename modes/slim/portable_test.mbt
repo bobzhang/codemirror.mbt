@@ -53,23 +53,33 @@ test "built-in filters keep their own lexical state on each physical line" {
 
 ///|
 test "a configured Markdown fence receives mixed tab indentation at the physical offset" {
+  let calls = []
   let s = @slim.State::new(resolve_filter=name => {
     guard name == "markdown" else { return None }
     let md = @markdown.State::new(resolve_fence=label => {
       guard label == "cmake" else { return None }
       let cmake = @cmake.State::new()
-      Some(@markdown.FencedMode::new((line, _) => cmake.tokenize_line(line)))
+      Some(
+        @markdown.FencedMode::new((line, tab_size) => {
+          calls.push((line, tab_size))
+          cmake.tokenize_line(line)
+        }),
+      )
     })
     Some(
-      @slim.Filter::new(line => {
-        (start, pos) => md.raw_line_reader(line)(start, pos)
-      }),
+      @slim.Filter::new(line => md.raw_line_reader(line, detached_stream=true)),
     )
   })
   ignore(words(s, "markdown:"))
   ignore(words(s, "      ~~~cmake"))
   let tokens = s.tokenize_line("  \t  message(1)", tab_size=4)
   assert_true(tokens.contains({ start: 5, end: 12, style: Some("def"), }))
+  assert_eq(calls.length(), 1)
+  let opened = words(s, "      set(X \"open")
+  assert_true(opened.contains(("(", Some("bracket"))))
+  let closed = words(s, "      close\")")
+  assert_true(closed.contains((")", Some("bracket"))))
+  assert_eq(calls.length(), 3)
 }
 
 ///|
@@ -82,4 +92,30 @@ test "indented Sass and ERB dispatch back to the original Slim parser" {
   ignore(words(s, "  .x"))
   assert_true(words(s, "    color: red").contains(("color", Some("property"))))
   assert_true(words(s, "p tail").contains(("p", Some("tag"))))
+}
+
+///|
+test "only named filters use the resolver and Ruby interpolation preserves their physical reader" {
+  let requested = []
+  let lines = []
+  let s = @slim.State::new(resolve_filter=name => {
+    requested.push(name)
+    Some(
+      @slim.Filter::new(line => {
+        lines.push(line.text)
+        (_, pos) => (pos + 1, Some("custom"))
+      }),
+    )
+  })
+  ignore(words(s, "<b>content</b>"))
+  assert_eq(requested, [])
+  ignore(words(s, "ruby:"))
+  assert_true(words(s, "  a").contains(("a", Some("custom"))))
+  ignore(words(s, "builder:"))
+  let ts = words(s, "  a#{x}b#{y}c")
+  assert_eq(requested, ["ruby", "builder"])
+  assert_eq(lines, ["a", "a#{x}b#{y}c"])
+  for ch in ["a", "b", "c"] {
+    assert_true(ts.contains((ch, Some("custom"))))
+  }
 }

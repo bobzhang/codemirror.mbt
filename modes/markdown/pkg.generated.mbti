@@ -28,7 +28,7 @@ pub struct State {
 }
 pub fn State::indent(Self, String, full_line? : String) -> Int32?
 pub fn State::new(options? : Map[String, @json.Json], indent_unit? : Int32, resolve_fence? : (String) -> FencedMode?) -> Self
-pub fn State::raw_line_reader(Self, @tokenizer.Line, next_line? : String) -> (Int32, Int32) -> (Int32, String?)
+pub fn State::raw_line_reader(Self, @tokenizer.Line, next_line? : String, detached_stream? : Bool) -> (Int32, Int32) -> (Int32, String?)
 pub fn State::tokenize_line(Self, String, next_line? : String, tab_size? : Int32) -> Array[@tokenizer.Span]
 
 // Type aliases

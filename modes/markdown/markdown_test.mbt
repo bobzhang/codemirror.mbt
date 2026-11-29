@@ -266,3 +266,20 @@ test "a stateful custom fence sees blank content lines but not its closer" {
   ignore(md.tokenize_line("  ~~~"))
   assert_eq(seen, ["  ", "", "  x"])
 }
+
+///|
+test "a custom fence receives the caller's tab size on blank and nonblank content" {
+  let sizes = []
+  let st = @markdown.State::new(resolve_fence=_ => {
+    Some(
+      @markdown.FencedMode::new((_, size) => {
+        sizes.push(size)
+        []
+      }),
+    )
+  })
+  for line in ["```custom", "hi", "", "```"] {
+    ignore(st.tokenize_line(line, tab_size=0))
+  }
+  assert_eq(sizes, [0, 0])
+}

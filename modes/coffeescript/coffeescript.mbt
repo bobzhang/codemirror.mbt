@@ -252,7 +252,7 @@ fn State::reader(
     start: 0,
     line_start: source.start,
     width,
-    slice: (a, b) => line.clamped_view(start=a, end=b).to_owned(),
+    slice: (a, b) => @lexer.scalar_slice(line, a, b),
     indentation: () => source.indentation(),
     column: pos => source.column(pos),
   }

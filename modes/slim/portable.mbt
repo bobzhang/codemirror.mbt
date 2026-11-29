@@ -46,9 +46,6 @@ pub fn State::new(
     if name == "ruby" {
       return Ruby(@ruby.State::new(indent_unit~))
     }
-    if resolve_filter is Some(resolve) && resolve(name) is Some(filter) {
-      return Other(filter)
-    }
     let filter = match name {
       "html" => {
         let s = @htmlmixed.State::new(indent_unit~)
@@ -93,10 +90,9 @@ pub fn State::new(
         let s = @markdown.State::new(indent_unit~)
         // Slim hands Markdown a fresh StringStream for every callback, even on
         // the same line. Markdown uses that identity to reset its block state.
-        Filter::new(
-          line => (start, pos) => s.raw_line_reader(line)(start, pos),
-          blank=() => ignore(s.tokenize_line("")),
-        )
+        Filter::new(line => s.raw_line_reader(line, detached_stream=true), blank=() => {
+          ignore(s.tokenize_line(""))
+        })
       }
       _ => Filter::new(line => (_, _) => (line.text.length(), None))
     }
@@ -105,6 +101,13 @@ pub fn State::new(
   {
     model: SlimState::new({
       fresh,
+      filter: name => {
+        if resolve_filter is Some(resolve) && resolve(name) is Some(filter) {
+          Other(filter)
+        } else {
+          fresh(name)
+        }
+      },
       at_base: c => c is Ruby(s) && s.at_base(),
       has_parent: c => c is Ruby(s) && s.has_parent_context(),
     }),
@@ -125,13 +128,17 @@ pub fn State::tokenize_line(
     return []
   }
   let source = @tokenizer.Line::new(line, tab_size~)
-  let mut active : (Embedded, Int32?, (Int32, Int32) -> (Int32, String?))? = None
+  // A named filter uses a detached stream. Ruby interpolations use the host
+  // stream and must leave the current filter's line reader intact.
+  let active : FixedArray[
+    (Embedded, Int32?, (Int32, Int32) -> (Int32, String?))?,
+  ] = FixedArray::make(2, None)
   let stream : Stream[Embedded] = {
     string: line,
     start: 0,
     pos: 0,
     line_start: 0,
-    slice: (a, b) => line.clamped_view(start=a, end=b).to_owned(),
+    slice: (a, b) => @lexer.scalar_slice(line, a, b),
     column_at: at => source.column(at),
     find_column: (end, goal) => {
       let mut col = 0
@@ -148,7 +155,8 @@ pub fn State::tokenize_line(
     },
     child: (child, s, offset) => {
       let origin = offset.unwrap_or(0)
-      let read = match active {
+      let slot = if offset is Some(_) { 1 } else { 0 }
+      let read = match active[slot] {
         Some((prev, at, read)) if physical_equal(prev, child) && at == offset =>
           read
         _ => {
@@ -161,7 +169,7 @@ pub fn State::tokenize_line(
             )
           }
           let read = child.reader(visible)
-          active = Some((child, offset, read))
+          active[slot] = Some((child, offset, read))
           read
         }
       }

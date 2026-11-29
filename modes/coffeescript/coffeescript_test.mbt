@@ -78,3 +78,12 @@ test "supplementary fallback characters span one scalar across line endings" {
   assert_eq(ls[2], [{ start: 0, end: 2, style: Some("error"), }])
   assert_eq(ls[3], [])
 }
+
+///|
+test "raw token slices preserve signed and split-scalar editor classification" {
+  let state = @coffeescript.State::new()
+  let read = state.raw_line_reader(@tokenizer.Line::new("😀"))
+  assert_eq(read(0, 0), (1, Some("error")))
+  assert_eq(read(1, 1), (2, Some("error")))
+  assert_eq(state.indent("x"), 0)
+}

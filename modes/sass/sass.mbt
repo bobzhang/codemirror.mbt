@@ -437,9 +437,7 @@ pub fn State::raw_line_reader(
       line_start: source.start,
       trailing_start,
       indentation: () => source.indentation(),
-      lower: (text, a, b) => {
-        text.clamped_view(start=a, end=b).to_owned().to_lower()
-      },
+      lower: (text, a, b) => @lexer.scalar_slice(text, a, b).to_lower(),
     }
     let style = self.read(cursor)
     (cursor.pos, style)

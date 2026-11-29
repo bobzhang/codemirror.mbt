@@ -93,6 +93,7 @@ priv struct Stack[T] {
 ///|
 priv struct Conf[T] {
   fresh : (String) -> T
+  filter : (String) -> T
   at_base : (T) -> Bool
   has_parent : (T) -> Bool
 }
@@ -239,7 +240,7 @@ fn[T] start_attribute_wrapper_mode(
 
 ///|
 fn[T] start_sub_mode(mode : String, state : SlimState[T]) -> String? {
-  state.sub_state = Some((state.conf.fresh)(mode))
+  state.sub_state = Some((state.conf.filter)(mode))
   push_stack(state, "sub", state.indented + 1, state.line)
   state.line = FirstSub
   state.tokenize = state.line

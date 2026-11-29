@@ -84,3 +84,11 @@ test "long interior value whitespace precedes a value and true trailing whitespa
   assert_eq(tokens[tokens.length() - 2].style, Some("unit"))
   assert_eq(tokens.last().unwrap().end, line.length())
 }
+
+///|
+test "raw token slices preserve signed and split-scalar editor classification" {
+  let read = @sass.State::new().raw_line_reader(
+    @tokenizer.Line::new("color: red"),
+  )
+  assert_eq(read(-1, 0), (5, Some("tag")))
+}

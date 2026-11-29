@@ -87,35 +87,37 @@ pub fn register() -> Unit {
       "html": @mode.get_mode(config, @mode.ModeSpec::new("htmlmixed")),
       "ruby": @mode.get_mode(config, @mode.ModeSpec::new("ruby")),
     }
-    let conf : Conf[Child] = {
-      fresh: name => {
-        let mode = match modes.get(name) {
-          Some(m) => m
-          None => {
-            let query = embedded
-              .search_by(e => e.0 == name)
-              .map(i => embedded[i].1)
-              .unwrap_or("undefined")
-            let m = match @mode.mime_spec(query) {
-              Some(spec) => @mode.get_mode(config, spec)
-              None =>
-                @mode.get_mode(
-                  config,
-                  @mode.ModeSpec::new(
-                    if @mode.has_mode(query) {
-                      query
-                    } else {
-                      "null"
-                    },
-                  ),
-                )
-            }
-            modes[name] = m
-            m
+    fn fresh(name) {
+      let mode = match modes.get(name) {
+        Some(m) => m
+        None => {
+          let query = embedded
+            .search_by(e => e.0 == name)
+            .map(i => embedded[i].1)
+            .unwrap_or("undefined")
+          let m = match @mode.mime_spec(query) {
+            Some(spec) => @mode.get_mode(config, spec)
+            None =>
+              @mode.get_mode(
+                config,
+                @mode.ModeSpec::new(
+                  if @mode.has_mode(query) {
+                    query
+                  } else {
+                    "null"
+                  },
+                ),
+              )
           }
+          modes[name] = m
+          m
         }
-        { mode, state: @mode.start_state(mode), }
-      },
+      }
+      { mode, state: @mode.start_state(mode), }
+    }
+    let conf : Conf[Child] = {
+      fresh,
+      filter: fresh,
       at_base: c => {
         match c.state.get("tokenize") {
           Array(a) => a.length() == 1

@@ -96,3 +96,9 @@ test "attribute bracket matching uses the exact tag spelling and accepts a prefi
   assert_eq(words(@stylus.State::new(), "p [pre]")[0], ("p", Some("atom")))
   assert_eq(words(@stylus.State::new(), "P [pre]")[0], ("P", Some("tag")))
 }
+
+///|
+test "raw token slices preserve signed and split-scalar editor classification" {
+  let read = @stylus.State::new().raw_line_reader(@tokenizer.Line::new("if"))
+  assert_eq(read(-1, 0), (2, Some("variable-2")))
+}

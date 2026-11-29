@@ -51,19 +51,7 @@ pub fn State::raw_line_reader(
       pos,
       line_start: source.start,
       indent: () => source.indentation(),
-      slice: (a, b) => {
-        if a >= 0 &&
-          b <= line.length() &&
-          a < b &&
-          (
-            line[a].is_trailing_surrogate() ||
-            line[b - 1].is_leading_surrogate()
-          ) {
-          "\uFFFD"
-        } else {
-          line.clamped_view(start=a, end=b).to_owned()
-        }
-      },
+      slice: (a, b) => @lexer.scalar_slice(line, a, b),
     }
     let style = self.read(stream)
     (stream.pos, style)

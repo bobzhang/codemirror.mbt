@@ -49,7 +49,7 @@ pub fn Line::new(
     columns: {
       text,
       origin_column: origin,
-      tab_size: size,
+      tab_size,
       indentation: indent - origin,
       whitespace_end: prefix,
       last_offset: 0,
@@ -74,9 +74,10 @@ pub fn Line::column(self : Line, offset : Int32) -> Int32 {
     physical.last_offset = 0
     physical.last_column = 0
   }
+  let size = if physical.tab_size == 0 { 8 } else { physical.tab_size }
   for i in physical.last_offset..<offset {
     physical.last_column += if physical.text[i] == '\t' {
-      physical.tab_size - physical.last_column % physical.tab_size
+      size - physical.last_column % size
     } else {
       1
     }

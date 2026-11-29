@@ -184,11 +184,13 @@ pub fn State::tokenize_line(
 
 ///|
 /// Read one Markdown transition on a physical line. A host can retain its
-/// original token start and handle zero-width transitions.
+/// original token start and handle zero-width transitions. Set `detached_stream`
+/// when the host constructs a distinct stream for each token of the same line.
 pub fn State::raw_line_reader(
   self : State,
   source : @tokenizer.Line,
   next_line? : String,
+  detached_stream~ : Bool = false,
 ) -> (Int32, Int32) -> (Int32, String?) {
   let text = source.text
   let mut raw : (Builtin, (Int32, Int32) -> (Int32, String?))? = None
@@ -220,8 +222,8 @@ pub fn State::raw_line_reader(
           let read = match fenced {
             Some(cached) => cached
             None => {
-              let reader=mode.line_reader(text,source.tab_size())
-              fenced=Some(reader)
+              let reader = mode.line_reader(text, source.tab_size())
+              fenced = Some(reader)
               reader
             }
           }
@@ -235,7 +237,7 @@ pub fn State::raw_line_reader(
     cursor.start = start
     cursor.pos = pos
     let style = self.markdown.read(cursor, same_line)
-    same_line = true
+    same_line = !detached_stream
     (cursor.pos, style)
   }
 }
