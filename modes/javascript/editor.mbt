@@ -140,22 +140,29 @@ pub fn javascript_mode(
     },
   )
   m.funcs["skipExpression"] = st => st.get("skipExpression")
-  m.stream_funcs["expressionAllowed"] = (stream, st) => {
-    Json::boolean(
-      (
-        st.get("tokenizeIsBase") is True &&
-        (match st.get("lastType") {
-          String(t) => allows_expression(t)
-          _ => false
-        })
-      ) ||
-      (
-        st.get("lastType") == Json::string("quasi") &&
-        follows_quasi_brace(stream.string, stream.pos)
-      ),
-    )
-  }
+  m.stream_funcs["expressionAllowed"] = editor_expression_allowed
   m
+}
+
+///|
+/// The built-in editor predicate for an embedded expression at the stream position.
+pub fn editor_expression_allowed(
+  stream : @mode.StringStream,
+  st : &@mode.ModeState,
+) -> Json {
+  Json::boolean(
+    (
+      st.get("tokenizeIsBase") is True &&
+      (match st.get("lastType") {
+        String(t) => allows_expression(t)
+        _ => false
+      })
+    ) ||
+    (
+      st.get("lastType") == Json::string("quasi") &&
+      follows_quasi_brace(stream.string, stream.pos)
+    ),
+  )
 }
 
 ///|

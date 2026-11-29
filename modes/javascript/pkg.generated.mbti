@@ -4,9 +4,12 @@ package "bobzhang/codemirror/modes/javascript"
 import {
   "bobzhang/codemirror/mode",
   "bobzhang/codemirror/tokenizer",
+  "moonbitlang/core/json",
 }
 
 // Values
+pub fn editor_expression_allowed(@mode.StringStream, &@mode.ModeState) -> @json.Json
+
 pub fn javascript_mode(@mode.ModeConfig, @mode.ModeSpec) -> @mode.Mode
 
 pub fn register() -> Unit
