@@ -20,20 +20,37 @@ fn token_string(
   st : State,
   quote : UInt16,
 ) -> (String?, String?) {
-  let mut escaped = false
-  while stream.next() is Some(c) {
-    if c == quote && !escaped {
-      if quote == ')' {
-        stream.pos -= 1
+  let line = stream.line
+  let from = stream.pos.max(0).min(line.length())
+  let delimiter = match quote {
+    ')' => ")"
+    '"' => "\""
+    _ => "'"
+  }
+  // A failed or distant lookup can be shared by sibling style elements on
+  // one physical line. Only backslashes immediately before a candidate affect it.
+  fn escaped(end) {
+    let mut i = end
+    while i > from && line[i - 1] == '\\' {
+      i -= 1
+    }
+    (end - i) % 2 == 1
+  }
+  for pos = from {
+    match (stream.find_literal)(delimiter, pos) {
+      Some(end) if escaped(end) => continue end + 1
+      Some(end) => {
+        stream.pos = if quote == ')' { end } else { end + 1 }
+        st.tokenize = None
       }
-      st.tokenize = None
-      break
+      None => {
+        stream.pos = stream.pos.max(line.length())
+        if quote != ')' && !escaped(line.length()) {
+          st.tokenize = None
+        }
+      }
     }
-    escaped = !escaped && c == '\\'
-  } nobreak {
-    if !escaped && quote != ')' {
-      st.tokenize = None
-    }
+    break
   }
   (Some("string"), Some("string"))
 }

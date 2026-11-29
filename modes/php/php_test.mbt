@@ -90,3 +90,17 @@ test "apparent HTML closing tags inside PHP leave embedded CSS and JS ready to r
   let inline = words(s, "/* x => */<?php echo 0; ?>   y;<?php echo 1; ?>")
   assert_true(inline.contains(("y", Some("variable"))))
 }
+
+///|
+test "PHP style siblings keep an unquoted CSS URL open through an island" {
+  let s = @php.State::new()
+  ignore(s.tokenize_line("<?php $end = ')'; ?>"))
+  let rule = "<style>a{background:url(x<?= $end ?>}</style>"
+  let tokens = words(s, rule.repeat(256))
+  assert_eq(tokens.filter(t => t == ("$end", Some("variable-2"))).length(), 256)
+  assert_eq(
+    tokens.filter(t => t == ("background", Some("property"))).length(),
+    256,
+  )
+  assert_true(words(s, "<p>after</p>").contains(("p", Some("tag"))))
+}
