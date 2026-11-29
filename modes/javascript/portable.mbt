@@ -159,3 +159,29 @@ pub fn tokenize(
   .map(line => state.tokenize_line(line, tab_size~))
   .collect()
 }
+
+///|
+/// Advance the JavaScript parser past one expression supplied by an embedded mode.
+pub fn State::skip_expression(self : State) -> Unit {
+  ignore(parse_js(self, Some("atom"), "atom", "true", Cursor::empty()))
+}
+
+///|
+/// The indentation of the current JavaScript lexical context.
+pub fn State::lexical_indent(self : State) -> Int32 {
+  self.lexical.indented
+}
+
+///|
+fn Cursor::empty() -> Cursor {
+  {
+    string: "",
+    pos: 0,
+    start: 0,
+    line_start: 0,
+    whitespace_end: () => 0,
+    column: () => 0,
+    indentation: () => 0,
+    width: _ => 1,
+  }
+}

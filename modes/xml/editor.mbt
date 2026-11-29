@@ -68,9 +68,7 @@ impl @mode.ModeState for State with fn get(self, key) {
       }
     // Side-effecting accessor backing the mode's `skipAttribute` helper.
     "skipAttribute" => {
-      if self.state is AttrValue {
-        self.state = Attr
-      }
+      self.skip_attribute()
       Json::null()
     }
     "inText" => Json::boolean(self.tokenize is InText)

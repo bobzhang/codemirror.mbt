@@ -357,6 +357,7 @@ pub fn State::indent(
   self : State,
   text_after : String,
   full_line~ : String = "",
+  ignore_tag~ : Bool = false,
 ) -> Int32? {
   let conf = self.conf
   let mut context = self.context
@@ -378,7 +379,7 @@ pub fn State::indent(
   }
   // Indent the starts of attribute names.
   match self.tag_name {
-    Some(tn) =>
+    Some(tn) if !ignore_tag =>
       return Some(
         if conf.multiline_tag_indent_past_tag {
           self.tag_start.unwrap_or(0) + tn.length() + 2
@@ -387,7 +388,7 @@ pub fn State::indent(
           conf.indent_unit * conf.multiline_tag_indent_factor
         },
       )
-    None => ()
+    _ => ()
   }
   if conf.align_cdata && text_after.contains("<![CDATA[") {
     return Some(0)
@@ -516,4 +517,31 @@ pub fn tokenize(
   @tokenizer.lines(text)
   .map(line => state.tokenize_line(line, tab_size~))
   .collect()
+}
+
+///|
+/// Treat an attribute supplied by an embedded expression as complete.
+pub fn State::skip_attribute(self : State) -> Unit {
+  if self.state is AttrValue {
+    self.state = Attr
+  }
+}
+
+///|
+/// Whether the XML parser currently has an open element.
+pub fn State::in_element(self : State) -> Bool {
+  self.context is Some(_)
+}
+
+///|
+/// Whether an open enclosing element started its line.
+pub fn State::element_starts_line(self : State) -> Bool {
+  let mut c = self.context
+  while c is Some(cx) {
+    if cx.start_of_line {
+      return true
+    }
+    c = cx.prev
+  }
+  false
 }
