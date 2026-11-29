@@ -59,12 +59,14 @@ fn follows_quasi_brace(line : String, pos : Int32) -> Bool {
 }
 
 ///|
-fn expression_allowed(stream : Cursor, st : State, back_up : Int32) -> Bool {
-  (st.tokenize == Base && allows_expression(st.last_type)) ||
-  (
-    st.last_type == "quasi" &&
-    follows_quasi_brace(stream.string, stream.pos - back_up)
-  )
+/// Whether an embedded expression can start at a UTF-16 offset in this line.
+pub fn State::expression_allowed(
+  self : State,
+  line : String,
+  pos : Int32,
+) -> Bool {
+  (self.tokenize == Base && allows_expression(self.last_type)) ||
+  (self.last_type == "quasi" && follows_quasi_brace(line, pos))
 }
 
 ///|
@@ -290,7 +292,7 @@ fn token_base(stream : Cursor, st : State) -> String? {
         stream.pos = line.length()
         return ret(st, "comment", style="comment")
       }
-      if expression_allowed(stream, st, 1) {
+      if st.expression_allowed(stream.string, stream.pos - 1) {
         read_regexp(stream)
         return ret(st, "regexp", style="string-2")
       }
