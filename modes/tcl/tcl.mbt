@@ -106,10 +106,16 @@ fn State::word_style(
 ///|
 /// Upstream passes /"/ to skipTo, which searches for the three literal units.
 fn State::skip_quote(self : State, line : String, next : Int32) -> Int32 {
-  if self.missing_quote is Some((previous, from)) &&
-    next >= from &&
-    physical_equal(previous, line) {
-    return next
+  if self.missing_quote is Some((previous, from)) {
+    if physical_equal(previous, line) {
+      // Equal JS strings can have different backing storage after an edit.
+      self.missing_quote = Some((line, from))
+      if next >= from {
+        return next
+      }
+    } else {
+      self.missing_quote = None
+    }
   }
   match line[next:].find("/\"/") {
     Some(i) => next + i
