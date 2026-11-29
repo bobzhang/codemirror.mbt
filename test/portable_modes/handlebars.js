@@ -27,5 +27,5 @@ ADDON_CASES.runmode_handlebars=async()=>{
   const copy=CodeMirror.copyState(mode,st)
   rows.push(line(st,'{{!x'),line(copy,'{{else}}'))
   return JSON.stringify([rows,runModeTranscript('text/x-handlebars-template','{{href value=\'url\'}}'),
-    runModeTranscript(spec,demo),runModeTranscript(spec,'<script>\nconst result =\n/* x => */{{!a}}   y;{{!b}}\n</script>'),runModeTranscript(spec,"<b title='{{foo}}'>{{#if ok}}😀</b><script>const x={{n}}</script>")])
+    runModeTranscript(spec,demo),runModeTranscript(spec,'<script>\nconst f=x=>{{!c}}y=>y{{!d}};\n</script>'),runModeTranscript(spec,'<script>\nconst result =\n/* x => */{{!a}}   y;{{!b}}\n</script>'),runModeTranscript(spec,"<b title='{{foo}}'>{{#if ok}}😀</b><script>const x={{n}}</script>")])
 }

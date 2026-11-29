@@ -5,8 +5,7 @@
 pub struct Line {
   text : String
   start : Int32
-  // Physical UTF-16 offset of this fragment's first code unit.
-  offset : Int32
+  priv offset : Int32
   priv columns : Columns
 }
 
@@ -98,6 +97,16 @@ pub fn Line::segment(self : Line, from : Int32, to : Int32) -> Line {
     offset: self.offset + from,
     columns: self.columns,
   }
+}
+
+///|
+/// A view of this fragment backed by the physical line. Its start offset
+/// and backing text support lookbehind without allocating a prefix.
+pub fn Line::physical_view(self : Line) -> StringView {
+  self.columns.text.unsafe_view(
+    start=self.offset,
+    end=self.offset + self.text.length(),
+  )
 }
 
 ///|

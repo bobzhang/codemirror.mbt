@@ -67,21 +67,25 @@ fn type_annotation(line : String, start : Int32, arrow : Int32) -> Int32? {
 ///|
 fn find_fat_arrow(stream : Cursor, st : State) -> Unit {
   st.fat_arrow_at = None
-  let line = stream.string
-  let start = stream.start.max(0).min(line.length())
-  guard line.unsafe_view(start~, end=line.length()).find("=>") is Some(offset) else {
+  let fragment = stream.string
+  let start = stream.start.max(0).min(fragment.length())
+  guard fragment.unsafe_view(start~, end=fragment.length()).find("=>")
+    is Some(offset) else {
     return
   }
   let mut arrow = start + offset
-  let from = slice_index(line, stream.start)
+  let from = slice_index(fragment, stream.start)
   if st.conf.is_ts &&
     from <= arrow &&
-    type_annotation(line, from, arrow) is Some(n) {
+    type_annotation(fragment, from, arrow) is Some(n) {
     arrow = n
   }
   let mut depth = 0
   let mut saw = false
-  let mut pos = arrow - 1
+  // The right-hand search stays bounded by the surrounding template, while
+  // the backward scan can inspect the entire physical prefix.
+  let line = stream.physical.data()
+  let mut pos = stream.physical.start_offset() + arrow - 1
   while pos >= 0 {
     let ch = line[pos]
     match ch {
@@ -121,6 +125,6 @@ fn find_fat_arrow(stream : Cursor, st : State) -> Unit {
     pos -= 1
   }
   if saw && depth == 0 {
-    st.fat_arrow_at = Some(stream.origin + pos.max(0))
+    st.fat_arrow_at = Some(pos.max(0))
   }
 }

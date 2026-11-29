@@ -79,3 +79,13 @@ test "incomplete parent paths are one unstyled span" {
     styled(s, "{{../../..//each}}").contains(("/each", Some("keyword"))),
   )
 }
+
+///|
+test "arrow parameter lookbehind can cross preceding template tags" {
+  let html = @htmlmixed.State::new()
+  let s = @handlebars.State::new(base=source => html.line_reader(source))
+  ignore(styled(s, "<script>"))
+  let row = s.tokenize_line("const f=x=>{{!c}}y=>y{{!d}};")
+  assert_true(row.contains({ start: 17, end: 18, style: Some("variable"), }))
+  assert_true(row.contains({ start: 20, end: 21, style: Some("variable"), }))
+}
