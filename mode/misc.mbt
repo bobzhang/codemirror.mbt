@@ -25,6 +25,9 @@ pub fn count_column(
     }
   }
   for i = start_index, n = start_value {
+    if i >= end {
+      return n + (end - i)
+    }
     let next_tab = @js.str_index_of(string, "\t", i)
     if next_tab < 0 || next_tab >= end {
       return n + (end - i)
