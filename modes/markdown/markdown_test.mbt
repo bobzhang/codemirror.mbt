@@ -147,6 +147,9 @@ test "only a line-initial fence within three columns closes even inside a child 
       ("    ", false),
       ("\t", false),
       ("x", false),
+      ("\u{B}", false),
+      ("\u{A0}", false),
+      ("\u{2028}", false),
     ] {
     let s = @markdown.State::new()
     ignore(s.tokenize_line("~~~javascript"))
@@ -216,9 +219,26 @@ test "HTML indentation uses Markdown's token start after a failed seven-hash hea
 
 ///|
 test "embedded CSS preserves the raw styles on either side of an astral boundary" {
-  let s = @markdown.State::new()
-  ignore(s.tokenize_line("<style>"))
-  let row = s.tokenize_line("😀f()")
-  assert_eq(row[0], { start: 0, end: 2, style: None, })
-  assert_eq(row[1], { start: 2, end: 3, style: Some("variable callee"), })
+  for prefix in [["<style>"], ["~~~css"], ["~~~html", "<style>"]] {
+    let s = @markdown.State::new()
+    for line in prefix {
+      ignore(s.tokenize_line(line))
+    }
+    let row = s.tokenize_line("😀f()")
+    assert_eq(row[0], { start: 0, end: 2, style: None, })
+    assert_eq(row[1], { start: 2, end: 3, style: Some("variable callee"), })
+  }
+}
+
+///|
+test "raw HTML script lookahead matches the editor up to its clipped token boundary" {
+  for prefix in [[], ["~~~html"]] {
+    let md = @markdown.State::new()
+    for line in prefix {
+      ignore(md.tokenize_line(line))
+    }
+    let row = md.tokenize_line("<script>async /*</script>*/ f")
+    assert_true(row.contains({ start: 8, end: 13, style: Some("keyword"), }))
+    assert_true(row.contains({ start: 14, end: 16, style: Some("comment"), }))
+  }
 }

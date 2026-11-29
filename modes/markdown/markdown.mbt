@@ -972,7 +972,9 @@ fn[T] MdState::read(
     if self.block == Local && self.fence is Some(opening) {
       let from = slice_index(stream.string, stream.pos)
       let origin = stream.line_start.max(0).min(stream.string.length())
-      let end = @tokenizer.whitespace_end(stream.string, origin.min(from))
+      let end = @lexer.take_while(stream.string, origin.min(from), c => {
+        c is (' ' | '\t')
+      })
       let list_indent = self.list_stack.last().unwrap_or(0)
       let width = indentation_width(
         stream.string.unsafe_view(start=origin.min(end), end~),
