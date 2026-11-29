@@ -208,6 +208,23 @@ pub fn State::raw_line_reader(
 }
 
 ///|
+/// Read one raw Ruby token at a UTF-16 offset. An embedding mode can retain
+/// Ruby state while combining code-unit callbacks into scalar-aligned spans.
+pub fn State::code_unit_reader(
+  self : State,
+  source : @tokenizer.Line,
+) -> (Int32) -> (Int32, String?) {
+  let read = self.raw_line_reader(source)
+  pos => read(pos, pos)
+}
+
+///|
+/// Whether a host delimiter can close a Ruby attribute expression.
+pub fn State::at_base(self : State) -> Bool {
+  self.tokenize.length() == 1
+}
+
+///|
 /// Tokenize a Ruby document into line-relative UTF-16 spans.
 pub fn tokenize(
   text : String,
