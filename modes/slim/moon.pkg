@@ -4,6 +4,7 @@ import {
   "bobzhang/codemirror/modes/ruby",
   "bobzhang/codemirror/modes/htmlmixed",
   "bobzhang/codemirror/modes/css",
+  "bobzhang/codemirror/modes/coffeescript",
   "bobzhang/codemirror/modes/javascript",
   "bobzhang/codemirror/modes/markdown",
 }

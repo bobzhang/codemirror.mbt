@@ -192,6 +192,16 @@ pub fn State::code_unit_reader(
   self : State,
   source : @tokenizer.Line,
 ) -> (Int32) -> (Int32, String?) {
+  let read = self.raw_line_reader(source)
+  pos => read(pos, pos)
+}
+
+///|
+/// Read one editor callback while retaining the enclosing token start.
+pub fn State::raw_line_reader(
+  self : State,
+  source : @tokenizer.Line,
+) -> (Int32, Int32) -> (Int32, String?) {
   let input : Input = {
     line: source.text,
     pos: 0,
@@ -199,11 +209,11 @@ pub fn State::code_unit_reader(
     line_start: source.start,
     punc: None,
   }
-  pos => {
+  (start, pos) => {
     input.pos = pos
-    input.start = pos
+    input.start = start
     let style = self.read_token(input, () => source.indentation(), () => {
-      source.column(pos)
+      source.column(start)
     })
     (input.pos, style)
   }
@@ -213,6 +223,12 @@ pub fn State::code_unit_reader(
 /// Whether a host delimiter can close a Ruby attribute expression.
 pub fn State::at_base(self : State) -> Bool {
   self.tokenize.length() == 1
+}
+
+///|
+/// Whether a delimiter is nested in a Ruby context.
+pub fn State::has_parent_context(self : State) -> Bool {
+  self.context.prev is Some(_)
 }
 
 ///|

@@ -136,14 +136,38 @@ pub fn State::tokenize_line(
     ignore(blank_line(self.markdown))
     return []
   }
-  let source = @tokenizer.Line::new(text, tab_size~)
+  let read = self.raw_line_reader(
+    @tokenizer.Line::new(text, tab_size~),
+    next_line?,
+  )
+  @lexer.spans_from_code_units(text, pos => {
+    for _ in 0..<10 {
+      let (end, style) = read(pos, pos)
+      if end > pos {
+        break (end, style)
+      }
+    } nobreak {
+      abort("Markdown mode did not advance")
+    }
+  })
+}
+
+///|
+/// Read one Markdown transition on a physical line. A host can retain its
+/// original token start and handle zero-width transitions.
+pub fn State::raw_line_reader(
+  self : State,
+  source : @tokenizer.Line,
+  next_line? : String,
+) -> (Int32, Int32) -> (Int32, String?) {
+  let text = source.text
   let mut raw : (Builtin, (Int32, Int32) -> (Int32, String?))? = None
   let mut fenced : Array[@tokenizer.Span]? = None
   let mut fence_index = 0
   let mut same_line = false
   let cursor : Cursor[Child] = {
     string: text,
-    line_start: 0,
+    line_start: source.start,
     pos: 0,
     start: 0,
     line_text: () => text,
@@ -167,7 +191,7 @@ pub fn State::tokenize_line(
           let spans = match fenced {
             Some(tokens) => tokens
             None => {
-              let tokens = (mode.tokenize_line)(text, tab_size)
+              let tokens = (mode.tokenize_line)(text, source.tab_size())
               fenced = Some(tokens)
               tokens
             }
@@ -188,19 +212,13 @@ pub fn State::tokenize_line(
       }
     },
   }
-  @lexer.spans_from_code_units(text, pos => {
-    cursor.start = pos
+  (start, pos) => {
+    cursor.start = start
     cursor.pos = pos
-    for _ in 0..<10 {
-      let style = self.markdown.read(cursor, same_line)
-      same_line = true
-      if cursor.pos > pos {
-        break (cursor.pos, style)
-      }
-    } nobreak {
-      abort("Markdown mode did not advance")
-    }
-  })
+    let style = self.markdown.read(cursor, same_line)
+    same_line = true
+    (cursor.pos, style)
+  }
 }
 
 ///|

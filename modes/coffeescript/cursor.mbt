@@ -91,18 +91,3 @@ fn Cursor::match_str(
     false
   }
 }
-
-///|
-fn count_columns(
-  line : String,
-  start : Int32,
-  end : Int32,
-  col : Int32,
-  tab : Int32,
-) -> Int32 {
-  let mut column = col
-  for i in start..<end {
-    column += if line[i] == '\t' { tab - column % tab } else { 1 }
-  }
-  column
-}

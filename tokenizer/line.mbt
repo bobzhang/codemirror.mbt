@@ -115,3 +115,9 @@ pub fn Line::physical_view(self : Line) -> StringView {
 pub fn Line::whitespace_end(self : Line) -> Int32 {
   self.columns.whitespace_end - self.offset
 }
+
+///|
+/// Tab width used for this line's visual columns and embedded readers.
+pub fn Line::tab_size(self : Line) -> Int32 {
+  self.columns.tab_size
+}
