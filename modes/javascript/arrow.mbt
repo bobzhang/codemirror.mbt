@@ -67,22 +67,66 @@ fn type_annotation(line : String, start : Int32, arrow : Int32) -> Int32? {
 ///|
 fn find_fat_arrow(stream : Cursor, st : State) -> Unit {
   st.fat_arrow_at = None
-  let line = stream.string
-  let start = stream.start.max(0).min(line.length())
-  guard line.unsafe_view(start~, end=line.length()).find("=>") is Some(offset) else {
+  // Work in physical UTF-16 coordinates throughout. An enclosing template
+  // can clip the right edge while leaving the full prefix visible to lookbehind.
+  let physical = stream.physical
+  let line = physical.data()
+  let limit = physical.start_offset() + physical.length()
+  let raw = physical.start_offset() + stream.start
+  let start = raw.max(0).min(limit)
+  guard line.unsafe_view(start~, end=limit).find("=>") is Some(offset) else {
     return
   }
   let mut arrow = start + offset
-  let from = slice_index(line, stream.start)
+  let from = if raw < 0 { (limit + raw).max(0) } else { start }
   if st.conf.is_ts &&
     from <= arrow &&
-    type_annotation(line, from, arrow) is Some(n) {
-    arrow = n
+    type_annotation(line, from, arrow) is Some(relative) {
+    // CodeMirror assigns RegExp.exec(slice(start, arrow)).index directly.
+    // That substring-relative index becomes the absolute search position.
+    arrow = relative
   }
+  let floor = physical.start_offset().min(raw).max(0)
+  st.fat_arrow_at = scan_arrow(line, arrow, st.conf.word_at, floor)
+}
+
+///|
+priv enum Arrow {
+  At(Int32)
+  // An embedding may resume at an earlier column, even on a later line that
+  // starts in the outer template. Resolve the original prefix only on demand.
+  Earlier(Int32, String, Int32)
+}
+
+///|
+fn State::arrow_at(self : State, at : Int32) -> Bool {
+  match self.fat_arrow_at {
+    Some(Earlier(floor, line, arrow)) if at < floor => {
+      self.fat_arrow_at = scan_arrow(line, arrow, self.conf.word_at, 0)
+      self.fat_arrow_at is Some(At(pos)) && pos == at
+    }
+    Some(At(pos)) => pos == at
+    _ => false
+  }
+}
+
+///|
+fn scan_arrow(
+  line : String,
+  arrow : Int32,
+  word_at : (String, Int32) -> Bool,
+  floor : Int32,
+) -> Arrow? {
+  // A separator just before the fragment can bind its first token. Resolve
+  // nearby earlier candidates immediately, with bounded work per sibling.
+  let cutoff = (floor - 32).max(0)
   let mut depth = 0
   let mut saw = false
   let mut pos = arrow - 1
   while pos >= 0 {
+    if pos < cutoff {
+      return Some(Earlier(floor, line, arrow))
+    }
     let ch = line[pos]
     match ch {
       '(' | '[' | '{' => {
@@ -99,11 +143,14 @@ fn find_fat_arrow(stream : Cursor, st : State) -> Unit {
         }
       }
       ')' | ']' | '}' => depth += 1
-      _ if (st.conf.word_at)(line, pos) => saw = true
+      _ if word_at(line, pos) => saw = true
       '"' | '\'' | '/' | '`' =>
         while true {
           if pos == 0 {
-            return
+            return None
+          }
+          if pos <= cutoff {
+            return Some(Earlier(floor, line, arrow))
           }
           let before = line[pos - 1]
           if before == ch && line.get(pos - 2) != Some('\\') {
@@ -121,6 +168,8 @@ fn find_fat_arrow(stream : Cursor, st : State) -> Unit {
     pos -= 1
   }
   if saw && depth == 0 {
-    st.fat_arrow_at = Some(pos.max(0))
+    Some(At(pos.max(0)))
+  } else {
+    None
   }
 }

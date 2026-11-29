@@ -3,6 +3,7 @@ priv struct Cursor {
   string : String
   mut pos : Int32
   mut start : Int32
+  physical : StringView
   line_start : Int32
   closing_delimiter : (String, Int32) -> (Int32?, Bool)
   find_literal : (String, Int32) -> Int32?
