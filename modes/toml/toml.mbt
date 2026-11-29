@@ -47,16 +47,14 @@ fn State::read_token(
     self.array_depth -= 1
     return (pos + 1, Some("bracket"))
   }
-  if self.lhs && c == '[' {
-    let close = @lexer.take_while(line, pos + 1, u => u != ']')
-    if close < line.length() {
-      let end = if line.get(close + 1) == Some(']') {
-        close + 2
-      } else {
-        close + 1
-      }
-      return (end, Some("atom"))
+  if self.lhs && c == '[' && line[pos + 1:].find_code_unit(']') is Some(offset) {
+    let close = pos + 1 + offset
+    let end = if line.get(close + 1) == Some(']') {
+      close + 2
+    } else {
+      close + 1
     }
+    return (end, Some("atom"))
   }
   if c == '#' {
     return (line.length(), Some("comment"))
