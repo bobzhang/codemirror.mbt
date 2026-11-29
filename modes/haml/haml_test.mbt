@@ -62,3 +62,18 @@ test "assigned tags and nested HTMLMixed script content share child state" {
   assert_true(words(s, "const x=1").contains(("x", Some("def"))))
   assert_true(words(s, "</script>").contains(("</", Some("tag bracket"))))
 }
+
+///|
+test "an EOL child read after a Haml hash keeps the current style or script embedded" {
+  let css = @haml.State::new()
+  ignore(words(css, "<style>"))
+  assert_eq(words(css, "%a{%skip"), [
+    ("%a", Some("tag")),
+    ("{%skip", Some("tag")),
+  ])
+  assert_true(words(css, "p{color:red}").contains(("color", Some("property"))))
+  let js = @haml.State::new()
+  ignore(words(js, "<script>"))
+  ignore(words(js, "%a{%skip"))
+  assert_true(words(js, "foo();").contains(("foo", Some("variable"))))
+}

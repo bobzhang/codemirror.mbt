@@ -102,7 +102,7 @@ pub fn State::line_reader(
           pair
         }
       }
-      if close == pos {
+      if close == pos && pos < line.length() {
         self.embedded = None
         active_reader = None
       } else {
