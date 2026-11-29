@@ -93,6 +93,11 @@ and the addon transcripts must match.
 
 ### Known differences
 
+- **IDL names and operators.** The IDL tokenizer looks up whole identifiers.
+  `ENDé` is one variable and `QUERY_IMAGE` is a builtin. A completion hint
+  such as `query_*` is kept literally in the hint list. Word operators such
+  as `AND`, `MOD` and `EQ` receive operator highlighting.
+
 - **Tabs in Slim embedded blocks.** CodeMirror 5 uses the block’s indentation
   in display columns as a UTF-16 string offset. When a tab supplies several
   columns, that can skip source text or pass a negative position to a nested
@@ -139,7 +144,7 @@ moon add bobzhang/codemirror
 ```
 
 The editor targets JavaScript (`--target js`). The Go, Diff, Properties/INI,
-Pascal, Fortran, CMake, and Brainfuck tokenizers support JavaScript, Native, and Wasm GC.
+Pascal, Fortran, CMake, Brainfuck, and IDL tokenizers support JavaScript, Native, and Wasm GC.
 
 Import `bobzhang/codemirror/modes/go` in your `moon.pkg` to tokenize Go source:
 
@@ -165,6 +170,9 @@ carry over to the next line.
 Fortran (`bobzhang/codemirror/modes/fortran`), CMake (`bobzhang/codemirror/modes/cmake`),
 and Brainfuck (`bobzhang/codemirror/modes/brainfuck`) provide the same `tokenize(text)`,
 `State::new()` and `state.tokenize_line(line)` entry points.
+
+IDL (`bobzhang/codemirror/modes/idl`) is stateless. Use `@idl.tokenize(text)`
+for a document or `@idl.tokenize_line(line)` for one line.
 
 The editor and standalone tokenizers take well-formed UTF-16 source text.
 Each standalone span has a style and half-open UTF-16 offsets into the original
