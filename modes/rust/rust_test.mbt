@@ -63,3 +63,12 @@ test "greedy attributes end at the last bracket before a JS line separator" {
   assert_true(a.contains(("#[c]", Some("meta"))))
   assert_false(styled(s, "#[x\u{2029}]").iter().any(t => t.1 == Some("meta")))
 }
+
+///|
+test "a separator bounds each attribute before an unrelated raw string" {
+  let s = @rust.State::new()
+  let body = "x".repeat(262144)
+  let tokens = styled(s, "#[x]\u{2028}".repeat(1000) + "r\"" + body + "\"")
+  assert_eq(tokens.iter().filter(t => t.1 == Some("meta")).count(), 1000)
+  assert_true(tokens.contains((body, Some("string"))))
+}

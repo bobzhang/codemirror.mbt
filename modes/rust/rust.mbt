@@ -200,24 +200,30 @@ fn State::word(self : State, line : String, pos : Int32) -> (Int32, String?) {
 fn metadata_end(line : String, pos : Int32) -> Int32? {
   let bracket = if line.get(pos + 1) == Some('!') { pos + 2 } else { pos + 1 }
   guard line.get(bracket) == Some('[') else { return None }
-  let from = bracket + 1
-  let rest = line.unsafe_view(start=from, end=line.length())
-  guard rest.rev_find_code_unit(']') is Some(last) else { return None }
-  let mut end = from + last + 1
-  // The pinned greedy dot stops at the first JavaScript line separator.
-  for separator in [('\r' : UInt16), '\n', 0x2028, 0x2029] {
-    if line.unsafe_view(start=from, end~).find_code_unit(separator) is Some(i) {
-      end = from + i
+  let mut start = bracket + 1
+  let mut size = 64
+  let mut last = None
+  // Search bounded chunks: a nearby line separator must prevent a short
+  // attribute from repeatedly searching a large unrelated string after it.
+  while start < line.length() {
+    let limit = start + size.min(line.length() - start)
+    let chunk = line.unsafe_view(start~, end=limit).to_owned()
+    let mut stop = chunk.length()
+    for separator in [('\r' : UInt16), '\n', 0x2028, 0x2029] {
+      if chunk.find_code_unit(separator) is Some(i) {
+        stop = stop.min(i)
+      }
     }
+    if chunk.unsafe_view(start=0, end=stop).rev_find_code_unit(']') is Some(i) {
+      last = Some(start + i + 1)
+    }
+    if stop < chunk.length() {
+      break
+    }
+    start = limit
+    size = size.min(32768) * 2
   }
-  if end == from + last + 1 {
-    Some(end)
-  } else {
-    line
-    .unsafe_view(start=from, end~)
-    .rev_find_code_unit(']')
-    .map(i => from + i + 1)
-  }
+  last
 }
 
 ///|
