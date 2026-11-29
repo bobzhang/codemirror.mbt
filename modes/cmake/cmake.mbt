@@ -46,6 +46,33 @@ fn State::read_token(
   width : (UInt16) -> Int32,
   pos : Int32,
 ) -> (Int32, String?) {
+  if pos < 0 {
+    // next() returns the empty charAt and advances by one. Regex matches use
+    // a sliced suffix, while eatWhile tests the actual signed position.
+    if self.quote is Some(q) {
+      return self.read_string(line, pos, q)
+    }
+    let next = pos + 1
+    let from = if next < 0 { (line.length() + next).max(0) } else { next }
+    let word = @tokenizer.whitespace_end(line, from)
+    let end = @lexer.take_while(line, word, @lexer.ascii_word)
+    if end > word {
+      if line.get(end) == Some('(') {
+        return (next + (end - from), Some("def"))
+      }
+      if line.get(end) == Some(' ') && line.get(end + 1) == Some('(') {
+        return (next + (end - from) + 1, Some("def"))
+      }
+    }
+    return (
+      if next < 0 {
+        next
+      } else {
+        @lexer.take_while(line, next, c => @lexer.ascii_word(c) || c == '-')
+      },
+      None,
+    )
+  }
   let end = @tokenizer.whitespace_end(line, pos)
   if end > pos {
     return (end, None)

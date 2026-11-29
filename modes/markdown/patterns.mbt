@@ -69,3 +69,11 @@ let atx_free : @string.Regex = re"^(#+)"
 
 ///|
 let atx_header : @string.Regex = re"^(#+)(?: |$)"
+
+///|
+fn next_heading(line : String?) -> Int32? {
+  guard line is Some(text) && setext_header_re.execute(text[:]) is Some(mark) else {
+    return None
+  }
+  Some(if mark.content()[0] == '=' { 1 } else { 2 })
+}
