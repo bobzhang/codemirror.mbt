@@ -13,24 +13,22 @@ impl @mode.ModeState for Editor with fn copy(self) {
 
 ///|
 impl @mode.ModeState for Editor with fn token(self, stream) {
-  let (end, style) = self.grammar.read(
-    stream.string,
-    stream.pos,
-    stream.start,
-    pos => {
-      let js_state = match self.local_state {
-        Some(s) => s
-        None => {
-          let s = @mode.start_state(self.js_mode)
-          self.local_state = Some(s)
-          s
-        }
+  let (end, style) = self.grammar.read(stream.string, stream.pos, pos => {
+    let js_state = match self.local_state {
+      Some(s) => s
+      None => {
+        let s = @mode.start_state(self.js_mode)
+        self.local_state = Some(s)
+        s
       }
-      stream.pos = pos
-      let result = js_state.token(stream)
-      (stream.pos, result)
-    },
-  )
+    }
+    stream.pos = pos
+    let result = js_state.token(stream)
+    let text = stream.string
+    let from = offset(text, stream.start)
+    let end = offset(text, stream.pos).max(from)
+    (stream.pos, result, text.unsafe_view(start=from, end~))
+  })
   stream.pos = end
   style
 }

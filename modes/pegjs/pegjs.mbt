@@ -121,8 +121,7 @@ fn Grammar::read(
   self : Grammar,
   line : String,
   pos : Int32,
-  start : Int32,
-  read_js : (Int32) -> (Int32, String?),
+  read_js : (Int32) -> (Int32, String?, StringView),
 ) -> (Int32, String?) {
   let at = offset(line, pos)
   let ch = line.get(pos)
@@ -150,12 +149,10 @@ fn Grammar::read(
     return (line.length(), Some("comment"))
   }
   if self.braced != 0 || ch == Some('{') {
-    let (end, style) = read_js(pos)
+    let (end, style, current) = read_js(pos)
     if style is (None | Some("")) {
-      let from = offset(line, start)
-      let till = offset(line, end)
-      for i in from..<till {
-        match line[i] {
+      for i in 0..<current.length() {
+        match current[i] {
           '{' => self.braced += 1
           '}' => self.braced -= 1
           _ => ()
@@ -203,11 +200,15 @@ pub fn State::tokenize_line(
   line : String,
   tab_size~ : Int32 = 8,
 ) -> Array[@tokenizer.Span] {
-  let js = self.js.line_reader(line, tab_size~)
+  let reader = self.js.line_reader(@tokenizer.Line::new(line, tab_size~))
+  let js = pos => {
+    let (end, style) = reader(pos)
+    (end, style, line.unsafe_view(start=pos, end~))
+  }
   @lexer.spans_from_code_units(line, pos => {
-    let (end, style) = self.grammar.read(line, pos, pos, js)
+    let (end, style) = self.grammar.read(line, pos, js)
     if end == pos {
-      self.grammar.read(line, pos, pos, js)
+      self.grammar.read(line, pos, js)
     } else {
       (end, style)
     }
