@@ -12,5 +12,9 @@ import {
 supported_targets = "js+native+wasm-gc"
 
 options(
-  targets: { "editor.mbt": [ "js" ], "editor_test.mbt": [ "js" ] },
+  targets: {
+    "editor.mbt": [ "js" ],
+    "editor_test.mbt": [ "js" ],
+    "editor_wbtest.mbt": [ "js" ],
+  },
 )

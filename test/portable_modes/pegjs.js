@@ -24,22 +24,5 @@ ADDON_CASES.runmode_pegjs = async () => {
   const copy=CodeMirror.copyState(m,s)
   scan(copy,"close */ label:rule")
   scan(s,"still a comment")
-  const original = CodeMirror.modes.javascript
-  try {
-    CodeMirror.defineMode("javascript", () => ({
-      token(stream) {
-        if (stream.eat("{")) {
-          stream.start = stream.pos
-          stream.eatSpace()
-          return null
-        }
-        stream.skipToEnd()
-        return "child"
-      }
-    }))
-    out.push(runModeTranscript("pegjs", "{ rule"))
-  } finally {
-    CodeMirror.defineMode("javascript", original)
-  }
   return JSON.stringify(out)
 }
