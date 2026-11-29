@@ -127,6 +127,8 @@ priv struct Context {
   tag_name : String
   indent : Int32
   start_of_line : Bool
+  // Cached indentation of the enclosing line so inline siblings share it.
+  enclosing_indent : Int32
   no_indent : Bool
 }
 
@@ -155,11 +157,24 @@ fn new_context(st : State, tag_name : String, start_of_line : Bool) -> Context {
     tag_name,
     indent: st.indented,
     start_of_line,
+    enclosing_indent: match st.context {
+      Some(parent) => parent.line_indent()
+      None => st.indented
+    },
     no_indent: st.conf.do_not_indent.contains(tag_name) ||
     (match st.context {
       Some(c) => c.no_indent
       None => false
     }),
+  }
+}
+
+///|
+fn Context::line_indent(self : Context) -> Int32 {
+  if self.start_of_line {
+    self.indent
+  } else {
+    self.enclosing_indent
   }
 }
 
@@ -405,11 +420,8 @@ pub fn State::indent(
       }
     }
   }
-  while context is Some(c) && c.prev is Some(p) && !c.start_of_line {
-    context = Some(p)
-  }
   match context {
-    Some(c) => Some(c.indent + conf.indent_unit)
+    Some(c) => Some(c.line_indent() + conf.indent_unit)
     None => Some(self.base_indent.unwrap_or(0))
   }
 }
@@ -450,36 +462,47 @@ pub fn State::tokenize_line(
   line : String,
   tab_size~ : Int32 = 8,
 ) -> Array[@tokenizer.Span] {
-  let size = if tab_size == 0 { 8 } else { tab_size }
-  let mut last_pos = 0
-  let mut last_col = 0
-  let column_at = (end : Int32) => {
-    for i in last_pos..<end {
-      last_col += if line[i] == '\t' { size - last_col % size } else { 1 }
-    }
-    last_pos = end
-    last_col
-  }
-  if !line.is_empty() && self.tag_name is None {
-    self.indented = column_at(@tokenizer.whitespace_end(line, 0))
-    last_col = 0
-    last_pos = 0
-  }
+  @tokenizer.spans(
+    line,
+    self.line_reader(@tokenizer.Line::new(line, tab_size~)),
+  ).collect()
+}
+
+///|
+/// Read one token at a scalar-aligned UTF-16 offset in an immutable line.
+/// An embedded mode can begin in the middle of the line and stop at its closing tag.
+pub fn State::line_reader(
+  self : State,
+  source : @tokenizer.Line,
+) -> (Int32) -> (Int32, String?) {
+  let line = source.text
   let mut pos = 0
   let stream : Cursor = {
     line,
     trailing_slashes_end: 0,
     start: 0,
     pos: 0,
-    column: () => column_at(pos),
+    column: () => source.column(pos),
   }
-  @tokenizer.spans(line, i => {
+  i => {
+    if i == source.start && self.tag_name is None {
+      self.indented = source.indentation()
+    }
+    if i != stream.pos {
+      stream.trailing_slashes_end = 0
+    }
     pos = i
     stream.start = i
     stream.pos = i
     let style = self.read_token(stream)
     (stream.pos, style)
-  }).collect()
+  }
+}
+
+///|
+/// The current element name while reading its opening or closing tag.
+pub fn State::tag_name(self : State) -> String? {
+  self.tag_name
 }
 
 ///|

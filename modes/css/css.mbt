@@ -499,11 +499,20 @@ pub fn State::tokenize_line(
   line : String,
   tab_size~ : Int32 = 8,
 ) -> Array[@tokenizer.Span] {
-  let tab = if tab_size == 0 { 8 } else { tab_size }
-  let mut column = 0
-  for i in 0..<@tokenizer.whitespace_end(line, 0) {
-    column += if line[i] == '\t' { tab - column % tab } else { 1 }
-  }
+  @tokenizer.spans(
+    line,
+    self.line_reader(@tokenizer.Line::new(line, tab_size~)),
+  ).collect()
+}
+
+///|
+/// Read one token at a scalar-aligned UTF-16 offset in an immutable line.
+/// An embedded mode can begin in the middle of the line and stop at its closing tag.
+pub fn State::line_reader(
+  self : State,
+  source : @tokenizer.Line,
+) -> (Int32) -> (Int32, String?) {
+  let line = source.text
   let stream : Stream = {
     line,
     start: 0,
@@ -511,9 +520,9 @@ pub fn State::tokenize_line(
     width: @tokenizer.scalar_width,
     slice: (start, end) => line[start:end].to_owned(),
     lowercase: w => w.to_lower(),
-    indentation: () => column,
+    indentation: () => source.indentation(),
   }
-  @tokenizer.spans(line, pos => {
+  pos => {
     stream.start = pos
     stream.pos = pos
     let first = self.read(stream)
@@ -521,7 +530,7 @@ pub fn State::tokenize_line(
     // line. Let the base tokenizer consume it after the string state exits.
     let style = if stream.pos == pos { self.read(stream) } else { first }
     (stream.pos, style)
-  }).collect()
+  }
 }
 
 ///|

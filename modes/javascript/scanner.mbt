@@ -304,7 +304,7 @@ fn token_base(stream : Cursor, st : State) -> String? {
     (
       c == Some('-') &&
       stream.eat_prefix("->") &&
-      @tokenizer.whitespace_end(line, 0) >= slice_index(line, stream.start)
+      (stream.whitespace_end)() >= slice_index(line, stream.start)
     ) {
     stream.pos = line.length()
     return ret(st, "comment", style="comment")
