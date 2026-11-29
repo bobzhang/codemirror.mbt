@@ -78,6 +78,13 @@ pub fn State::new(
 }
 
 ///|
+/// Start a parser with a new scope and the same JavaScript mode configuration.
+/// Embedded blocks of one mode share its last lexical classification.
+pub fn State::fresh(self : State, base~ : Int32 = 0) -> State {
+  State::with_config(self.conf, base)
+}
+
+///|
 /// Highlight a single line using UTF-16 offsets at complete character boundaries.
 ///
 /// ```mbt check
@@ -158,4 +165,30 @@ pub fn tokenize(
   @tokenizer.lines(text)
   .map(line => state.tokenize_line(line, tab_size~))
   .collect()
+}
+
+///|
+/// Advance the JavaScript parser past one expression supplied by an embedded mode.
+pub fn State::skip_expression(self : State) -> Unit {
+  ignore(parse_js(self, Some("atom"), "atom", "true", Cursor::empty()))
+}
+
+///|
+/// The indentation of the current JavaScript lexical context.
+pub fn State::lexical_indent(self : State) -> Int32 {
+  self.lexical.indented
+}
+
+///|
+fn Cursor::empty() -> Cursor {
+  {
+    string: "",
+    pos: 0,
+    start: 0,
+    line_start: 0,
+    whitespace_end: () => 0,
+    column: () => 0,
+    indentation: () => 0,
+    width: _ => 1,
+  }
 }

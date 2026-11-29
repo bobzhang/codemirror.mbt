@@ -127,6 +127,7 @@ priv struct Context {
   tag_name : String
   indent : Int32
   start_of_line : Bool
+  enclosing_line_start : Bool
   // Cached indentation of the enclosing line so inline siblings share it.
   enclosing_indent : Int32
   no_indent : Bool
@@ -157,6 +158,8 @@ fn new_context(st : State, tag_name : String, start_of_line : Bool) -> Context {
     tag_name,
     indent: st.indented,
     start_of_line,
+    enclosing_line_start: start_of_line ||
+    (st.context is Some(parent) && parent.enclosing_line_start),
     enclosing_indent: match st.context {
       Some(parent) => parent.line_indent()
       None => st.indented
@@ -321,7 +324,15 @@ fn run_state(f : StateFn, ty : String, stream : Cursor, st : State) -> StateFn {
 ///|
 fn State::read_token(self : State, stream : Cursor) -> String? {
   if stream.line.get(stream.pos) is Some(c) && @tokenizer.is_space(c) {
-    stream.pos = @tokenizer.whitespace_end(stream.line, stream.pos)
+    stream.pos = if self.tokenize is InText &&
+      stream.text_stop is Some(delimiter) &&
+      @tokenizer.is_space(delimiter) {
+      @lexer.take_while(stream.line, stream.pos + 1, c => {
+        c != delimiter && @tokenizer.is_space(c)
+      })
+    } else {
+      @tokenizer.whitespace_end(stream.line, stream.pos)
+    }
     return None
   }
   self.conf.ty = None
@@ -357,6 +368,7 @@ pub fn State::indent(
   self : State,
   text_after : String,
   full_line~ : String = "",
+  ignore_tag~ : Bool = false,
 ) -> Int32? {
   let conf = self.conf
   let mut context = self.context
@@ -378,7 +390,7 @@ pub fn State::indent(
   }
   // Indent the starts of attribute names.
   match self.tag_name {
-    Some(tn) =>
+    Some(tn) if !ignore_tag =>
       return Some(
         if conf.multiline_tag_indent_past_tag {
           self.tag_start.unwrap_or(0) + tn.length() + 2
@@ -387,7 +399,7 @@ pub fn State::indent(
           conf.indent_unit * conf.multiline_tag_indent_factor
         },
       )
-    None => ()
+    _ => ()
   }
   if conf.align_cdata && text_after.contains("<![CDATA[") {
     return Some(0)
@@ -470,29 +482,67 @@ pub fn State::tokenize_line(
 
 ///|
 /// Read one token at a scalar-aligned UTF-16 offset in an immutable line.
-/// An embedded mode can begin in the middle of the line and stop at its closing tag.
 pub fn State::line_reader(
   self : State,
   source : @tokenizer.Line,
 ) -> (Int32) -> (Int32, String?) {
+  let read = self.raw_line_reader(source)
+  pos => read(pos, pos)
+}
+
+///|
+/// End plain XML text at the supplied single-unit character. A surrogate
+/// delimiter is ignored so that the returned end is always a scalar boundary.
+pub fn State::line_reader_until(
+  self : State,
+  source : @tokenizer.Line,
+  delimiter : UInt16,
+) -> (Int32) -> (Int32, String?) {
+  let stop = if delimiter.is_leading_surrogate() ||
+    delimiter.is_trailing_surrogate() {
+    None
+  } else {
+    Some(delimiter)
+  }
+  let read = self.reader(source, stop)
+  pos => read(pos, pos)
+}
+
+///|
+/// Read one child transition at the current UTF-16 position while retaining
+/// the enclosing token start. A transition can return an empty token.
+pub fn State::raw_line_reader(
+  self : State,
+  source : @tokenizer.Line,
+) -> (Int32, Int32) -> (Int32, String?) {
+  self.reader(source, None)
+}
+
+///|
+fn State::reader(
+  self : State,
+  source : @tokenizer.Line,
+  text_stop : UInt16?,
+) -> (Int32, Int32) -> (Int32, String?) {
   let line = source.text
   let mut pos = 0
   let stream : Cursor = {
     line,
     trailing_slashes_end: 0,
+    text_stop,
     start: 0,
     pos: 0,
     column: () => source.column(pos),
   }
-  i => {
+  (start, i) => {
     if i == source.start && self.tag_name is None {
       self.indented = source.indentation()
     }
     if i != stream.pos {
       stream.trailing_slashes_end = 0
     }
-    pos = i
-    stream.start = i
+    pos = start
+    stream.start = start
     stream.pos = i
     let style = self.read_token(stream)
     (stream.pos, style)
@@ -516,4 +566,30 @@ pub fn tokenize(
   @tokenizer.lines(text)
   .map(line => state.tokenize_line(line, tab_size~))
   .collect()
+}
+
+///|
+/// Treat an attribute supplied by an embedded expression as complete.
+pub fn State::skip_attribute(self : State) -> Unit {
+  if self.state is AttrValue {
+    self.state = Attr
+  }
+}
+
+///|
+/// Whether the XML parser currently has an open element.
+pub fn State::in_element(self : State) -> Bool {
+  self.context is Some(_)
+}
+
+///|
+/// Whether an open enclosing element started its line.
+pub fn State::element_starts_line(self : State) -> Bool {
+  self.context is Some(c) && c.enclosing_line_start
+}
+
+///|
+/// Whether a surrounding language can resume after an HTML block.
+pub fn State::at_document_level(self : State) -> Bool {
+  self.tag_start is None && self.context is None && self.tokenize is InText
 }

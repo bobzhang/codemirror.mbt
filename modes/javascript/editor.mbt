@@ -45,7 +45,7 @@ impl @mode.ModeState for State with fn get(self, key) {
     }
     // Side-effecting accessor backing the mode's `skipExpression` helper.
     "skipExpression" => {
-      ignore(parse_js(self, Some("atom"), "atom", "true", Cursor::empty()))
+      self.skip_expression()
       Json::null()
     }
     _ => Json::null()
@@ -197,18 +197,4 @@ pub fn register() -> Unit {
 ///|
 fn init {
   register()
-}
-
-///|
-fn Cursor::empty() -> Cursor {
-  {
-    string: "",
-    pos: 0,
-    start: 0,
-    line_start: 0,
-    whitespace_end: () => 0,
-    column: () => 0,
-    indentation: () => 0,
-    width: _ => 1,
-  }
 }

@@ -26,9 +26,13 @@ pub(all) enum Dialect {
 pub struct State {
   // private fields
 }
+pub fn State::expression_allowed(Self, String, Int32) -> Bool
+pub fn State::fresh(Self, base? : Int32) -> Self
 pub fn State::indentation(Self, String) -> Int32?
+pub fn State::lexical_indent(Self) -> Int32
 pub fn State::line_reader(Self, @tokenizer.Line) -> (Int32) -> (Int32, String?)
 pub fn State::new(dialect? : Dialect, indent_unit? : Int32, base? : Int32, track_scope? : Bool, statement_indent? : Int32, double_indent_switch? : Bool) -> Self
+pub fn State::skip_expression(Self) -> Unit
 pub fn State::tokenize_line(Self, String, tab_size? : Int32) -> Array[@tokenizer.Span]
 
 // Type aliases
