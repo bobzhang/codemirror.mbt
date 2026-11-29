@@ -1,6 +1,17 @@
 import {
-  "bobzhang/codemirror/js",
-  "bobzhang/codemirror/mode",
+  "moonbit-community/unicode-data/case_mapping",
+  "bobzhang/codemirror/internal/lexer",
+  "bobzhang/codemirror/tokenizer",
 }
 
-supported_targets = "js"
+#cfg(target="js")
+import {
+  "bobzhang/codemirror/mode",
+  "bobzhang/codemirror/js",
+}
+
+supported_targets = "js+native+wasm-gc"
+
+options(
+  targets: { "editor.mbt": [ "js" ], "editor_test.mbt": [ "js" ] },
+)
