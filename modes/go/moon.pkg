@@ -1,5 +1,15 @@
+#cfg(target="js")
 import {
   "bobzhang/codemirror/mode",
 }
 
-supported_targets = "js"
+supported_targets = "js+native+wasm-gc"
+
+options(
+  targets: {
+    "editor.mbt": [ "js" ],
+    "stream.mbt": [ "native", "wasm-gc" ],
+    "editor_test.mbt": [ "js" ],
+    "portable_test.mbt": [ "native", "wasm-gc" ],
+  },
+)

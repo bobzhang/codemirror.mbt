@@ -33,6 +33,11 @@ jobs:
       - name: Unit tests
         run: moon test --target js
 
+      - name: Go mode on Native and Wasm GC
+        run: |
+          moon test modes/go --target native
+          moon test modes/go --target wasm-gc
+
       - name: Build
         run: moon build --target js
 
