@@ -42,10 +42,21 @@ ADDON_CASES.runmode_markdown=async()=>{
   }
   const clipped=[clippedLine('~~~javascript 😀',s=>s.slice(0,-1),'const x = 1'),
     clippedLine('<a@😀>',s=>s.slice(0,3)+s.slice(4),'next')]
+  const nested=CodeMirror.multiplexingMode(mode,{open:'{{',close:'}}',
+    mode:CodeMirror.getMode({},'text/plain')})
+  const link='[x]('+'a'.repeat(40)+'(b(c))) [x]['+'a'.repeat(40)+'[b[c]]] {{x}} '
+  const fragments=new CodeMirror.StringStream(link.repeat(5)), nestedState=CodeMirror.startState(nested)
+  const links=[]
+  while(!fragments.eol()) {
+    fragments.start=fragments.pos
+    links.push([nested.token(fragments,nestedState),fragments.pos])
+  }
+  const deep=['-'+' '.repeat(127)+'item',' '.repeat(128)+'~~~javascript',
+    ' '.repeat(64)+'1;'.repeat(32),' '.repeat(128)+'~~~','*after*'].join('\n')
   const host=document.body.appendChild(document.createElement('div'))
   const editor=CodeMirror(host,{mode:options,value:data.join('\n')})
   try {
     const parsed=data.map((_,i)=>editor.getLineTokens(i,true).map(t=>[t.start,t.end,t.type]))
-    return JSON.stringify([changed,clipped,parsed,runModeTranscript(options,data.join('\n')),runModeTranscript('text/x-markdown',demo)])
+    return JSON.stringify([changed,clipped,links,runModeTranscript(options,deep),parsed,runModeTranscript(options,data.join('\n')),runModeTranscript('text/x-markdown',demo)])
   } finally {host.remove()}
 }
