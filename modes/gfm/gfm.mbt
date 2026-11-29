@@ -1,32 +1,3 @@
-// GitHub Flavored Markdown mode (port of mode/gfm/gfm.js): Markdown with
-// task lists, strikethrough and emoji, plus an overlay for autolinks and
-// GitHub references.
-
-///|
-using @js {type RegExp}
-
-///|
-let url_re : RegExp = RegExp::new(
-  "^((?:(?:aaas?|about|acap|adiumxtra|af[ps]|aim|apt|attachment|aw|beshare|bitcoin|bolo|callto|cap|chrome(?:-extension)?|cid|coap|com-eventbrite-attendee|content|crid|cvs|data|dav|dict|dlna-(?:playcontainer|playsingle)|dns|doi|dtn|dvb|ed2k|facetime|feed|file|finger|fish|ftp|geo|gg|git|gizmoproject|go|gopher|gtalk|h323|hcp|https?|iax|icap|icon|im|imap|info|ipn|ipp|irc[6s]?|iris(?:\\.beep|\\.lwz|\\.xpc|\\.xpcs)?|itms|jar|javascript|jms|keyparc|lastfm|ldaps?|magnet|mailto|maps|market|message|mid|mms|ms-help|msnim|msrps?|mtqp|mumble|mupdate|mvn|news|nfs|nih?|nntp|notes|oid|opaquelocktoken|palm|paparazzi|platform|pop|pres|proxy|psyc|query|res(?:ource)?|rmi|rsync|rtmp|rtsp|secondlife|service|session|sftp|sgn|shttp|sieve|sips?|skype|sm[bs]|snmp|soap\\.beeps?|soldat|spotify|ssh|steam|svn|tag|teamspeak|tel(?:net)?|tftp|things|thismessage|tip|tn3270|tv|udp|unreal|urn|ut2004|vemmi|ventrilo|view-source|webcal|wss?|wtai|wyciwyg|xcon(?:-userid)?|xfire|xmlrpc\\.beeps?|xmpp|xri|ymsgr|z39\\.50[rs]?):(?:\\/{1,3}|[a-z0-9%])|www\\d{0,3}[.]|[a-z0-9.\\-]+[.][a-z]{2,4}\\/)(?:[^\\s()<>]|\\([^\\s()<>]*\\))+(?:\\([^\\s()<>]*\\)|[^\\s`*!()\\[\\]{};:'\".,<>?«»“”‘’]))",
-  flags="i",
-)
-
-///|
-let fence_re : RegExp = RegExp::new("^```+")
-
-///|
-let sha_re : RegExp = RegExp::new(
-  "^(?:[a-zA-Z0-9\\-_]+\\/)?(?:[a-zA-Z0-9\\-_]+@)?(?=.{0,6}\\d)(?:[a-f0-9]{7,40}\\b)",
-)
-
-///|
-let issue_re : RegExp = RegExp::new(
-  "^(?:[a-zA-Z0-9\\-_]+\\/)?(?:[a-zA-Z0-9\\-_]+)?#[0-9]+\\b",
-)
-
-///|
-let non_word_re : RegExp = RegExp::new("\\W")
-
 ///|
 priv struct OverlayConf {
   github_spice : Bool
@@ -44,143 +15,260 @@ priv struct GfmOverlay {
 }
 
 ///|
-impl @mode.ModeState for GfmOverlay with fn copy(self) {
-  { ..self, combine_tokens: false, }
+fn slug(c : UInt16) -> Bool {
+  @lexer.ascii_word(c) || c == '-'
 }
 
 ///|
-impl @mode.ModeState for GfmOverlay with fn blank_line(self) {
-  self.code = false
-  None
+fn sha(line : String, start : Int32) -> Int32? {
+  let mut digit_seen = false
+  let mut i = start
+  while i < line.length() &&
+        i - start < 40 &&
+        line[i] is ('a'..<='f' | '0'..<='9') {
+    if i - start < 7 && number(line[i]) {
+      digit_seen = true
+    }
+    i += 1
+  }
+  if i - start >= 7 &&
+    digit_seen &&
+    !(line.get(i) is Some(c) && @lexer.ascii_word(c)) {
+    Some(i)
+  } else {
+    None
+  }
 }
 
 ///|
-impl @mode.ModeState for GfmOverlay with fn get(self, key) {
-  match key {
-    "combineTokens" =>
-      if self.combine_tokens {
-        Json::boolean(true)
+fn issue(line : String, pos : Int32) -> Int32? {
+  guard line.get(pos) == Some('#') else { return None }
+  let end = @lexer.take_while(line, pos + 1, number)
+  if end > pos + 1 && !(line.get(end) is Some(c) && @lexer.ascii_word(c)) {
+    Some(end)
+  } else {
+    None
+  }
+}
+
+///|
+fn reference(line : String, pos : Int32) -> Int32? {
+  let end = @lexer.take_while(line, pos, slug)
+  let project = if end > pos && line.get(end) == Some('/') {
+    end + 1
+  } else {
+    pos
+  }
+  let last = if project == pos {
+    end
+  } else {
+    @lexer.take_while(line, project, slug)
+  }
+  if last > project &&
+    line.get(last) == Some('@') &&
+    sha(line, last + 1) is Some(hash) {
+    return Some(hash)
+  }
+  if project != pos && sha(line, project) is Some(hash) {
+    return Some(hash)
+  }
+  if sha(line, pos) is Some(hash) {
+    return Some(hash)
+  }
+  issue(line, last)
+}
+
+///|
+fn slice_at(line : String, offset : Int32) -> Int32 {
+  if offset < 0 {
+    (line.length() + offset).max(0)
+  } else {
+    offset.min(line.length())
+  }
+}
+
+///|
+fn GfmOverlay::read(
+  self : GfmOverlay,
+  line : String,
+  pos : Int32,
+  start : Int32,
+  sol : Bool,
+) -> (Int32, String?) {
+  self.combine_tokens = false
+  let from = slice_at(line, pos)
+  let ticks = if line.get(from) == Some('`') {
+    @lexer.take_while(line, from + 1, c => c == '`') - from
+  } else {
+    0
+  }
+  if self.code_block {
+    if ticks >= 3 {
+      self.code_block = false
+      return (pos + ticks, None)
+    }
+    return (line.length(), None)
+  }
+  if sol {
+    self.code = false
+  }
+  if sol && ticks >= 3 {
+    self.code_block = true
+    return (line.length(), None)
+  }
+  if line.get(pos) == Some('`') {
+    if !self.code {
+      self.conf.code_depth.val = ticks
+      self.code = true
+    } else if ticks == self.conf.code_depth.val {
+      self.code = false
+    }
+    return (pos + ticks, None)
+  }
+  let next = if pos < line.length() { pos + 1 } else { pos }
+  if self.code {
+    return (next, None)
+  }
+  let ws = if pos >= 0 { @tokenizer.whitespace_end(line, pos) } else { pos }
+  if ws > pos {
+    self.ate_space = true
+    return (ws, None)
+  }
+  if sol || self.ate_space {
+    self.ate_space = false
+    if self.conf.github_spice && reference(line, from) is Some(end) {
+      self.combine_tokens = true
+      return (pos + (end - from), Some("link"))
+    }
+  }
+  if url_end(line, from) is Some(end) {
+    let before = slice_at(line, start - 2)
+    let stop = slice_at(line, start)
+    let inline_link = stop - before == 2 &&
+      line[before] == ']' &&
+      line[before + 1] == '('
+    let non_word = line.get(start - 1) is Some(c) && !@lexer.ascii_word(c)
+    let consumed = pos + (end - from)
+    if !inline_link && (start == 0 || non_word) {
+      self.combine_tokens = true
+      return (consumed, Some("link"))
+    }
+    // The original tests the prefix after stream.match has consumed the URL.
+    return (
+      if consumed < line.length() {
+        consumed + 1
       } else {
-        Json::null()
-      }
-    "code" => Json::boolean(self.code)
-    "codeBlock" => Json::boolean(self.code_block)
-    "ateSpace" => Json::boolean(self.ate_space)
-    _ => Json::null()
+        consumed
+      },
+      None,
+    )
   }
+  (next, None)
 }
 
 ///|
-impl @mode.ModeState for GfmOverlay with fn token(self, stream) {
-  let state = self
-  state.combine_tokens = false
-  // Hack to prevent formatting override inside code blocks (block and inline)
-  if state.code_block {
-    if stream.matches(fence_re) {
-      state.code_block = false
-      return None
-    }
-    stream.skip_to_end()
-    return None
-  }
-  if stream.sol() {
-    state.code = false
-  }
-  if stream.sol() && stream.matches(fence_re) {
-    stream.skip_to_end()
-    state.code_block = true
-    return None
-  }
-  // If this block is changed, it may need to be updated in Markdown mode
-  if stream.peek() == Some("`") {
-    ignore(stream.next())
-    let before = stream.pos
-    ignore(stream.eat_while("`"))
-    let difference = 1 + stream.pos - before
-    if !state.code {
-      state.conf.code_depth.val = difference
-      state.code = true
-    } else if difference == state.conf.code_depth.val {
-      // Must be exact
-      state.code = false
-    }
-    return None
-  } else if state.code {
-    ignore(stream.next())
-    return None
-  }
-  // Check if space. If so, links can be formatted later on
-  if stream.eat_space() {
-    state.ate_space = true
-    return None
-  }
-  if stream.sol() || state.ate_space {
-    state.ate_space = false
-    if state.conf.github_spice {
-      if stream.matches(sha_re) {
-        // User/Project@SHA
-        // User@SHA
-        // SHA
-        state.combine_tokens = true
-        return Some("link")
-      } else if stream.matches(issue_re) {
-        // User/Project#Num
-        // User#Num
-        // #Num
-        state.combine_tokens = true
-        return Some("link")
-      }
-    }
-  }
-  if stream.matches(url_re) &&
-    @js.str_slice(stream.string, stream.start - 2, stream.start) != "](" &&
-    (
-      stream.start == 0 ||
-      non_word_re.matches(@js.str_char_at(stream.string, stream.start - 1))
-    ) {
-    // URLs
-    state.combine_tokens = true
-    return Some("link")
-  }
-  ignore(stream.next())
-  None
-}
-
-///|
-pub fn gfm_mode(config : @mode.ModeConfig, spec : @mode.ModeSpec) -> @mode.Mode {
+fn markdown_options(base : Map[String, Json]) -> Map[String, Json] {
   let options : Map[String, Json] = {
     "taskLists": Json::boolean(true),
-    "strikethrough": Json::boolean(true),
     "emoji": Json::boolean(true),
+    "strikethrough": Json::boolean(true),
   }
-  for k, v in spec.options {
-    options[k] = v
+  for key, value in base {
+    options[key] = value
   }
-  let markdown = @mode.get_mode(config, { name: "markdown", options, })
+  options
+}
+
+///|
+pub struct State {
+  priv markdown : @markdown.State
+  priv overlay : GfmOverlay
+}
+
+///|
+pub fn State::new(
+  options~ : Map[String, Json] = {},
+  indent_unit~ : Int32 = 2,
+  resolve_fence~ : (String) -> @markdown.FencedMode? = _ => None,
+) -> State {
   let conf : OverlayConf = {
-    github_spice: !(spec.get("gitHubSpice") is Some(False)),
+    github_spice: !(options.get("gitHubSpice") is Some(False)),
     code_depth: { val: 0, },
   }
-  let overlay = @mode.Mode::new("gfm-overlay", _ => {
-    let st : GfmOverlay = {
+  {
+    markdown: @markdown.State::new(
+      options=markdown_options(options),
+      indent_unit~,
+      resolve_fence~,
+    ),
+    overlay: {
       conf,
       code: false,
       code_block: false,
       ate_space: false,
       combine_tokens: false,
-    }
-    st
+    },
+  }
+}
+
+///|
+pub fn State::indent(
+  self : State,
+  after : String,
+  full_line? : String,
+) -> Int32? {
+  self.markdown.indent(after, full_line?)
+}
+
+///|
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+  next_line? : String,
+  tab_size~ : Int32 = 8,
+) -> Array[@tokenizer.Span] {
+  let base = self.markdown.tokenize_line(line, next_line?, tab_size~)
+  if line.is_empty() {
+    self.overlay.code = false
+    return []
+  }
+  let shade = @lexer.spans_from_code_units(line, pos => {
+    self.overlay.read(line, pos, pos, pos == 0)
   })
-  @mode.overlay_mode(markdown, overlay)
+  let out : Array[@tokenizer.Span] = []
+  let mut b = 0
+  let mut o = 0
+  for start = 0; start < line.length(); {
+    let m = base[b]
+    let g = shade[o]
+    let end = m.end.min(g.end)
+    let style = match (m.style, g.style) {
+      (Some(a), Some(link)) => Some(a + " " + link)
+      (_, Some(link)) => Some(link)
+      (original, None) => original
+    }
+    out.push({ start, end, style, })
+    if m.end == end {
+      b += 1
+    }
+    if g.end == end {
+      o += 1
+    }
+    continue end
+  }
+  out
 }
 
 ///|
-pub fn register() -> Unit {
-  @mode.define_mode("gfm", gfm_mode)
-  @mode.define_mime("text/x-gfm", @mode.ModeSpec::new("gfm"))
-}
-
-///|
-fn init {
-  register()
+pub fn tokenize(
+  text : String,
+  options~ : Map[String, Json] = {},
+  resolve_fence~ : (String) -> @markdown.FencedMode? = _ => None,
+  tab_size~ : Int32 = 8,
+) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new(options~, resolve_fence~)
+  let lines = @tokenizer.lines(text).collect()
+  lines.mapi((i, line) => {
+    state.tokenize_line(line, next_line?=lines.get(i + 1), tab_size~)
+  })
 }
