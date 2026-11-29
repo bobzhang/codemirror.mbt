@@ -40,13 +40,12 @@ pub struct State {
   priv mut phase : Continuation?
   priv mut before_params : Bool
   priv mut in_params : Bool
-  priv mut missing_quote : (String, Int32)?
 }
 
 ///|
 /// Start a Tcl document outside a command's parameter list.
 pub fn State::new() -> State {
-  { phase: None, before_params: false, in_params: false, missing_quote: None, }
+  { phase: None, before_params: false, in_params: false, }
 }
 
 ///|
@@ -105,22 +104,16 @@ fn State::word_style(
 
 ///|
 /// Upstream passes /"/ to skipTo, which searches for the three literal units.
-fn State::skip_quote(self : State, line : String, next : Int32) -> Int32 {
-  if self.missing_quote is Some((previous, from)) {
-    if physical_equal(previous, line) {
-      // Equal JS strings can have different backing storage after an edit.
-      self.missing_quote = Some((line, from))
-      if next >= from {
-        return next
-      }
-    } else {
-      self.missing_quote = None
-    }
+fn skip_quote(line : String, next : Int32, missing : Ref[Bool]?) -> Int32 {
+  if missing is Some(cache) && cache.val {
+    return next
   }
   match line[next:].find("/\"/") {
     Some(i) => next + i
     None => {
-      self.missing_quote = Some((line, next))
+      if missing is Some(cache) {
+        cache.val = true
+      }
       next
     }
   }
@@ -179,6 +172,7 @@ fn State::read_token(
   line : String,
   pos : Int32,
   start : Int32,
+  missing_quote? : Ref[Bool],
 ) -> (Int32, String?) {
   let unit = line.get(pos)
   if unit is Some(c) && @tokenizer.is_space(c) {
@@ -220,7 +214,7 @@ fn State::read_token(
       }
       (line.length(), Some("comment"))
     }
-    Some('"') => (self.skip_quote(line, next), Some("comment"))
+    Some('"') => (skip_quote(line, next, missing_quote), Some("comment"))
     Some('$') => {
       let to = @lexer.take_while(line, next, c => {
         @lexer.ascii_word(c) || c is ('$' | '.' | '{' | ':')
@@ -247,7 +241,9 @@ pub fn State::tokenize_line(
   self : State,
   line : String,
 ) -> Array[@tokenizer.Span] {
-  @tokenizer.spans(line, pos => self.read_token(line, pos, pos)).collect()
+  // This line is immutable and the standalone cursor only moves forward.
+  let missing_quote = Ref(false)
+  @tokenizer.spans(line, pos => self.read_token(line, pos, pos, missing_quote~)).collect()
 }
 
 ///|

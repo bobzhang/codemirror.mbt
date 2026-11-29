@@ -13,7 +13,22 @@ ADDON_CASES.runmode_tcl = async () => {
   }
   const open = step(state, '#* comment', 0)
   const copy = CodeMirror.copyState(mode, state)
+  const mux = CodeMirror.multiplexingMode(CodeMirror.getMode({}, 'text/plain'),
+    {open: '<', close: '>', mode})
+  const embedded = CodeMirror.startState(mux)
+  const prefix = ' '.repeat(1024 * 1024)
+  const stream = new CodeMirror.StringStream(prefix + '<' + '"'.repeat(1000) + '>')
+  let calls = 0
+  let quotes = 0
+  while (!stream.eol()) {
+    stream.start = stream.pos
+    const style = mux.token(stream, embedded)
+    if (stream.pos <= stream.start) throw new Error('No progress in multiplexed Tcl')
+    calls++
+    if (style === 'comment') quotes++
+  }
   return JSON.stringify([
+    [calls, quotes, stream.pos],
     [open, step(copy, '*#', 0), step(state, 'still a comment', 0),
       step(copy, 'breaK', 2, 0), step(copy, '😀set', 2, 1),
       step(copy, 'for', 3, 0)],
