@@ -58,14 +58,21 @@ fn is_bracket(c : UInt16) -> Bool {
 }
 
 ///|
+let keywords : ReadOnlyArray[String] = [
+  "true", "false", "nil", "self", "super", "thisContext",
+]
+
+///|
 fn has_keyword(line : String, start : Int32, end : Int32) -> Bool {
   // CodeMirror tests an unanchored expression against stream.current().
   let from = if start < 0 { (line.length() + start).max(0) } else { start }
   let text = line.clamped_view(start=from, end~)
-  lexmatch text {
-    (re"true|false|nil|self|super|thisContext", before=_, after=_) => true
-    _ => false
+  for keyword in keywords {
+    if text.contains(keyword) {
+      return true
+    }
   }
+  false
 }
 
 ///|
