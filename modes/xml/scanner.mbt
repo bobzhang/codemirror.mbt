@@ -220,7 +220,19 @@ fn in_tag(input : Cursor, st : State) -> String? {
       if from < input.trailing_slashes_end {
         return Some("word")
       }
-      let stop = tag_word_stop(input.line, from)
+      // A slash-only word emits one code unit per editor callback. Stop as
+      // soon as the slash run reaches its delimiter, without scanning it a
+      // second time to trim the word.
+      let mut first = from
+      while first < input.line.length() && input.line[first] == '/' {
+        first += 1
+      }
+      if first > from &&
+        (first == input.line.length() || !tag_word_unit(input.line[first])) {
+        input.trailing_slashes_end = first
+        return Some("word")
+      }
+      let stop = tag_word_stop(input.line, first)
       input.trailing_slashes_end = stop
       let mut end = stop
       while end > from && input.line[end - 1] == '/' {
