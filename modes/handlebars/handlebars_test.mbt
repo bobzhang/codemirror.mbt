@@ -102,23 +102,25 @@ test "TypeScript return annotation indices match the editor across islands" {
 }
 
 ///|
-test "a Markdown base receives blank lines outside Handlebars tags" {
-  let md = @markdown.State::new()
+test "a stateful incremental base keeps line context between islands and receives blank lines" {
+  let mut heading = false
+  let mut blank_lines = 0
   let s = @handlebars.State::new(base=source => {
-    let tokens = md.tokenize_line(source.text)
-    pos => {
-      for span in tokens {
-        if span.start <= pos && pos < span.end {
-          break (span.end, span.style)
-        }
-      } nobreak {
-        (source.text.length(), None)
-      }
+    if source.text.is_empty() {
+      blank_lines += 1
+      heading = false
     }
+    if source.start == 0 && source.text.has_prefix("# ") {
+      heading = true
+    }
+    _ => (source.text.length(), if heading { Some("header") } else { None })
   })
-  ignore(styled(s, "*one {{x}}"))
+  assert_true(
+    styled(s, "# Hi {{name}}there").contains(("there", Some("header"))),
+  )
   ignore(styled(s, ""))
-  assert_true(styled(s, "two").iter().all(t => t.1 == None))
+  assert_eq(blank_lines, 1)
+  assert_eq(styled(s, "two"), [("two", None)])
 }
 
 ///|
@@ -134,23 +136,14 @@ test "standalone HTMLMixed keeps script lookahead inside its closing tag" {
 }
 
 ///|
-test "a Markdown base sees only visible text in the final suffix" {
+test "a base reader sees only the visible suffix or middle fragment" {
   for text in ["{{! *one}}two", "{{! *one}}two{{x}}"] {
-    let md = @markdown.State::new()
+    let fragments : Array[String] = []
     let s = @handlebars.State::new(base=source => {
-      let spans = md.tokenize_line(source.text)
-      pos => {
-        for span in spans {
-          if span.start <= pos && pos < span.end {
-            break (span.end, span.style)
-          }
-        } nobreak {
-          (source.text.length(), None)
-        }
-      }
+      fragments.push(source.text)
+      _ => (source.text.length(), None)
     })
-    assert_true(
-      styled(s, text).iter().any(t => t.0.contains("two") && t.1 == None),
-    )
+    assert_true(styled(s, text).contains(("two", None)))
+    assert_eq(fragments, ["two"])
   }
 }

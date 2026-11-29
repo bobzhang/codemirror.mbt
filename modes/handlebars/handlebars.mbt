@@ -164,7 +164,13 @@ pub struct State {
 
 ///|
 /// Parse Handlebars tags alone, or multiplex them into the supplied base
-/// language. Keep the same base state between physical lines.
+/// language. The base factory accepts a bounded fragment of the physical
+/// line and returns a token reader using fragment-relative UTF-16 offsets.
+/// Keep the base state between fragments and lines. The same physical line
+/// may reach the factory several times. The Line start and physical view
+/// distinguish a continuation from a new line. Empty active base lines
+/// reach the factory once. For example, pass a persistent HTMLMixed
+/// state's line_reader method.
 pub fn State::new(
   base? : (@tokenizer.Line) -> (Int32) -> (Int32, String?),
 ) -> State {
