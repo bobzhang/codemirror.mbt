@@ -20,3 +20,17 @@ test "embedded YAML token calls retain signed and past-end cursors" {
     assert_eq(stream.pos, end)
   }
 }
+
+///|
+test "embedded streams can replace or rewind the line between key probes" {
+  let m = @mode.get_mode(@mode.ModeConfig::new(), @mode.ModeSpec::new("yaml"))
+  let state = (m.start_state)(0)
+  let stream = @mode.StringStream::new("abcdef")
+  assert_eq(state.token(stream), None)
+  stream.string = "xy: 0"
+  assert_eq(state.token(stream), Some("atom"))
+  assert_eq(stream.pos, 2)
+  stream.pos = 0
+  assert_eq(state.token(stream), Some("atom"))
+  assert_eq(stream.pos, 2)
+}

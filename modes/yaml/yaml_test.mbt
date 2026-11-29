@@ -104,3 +104,15 @@ test "markers and list prefixes retain CodeMirror styles" {
     (8, 11, Some("variable-2")),
   ])
 }
+
+///|
+test "a long plain sequence item keeps its per-scalar token boundaries" {
+  let line = "- " + " ".repeat(512) + "a".repeat(32768)
+  let tokens = @yaml.State::new().tokenize_line(line)
+  assert_eq(tokens.length(), 32769)
+  assert_eq(tokens[0], { start: 0, end: 514, style: Some("meta"), })
+  assert_eq(
+    tokens.last(),
+    Some({ start: line.length() - 1, end: line.length(), style: None, }),
+  )
+}

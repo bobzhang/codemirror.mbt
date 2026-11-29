@@ -2,6 +2,7 @@
 
 ///|
 pub struct State {
+  priv mut key_search : KeySearch?
   priv mut pair : Bool
   priv mut pair_start : Bool
   priv mut key_col : Int32
@@ -15,6 +16,7 @@ pub struct State {
 /// Start highlighting a YAML document.
 pub fn State::new() -> State {
   {
+    key_search: None,
     pair: false,
     pair_start: false,
     key_col: 0,
@@ -26,7 +28,41 @@ pub fn State::new() -> State {
 }
 
 ///|
-fn key_end(line : String, first : Int32) -> Int32? {
+// Plain scalar fallback emits one token at a time. Remember the two runs a
+// key probe crosses so following tokens can reuse the same lookahead.
+priv struct KeySearch {
+  line : String
+  mut space_start : Int32
+  mut space_end : Int32
+  mut delimiter_start : Int32
+  mut delimiter_end : Int32
+}
+
+///|
+fn State::key_end(self : State, line : String, start : Int32) -> Int32? {
+  let scan = match self.key_search {
+    Some(scan) if physical_equal(scan.line, line) => scan
+    _ => {
+      let scan = {
+        line,
+        space_start: -1,
+        space_end: -1,
+        delimiter_start: -1,
+        delimiter_end: -1,
+      }
+      self.key_search = Some(scan)
+      scan
+    }
+  }
+  let first = if start >= scan.space_start && start <= scan.space_end {
+    scan.space_end
+  } else if line.get(start) is Some(c) && @tokenizer.is_space(c) {
+    scan.space_start = start
+    scan.space_end = @tokenizer.whitespace_end(line, start)
+    scan.space_end
+  } else {
+    start
+  }
   guard line.get(first) is Some(c) && c != '#' else { return None }
   let rest = match c {
     ','
@@ -55,7 +91,11 @@ fn key_end(line : String, first : Int32) -> Int32? {
   }
   // Both a hash and a colon terminate the candidate, even when the rest of
   // the line contains no valid key separator.
-  let end = @lexer.take_while(line, rest, c => c != '#' && c != ':')
+  if rest < scan.delimiter_start || rest > scan.delimiter_end {
+    scan.delimiter_start = rest
+    scan.delimiter_end = @lexer.take_while(line, rest, c => c != '#' && c != ':')
+  }
+  let end = scan.delimiter_end
   if line.get(end) == Some(':') &&
     (end + 1 == line.length() || @tokenizer.is_space(line[end + 1])) {
     Some(end)
@@ -218,8 +258,7 @@ fn State::read_token(
     }
   }
   if !self.pair {
-    let nonspace = @tokenizer.whitespace_end(line, start)
-    if key_end(line, nonspace) is Some(end) {
+    if self.key_end(line, start) is Some(end) {
       self.pair = true
       self.key_col = indentation()
       return (pos + (end - start), Some("atom"))
@@ -265,7 +304,7 @@ pub fn State::tokenize_line(
   tab_size~ : Int32 = 8,
 ) -> Array[@tokenizer.Span] {
   let size = if tab_size == 0 { 8 } else { tab_size }
-  @tokenizer.spans(line, pos => {
+  let spans = @tokenizer.spans(line, pos => {
     self.read_token(
       line,
       pos,
@@ -274,6 +313,8 @@ pub fn State::tokenize_line(
       @tokenizer.scalar_width,
     )
   }).collect()
+  self.key_search = None
+  spans
 }
 
 ///|
