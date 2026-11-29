@@ -512,23 +512,65 @@ pub fn State::line_reader(
   self : State,
   source : @tokenizer.Line,
 ) -> (Int32) -> (Int32, String?) {
+  let read = self.reader(source, raw=false)
+  pos => {
+    let (end, style) = read(pos, pos)
+    if end == pos {
+      read(pos, pos)
+    } else {
+      (end, style)
+    }
+  }
+}
+
+///|
+/// Read one child transition at the current UTF-16 position while retaining
+/// the enclosing token start. A transition can return an empty token.
+pub fn State::raw_line_reader(
+  self : State,
+  source : @tokenizer.Line,
+) -> (Int32, Int32) -> (Int32, String?) {
+  self.reader(source, raw=true)
+}
+
+///|
+fn State::reader(
+  self : State,
+  source : @tokenizer.Line,
+  raw~ : Bool,
+) -> (Int32, Int32) -> (Int32, String?) {
   let line = source.text
   let stream : Stream = {
     line,
     start: 0,
     pos: 0,
-    width: @tokenizer.scalar_width,
-    slice: (start, end) => line[start:end].to_owned(),
-    lowercase: w => w.to_lower(),
+    width: if raw {
+      _ => 1
+    } else {
+      @tokenizer.scalar_width
+    },
+    closing_delimiter: (needle, from) => {
+      source.closing_delimiter(needle, from, shared=raw)
+    },
+    find_literal: (needle, from) => {
+      source.find_literal(needle, from, shared=raw)
+    },
+    slice: (start, end) => @lexer.scalar_slice(line, start, end),
+    // A host may consume a prefix of the word before calling CSS. U+212A
+    // is the only non-ASCII scalar that lowercases to a wholly ASCII key.
+    lowercase: word => {
+      if word.contains_code_unit('K') {
+        word.replace_all(old="K", new="k").to_lower()
+      } else {
+        word.to_lower()
+      }
+    },
     indentation: () => source.indentation(),
   }
-  pos => {
-    stream.start = pos
+  (start, pos) => {
+    stream.start = start
     stream.pos = pos
-    let first = self.read(stream)
-    // An unquoted URL can stop immediately before a closing ')' on a new
-    // line. Let the base tokenizer consume it after the string state exits.
-    let style = if stream.pos == pos { self.read(stream) } else { first }
+    let style = self.read(stream)
     (stream.pos, style)
   }
 }
