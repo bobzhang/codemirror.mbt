@@ -6,7 +6,7 @@ priv struct OverlayConf {
 
 ///|
 priv struct GfmOverlay {
-  mut hostname : (String, Int32, Int32)?
+  mut hostname : Hostname?
   conf : OverlayConf
   mut code : Bool
   mut code_block : Bool
@@ -99,7 +99,7 @@ fn GfmOverlay::read(
 ) -> (Int32, String?) {
   self.combine_tokens = false
   let hint = match self.hostname {
-    Some((text, next, end)) if !sol && pos == next => Some((text, end))
+    Some(saved) if !sol && pos == saved.next => Some(saved)
     _ => None
   }
   self.hostname = None

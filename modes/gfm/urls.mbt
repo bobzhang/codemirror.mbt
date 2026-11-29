@@ -78,15 +78,16 @@ fn terminal(c : UInt16) -> Bool {
 
 ///|
 /// URL body atoms are either single code units or a balanced parenthesized
-/// group. At least one body atom must precede a valid final atom.
-fn url_body(line : String, start : Int32) -> Int32? {
+/// group. Return its match and the exclusive end of the examined text.
+/// At least one body atom must precede a valid final atom.
+fn url_body(line : String, start : Int32) -> (Int32?, Int32) {
   let mut last = None
   for i = start; i < line.length(); {
     let c = line[i]
     if c == '(' {
       let close = @lexer.take_while(line, i + 1, body_unit)
       if line.get(close) != Some(')') {
-        break
+        return (last, (close + 1).min(line.length()))
       }
       if i > start {
         last = Some(close + 1)
@@ -94,14 +95,39 @@ fn url_body(line : String, start : Int32) -> Int32? {
       continue close + 1
     }
     if !body_unit(c) {
-      break
+      return (last, i + 1)
     }
     if i > start && terminal(c) {
       last = Some(i + 1)
     }
     continue i + 1
   }
-  last
+  (last, line.length())
+}
+
+///|
+priv struct Hostname {
+  text : String
+  next : Int32
+  end : Int32
+  // When a URL body also failed, this includes all units that ruled it out.
+  checked : Int32
+}
+
+///|
+fn Hostname::matches(self : Hostname, line : String, from : Int32) -> Bool {
+  if self.checked > line.length() ||
+    (line.get(self.end) is Some(c) && domain_unit(c)) {
+    return false
+  }
+  // A body that failed at EOL can succeed when its host appends a final atom.
+  if self.checked > self.end &&
+    self.checked == self.text.length() &&
+    self.checked != line.length() {
+    return false
+  }
+  self.text.unsafe_view(start=from, end=self.checked).to_owned() ==
+  line.unsafe_view(start=from, end=self.checked).to_owned()
 }
 
 ///|
@@ -109,7 +135,7 @@ fn GfmOverlay::url_end(
   self : GfmOverlay,
   line : String,
   pos : Int32,
-  hint : (String, Int32)?,
+  hint : Hostname?,
   immutable : Bool,
 ) -> Int32? {
   guard line.get(pos) is Some(first) && domain_unit(first) else { return None }
@@ -120,7 +146,7 @@ fn GfmOverlay::url_end(
     while i < pos + 6 && line.get(i) is Some(n) && number(n) {
       i += 1
     }
-    if line.get(i) == Some('.') && url_body(line, i + 1) is Some(end) {
+    if line.get(i) == Some('.') && url_body(line, i + 1).0 is Some(end) {
       return Some(end)
     }
   }
@@ -134,22 +160,23 @@ fn GfmOverlay::url_end(
     // A long hostname can be revisited at every raw editor callback. Prove
     // its remaining units and end, then classify the current slash or colon.
     // Hosts may replace the visible line with a new equal-length string.
-    stop = if hint is Some((previous, end)) &&
-      stop < end &&
-      (
-        immutable ||
-        (
-          end <= line.length() &&
-          !(line.get(end) is Some(c) && domain_unit(c)) &&
-          previous.unsafe_view(start=stop, end~).to_owned() ==
-          line.unsafe_view(start=stop, end~).to_owned()
-        )
-      ) {
-      end
+    if hint is Some(saved) &&
+      stop < saved.end &&
+      (immutable || saved.matches(line, stop)) {
+      if saved.checked > saved.end {
+        self.hostname = Some({ ..saved, text: line, next: pos + 1, })
+        return None
+      }
+      stop = saved.end
     } else {
-      @lexer.take_while(line, stop + 1, domain_unit)
+      stop = @lexer.take_while(line, stop + 1, domain_unit)
     }
-    self.hostname = Some((line, pos + 1, stop))
+    self.hostname = Some({
+      text: line,
+      next: pos + 1,
+      end: stop,
+      checked: stop,
+    })
   }
   match line.get(stop) {
     Some(':') if stop - pos <= max_scheme_length &&
@@ -160,7 +187,7 @@ fn GfmOverlay::url_end(
       // can give all but the first back to its mandatory body atoms.
       let scheme = line.unsafe_view(start=pos, end=stop).to_owned().to_lower()
       if schemes.contains(scheme) {
-        url_body(line, stop + 2)
+        url_body(line, stop + 2).0
       } else {
         None
       }
@@ -171,7 +198,11 @@ fn GfmOverlay::url_end(
         i -= 1
       }
       if stop - i >= 2 && i > pos + 1 && line[i - 1] == '.' {
-        url_body(line, stop + 1)
+        let (found, checked) = url_body(line, stop + 1)
+        if found is None && self.hostname is Some(saved) {
+          self.hostname = Some({ ..saved, checked, })
+        }
+        found
       } else {
         None
       }

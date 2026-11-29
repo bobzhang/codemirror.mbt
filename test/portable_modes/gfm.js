@@ -64,6 +64,21 @@ ADDON_CASES.runmode_gfm=async()=>{
     callbacks.push(readLine(gfm,CodeMirror.startState(gfm),new CodeMirror.StringStream(slash)))
   } finally {String.prototype.charCodeAt=raw}
   if(reads>slash.length*180) throw Error('GFM hostname scan read '+reads+' code units')
+  const hostname='a'.repeat(512)+'.co/', rejected=hostname+'!'.repeat(2048)
+  for(const changed of [false,true]) {
+    const state=CodeMirror.startState(gfm), stream=new CodeMirror.StringStream(rejected)
+    let bodyReads=0
+    try {
+      String.prototype.charCodeAt=function(offset) {
+        if(this.length===rejected.length && offset>=hostname.length) bodyReads++
+        return raw.call(this,offset)
+      }
+      gfm.token(stream,state)
+      if(changed) stream.string=rejected.slice(0,-1)+'a'
+      callbacks.push(readLine(gfm,state,stream))
+    } finally {String.prototype.charCodeAt=raw}
+    if(bodyReads>rejected.length*160) throw Error('GFM URL body scanned '+bodyReads+' units')
+  }
   return JSON.stringify([[words,links,callbacks],runModeTranscript('text/x-gfm',demo),runModeTranscript('text/x-gfm',data.join('\n')),
     runModeTranscript({name:'gfm',gitHubSpice:false},data.join('\n'))])
 }
