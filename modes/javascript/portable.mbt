@@ -130,6 +130,7 @@ fn State::reader(
     string: line,
     pos: 0,
     start: 0,
+    physical: source.physical_view(),
     line_start: source.start,
     whitespace_end: () => source.whitespace_end(),
     width,
