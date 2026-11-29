@@ -555,6 +555,13 @@ ADDON_CASES.runmode_protobuf = async place => {
   return JSON.stringify([[style, stream.pos], mode.fold, cm.getHelper(CodeMirror.Pos(0, 0), "hintWords"),
     runModeTranscript("text/x-protobuf", sample)])
 }
+ADDON_CASES.runmode_mathematica = async () => {
+  const response = await fetch("/.repos/codemirror5/mode/mathematica/index.html")
+  const doc = new DOMParser().parseFromString(await response.text(), "text/html")
+  const source = doc.querySelector("#mathematicaCode").value + '\r\n(* (* 😀\n  *)*)x:=_T\n"𠮷\n x"'
+  return runModeTranscript("text/x-mathematica", source)
+}
+ADDON_UPSTREAM.push('mode/mathematica/mathematica.js')
 ADDON_CASES.runmode_gas = async () => {
   const response = await fetch("/.repos/codemirror5/mode/gas/index.html")
   const doc = new DOMParser().parseFromString(await response.text(), "text/html")
