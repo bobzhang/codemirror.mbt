@@ -35,6 +35,7 @@ pub fn Line::physical_view(Self) -> StringView
 pub fn Line::segment(Self, Int32, Int32) -> Self
 pub fn Line::segment_with_start(Self, Int32, Int32, Int32) -> Self
 pub fn Line::whitespace_end(Self) -> Int32
+pub fn Line::whitespace_start(Self, Int32) -> Int32
 
 #derive(Eq, @debug.Debug)
 pub(all) struct Span {

@@ -99,8 +99,7 @@ priv struct Child {
 ///|
 pub struct State {
   priv html : @htmlmixed.State
-  priv script : Script
-  priv indent_unit : Int32
+  priv start_script : (Int32) -> Child
   priv marks : Marks[String]
   priv mut part : Part
   priv mut inner : Child?
@@ -120,8 +119,7 @@ pub fn State::new(
 ) -> State {
   {
     html: @htmlmixed.State::new(indent_unit~),
-    script,
-    indent_unit,
+    start_script: child_factory(script, indent_unit),
     marks: {
       open_script: if open.is_empty() {
         "<%"
@@ -150,39 +148,39 @@ pub fn State::new(
 }
 
 ///|
-fn State::start_script(self : State) -> Child {
-  let unit = self.indent_unit
-  let base = self.html.indent("").unwrap_or(0)
-  match self.script {
+fn child_factory(script : Script, unit : Int32) -> (Int32) -> Child {
+  match script {
     Plain =>
-      {
+      _ => {
         read: line => (_, _) => (line.text.length(), None),
         indent: (_, _) => None,
       }
-    Ruby => {
-      let s = @ruby.State::new(indent_unit=unit)
-      {
-        read: line => s.raw_line_reader(line),
-        indent: (text, _) => s.indent(text),
+    Ruby =>
+      _ => {
+        let s = @ruby.State::new(indent_unit=unit)
+        {
+          read: line => s.raw_line_reader(line),
+          indent: (text, _) => s.indent(text),
+        }
       }
-    }
     JavaScript => {
-      let s = @javascript.State::new(indent_unit=unit, base~)
-      {
-        read: line => s.raw_line_reader(line),
-        indent: (text, _) => s.indentation(text),
+      let start = @javascript.State::factory(indent_unit=unit)
+      base => {
+        let s = start(base)
+        {
+          read: line => s.raw_line_reader(line),
+          indent: (text, _) => s.indentation(text),
+        }
       }
     }
     Java | CSharp => {
-      let dialect : @clike.Dialect = if self.script is Java {
-        Java
-      } else {
-        CSharp
-      }
-      let s = @clike.State::new(dialect~, indent_unit=unit, base~)
-      {
-        read: line => s.raw_line_reader(line),
-        indent: (text, _) => s.indent_hint(text),
+      let dialect : @clike.Dialect = if script is Java { Java } else { CSharp }
+      base => {
+        let s = @clike.State::new(dialect~, indent_unit=unit, base~)
+        {
+          read: line => s.raw_line_reader(line),
+          indent: (text, _) => s.indent_hint(text),
+        }
       }
     }
   }
@@ -210,7 +208,12 @@ pub fn State::raw_line_reader(
 ) -> (Int32, Int32) -> (Int32, String?) {
   let line = source.text
   let mut active : (Int32, Int32, (Int32, Int32) -> (Int32, String?))? = None
+  let mut owner = self.inner
   (start, pos) => {
+    if !physical_equal(owner, self.inner) {
+      owner = self.inner
+      active = None
+    }
     let find = mark => {
       source.find_literal(self.marks.get(mark), pos.max(0).min(line.length()))
     }
@@ -218,7 +221,7 @@ pub fn State::raw_line_reader(
       Enter(part, mark) => {
         self.part = part
         self.inner = if part is Script {
-          Some(self.start_script())
+          Some((self.start_script)(self.html.indent("").unwrap_or(0)))
         } else {
           None
         }
@@ -237,13 +240,12 @@ pub fn State::raw_line_reader(
           return (limit, Some("comment"))
         }
         let (origin, _, read) = match active {
-          Some(cache) if cache.1 == limit && start >= cache.0 && pos >= cache.0 =>
-            cache
+          Some(cache) if cache.1 == limit && pos >= cache.0 => cache
           _ => {
             let from = if limit == line.length() {
               0
             } else {
-              start.min(pos).max(0).min(limit)
+              pos.max(0).min(limit)
             }
             let from = if line.get(from) is Some(c) && c.is_trailing_surrogate() {
               (from - 1).max(0)
@@ -285,7 +287,9 @@ pub fn State::tokenize_line(
         }
         if self.marks.open_script == "\n" {
           self.part = Script
-          self.inner = Some(self.start_script())
+          self.inner = Some(
+            (self.start_script)(self.html.indent("").unwrap_or(0)),
+          )
         }
       }
       Comment | Script => {

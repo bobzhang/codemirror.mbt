@@ -15,6 +15,7 @@ pub struct Line {
 priv struct Columns {
   text : String
   tab_size : Int32
+  mut space_run : (Int32, Int32)
   mut searches : Map[(String, Bool), DelimiterHits]?
   mut backslashes : Array[(Int32, Int32)]?
   mut scanned : Int32
@@ -60,6 +61,7 @@ pub fn Line::new(
     } else {
       tab_size
     },
+    space_run: (0, 0),
     searches: None,
     backslashes: None,
     scanned: 0,
@@ -85,8 +87,7 @@ pub fn Line::indentation(self : Line) -> Int32 {
 /// The visual column of a UTF-16 offset. Embedded fragments share the physical
 /// tab index, including when an outer mode alternates between virtual origins.
 pub fn Line::column(self : Line, offset : Int32) -> Int32 {
-  self.columns.at(self.offset + offset.clamp(min=0, max=self.text.length())) -
-  self.origin_column
+  self.columns.at((self.offset + offset).clamp(min=0, max=self.offset + self.text.length())) - self.origin_column
 }
 
 ///|
@@ -364,4 +365,26 @@ pub fn Line::closing_delimiter(
   let end = self.offset + text.length()
   let (run_start, _) = self.columns.backslash_run(end)
   (None, (end - run_start.max(start)) % 2 == 1)
+}
+
+///|
+/// Start of the physical whitespace run immediately before this offset, relative
+/// to the visible fragment. A negative result lies in the enclosing prefix.
+pub fn Line::whitespace_start(self : Line, at : Int32) -> Int32 {
+  let physical = self.columns
+  let end = (self.offset + at).max(0).min(self.offset + self.text.length())
+  let (lo, hi) = physical.space_run
+  if lo <= end && end <= hi {
+    return lo - self.offset
+  }
+  let mut i = end
+  while i > 0 && is_space(physical.text[i - 1]) {
+    if i == hi {
+      i = lo
+      break
+    }
+    i -= 1
+  }
+  physical.space_run = (i, end)
+  i - self.offset
 }

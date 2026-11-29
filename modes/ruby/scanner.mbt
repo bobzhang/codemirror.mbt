@@ -1,5 +1,6 @@
 ///|
 priv struct Input {
+  physical : StringView
   line : String
   mut start : Int32
   mut pos : Int32
@@ -18,8 +19,7 @@ fn slice_index(line : String, n : Int32) -> Int32 {
 
 ///|
 fn Input::current(self : Input) -> StringView {
-  let end = slice_index(self.line, self.pos)
-  self.line.unsafe_view(start=slice_index(self.line, self.start).min(end), end~)
+  @lexer.token_view(self.physical, self.start, self.pos)
 }
 
 ///|

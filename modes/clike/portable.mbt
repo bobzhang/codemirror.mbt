@@ -118,11 +118,15 @@ pub fn State::raw_line_reader(
   let mut at = 0
   let c : Cursor = {
     physical: source.physical_view(),
+    whitespace_start: end => {
+      let origin = source.physical_view().start_offset()
+      origin + source.whitespace_start(end - origin)
+    },
     line,
     start: 0,
     pos: 0,
     line_start: source.start,
-    slice: (start, end) => @lexer.scalar_slice(line, start, end),
+    slice: (start, end) => @lexer.token_text(source.physical_view(), start, end),
     indentation: () => source.indentation(),
     column: () => source.column(at),
     hook: None,

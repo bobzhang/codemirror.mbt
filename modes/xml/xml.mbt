@@ -527,6 +527,7 @@ fn State::reader(
   let line = source.text
   let mut pos = 0
   let stream : Cursor = {
+    physical: source.physical_view(),
     line,
     trailing_slashes_end: 0,
     text_stop,

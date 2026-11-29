@@ -191,6 +191,7 @@ pub fn State::raw_line_reader(
   source : @tokenizer.Line,
 ) -> (Int32, Int32) -> (Int32, String?) {
   let input : Input = {
+    physical: source.physical_view(),
     line: source.text,
     pos: 0,
     start: 0,

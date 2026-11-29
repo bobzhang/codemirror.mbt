@@ -9,6 +9,7 @@ impl @mode.ModeState for State with fn token(self, stream) {
     self.indented = stream.indentation()
   }
   let input : Cursor = {
+    physical: stream.string[:],
     line: stream.string,
     trailing_slashes_end: 0,
     text_stop: None,
