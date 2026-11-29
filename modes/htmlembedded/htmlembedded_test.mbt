@@ -59,3 +59,31 @@ test "many bounded script islands preserve fragment offsets" {
   assert_eq(parsed.filter(t => t.style == Some("number")).length(), 1000)
   assert_eq(parsed.last().unwrap().end, 15000)
 }
+
+///|
+test "bounded Java and C# calls preserve type lookbehind through the delimiter" {
+  for language in [@htmlembedded.Java, @htmlembedded.CSharp] {
+    let s = @htmlembedded.State::new(
+      script=language,
+      open="<?java>",
+      close="?>",
+    )
+    let row = s.tokenize_line("<?java>f()?>")
+    assert_true(row.contains({ start: 7, end: 8, style: Some("def"), }))
+  }
+}
+
+///|
+test "the child sees only indentation before a whitespace-prefixed opener" {
+  let s = @htmlembedded.State::new(open=" {{", close="}}")
+  ignore(s.tokenize_line("  {{x}}<div>"))
+  assert_eq(s.indent("next"), Some(3))
+}
+
+///|
+test "HTML sibling comments share failed terminator searches" {
+  let row = @htmlembedded.State::new().tokenize_line(
+    "<style>/*😀</style>".repeat(1500),
+  )
+  assert_eq(row.filter(t => t.style == Some("comment")).length(), 1500)
+}

@@ -481,6 +481,7 @@ impl @mode.ModeState for Editor with fn copy(self) {
 impl @mode.ModeState for Editor with fn token(self, editor) {
   let c : Cursor = {
     line: editor.string,
+    physical: editor.string[:],
     start: editor.start,
     pos: editor.pos,
     line_start: editor.line_start,

@@ -834,7 +834,7 @@ fn[T] inline_normal(stream : Cursor[T], st : MdState[T]) -> String? {
     return ret_type
   }
   if ch == " " {
-    if stream.matches(trailing_spaces_re, consume=false) {
+    if stream.remaining_spaces() {
       st.trailing_space += 1
     } else if st.trailing_space != 0 {
       st.trailing_space_new_line = true

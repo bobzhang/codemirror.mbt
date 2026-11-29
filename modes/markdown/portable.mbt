@@ -169,12 +169,14 @@ pub fn State::tokenize_line(
   let source = @tokenizer.Line::new(text, tab_size~)
   let mut raw : (Builtin, (Int32, Int32) -> (Int32, String?))? = None
   let mut fenced : ((Int32) -> (Int32, String?))? = None
+  let ahead = Lookahead::new(text)
   let mut same_line = false
   let cursor : Cursor[Child] = {
     string: text,
     line_start: 0,
     pos: 0,
     start: 0,
+    lookahead: () => ahead,
     line_text: () => text,
     next_line: () => next_line,
     visual_column: offset => source.column(offset),
