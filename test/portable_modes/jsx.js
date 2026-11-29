@@ -156,6 +156,28 @@ ADDON_CASES.runmode_jsx = async () => {
   const scripts=CodeMirror.getMode({indentUnit:2},{name:"htmlmixed",tags:{script:[["type",new RegExp("^text/jsx$"),"jsx"]]}})
   const fragments=scanAll(scripts,CodeMirror.startState(scripts),new CodeMirror.StringStream('<script type="text/jsx"><A/></script>'.repeat(256)))
   out.push(["JSX siblings",fragments.filter(([t,s])=>t==="A"&&s==="tag").length])
+  const braced='<script type="text/jsx"><A>{x}</A></script>'.repeat(256)
+  const bracedTokens=scanAll(scripts,CodeMirror.startState(scripts),new CodeMirror.StringStream(
+    braced+'<img alt="'+'x'.repeat(4096)+'">'))
+  out.push(["braced JSX siblings",bracedTokens.filter(([t,s])=>t==="x"&&s==="variable").length])
+  let columnWork=0
+  CodeMirror.defineMode("portable-jsx-columns",()=>({
+    token(stream) {
+      columnWork+=Math.max(0,stream.start-stream.lastColumnPos)
+      stream.column()
+      stream.next()
+      return "column"
+    },
+  }))
+  const columns=CodeMirror.getMode({indentUnit:2},{name:"htmlmixed",tags:{script:[
+    ["type",/^x-columns$/,"portable-jsx-columns"]]}})
+  for(const n of [128,256]){
+    columnWork=0
+    const line='<script type="x-columns">'+"\tf();".repeat(n)+"</script>"
+    const seen=scanAll(columns,CodeMirror.startState(columns),new CodeMirror.StringStream(line,4))
+    if(columnWork>2*line.length)throw Error("foreign token lost its column cache")
+    out.push(["column cache",seen.filter(([,style])=>style==="column").length])
+  }
   // Both versions of the MoonBit JS bridge advance a negative position once
   // and clamp a negative token start. Pin its two public results separately
   // from the raw mode callbacks, whose signed positions are tested in MoonBit.

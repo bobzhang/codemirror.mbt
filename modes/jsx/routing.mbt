@@ -16,7 +16,7 @@ priv struct Frame[T] {
 ///|
 priv struct Routing[T] {
   mut frame : Frame[T]
-  mut tag_end : (String, Int32, Int32)?
+  mut tag_end : (String, Int32, Int32, Bool)?
   mut generics : (String, Int32, Int32, Set[Int32])?
   // Entering a child also advances the parent's parser over its embedded value.
   enter_xml : (T, Bool) -> T
@@ -101,28 +101,27 @@ fn[T] Routing::closes_tag_at_eol(
   line : String,
   pos : Int32,
 ) -> Bool {
-  // ^[^>]*>\s*$ holds between the last two '>'s, with only space after
-  // the final one. Every expression on this line can share that interval.
-  let (_, previous, last) = match self.tag_end {
-    Some((cached, _, _) as entry) if physical_equal(cached, line) => entry
-    _ => {
-      let mut last = line.length() - 1
-      while last >= 0 && @tokenizer.is_space(line[last]) {
-        last -= 1
-      }
-      if last < 0 || line[last] != '>' {
-        last = -1
-      }
-      let mut previous = last - 1
-      while previous >= 0 && line[previous] != '>' {
-        previous -= 1
-      }
-      let entry = (line, previous, last)
-      self.tag_end = Some(entry)
-      entry
-    }
+  // Every starting position up to the first > has the same answer. Stop
+  // as soon as the next nonspace disproves an end-of-line tag, including
+  // when another JSX script follows this one on the same physical line.
+  if self.tag_end is Some((cached, first, end, closes)) &&
+    first <= pos &&
+    pos <= end &&
+    cached.length() == line.length() &&
+    physical_equal(cached, line) {
+    return closes
   }
-  previous < pos && pos <= last
+  let mut end = pos
+  while end < line.length() && line[end] != '>' {
+    end += 1
+  }
+  let mut after = end + 1
+  while after < line.length() && @tokenizer.is_space(line[after]) {
+    after += 1
+  }
+  let closes = end < line.length() && after == line.length()
+  self.tag_end = Some((line, pos, end, closes))
+  closes
 }
 
 ///|

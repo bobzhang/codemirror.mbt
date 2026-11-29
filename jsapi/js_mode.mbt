@@ -17,7 +17,8 @@ extern "js" fn sync_stream_in(
   tab : Int32,
 ) -> Unit =
   #|(js, string, pos, start, lineStart, tab) => {
-  #|  if (js.string !== string) { js.string = string; js.lastColumnPos = js.lastColumnValue = 0 }
+  #|  if (js.string !== string || js.tabSize !== tab) js.lastColumnPos = js.lastColumnValue = 0
+  #|  js.string = string
   #|  js.pos = pos; js.start = start; js.lineStart = lineStart; js.tabSize = tab
   #|}
 
@@ -90,11 +91,28 @@ extern "js" fn stream_method(call : (JsVal, JsVal) -> JsVal) -> JsVal =
 /// A JS hook sees the caller's actual StringStream with the current child
 /// window. Nested modes may temporarily shorten that window or rewind it.
 /// Restore the caller's fields even if a foreign hook throws.
-extern "js" fn with_stream_window(stream : JsVal, call : () -> JsVal) -> JsVal =
-  #|(s, call) => {
+extern "js" fn with_stream_window(
+  stream : JsVal,
+  text : String,
+  origin : Int32,
+  tab : Int32,
+  call : () -> JsVal,
+) -> JsVal =
+  #|(s, text, origin, tab, call) => {
   #|  const {string, pos, start, lineStart, tabSize, lastColumnPos, lastColumnValue} = s
-  #|  try { return call() }
-  #|  finally { Object.assign(s, {string, pos, start, lineStart, tabSize, lastColumnPos, lastColumnValue}) }
+  #|  const sameWindow = text === string && origin === lineStart && tab === tabSize
+  #|  let completed = false
+  #|  try {
+  #|    const value = call()
+  #|    completed = true
+  #|    return value
+  #|  } finally {
+  #|    if (!completed || !sameWindow || s.string !== string || s.tabSize !== tabSize || s.lineStart !== lineStart) {
+  #|      s.lastColumnPos = lastColumnPos
+  #|      s.lastColumnValue = lastColumnValue
+  #|    }
+  #|    Object.assign(s, {string, pos, start, lineStart, tabSize})
+  #|  }
   #|}
 
 ///|
@@ -111,17 +129,23 @@ fn on_active_stream(
   if source.is_nullish() {
     return invoke(js_stream_for(stream))
   }
-  with_stream_window(source, () => {
-    sync_stream_in(
-      source,
-      stream.string,
-      stream.pos,
-      stream.start,
-      stream.line_start,
-      stream.tab_size,
-    )
-    invoke(source)
-  })
+  with_stream_window(
+    source,
+    stream.string,
+    stream.line_start,
+    stream.tab_size,
+    () => {
+      sync_stream_in(
+        source,
+        stream.string,
+        stream.pos,
+        stream.start,
+        stream.line_start,
+        stream.tab_size,
+      )
+      invoke(source)
+    },
+  )
 }
 
 ///|
