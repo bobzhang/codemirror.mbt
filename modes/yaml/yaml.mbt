@@ -1,198 +1,295 @@
-// YAML mode (port of mode/yaml/yaml.js).
+// YAML highlighting follows CodeMirror 5's mode/yaml/yaml.js.
 
 ///|
-using @js {type RegExp}
-
-///|
-let keyword_regex : RegExp = RegExp::new(
-  "\\b((" + ["true", "false", "on", "off", "yes", "no"].join(")|(") + "))$",
-  flags="i",
-)
-
-///|
-let space_re : RegExp = RegExp::new("\\s")
-
-///|
-let string_re : RegExp = RegExp::new("^('([^']|\\\\.)*'?|\"([^\"]|\\\\.)*\"?)")
-
-///|
-let list_item_re : RegExp = RegExp::new("\\s*-\\s+")
-
-///|
-let bracket_re : RegExp = RegExp::new("^(\\{|\\}|\\[|\\])")
-
-///|
-let block_literal_re : RegExp = RegExp::new("^\\s*(\\||\\>)\\s*")
-
-///|
-let reference_re : RegExp = RegExp::new(
-  "^\\s*(\\&|\\*)[a-z0-9\\._-]+\\b",
-  flags="i",
-)
-
-///|
-let number_re : RegExp = RegExp::new("^\\s*-?[0-9\\.\\,]+\\s?$")
-
-///|
-let inline_number_re : RegExp = RegExp::new("^\\s*-?[0-9\\.\\,]+\\s?(?=(,|}))")
-
-///|
-let key_re : RegExp = RegExp::new(
-  "^\\s*(?:[,\\[\\]{}&*!|>'\"%@`][^\\s'\":]|[^\\s,\\[\\]{}#&*!|>'\"%@`])[^#:]*(?=:($|\\s))",
-)
-
-///|
-let pair_sep_re : RegExp = RegExp::new("^:\\s*")
-
-///|
-priv struct YamlState {
-  mut pair : Bool
-  mut pair_start : Bool
-  mut key_col : Int32
-  mut inline_pairs : Int32
-  mut inline_list : Int32
-  mut literal : Bool
-  mut escaped : Bool
+pub struct State {
+  priv mut pair : Bool
+  priv mut pair_start : Bool
+  priv mut key_col : Int32
+  priv mut inline_pairs : Int32
+  priv mut inline_list : Int32
+  priv mut literal : Bool
+  priv mut escaped : Bool
 }
 
 ///|
-impl @mode.ModeState for YamlState with fn copy(self) {
-  { ..self, }
+/// Start highlighting a YAML document.
+pub fn State::new() -> State {
+  {
+    pair: false,
+    pair_start: false,
+    key_col: 0,
+    inline_pairs: 0,
+    inline_list: 0,
+    literal: false,
+    escaped: false,
+  }
 }
 
 ///|
-impl @mode.ModeState for YamlState with fn token(self, stream) {
-  let state = self
-  let ch = stream.peek().unwrap_or("")
-  let esc = state.escaped
-  state.escaped = false
-  // comments
-  if ch == "#" &&
-    (
-      stream.pos == 0 ||
-      space_re.matches(@js.str_char_at(stream.string, stream.pos - 1))
-    ) {
-    stream.skip_to_end()
-    return Some("comment")
-  }
-  if stream.matches(string_re) {
-    return Some("string")
-  }
-  if state.literal && stream.indentation() > state.key_col {
-    stream.skip_to_end()
-    return Some("string")
-  } else if state.literal {
-    state.literal = false
-  }
-  if stream.sol() {
-    state.key_col = 0
-    state.pair = false
-    state.pair_start = false
-    // document start
-    if stream.match_str("---") {
-      return Some("def")
+fn key_end(line : String, first : Int32) -> Int32? {
+  guard line.get(first) is Some(c) && c != '#' else { return None }
+  let rest = match c {
+    ','
+    | '['
+    | ']'
+    | '{'
+    | '}'
+    | '&'
+    | '*'
+    | '!'
+    | '|'
+    | '>'
+    | '\''
+    | '"'
+    | '%'
+    | '@'
+    | '`' => {
+      guard line.get(first + 1) is Some(next) &&
+        !@tokenizer.is_space(next) &&
+        !(next is ('\'' | '"' | ':')) else {
+        return None
+      }
+      first + 2
     }
-    // document end
-    if stream.match_str("...") {
-      return Some("def")
-    }
-    // array list item
-    if stream.matches(list_item_re) {
-      return Some("meta")
-    }
+    _ => first + 1
   }
-  // inline pairs/lists
-  if stream.matches(bracket_re) {
-    if ch == "{" {
-      state.inline_pairs += 1
-    } else if ch == "}" {
-      state.inline_pairs -= 1
-    } else if ch == "[" {
-      state.inline_list += 1
+  // Both a hash and a colon terminate the candidate, even when the rest of
+  // the line contains no valid key separator.
+  let end = @lexer.take_while(line, rest, c => c != '#' && c != ':')
+  if line.get(end) == Some(':') &&
+    (end + 1 == line.length() || @tokenizer.is_space(line[end + 1])) {
+    Some(end)
+  } else {
+    None
+  }
+}
+
+///|
+fn reference_end(line : String, first : Int32) -> Int32? {
+  let mut end = first + 1
+  let mut word_end = end
+  while line.get(end) is Some(c) {
+    if @lexer.ascii_word(c) {
+      word_end = end + 1
+    } else if !(c is ('.' | '-')) {
+      break
+    }
+    end += 1
+  }
+  if word_end > first + 1 {
+    Some(word_end)
+  } else {
+    None
+  }
+}
+
+///|
+fn number_end(line : String, first : Int32, inline : Bool) -> Int32? {
+  let start = if line.get(first) == Some('-') { first + 1 } else { first }
+  let mut end = start
+  let mut last_comma = None
+  while line.get(end) is Some('0'..<='9' | '.' | ',' as c) {
+    if c == ',' && end > start {
+      last_comma = Some(end)
+    }
+    end += 1
+  }
+  guard end > start else { return None }
+  if line.get(end) is Some(c) && @tokenizer.is_space(c) {
+    end += 1
+  }
+  if inline {
+    // A comma can be part of the number or the separator in the lookahead.
+    if line.get(end) is Some(',' | '}') {
+      Some(end)
     } else {
-      state.inline_list -= 1
+      last_comma
     }
-    return Some("meta")
+  } else if end == line.length() {
+    Some(end)
+  } else {
+    None
   }
-  // list separator
-  if state.inline_list > 0 && !esc && ch == "," {
-    ignore(stream.next())
-    return Some("meta")
-  }
-  // pairs separator
-  if state.inline_pairs > 0 && !esc && ch == "," {
-    state.key_col = 0
-    state.pair = false
-    state.pair_start = false
-    ignore(stream.next())
-    return Some("meta")
-  }
-  // start of value of a pair
-  if state.pair_start {
-    // block literals
-    if stream.matches(block_literal_re) {
-      state.literal = true
-      return Some("meta")
-    }
-    // references
-    if stream.matches(reference_re) {
-      return Some("variable-2")
-    }
-    // numbers
-    if state.inline_pairs == 0 && stream.matches(number_re) {
-      return Some("number")
-    }
-    if state.inline_pairs > 0 && stream.matches(inline_number_re) {
-      return Some("number")
-    }
-    // keywords
-    if stream.matches(keyword_regex) {
-      return Some("keyword")
-    }
-  }
-  // pairs (associative arrays) -> key
-  if !state.pair && stream.matches(key_re) {
-    state.pair = true
-    state.key_col = stream.indentation()
-    return Some("atom")
-  }
-  if state.pair && stream.matches(pair_sep_re) {
-    state.pair_start = true
-    return Some("meta")
-  }
-  // nothing found, continue
-  state.pair_start = false
-  state.escaped = ch == "\\"
-  ignore(stream.next())
-  None
 }
 
 ///|
-pub fn register() -> Unit {
-  @mode.define_mode("yaml", (_, _) => {
-    @mode.Mode::new(
-      "yaml",
-      _ => {
-        let st : YamlState = {
-          pair: false,
-          pair_start: false,
-          key_col: 0,
-          inline_pairs: 0,
-          inline_list: 0,
-          literal: false,
-          escaped: false,
-        }
-        st
-      },
-      line_comment="#",
-      props={ "fold": Json::string("indent") },
-    )
+fn keyword(line : String, pos : Int32) -> Bool {
+  guard (line.length() - pos) is (2..<=5) &&
+    line[pos] is ('a'..<='z' | 'A'..<='Z') else {
+    return false
+  }
+  let word = line[pos:]
+  ["true", "false", "yes", "no", "on", "off"].any(k => {
+    word.equal_ignore_ascii_case(k)
   })
-  @mode.define_mime("text/x-yaml", @mode.ModeSpec::new("yaml"))
-  @mode.define_mime("text/yaml", @mode.ModeSpec::new("yaml"))
 }
 
 ///|
-fn init {
-  register()
+fn State::read_token(
+  self : State,
+  line : String,
+  pos : Int32,
+  sol : Bool,
+  indentation : () -> Int32,
+  width : (UInt16) -> Int32,
+) -> (Int32, String?) {
+  // Embedded modes may back up before offset zero. StringStream.match reads
+  // a suffix from the end in that case, while peek/next use the raw cursor.
+  let start = if pos < 0 { (line.length() + pos).max(0) } else { pos }
+  let ch = line.get(pos)
+  let esc = self.escaped
+  self.escaped = false
+  if ch == Some('#') &&
+    (pos == 0 || (line.get(pos - 1) is Some(c) && @tokenizer.is_space(c))) {
+    return (line.length(), Some("comment"))
+  }
+  let first = line.get(start)
+  if first is Some('\'' | '"' as quote) {
+    // CodeMirror's quoted-string pattern consumes up to the first matching
+    // quote, including when a backslash immediately precedes it.
+    let close = @lexer.take_while(line, start + 1, c => c != quote)
+    let end = if close < line.length() { close + 1 } else { close }
+    return (pos + (end - start), Some("string"))
+  }
+  if self.literal {
+    if indentation() > self.key_col {
+      return (line.length(), Some("string"))
+    }
+    self.literal = false
+  }
+  if sol {
+    self.pair = false
+    self.pair_start = false
+    self.key_col = 0
+    if first is Some('-' | '.') &&
+      line.get(start + 1) == first &&
+      line.get(start + 2) == first {
+      return (pos + 3, Some("def"))
+    }
+    let nonspace = @tokenizer.whitespace_end(line, start)
+    if line.get(nonspace) == Some('-') {
+      let end = @tokenizer.whitespace_end(line, nonspace + 1)
+      if end > nonspace + 1 {
+        return (pos + (end - start), Some("meta"))
+      }
+    }
+  }
+  if first is Some('{' | '}' | '[' | ']') {
+    match ch {
+      Some('{') => self.inline_pairs += 1
+      Some('}') => self.inline_pairs -= 1
+      Some('[') => self.inline_list += 1
+      _ => self.inline_list -= 1
+    }
+    return (pos + 1, Some("meta"))
+  }
+  if ch == Some(',') && !esc {
+    if self.inline_list > 0 {
+      return (pos + 1, Some("meta"))
+    }
+    if self.inline_pairs > 0 {
+      self.pair = false
+      self.pair_start = false
+      self.key_col = 0
+      return (pos + 1, Some("meta"))
+    }
+  }
+  if self.pair_start {
+    let nonspace = @tokenizer.whitespace_end(line, start)
+    match line.get(nonspace) {
+      Some('|' | '>') => {
+        self.literal = true
+        let end = @tokenizer.whitespace_end(line, nonspace + 1)
+        return (pos + (end - start), Some("meta"))
+      }
+      Some('&' | '*') =>
+        if reference_end(line, nonspace) is Some(end) {
+          return (pos + (end - start), Some("variable-2"))
+        }
+      Some('-' | '0'..<='9' | '.' | ',') =>
+        if self.inline_pairs >= 0 &&
+          number_end(line, nonspace, self.inline_pairs > 0) is Some(end) {
+          return (pos + (end - start), Some("number"))
+        }
+      _ =>
+        if keyword(line, start) {
+          return (pos + (line.length() - start), Some("keyword"))
+        }
+    }
+  }
+  if !self.pair {
+    let nonspace = @tokenizer.whitespace_end(line, start)
+    if key_end(line, nonspace) is Some(end) {
+      self.pair = true
+      self.key_col = indentation()
+      return (pos + (end - start), Some("atom"))
+    }
+  } else if first == Some(':') {
+    self.pair_start = true
+    let end = @tokenizer.whitespace_end(line, start + 1)
+    return (pos + (end - start), Some("meta"))
+  }
+  self.pair_start = false
+  self.escaped = ch == Some('\\')
+  let end = match ch {
+    Some(c) => pos + width(c)
+    None if pos < 0 => pos + 1
+    None => pos
+  }
+  (end, None)
+}
+
+///|
+fn indentation(line : String, tab_size : Int32) -> Int32 {
+  let mut column = 0
+  for i in 0..<@tokenizer.whitespace_end(line, 0) {
+    column += if line[i] == '\t' { tab_size - column % tab_size } else { 1 }
+  }
+  column
+}
+
+///|
+/// Highlight a line, keeping the flow-collection and block-scalar state for the next line.
+/// Offsets count UTF-16 code units and span endpoints fall on Unicode scalar boundaries.
+///
+/// ```mbt check
+/// test {
+///   let state = @yaml.State::new()
+///   assert_eq(state.tokenize_line("body: |")[2].style, Some("meta"))
+///   assert_eq(state.tokenize_line("  Hello")[0].style, Some("string"))
+/// }
+/// ```
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+  tab_size~ : Int32 = 8,
+) -> Array[@tokenizer.Span] {
+  let size = if tab_size == 0 { 8 } else { tab_size }
+  @tokenizer.spans(line, pos => {
+    self.read_token(
+      line,
+      pos,
+      pos == 0,
+      () => indentation(line, size),
+      @tokenizer.scalar_width,
+    )
+  }).collect()
+}
+
+///|
+/// Tokenize a YAML document into line-relative UTF-16 spans. Tabs use eight columns by default.
+///
+/// ```mbt check
+/// test {
+///   assert_eq(@yaml.tokenize("answer: 42\r\n")[0][2].style, Some("number"))
+/// }
+/// ```
+pub fn tokenize(
+  text : String,
+  tab_size~ : Int32 = 8,
+) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new()
+  @tokenizer.lines(text)
+  .map(line => state.tokenize_line(line, tab_size~))
+  .collect()
 }
