@@ -37,5 +37,8 @@ ADDON_CASES.runmode_textile = async () => {
   scan(copy,"|)(.red). body|")
   scan(copy,"@alice @bob @carol")
   scan(copy,"!img(((title)! *em*")
+  scan(copy,"@ab@c")
+  scan(copy,"@ab@")
+  scan(copy,"!x(a! !x(a! !img(title\u2028body)!")
   return JSON.stringify(out)
 }

@@ -5,6 +5,10 @@ test "Textile phrase and image lookahead scaling" (b : @bench.T) {
     b.bench(name="contacts " + count.to_string(), () => {
       b.keep(@textile.State::new().tokenize_line(mentions))
     })
+    let repeated = "!x(a! ".repeat(count)
+    b.bench(name="repeated images " + count.to_string(), () => {
+      b.keep(@textile.State::new().tokenize_line(repeated))
+    })
     let image = "!https://example.org/media/" +
       "a(".repeat(count) +
       "photo" +

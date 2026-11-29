@@ -80,3 +80,12 @@ test "Textile consumes both runs of padding before a following selector" {
     ("|", Some("variable-3")),
   ])
 }
+
+///|
+test "closing image titles may cross a Unicode line separator" {
+  let s = @textile.State::new()
+  let line = "!img(title\u2028body)!"
+  assert_eq(s.tokenize_line(line)[0].style, Some("string"))
+  assert_eq(s.tokenize_line("@ab@c")[0].style, None)
+  assert_eq(s.tokenize_line("@ab@")[0].style, Some("atom"))
+}

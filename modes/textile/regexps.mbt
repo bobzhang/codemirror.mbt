@@ -485,6 +485,7 @@ priv struct PhraseSearch {
   line : String
   // All query offsets in the inclusive range have the same result.
   ranges : Map[String, (Int32, Int32, Bool)]
+  mut right_paren : (Int32, Int32)?
 }
 
 ///|
@@ -497,7 +498,7 @@ fn State::has_close(
   let search = match self.phrase_search {
     Some(cached) if physical_equal(cached.line, line) => cached
     _ => {
-      let fresh : PhraseSearch = { line, ranges: Map([]), }
+      let fresh : PhraseSearch = { line, ranges: Map([]), right_paren: None, }
       self.phrase_search = Some(fresh)
       fresh
     }
@@ -507,15 +508,19 @@ fn State::has_close(
     at <= last {
     return found
   }
-  let mut right_paren = -1
   let mut i = at
   while i < line.length() && !js_break(line[i]) {
     if i > at && !@tokenizer.is_space(line[i - 1]) {
       let mut end = i
       if close == "!" && line[i] == '(' {
         // Nested '(' before this ')' share the same image title end.
-        if right_paren < i {
-          right_paren = seek(line, i + 1, ')')
+        let right_paren = match search.right_paren {
+          Some((from, to)) if from <= i + 1 && i + 1 <= to => to
+          _ => {
+            let to = seek(line, i + 1, ')')
+            search.right_paren = Some((i + 1, to))
+            to
+          }
         }
         if right_paren > i + 1 && right_paren < line.length() {
           end = right_paren + 1
