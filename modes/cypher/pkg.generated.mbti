@@ -3,12 +3,17 @@ package "bobzhang/codemirror/modes/cypher"
 
 import {
   "bobzhang/codemirror/mode",
+  "bobzhang/codemirror/tokenizer",
 }
 
 // Values
 pub fn cypher_mode(@mode.ModeConfig, @mode.ModeSpec) -> @mode.Mode
 
 pub fn register() -> Unit
+
+pub fn tokenize(String) -> Array[Array[@tokenizer.Span]]
+
+pub fn tokenize_line(String) -> Array[@tokenizer.Span]
 
 // Errors
 
