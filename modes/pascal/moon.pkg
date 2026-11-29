@@ -1,10 +1,10 @@
 import {
+  "bobzhang/codemirror/internal/lexer",
   "bobzhang/codemirror/tokenizer",
 }
 
 #cfg(target="js")
 import {
-  "bobzhang/codemirror/js",
   "bobzhang/codemirror/mode",
 }
 

@@ -121,7 +121,7 @@ and the addon transcripts must match.
 moon add bobzhang/codemirror
 ```
 
-The editor targets JavaScript (`--target js`). The Go, Diff, Properties/INI, and Pascal
+The editor targets JavaScript (`--target js`). The Go, Diff, Properties/INI, Pascal, and Fortran
 tokenizers support JavaScript, Native, and Wasm GC.
 
 Import `bobzhang/codemirror/modes/go` in your `moon.pkg` to tokenize Go source:
@@ -144,6 +144,10 @@ Import `bobzhang/codemirror/modes/pascal` for `@pascal.tokenize(text)`.
 For incremental Pascal highlighting, reuse a `@pascal.State::new()` across
 calls to `state.tokenize_line(line)` so block comments and continued strings
 carry over to the next line.
+
+For Fortran, import `bobzhang/codemirror/modes/fortran` and use
+`@fortran.tokenize(text)` or reuse a `@fortran.State::new()` across calls to
+`state.tokenize_line(line)`.
 
 The editor and standalone tokenizers take well-formed UTF-16 source text.
 Each standalone span has a style and half-open UTF-16 offsets into the original

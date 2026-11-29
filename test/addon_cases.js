@@ -495,7 +495,15 @@ ADDON_CASES.runmode_pascal = () => {
   scan("still a comment *)", copy)
   return JSON.stringify(tokens)
 }
-ADDON_UPSTREAM.push('mode/diff/diff.js', 'mode/properties/properties.js', 'mode/go/go.js', 'mode/pascal/pascal.js', 'mode/python/python.js', 'addon/wrap/hardwrap.js', 'addon/scroll/scrollpastend.js',
+ADDON_CASES.runmode_fortran = () => {
+  const tokens = []
+  const source = 'INTEGER :: Kind = 1.E+2\r\n.aNd..NEQV. .unknown. !😀\n"x\\\n\n  𠮷"END\n😀kind'
+  CodeMirror.runMode(source, "text/x-fortran", (text, style, line, start) => {
+    tokens.push([text, style, line, start])
+  })
+  return JSON.stringify(tokens)
+}
+ADDON_UPSTREAM.push('mode/diff/diff.js', 'mode/properties/properties.js', 'mode/go/go.js', 'mode/pascal/pascal.js', 'mode/fortran/fortran.js', 'mode/python/python.js', 'addon/wrap/hardwrap.js', 'addon/scroll/scrollpastend.js',
   'addon/scroll/simplescrollbars.js', 'addon/runmode/runmode.js', 'addon/runmode/colorize.js')
 
 // ---- hint ----
