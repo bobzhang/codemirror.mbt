@@ -512,7 +512,7 @@ pub fn State::line_reader(
   self : State,
   source : @tokenizer.Line,
 ) -> (Int32) -> (Int32, String?) {
-  let read = self.raw_line_reader(source)
+  let read = self.reader(source, @tokenizer.scalar_width)
   pos => {
     let (end, style) = read(pos, pos)
     if end == pos && pos < source.text.length() {
@@ -530,13 +530,34 @@ pub fn State::raw_line_reader(
   self : State,
   source : @tokenizer.Line,
 ) -> (Int32, Int32) -> (Int32, String?) {
+  self.reader(source, _ => 1)
+}
+
+///|
+fn State::reader(
+  self : State,
+  source : @tokenizer.Line,
+  width : (UInt16) -> Int32,
+) -> (Int32, Int32) -> (Int32, String?) {
   let line = source.text
   let stream : Stream = {
     line,
     start: 0,
     pos: 0,
-    width: @tokenizer.scalar_width,
-    slice: (start, end) => line[start:end].to_owned(),
+    width,
+    slice: (start, end) => {
+      let i = if start < 0 {
+        (line.length() + start).max(0)
+      } else {
+        start.min(line.length())
+      }
+      let j = if end < 0 {
+        (line.length() + end).max(0)
+      } else {
+        end.min(line.length())
+      }
+      line.unsafe_view(start=i, end=j.max(i)).to_owned()
+    },
     lowercase: w => w.to_lower(),
     indentation: () => source.indentation(),
   }

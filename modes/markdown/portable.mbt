@@ -126,7 +126,7 @@ pub fn State::tokenize_line(
     return []
   }
   let source = @tokenizer.Line::new(text, tab_size~)
-  let mut html : (@htmlmixed.State, (Int32) -> (Int32, String?))? = None
+  let mut html : (@htmlmixed.State, (Int32, Int32) -> (Int32, String?))? = None
   let mut fenced : Array[@tokenizer.Span]? = None
   let mut fence_index = 0
   let mut same_line = false
@@ -144,12 +144,12 @@ pub fn State::tokenize_line(
           let read = match html {
             Some((state, read)) if physical_equal(state, s) => read
             _ => {
-              let fn_ = s.line_reader(source)
+              let fn_ = s.raw_line_reader(source)
               html = Some((s, fn_))
               fn_
             }
           }
-          let (end, style) = read(pos)
+          let (end, style) = read(start, pos)
           (start, end, style)
         }
         Fence(mode) => {

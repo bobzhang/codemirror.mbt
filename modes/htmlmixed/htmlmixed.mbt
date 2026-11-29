@@ -33,10 +33,23 @@ pub fn State::new(
 fn Child::reader(
   self : Child,
   source : @tokenizer.Line,
+  raw : Bool,
 ) -> (Int32, Int32) -> (Int32, String?) {
   match self {
-    JavaScript(s) => s.raw_line_reader(source)
-    Css(s) => s.raw_line_reader(source)
+    JavaScript(s) =>
+      if raw {
+        s.raw_line_reader(source)
+      } else {
+        let read = s.line_reader(source)
+        (_, pos) => read(pos)
+      }
+    Css(s) =>
+      if raw {
+        s.raw_line_reader(source)
+      } else {
+        let read = s.line_reader(source)
+        (_, pos) => read(pos)
+      }
     Plain => (_, _) => (source.text.length(), None)
   }
 }
@@ -49,10 +62,11 @@ fn Child::bounded_reader(
   closing : Closing,
   source : @tokenizer.Line,
   from : Int32,
+  raw : Bool,
 ) -> (Int32, (Int32, Int32) -> (Int32, String?)) {
   let line = source.text
   guard (closing.find)(line, from, line.length()) is Some(close) else {
-    return (line.length(), self.reader(source))
+    return (line.length(), self.reader(source, raw))
   }
   let end = close +
     line
@@ -60,12 +74,19 @@ fn Child::bounded_reader(
     .find_code_unit('>')
     .unwrap() +
     1
-  let read = self.reader(source.segment(from, end))
+  let origin = if from > 0 &&
+    line.get(from) is Some(c) &&
+    c.is_trailing_surrogate() {
+    from - 1
+  } else {
+    from
+  }
+  let read = self.reader(source.segment(origin, end), raw)
   (
     close,
     (start, pos) => {
-      let (next, style) = read(start - from, pos - from)
-      (from + next, style)
+      let (next, style) = read(start - origin, pos - origin)
+      (origin + next, style)
     },
   )
 }
@@ -89,7 +110,7 @@ pub fn State::line_reader(
   self : State,
   source : @tokenizer.Line,
 ) -> (Int32) -> (Int32, String?) {
-  let read = self.raw_line_reader(source)
+  let read = self.reader(source, false)
   pos => {
     while true {
       let (end, style) = read(pos, pos)
@@ -109,6 +130,15 @@ pub fn State::raw_line_reader(
   self : State,
   source : @tokenizer.Line,
 ) -> (Int32, Int32) -> (Int32, String?) {
+  self.reader(source, true)
+}
+
+///|
+fn State::reader(
+  self : State,
+  source : @tokenizer.Line,
+  raw : Bool,
+) -> (Int32, Int32) -> (Int32, String?) {
   let line = source.text
   let html = self.html.raw_line_reader(source)
   let mut active_reader : (Int32, (Int32, Int32) -> (Int32, String?))? = None
@@ -123,13 +153,13 @@ pub fn State::raw_line_reader(
           active_reader = None
           return (pos, None)
         }
-        let (end, style) = child.reader(source)(start, pos)
+        let (end, style) = child.reader(source, raw)(start, pos)
         return (closing.clip(line, start, end), style)
       }
       let (close, read) = match active_reader {
         Some(pair) if pos <= pair.0 => pair
         _ => {
-          let pair = child.bounded_reader(closing, source, pos)
+          let pair = child.bounded_reader(closing, source, pos, raw)
           active_reader = Some(pair)
           pair
         }
