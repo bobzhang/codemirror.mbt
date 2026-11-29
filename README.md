@@ -35,7 +35,8 @@ the main addons. It is built from `site/` by `.github/workflows/pages.yml`.
   regression reference. Each portable language shares its MoonBit tokenizer
   between the editor and standalone callers.
 - **A MoonBit mode** (`modes/moonbit`, MIME `text/x-moonbit`), which isn't
-  part of upstream. It is a simple-mode rule table covering keywords, types,
+  part of upstream. Its editor and standalone tokenizers share the MoonBit
+  implementation on JS, Native, and Wasm GC. It recognizes keywords, types,
   definitions, labelled arguments (`x~`, `y?`), `@pkg` qualifiers,
   attributes, numbers, `//` and `///|` comments, strings with nested `\{...}`
   interpolation, and `#|` / `$|` multiline strings. Indentation follows
