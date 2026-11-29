@@ -1,13 +1,3 @@
-// Shell mode (port of mode/shell/shell.js).
-
-///|
-using @js {type RegExp}
-
-///|
-fn re(s : String) -> RegExp {
-  RegExp::new(s)
-}
-
 ///|
 let common_atoms : Array[String] = ["true", "false"]
 
@@ -44,239 +34,278 @@ let words : Map[String, String] = {
 }
 
 ///|
-priv enum Tok {
-  Str(String, String)
-  StrStart(String, String)
+priv enum Phase {
+  Quoted(UInt16, String)
+  QuoteStart(UInt16)
   Dollar
   Heredoc(String)
 }
 
 ///|
-priv struct ShellState {
-  tokens : Array[Tok]
+pub struct State {
+  priv tokens : Array[Phase]
 }
 
 ///|
-let heredoc_re : RegExp = re("^<-?\\s*['\"]?([^'\"]*)['\"]?")
-
-///|
-let digit_re : RegExp = re("\\d")
-
-///|
-let word_char_re : RegExp = re("\\w")
-
-///|
-let word_dash_re : RegExp = re("[\\w-]")
-
-///|
-let word_re : RegExp = re("\\w+")
-
-///|
-let quote_re : RegExp = re("['\"]")
-
-///|
-let dollar_open_re : RegExp = re("['\"({]")
-
-///|
-fn token_base(stream : @mode.StringStream, state : ShellState) -> String? {
-  if stream.eat_space() {
-    return None
-  }
-  let sol = stream.sol()
-  let ch = stream.next().unwrap_or("")
-  if ch == "\\" {
-    ignore(stream.next())
-    return None
-  }
-  if ch == "'" || ch == "\"" || ch == "`" {
-    state.tokens.insert(0, Str(ch, if ch == "`" { "quote" } else { "string" }))
-    return tokenize(stream, state)
-  }
-  if ch == "#" {
-    if sol && stream.eat("!") is Some(_) {
-      stream.skip_to_end()
-      return Some("meta")
-    }
-    stream.skip_to_end()
-    return Some("comment")
-  }
-  if ch == "$" {
-    state.tokens.insert(0, Dollar)
-    return tokenize(stream, state)
-  }
-  if ch == "+" || ch == "=" {
-    return Some("operator")
-  }
-  if ch == "-" {
-    ignore(stream.eat("-"))
-    ignore(stream.eat_while_re(word_char_re))
-    return Some("attribute")
-  }
-  if ch == "<" {
-    if stream.match_str("<<") {
-      return Some("operator")
-    }
-    match stream.match_re(heredoc_re) {
-      Some(m) => {
-        state.tokens.insert(0, Heredoc(m.group(1).unwrap_or("")))
-        return Some("string-2")
-      }
-      None => ()
-    }
-  }
-  if digit_re.matches(ch) {
-    ignore(stream.eat_while_re(digit_re))
-    if stream.eol() || !word_char_re.matches(stream.peek().unwrap_or("")) {
-      return Some("number")
-    }
-  }
-  ignore(stream.eat_while_re(word_dash_re))
-  let cur = stream.current()
-  if stream.peek() == Some("=") && word_re.matches(cur) {
-    return Some("def")
-  }
-  words.get(cur)
+/// Begin highlighting a shell script outside a quote or here-document.
+pub fn State::new() -> State {
+  { tokens: [], }
 }
 
 ///|
-fn token_string(
-  quote : String,
-  style : String,
-  stream : @mode.StringStream,
-  state : ShellState,
-) -> String? {
-  let close = if quote == "(" {
-    ")"
-  } else if quote == "{" {
-    "}"
+fn next(line : String, pos : Int32, width : (UInt16) -> Int32) -> Int32 {
+  match line.get(pos) {
+    Some(c) => pos + width(c)
+    None if pos < line.length() => pos + 1
+    None => pos
+  }
+}
+
+///|
+fn word_end(line : String, pos : Int32, dash~ : Bool = false) -> Int32 {
+  if pos < 0 || pos >= line.length() {
+    return pos
+  }
+  @lexer.take_while(line, pos, c => @lexer.ascii_word(c) || (dash && c == '-'))
+}
+
+///|
+fn slice_index(line : String, pos : Int32) -> Int32 {
+  if pos < 0 {
+    (line.length() + pos).max(0)
   } else {
-    quote
+    pos.min(line.length())
   }
-  let mut escaped = false
-  while stream.next() is Some(next) {
-    if next == close && !escaped {
-      ignore(state.tokens.remove(0))
-      break
-    } else if next == "$" &&
-      !escaped &&
-      quote != "'" &&
-      stream.peek() != Some(close) {
-      escaped = true
-      stream.back_up(1)
-      state.tokens.insert(0, Dollar)
-      break
-    } else if !escaped && quote != close && next == quote {
-      state.tokens.insert(0, Str(quote, style))
-      return tokenize(stream, state)
-    } else if !escaped && quote_re.matches(next) && !quote_re.matches(quote) {
-      state.tokens.insert(0, StrStart(next, "string"))
-      stream.back_up(1)
-      break
-    }
-    escaped = !escaped && next == "\\"
-  }
-  Some(style)
 }
 
 ///|
-fn token_dollar(stream : @mode.StringStream, state : ShellState) -> String? {
-  if state.tokens.length() > 1 {
-    ignore(stream.eat("$"))
+fn word_style(line : String, start : Int32, end : Int32) -> String? {
+  let from = slice_index(line, start)
+  let until = slice_index(line, end)
+  if until <= from {
+    return None
   }
-  let ch = stream.next().unwrap_or("")
-  if dollar_open_re.matches(ch) {
-    state.tokens[0] = Str(
-      ch,
-      if ch == "(" {
-        "quote"
-      } else if ch == "{" {
-        "def"
-      } else {
-        "string"
-      },
-    )
-    return tokenize(stream, state)
-  }
-  if !digit_re.matches(ch) {
-    ignore(stream.eat_while_re(word_char_re))
-  }
-  ignore(state.tokens.remove(0))
-  Some("def")
-}
-
-///|
-fn tokenize(stream : @mode.StringStream, state : ShellState) -> String? {
-  match state.tokens.get(0) {
-    None => token_base(stream, state)
-    Some(Str(q, style)) => token_string(q, style, stream, state)
-    Some(StrStart(q, style)) => {
-      state.tokens[0] = Str(q, style)
-      ignore(stream.next())
-      tokenize(stream, state)
-    }
-    Some(Dollar) => token_dollar(stream, state)
-    Some(Heredoc(delim)) => {
-      if stream.sol() && stream.string == delim {
-        ignore(state.tokens.remove(0))
+  if line.get(end) == Some('=') {
+    for i in from..<until {
+      if @lexer.ascii_word(line[i]) {
+        return Some("def")
       }
-      stream.skip_to_end()
-      Some("string-2")
     }
   }
-}
-
-///|
-impl @mode.ModeState for ShellState with fn copy(self) {
-  { tokens: self.tokens.copy(), }
-}
-
-///|
-impl @mode.ModeState for ShellState with fn token(self, stream) {
-  tokenize(stream, self)
-}
-
-///|
-impl @mode.ModeState for ShellState with fn get(self, key) {
-  match key {
-    "tokens" => Json::number(self.tokens.length().to_double())
-    _ => Json::null()
+  // Both raw boundaries must delimit an ASCII dictionary word. The editor may
+  // start a token on either UTF-16 unit of a supplementary scalar.
+  if line[from] is ('a'..<='z') && line[until - 1] is ('a'..<='z') {
+    words.get(line[from:until].to_owned())
+  } else {
+    None
   }
 }
 
 ///|
-pub fn shell_mode(
-  _config : @mode.ModeConfig,
-  _spec : @mode.ModeSpec,
-) -> @mode.Mode {
-  @mode.Mode::new(
-    "shell",
-    _ => {
-      let st : ShellState = { tokens: [], }
-      st
-    },
-    line_comment="#",
-    props={
-      "closeBrackets": Json::string("()[]{}''\"\"``"),
-      "fold": Json::string("brace"),
-    },
-  )
-}
-
-///|
-pub fn register() -> Unit {
-  let hint = @js.JsVal::array()
-  for list in [common_atoms, common_keywords, common_commands] {
-    for w in list {
-      hint.push(@js.JsVal::from_string(w))
+fn State::read_token(
+  self : State,
+  line : String,
+  start : Int32,
+  token_start : Int32,
+  sol : Bool,
+  width : (UInt16) -> Int32,
+) -> (Int32, String?) {
+  let mut pos = start
+  // A nested substitution can push many quote frames during a single token.
+  // Tail transitions reuse this loop and the stack grows at its end.
+  while true {
+    match self.tokens.last() {
+      Some(Heredoc(delimiter)) => {
+        if sol && line == delimiter {
+          ignore(self.tokens.pop())
+        }
+        return (line.length(), Some("string-2"))
+      }
+      Some(QuoteStart(quote)) => {
+        self.tokens[self.tokens.length() - 1] = Quoted(quote, "string")
+        pos = next(line, pos, width)
+      }
+      Some(Dollar) => {
+        if self.tokens.length() > 1 && line.get(pos) == Some('$') {
+          pos += 1
+        }
+        let c = line.get(pos)
+        pos = next(line, pos, width)
+        match c {
+          Some('"' | '\'' | '(' | '{' as opener) => {
+            let style = match opener {
+              '(' => "quote"
+              '{' => "def"
+              _ => "string"
+            }
+            self.tokens[self.tokens.length() - 1] = Quoted(opener, style)
+          }
+          _ => {
+            if !(c is Some('0'..<='9')) {
+              pos = word_end(line, pos)
+            }
+            ignore(self.tokens.pop())
+            return (pos, Some("def"))
+          }
+        }
+      }
+      Some(Quoted(quote, style)) => {
+        let close : UInt16 = match quote {
+          '(' => ')'
+          '{' => '}'
+          _ => quote
+        }
+        let mut escaped = false
+        // Negative raw next() reads empty units until it reaches the buffer.
+        pos = if pos < 0 { 0 } else { pos }
+        while pos < line.length() {
+          let before = pos
+          let c = line[pos]
+          pos += width(c)
+          if !escaped {
+            if c == close {
+              ignore(self.tokens.pop())
+              return (pos, Some(style))
+            }
+            if c == '$' && quote != '\'' && line.get(pos) != Some(close) {
+              self.tokens.push(Dollar)
+              return (before, Some(style))
+            }
+            if quote != close && c == quote {
+              self.tokens.push(Quoted(quote, style))
+              break
+            }
+            if c is ('\'' | '"') && !(quote is ('\'' | '"')) {
+              self.tokens.push(QuoteStart(c))
+              return (before, Some(style))
+            }
+          }
+          escaped = !escaped && c == '\\'
+        } nobreak {
+          return (pos, Some(style))
+        }
+      }
+      None => {
+        let c = line.get(pos)
+        let after = next(line, pos, width)
+        match c {
+          Some(c) if @tokenizer.is_space(c) =>
+            return (@tokenizer.whitespace_end(line, pos), None)
+          Some('\\') => return (next(line, after, width), None)
+          Some('\'' | '"' | '`' as quote) => {
+            self.tokens.push(
+              Quoted(quote, if quote == '`' { "quote" } else { "string" }),
+            )
+            pos = after
+          }
+          Some('#') =>
+            return (
+              line.length(),
+              Some(
+                if sol && line.get(after) == Some('!') {
+                  "meta"
+                } else {
+                  "comment"
+                },
+              ),
+            )
+          Some('$') => {
+            self.tokens.push(Dollar)
+            pos = after
+          }
+          Some('+' | '=') => return (after, Some("operator"))
+          Some('-') => {
+            let word = if line.get(after) == Some('-') {
+              after + 1
+            } else {
+              after
+            }
+            return (word_end(line, word), Some("attribute"))
+          }
+          Some('<') if line.get(after) == Some('<') => {
+            let mut from = after + 1
+            if line.get(from) == Some('<') {
+              return (from + 1, Some("operator"))
+            }
+            if line.get(from) == Some('-') {
+              from += 1
+            }
+            from = @tokenizer.whitespace_end(line, from)
+            if line.get(from) is Some('\'' | '"') {
+              from += 1
+            }
+            let end = @lexer.take_while(line, from, u => !(u is ('\'' | '"')))
+            self.tokens.push(Heredoc(line[from:end].to_owned()))
+            return (
+              if end < line.length() {
+                end + 1
+              } else {
+                end
+              },
+              Some("string-2"),
+            )
+          }
+          _ => {
+            let mut end = after
+            if c is Some('0'..<='9') {
+              end = @lexer.take_while(line, after, c => c is ('0'..<='9'))
+              if !(line.get(end) is Some(ch) && @lexer.ascii_word(ch)) {
+                return (end, Some("number"))
+              }
+            }
+            end = word_end(line, end, dash=true)
+            return (end, word_style(line, token_start, end))
+          }
+        }
+      }
     }
+  } nobreak {
+    abort("unreachable")
   }
-  @mode.register_helper("hintWords", "shell", hint)
-  @mode.define_mode("shell", shell_mode)
-  @mode.define_mime("text/x-sh", @mode.ModeSpec::new("shell"))
-  @mode.define_mime("application/x-sh", @mode.ModeSpec::new("shell"))
 }
 
 ///|
-fn init {
-  register()
+/// Highlight one shell input line, retaining quote and here-document state.
+///
+/// ```mbt check
+/// test {
+///   assert_eq(
+///     @shell.State::new().tokenize_line("echo ok")[0].style,
+///     Some("builtin"),
+///   )
+/// }
+/// ```
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+) -> Array[@tokenizer.Span] {
+  @tokenizer.spans(line, pos => {
+    let (end, style) = self.read_token(
+      line,
+      pos,
+      pos,
+      pos == 0,
+      @tokenizer.scalar_width,
+    )
+    // The browser emits the empty preceding string when a substitution or
+    // nested quote starts at this position. The new top frame consumes it.
+    if end == pos {
+      self.read_token(line, pos, pos, pos == 0, @tokenizer.scalar_width)
+    } else {
+      (end, style)
+    }
+  }).collect()
+}
+
+///|
+/// Highlight a shell script with line-relative UTF-16 spans.
+///
+/// ```mbt check
+/// test {
+///   assert_eq(@shell.tokenize("echo x\r\n").length(), 2)
+/// }
+/// ```
+pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
+  let s = State::new()
+  @tokenizer.lines(text).map(line => s.tokenize_line(line)).collect()
 }
