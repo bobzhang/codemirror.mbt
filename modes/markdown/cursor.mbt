@@ -1,6 +1,7 @@
 ///|
 priv struct Cursor[T] {
   string : String
+  line_start : Int32
   mut pos : Int32
   mut start : Int32
   visual_column : (Int32) -> Int32

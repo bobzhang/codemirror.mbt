@@ -58,6 +58,7 @@ impl @mode.ModeState for EditorState with fn token(self, stream) {
   self.previous = Some(stream)
   let cursor : Cursor[EditorChild] = {
     string: stream.string,
+    line_start: stream.line_start,
     pos: stream.pos,
     start: stream.start,
     visual_column: _ => stream.column(),

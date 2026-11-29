@@ -182,3 +182,27 @@ test "closer indentation is relative to list content and counts a tab as four" {
     )
   }
 }
+
+///|
+test "implicit exit from an unknown list fence retains the formatting style" {
+  let s = @markdown.State::new(options={
+    "highlightFormatting": Json::boolean(true),
+  })
+  ignore(s.tokenize_line("- item"))
+  ignore(s.tokenize_line("  ~~~unknown"))
+  assert_eq(styles(s.tokenize_line("outside")), [
+    Some("formatting formatting-code-block"),
+  ])
+}
+
+///|
+test "a known child in a list recognizes a dedented explicit closer" {
+  for prefix in ["", " "] {
+    let s = @markdown.State::new()
+    ignore(s.tokenize_line("- item"))
+    ignore(s.tokenize_line("  ~~~javascript"))
+    ignore(s.tokenize_line("  /* open"))
+    ignore(s.tokenize_line(prefix + "~~~"))
+    assert_true(styles(s.tokenize_line("*next*")).contains(Some("em")))
+  }
+}

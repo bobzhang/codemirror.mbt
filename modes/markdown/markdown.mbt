@@ -413,6 +413,9 @@ fn[T] MdState::leave_fence(self : MdState[T]) -> Unit {
 ///|
 fn[T] local_block(stream : Cursor[T], st : MdState[T]) -> String? {
   if st.indentation < st.list_stack.last().unwrap_or(0) {
+    if st.conf.highlight_formatting {
+      st.formatting = Some(["code-block"])
+    }
     st.leave_fence()
     return switch_block(stream, st, BlockNormal)
   }
@@ -947,6 +950,10 @@ fn[T] MdState::read(
 ) -> String? {
   self.formatting = None
   if !same_line {
+    // A copied editor state may continue on another line after only the indent.
+    if self.f == ClosingFence {
+      self.f = Local
+    }
     self.header = 0
     self.hr = false
     if stream.matches(blank_re) {
@@ -964,12 +971,21 @@ fn[T] MdState::read(
     // the indentation or an entire delimiter inside a multiline token.
     if self.block == Local && self.fence is Some(opening) {
       let from = slice_index(stream.string, stream.pos)
-      let end = @tokenizer.whitespace_end(stream.string, from)
+      let origin = stream.line_start.max(0).min(stream.string.length())
+      let end = @tokenizer.whitespace_end(stream.string, origin)
       let list_indent = self.list_stack.last().unwrap_or(0)
-      let width = indentation_width(stream.string.unsafe_view(start=from, end~))
-      if width >= list_indent &&
+      let width = indentation_width(
+        stream.string.unsafe_view(start=origin, end~),
+      )
+      if from >= origin &&
+        from <= end &&
+        (width >= list_indent || self.local_state is Some(_)) &&
         width <= list_indent + 3 &&
         is_fence_end(stream.string, end, opening) {
+        if self.local_state is None {
+          self.indentation = width
+          self.indentation_diff = None
+        }
         self.f = ClosingFence
         if end > from {
           stream.pos += end - from
