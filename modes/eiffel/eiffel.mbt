@@ -11,6 +11,11 @@ let keywords : Set[String] = Set([
 ])
 
 ///|
+let longest_keyword : Int32 = keywords
+  .iter()
+  .fold(init=0, (n, word) => n.max(word.length()))
+
+///|
 pub struct State {
   priv mut quote : UInt16?
 }
@@ -27,8 +32,19 @@ fn operator(c : UInt16) -> Bool {
 }
 
 ///|
+/// The decimal regexp also accepts an unanchored dot and digits at the end.
+/// Embedded callers can leave a low surrogate at the beginning of the view.
+fn decimal_suffix(word : StringView) -> Bool {
+  let mut i = word.length()
+  while i > 0 && word[i - 1] is ('0'..<='9') {
+    i -= 1
+  }
+  i < word.length() && i > 0 && word[i - 1] == '.'
+}
+
+///|
 fn classify(word : StringView) -> String {
-  if keywords.contains(word.to_owned()) {
+  if word.length() <= longest_keyword && keywords.contains(word.to_owned()) {
     return "keyword"
   }
   if word is (":=" | "and then" | "<<" | ">>") {
@@ -37,10 +53,8 @@ fn classify(word : StringView) -> String {
   lexmatch word {
     re"^[A-Z][A-Z_0-9]*$" => "tag"
     re"^(0[bB][01]+|0[cC][0-7]+|0[xX][a-fA-F0-9]+|[0-9]+)$" => "number"
-    // In CodeMirror's decimal regexp only the first alternative is anchored
-    // at the start; only the second is anchored at the end.
-    (re"^[0-9]+[.]|[.][0-9]+$", before=_, after=_) => "number"
-    _ => "variable"
+    (re"^[0-9]+[.]", after=_) => "number"
+    _ => if decimal_suffix(word) { "number" } else { "variable" }
   }
 }
 

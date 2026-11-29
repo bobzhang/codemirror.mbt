@@ -15,7 +15,7 @@ ADDON_CASES.runmode_eiffel = async () => {
   const copy = CodeMirror.copyState(mode, state)
   return JSON.stringify([
     [open, step(copy, '"'), step(copy, 'class'), step(state, 'class'),
-      step(copy, '😀ABC', 1, 2), step(copy, 'and then', 0, 4),
+      step(copy, '😀ABC', 1, 2), step(copy, '😀.1', 1, 3), step(copy, 'and then', 0, 4),
       step(copy, 'bad.123', 0, 4), step(copy, 'xyz', 3, 0)],
     runModeTranscript('text/x-eiffel', doc.querySelector('#code').value),
     runModeTranscript('eiffel', [
