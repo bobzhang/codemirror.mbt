@@ -563,7 +563,11 @@ ADDON_CASES.runmode_mathematica = async () => {
   const response = await fetch("/.repos/codemirror5/mode/mathematica/index.html")
   const doc = new DOMParser().parseFromString(await response.text(), "text/html")
   const source = doc.querySelector("#mathematicaCode").value + '\r\n(* (* 😀\n  *)*)x:=_T\n"𠮷\n x"'
-  return runModeTranscript("text/x-mathematica", source)
+  CodeMirror.defineMode("mma-delimiters", config => CodeMirror.multiplexingMode(
+    CodeMirror.getMode(config, "text/plain"), { open: "<", close: /(?=>)/, parseDelimiters: true,
+      mode: CodeMirror.getMode(config, "mathematica") }))
+  return JSON.stringify([runModeTranscript("text/x-mathematica", source + "\n__ ___n 😀"),
+    runModeTranscript("mma-delimiters", "<>")])
 }
 ADDON_UPSTREAM.push('mode/mathematica/mathematica.js')
 ADDON_CASES.runmode_gas = async () => {
@@ -579,14 +583,38 @@ ADDON_CASES.runmode_http = async () => {
   const doc = new DOMParser().parseFromString(await response.text(), "text/html")
   const sources = [doc.querySelector("#code").value, "GET /😀 HTTP/1.1\r\nX: 𠮷\n continuation\n\nbody",
     "HTTP/1.0 000404 no\rBad\u2028:name\r\n\r\n😀"]
-  return JSON.stringify(sources.map(source => runModeTranscript("message/http", source)))
+  const mode = CodeMirror.getMode({}, "message/http")
+  const headers = mode.startState()
+  const start = new CodeMirror.StringStream("GET / HTTP/1.1")
+  while (!start.eol()) { mode.token(start, headers); start.start = start.pos }
+  const body = CodeMirror.copyState(mode, headers)
+  mode.blankLine(body)
+  const hidden = [headers, body].map(state => {
+    const stream = new CodeMirror.StringStream("😀X: v")
+    stream.start = stream.pos = 2
+    const style = stream.hideFirstChars(2, () => mode.token(stream, state))
+    return [stream.current(), style, stream.pos]
+  })
+  return JSON.stringify([hidden, ...sources.map(source => runModeTranscript("message/http", source))])
 }
 ADDON_UPSTREAM.push('mode/http/http.js')
 ADDON_CASES.runmode_asciiarmor = async () => {
   const response = await fetch("/.repos/codemirror5/mode/asciiarmor/index.html")
   const doc = new DOMParser().parseFromString(await response.text(), "text/html")
   const sample = '-----BEGIN A-----\r\nK: v\r\n\r\nY😀=\n-----END B-----\n-----END A-----'
+  const mode = CodeMirror.getMode({}, "application/pgp")
+  const state = mode.startState()
+  const open = new CodeMirror.StringStream("😀-----BEGIN A-----")
+  open.start = open.pos = 2
+  const visible = mode.token(open, mode.startState())
+  open.start = open.pos = 2
+  const hidden = open.hideFirstChars(2, () => mode.token(open, state))
+  mode.blankLine(state)
+  const copy = CodeMirror.copyState(mode, state)
+  const close = mode.token(new CodeMirror.StringStream("-----END A-----"), copy)
+  const payload = [state, copy].map(s => mode.token(new CodeMirror.StringStream("YQ=="), s))
   return JSON.stringify([
+    [visible, hidden, close, payload],
     runModeTranscript("application/pgp", doc.querySelector("#code").value),
     ...["application/pgp-encrypted", "application/pgp-keys", "application/pgp-signature"]
       .map(mime => runModeTranscript(mime, sample)),
@@ -597,7 +625,7 @@ ADDON_CASES.runmode_toml = async () => {
   const response = await fetch("/.repos/codemirror5/mode/toml/index.html")
   const doc = new DOMParser().parseFromString(await response.text(), "text/html")
   return runModeTranscript("text/x-toml",
-    doc.querySelector("#code").value + '\r\na = [[\n"𠮷\\\\"x",\n\nfalse]]\n"名"=😀 # note')
+    doc.querySelector("#code").value + '\r\na = [[\n"𠮷\\"x",\n\nfalse]]\n"名"=😀 # note')
 }
 ADDON_UPSTREAM.push('mode/toml/toml.js')
 ADDON_CASES.runmode_ntriples = async () => {

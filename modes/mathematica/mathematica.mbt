@@ -23,7 +23,7 @@ fn State::string_token(
   pos : Int32,
 ) -> (Int32, String?) {
   let mut escaped = false
-  for i in pos..<line.length() {
+  for i in pos.max(0)..<line.length() {
     let c = line[i]
     if c == '"' && !escaped {
       self.phase = Base
@@ -44,7 +44,7 @@ fn State::comment_token(
 ) -> (Int32, String?) {
   let mut depth = level
   let mut prev : UInt16 = 0
-  for i in pos..<line.length() {
+  for i in pos.max(0)..<line.length() {
     let c = line[i]
     match (prev, c) {
       ('(', '*') => depth += 1
@@ -118,16 +118,52 @@ fn State::read_token(
     Comment(depth) => return self.comment_token(line, pos, depth)
     Base => ()
   }
-  guard line.get(pos) is Some(c) else { return (pos, Some("error")) }
-  if c == '"' {
-    return self.string_token(line, pos + 1)
+  if pos >= 0 && pos < line.length() {
+    let c = line[pos]
+    if c == '"' {
+      return self.string_token(line, pos + 1)
+    }
+    if c == '(' && line.get(pos + 1) == Some('*') {
+      return self.comment_token(line, pos + 2, 1)
+    }
   }
-  if c == '(' && line.get(pos + 1) == Some('*') {
-    return self.comment_token(line, pos + 2, 1)
+  // tokenBase calls next(), then backs up one before matching the literals.
+  // next() leaves a cursor at or beyond the end unchanged.
+  let raw = if pos >= line.length() { pos - 1 } else { pos }
+  let from = if raw < 0 { (line.length() + raw).max(0) } else { raw }
+  if from < line.length() {
+    let (end, style) = literal(line, from)
+    if end > from {
+      return (raw + (end - from), style)
+    }
   }
-  // All non-ASCII tokens outside a comment or a string are errors.
+  let end = if raw < 0 {
+    raw + 1
+  } else if raw < line.length() {
+    raw + width(line[raw])
+  } else {
+    raw
+  }
+  (end, Some("error"))
+}
+
+///|
+/// Return the end of a matched literal, or the starting offset on a miss.
+/// A bare run of underscores consists of individual operator callbacks.
+fn literal(line : String, pos : Int32) -> (Int32, String?) {
+  let c = line[pos]
   if c > 127 {
-    return (pos + width(c), Some("error"))
+    return (pos, None)
+  }
+  if c == '_' {
+    let end = @lexer.take_while(line, pos + 1, u => u == '_')
+    if end < line.length() && is_name_start(line[end]) {
+      let name_end = @lexer.take_while(line, end + 1, u => {
+        is_name_start(u) || u is ('0'..<='9')
+      })
+      return (name_end, Some("variable-2"))
+    }
+    return (end, Some("operator"))
   }
   if is_name_start(c) && named_pattern_end(line, pos) is Some(end) {
     return (end, Some("variable-2"))
@@ -148,10 +184,8 @@ fn State::read_token(
       re"^[a-zA-Z$][a-zA-Z0-9$]*(`[a-zA-Z0-9$]+)*::[a-zA-Z$][a-zA-Z0-9$]*:?" as s,
       after=_,
     ) => (pos + s.length(), Some("string-2"))
-    (
-      re"^([a-zA-Z$][a-zA-Z0-9$]*_+([a-zA-Z$][a-zA-Z0-9$]*)?|_+[a-zA-Z$][a-zA-Z0-9$]*)" as s,
-      after=_,
-    ) => (pos + s.length(), Some("variable-2"))
+    (re"^[a-zA-Z$][a-zA-Z0-9$]*_+([a-zA-Z$][a-zA-Z0-9$]*)?" as s, after=_) =>
+      (pos + s.length(), Some("variable-2"))
     (re"^\\\[[a-zA-Z$][a-zA-Z0-9$]*\]" as s, after=_) =>
       (pos + s.length(), Some("variable-3"))
     (re"^#[a-zA-Z$][a-zA-Z0-9$]*|^#+[0-9]?" as s, after=_) =>
@@ -177,14 +211,13 @@ fn State::read_token(
         | '<'
         | '&'
         | '|'
-        | '_'
         | '`'
         | '\''
         | '^'
         | '?'
         | '!'
         | '%' => (pos + 1, Some("operator"))
-        _ => (pos + 1, Some("error"))
+        _ => (pos, None)
       }
   }
 }
@@ -202,9 +235,20 @@ pub fn State::tokenize_line(
   self : State,
   line : String,
 ) -> Array[@tokenizer.Span] {
-  @tokenizer.spans(line, pos => {
-    self.read_token(line, pos, @tokenizer.scalar_width)
-  }).collect()
+  let result : Array[@tokenizer.Span] = []
+  for
+    span in @tokenizer.spans(line, pos => {
+      self.read_token(line, pos, @tokenizer.scalar_width)
+    }) {
+    if span.style == Some("operator") && span.end - span.start > 1 {
+      for start in span.start..<span.end {
+        result.push({ start, end: start + 1, style: span.style, })
+      }
+    } else {
+      result.push(span)
+    }
+  }
+  result
 }
 
 ///|

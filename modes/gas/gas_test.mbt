@@ -26,6 +26,12 @@ test "x86 directives, registers, labels and number prefixes" {
 
 ///|
 test "ARM and generic dialects select their own comment and register rules" {
+  let x86 = @gas.State::new(architecture="")
+  assert_eq(spans(x86, "EAX #1"), [
+    (0, 3, Some("variable-2")),
+    (3, 4, None),
+    (4, 6, Some("comment")),
+  ])
   let s = @gas.State::new(architecture="ArMv6")
   assert_eq(spans(s, "R0 #12 @hi"), [
     (0, 2, Some("variable")),
@@ -47,5 +53,7 @@ test "block comments persist; strings stop at unescaped quotes" {
     (0, 2, Some("comment")),
     (2, 9, Some("string")),
   ])
-  assert_eq(@gas.tokenize("/*\r\n*/\r").length(), 3)
+  let lines = @gas.tokenize("/*\r\n*/\r")
+  assert_eq(lines[1], [{ start: 0, end: 2, style: Some("comment"), }])
+  assert_eq(lines[2], [])
 }
