@@ -3,6 +3,7 @@ package "bobzhang/codemirror/modes/go"
 
 import {
   "bobzhang/codemirror/mode",
+  "moonbitlang/core/debug",
 }
 
 // Values
@@ -10,9 +11,25 @@ pub fn go_mode(@mode.ModeConfig, @mode.ModeSpec) -> @mode.Mode
 
 pub fn register() -> Unit
 
+pub fn tokenize(String, tab_size? : Int32) -> Array[Array[Token]]
+
 // Errors
 
 // Types and methods
+pub struct State {
+  // private fields
+}
+pub fn State::indent(Self, String) -> Int32?
+pub fn State::new(indent_unit? : Int32, base? : Int32) -> Self
+pub fn State::tokenize_line(Self, String, tab_size? : Int32) -> Array[Token]
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Token {
+  start : Int32
+  end : Int32
+  text : String
+  style : String?
+}
 
 // Type aliases
 

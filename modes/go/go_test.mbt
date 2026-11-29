@@ -2,40 +2,6 @@
 // StringStream at 9b4f0603 (the upstream revision used by CI).
 
 ///|
-fn go_state() -> &@mode.ModeState {
-  let mode = @mode.get_mode(
-    @mode.ModeConfig::new(indent_unit=2, tab_size=4),
-    @mode.ModeSpec::new("text/x-go"),
-  )
-  @mode.start_state(mode)
-}
-
-///|
-fn check_line(
-  state : &@mode.ModeState,
-  line : String,
-  indent : Int32?,
-  tokens : Array[(Int32, Int32, String, String?)],
-) -> Unit raise {
-  assert_eq(state.indent(line.trim_start().to_owned(), line), indent, msg=line)
-  let stream = @mode.StringStream::new(line, tab_size=4)
-  let actual = []
-  if stream.eol() {
-    ignore(state.blank_line())
-  }
-  while !stream.eol() {
-    let style = state.token(stream)
-    assert_true(
-      stream.start < stream.pos && stream.pos <= line.length(),
-      msg=line,
-    )
-    actual.push((stream.start, stream.pos, stream.current(), style))
-    stream.start = stream.pos
-  }
-  assert_eq(actual, tokens, msg=line)
-}
-
-///|
 test "keywords, identifiers and UTF-16 offsets" {
   let state = go_state()
   check_line(state, "package main", Some(0), [
@@ -183,4 +149,37 @@ test "aligned and closing delimiters" {
   ])
   check_line(state, "i", Some(2), [(0, 1, "i", Some("variable"))])
   check_line(state, "]", Some(0), [(0, 1, "]", None)])
+}
+
+///|
+test "standalone tokenizer keeps line boundaries and UTF-16 spans" {
+  let lines = @go.tokenize("/* start\r\n\r\nend */ 变量😀x++\rx\n")
+  assert_eq(lines, [
+    [{ start: 0, end: 8, text: "/* start", style: Some("comment"), }],
+    [],
+    [
+      { start: 0, end: 6, text: "end */", style: Some("comment"), },
+      { start: 6, end: 7, text: " ", style: None, },
+      { start: 7, end: 12, text: "变量😀x", style: Some("variable"), },
+      { start: 12, end: 14, text: "++", style: Some("operator"), },
+    ],
+    [{ start: 0, end: 1, text: "x", style: Some("variable"), }],
+    [],
+  ])
+  assert_eq(@go.tokenize(""), [[]])
+}
+
+///|
+test "standalone indentation follows ECMAScript whitespace and tab stops" {
+  let state = @go.State::new(indent_unit=3, base=2)
+  assert_eq(state.indent("f"), Some(2))
+  let tokens = state.tokenize_line("\u{FEFF}\tf(α,", tab_size=4)
+  assert_eq(tokens[0], { start: 0, end: 2, text: "\u{FEFF}\t", style: None, })
+  assert_eq(state.indent("next"), Some(6))
+  assert_eq(state.indent(")"), Some(5))
+  // U+0085 is Unicode whitespace but not ECMAScript whitespace.
+  let nel = @go.tokenize("\u{85}x")
+  assert_eq(nel[0], [
+    { start: 0, end: 2, text: "\u{85}x", style: Some("variable"), },
+  ])
 }

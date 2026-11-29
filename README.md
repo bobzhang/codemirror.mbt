@@ -121,7 +121,19 @@ and the addon transcripts must match.
 moon add bobzhang/codemirror
 ```
 
-The packages target the JavaScript backend (`--target js`).
+The editor targets JavaScript (`--target js`). The standalone Go tokenizer
+(`bobzhang/codemirror/modes/go`) supports JavaScript, Native and Wasm GC.
+
+Import `bobzhang/codemirror/modes/go` in your `moon.pkg` to tokenize Go source:
+
+```moonbit
+let lines = @go.tokenize("package main\r\n变量😀x++")
+let token = lines[1][0] // text "变量😀x", style Some("variable"), offsets 0..5
+```
+
+Token offsets are UTF-16 code units relative to each line. For incremental
+input, keep a `@go.State::new()` across lines. Call `state.indent(text_after)`
+with leading whitespace removed before calling `state.tokenize_line(line)`.
 
 ## Building
 
