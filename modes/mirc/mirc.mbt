@@ -1,196 +1,246 @@
-// mIRC scripting mode (port of mode/mirc/mirc.js).
+// mIRC scripting from the CodeMirror 5 mode.
 
 ///|
-using @js {type RegExp}
-
-///|
-fn parse_words(s : String) -> Map[String, Unit] {
-  let m = Map([])
-  for w in @js.str_split(s, " ") {
-    m[w] = ()
-  }
-  m
+fn word_set(value : String) -> Set[String] {
+  Set::from_array(value.split(" ").map(v => v.to_owned()).collect())
 }
 
 ///|
-let specials : Map[String, Unit] = parse_words(specials_str)
+let specials : Set[String] = word_set(specials_str)
 
 ///|
-let keywords : Map[String, Unit] = parse_words(keywords_str)
+let keywords : Set[String] = word_set(keywords_str)
 
 ///|
-let functions : Map[String, Unit] = parse_words(functions_str)
+let functions : Set[String] = word_set(functions_str)
 
 ///|
-let operator_re : RegExp = RegExp::new("[+\\-*&%=<>!?^\\/\\|]")
-
-///|
-let punc_re : RegExp = RegExp::new("[\\[\\]{}\\(\\),\\.]")
-
-///|
-let digit_re : RegExp = RegExp::new("\\d")
-
-///|
-let number_re : RegExp = RegExp::new("[\\w\\.]")
-
-///|
-let any_re : RegExp = RegExp::new(".")
-
-///|
-let unparsed_re : RegExp = RegExp::new(" *\\( *\\(")
-
-///|
-let dq_re : RegExp = RegExp::new("\"")
-
-///|
-let ident_dollar_re : RegExp = RegExp::new("[$_a-z0-9A-Z\\.:]")
-
-///|
-let percent_re : RegExp = RegExp::new("[^,\\s()]")
-
-///|
-let word_re : RegExp = RegExp::new("[\\w\\$_{}]")
-
-///|
-priv enum Tok {
+priv enum Phase {
   Base
   Comment
   Unparsed
 }
 
 ///|
-priv struct MircState {
-  mut tokenize : Tok
-  mut before_params : Bool
-  mut in_params : Bool
+pub struct State {
+  priv mut phase : Phase
+  priv mut before_params : Bool
+  priv mut in_params : Bool
 }
 
 ///|
-fn chain(stream : @mode.StringStream, state : MircState, f : Tok) -> String? {
-  state.tokenize = f
-  run(f, stream, state)
+/// Start an independent mIRC script.
+pub fn State::new() -> State {
+  { phase: Base, before_params: false, in_params: false, }
 }
 
 ///|
-fn token_base(stream : @mode.StringStream, state : MircState) -> String? {
-  let before_params = state.before_params
-  state.before_params = false
-  let ch = stream.next().unwrap_or("")
-  if punc_re.matches(ch) {
-    if ch == "(" && before_params {
-      state.in_params = true
-    } else if ch == ")" {
-      state.in_params = false
+fn is_operator(c : UInt16) -> Bool {
+  c
+  is ('+'
+  | '-'
+  | '*'
+  | '&'
+  | '%'
+  | '='
+  | '<'
+  | '>'
+  | '!'
+  | '?'
+  | '^'
+  | '/'
+  | '|')
+}
+
+///|
+fn State::comment(self : State, line : String, pos : Int32) -> (Int32, String?) {
+  for i in pos.max(0)..<line.length() {
+    if line[i] == '*' && line.get(i + 1) == Some('/') {
+      self.phase = Base
+      return (i + 2, Some("comment"))
     }
-    None
-  } else if digit_re.matches(ch) {
-    ignore(stream.eat_while_re(number_re))
-    Some("number")
-  } else if ch == "\\" {
-    ignore(stream.eat("\\"))
-    ignore(stream.eat_re(any_re))
-    Some("number")
-  } else if ch == "/" && stream.eat("*") is Some(_) {
-    chain(stream, state, Comment)
-  } else if ch == ";" && stream.matches(unparsed_re) {
-    chain(stream, state, Unparsed)
-  } else if ch == ";" && !state.in_params {
-    stream.skip_to_end()
-    Some("comment")
-  } else if ch == "\"" {
-    ignore(stream.eat_re(dq_re))
-    Some("keyword")
-  } else if ch == "$" {
-    ignore(stream.eat_while_re(ident_dollar_re))
-    if specials.contains(@js.to_lower(stream.current())) {
-      Some("keyword")
-    } else {
-      state.before_params = true
-      Some("builtin")
+  }
+  (line.length().max(pos), Some("comment"))
+}
+
+///|
+fn State::unparsed(
+  self : State,
+  line : String,
+  pos : Int32,
+) -> (Int32, String?) {
+  // Both closing parentheses and the semicolon must appear in the same token.
+  let mut closing = 0
+  for i in pos.max(0)..<line.length() {
+    match line[i] {
+      ';' if closing == 2 => {
+        self.phase = Base
+        return (i + 1, Some("meta"))
+      }
+      ')' => closing += 1
+      ' ' => ()
+      _ => closing = 0
     }
-  } else if ch == "%" {
-    ignore(stream.eat_while_re(percent_re))
-    state.before_params = true
-    Some("string")
-  } else if operator_re.matches(ch) {
-    ignore(stream.eat_while_re(operator_re))
-    Some("operator")
+  }
+  (line.length().max(pos), Some("meta"))
+}
+
+///|
+fn State::read(
+  self : State,
+  line : String,
+  pos : Int32,
+  lower_word : (Int32, Int32) -> String,
+) -> (Int32, String?) {
+  let ch = line.get(pos)
+  if ch is Some(c) && @tokenizer.is_space(c) {
+    return (@tokenizer.whitespace_end(line, pos), None)
+  }
+  match self.phase {
+    Comment => return self.comment(line, pos)
+    Unparsed => return self.unparsed(line, pos)
+    Base => ()
+  }
+  let before = self.before_params
+  self.before_params = false
+  let next = if pos < line.length() { pos + 1 } else { pos }
+  match ch {
+    Some('[' | ']' | '{' | '}' | '(' | ')' | ',' | '.') => {
+      if ch == Some('(') && before {
+        self.in_params = true
+      }
+      if ch == Some(')') {
+        self.in_params = false
+      }
+      (next, None)
+    }
+    Some('0'..<='9') =>
+      (
+        @lexer.take_while(line, next, c => @lexer.ascii_word(c) || c == '.'),
+        Some("number"),
+      )
+    Some('\\') => {
+      let escaped = if line.get(next) == Some('\\') { next + 1 } else { next }
+      let end = match line.get(escaped) {
+        None | Some('\r' | '\n' | '\u{2028}' | '\u{2029}') => escaped
+        _ => escaped + 1
+      }
+      (end, Some("number"))
+    }
+    Some('/') if line.get(next) == Some('*') => {
+      self.phase = Comment
+      self.comment(line, next + 1)
+    }
+    Some(';') => {
+      let open = @lexer.take_while(line, next, c => c == ' ')
+      if line.get(open) == Some('(') {
+        let inner = @lexer.take_while(line, open + 1, c => c == ' ')
+        if line.get(inner) == Some('(') {
+          self.phase = Unparsed
+          return self.unparsed(line, inner + 1)
+        }
+      }
+      if !self.in_params {
+        return (line.length(), Some("comment"))
+      }
+      self.word(line, pos, next, lower_word)
+    }
+    Some('"') =>
+      (
+        if line.get(next) == Some('"') {
+          next + 1
+        } else {
+          next
+        },
+        Some("keyword"),
+      )
+    Some('$') => {
+      let end = @lexer.take_while(line, next, c => {
+        @lexer.ascii_word(c) || c is ('$' | '.' | ':')
+      })
+      if specials.contains(lower_word(pos, end)) {
+        (end, Some("keyword"))
+      } else {
+        self.before_params = true
+        (end, Some("builtin"))
+      }
+    }
+    Some('%') => {
+      let end = @lexer.take_while(line, next, c => {
+        !@tokenizer.is_space(c) && !(c is (',' | '(' | ')'))
+      })
+      self.before_params = true
+      (end, Some("string"))
+    }
+    Some(c) if is_operator(c) =>
+      (@lexer.take_while(line, next, is_operator), Some("operator"))
+    _ => self.word(line, pos, next, lower_word)
+  }
+}
+
+///|
+fn State::word(
+  self : State,
+  line : String,
+  pos : Int32,
+  next : Int32,
+  lower_word : (Int32, Int32) -> String,
+) -> (Int32, String?) {
+  let end = if next >= 0 && next < line.length() {
+    @lexer.take_while(line, next, c => {
+      @lexer.ascii_word(c) || c is ('$' | '{' | '}')
+    })
   } else {
-    ignore(stream.eat_while_re(word_re))
-    let word = @js.to_lower(stream.current())
-    if keywords.contains(word) {
-      return Some("keyword")
-    }
-    if functions.contains(word) {
-      state.before_params = true
-      return Some("keyword")
-    }
-    None
+    next
   }
-}
-
-///|
-fn run(tok : Tok, stream : @mode.StringStream, state : MircState) -> String? {
-  match tok {
-    Base => token_base(stream, state)
-    Comment => {
-      let mut maybe_end = false
-      while stream.next() is Some(ch) {
-        if ch == "/" && maybe_end {
-          state.tokenize = Base
-          break
-        }
-        maybe_end = ch == "*"
-      }
-      Some("comment")
-    }
-    Unparsed => {
-      let mut maybe_end = 0
-      while stream.next() is Some(ch) {
-        if ch == ";" && maybe_end == 2 {
-          state.tokenize = Base
-          break
-        }
-        if ch == ")" {
-          maybe_end += 1
-        } else if ch != " " {
-          maybe_end = 0
-        }
-      }
-      Some("meta")
-    }
+  let name = lower_word(pos, end)
+  if keywords.contains(name) {
+    return (end, Some("keyword"))
   }
-}
-
-///|
-impl @mode.ModeState for MircState with fn copy(self) {
-  { ..self, }
-}
-
-///|
-impl @mode.ModeState for MircState with fn token(self, stream) {
-  if stream.eat_space() {
-    return None
+  if functions.contains(name) {
+    self.before_params = true
+    return (end, Some("keyword"))
   }
-  run(self.tokenize, stream, self)
+  (end, None)
 }
 
 ///|
-pub fn register() -> Unit {
-  @mode.define_mime("text/mirc", @mode.ModeSpec::new("mirc"))
-  @mode.define_mode("mirc", (_, _) => {
-    @mode.Mode::new("mirc", _ => {
-      let st : MircState = {
-        tokenize: Base,
-        before_params: false,
-        in_params: false,
+/// Highlight a line, carrying parameter, block-comment and unparsed-block state.
+/// Each span ends on a Unicode scalar boundary and counts UTF-16 units.
+///
+/// ```mbt check
+/// test {
+///   assert_eq(@mirc.State::new().tokenize_line("ECHO")[0].style, Some("keyword"))
+/// }
+/// ```
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+) -> Array[@tokenizer.Span] {
+  @lexer.spans_from_code_units(line, pos => {
+    self.read(line, pos, (start, end) => {
+      // The dictionary is ASCII. A word containing half a scalar cannot match.
+      if line[start].is_trailing_surrogate() ||
+        (end < line.length() && line[end].is_trailing_surrogate()) {
+        return ""
       }
-      st
+      match line[start:end] {
+        ['K', .. rest] => "k" + rest.to_owned().to_lower()
+        word => word.to_owned().to_lower()
+      }
     })
   })
 }
 
 ///|
-fn init {
-  register()
+/// Return line-relative token spans for an entire script.
+///
+/// ```mbt check
+/// test {
+///   assert_eq(@mirc.tokenize("; remark\n42")[1][0].style, Some("number"))
+/// }
+/// ```
+pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new()
+  @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }
