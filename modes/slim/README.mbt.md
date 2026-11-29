@@ -12,3 +12,9 @@ Stylus, CoffeeScript, Textile, Markdown, and ERB. A filter with no scanner
 renders as plain text. Supply `resolve_filter` to install a reader for a
 recognized filter name or configure one of the built-in filters. A Markdown
 filter can supply its own fenced-language resolver for additional languages.
+
+For a stateful Markdown fence that can contain Slim interpolation, supply
+`@markdown.FencedMode::from_reader`. This advances the child only for its
+own tokens. For example, pass `line => cmake.raw_line_reader(line)` for a
+fresh CMake state. The whole-line fence constructor remains available for
+consumers that delegate complete lines.

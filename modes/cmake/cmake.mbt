@@ -42,10 +42,10 @@ fn State::read_string(
 ///|
 fn State::read_token(
   self : State,
-  input : @lexer.Input,
+  line : String,
+  width : (UInt16) -> Int32,
   pos : Int32,
 ) -> (Int32, String?) {
-  let line = input.line
   let end = @tokenizer.whitespace_end(line, pos)
   if end > pos {
     return (end, None)
@@ -58,7 +58,7 @@ fn State::read_token(
       None => (pos, None)
     }
   }
-  let end = pos + (input.width)(c)
+  let end = pos + width(c)
   if c == '$' {
     return match variable_end(line, end) {
       Some(close) => (close, Some("variable-2"))
@@ -93,7 +93,9 @@ pub fn State::tokenize_line(
   self : State,
   line : String,
 ) -> Array[@tokenizer.Span] {
-  @lexer.tokenize_line(line, (input, pos) => self.read_token(input, pos))
+  @tokenizer.spans(line, pos => {
+    self.read_token(line, @tokenizer.scalar_width, pos)
+  }).collect()
 }
 
 ///|
@@ -101,4 +103,14 @@ pub fn State::tokenize_line(
 pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
   let state = State::new()
   @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
+}
+
+///|
+/// Advance exactly one CMake editor token. An enclosing language may skip
+/// positions on this line (for example, to consume its own interpolation).
+pub fn State::raw_line_reader(
+  self : State,
+  line : @tokenizer.Line,
+) -> (Int32, Int32) -> (Int32, String?) {
+  (_, pos) => self.read_token(line.text, _ => 1, pos)
 }

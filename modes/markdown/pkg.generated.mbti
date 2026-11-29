@@ -20,7 +20,9 @@ pub fn tokenize(String, options? : Map[String, @json.Json], tab_size? : Int32, r
 pub struct FencedMode {
   tokenize_line : (String, Int32) -> Array[@tokenizer.Span]
   indent : (String, String?) -> Int32?
+  // private fields
 }
+pub fn FencedMode::from_reader((@tokenizer.Line) -> (Int32, Int32) -> (Int32, String?), indent? : (String, String?) -> Int32?) -> Self
 pub fn FencedMode::new((String, Int32) -> Array[@tokenizer.Span], indent? : (String, String?) -> Int32?) -> Self
 
 pub struct State {

@@ -139,13 +139,15 @@ pub fn State::tokenize_line(
     pos: 0,
     line_start: 0,
     slice: (a, b) => @lexer.scalar_slice(line, a, b),
+    token_column: at => source.column(at),
     column_at: at => source.column(at),
     find_column: (end, goal) => {
+      let size = if tab_size == 0 { 8 } else { tab_size }
       let mut col = 0
       let mut i = 0
       while i < end && col < goal {
         col += if line[i] == '\t' {
-          source.tab_size() - col % source.tab_size()
+          (size - col % size).min(goal - col)
         } else {
           1
         }

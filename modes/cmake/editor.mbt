@@ -5,7 +5,9 @@ impl @mode.ModeState for State with fn copy(self) {
 
 ///|
 impl @mode.ModeState for State with fn token(self, stream) {
-  @lexer.editor_token(stream, (input, pos) => self.read_token(input, pos))
+  @lexer.editor_token(stream, (input, pos) => {
+    self.read_token(input.line, input.width, pos)
+  })
 }
 
 ///|

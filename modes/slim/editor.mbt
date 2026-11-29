@@ -42,6 +42,10 @@ impl @mode.ModeState for Editor with fn token(self, s) {
     pos: s.pos,
     line_start: s.line_start,
     slice: (a, b) => @js.str_slice(s.string, a, b),
+    token_column: start => {
+      s.start = start
+      s.column()
+    },
     column_at: p => {
       @mode.count_column(s.string, end=p, s.tab_size) -
       @mode.count_column(s.string, end=s.line_start, s.tab_size)

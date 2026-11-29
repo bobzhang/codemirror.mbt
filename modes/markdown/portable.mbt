@@ -5,6 +5,7 @@
 /// The tokenizer receives each physical content line, including blank lines.
 pub struct FencedMode {
   tokenize_line : (String, Int32) -> Array[@tokenizer.Span]
+  priv raw : ((@tokenizer.Line) -> (Int32, Int32) -> (Int32, String?))?
   indent : (String, String?) -> Int32?
 }
 
@@ -13,7 +14,34 @@ pub fn FencedMode::new(
   tokenize_line : (String, Int32) -> Array[@tokenizer.Span],
   indent~ : (String, String?) -> Int32? = (_, _) => None,
 ) -> FencedMode {
-  { tokenize_line, indent, }
+  { tokenize_line, indent, raw: None, }
+}
+
+///|
+/// Supply an incremental reader when a surrounding language may consume
+/// parts of the same line (such as a Ruby interpolation in a Slim filter).
+/// The child state advances only when its token callback is invoked.
+pub fn FencedMode::from_reader(
+  read : (@tokenizer.Line) -> (Int32, Int32) -> (Int32, String?),
+  indent~ : (String, String?) -> Int32? = (_, _) => None,
+) -> FencedMode {
+  {
+    raw: Some(read),
+    indent,
+    tokenize_line: (text, tab_size) => {
+      let token = read(@tokenizer.Line::new(text, tab_size~))
+      @lexer.spans_from_code_units(text, pos => {
+        for _ in 0..<10 {
+          let (end, style) = token(pos, pos)
+          if end > pos {
+            break (end, style)
+          }
+        } nobreak {
+          abort("fenced mode did not advance")
+        }
+      })
+    },
+  }
 }
 
 ///|
@@ -124,7 +152,12 @@ pub fn State::new(
 ) -> State {
   let start_fence = (name : String) => {
     match resolve_fence(name) {
-      Some(custom) => Some(Custom(custom))
+      Some(custom) =>
+        match custom.raw {
+          Some(read) =>
+            Some(Raw({ read, indent: custom.indent, html_ended: () => false, }))
+          None => Some(Custom(custom))
+        }
       None => builtin_fence(name, indent_unit)
     }
   }

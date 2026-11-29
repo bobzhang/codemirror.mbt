@@ -5,6 +5,7 @@ priv struct Stream[T] {
   mut pos : Int32
   line_start : Int32
   slice : (Int32, Int32) -> String
+  token_column : (Int32) -> Int32
   column_at : (Int32) -> Int32
   find_column : (Int32, Int32) -> Int32
   child : (T, Stream[T], Int32?) -> String?
@@ -22,7 +23,7 @@ fn[T] Stream::eol(self : Stream[T]) -> Bool {
 
 ///|
 fn[T] Stream::column(self : Stream[T]) -> Int32 {
-  (self.column_at)(self.start)
+  (self.token_column)(self.start)
 }
 
 ///|

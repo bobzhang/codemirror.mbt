@@ -60,9 +60,9 @@ test "a configured Markdown fence receives mixed tab indentation at the physical
       guard label == "cmake" else { return None }
       let cmake = @cmake.State::new()
       Some(
-        @markdown.FencedMode::new((line, tab_size) => {
-          calls.push((line, tab_size))
-          cmake.tokenize_line(line)
+        @markdown.FencedMode::from_reader(line => {
+          calls.push(line.text)
+          cmake.raw_line_reader(line)
         }),
       )
     })
@@ -75,9 +75,12 @@ test "a configured Markdown fence receives mixed tab indentation at the physical
   let tokens = s.tokenize_line("  \t  message(1)", tab_size=4)
   assert_true(tokens.contains({ start: 5, end: 12, style: Some("def"), }))
   assert_eq(calls.length(), 1)
-  let opened = words(s, "      set(X \"open")
+  let opened = words(s, "      set(#{x} \"open")
+  assert_true(opened.contains(("x", Some("variable"))))
+  assert_true(opened.contains(("\"open", Some("string"))))
   assert_true(opened.contains(("(", Some("bracket"))))
   let closed = words(s, "      close\")")
+  assert_true(closed.contains(("close\"", Some("string"))))
   assert_true(closed.contains((")", Some("bracket"))))
   assert_eq(calls.length(), 3)
 }
@@ -117,5 +120,17 @@ test "only named filters use the resolver and Ruby interpolation preserves their
   assert_eq(lines, ["a", "a#{x}b#{y}c"])
   for ch in ["a", "b", "c"] {
     assert_true(ts.contains((ch, Some("custom"))))
+  }
+}
+
+///|
+test "a zero tab-size option uses physical eight-column tab stops in repeated filter lines" {
+  let s = @slim.State::new()
+  let ordinary = @slim.State::new()
+  for line in ["ruby:", "\tx", "\ty"] {
+    assert_eq(
+      s.tokenize_line(line, tab_size=0),
+      ordinary.tokenize_line(line, tab_size=8),
+    )
   }
 }
