@@ -1,297 +1,170 @@
-// SPARQL mode (port of mode/sparql/sparql.js).
+// SPARQL tokenization from CodeMirror 5.
 
 ///|
-using @js {type RegExp}
-
-///|
-fn word_regexp(words : Array[String]) -> RegExp {
-  RegExp::new("^(?:" + words.join("|") + ")$", flags="i")
+pub struct State {
+  priv mut quote : UInt16?
 }
 
 ///|
-let ops : RegExp = word_regexp([
-  "str", "lang", "langmatches", "datatype", "bound", "sameterm", "isiri", "isuri",
-  "iri", "uri", "bnode", "count", "sum", "min", "max", "avg", "sample", "group_concat",
-  "rand", "abs", "ceil", "floor", "round", "concat", "substr", "strlen", "replace",
-  "ucase", "lcase", "encode_for_uri", "contains", "strstarts", "strends", "strbefore",
-  "strafter", "year", "month", "day", "hours", "minutes", "seconds", "timezone",
-  "tz", "now", "uuid", "struuid", "md5", "sha1", "sha256", "sha384", "sha512", "coalesce",
-  "if", "strlang", "strdt", "isnumeric", "regex", "exists", "isblank", "isliteral",
-  "a", "bind",
-])
-
-///|
-let keywords : RegExp = word_regexp([
-  "base", "prefix", "select", "distinct", "reduced", "construct", "describe", "ask",
-  "from", "named", "where", "order", "limit", "offset", "filter", "optional", "graph",
-  "by", "asc", "desc", "as", "having", "undef", "values", "group", "minus", "in",
-  "not", "service", "silent", "using", "insert", "delete", "union", "true", "false",
-  "with", "data", "copy", "to", "move", "add", "create", "drop", "clear", "load",
-  "into",
-])
-
-///|
-let operator_chars : RegExp = RegExp::new("[*+\\-<>=&|\\^\\/!\\?]")
-
-///|
-let pn_chars : String = "[A-Za-z_\\-0-9]"
-
-///|
-let prefix_start : RegExp = RegExp::new("[A-Za-z]")
-
-///|
-let prefix_remainder : RegExp = RegExp::new(
-  "((" + pn_chars + "|\\.)*(" + pn_chars + "))?:",
-)
-
-///|
-let space_re : RegExp = RegExp::new("\\s")
-
-///|
-let iri_guard_re : RegExp = RegExp::new("^[\\s\\u00a0=]")
-
-///|
-let iri_re : RegExp = RegExp::new("^[^\\s\\u00a0>]*>?")
-
-///|
-let punc_re : RegExp = RegExp::new("[{}\\(\\),\\.;\\[\\]]")
-
-///|
-let lang_re : RegExp = RegExp::new("[a-z\\d\\-]", flags="i")
-
-///|
-let word_re : RegExp = RegExp::new("[_\\w\\d]")
-
-///|
-priv struct Ctx {
-  prev : Ctx?
-  indent : Int32
-  mut col : Int32
-  type_ : String
-  mut align : Bool?
+/// Start a SPARQL query.
+pub fn State::new() -> State {
+  { quote: None, }
 }
 
 ///|
-priv enum Tok {
-  Base
-  Literal(String)
-}
-
-///|
-priv struct SparqlState {
-  indent_unit : Int32
-  cur_punc : Ref[String?]
-  mut tokenize : Tok
-  mut context : Ctx?
-  mut indent : Int32
-}
-
-///|
-fn token_base(stream : @mode.StringStream, state : SparqlState) -> String? {
-  let ch = stream.next().unwrap_or("")
-  state.cur_punc.val = None
-  if ch == "$" || ch == "?" {
-    if ch == "?" && stream.matches(space_re, consume=false) {
-      return Some("operator")
-    }
-    ignore(stream.match_re(var_name_re))
-    Some("variable-2")
-  } else if ch == "<" && !stream.matches(iri_guard_re, consume=false) {
-    ignore(stream.match_re(iri_re))
-    Some("atom")
-  } else if ch == "\"" || ch == "'" {
-    state.tokenize = Literal(ch)
-    token_literal(ch, stream, state)
-  } else if punc_re.matches(ch) {
-    state.cur_punc.val = Some(ch)
-    Some("bracket")
-  } else if ch == "#" {
-    stream.skip_to_end()
-    Some("comment")
-  } else if operator_chars.matches(ch) {
-    Some("operator")
-  } else if ch == ":" {
-    ignore(stream.match_re(pn_local_re))
-    Some("atom")
-  } else if ch == "@" {
-    ignore(stream.eat_while_re(lang_re))
-    Some("meta")
-  } else if prefix_start.matches(ch) && stream.matches(prefix_remainder) {
-    ignore(stream.match_re(pn_local_re))
-    Some("atom")
+fn slice_index(pos : Int32, len : Int32) -> Int32 {
+  if pos < 0 {
+    (len + pos).max(0)
   } else {
-    ignore(stream.eat_while_re(word_re))
-    let word = stream.current()
-    if ops.matches(word) {
-      Some("builtin")
-    } else if keywords.matches(word) {
-      Some("keyword")
-    } else {
-      Some("variable")
-    }
+    pos.min(len)
   }
 }
 
 ///|
-fn token_literal(
-  quote : String,
-  stream : @mode.StringStream,
-  state : SparqlState,
-) -> String? {
+fn State::literal(
+  self : State,
+  line : String,
+  pos : Int32,
+  q : UInt16,
+) -> (Int32, String?) {
   let mut escaped = false
-  while stream.next() is Some(ch) {
-    if ch == quote && !escaped {
-      state.tokenize = Base
-      break
+  for i in pos.max(0)..<line.length() {
+    let c = line[i]
+    if c == q && !escaped {
+      self.quote = None
+      return (i + 1, Some("string"))
     }
-    escaped = !escaped && ch == "\\"
+    escaped = !escaped && c == '\\'
   }
-  Some("string")
+  self.quote = Some(q)
+  (line.length().max(pos), Some("string"))
 }
 
 ///|
-fn push_context(state : SparqlState, type_ : String, col : Int32) -> Unit {
-  state.context = Some({
-    prev: state.context,
-    indent: state.indent,
-    col,
-    type_,
-    align: None,
-  })
+fn ascii_slice(line : String, from : Int32, limit : Int32) -> Bool {
+  for i in from..<limit {
+    if !@lexer.ascii_word(line[i]) {
+      return false
+    }
+  }
+  true
 }
 
 ///|
-fn pop_context(state : SparqlState) -> Unit {
-  match state.context {
-    Some(c) => {
-      state.indent = c.indent
-      state.context = c.prev
-    }
-    None => ()
+fn State::read(
+  self : State,
+  line : String,
+  pos : Int32,
+  token_start : Int32,
+  failed_until : Ref[Int32]?,
+) -> (Int32, String?) {
+  let len = line.length()
+  let ch = line.get(pos)
+  if ch is Some(c) && @tokenizer.is_space(c) {
+    return (@tokenizer.whitespace_end(line, pos), None)
   }
-}
-
-///|
-let value_style_re : RegExp = RegExp::new("atom|string|variable")
-
-///|
-impl @mode.ModeState for SparqlState with fn copy(self) {
-  { ..self, }
-}
-
-///|
-impl @mode.ModeState for SparqlState with fn token(self, stream) {
-  let state = self
-  if stream.sol() {
-    match state.context {
-      Some(c) if c.align is None => c.align = Some(false)
-      _ => ()
-    }
-    state.indent = stream.indentation()
+  if self.quote is Some(q) {
+    return self.literal(line, pos, q)
   }
-  if stream.eat_space() {
-    return None
-  }
-  let style = match state.tokenize {
-    Base => token_base(stream, state)
-    Literal(q) => token_literal(q, stream, state)
-  }
-  if style != Some("comment") {
-    match state.context {
-      Some(c) if c.align is None && c.type_ != "pattern" => c.align = Some(true)
-      _ => ()
-    }
-  }
-  let is_pattern = fn() {
-    match state.context {
-      Some(c) => c.type_ == "pattern"
-      None => false
-    }
-  }
-  match state.cur_punc.val {
-    Some("(") => push_context(state, ")", stream.column())
-    Some("[") => push_context(state, "]", stream.column())
-    Some("{") => push_context(state, "}", stream.column())
-    Some("]" | "}" | ")" as p) => {
-      while is_pattern() {
-        pop_context(state)
+  let next = if pos < len { pos + 1 } else { pos }
+  match ch {
+    Some('$' | '?') => {
+      if ch == Some('?') && line.get(next) is Some(c) && @tokenizer.is_space(c) {
+        return (next, Some("operator"))
       }
-      match state.context {
-        Some(c) if c.type_ == p => {
-          pop_context(state)
-          if p == "}" && is_pattern() {
-            pop_context(state)
-          }
-        }
-        _ => ()
-      }
-    }
-    Some(".") if is_pattern() => pop_context(state)
-    _ =>
-      if value_style_re.matches(style.unwrap_or("null")) {
-        match state.context {
-          Some(c) =>
-            if c.type_ == "}" || c.type_ == "]" {
-              push_context(state, "pattern", stream.column())
-            } else if c.type_ == "pattern" && c.align != Some(true) {
-              c.align = Some(true)
-              c.col = stream.column()
-            }
-          None => ()
-        }
-      }
-  }
-  style
-}
-
-///|
-impl @mode.ModeState for SparqlState with fn indent(self, text_after, _line) {
-  let first_char = @js.str_char_at(text_after, 0)
-  let mut context = self.context
-  if first_char == "]" || first_char == "}" {
-    while context is Some(c) && c.type_ == "pattern" {
-      context = c.prev
-    }
-  }
-  match context {
-    None => Some(0)
-    Some(c) => {
-      let closing = first_char == c.type_
-      if c.type_ == "pattern" {
-        Some(c.col)
-      } else if c.align == Some(true) {
-        Some(c.col + (if closing { 0 } else { 1 }))
+      let end = if line.get(next) is Some(c) && variable_start(c) {
+        @lexer.take_while(line, next + 1, variable_part)
       } else {
-        Some(c.indent + (if closing { 0 } else { self.indent_unit }))
+        next
       }
+      return (end, Some("variable-2"))
+    }
+    Some('<') if !(line.get(next) is Some(c) &&
+      (@tokenizer.is_space(c) || c == '=')) => {
+      let end = @lexer.take_while(line, next, c => {
+        !@tokenizer.is_space(c) && c != '>'
+      })
+      return (
+        if line.get(end) == Some('>') {
+          end + 1
+        } else {
+          end
+        },
+        Some("atom"),
+      )
+    }
+    Some('"' | '\'' as q) => return self.literal(line, next, q)
+    Some('{' | '}' | '(' | ')' | ',' | '.' | ';' | '[' | ']') =>
+      return (next, Some("bracket"))
+    Some('#') => return (len, Some("comment"))
+    Some('*' | '+' | '-' | '<' | '>' | '=' | '&' | '|' | '^' | '/' | '!') =>
+      return (next, Some("operator"))
+    Some(':') => return (local_end(line, next), Some("atom"))
+    Some('@') =>
+      return (
+        @lexer.take_while(line, next, c => {
+          c is ('a'..<='z' | 'A'..<='Z' | '0'..<='9' | '-')
+        }),
+        Some("meta"),
+      )
+    Some('A'..<='Z' | 'a'..<='z') if prefix_end(line, next, failed_until)
+      is Some(end) => return (local_end(line, end), Some("atom"))
+    _ => ()
+  }
+  let end = if next >= 0 && next < len {
+    @lexer.take_while(line, next, @lexer.ascii_word)
+  } else {
+    next
+  }
+  let from = slice_index(token_start, len)
+  let limit = slice_index(end, len)
+  // These anchored, case-insensitive patterns have ASCII alternatives and do
+  // not use the Unicode flag. Keep non-ASCII case folds out of the vocabulary.
+  if limit > from &&
+    limit - from <= "encode_for_uri".length() &&
+    ascii_slice(line, from, limit) {
+    let word = line[from:limit].to_owned().to_lower()
+    if ops.contains(word) {
+      return (end, Some("builtin"))
+    }
+    if keywords.contains(word) {
+      return (end, Some("keyword"))
     }
   }
+  (end, Some("variable"))
 }
 
 ///|
-pub fn register() -> Unit {
-  @mode.define_mode("sparql", (config, _) => {
-    let cur_punc : Ref[String?] = { val: None, }
-    @mode.Mode::new(
-      "sparql",
-      _ => {
-        let st : SparqlState = {
-          indent_unit: config.indent_unit,
-          cur_punc,
-          tokenize: Base,
-          context: None,
-          indent: 0,
-        }
-        st
-      },
-      has_indent=true,
-      line_comment="#",
-    )
+/// Tokenize one line, carrying quoted literals into the next line. Spans use
+/// scalar-aligned UTF-16 offsets.
+///
+/// ```mbt check
+/// test {
+///   assert_eq(
+///     @sparql.State::new().tokenize_line("SELECT")[0].style,
+///     Some("keyword"),
+///   )
+/// }
+/// ```
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+) -> Array[@tokenizer.Span] {
+  let failed_until : Ref[Int32] = { val: -1, }
+  @lexer.spans_from_code_units(line, pos => {
+    self.read(line, pos, pos, Some(failed_until))
   })
-  @mode.define_mime("application/sparql-query", @mode.ModeSpec::new("sparql"))
 }
 
 ///|
-fn init {
-  register()
+/// Highlight all lines of a SPARQL query.
+///
+/// ```mbt check
+/// test {
+///   assert_eq(@sparql.tokenize("SELECT\n?name")[1][0].style, Some("variable-2"))
+/// }
+/// ```
+pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new()
+  @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }

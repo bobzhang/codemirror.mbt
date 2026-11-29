@@ -270,7 +270,10 @@ fn Closing::clip(
       (limit >= from + 2 && line[limit - 2] == '<' && line[limit - 1] == '/')
     )
   let back = end - (limit - from)
-  if partial && (self.at)(line, index(back), line.length()) {
+  // After rewinding, StringStream.match(current) restores the cursor only
+  // if it can match the same slice. Both slices end at limit, so their
+  // starting offsets must agree. An out-of-buffer cursor can change that.
+  if partial && (index(back) != from || (self.at)(line, from, line.length())) {
     back
   } else {
     end

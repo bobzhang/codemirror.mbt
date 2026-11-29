@@ -53,11 +53,11 @@ pub fn State::new() -> State {
 }
 
 ///|
-fn next(line : String, pos : Int32, width : (UInt16) -> Int32) -> Int32 {
-  match line.get(pos) {
-    Some(c) => pos + width(c)
-    None if pos < line.length() => pos + 1
-    None => pos
+fn next(line : String, pos : Int32) -> Int32 {
+  if pos < line.length() {
+    pos + 1
+  } else {
+    pos
   }
 }
 
@@ -108,7 +108,6 @@ fn State::read_token(
   start : Int32,
   token_start : Int32,
   sol : Bool,
-  width : (UInt16) -> Int32,
 ) -> (Int32, String?) {
   let mut pos = start
   // A nested substitution can push many quote frames during a single token.
@@ -123,14 +122,14 @@ fn State::read_token(
       }
       Some(QuoteStart(quote)) => {
         self.tokens[self.tokens.length() - 1] = Quoted(quote, "string")
-        pos = next(line, pos, width)
+        pos = next(line, pos)
       }
       Some(Dollar) => {
         if self.tokens.length() > 1 && line.get(pos) == Some('$') {
           pos += 1
         }
         let c = line.get(pos)
-        pos = next(line, pos, width)
+        pos = next(line, pos)
         match c {
           Some('"' | '\'' | '(' | '{' as opener) => {
             let style = match opener {
@@ -161,7 +160,7 @@ fn State::read_token(
         while pos < line.length() {
           let before = pos
           let c = line[pos]
-          pos += width(c)
+          pos += 1
           if !escaped {
             if c == close {
               ignore(self.tokens.pop())
@@ -187,11 +186,11 @@ fn State::read_token(
       }
       None => {
         let c = line.get(pos)
-        let after = next(line, pos, width)
+        let after = next(line, pos)
         match c {
           Some(c) if @tokenizer.is_space(c) =>
             return (@tokenizer.whitespace_end(line, pos), None)
-          Some('\\') => return (next(line, after, width), None)
+          Some('\\') => return (next(line, after), None)
           Some('\'' | '"' | '`' as quote) => {
             self.tokens.push(
               Quoted(quote, if quote == '`' { "quote" } else { "string" }),
@@ -279,22 +278,16 @@ pub fn State::tokenize_line(
   self : State,
   line : String,
 ) -> Array[@tokenizer.Span] {
-  @tokenizer.spans(line, pos => {
-    let (end, style) = self.read_token(
-      line,
-      pos,
-      pos,
-      pos == 0,
-      @tokenizer.scalar_width,
-    )
-    // The browser emits the empty preceding string when a substitution or
-    // nested quote starts at this position. The new top frame consumes it.
+  @lexer.spans_from_code_units(line, pos => {
+    let (end, style) = self.read_token(line, pos, pos, pos == 0)
+    // An empty string token hands a substitution or nested quote to its
+    // new top frame, which advances at the same position.
     if end == pos {
-      self.read_token(line, pos, pos, pos == 0, @tokenizer.scalar_width)
+      self.read_token(line, pos, pos, pos == 0)
     } else {
       (end, style)
     }
-  }).collect()
+  })
 }
 
 ///|

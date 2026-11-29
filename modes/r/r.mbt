@@ -1,80 +1,3 @@
-// R mode (port of mode/r/r.js).
-
-///|
-using @js {type RegExp}
-
-///|
-let common_atoms : Array[String] = [
-  "NULL", "NA", "Inf", "NaN", "NA_integer_", "NA_real_", "NA_complex_", "NA_character_",
-  "TRUE", "FALSE",
-]
-
-///|
-let common_builtins : Array[String] = [
-  "list", "quote", "bquote", "eval", "return", "call", "parse", "deparse",
-]
-
-///|
-let common_keywords : Array[String] = [
-  "if", "else", "repeat", "while", "function", "for", "in", "next", "break",
-]
-
-///|
-let common_block_keywords : Array[String] = [
-  "if", "else", "repeat", "while", "function", "for",
-]
-
-///|
-let op_chars : RegExp = RegExp::new("[+\\-*\\/^<>=!&|~$:]")
-
-///|
-let hex_re : RegExp = RegExp::new("[\\da-f]", flags="i")
-
-///|
-let digit_re : RegExp = RegExp::new("\\d")
-
-///|
-let frac_re : RegExp = RegExp::new("\\d*(?:e[+\\-]?\\d+)?")
-
-///|
-let number_re : RegExp = RegExp::new("\\d*(?:\\.\\d+)?(?:e[+\\-]\\d+)?L?")
-
-///|
-let backtick_re : RegExp = RegExp::new("[^`]+`")
-
-///|
-let dots_re : RegExp = RegExp::new(".(?:[.]|\\d+)")
-
-///|
-let ident_start_re : RegExp = RegExp::new("[a-zA-Z\\.]")
-
-///|
-let ident_re : RegExp = RegExp::new("[\\w\\.]")
-
-///|
-let else_if_re : RegExp = RegExp::new("\\s*if(\\s+|$)")
-
-///|
-let arrow_re : RegExp = RegExp::new(">>?")
-
-///|
-let punc_re : RegExp = RegExp::new("[\\(\\){}\\[\\];]")
-
-///|
-let hex2_re : RegExp = RegExp::new("^[a-f0-9]{2}", flags="i")
-
-///|
-let hex4_re : RegExp = RegExp::new("^[a-f0-9]{4}", flags="i")
-
-///|
-let hex8_re : RegExp = RegExp::new("^[a-f0-9]{8}", flags="i")
-
-///|
-let oct_re : RegExp = RegExp::new("[0-7]")
-
-///|
-let oct12_re : RegExp = RegExp::new("^[0-7]{1,2}")
-
 ///|
 let align_yes : Int32 = 1
 
@@ -87,154 +10,77 @@ let braceless : Int32 = 4
 ///|
 priv struct Ctx {
   type_ : String
-  indent : Int32
+  pos : (Int32, Int32)
   /// Updated in place at line starts (contexts are shared between copies
   /// of the state, as in the original).
   mut flags : Int32
-  column : Int32
   prev : Ctx?
   mut arg_list : Bool
 }
 
 ///|
-priv struct RState {
-  indent_unit : Int32
-  cur_punc : Ref[String?]
-  mut string_quote : String?
-  mut ctx : Ctx
-  mut indent : Int32
-  mut after_ident : Bool
+pub struct State {
+  priv cur_punc : Ref[String?]
+  priv mut string_quote : UInt16?
+  priv mut ctx : Ctx
+  priv mut indent : Int32
+  priv mut after_ident : Bool
 }
 
 ///|
-fn token_base(stream : @mode.StringStream, state : RState) -> String? {
-  state.cur_punc.val = None
-  let ch = stream.next().unwrap_or("")
-  if ch == "#" {
-    stream.skip_to_end()
-    Some("comment")
-  } else if ch == "0" && stream.eat("x") is Some(_) {
-    ignore(stream.eat_while_re(hex_re))
-    Some("number")
-  } else if ch == "." && stream.eat_re(digit_re) is Some(_) {
-    ignore(stream.match_re(frac_re))
-    Some("number")
-  } else if digit_re.matches(ch) {
-    ignore(stream.match_re(number_re))
-    Some("number")
-  } else if ch == "'" || ch == "\"" {
-    state.string_quote = Some(ch)
-    Some("string")
-  } else if ch == "`" {
-    ignore(stream.match_re(backtick_re))
-    Some("variable-3")
-  } else if ch == "." && stream.matches(dots_re) {
-    Some("keyword")
-  } else if ident_start_re.matches(ch) {
-    ignore(stream.eat_while_re(ident_re))
-    let word = stream.current()
-    if common_atoms.contains(word) {
-      return Some("atom")
-    }
-    if common_keywords.contains(word) {
-      // Block keywords start new blocks, except 'else if', which only
-      // starts one new block for the 'if', no block for the 'else'.
-      if common_block_keywords.contains(word) &&
-        !stream.matches(else_if_re, consume=false) {
-        state.cur_punc.val = Some("block")
-      }
-      return Some("keyword")
-    }
-    if common_builtins.contains(word) {
-      return Some("builtin")
-    }
-    Some("variable")
-  } else if ch == "%" {
-    if stream.skip_to("%") {
-      ignore(stream.next())
-    }
-    Some("operator variable-2")
-  } else if (ch == "<" && stream.eat("-") is Some(_)) ||
-    (ch == "<" && stream.match_str("<-")) ||
-    (ch == "-" && stream.matches(arrow_re)) {
-    Some("operator arrow")
-  } else if ch == "=" && state.ctx.arg_list {
-    Some("arg-is")
-  } else if op_chars.matches(ch) {
-    if ch == "$" {
-      return Some("operator dollar")
-    }
-    ignore(stream.eat_while_re(op_chars))
-    Some("operator")
-  } else if punc_re.matches(ch) {
-    state.cur_punc.val = Some(ch)
-    if ch == ";" {
-      return Some("semi")
-    }
-    None
-  } else {
-    None
+fn State::start(cur_punc : Ref[String?], base : Int32) -> State {
+  {
+    cur_punc,
+    string_quote: None,
+    ctx: {
+      type_: "top",
+      pos: (base, 0),
+      flags: align_no,
+      prev: None,
+      arg_list: false,
+    },
+    indent: 0,
+    after_ident: false,
   }
 }
 
 ///|
-fn token_string(
-  quote : String,
-  stream : @mode.StringStream,
-  state : RState,
-) -> String? {
-  if stream.eat("\\") is Some(_) {
-    let ch = stream.next().unwrap_or("undefined")
-    if ch == "x" {
-      ignore(stream.match_re(hex2_re))
-    } else if (ch == "u" || ch == "U") &&
-      stream.eat("{") is Some(_) &&
-      stream.skip_to("}") {
-      ignore(stream.next())
-    } else if ch == "u" {
-      ignore(stream.match_re(hex4_re))
-    } else if ch == "U" {
-      ignore(stream.match_re(hex8_re))
-    } else if oct_re.matches(ch) {
-      ignore(stream.match_re(oct12_re))
-    }
-    Some("string-2")
-  } else {
-    while stream.next() is Some(next) {
-      if next == quote {
-        state.string_quote = None
-        break
-      }
-      if next == "\\" {
-        stream.back_up(1)
-        break
-      }
-    }
-    Some("string")
-  }
+/// Start an R document. Each document tracks its own quoted strings, argument
+/// lists, and braceless blocks.
+pub fn State::new() -> State {
+  State::start({ val: None, }, 0)
 }
 
 ///|
-fn push(state : RState, type_ : String, stream : @mode.StringStream) -> Unit {
+fn push(
+  state : State,
+  type_ : String,
+  position : (() -> Int32, () -> Int32)?,
+) -> Unit {
   state.ctx = {
     type_,
-    indent: state.indent,
+    pos: (
+      state.indent,
+      match position {
+        Some((_, col)) => col()
+        None => 0
+      },
+    ),
     flags: 0,
-    column: stream.column(),
     prev: Some(state.ctx),
     arg_list: false,
   }
 }
 
 ///|
-fn set_flag(state : RState, flag : Int32) -> Unit {
+fn set_flag(state : State, flag : Int32) -> Unit {
   let ctx = state.ctx
   state.ctx = { ..ctx, flags: ctx.flags | flag, arg_list: false, }
 }
 
 ///|
-fn pop(state : RState) -> Unit {
-  state.indent = state.ctx.indent
+fn pop(state : State) -> Unit {
+  state.indent = state.ctx.pos.0
   match state.ctx.prev {
     Some(p) => state.ctx = p
     None => ()
@@ -242,28 +88,32 @@ fn pop(state : RState) -> Unit {
 }
 
 ///|
-impl @mode.ModeState for RState with fn copy(self) {
-  { ..self, }
-}
-
-///|
-impl @mode.ModeState for RState with fn token(self, stream) {
-  let state = self
-  if stream.sol() {
+fn State::read(
+  state : State,
+  line : String,
+  pos : Int32,
+  start : Int32,
+  sol : Bool,
+  position : (() -> Int32, () -> Int32)?,
+  failed_brace : Ref[Bool]?,
+) -> (Int32, String?) {
+  if sol {
     if (state.ctx.flags & 3) == 0 {
       state.ctx.flags = state.ctx.flags | align_no
     }
     if (state.ctx.flags & braceless) != 0 {
       pop(state)
     }
-    state.indent = stream.indentation()
+    if position is Some((indent, _)) {
+      state.indent = indent()
+    }
   }
-  if stream.eat_space() {
-    return None
+  if line.get(pos) is Some(c) && @tokenizer.is_space(c) {
+    return (@tokenizer.whitespace_end(line, pos), None)
   }
-  let style = match state.string_quote {
-    Some(q) => token_string(q, stream, state)
-    None => token_base(stream, state)
+  let (end, style) = match state.string_quote {
+    Some(q) => state.string_token(q, line, pos, failed_brace)
+    None => state.base(line, pos, start)
   }
   if style != Some("comment") && (state.ctx.flags & align_no) == 0 {
     set_flag(state, align_yes)
@@ -274,85 +124,55 @@ impl @mode.ModeState for RState with fn token(self, stream) {
     pop(state)
   }
   if cur_punc == Some("{") {
-    push(state, "}", stream)
+    push(state, "}", position)
   } else if cur_punc == Some("(") {
-    push(state, ")", stream)
+    push(state, ")", position)
     if state.after_ident {
       state.ctx.arg_list = true
     }
   } else if cur_punc == Some("[") {
-    push(state, "]", stream)
+    push(state, "]", position)
   } else if cur_punc == Some("block") {
-    push(state, "block", stream)
+    push(state, "block", position)
   } else if cur_punc == Some(state.ctx.type_) {
     pop(state)
   } else if state.ctx.type_ == "block" && style != Some("comment") {
     set_flag(state, braceless)
   }
   state.after_ident = style == Some("variable") || style == Some("keyword")
-  style
+  (end, style)
 }
 
 ///|
-impl @mode.ModeState for RState with fn indent(self, text_after, _line) {
-  if self.string_quote is Some(_) {
-    return Some(0)
-  }
-  let first_char = @js.str_char_at(text_after, 0)
-  let mut ctx = self.ctx
-  let closing = first_char == ctx.type_
-  if (ctx.flags & braceless) != 0 {
-    ctx = ctx.prev.unwrap_or(ctx)
-  }
-  if ctx.type_ == "block" {
-    Some(ctx.indent + (if first_char == "{" { 0 } else { self.indent_unit }))
-  } else if (ctx.flags & align_yes) != 0 {
-    Some(ctx.column + (if closing { 0 } else { 1 }))
-  } else {
-    Some(ctx.indent + (if closing { 0 } else { self.indent_unit }))
-  }
-}
-
-///|
-pub fn register() -> Unit {
-  @mode.register_helper("wordChars", "r", ident_re.to_jsval())
-  let hint = @js.JsVal::array()
-  for list in [common_atoms, common_builtins, common_keywords] {
-    for w in list {
-      hint.push(@js.JsVal::from_string(w))
-    }
-  }
-  @mode.register_helper("hintWords", "r", hint)
-  @mode.define_mode("r", (config, _) => {
-    let cur_punc : Ref[String?] = { val: None, }
-    @mode.Mode::new(
-      "r",
-      _ => {
-        let st : RState = {
-          indent_unit: config.indent_unit,
-          cur_punc,
-          string_quote: None,
-          ctx: {
-            type_: "top",
-            indent: -config.indent_unit,
-            flags: align_no,
-            column: 0,
-            prev: None,
-            arg_list: false,
-          },
-          indent: 0,
-          after_ident: false,
-        }
-        st
-      },
-      has_indent=true,
-      line_comment="#",
-    )
+/// Highlight one physical line using scalar-aligned UTF-16 spans.
+///
+/// ```mbt check
+/// test {
+///   assert_eq(
+///     @r.State::new().tokenize_line("return(NA)")[0].style,
+///     Some("builtin"),
+///   )
+/// }
+/// ```
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+) -> Array[@tokenizer.Span] {
+  let failed_brace : Ref[Bool] = { val: false, }
+  @lexer.spans_from_code_units(line, pos => {
+    self.read(line, pos, pos, pos == 0, None, Some(failed_brace))
   })
-  @mode.define_mime("text/x-rsrc", @mode.ModeSpec::new("r"))
 }
 
 ///|
-fn init {
-  register()
+/// Return line-relative token spans for an R source file.
+///
+/// ```mbt check
+/// test {
+///   assert_eq(@r.tokenize("a <- 2\n")[0][2].style, Some("operator arrow"))
+/// }
+/// ```
+pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new()
+  @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }

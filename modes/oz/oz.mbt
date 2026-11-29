@@ -1,24 +1,3 @@
-// Oz mode (port of mode/oz/oz.js).
-
-///|
-using @js {type RegExp}
-
-///|
-fn word_regexp(words : Array[String]) -> RegExp {
-  RegExp::new("^((" + words.join(")|(") + "))\\b")
-}
-
-///|
-let single_operators : RegExp = RegExp::new("[\\^@!\\|<>#~\\.\\*\\-\\+\\\\/,=]")
-
-///|
-let double_operators : RegExp = RegExp::new(
-  "(<-)|(:=)|(=<)|(>=)|(<=)|(<:)|(>:)|(=:)|(\\\\=)|(\\\\=:)|(!!)|(==)|(::)",
-)
-
-///|
-let triple_operators : RegExp = RegExp::new("(:::)|(\\.\\.\\.)|(=<:)|(>=:)")
-
 ///|
 let middle : Array[String] = [
   "in", "then", "else", "of", "elseof", "elsecase", "elseif", "catch", "finally",
@@ -26,290 +5,313 @@ let middle : Array[String] = [
 ]
 
 ///|
-let atoms : RegExp = word_regexp(["true", "false", "nil", "unit"])
+let atoms : Set[String] = Set::from_array(["true", "false", "nil", "unit"])
 
 ///|
-let common_keywords : RegExp = word_regexp([
+let common : Set[String] = Set::from_array([
   "andthen", "at", "attr", "declare", "feat", "from", "lex", "mod", "div", "mode",
   "orelse", "parser", "prod", "prop", "scanner", "self", "syn", "token",
 ])
 
 ///|
-let opening_keywords : RegExp = word_regexp([
+let opening : Set[String] = Set::from_array([
   "local", "proc", "fun", "case", "class", "if", "cond", "or", "dis", "choice", "not",
   "thread", "try", "raise", "lock", "for", "suchthat", "meth", "functor",
 ])
 
 ///|
-let middle_keywords : RegExp = word_regexp(middle)
+let middle_set : Set[String] = Set::from_array(middle)
 
 ///|
-let end_keywords : RegExp = word_regexp(["end"])
+let compound : Array[String] = [
+  ":::", "...", "=<:", ">=:", "<-", ":=", "=<", ">=", "<=", "<:", ">:", "=:", "\\=",
+  "!!", "==", "::",
+]
 
 ///|
-let brace_re : RegExp = RegExp::new("[{}]")
-
-///|
-let number_start_re : RegExp = RegExp::new("[~\\d]")
-
-///|
-let digit_start_re : RegExp = RegExp::new("^[0-9]")
-
-///|
-let hex_re : RegExp = RegExp::new("^[xX][0-9a-fA-F]+")
-
-///|
-let number_re : RegExp = RegExp::new("^[0-9]*(\\.[0-9]+)?([eE][~+]?[0-9]+)?")
-
-///|
-let word_re : RegExp = RegExp::new("\\w")
-
-///|
-let class_name_re : RegExp = RegExp::new("([A-Z][A-Za-z0-9_]*)|(`.+`)")
-
-///|
-let meth_name_re : RegExp = RegExp::new("([a-zA-Z][A-Za-z0-9_]*)|(`.+`)")
-
-///|
-let fun_name_re : RegExp = RegExp::new("([A-Z][A-Za-z0-9_]*)|(`.+`)|\\$")
-
-///|
-let trim_re : RegExp = RegExp::new("^\\s+|\\s+$", flags="g")
-
-///|
-let empty_list_re : RegExp = RegExp::new("(\\[])")
-
-///|
-priv enum Tok {
+priv enum Phase {
   Base
-  Class
-  Meth
-  FunProc
+  ClassName
+  MethodName
+  FunctionBrace
+  FunctionName
   Comment
-  Str(String)
+  Quoted(UInt16)
 }
 
 ///|
-priv struct OzState {
-  indent_unit : Int32
-  mut tokenize : Tok
-  mut current_indent : Int32
-  mut do_in_current_line : Bool
-  mut has_passed_first_stage : Bool
+pub struct State {
+  priv indent_unit : Int32
+  priv mut depth : Int32
+  priv mut phase : Phase
 }
 
 ///|
-fn token_base(stream : @mode.StringStream, state : OzState) -> String? {
-  if stream.eat_space() {
-    return None
+/// Start an Oz source document.
+pub fn State::new(indent_unit~ : Int32 = 2) -> State {
+  { indent_unit, depth: 0, phase: Base, }
+}
+
+///|
+fn offset(line : String, pos : Int32) -> Int32 {
+  if pos < 0 {
+    (line.length() + pos).max(0)
+  } else {
+    pos.min(line.length())
   }
-  // Brackets
-  if stream.matches(brace_re) {
-    return Some("bracket")
+}
+
+///|
+fn digit(c : UInt16) -> Bool {
+  c is ('0'..<='9')
+}
+
+///|
+fn number_end(line : String, pos : Int32) -> Int32 {
+  let first = if line[pos] == '~' { pos + 1 } else { pos }
+  let next = first + 1
+  if line[first] == '0' && line.get(next) is Some('x' | 'X') {
+    let end = @lexer.take_while(line, next + 1, c => {
+      digit(c) || c is ('a'..<='f' | 'A'..<='F')
+    })
+    if end > next + 1 {
+      return end
+    }
   }
-  // Special [] keyword
-  if stream.match_str("[]") {
-    return Some("keyword")
+  let mut end = @lexer.take_while(line, next, digit)
+  if line.get(end) == Some('.') && line.get(end + 1) is Some(c) && digit(c) {
+    end = @lexer.take_while(line, end + 1, digit)
   }
-  // Operators
-  if stream.matches(triple_operators) || stream.matches(double_operators) {
-    return Some("operator")
+  if line.get(end) is Some('E' | 'e') {
+    let from = if line.get(end + 1) is Some('~' | '+') {
+      end + 2
+    } else {
+      end + 1
+    }
+    let exp = @lexer.take_while(line, from, digit)
+    if exp > from {
+      end = exp
+    }
   }
-  // Atoms
-  if stream.matches(atoms) {
-    return Some("atom")
+  end
+}
+
+///|
+fn keyword_candidate(line : String, start : Int32) -> String {
+  // "suchthat" and "elsecase" are the longest Oz keywords.
+  let mut end = start
+  while end < line.length() && @lexer.ascii_word(line[end]) {
+    if end - start == 8 {
+      return ""
+    }
+    end += 1
   }
-  // Opening keywords
-  match stream.match_re(opening_keywords) {
-    Some(m) => {
-      if !state.do_in_current_line {
-        state.current_indent += 1
+  if end == start {
+    ""
+  } else {
+    line.unsafe_view(start~, end~).to_owned()
+  }
+}
+
+///|
+fn State::signature(
+  self : State,
+  line : String,
+  pos : Int32,
+) -> (Int32, String?) {
+  let phase = self.phase
+  self.phase = Base
+  if phase is FunctionBrace {
+    if line.get(pos) == Some('{') {
+      self.phase = FunctionName
+      return (pos + 1, Some("bracket"))
+    }
+    return (pos, None)
+  }
+  let at = offset(line, pos)
+  let ch = line.get(at)
+  let end = if ch is Some('A'..<='Z') ||
+    (phase is MethodName && ch is Some('a'..<='z')) {
+    @lexer.take_while(line, at + 1, @lexer.ascii_word)
+  } else if ch == Some('$') && phase is FunctionName {
+    at + 1
+  } else if ch == Some('\u0060') {
+    let mut last = at
+    for i in (at + 1)..<line.length() {
+      if line[i] is ('\n' | '\r' | '\u2028' | '\u2029') {
+        break
+      }
+      if i > at + 1 && line[i] == '\u0060' {
+        last = i + 1
+      }
+    }
+    last
+  } else {
+    at
+  }
+  (
+    pos + (end - at),
+    Some(if phase is ClassName { "variable-3" } else { "def" }),
+  )
+}
+
+///|
+fn State::comment(self : State, line : String, pos : Int32) -> (Int32, String?) {
+  if pos < 0 {
+    return (pos + 1, Some("comment"))
+  }
+  for i in pos..<(line.length() - 1) {
+    if line[i] == '*' && line[i + 1] == '/' {
+      self.phase = Base
+      return (i + 2, Some("comment"))
+    }
+  }
+  (line.length().max(pos), Some("comment"))
+}
+
+///|
+fn State::string(
+  self : State,
+  line : String,
+  pos : Int32,
+  q : UInt16,
+) -> (Int32, String?) {
+  let (end, open) = @lexer.quoted_end(line, pos.max(0), q)
+  self.phase = if open { Quoted(q) } else { Base }
+  (end.max(pos), Some("string"))
+}
+
+///|
+fn State::read(self : State, line : String, pos : Int32) -> (Int32, String?) {
+  match self.phase {
+    Comment => return self.comment(line, pos)
+    Quoted(q) => return self.string(line, pos, q)
+    _ => ()
+  }
+  let ch = line.get(pos)
+  if ch is Some(c) && @tokenizer.is_space(c) {
+    return (@tokenizer.whitespace_end(line, pos), None)
+  }
+  if !(self.phase is Base) {
+    return self.signature(line, pos)
+  }
+  let at = offset(line, pos)
+  let first = line.get(at)
+  if first is Some('{' | '}') {
+    return (pos + 1, Some("bracket"))
+  }
+  if first == Some('[') && line.get(at + 1) == Some(']') {
+    return (pos + 2, Some("keyword"))
+  }
+  let ops = match first {
+    Some(':' | '<' | '>' | '=' | '\\' | '!' | '.') => true
+    _ => false
+  }
+  if ops {
+    for op in compound {
+      if op.length() <= line.length() - at &&
+        line.unsafe_view(start=at, end=at + op.length()) == op[:] {
+        return (pos + op.length(), Some("operator"))
+      }
+    }
+  }
+  if first is Some('a'..<='z') {
+    let name = keyword_candidate(line, at)
+    if atoms.contains(name) {
+      return (pos + name.length(), Some("atom"))
+    }
+    if opening.contains(name) {
+      self.depth += 1
+      self.phase = match name {
+        "proc" | "fun" => FunctionBrace
+        "class" => ClassName
+        "meth" => MethodName
+        _ => Base
+      }
+      return (pos + name.length(), Some("keyword"))
+    }
+    if name == "end" {
+      self.depth -= 1
+      return (pos + 3, Some("keyword"))
+    }
+    if middle_set.contains(name) || common.contains(name) {
+      return (pos + name.length(), Some("keyword"))
+    }
+  }
+  let next = if pos < line.length() { pos + 1 } else { pos }
+  match ch {
+    Some('"' | '\'' as q) => self.string(line, next, q)
+    Some('0'..<='9') => (number_end(line, pos), Some("number"))
+    Some('~') =>
+      if line.get(next) is Some(c) && digit(c) {
+        (number_end(line, pos), Some("number"))
       } else {
-        state.do_in_current_line = false
+        (next, None)
       }
-      // Special matching for signatures
-      match m.text() {
-        "proc" | "fun" => state.tokenize = FunProc
-        "class" => state.tokenize = Class
-        "meth" => state.tokenize = Meth
-        _ => ()
-      }
-      return Some("keyword")
+    Some('%') => (line.length(), Some("comment"))
+    Some('/') if line.get(next) == Some('*') => {
+      self.phase = Comment
+      self.comment(line, next + 1)
     }
-    None => ()
-  }
-  // Middle and other keywords
-  if stream.matches(middle_keywords) || stream.matches(common_keywords) {
-    return Some("keyword")
-  }
-  // End keywords
-  if stream.matches(end_keywords) {
-    state.current_indent -= 1
-    return Some("keyword")
-  }
-  // Eat the next char for next comparisons
-  let ch = stream.next().unwrap_or("")
-  // Strings
-  if ch == "\"" || ch == "'" {
-    state.tokenize = Str(ch)
-    return run(Str(ch), stream, state)
-  }
-  // Numbers
-  if number_start_re.matches(ch) {
-    if ch == "~" {
-      if !digit_start_re.matches(stream.peek().unwrap_or("undefined")) {
-        return None
-      } else if (stream.next() == Some("0") && stream.matches(hex_re)) ||
-        stream.matches(number_re) {
-        return Some("number")
-      }
-    }
-    if (ch == "0" && stream.matches(hex_re)) || stream.matches(number_re) {
-      return Some("number")
-    }
-    return None
-  }
-  // Comments
-  if ch == "%" {
-    stream.skip_to_end()
-    return Some("comment")
-  } else if ch == "/" {
-    if stream.eat("*") is Some(_) {
-      state.tokenize = Comment
-      return run(Comment, stream, state)
-    }
-  }
-  // Single operators
-  if single_operators.matches(ch) {
-    return Some("operator")
-  }
-  // If nothing match, we skip the entire alphanumeric block
-  ignore(stream.eat_while_re(word_re))
-  Some("variable")
-}
-
-///|
-fn run(tok : Tok, stream : @mode.StringStream, state : OzState) -> String? {
-  match tok {
-    Base => token_base(stream, state)
-    Class => {
-      if stream.eat_space() {
-        return None
-      }
-      ignore(stream.match_re(class_name_re))
-      state.tokenize = Base
-      Some("variable-3")
-    }
-    Meth => {
-      if stream.eat_space() {
-        return None
-      }
-      ignore(stream.match_re(meth_name_re))
-      state.tokenize = Base
-      Some("def")
-    }
-    FunProc => {
-      if stream.eat_space() {
-        return None
-      }
-      if !state.has_passed_first_stage && stream.eat("{") is Some(_) {
-        state.has_passed_first_stage = true
-        Some("bracket")
-      } else if state.has_passed_first_stage {
-        ignore(stream.match_re(fun_name_re))
-        state.has_passed_first_stage = false
-        state.tokenize = Base
-        Some("def")
-      } else {
-        state.tokenize = Base
-        None
-      }
-    }
-    Comment => {
-      let mut maybe_end = false
-      while stream.next() is Some(ch) {
-        if ch == "/" && maybe_end {
-          state.tokenize = Base
-          break
-        }
-        maybe_end = ch == "*"
-      }
-      Some("comment")
-    }
-    Str(quote) => {
-      let mut escaped = false
-      let mut end = false
-      while stream.next() is Some(next) {
-        if next == quote && !escaped {
-          end = true
-          break
-        }
-        escaped = !escaped && next == "\\"
-      }
-      if end || !escaped {
-        state.tokenize = Base
-      }
-      Some("string")
-    }
+    Some(
+      '^'
+      | '@'
+      | '!'
+      | '|'
+      | '<'
+      | '>'
+      | '#'
+      | '.'
+      | '*'
+      | '-'
+      | '+'
+      | '\\'
+      | '/'
+      | ','
+      | '=',
+    ) => (next, Some("operator"))
+    _ =>
+      (
+        if next >= 0 && next < line.length() {
+          @lexer.take_while(line, next, @lexer.ascii_word)
+        } else {
+          next
+        },
+        Some("variable"),
+      )
   }
 }
 
 ///|
-impl @mode.ModeState for OzState with fn copy(self) {
-  { ..self, }
+/// Indentation for a prospective line, accounting for middle and closing keywords.
+pub fn State::indentation(self : State, after : String) -> Int32 {
+  let first = keyword_candidate(after, @tokenizer.whitespace_end(after, 0))
+  if first == "end" || middle_set.contains(first) || after.contains("[]") {
+    self.indent_unit * (self.depth - 1)
+  } else {
+    self.indent_unit * self.depth.max(0)
+  }
 }
 
 ///|
-impl @mode.ModeState for OzState with fn token(self, stream) {
-  if stream.sol() {
-    self.do_in_current_line = false
-  }
-  run(self.tokenize, stream, self)
-}
-
-///|
-impl @mode.ModeState for OzState with fn indent(self, text_after, _line) {
-  let true_text = trim_re.replace(text_after, "")
-  if end_keywords.matches(true_text) ||
-    middle_keywords.matches(true_text) ||
-    empty_list_re.matches(true_text) {
-    return Some(self.indent_unit * (self.current_indent - 1))
-  }
-  if self.current_indent < 0 {
-    return Some(0)
-  }
-  Some(self.current_indent * self.indent_unit)
-}
-
-///|
-pub fn register() -> Unit {
-  @mode.define_mode("oz", (config, _) => {
-    let all_closings = middle.copy()
-    all_closings.push("end")
-    @mode.Mode::new(
-      "oz",
-      _ => {
-        let st : OzState = {
-          indent_unit: config.indent_unit,
-          tokenize: Base,
-          current_indent: 0,
-          do_in_current_line: false,
-          has_passed_first_stage: false,
-        }
-        st
-      },
-      has_indent=true,
-      electric_input=RegExp::new("[\\[\\]]|(" + all_closings.join("|") + ")$"),
-      line_comment="%",
-      block_comment_start="/*",
-      block_comment_end="*/",
-      props={ "fold": Json::string("indent") },
-    )
+/// Highlight one line, retaining signature, comment and indentation state.
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+) -> Array[@tokenizer.Span] {
+  @lexer.spans_from_code_units(line, pos => {
+    let (end, style) = self.read(line, pos)
+    if end == pos {
+      self.read(line, pos)
+    } else {
+      (end, style)
+    }
   })
-  @mode.define_mime("text/x-oz", @mode.ModeSpec::new("oz"))
 }
 
 ///|
-fn init {
-  register()
+/// Highlight an entire Oz document with line-relative UTF-16 spans.
+pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new()
+  @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }
