@@ -1,39 +1,58 @@
 ///|
-impl @mode.ModeState for GfmOverlay with fn copy(self) {
-  { ..self, combine_tokens: false, }
+priv struct EditorOverlay {
+  state : GfmOverlay
+  mut hint_stream : @mode.StringStream?
 }
 
 ///|
-impl @mode.ModeState for GfmOverlay with fn blank_line(self) {
-  self.code = false
+impl @mode.ModeState for EditorOverlay with fn copy(self) {
+  {
+    state: { ..self.state, host_end: 0, combine_tokens: false, },
+    hint_stream: None,
+  }
+}
+
+///|
+impl @mode.ModeState for EditorOverlay with fn blank_line(self) {
+  self.hint_stream = None
+  self.state.host_end = 0
+  self.state.code = false
   None
 }
 
 ///|
-impl @mode.ModeState for GfmOverlay with fn get(self, key) {
+impl @mode.ModeState for EditorOverlay with fn get(self, key) {
   match key {
     "combineTokens" =>
-      if self.combine_tokens {
+      if self.state.combine_tokens {
         Json::boolean(true)
       } else {
         Json::null()
       }
-    "code" => Json::boolean(self.code)
-    "codeBlock" => Json::boolean(self.code_block)
-    "ateSpace" => Json::boolean(self.ate_space)
+    "code" => Json::boolean(self.state.code)
+    "codeBlock" => Json::boolean(self.state.code_block)
+    "ateSpace" => Json::boolean(self.state.ate_space)
     _ => Json::null()
   }
 }
 
 ///|
-impl @mode.ModeState for GfmOverlay with fn token(self, stream) {
-  let (end, style) = self.read(
+impl @mode.ModeState for EditorOverlay with fn token(self, stream) {
+  if !(self.hint_stream is Some(prev) && physical_equal(prev, stream)) {
+    self.state.host_end = 0
+  }
+  let (end, style) = self.state.read(
     stream.string,
     stream.pos,
     stream.start,
     stream.sol(),
   )
   stream.pos = end
+  self.hint_stream = if self.state.host_end > 0 && !stream.eol() {
+    Some(stream)
+  } else {
+    None
+  }
   style
 }
 
@@ -55,7 +74,7 @@ pub fn gfm_mode(config : @mode.ModeConfig, spec : @mode.ModeSpec) -> @mode.Mode 
       host_end: 0,
       combine_tokens: false,
     }
-    st
+    ({ state: st, hint_stream: None, } : EditorOverlay)
   })
   @mode.overlay_mode(markdown, overlay)
 }

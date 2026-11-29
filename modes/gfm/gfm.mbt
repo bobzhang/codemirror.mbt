@@ -99,9 +99,8 @@ fn GfmOverlay::read(
   immutable~ : Bool = false,
 ) -> (Int32, String?) {
   self.combine_tokens = false
-  if sol || pos != self.host_next {
-    self.host_end = 0
-  }
+  let hint = if !sol && pos == self.host_next { self.host_end } else { 0 }
+  self.host_end = 0
   let from = slice_at(line, pos)
   let ticks = if line.get(from) == Some('`') {
     @lexer.take_while(line, from + 1, c => c == '`') - from
@@ -147,7 +146,7 @@ fn GfmOverlay::read(
       return (pos + (end - from), Some("link"))
     }
   }
-  if self.url_end(line, from, immutable) is Some(end) {
+  if self.url_end(line, from, immutable, hint) is Some(end) {
     let before = slice_at(line, start - 2)
     let stop = slice_at(line, start)
     let inline_link = stop - before == 2 &&

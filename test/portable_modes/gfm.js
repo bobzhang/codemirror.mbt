@@ -1,4 +1,4 @@
-ADDON_UPSTREAM.push('addon/mode/overlay.js','mode/xml/xml.js','mode/javascript/javascript.js',
+ADDON_UPSTREAM.push('addon/mode/multiplex.js','addon/mode/overlay.js','mode/xml/xml.js','mode/javascript/javascript.js',
   'mode/css/css.js','mode/htmlmixed/htmlmixed.js','mode/markdown/markdown.js','mode/gfm/gfm.js')
 ADDON_CASES.runmode_gfm=async()=>{
   const src=await(await fetch('/.repos/codemirror5/mode/gfm/index.html')).text()
@@ -14,6 +14,19 @@ ADDON_CASES.runmode_gfm=async()=>{
     words+=text.length
     if(style==='link') links++
   })
-  return JSON.stringify([[words,links],runModeTranscript('text/x-gfm',demo),runModeTranscript('text/x-gfm',data.join('\n')),
+  const mux=CodeMirror.multiplexingMode(CodeMirror.getMode({},'text/x-gfm'),{
+    open:'{',close:'}',mode:CodeMirror.getMode({},'text/plain')})
+  const state=CodeMirror.startState(mux), callbacks=[]
+  for(const text of ['x-www.'.padEnd(49152,'b'),('{}'+'a'.repeat(47)+' www.').padEnd(49152,'b')]){
+    const stream=new CodeMirror.StringStream(text)
+    let count=0
+    while(!stream.eol()) {
+      stream.start=stream.pos
+      mux.token(stream,state)
+      if(++count>text.length*2) throw Error('GFM multiplex did not advance')
+    }
+    callbacks.push(count)
+  }
+  return JSON.stringify([[words,links,callbacks],runModeTranscript('text/x-gfm',demo),runModeTranscript('text/x-gfm',data.join('\n')),
     runModeTranscript({name:'gfm',gitHubSpice:false},data.join('\n'))])
 }

@@ -110,6 +110,7 @@ fn GfmOverlay::url_end(
   line : String,
   pos : Int32,
   immutable : Bool,
+  hint : Int32,
 ) -> Int32? {
   guard line.get(pos) is Some(first) && domain_unit(first) else { return None }
   if first is ('W' | 'w') &&
@@ -134,9 +135,8 @@ fn GfmOverlay::url_end(
     // Carry a miss only into the immediately following callback in that run.
     // A new line, a different word or a rewind begins an independent search.
     // A host can also change a suffix in place, so validate the slash again.
-    let until = self.host_end
-    if pos == self.host_next &&
-      stop < until &&
+    let until = hint
+    if stop < until &&
       (
         immutable ||
         (
@@ -146,6 +146,7 @@ fn GfmOverlay::url_end(
         )
       ) {
       self.host_next = pos + 1
+      self.host_end = until
       return None
     }
     stop = @lexer.take_while(line, stop + 1, domain_unit)
