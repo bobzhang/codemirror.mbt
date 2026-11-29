@@ -162,6 +162,7 @@ ADDON_CASES.runmode_jsx = async () => {
   out.push(["braced JSX siblings",bracedTokens.filter(([t,s])=>t==="x"&&s==="variable").length])
   let columnWork=0
   CodeMirror.defineMode("portable-jsx-columns",()=>({
+    indent(){return 0},
     token(stream) {
       columnWork+=Math.max(0,stream.start-stream.lastColumnPos)
       stream.column()
@@ -177,6 +178,15 @@ ADDON_CASES.runmode_jsx = async () => {
     const seen=scanAll(columns,CodeMirror.startState(columns),new CodeMirror.StringStream(line,4))
     if(columnWork>2*line.length)throw Error("foreign token lost its column cache")
     out.push(["column cache",seen.filter(([,style])=>style==="column").length])
+  }
+  const childJSX=CodeMirror.getMode({indentUnit:2},{name:"jsx",base:"portable-jsx-columns"})
+  const clippedColumns=CodeMirror.multiplexingMode(childJSX,{open:"[[",close:"]]",mode:text})
+  for(const n of [128,256]){
+    columnWork=0
+    const line="\tf();".repeat(n)+"[[x]]"
+    const tokens=scanAll(clippedColumns,CodeMirror.startState(clippedColumns),new CodeMirror.StringStream(line,4))
+    if(columnWork>2*line.length)throw Error("clipped foreign token lost its column cache")
+    out.push(["clipped column cache",tokens.filter(([,style])=>style==="column").length])
   }
   // Both versions of the MoonBit JS bridge advance a negative position once
   // and clamp a negative token start. Pin its two public results separately

@@ -92,22 +92,40 @@ extern "js" fn stream_method(call : (JsVal, JsVal) -> JsVal) -> JsVal =
 /// window. Nested modes may temporarily shorten that window or rewind it.
 /// Restore the caller's fields even if a foreign hook throws.
 extern "js" fn with_stream_window(
+  holder : JsVal,
   stream : JsVal,
   text : String,
+  child_pos : Int32,
+  child_start : Int32,
   origin : Int32,
   tab : Int32,
   call : () -> JsVal,
 ) -> JsVal =
-  #|(s, text, origin, tab, call) => {
+  #|(holder, s, text, childPos, childStart, origin, tab, call) => {
   #|  const {string, pos, start, lineStart, tabSize, lastColumnPos, lastColumnValue} = s
-  #|  const sameWindow = text === string && origin === lineStart && tab === tabSize
-  #|  let completed = false
+  #|  const same = text === string && origin === lineStart && tab === tabSize
+  #|  let memo = holder.__cmChildColumns
+  #|  if (!same) {
+  #|    const reuse = memo && memo.source === s && memo.origin === origin && memo.tab === tab &&
+  #|      memo.pos <= childStart && memo.text === text
+  #|    s.lastColumnPos = reuse ? memo.pos : 0
+  #|    s.lastColumnValue = reuse ? memo.value : 0
+  #|  }
+  #|  Object.assign(s, {string: text, pos: childPos, start: childStart, lineStart: origin, tabSize: tab})
+  #|  let keep = false
   #|  try {
   #|    const value = call()
-  #|    completed = true
+  #|    if (s.string === text && s.lineStart === origin && s.tabSize === tab) {
+  #|      if (same) keep = true
+  #|      else {
+  #|        if (!memo) memo = holder.__cmChildColumns
+  #|        if (!memo) Object.defineProperty(holder, "__cmChildColumns", {value: memo = {}})
+  #|        Object.assign(memo, {source: s, text, origin, tab, pos: s.lastColumnPos, value: s.lastColumnValue})
+  #|      }
+  #|    }
   #|    return value
   #|  } finally {
-  #|    if (!completed || !sameWindow || s.string !== string || s.tabSize !== tabSize || s.lineStart !== lineStart) {
+  #|    if (!keep) {
   #|      s.lastColumnPos = lastColumnPos
   #|      s.lastColumnValue = lastColumnValue
   #|    }
@@ -125,26 +143,20 @@ fn on_active_stream(
     sync_stream_out(js, stream)
     result
   }
-  let source = JsVal::wrap(stream).get("__cmSourceStream")
+  let holder = JsVal::wrap(stream)
+  let source = holder.get("__cmSourceStream")
   if source.is_nullish() {
     return invoke(js_stream_for(stream))
   }
   with_stream_window(
+    holder,
     source,
     stream.string,
+    stream.pos,
+    stream.start,
     stream.line_start,
     stream.tab_size,
-    () => {
-      sync_stream_in(
-        source,
-        stream.string,
-        stream.pos,
-        stream.start,
-        stream.line_start,
-        stream.tab_size,
-      )
-      invoke(source)
-    },
+    () => invoke(source),
   )
 }
 
