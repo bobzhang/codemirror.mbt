@@ -131,6 +131,8 @@ fn State::reader(
     pos: 0,
     start: 0,
     line_start: source.start,
+    closing_delimiter: (needle, from) => source.closing_delimiter(needle, from),
+    find_literal: (needle, from) => source.find_literal(needle, from),
     whitespace_end: () => source.whitespace_end(),
     width,
     indentation: () => source.indentation(),
@@ -196,6 +198,8 @@ pub fn State::lexical_indent(self : State) -> Int32 {
 fn Cursor::empty() -> Cursor {
   {
     string: "",
+    find_literal: (_, _) => None,
+    closing_delimiter: (_, _) => (None, false),
     pos: 0,
     start: 0,
     line_start: 0,
