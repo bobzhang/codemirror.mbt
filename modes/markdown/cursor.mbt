@@ -249,21 +249,26 @@ fn[T] Cursor::continued_title(self : Cursor[T], closing : String) -> Bool {
   let line = self.string
   let from = slice_index(line, self.pos)
   let first = @tokenizer.whitespace_end(line, from)
-  let mut i = first
-  if line.get(i) == Some('\\') && line.get(i + 1) is Some(c) && dot(c) {
-    i += 2
+  let end = if line.get(first) == Some('\\') &&
+    line.get(first + 1) is Some(c) &&
+    dot(c) {
+    first + 2
   } else {
-    i = @lexer.take_while(line, i, c => c != marker && c != '\\')
-    // Leading whitespace may itself satisfy the nonempty body.
-    if i == from {
-      return false
+    @lexer.take_while(line, first, c => c != marker && c != '\\')
+  }
+  if end > first && line.get(end) == Some(marker) {
+    self.pos += end + 1 - from
+    return true
+  }
+  // The leading whitespace is greedy but may give back a unit for the
+  // required title body, including when the delimiter is itself whitespace.
+  for i = first; i > from; i = i - 1 {
+    if line.get(i) == Some(marker) && line[i - 1] != marker {
+      self.pos += i + 1 - from
+      return true
     }
   }
-  if line.get(i) != Some(marker) {
-    return false
-  }
-  self.pos += i + 1 - from
-  true
+  false
 }
 
 ///|

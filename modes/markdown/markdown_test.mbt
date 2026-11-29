@@ -65,3 +65,53 @@ test "astral text and escaped characters have scalar-aligned UTF-16 spans" {
     assert_false(line.get(span.end) is Some(0xDC00..<=0xDFFF))
   }
 }
+
+///|
+test "email links preserve one body span when the first scalar is astral" {
+  let tokens = @markdown.State::new().tokenize_line("<😀@x>")
+  assert_eq(tokens.map(t => (t.start, t.end, t.style)), [
+    (0, 1, Some("link")),
+    (1, 5, Some("link")),
+    (5, 6, Some("link")),
+  ])
+}
+
+///|
+test "a sparse fenced lexer leaves indentation available to Markdown closing fences" {
+  let s = @markdown.State::new(resolve_fence=_ => {
+    Some(
+      @markdown.FencedMode::new((line, _) => {
+        if line == "  ```" {
+          [{ start: 2, end: 5, style: Some("string"), }]
+        } else {
+          []
+        }
+      }),
+    )
+  })
+  ignore(s.tokenize_line("```sparse"))
+  assert_eq(styles(s.tokenize_line("  ```")), [None, Some("comment")])
+  assert_true(styles(s.tokenize_line("*paragraph*")).contains(Some("em")))
+}
+
+///|
+test "HTML block and fence indentation receive the complete physical line" {
+  for prefix in ["", "```html"] {
+    let s = @markdown.State::new()
+    if prefix != "" {
+      ignore(s.tokenize_line(prefix))
+    }
+    ignore(s.tokenize_line("<!-- open"))
+    assert_eq(s.indent("continued", full_line="    continued"), Some(4))
+  }
+}
+
+///|
+test "continued link titles may backtrack into leading whitespace for their body" {
+  let s = @markdown.State::new()
+  ignore(s.tokenize_line("[r]: u"))
+  let tokens = s.tokenize_line("A \t B")
+  assert_true(
+    tokens.map(t => (t.start, t.end, t.style)).contains((1, 4, Some("string"))),
+  )
+}

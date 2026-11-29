@@ -8,7 +8,7 @@ ADDON_CASES.runmode_markdown=async()=>{
     '1) [label](x(y)z "tip") and ![alt](img) <https://a.b> <a@b.c>',
     '😀*😀* \\😀  ','<div><script>let z="😀"</script>','**in HTML**</div> **outside**',
     '```cmake','set(VAR "start','continued")','```','*end*','~~~unknown','*code*','~~~~',
-    '[ref]: http://example',' (title)','[link][ref]']
+    '<😀@x>','[r]: u','A \t B','[ref]: http://example',' (title)','[link][ref]']
   const host=document.body.appendChild(document.createElement('div'))
   const editor=CodeMirror(host,{mode:options,value:data.join('\n')})
   try {

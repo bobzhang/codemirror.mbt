@@ -108,6 +108,13 @@ pub fn markdown_mode(
   let make = (mode : @mode.Mode) => {
     ({ mode, state: @mode.start_state(mode), } : EditorChild)
   }
+  let conf = Conf::new(
+    spec.options,
+    () => make(html),
+    name => named_mode(config, name).map(make),
+    html_block_ended,
+    html.name == "null",
+  )
   let m = @mode.Mode::new(
     "markdown",
     _ => {
@@ -115,13 +122,7 @@ pub fn markdown_mode(
         {
           own_mode: own.val.unwrap(),
           previous: None,
-          engine: MdState::new(
-            spec.options,
-            () => make(html),
-            name => named_mode(config, name).map(make),
-            html_block_ended,
-            html.name == "null",
-          ),
+          engine: MdState::new(conf),
         } : EditorState)
     },
     has_inner_mode=true,
@@ -163,7 +164,8 @@ fn[T] MdState::copy(self : MdState[T], clone : (T) -> T) -> MdState[T] {
     image: false,
     image_alt_text: false,
     image_marker: false,
-    indentation_diff: Undef,
+    // An editor copy skips recomputing this line's indentation delta.
+    indentation_diff: Some(-1),
   }
 }
 

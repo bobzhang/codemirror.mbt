@@ -3,13 +3,13 @@
 /// offsets relative to the line, including any leading indentation.
 pub struct FencedMode {
   tokenize_line : (String, Int32) -> Array[@tokenizer.Span]
-  indent : (String) -> Int32?
+  indent : (String, String?) -> Int32?
 }
 
 ///|
 pub fn FencedMode::new(
   tokenize_line : (String, Int32) -> Array[@tokenizer.Span],
-  indent~ : (String) -> Int32? = _ => None,
+  indent~ : (String, String?) -> Int32? = (_, _) => None,
 ) -> FencedMode {
   { tokenize_line, indent, }
 }
@@ -50,25 +50,28 @@ fn builtin_fence(name : String, indent_unit : Int32) -> FencedMode? {
       }
       let js = @javascript.State::new(dialect~, indent_unit~)
       Some(
-        FencedMode::new((line, tab) => js.tokenize_line(line, tab_size=tab), indent=after => {
-          js.indentation(after)
-        }),
+        FencedMode::new((line, tab) => js.tokenize_line(line, tab_size=tab), indent=(
+          after,
+          _,
+        ) => js.indentation(after)),
       )
     }
     "css" | "text/css" => {
       let css = @css.State::new(indent_unit~)
       Some(
-        FencedMode::new((line, tab) => css.tokenize_line(line, tab_size=tab), indent=after => {
-          Some(css.indent(after))
-        }),
+        FencedMode::new((line, tab) => css.tokenize_line(line, tab_size=tab), indent=(
+          after,
+          _,
+        ) => Some(css.indent(after))),
       )
     }
     "html" | "htmlmixed" | "text/html" => {
       let html = @htmlmixed.State::new(indent_unit~)
       Some(
-        FencedMode::new((line, tab) => html.tokenize_line(line, tab_size=tab), indent=after => {
-          html.indent(after)
-        }),
+        FencedMode::new((line, tab) => html.tokenize_line(line, tab_size=tab), indent=(
+          after,
+          full_line,
+        ) => html.indent(after, full_line?)),
       )
     }
     _ => None
@@ -93,16 +96,18 @@ pub fn State::new(
   }
   {
     markdown: MdState::new(
-      options,
-      () => Html(@htmlmixed.State::new(indent_unit~)),
-      start_fence,
-      child => {
-        match child {
-          Html(s) => s.at_document_level()
-          Fence(_) => false
-        }
-      },
-      false,
+      Conf::new(
+        options,
+        () => Html(@htmlmixed.State::new(indent_unit~)),
+        start_fence,
+        child => {
+          match child {
+            Html(s) => s.at_document_level()
+            Fence(_) => false
+          }
+        },
+        false,
+      ),
     ),
   }
 }
@@ -162,7 +167,11 @@ pub fn State::tokenize_line(
             return (start, text.length(), None)
           }
           let span = spans[fence_index]
-          (start, span.end, span.style)
+          if pos < span.start {
+            (start, span.start, None)
+          } else {
+            (start, span.end, span.style)
+          }
         }
       }
     },
@@ -184,10 +193,14 @@ pub fn State::tokenize_line(
 
 ///|
 /// Predict indentation when the active HTML or fenced mode provides it.
-pub fn State::indent(self : State, after : String) -> Int32? {
+pub fn State::indent(
+  self : State,
+  after : String,
+  full_line? : String,
+) -> Int32? {
   match self.markdown.active_child() {
-    Some(Html(s)) => s.indent(after)
-    Some(Fence(m)) => (m.indent)(after)
+    Some(Html(s)) => s.indent(after, full_line?)
+    Some(Fence(m)) => (m.indent)(after, full_line)
     None => None
   }
 }

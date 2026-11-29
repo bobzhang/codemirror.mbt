@@ -50,9 +50,6 @@ let emoji_re : @string.Regex = re"^(?:[a-z_0-9+][a-z_0-9+\-]*|-[a-z_0-9+][a-z_0-
 let trailing_spaces_re : @string.Regex = re"^ +$"
 
 ///|
-let not_gt_re : @string.Regex = re"^[^>]+"
-
-///|
 let footnote_re : @string.Regex = re"^([^\]\\]|\\[^\r\n\u{2028}\u{2029}])*\]:"
 
 ///|

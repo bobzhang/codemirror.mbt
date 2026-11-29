@@ -46,15 +46,6 @@ priv enum ListFlag {
 }
 
 ///|
-/// The JS `state.indentationDiff`: null, undefined (after copying) or a
-/// number.
-priv enum IDiff {
-  Null
-  Undef
-  V(Int32)
-}
-
-///|
 priv struct LineInfo {
   text : (() -> String)?
   mut header : Bool
@@ -99,7 +90,7 @@ priv struct MdState[T] {
   mut image_marker : Bool
   mut md_inside : Bool
   mut fence : String?
-  mut indentation_diff : IDiff
+  mut indentation_diff : Int32?
 }
 
 ///|
@@ -197,8 +188,8 @@ fn[T] block_normal(stream : Cursor[T], st : MdState[T]) -> String? {
   st.indented_code = false
   let line_indentation = st.indentation
   // compute once per line (on first token)
-  if st.indentation_diff is Null {
-    st.indentation_diff = V(st.indentation)
+  if st.indentation_diff is None {
+    st.indentation_diff = Some(st.indentation)
     if prev_line_is_list {
       st.list = Nul
       // While this list item's marker's indentation is less than the deepest
@@ -214,7 +205,7 @@ fn[T] block_normal(stream : Cursor[T], st : MdState[T]) -> String? {
         }
       }
       if st.list != No {
-        st.indentation_diff = V(
+        st.indentation_diff = Some(
           line_indentation - st.list_stack.last().unwrap_or(0),
         )
       }
@@ -229,10 +220,7 @@ fn[T] block_normal(stream : Cursor[T], st : MdState[T]) -> String? {
   let is_hr = (st.list == No || prev_line_is_hr || prev_line_is_empty) &&
     st.indentation <= max_non_code_indentation &&
     stream.horizontal_rule()
-  let idiff = match st.indentation_diff {
-    V(n) => n
-    _ => -1
-  }
+  let idiff = st.indentation_diff.unwrap_or(-1)
   if idiff >= 4 &&
     (
       prev_line_is_indented_code ||
@@ -862,7 +850,8 @@ fn[T] link_inline(stream : Cursor[T], st : MdState[T]) -> String? {
     set_formatting(st, "link")
     return Some(with_space(get_type(st)) + st.conf.tt("linkInline"))
   }
-  ignore(stream.match_re(not_gt_re))
+  let from = slice_index(stream.string, stream.pos)
+  stream.pos += @lexer.take_while(stream.string, from, c => c != '>') - from
   Some(st.conf.tt("linkInline"))
 }
 
@@ -978,7 +967,7 @@ fn[T] MdState::read(
         let m = stream.match_re(leading_ws_re).unwrap()
         let indentation = indentation_width(m.content())
         self.indentation = indentation
-        self.indentation_diff = Null
+        self.indentation_diff = None
         if indentation > 0 {
           return None
         }
@@ -989,13 +978,13 @@ fn[T] MdState::read(
 }
 
 ///|
-fn[T] MdState::new(
+fn[T] Conf::new(
   options : Map[String, Json],
   start_html : () -> T,
   start_fence : (String) -> T?,
   html_ended : (T) -> Bool,
   html_mode_missing : Bool,
-) -> MdState[T] {
+) -> Conf[T] {
   fn get_bool(k : String, fallback : Bool) -> Bool {
     match options.get(k) {
       Some(True) => true
@@ -1036,7 +1025,7 @@ fn[T] MdState::new(
       }
     _ => ()
   }
-  let conf : Conf[T] = {
+  {
     start_html,
     start_fence,
     html_ended,
@@ -1061,6 +1050,10 @@ fn[T] MdState::new(
     token_types,
     allow_atx_without_space: get_bool("allowAtxHeaderWithoutSpace", false),
   }
+}
+
+///|
+fn[T] MdState::new(conf : Conf[T]) -> MdState[T] {
   {
     conf,
     f: BlockNormal,
@@ -1097,7 +1090,7 @@ fn[T] MdState::new(
     image_marker: false,
     md_inside: false,
     fence: None,
-    indentation_diff: Null,
+    indentation_diff: None,
   }
 }
 
