@@ -555,7 +555,25 @@ ADDON_CASES.runmode_protobuf = async place => {
   return JSON.stringify([[style, stream.pos], mode.fold, cm.getHelper(CodeMirror.Pos(0, 0), "hintWords"),
     runModeTranscript("text/x-protobuf", sample)])
 }
-ADDON_UPSTREAM.push('mode/brainfuck/brainfuck.js', 'mode/idl/idl.js', 'mode/troff/troff.js', 'mode/protobuf/protobuf.js')
+ADDON_CASES.runmode_ntriples = async () => {
+  const response = await fetch("/.repos/codemirror5/mode/ntriples/index.html")
+  const doc = new DOMParser().parseFromString(await response.text(), "text/html")
+  const mode = CodeMirror.getMode({}, "ntriples")
+  const state = mode.startState()
+  const source = new CodeMirror.StringStream("<s#anchor>")
+  mode.token(source, state)
+  source.start = source.pos
+  const fragmentStyle = mode.token(source, CodeMirror.copyState(mode, state))
+  const triples = doc.querySelector("#ntriples").value
+  const quads = doc.querySelector("#nquads").value
+  return JSON.stringify([
+    [source.current(), fragmentStyle],
+    runModeTranscript("application/n-triples", triples),
+    runModeTranscript("application/n-quads", quads),
+    runModeTranscript("text/n-triples", '<😀#名> _:b "𠮷"@en .\r\n^>x😀\n😀.'),
+  ])
+}
+ADDON_UPSTREAM.push('mode/brainfuck/brainfuck.js', 'mode/idl/idl.js', 'mode/troff/troff.js', 'mode/protobuf/protobuf.js', 'mode/ntriples/ntriples.js')
 ADDON_UPSTREAM.push('mode/diff/diff.js', 'mode/properties/properties.js', 'mode/go/go.js', 'mode/pascal/pascal.js', 'mode/fortran/fortran.js', 'mode/cmake/cmake.js', 'mode/python/python.js', 'addon/wrap/hardwrap.js', 'addon/scroll/scrollpastend.js',
   'addon/scroll/simplescrollbars.js', 'addon/runmode/runmode.js', 'addon/runmode/colorize.js')
 
