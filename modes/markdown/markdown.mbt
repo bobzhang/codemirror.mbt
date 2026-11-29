@@ -984,30 +984,22 @@ fn[T] MdState::read(
   }
   // The host can change the visible stream between the indent and delimiter.
   // Decide on the current text before handing an eligible token to the child.
-  let pos = stream.pos
-  if !same_line ||
-    (
-      pos >= 0 &&
-      pos < stream.string.length() &&
-      stream.string[pos] is ('~' | '`')
-    ) {
-    if self.closing_indent(stream) is Some((from, end, width)) {
-      if self.local_state is None {
-        self.indentation = width
-        self.indentation_diff = None
-      }
-      if end > from {
-        stream.pos += end - from
-        return None
-      }
-      stream.skip_to_end()
-      if self.conf.highlight_formatting {
-        self.formatting = Some(["code-block"])
-      }
-      let style = get_type(self)
-      self.leave_fence()
-      return style
+  if self.closing_indent(stream) is Some((from, end, width)) {
+    if self.local_state is None {
+      self.indentation = width
+      self.indentation_diff = None
     }
+    if end > from {
+      stream.pos += end - from
+      return None
+    }
+    stream.skip_to_end()
+    if self.conf.highlight_formatting {
+      self.formatting = Some(["code-block"])
+    }
+    let style = get_type(self)
+    self.leave_fence()
+    return style
   }
   if !same_line {
     if self.local_state is None {
