@@ -110,3 +110,25 @@ test "Trino brackets and vertical bars share an operator token without opening i
   assert_eq(s.indent("z"), None)
   assert_eq(tokens(s, "~a"), [("~a", None)])
 }
+
+///|
+test "long quoted radix literals and nested-comment delimiters cross scan windows" {
+  let s = @sql.State::new(dialect=MySql)
+  let hex = "X'" + "aF09".repeat(512) + "'"
+  assert_eq(tokens(s, hex), [(hex, Some("number"))])
+  for width in [62, 63, 64, 127, 128, 189, 190, 191, 192, 1024] {
+    let prefix = "/*" + "x".repeat(width)
+    assert_eq(tokens(s, prefix + "/*n*/end*/SELECT"), [
+      (prefix + "/*", Some("comment")),
+      ("n*/", Some("comment")),
+      ("end*/", Some("comment")),
+      ("SELECT", Some("keyword")),
+    ])
+    let stopped = prefix + "\u2029*/"
+    assert_eq(tokens(s, stopped), [(stopped, Some("comment"))])
+    assert_eq(tokens(s, "*/SELECT"), [
+      ("*/", Some("comment")),
+      ("SELECT", Some("keyword")),
+    ])
+  }
+}

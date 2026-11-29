@@ -52,8 +52,7 @@ impl @mode.ModeState for Editor with fn token(self, stream) {
         stream.pos = c.pos
         stream.start = c.start
         let result = @mode.call_foreign(f, stream, self, [])
-        c.pos = stream.pos
-        c.start = stream.start
+        c.reset(stream.string, stream.start, stream.pos)
         if result.is_bool() && !result.as_bool() {
           None
         } else if result.is_nullish() {

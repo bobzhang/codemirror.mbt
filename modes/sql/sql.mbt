@@ -72,6 +72,7 @@ fn State::base(self : State, s : Cursor) -> String? {
   let conf = self.conf
   let support = conf.support
   let at = s.pos
+  let initial_line = s.line
   let ch = s.next()
   let key = match ch {
     Some(c) => c.to_int()
@@ -90,7 +91,7 @@ fn State::base(self : State, s : Cursor) -> String? {
   if support.has("hexNumber") &&
     (
       (ch == Some('0') && s.prefix(Hex)) ||
-      (ch is Some('x' | 'X') && s.prefix(HexString))
+      (ch is Some('x' | 'X') && s.hex_string())
     ) {
     return Some("number")
   }
@@ -161,14 +162,14 @@ fn State::base(self : State, s : Cursor) -> String? {
     }
     return None
   }
-  if (conf.operator_chars)(s.line, at) {
+  if (conf.operator_chars)(initial_line, at) {
     ignore(s.eat_while(conf.operator_chars))
     return Some("operator")
   }
-  if (conf.brackets)(s.line, at) {
+  if (conf.brackets)(initial_line, at) {
     return Some("bracket")
   }
-  if (conf.punctuation)(s.line, at) {
+  if (conf.punctuation)(initial_line, at) {
     ignore(s.eat_while(conf.punctuation))
     return Some("punctuation")
   }
@@ -217,19 +218,16 @@ fn State::literal(
 ///|
 fn State::comment(self : State, s : Cursor, depth : Int32) -> String? {
   let at = slice_index(s.line, s.pos)
-  let mut i = at
-  while i + 1 < s.line.length() && !line_break(s.line[i]) {
-    if s.line[i] == '/' && s.line[i + 1] == '*' {
-      s.pos += i - at + 2
-      self.tokenize = Comment(depth + 1)
-      return Some("comment")
+  if comment_delimiter(s.line, at) is Some(i) {
+    s.pos += i - at + 2
+    self.tokenize = if s.line[i] == '/' {
+      Comment(depth + 1)
+    } else if depth > 1 {
+      Comment(depth - 1)
+    } else {
+      Base
     }
-    if s.line[i] == '*' && s.line[i + 1] == '/' {
-      s.pos += i - at + 2
-      self.tokenize = if depth > 1 { Comment(depth - 1) } else { Base }
-      return Some("comment")
-    }
-    i += 1
+    return Some("comment")
   }
   s.pos = s.line.length()
   Some("comment")

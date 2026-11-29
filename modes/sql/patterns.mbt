@@ -1,7 +1,6 @@
 ///|
 priv enum Prefix {
   Hex
-  HexString
   BinString
   Bin
   Number
@@ -23,11 +22,6 @@ fn Prefix::match_length(self : Prefix, tail : StringView) -> Int32? {
     Hex =>
       lexmatch tail with longest {
         (re"^[xX][0-9a-fA-F]+" as matched, after=_) => Some(matched.length())
-        _ => None
-      }
-    HexString =>
-      lexmatch tail with longest {
-        (re"^'[0-9a-fA-F]*'" as matched, after=_) => Some(matched.length())
         _ => None
       }
     BinString =>

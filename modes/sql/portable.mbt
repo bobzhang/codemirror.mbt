@@ -110,8 +110,7 @@ pub fn State::tokenize_line(
   }
   @lexer.spans_from_code_units(line, pos => {
     start = pos
-    cursor.start = pos
-    cursor.pos = pos
+    cursor.reset(line, pos, pos)
     let style = self.read(cursor)
     (cursor.pos, style)
   })

@@ -43,5 +43,16 @@ ADDON_CASES.runmode_sql = async () => {
     hooks:{"1":s => { s.backUp(3); return false }}})
   const raw = new CodeMirror.StringStream("1x.z")
   out.push([rewind.token(raw,CodeMirror.startState(rewind)),raw.pos])
+  const inner = CodeMirror.getMode({}, "text/x-sql")
+  const outer = CodeMirror.getMode({}, {name:"sql",hooks:{"'":s => {
+    s.string = s.string.slice(0,3)
+    inner.token(s,CodeMirror.startState(inner))
+    return false
+  }}})
+  const state2 = CodeMirror.startState(outer)
+  const body = new CodeMirror.StringStream("'ab' SELECT")
+  out.push([outer.token(body,state2),body.pos])
+  const after = new CodeMirror.StringStream("SELECT")
+  out.push([outer.token(after,state2),after.pos])
   return JSON.stringify(out)
 }
