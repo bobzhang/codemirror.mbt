@@ -95,6 +95,26 @@ test "a sparse fenced lexer leaves indentation available to Markdown closing fen
 }
 
 ///|
+test "empty and whole-line custom tokens cannot hide a Markdown closer" {
+  for ignore_line in [true, false] {
+    let s = @markdown.State::new(resolve_fence=_ => {
+      Some(
+        @markdown.FencedMode::new((line, _) => {
+          if ignore_line {
+            []
+          } else {
+            [{ start: 0, end: line.length(), style: Some("string"), }]
+          }
+        }),
+      )
+    })
+    ignore(s.tokenize_line("~~~custom"))
+    assert_eq(styles(s.tokenize_line("  ~~~")), [None, Some("comment")])
+    assert_true(styles(s.tokenize_line("*paragraph*")).contains(Some("em")))
+  }
+}
+
+///|
 test "HTML block and fence indentation receive the complete physical line" {
   for prefix in ["", "```html"] {
     let s = @markdown.State::new()
@@ -114,4 +134,51 @@ test "continued link titles may backtrack into leading whitespace for their body
   assert_true(
     tokens.map(t => (t.start, t.end, t.style)).contains((1, 4, Some("string"))),
   )
+}
+
+///|
+test "only a line-initial fence within three columns closes even inside a child comment" {
+  for
+    (prefix, closes) in [
+      ("", true),
+      (" ", true),
+      ("  ", true),
+      ("   ", true),
+      ("    ", false),
+      ("\t", false),
+      ("x", false),
+    ] {
+    let s = @markdown.State::new()
+    ignore(s.tokenize_line("~~~javascript"))
+    ignore(s.tokenize_line("/* open"))
+    ignore(s.tokenize_line(prefix + "~~~"))
+    let following = styles(s.tokenize_line("*paragraph*"))
+    assert_eq(following.contains(Some("em")), closes)
+    if !closes {
+      assert_true(following.contains(Some("comment")))
+    }
+  }
+}
+
+///|
+test "closer indentation is relative to list content and counts a tab as four" {
+  for
+    (prefix, closes) in [
+      ("  ", true),
+      ("\t", true),
+      ("     ", true),
+      ("      ", false),
+    ] {
+    let s = @markdown.State::new()
+    ignore(s.tokenize_line("- item"))
+    ignore(s.tokenize_line("  ~~~javascript"))
+    ignore(s.tokenize_line("  /* open"))
+    ignore(s.tokenize_line(prefix + "~~~"))
+    assert_eq(
+      styles(s.tokenize_line("  *paragraph*"))
+      .iter()
+      .any(style => style is Some(value) && value.contains("em")),
+      closes,
+    )
+  }
 }

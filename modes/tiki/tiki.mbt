@@ -1,238 +1,186 @@
-// Tiki wiki mode (port of mode/tiki/tiki.js).
-//
-// The original also runs a small parser over the tokens, but its plugin
-// open/close token types are never produced, so it can only grow a context
-// list whose entries are all skipped when indenting: indentation is always
-// 0 and styles are never overridden. That inert part is left out here.
-
 ///|
-let plugin_name_re : @js.RegExp = @js.RegExp::new("[^\\s\\u00a0=\\\"\\'\\/?(}]")
-
-///|
-let keyword_re : @js.RegExp = @js.RegExp::new("[^\\s\\u00a0=\\\"\\'\\/?]")
-
-///|
-let quote_re : @js.RegExp = @js.RegExp::new("[\\'\\\"]")
-
-///|
-let attr_end_re : @js.RegExp = @js.RegExp::new("[ )}]")
-
-///|
-priv enum Tok {
+priv enum Phase {
   Text
-  /// `inBlock(style, terminator, returnTokenizer)`; the flag says whether a
-  /// return tokenizer (always `inText`) was given.
-  Block(String, String, Bool)
-  Line(String)
+  Block(String, String)
   Plugin
-  Attribute(String)
-  AttributeNoQuote
+  Quoted(UInt16)
+  Unquoted
 }
 
 ///|
-priv struct TikiState {
-  mut tokenize : Tok
+pub struct State {
+  priv mut phase : Phase
 }
 
 ///|
-fn chain(stream : @mode.StringStream, state : TikiState, t : Tok) -> String? {
-  state.tokenize = t
-  run(t, stream, state)
+/// Start a Tiki wiki document.
+pub fn State::new() -> State {
+  { phase: Text, }
 }
 
 ///|
-fn in_text(stream : @mode.StringStream, state : TikiState) -> String? {
-  let sol = stream.sol()
-  let ch = stream.next().unwrap_or("")
-  // non start of line
+fn keyword_char(c : UInt16) -> Bool {
+  !@tokenizer.is_space(c) && !(c is ('=' | '"' | '\'' | '/' | '?'))
+}
+
+///|
+/// Literal string matching uses StringStream's substr semantics for a signed
+/// cursor. Check code units directly to preserve the editor's raw offsets.
+fn matches(line : String, pos : Int32, word : String) -> Bool {
+  let at = if pos < 0 { (line.length() + pos).max(0) } else { pos }
+  if word.length() > line.length() - at {
+    return false
+  }
+  for i in 0..<word.length() {
+    if line[at + i] != word[i] {
+      return false
+    }
+  }
+  true
+}
+
+///|
+fn State::block(
+  self : State,
+  line : String,
+  pos : Int32,
+  style : String,
+  close : String,
+  multiline~ : Bool,
+) -> (Int32, String?) {
+  // substr clamps earlier negative positions to zero.
+  if pos < -line.length() && matches(line, 0, close) {
+    self.phase = Text
+    return (pos + close.length(), Some(style))
+  }
+  for at in pos.max(-line.length())..<line.length() {
+    if matches(line, at, close) {
+      self.phase = Text
+      return (at + close.length(), Some(style))
+    }
+  }
+  self.phase = if multiline { Block(style, close) } else { Text }
+  (pos.max(line.length()), Some(style))
+}
+
+///|
+fn State::quoted(
+  self : State,
+  line : String,
+  pos : Int32,
+  quote : UInt16,
+) -> (Int32, String?) {
+  for i in pos.max(0)..<line.length() {
+    if line[i] == quote {
+      self.phase = Plugin
+      return (i + 1, Some("string"))
+    }
+  }
+  self.phase = Quoted(quote)
+  (line.length().max(pos), Some("string"))
+}
+
+///|
+fn State::read(
+  self : State,
+  line : String,
+  pos : Int32,
+  sol : Bool,
+) -> (Int32, String?) {
+  let ch = line.get(pos)
+  if ch is Some(c) && @tokenizer.is_space(c) {
+    return (@tokenizer.whitespace_end(line, pos), None)
+  }
+  let next = if pos < line.length() { pos + 1 } else { pos }
+  match self.phase {
+    Text => ()
+    Block(style, close) =>
+      return self.block(line, pos, style, close, multiline=true)
+    Quoted(q) => return self.quoted(line, pos, q)
+    Unquoted => {
+      for at in pos.max(-1)..<line.length() {
+        if line.get(at) is Some(' ' | ',') ||
+          line.get(at + 1) is Some(' ' | ')' | '}') {
+          self.phase = Plugin
+          return (at + 1, Some("string"))
+        }
+      }
+      return (line.length().max(pos), Some("string"))
+    }
+    Plugin =>
+      match ch {
+        Some('}') => {
+          self.phase = Text
+          return (next, Some("tag"))
+        }
+        Some('(' | ')') => return (next, Some("bracket"))
+        Some('=') => {
+          let end = if line.get(next) == Some('>') { next + 1 } else { next }
+          if !(line.get(end) is Some('"' | '\'')) {
+            self.phase = Unquoted
+          }
+          return (end, Some("operator"))
+        }
+        Some('"' | '\'' as q) => return self.quoted(line, next, q)
+        _ => {
+          let end = if next >= 0 && next < line.length() {
+            @lexer.take_while(line, next, keyword_char)
+          } else {
+            next
+          }
+          return (end, Some("keyword"))
+        }
+      }
+  }
+  let peek = line.get(next)
   match ch {
-    "{" => {
-      // plugin
-      ignore(stream.eat("/"))
-      ignore(stream.eat_space())
-      ignore(stream.eat_while_re(plugin_name_re))
-      state.tokenize = Plugin
-      return Some("tag")
+    Some('{') => {
+      let first = if peek == Some('/') { next + 1 } else { next }
+      let name = @tokenizer.whitespace_end(line, first)
+      let end = @lexer.take_while(line, name, c => {
+        keyword_char(c) && !(c is ('(' | '}'))
+      })
+      self.phase = Plugin
+      (end, Some("tag"))
     }
-    "_" =>
-      // bold
-      if stream.eat("_") is Some(_) {
-        return chain(stream, state, Block("strong", "__", true))
-      }
-    "'" =>
-      // italics
-      if stream.eat("'") is Some(_) {
-        return chain(stream, state, Block("em", "''", true))
-      }
-    "(" =>
-      // Wiki Link
-      if stream.eat("(") is Some(_) {
-        return chain(stream, state, Block("variable-2", "))", true))
-      }
-    "[" =>
-      // Weblink
-      return chain(stream, state, Block("variable-3", "]", true))
-    "|" =>
-      // table
-      if stream.eat("|") is Some(_) {
-        return chain(stream, state, Block("comment", "||", false))
-      }
-    "-" =>
-      if stream.eat("=") is Some(_) {
-        // titleBar
-        return chain(stream, state, Block("header string", "=-", true))
-      } else if stream.eat("-") is Some(_) {
-        // deleted
-        return chain(stream, state, Block("error tw-deleted", "--", true))
-      }
-    "=" =>
-      // underline
-      if stream.match_str("==") {
-        return chain(stream, state, Block("tw-underline", "===", true))
-      }
-    ":" =>
-      if stream.eat(":") is Some(_) {
-        return chain(stream, state, Block("comment", "::", false))
-      }
-    "^" =>
-      // box
-      return chain(stream, state, Block("tw-box", "^", false))
-    "~" =>
-      // np
-      if stream.match_str("np~") {
-        return chain(stream, state, Block("meta", "~/np~", false))
-      }
-    _ => ()
-  }
-  // start of line types
-  if sol {
-    match ch {
-      "!" => {
-        // header at start of line
-        ignore(
-          stream.match_str("!!!!!") ||
-          stream.match_str("!!!!") ||
-          stream.match_str("!!!") ||
-          stream.match_str("!!"),
-        )
-        return chain(stream, state, Line("header string"))
-      }
-      "*" | "#" | "+" =>
-        // list line item, or <li /> at start of line
-        return chain(stream, state, Line("tw-listitem bracket"))
-      _ => ()
-    }
-  }
-  None
-}
-
-///|
-fn run(tok : Tok, stream : @mode.StringStream, state : TikiState) -> String? {
-  match tok {
-    Text => in_text(stream, state)
-    Block(style, terminator, return_tokenizer) => {
-      while !stream.eol() {
-        if stream.match_str(terminator) {
-          state.tokenize = Text
-          break
-        }
-        ignore(stream.next())
-      }
-      if return_tokenizer {
-        state.tokenize = Text
-      }
-      Some(style)
-    }
-    Line(style) => {
-      stream.skip_to_end()
-      state.tokenize = Text
-      Some(style)
-    }
-    Plugin => {
-      let ch = stream.next().unwrap_or("")
-      let mut peek = stream.peek()
-      if ch == "}" {
-        state.tokenize = Text
-        Some("tag")
-      } else if ch == "(" || ch == ")" {
-        Some("bracket")
-      } else if ch == "=" {
-        if peek == Some(">") {
-          ignore(stream.next())
-          peek = stream.peek()
-        }
-        // here we detect values directly after equal character with no quotes
-        if !quote_re.matches(peek.unwrap_or("undefined")) {
-          state.tokenize = AttributeNoQuote
-        }
-        Some("operator")
-      } else if quote_re.matches(ch) {
-        state.tokenize = Attribute(ch)
-        run(state.tokenize, stream, state)
-      } else {
-        ignore(stream.eat_while_re(keyword_re))
-        Some("keyword")
-      }
-    }
-    Attribute(quote) => {
-      while !stream.eol() {
-        if stream.next() == Some(quote) {
-          state.tokenize = Plugin
-          break
-        }
-      }
-      Some("string")
-    }
-    AttributeNoQuote => {
-      while !stream.eol() {
-        let ch = stream.next()
-        let peek = stream.peek().unwrap_or("undefined")
-        if ch == Some(" ") || ch == Some(",") || attr_end_re.matches(peek) {
-          state.tokenize = Plugin
-          break
-        }
-      }
-      Some("string")
-    }
+    Some('_') if peek == Some('_') =>
+      self.block(line, next + 1, "strong", "__", multiline=false)
+    Some('\'') if peek == Some('\'') =>
+      self.block(line, next + 1, "em", "''", multiline=false)
+    Some('(') if peek == Some('(') =>
+      self.block(line, next + 1, "variable-2", "))", multiline=false)
+    Some('[') => self.block(line, next, "variable-3", "]", multiline=false)
+    Some('|') if peek == Some('|') =>
+      self.block(line, next + 1, "comment", "||", multiline=true)
+    Some('-') if peek == Some('=') =>
+      self.block(line, next + 1, "header string", "=-", multiline=false)
+    Some('-') if peek == Some('-') =>
+      self.block(line, next + 1, "error tw-deleted", "--", multiline=false)
+    Some('=') if matches(line, next, "==") =>
+      self.block(line, next + 2, "tw-underline", "===", multiline=false)
+    Some(':') if peek == Some(':') =>
+      self.block(line, next + 1, "comment", "::", multiline=true)
+    Some('^') => self.block(line, next, "tw-box", "^", multiline=true)
+    Some('~') if matches(line, next, "np~") =>
+      self.block(line, next + 3, "meta", "~/np~", multiline=true)
+    Some('!') if sol => (line.length(), Some("header string"))
+    Some('*' | '#' | '+') if sol => (line.length(), Some("tw-listitem bracket"))
+    _ => (next, None)
   }
 }
 
 ///|
-impl @mode.ModeState for TikiState with fn copy(self) {
-  { ..self, }
+/// Highlight a Tiki line, retaining open plugins, attributes and multiline markup.
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+) -> Array[@tokenizer.Span] {
+  @lexer.spans_from_code_units(line, pos => self.read(line, pos, pos == 0))
 }
 
 ///|
-impl @mode.ModeState for TikiState with fn token(self, stream) {
-  if stream.eat_space() {
-    return None
-  }
-  run(self.tokenize, stream, self)
-}
-
-///|
-impl @mode.ModeState for TikiState with fn indent(self, _text_after, _line) {
-  ignore(self)
-  Some(0)
-}
-
-///|
-pub fn register() -> Unit {
-  @mode.define_mode("tiki", (_, _) => {
-    @mode.Mode::new(
-      "tiki",
-      _ => {
-        let st : TikiState = { tokenize: Text, }
-        st
-      },
-      has_indent=true,
-      electric_chars="/",
-    )
-  })
-  @mode.define_mime("text/tiki", @mode.ModeSpec::new("tiki"))
-}
-
-///|
-fn init {
-  register()
+/// Highlight a Tiki document with line-relative UTF-16 offsets.
+pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new()
+  @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }

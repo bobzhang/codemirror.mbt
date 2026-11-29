@@ -221,16 +221,11 @@ fn[T] Cursor::task(self : Cursor[T], consume : Bool) -> Bool? {
 }
 
 ///|
-fn[T] Cursor::fence_end(self : Cursor[T], opening : String) -> Bool {
-  let from = slice_index(self.string, self.pos)
+fn is_fence_end(line : String, from : Int32, opening : String) -> Bool {
   let marker = opening[0]
-  let end = @lexer.take_while(self.string, from, c => c == marker)
-  guard end - from >= opening.length() &&
-    @lexer.take_while(self.string, end, c => c == ' ') == self.string.length() else {
-    return false
-  }
-  self.pos += self.string.length() - from
-  true
+  let end = @lexer.take_while(line, from, c => c == marker)
+  end - from >= opening.length() &&
+  @lexer.take_while(line, end, c => c == ' ') == line.length()
 }
 
 ///|

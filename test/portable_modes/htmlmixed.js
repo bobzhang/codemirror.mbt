@@ -20,6 +20,11 @@ ADDON_CASES.runmode_htmlmixed = async () => {
     }
     return out
   }
+  const afterEol=CodeMirror.startState(mode)
+  line(afterEol,'<style>')
+  const invalid=new CodeMirror.StringStream('x<',4)
+  invalid.pos=3
+  const rewound=[mode.token(invalid,afterEol),invalid.pos]
   const head=line(state,'\t<div><SCRIPT type=')
   const copy=CodeMirror.copyState(mode,state)
   const ext=[
@@ -31,7 +36,7 @@ ADDON_CASES.runmode_htmlmixed = async () => {
   const mixed='<script lang="babel" type="bogus">const x="😀<\/script>";</script>' +
     '<style type="text/x-css">.a { color:green }</style>' +
     '<script type="application/json">{"ok":true}</script><p>é😀</p>'
-  return JSON.stringify([ext,runModeTranscript('text/html',sample),runModeTranscript('htmlmixed',mixed),
+  return JSON.stringify([rewound,ext,runModeTranscript('text/html',sample),runModeTranscript('htmlmixed',mixed),
     runModeTranscript('htmlmixed','<script>-->x()</script><script>async /*</script>*/ f'),
     runModeTranscript(spec,'<custom role="code">function f(){return 1}</custom>')])
 }

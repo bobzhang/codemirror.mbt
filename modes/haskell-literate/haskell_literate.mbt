@@ -1,73 +1,65 @@
-// Literate Haskell mode (port of mode/haskell-literate/haskell-literate.js).
+// Bird-style literate Haskell from CodeMirror 5.
 
 ///|
-priv struct LhsState {
-  base_mode : @mode.Mode
-  mut in_code : Bool
-  /// Shared between copies, as the original copies states shallowly.
-  base_state : &@mode.ModeState
+pub struct State {
+  priv haskell : @haskell.State
 }
 
 ///|
-impl @mode.ModeState for LhsState with fn copy(self) {
-  { ..self, }
+/// Start a literate Haskell document. Haskell's lexical state persists across
+/// intervening prose lines.
+pub fn State::new() -> State {
+  { haskell: @haskell.State::new(), }
 }
 
 ///|
-impl @mode.ModeState for LhsState with fn token(self, stream) {
-  if stream.sol() {
-    self.in_code = stream.eat(">") is Some(_)
-    if self.in_code {
-      return Some("meta")
-    }
+fn begins_code(line : String, pos : Int32) -> Bool {
+  line.get(pos) == Some('>')
+}
+
+///|
+/// Highlight a physical line using scalar-aligned UTF-16 spans. A leading
+/// bird track is a meta token. Its suffix is scanned by the Haskell mode.
+///
+/// ```mbt check
+/// test {
+///   let s = @lhs.State::new()
+///   assert_eq(s.tokenize_line(">data")[1].style, Some("keyword"))
+///   assert_eq(s.tokenize_line("prose")[0].style, Some("comment"))
+/// }
+/// ```
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+) -> Array[@tokenizer.Span] {
+  if line.is_empty() {
+    return []
   }
-  if self.in_code {
-    self.base_state.token(stream)
-  } else {
-    stream.skip_to_end()
-    Some("comment")
+  if !begins_code(line, 0) {
+    return [{ start: 0, end: line.length(), style: Some("comment"), }]
   }
-}
-
-///|
-impl @mode.ModeState for LhsState with fn inner_mode(self) {
-  if self.in_code {
-    Some((self.base_mode, self.base_state))
-  } else {
-    None
+  let spans : Array[@tokenizer.Span] = [
+    { start: 0, end: 1, style: Some("meta"), },
+  ]
+  for token in self.haskell.tokenize_line(line[1:].to_owned()) {
+    spans.push({
+      start: token.start + 1,
+      end: token.end + 1,
+      style: token.style,
+    })
   }
+  spans
 }
 
 ///|
-pub fn register() -> Unit {
-  @mode.define_mode("haskell-literate", (config, spec) => {
-    let base_mode = @mode.get_mode(
-      config,
-      match spec.get("base") {
-        Some(Null) | None => @mode.ModeSpec::new("haskell")
-        Some(b) => @mode.ModeSpec::from_json(b)
-      },
-    )
-    @mode.Mode::new(
-      "haskell-literate",
-      _ => {
-        let st : LhsState = {
-          base_mode,
-          in_code: false,
-          base_state: @mode.start_state(base_mode),
-        }
-        st
-      },
-      has_inner_mode=true,
-    )
-  })
-  @mode.define_mime(
-    "text/x-literate-haskell",
-    @mode.ModeSpec::new("haskell-literate"),
-  )
-}
-
-///|
-fn init {
-  register()
+/// Highlight a document, retaining line-relative offsets in the original text.
+///
+/// ```mbt check
+/// test {
+///   assert_eq(@lhs.tokenize("prose\r\n>😀")[1][1].end, 3)
+/// }
+/// ```
+pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new()
+  @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }

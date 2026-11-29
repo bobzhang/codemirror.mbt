@@ -1,21 +1,3 @@
-// TTCN-3 mode (port of mode/ttcn/ttcn.js).
-
-///|
-using @js {type RegExp}
-
-///|
-fn spec_set(spec : @mode.ModeSpec, key : String) -> Map[String, Unit] {
-  let m = Map([])
-  match spec.get(key) {
-    Some(Object(o)) =>
-      for k, _ in o {
-        m[k] = ()
-      }
-    _ => ()
-  }
-  m
-}
-
 ///|
 /// Word classes and their styles, in the order the original tests them.
 let classes : Array[(String, String)] = [
@@ -36,301 +18,132 @@ let classes : Array[(String, String)] = [
 ]
 
 ///|
-let operator_re : RegExp = RegExp::new("[+\\-*&@=<>!\\/]")
+let standard : @ttcn_vocab.Config = @ttcn_vocab.Config::from_mime(
+  classes,
+  mime_specs[0].1,
+)
 
 ///|
-let punc_re : RegExp = RegExp::new("[\\[\\]{}\\(\\),;\\\\:\\?\\.]")
-
-///|
-let boundary_re : RegExp = RegExp::new("\\b")
-
-///|
-let digit_re : RegExp = RegExp::new("\\d")
-
-///|
-let number_re : RegExp = RegExp::new("[\\w\\.]")
-
-///|
-let word_re : RegExp = RegExp::new("[\\w\\$_\\xa1-\\uffff]")
-
-///|
-priv struct Conf {
-  indent_unit : Int32
-  sets : Array[(Map[String, Unit], String)]
-  multi_line_strings : Bool
-  indent_statements : Bool
-  cur_punc : Ref[String?]
-}
-
-///|
-priv struct Ctx {
-  indented : Int32
-  column : Int32
-  type_ : String
-  mut align : Bool?
-  prev : Ctx?
-}
-
-///|
-priv enum Tok {
-  Str(String)
+priv enum Phase {
+  Base
   Comment
+  Quoted(UInt16)
 }
 
 ///|
-priv struct TtcnState {
-  conf : Conf
-  mut tokenize : Tok?
-  mut context : Ctx
-  mut indented : Int32
-  mut start_of_line : Bool
+pub struct State {
+  priv conf : @ttcn_vocab.Config
+  priv mut phase : Phase
 }
 
 ///|
-fn token_base(stream : @mode.StringStream, state : TtcnState) -> String? {
-  let conf = state.conf
-  let ch = stream.next().unwrap_or("")
-  if ch == "\"" || ch == "'" {
-    state.tokenize = Some(Str(ch))
-    return run(Str(ch), stream, state)
-  }
-  if punc_re.matches(ch) {
-    conf.cur_punc.val = Some(ch)
-    return Some("punctuation")
-  }
-  if ch == "#" {
-    stream.skip_to_end()
-    return Some("atom preprocessor")
-  }
-  if ch == "%" {
-    ignore(stream.eat_while_re(boundary_re))
-    return Some("atom ttcn3Macros")
-  }
-  if digit_re.matches(ch) {
-    ignore(stream.eat_while_re(number_re))
-    return Some("number")
-  }
-  if ch == "/" {
-    if stream.eat("*") is Some(_) {
-      state.tokenize = Some(Comment)
-      return run(Comment, stream, state)
-    }
-    if stream.eat("/") is Some(_) {
-      stream.skip_to_end()
-      return Some("comment")
-    }
-  }
-  if operator_re.matches(ch) {
-    if ch == "@" {
-      if stream.match_str("try") ||
-        stream.match_str("catch") ||
-        stream.match_str("lazy") {
-        return Some("keyword")
-      }
-    }
-    ignore(stream.eat_while_re(operator_re))
-    return Some("operator")
-  }
-  ignore(stream.eat_while_re(word_re))
-  let cur = stream.current()
-  for entry in conf.sets {
-    let (set, style) = entry
-    if set.contains(cur) {
-      return Some(style)
-    }
-  }
-  Some("variable")
+/// Start a TTCN-3 source document using the standard text/x-ttcn word classes.
+pub fn State::new() -> State {
+  { conf: standard, phase: Base, }
 }
 
 ///|
-fn run(tok : Tok, stream : @mode.StringStream, state : TtcnState) -> String? {
-  match tok {
-    Str(quote) => {
-      let mut escaped = false
-      let mut end = false
-      while stream.next() is Some(next) {
-        if next == quote && !escaped {
-          // look if the character after the quote is like the B in
-          // '10100010'B
-          match stream.peek() {
-            Some(a) => {
-              let a = @js.to_lower(a)
-              if a == "b" || a == "h" || a == "o" {
-                ignore(stream.next())
-              }
-            }
-            None => ()
+fn operator(c : UInt16) -> Bool {
+  c is ('+' | '-' | '*' | '&' | '@' | '=' | '<' | '>' | '!' | '/')
+}
+
+///|
+fn State::quoted(
+  self : State,
+  line : String,
+  pos : Int32,
+  q : UInt16,
+) -> (Int32, String?) {
+  let (end, open) = self.conf.string_end(line, pos, q)
+  self.phase = if open { Quoted(q) } else { Base }
+  (end, Some("string"))
+}
+
+///|
+fn State::comment(self : State, line : String, pos : Int32) -> (Int32, String?) {
+  if pos < 0 {
+    return (pos + 1, Some("comment"))
+  }
+  if pos < line.length() &&
+    line.unsafe_view(start=pos, end=line.length()).find("*/") is Some(delta) {
+    self.phase = Base
+    return (pos + delta + 2, Some("comment"))
+  }
+  self.phase = Comment
+  (line.length().max(pos), Some("comment"))
+}
+
+///|
+fn State::read(
+  self : State,
+  line : String,
+  pos : Int32,
+  start : Int32,
+) -> (Int32, String?) {
+  let ch = line.get(pos)
+  if ch is Some(c) && @tokenizer.is_space(c) {
+    return (@tokenizer.whitespace_end(line, pos), None)
+  }
+  match self.phase {
+    Quoted(q) => return self.quoted(line, pos, q)
+    Comment => return self.comment(line, pos)
+    Base => ()
+  }
+  let next = if pos < line.length() { pos + 1 } else { pos }
+  match ch {
+    Some('"' | '\'' as q) => return self.quoted(line, next, q)
+    Some('[' | ']' | '{' | '}' | '(' | ')' | ',' | ';' | '\\' | ':' | '?' | '.') =>
+      return (next, Some("punctuation"))
+    Some('#') => return (line.length(), Some("atom preprocessor"))
+    Some('%') =>
+      return (
+        @lexer.take_while(line, next, @lexer.ascii_word),
+        Some("atom ttcn3Macros"),
+      )
+    Some('0'..<='9') =>
+      return (
+        @lexer.take_while(line, next, c => @lexer.ascii_word(c) || c == '.'),
+        Some("number"),
+      )
+    Some('/') if line.get(next) == Some('*') =>
+      return self.comment(line, next + 1)
+    Some('/') if line.get(next) == Some('/') =>
+      return (line.length(), Some("comment"))
+    Some(c) if operator(c) => {
+      if c == '@' {
+        let rest = line.unsafe_view(start=next, end=line.length())
+        for w in ["try", "catch", "lazy"] {
+          if rest.has_prefix(w[:]) {
+            return (next + w.length(), Some("keyword"))
           }
-          end = true
-          break
         }
-        escaped = !escaped && next == "\\"
       }
-      if end || !(escaped || state.conf.multi_line_strings) {
-        state.tokenize = None
-      }
-      Some("string")
+      return (@lexer.take_while(line, next, operator), Some("operator"))
     }
-    Comment => {
-      let mut maybe_end = false
-      while stream.next() is Some(ch) {
-        if ch == "/" && maybe_end {
-          state.tokenize = None
-          break
-        }
-        maybe_end = ch == "*"
-      }
-      Some("comment")
-    }
+    _ => ()
   }
+  let end = if next >= 0 && next < line.length() {
+    @lexer.take_while(line, next, c => {
+      @lexer.ascii_word(c) || c == '$' || c.to_int() >= 0xa1
+    })
+  } else {
+    next
+  }
+  (end, Some(self.conf.word_style(line, start, end)))
 }
 
 ///|
-fn push_context(state : TtcnState, col : Int32, type_ : String) -> Ctx {
-  let mut indent = state.indented
-  if state.context.type_ == "statement" {
-    indent = state.context.indented
-  }
-  state.context = {
-    indented: indent,
-    column: col,
-    type_,
-    align: None,
-    prev: Some(state.context),
-  }
-  state.context
+/// Highlight a TTCN line and retain multiline comments and quoted literals.
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+) -> Array[@tokenizer.Span] {
+  @lexer.spans_from_code_units(line, pos => self.read(line, pos, pos))
 }
 
 ///|
-fn pop_context(state : TtcnState) -> Ctx {
-  let t = state.context.type_
-  if t == ")" || t == "]" || t == "}" {
-    state.indented = state.context.indented
-  }
-  match state.context.prev {
-    Some(p) => state.context = p
-    None => ()
-  }
-  state.context
-}
-
-///|
-impl @mode.ModeState for TtcnState with fn copy(self) {
-  { ..self, }
-}
-
-///|
-impl @mode.ModeState for TtcnState with fn token(self, stream) {
-  let state = self
-  let conf = self.conf
-  let mut ctx = state.context
-  if stream.sol() {
-    if ctx.align is None {
-      ctx.align = Some(false)
-    }
-    state.indented = stream.indentation()
-    state.start_of_line = true
-  }
-  if stream.eat_space() {
-    return None
-  }
-  conf.cur_punc.val = None
-  let style = match state.tokenize {
-    Some(t) => run(t, stream, state)
-    None => token_base(stream, state)
-  }
-  if style == Some("comment") {
-    return style
-  }
-  if ctx.align is None {
-    ctx.align = Some(true)
-  }
-  let cur_punc = conf.cur_punc.val
-  if (cur_punc == Some(";") || cur_punc == Some(":") || cur_punc == Some(",")) &&
-    ctx.type_ == "statement" {
-    ignore(pop_context(state))
-  } else if cur_punc == Some("{") {
-    ignore(push_context(state, stream.column(), "}"))
-  } else if cur_punc == Some("[") {
-    ignore(push_context(state, stream.column(), "]"))
-  } else if cur_punc == Some("(") {
-    ignore(push_context(state, stream.column(), ")"))
-  } else if cur_punc == Some("}") {
-    while ctx.type_ == "statement" {
-      ctx = pop_context(state)
-    }
-    if ctx.type_ == "}" {
-      ctx = pop_context(state)
-    }
-    while ctx.type_ == "statement" {
-      ctx = pop_context(state)
-    }
-  } else if cur_punc == Some(ctx.type_) {
-    ignore(pop_context(state))
-  } else if conf.indent_statements &&
-    (
-      ((ctx.type_ == "}" || ctx.type_ == "top") && cur_punc != Some(";")) ||
-      (ctx.type_ == "statement" && cur_punc == Some("newstatement"))
-    ) {
-    ignore(push_context(state, stream.column(), "statement"))
-  }
-  state.start_of_line = false
-  style
-}
-
-///|
-pub fn register() -> Unit {
-  @mode.define_mode("ttcn", (config, spec) => {
-    let conf : Conf = {
-      indent_unit: config.indent_unit,
-      sets: classes.map(c => (spec_set(spec, c.0), c.1)),
-      multi_line_strings: spec.get_bool("multiLineStrings"),
-      indent_statements: !(spec.get("indentStatements") is Some(False)),
-      cur_punc: { val: None, },
-    }
-    @mode.Mode::new(
-      "ttcn",
-      basecolumn => {
-        let st : TtcnState = {
-          conf,
-          tokenize: None,
-          context: {
-            indented: basecolumn - config.indent_unit,
-            column: 0,
-            type_: "top",
-            align: Some(false),
-            prev: None,
-          },
-          indented: 0,
-          start_of_line: true,
-        }
-        st
-      },
-      electric_chars="{}",
-      block_comment_start="/*",
-      block_comment_end="*/",
-      line_comment="//",
-      props={ "fold": Json::string("brace") },
-    )
-  })
-  for entry in mime_specs {
-    let (mime, text) = entry
-    @mode.define_mime(
-      mime,
-      @mode.ModeSpec::from_json(@json.parse(text) catch { _ => Json::null() }),
-    )
-  }
-  for entry in hint_words {
-    let (name, ws) = entry
-    let hint = @js.JsVal::array()
-    for w in ws {
-      hint.push(@js.JsVal::from_string(w))
-    }
-    @mode.register_helper("hintWords", name, hint)
-  }
-}
-
-///|
-fn init {
-  register()
+/// Highlight a TTCN-3 document with line-relative UTF-16 offsets.
+pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new()
+  @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }

@@ -14,6 +14,7 @@ let mime_specs : Array[(String, String)] = [
 ]
 
 ///|
+#cfg(target="js")
 let hint_words : Array[(String, Array[String])] = [
   (
     "text/x-ttcn",
