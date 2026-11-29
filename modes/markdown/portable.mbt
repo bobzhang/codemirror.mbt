@@ -243,9 +243,7 @@ pub fn State::raw_line_reader(
     return (_, pos) => reader.force()(pos)
   }
   let ahead = Lookahead::new(text)
-  let definition = @lazy.Lazy(() => {
-    link_def_re.execute(ahead.regex_input(0)) is Some(_)
-  })
+  let definition = @lazy.Lazy(() => link_definition(text))
   let heading = @lazy.Lazy(() => next_heading(next_line))
   let mut same_line = false
   let cursor : Cursor[Child] = {

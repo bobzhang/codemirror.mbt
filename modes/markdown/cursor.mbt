@@ -235,6 +235,21 @@ fn dot(c : UInt16) -> Bool {
 }
 
 ///|
+fn link_definition(line : String) -> Bool {
+  let open = @tokenizer.whitespace_end(line, 0)
+  guard line.get(open) == Some('[') else { return false }
+  let from = open + 1
+  guard line.unsafe_view(start=from, end=line.length()).find_code_unit(']')
+    is Some(n) &&
+    n > 0 else {
+    return false
+  }
+  let colon = from + n + 1
+  line.get(colon) == Some(':') &&
+  @lexer.take_while(line, colon + 1, dot) == line.length()
+}
+
+///|
 fn[T] Cursor::continued_title(self : Cursor[T], closing : String) -> Bool {
   guard closing.get(0) is Some(marker) else { return false }
   let line = self.string
@@ -381,7 +396,9 @@ fn Lookahead::regex_input(self : Lookahead, from : Int32) -> StringView {
   let origin = match self.regex_text {
     Some((origin, view)) if from >= origin =>
       return view.unsafe_view(start=from - origin, end=view.length())
-    Some(_) => 0 // The first rewind expands this stable view to the full line.
+    // Grow geometrically on rewinds. A one-unit HTML lookbehind can stay
+    // inside its current island, even when the physical prefix is very long.
+    Some((_, view)) => (from - view.length().max(1)).max(0)
     None => from // A host may expose a new, longer prefix after every island.
   }
   let mut start = origin

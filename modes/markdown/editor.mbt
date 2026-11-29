@@ -84,10 +84,7 @@ impl @mode.ModeState for EditorState with fn token(self, stream) {
     is_blank: () => {
       @tokenizer.whitespace_end(stream.string, 0) == stream.string.length()
     },
-    has_link_definition: () => {
-      link_def_re.execute(self.line_lookahead(stream.string).regex_input(0))
-      is Some(_)
-    },
+    has_link_definition: () => link_definition(stream.string),
     delegate: (child, start, pos) => {
       stream.start = start
       stream.pos = pos
