@@ -860,6 +860,8 @@ pub(all) struct Options {
   mut direction : String
   mut phrases : Map[String, String]?
   mut custom_cursor : ((Editor, Range) -> Pos?)?
+  /// Look up an embedded mode from the live host options when present.
+  mut resolve_mode_option : ((String) -> @mode.Mode?)?
   /// Addon-defined options.
   extra : Map[String, Json]
 }

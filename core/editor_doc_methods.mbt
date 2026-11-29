@@ -296,5 +296,6 @@ pub fn Editor::mode_config(self : Editor) -> @mode.ModeConfig {
     indent_unit=self.options.indent_unit,
     tab_size=self.options.tab_size,
     extra=self.options.extra,
+    resolve_option?=self.options.resolve_mode_option,
   )
 }

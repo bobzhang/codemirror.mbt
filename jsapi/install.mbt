@@ -26,20 +26,6 @@ fn mode_json_of(v : JsVal) -> Json {
 }
 
 ///|
-// An editor-level mode spec can contain a foreign regexp or a callback.
-fn mode_option_of_js(name : String, value : JsVal) -> Json {
-  if name == "bracesMode" {
-    if value.truthy() {
-      mode_json_of(value)
-    } else {
-      Json::null()
-    }
-  } else {
-    rich_json_of(value)
-  }
-}
-
-///|
 fn apply_special_option(
   options : @core.Options,
   name : String,
@@ -133,7 +119,7 @@ fn create_editor(place : JsVal, options : JsVal, doc_mb : JsVal) -> JsVal {
   }
   let core_names = @core.all_option_names()
   let ext_names = @core.ext_option_names()
-  let config = Map([])
+  let config : Map[String, Json] = Map([])
   for k in options.keys() {
     let v = options.get(k)
     if k == "mode" {
@@ -168,9 +154,6 @@ fn create_editor(place : JsVal, options : JsVal, doc_mb : JsVal) -> JsVal {
       if !v.is_function() && !v.is_regexp() {
         config[k] = json_of(v)
       }
-    } else if !special_options.contains(k) {
-      // Extra editor options are visible to embedded mode factories.
-      config[k] = mode_option_of_js(k, v)
     }
   }
   let place_fn = if place.is_nullish() {
@@ -183,6 +166,7 @@ fn create_editor(place : JsVal, options : JsVal, doc_mb : JsVal) -> JsVal {
     config=Json::object(config),
     doc?=if doc_mb.is_nullish() { None } else { Some(doc_of(doc_mb)) },
     setup=opts => {
+      opts.resolve_mode_option = Some(name => mode_option_from_js(options, name))
       for name in special_options {
         if options.has(name) || !options.get(name).is_nullish() {
           apply_special_option(opts, name, options.get(name))
@@ -220,8 +204,6 @@ fn set_option(cm : @core.Editor, name : String, v : JsVal) -> Unit {
     }
   } else if name == "mode" {
     cm.set_option(name, mode_json_of(v))
-  } else if name == "bracesMode" {
-    cm.set_option(name, mode_option_of_js(name, v))
   } else if @core.ext_option_names().contains(name) {
     cm.set_option(name, rich_json_of(v))
   } else {

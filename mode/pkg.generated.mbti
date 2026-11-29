@@ -109,8 +109,10 @@ pub(all) struct ModeConfig {
   indent_unit : Int32
   tab_size : Int32
   extra : Map[String, @json.Json]
+  resolve_option : ((String) -> Mode?)?
 }
-pub fn ModeConfig::new(indent_unit? : Int32, tab_size? : Int32, extra? : Map[String, @json.Json]) -> Self
+pub fn ModeConfig::mode_option(Self, String) -> Mode?
+pub fn ModeConfig::new(indent_unit? : Int32, tab_size? : Int32, extra? : Map[String, @json.Json], resolve_option? : (String) -> Mode?) -> Self
 
 pub(all) struct ModeSpec {
   name : String

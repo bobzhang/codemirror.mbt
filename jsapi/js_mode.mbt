@@ -481,7 +481,7 @@ fn js_options_of_config(config : @mode.ModeConfig) -> JsVal {
   o.set("indentUnit", js_int(config.indent_unit))
   o.set("tabSize", js_int(config.tab_size))
   for k, v in config.extra {
-    o.set(k, rich_json_to_js(v))
+    o.set(k, js_of_json(v))
   }
   o
 }
@@ -558,8 +558,7 @@ fn mb_stream_of(js : JsVal) -> @mode.StringStream {
     s
   }
   stream.pos = js_get_int(js, "pos")
-  // An overlay can rewind pos to start before calling its child mode.
-  stream.start = js_get_int(js, "start").max(0)
+  stream.start = js_get_int(js, "start")
   stream.line_start = js_get_int(js, "lineStart")
   stream
 }

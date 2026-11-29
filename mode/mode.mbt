@@ -77,6 +77,7 @@ pub(all) struct ModeConfig {
   tab_size : Int32
   /// Any other editor options, by name.
   extra : Map[String, Json]
+  resolve_option : ((String) -> Mode?)?
 }
 
 ///|
@@ -84,8 +85,21 @@ pub fn ModeConfig::new(
   indent_unit~ : Int32 = 2,
   tab_size~ : Int32 = 4,
   extra~ : Map[String, Json] = Map([]),
+  resolve_option? : (String) -> Mode?,
 ) -> ModeConfig {
-  { indent_unit, tab_size, extra, }
+  { indent_unit, tab_size, extra, resolve_option, }
+}
+
+///|
+/// Resolve an editor option whose value is itself a mode specification.
+pub fn ModeConfig::mode_option(self : ModeConfig, name : String) -> Mode? {
+  if self.resolve_option is Some(resolve) {
+    return resolve(name)
+  }
+  match self.extra.get(name) {
+    None | Some(Null | False) => None
+    Some(value) => Some(get_mode(self, ModeSpec::from_json(value)))
+  }
 }
 
 ///|

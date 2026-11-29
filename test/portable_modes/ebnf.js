@@ -48,10 +48,39 @@ ADDON_CASES.runmode_ebnf = async () => {
   const cssEditor=CodeMirror(cssHost,{mode:'ebnf',value:'{zoom:1}',...cssOptions})
   let cssTokens
   try { cssTokens=cssEditor.getLineTokens(0,true).map(t=>[t.string,t.type]) } finally { cssHost.remove() }
+  CodeMirror.defineMode('ebnf-one-unit',()=>({token(stream){stream.next();return null}}))
+  const unitMode=CodeMirror.getMode({bracesMode:'ebnf-one-unit'},'ebnf')
+  const unitState=CodeMirror.startState(unitMode), negative=new CodeMirror.StringStream('{x')
+  negative.start=-1
+  const firstStyle=unitMode.token(negative,unitState)
+  const remainder=new CodeMirror.StringStream('rule:')
+  const negativeStart=[firstStyle,negative.start,negative.current(),unitMode.token(remainder,unitState),remainder.pos]
+  const cyclic=[];cyclic.push(cyclic)
+  const payload=/^allowed$/i
+  CodeMirror.defineMode('ebnf-host-options',(options,spec)=>({
+    token(stream){
+      stream.next()
+      return options.indentWithTabs && options.opaqueValue===cyclic &&
+        spec.tags.a[0][1]===payload && spec.tags.a[0][1].test('Allowed')?'positive':'error'
+    }
+  }))
+  const foreign={name:'ebnf-host-options',tags:{a:[['key',payload,'javascript']]}}
+  const originalOptions={bracesMode:foreign,indentWithTabs:true,opaqueValue:cyclic}
+  const fm=CodeMirror.getMode(originalOptions,'ebnf')
+  const foreignStyle=fm.token(new CodeMirror.StringStream('{'),CodeMirror.startState(fm))
+  const fh=document.body.appendChild(document.createElement('div'))
+  const fe=CodeMirror(fh,{...originalOptions,mode:'ebnf',value:'{zoom:1}'})
+  let originalStyle, refreshed
+  try {
+    originalStyle=fe.getLineTokens(0,true)[0].type
+    fe.setOption('bracesMode','text/css')
+    fe.setOption('mode','ebnf')
+    refreshed=fe.getLineTokens(0,true).map(t=>[t.string,t.type])
+  } finally {fh.remove()}
   const demoState=CodeMirror.startState(mode)
   const action=line(state,'item: { function f(x) {')
   const copy=CodeMirror.copyState(mode,state)
-  return JSON.stringify([arrayStyles,cssStyles,cssTokens,child,inEditor,sample.split(/\r?\n/).map(l=>line(demoState,l)), action,
+  return JSON.stringify([negativeStart,foreignStyle,originalStyle,refreshed,arrayStyles,cssStyles,cssTokens,child,inEditor,sample.split(/\r?\n/).map(l=>line(demoState,l)), action,
     line(copy,' return x+1; }'),line(state,' return "}"; }'), line(state,'} ; after: rule'),
     runModeTranscript('text/x-ebnf',[
       "a: [ab] [] [\\w] <<TOKEN>> $2 $$ %name %% %} // old",
