@@ -5,7 +5,7 @@ priv struct Words {
 
 ///|
 fn Words::new(terms : Array[String]) -> Words {
-  let first : Map[UInt16, Array[String]] = {}
+  let first : Map[UInt16, Array[String]] = Map([])
   for term in terms {
     match first.get(term[0]) {
       Some(group) => group.push(term)
@@ -127,11 +127,13 @@ fn State::keyword_length(self : State, line : String, pos : Int32) -> Int32? {
     return Some(n)
   }
   if self.allow_scenario {
-    for group in [rule_words, example_words] {
-      if group.length_at(line, pos) is Some(n) {
-        self.enable_examples()
-        return Some(n)
-      }
+    let length = match rule_words.length_at(line, pos) {
+      None => example_words.length_at(line, pos)
+      found => found
+    }
+    if length is Some(n) {
+      self.enable_examples()
+      return Some(n)
     }
   }
   None
