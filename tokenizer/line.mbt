@@ -113,8 +113,23 @@ pub fn Line::whitespace_end(self : Line) -> Int32 {
 ///|
 /// Find a nonempty literal at or after a UTF-16 offset, within this fragment.
 /// Embedded readers of one physical line share forward delimiter searches.
-pub fn Line::find_literal(self : Line, needle : String, from : Int32) -> Int32? {
-  self.cached_find(needle, from, false)
+/// Set shared=false for a progressive reader restricted to its current segment.
+pub fn Line::find_literal(
+  self : Line,
+  needle : String,
+  from : Int32,
+  shared~ : Bool = true,
+) -> Int32? {
+  if shared {
+    return self.cached_find(needle, from, false)
+  }
+  guard !needle.is_empty() && from >= 0 && from <= self.text.length() else {
+    return None
+  }
+  self.text
+  .unsafe_view(start=from, end=self.text.length())
+  .find(needle[:])
+  .map(i => from + i)
 }
 
 ///|
@@ -289,12 +304,13 @@ pub fn Line::closing_delimiter(
   self : Line,
   needle : String,
   from : Int32,
+  shared~ : Bool = true,
 ) -> (Int32?, Bool) {
   let text = self.text
   guard !needle.is_empty() && from >= 0 && from <= text.length() else {
     return (None, false)
   }
-  if needle[0] == '\\' {
+  if !shared || needle[0] == '\\' {
     return closing_delimiter(text, needle, from)
   }
   let start = self.offset + from

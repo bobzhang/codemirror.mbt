@@ -104,7 +104,7 @@ pub fn State::line_reader(
   self : State,
   source : @tokenizer.Line,
 ) -> (Int32) -> (Int32, String?) {
-  let read = self.reader(source, @tokenizer.scalar_width)
+  let read = self.reader(source, raw=false)
   pos => read(pos, pos)
 }
 
@@ -115,14 +115,14 @@ pub fn State::raw_line_reader(
   self : State,
   source : @tokenizer.Line,
 ) -> (Int32, Int32) -> (Int32, String?) {
-  self.reader(source, _ => 1)
+  self.reader(source, raw=true)
 }
 
 ///|
 fn State::reader(
   self : State,
   source : @tokenizer.Line,
-  width : (UInt16) -> Int32,
+  raw~ : Bool,
 ) -> (Int32, Int32) -> (Int32, String?) {
   let line = source.text
   let mut pos = 0
@@ -131,10 +131,18 @@ fn State::reader(
     pos: 0,
     start: 0,
     line_start: source.start,
-    closing_delimiter: (needle, from) => source.closing_delimiter(needle, from),
-    find_literal: (needle, from) => source.find_literal(needle, from),
+    closing_delimiter: (needle, from) => {
+      source.closing_delimiter(needle, from, shared=raw)
+    },
+    find_literal: (needle, from) => {
+      source.find_literal(needle, from, shared=raw)
+    },
     whitespace_end: () => source.whitespace_end(),
-    width,
+    width: if raw {
+      _ => 1
+    } else {
+      @tokenizer.scalar_width
+    },
     indentation: () => source.indentation(),
     column: () => source.column(pos),
   }
