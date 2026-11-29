@@ -450,7 +450,10 @@ pub fn State::tokenize_line(
   line : String,
   tab_size~ : Int32 = 8,
 ) -> Array[@tokenizer.Span] {
-  @tokenizer.spans(line, self.line_reader(line, tab_size~)).collect()
+  @tokenizer.spans(
+    line,
+    self.line_reader(@tokenizer.Line::new(line, tab_size~)),
+  ).collect()
 }
 
 ///|
@@ -458,34 +461,20 @@ pub fn State::tokenize_line(
 /// An embedded mode can begin in the middle of the line and stop at its closing tag.
 pub fn State::line_reader(
   self : State,
-  line : String,
-  tab_size~ : Int32 = 8,
+  source : @tokenizer.Line,
 ) -> (Int32) -> (Int32, String?) {
-  let size = if tab_size == 0 { 8 } else { tab_size }
-  let mut last_pos = 0
-  let mut last_col = 0
-  let column_at = (end : Int32) => {
-    if end < last_pos {
-      last_pos = 0
-      last_col = 0
-    }
-    for i in last_pos..<end {
-      last_col += if line[i] == '\t' { size - last_col % size } else { 1 }
-    }
-    last_pos = end
-    last_col
-  }
+  let line = source.text
   let mut pos = 0
   let stream : Cursor = {
     line,
     trailing_slashes_end: 0,
     start: 0,
     pos: 0,
-    column: () => column_at(pos),
+    column: () => source.column(pos),
   }
   i => {
-    if i == 0 && self.tag_name is None {
-      self.indented = column_at(@tokenizer.whitespace_end(line, 0))
+    if i == source.start && self.tag_name is None {
+      self.indented = source.indentation()
     }
     if i != stream.pos {
       stream.trailing_slashes_end = 0
