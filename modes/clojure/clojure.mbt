@@ -70,8 +70,12 @@ fn State::quoted(
   line : String,
   from : Int32,
 ) -> (Int32, Kind, String?) {
+  // A rewound StringStream.next() advances once and yields an empty string.
+  if from < 0 {
+    return (from + 1, Other, Some("string"))
+  }
   let mut escaped = false
-  for i in from.max(0)..<line.length() {
+  for i in from..<line.length() {
     let c = line[i]
     if c == '"' && !escaped {
       self.tokenize = Base
@@ -88,8 +92,11 @@ fn State::comment(
   line : String,
   from : Int32,
 ) -> (Int32, Kind, String?) {
+  if from < 0 {
+    return (from + 1, Space, Some("comment"))
+  }
   let mut depth = 1
-  for i in from.max(0)..<line.length() {
+  for i in from..<line.length() {
     match line[i] {
       '(' => depth += 1
       ')' => {
@@ -140,7 +147,7 @@ fn State::base(
   }
   guard symbol_end(line, from) is Some(end) else {
     let after = if pos < line.length() { pos + 1 } else { pos }
-    let end = if after >= 0 {
+    let end = if after >= 0 && after < line.length() {
       @lexer.take_while(line, after, c => !delimiter(c))
     } else {
       after
