@@ -26,5 +26,29 @@ ADDON_CASES.runmode_jsx = async () => {
     scan(state, "const fragment = <><A {...props}/></>;")
     scan(state, "const generic = <X<Y>, > (x: X) => x;")
   }
+  CodeMirror.defineMode("portable-jsx-hook-base", () => ({
+    startState: () => ({skipped: 0}),
+    token(stream, state) { return /[{}]/.test(stream.next()) ? null : state.skipped ? "after" : "before" },
+    expressionAllowed(stream, state) { out.push(["allowed",stream.pos,state.skipped]); return true },
+    skipExpression(state) { ++state.skipped; out.push(["skipped",state.skipped]) },
+    indent() { return 0 },
+  }))
+  const custom = CodeMirror.getMode({indentUnit:2}, {name:"jsx",base:"portable-jsx-hook-base"})
+  function scanCustom(st, text) {
+    const raw = new CodeMirror.StringStream(text)
+    let zero = 0
+    while (!raw.eol()) {
+      raw.start = raw.pos
+      const style = custom.token(raw,st)
+      out.push([raw.current(),style,CodeMirror.innerMode(custom,st).mode.name])
+      zero = raw.pos === raw.start ? zero + 1 : 0
+      if (zero > 5) throw Error("custom JSX child did not advance")
+    }
+  }
+  const st = CodeMirror.startState(custom)
+  scanCustom(st, "x<A>{<B")
+  const fork = CodeMirror.copyState(custom, st)
+  scanCustom(fork, "/>}</A>y")
+  scanCustom(st, " q/>}</A>z")
   return JSON.stringify(out)
 }

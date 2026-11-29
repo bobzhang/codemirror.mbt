@@ -34,6 +34,7 @@ pub fn State::new(
     @xml.State::new(options=xml_options, indent_unit~, base_indent~)
   }
   let routing : Routing[Child] = {
+    tag_end: None,
     frame: { child: JsChild(js(0)), section: JavaScript(None), prev: None, },
     enter_xml: (child, _) => {
       match child {
@@ -99,7 +100,7 @@ pub fn State::tokenize_line(
             _ => {
               let read = match frame.child {
                 JsChild(j) => j.line_reader(source)
-                XmlChild(x) => x.line_reader(source)
+                XmlChild(x) => x.line_reader(source, text_stop='{')
               }
               active = Some((frame, read))
               read

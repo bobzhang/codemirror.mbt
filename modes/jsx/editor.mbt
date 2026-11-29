@@ -107,6 +107,7 @@ pub fn jsx_mode(config : @mode.ModeConfig, spec : @mode.ModeSpec) -> @mode.Mode 
     "jsx",
     _ => {
       let routing : Routing[&@mode.ModeState] = {
+        tag_end: None,
         frame: {
           child: @mode.start_state(js_mode),
           section: JavaScript(None),

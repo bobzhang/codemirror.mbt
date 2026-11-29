@@ -16,9 +16,10 @@ priv struct Frame[T] {
 ///|
 priv struct Routing[T] {
   mut frame : Frame[T]
+  mut tag_end : (String, Int32, Int32)?
   // Entering a child also advances the parent's parser over its embedded value.
   enter_xml : (T, Bool) -> T
-  enter_js : (T, T?, Bool, Bool) -> T
+  enter_js : (T, T?, Bool, () -> Bool) -> T
   xml_open : (T) -> Bool
 }
 
@@ -59,12 +60,33 @@ fn generic_arrow(line : String, pos : Int32) -> Bool {
 }
 
 ///|
-fn closes_tag_at_eol(line : String, pos : Int32) -> Bool {
-  guard line.unsafe_view(start=pos, end=line.length()).find_code_unit('>')
-    is Some(offset) else {
-    return false
+fn[T] Routing::closes_tag_at_eol(
+  self : Routing[T],
+  line : String,
+  pos : Int32,
+) -> Bool {
+  // ^[^>]*>\s*$ holds between the last two '>'s, with only space after
+  // the final one. Every expression on this line can share that interval.
+  let (_, previous, last) = match self.tag_end {
+    Some((cached, _, _) as entry) if physical_equal(cached, line) => entry
+    _ => {
+      let mut last = line.length() - 1
+      while last >= 0 && @tokenizer.is_space(line[last]) {
+        last -= 1
+      }
+      if last < 0 || line[last] != '>' {
+        last = -1
+      }
+      let mut previous = last - 1
+      while previous >= 0 && line[previous] != '>' {
+        previous -= 1
+      }
+      let entry = (line, previous, last)
+      self.tag_end = Some(entry)
+      entry
+    }
   }
-  @tokenizer.whitespace_end(line, pos + offset + 1) == line.length()
+  previous < pos && pos <= last
 }
 
 ///|
@@ -72,12 +94,12 @@ fn expression_indent(
   flat : Int32,
   unit : Int32,
   in_tag : Bool,
-  ends_tag : Bool,
+  ends_tag : () -> Bool,
   in_element : Bool,
   starts_line : () -> Bool,
   parent_indent : () -> Int32?,
 ) -> Int32 {
-  if ends_tag && in_element {
+  if in_element && ends_tag() {
     if starts_line() {
       flat - unit
     } else {
@@ -129,7 +151,7 @@ fn[T] Routing::before(
             frame.child,
             frame.prev.map(p => p.child),
             tag,
-            closes_tag_at_eol(line, pos),
+            () => self.closes_tag_at_eol(line, pos),
           )
           self.frame = {
             child,
@@ -147,9 +169,7 @@ fn[T] Routing::before(
           return Switch
         }
         let from = slice_index(line, pos)
-        if !tag ||
-          line.get(from) != Some('/') ||
-          slice_index(line, pos + 2) - from != 2 {
+        if !tag || line.get(from) != Some('/') {
           return Delegate
         }
         match line.get(from + 1) {

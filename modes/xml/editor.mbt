@@ -11,6 +11,7 @@ impl @mode.ModeState for State with fn token(self, stream) {
   let input : Cursor = {
     line: stream.string,
     trailing_slashes_end: 0,
+    text_stop: None,
     start: stream.start,
     pos: stream.pos,
     column: () => stream.column(),

@@ -471,16 +471,18 @@ pub fn State::tokenize_line(
 
 ///|
 /// Read one token at a scalar-aligned UTF-16 offset in an immutable line.
-/// An embedded mode can begin in the middle of the line and stop at its closing tag.
+/// An enclosing language can end plain XML text at an additional delimiter.
 pub fn State::line_reader(
   self : State,
   source : @tokenizer.Line,
+  text_stop? : UInt16,
 ) -> (Int32) -> (Int32, String?) {
   let line = source.text
   let mut pos = 0
   let stream : Cursor = {
     line,
     trailing_slashes_end: 0,
+    text_stop,
     start: 0,
     pos: 0,
     column: () => source.column(pos),

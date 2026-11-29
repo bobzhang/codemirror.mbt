@@ -62,3 +62,13 @@ test "JSX comments inside a tag and nested braced indentation survive line break
     (";", None),
   ])
 }
+
+///|
+test "JSX stops XML text at expressions while retaining quoted braces and comments" {
+  let text = "<A p=\"{word}\"><!--{note}-->" + "x{v}".repeat(300) + "</A>"
+  let items = styled(@jsx.State::new(), text)
+  assert_true(items.contains(("\"{word}\"", Some("string"))))
+  assert_true(items.contains(("<!--{note}-->", Some("comment"))))
+  assert_eq(items.filter(t => t == ("x", None)).length(), 300)
+  assert_eq(items.filter(t => t == ("v", Some("variable"))).length(), 300)
+}

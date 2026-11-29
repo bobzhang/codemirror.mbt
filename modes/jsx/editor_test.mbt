@@ -30,4 +30,19 @@ test "JSX retains the raw signed cursor when matching a tag comment" {
   signed.start = -7
   assert_eq(state.token(signed), Some("comment"))
   assert_eq(signed.pos, -2)
+  for
+    sample in [
+      ("abc//", -2, 5),
+      ("//z", -8, 3),
+      ("abc/*", -2, 5),
+      ("/*z*/", -8, -1),
+    ] {
+    let (text, from, end) = sample
+    let copy = state.copy()
+    let signed = @mode.StringStream::new(text)
+    signed.start = from
+    signed.pos = from
+    assert_eq(copy.token(signed), Some("comment"))
+    assert_eq(signed.pos, end)
+  }
 }
