@@ -1,19 +1,5 @@
-// GNU assembler mode (port of mode/gas/gas.js).
-
 ///|
-using @js {type RegExp}
-
-///|
-let word_re : RegExp = RegExp::new("\\w")
-
-///|
-let digit_re : RegExp = RegExp::new("\\d")
-
-///|
-let hex_re : RegExp = RegExp::new("[0-9a-fA-F]")
-
-///|
-priv struct Conf {
+priv struct Config {
   directives : Map[String, String]
   registers : Map[String, String]
   line_comment : String
@@ -21,140 +7,157 @@ priv struct Conf {
 }
 
 ///|
-priv struct GasState {
-  conf : Conf
-  mut in_comment : Bool
-}
-
-///|
-fn next_until_unescaped(stream : @mode.StringStream, end : String) -> Bool {
-  let mut escaped = false
-  while stream.next() is Some(next) {
-    if next == end && !escaped {
-      return false
-    }
-    escaped = !escaped && next == "\\"
-  }
-  escaped
-}
-
-///|
-fn clike_comment(stream : @mode.StringStream, state : GasState) -> String? {
-  let mut maybe_end = false
-  while stream.next() is Some(ch) {
-    if ch == "/" && maybe_end {
-      state.in_comment = false
-      break
-    }
-    maybe_end = ch == "*"
-  }
-  Some("comment")
-}
-
-///|
-impl @mode.ModeState for GasState with fn copy(self) {
-  { ..self, }
-}
-
-///|
-impl @mode.ModeState for GasState with fn token(self, stream) {
-  let state = self
-  let conf = self.conf
-  if state.in_comment {
-    return clike_comment(stream, state)
-  }
-  if stream.eat_space() {
-    return None
-  }
-  let ch = stream.next().unwrap_or("")
-  if ch == "/" {
-    if stream.eat("*") is Some(_) {
-      state.in_comment = true
-      return clike_comment(stream, state)
-    }
-  }
-  if ch == conf.line_comment {
-    stream.skip_to_end()
-    return Some("comment")
-  }
-  if ch == "\"" {
-    ignore(next_until_unescaped(stream, "\""))
-    return Some("string")
-  }
-  if ch == "." {
-    ignore(stream.eat_while_re(word_re))
-    return conf.directives.get(@js.to_lower(stream.current()))
-  }
-  if ch == "=" {
-    ignore(stream.eat_while_re(word_re))
-    return Some("tag")
-  }
-  if ch == "{" || ch == "}" {
-    return Some("bracket")
-  }
-  if digit_re.matches(ch) {
-    if ch == "0" && stream.eat("x") is Some(_) {
-      ignore(stream.eat_while_re(hex_re))
-      return Some("number")
-    }
-    ignore(stream.eat_while_re(digit_re))
-    return Some("number")
-  }
-  if word_re.matches(ch) {
-    ignore(stream.eat_while_re(word_re))
-    if stream.eat(":") is Some(_) {
-      return Some("tag")
-    }
-    return conf.registers.get(@js.to_lower(stream.current()))
-  }
-  if conf.arm && ch == "#" {
-    ignore(stream.eat_while_re(word_re))
-    return Some("number")
-  }
-  None
-}
-
-///|
-pub fn register() -> Unit {
-  @mode.define_mode("gas", (_, spec) => {
-    let arch = @js.to_lower(spec.get_string("architecture").unwrap_or("x86"))
-    let conf : Conf = if arch == "x86" {
+fn Config::for_architecture(name : String) -> Config {
+  match name.to_lower() {
+    "" | "x86" =>
       {
         directives: x86_directives,
         registers: x86_registers,
         line_comment: x86_line_comment,
         arm: false,
       }
-    } else if arch == "arm" || arch == "armv6" {
+    "arm" | "armv6" =>
       {
         directives: arm_directives,
         registers: arm_registers,
         line_comment: arm_line_comment,
         arm: true,
       }
-    } else {
+    _ =>
       {
         directives: x86_directives,
-        registers: Map([]),
+        registers: {},
         line_comment: "",
         arm: false,
       }
-    }
-    @mode.Mode::new(
-      "gas",
-      _ => {
-        let st : GasState = { conf, in_comment: false, }
-        st
-      },
-      line_comment=conf.line_comment,
-      block_comment_start="/*",
-      block_comment_end="*/",
-    )
-  })
-  @mode.define_mime("text/x-gas", @mode.ModeSpec::new("gas"))
+  }
 }
 
 ///|
-fn init {
-  register()
+pub struct State {
+  priv config : Config
+  priv mut in_comment : Bool
+}
+
+///|
+/// Start a GNU assembler document in the given dialect (x86 by default).
+pub fn State::new(architecture~ : String = "x86") -> State {
+  { config: Config::for_architecture(architecture), in_comment: false, }
+}
+
+///|
+fn State::read_comment(
+  self : State,
+  line : String,
+  pos : Int32,
+) -> (Int32, String?) {
+  // An editor may start on the low surrogate of an embedded delimiter.
+  // Scan code units; the closing delimiter is always ASCII.
+  for i in pos.max(0)..<(line.length() - 1) {
+    if line[i] == '*' && line[i + 1] == '/' {
+      self.in_comment = false
+      return (i + 2, Some("comment"))
+    }
+  }
+  (pos.max(line.length()), Some("comment"))
+}
+
+///|
+fn State::read_token(
+  self : State,
+  input : @lexer.Input,
+  pos : Int32,
+) -> (Int32, String?) {
+  let line = input.line
+  if self.in_comment {
+    return self.read_comment(line, pos)
+  }
+  if pos < 0 {
+    // StringStream.next returns the empty string in the virtual prefix.
+    return if self.config.line_comment.is_empty() {
+      (line.length(), Some("comment"))
+    } else {
+      (pos + 1, None)
+    }
+  }
+  let space = @tokenizer.whitespace_end(line, pos)
+  if space > pos {
+    return (space, None)
+  }
+  guard line.get(pos) is Some(c) else {
+    // A parent mode may already have consumed the word at stream.start.
+    return (pos, self.config.registers.get((input.lowercase_word)(pos, pos)))
+  }
+  let next = pos + (input.width)(c)
+  let config = self.config
+  match c {
+    '/' if line.get(next) == Some('*') => {
+      self.in_comment = true
+      self.read_comment(line, next + 1)
+    }
+    '#' | '@' if config.line_comment.get(0) == Some(c) =>
+      (line.length(), Some("comment"))
+    '"' => {
+      let (end, _) = @lexer.quoted_end(line, next, c)
+      (end, Some("string"))
+    }
+    '.' => {
+      let end = @lexer.take_while(line, next, @lexer.ascii_word)
+      (end, config.directives.get((input.lowercase_word)(pos, end)))
+    }
+    '=' => (@lexer.take_while(line, next, @lexer.ascii_word), Some("tag"))
+    '{' | '}' => (next, Some("bracket"))
+    '0' if line.get(next) == Some('x') =>
+      (
+        @lexer.take_while(line, next + 1, u => {
+          u is ('0'..<='9' | 'a'..<='f' | 'A'..<='F')
+        }),
+        Some("number"),
+      )
+    '0'..<='9' =>
+      (@lexer.take_while(line, next, u => u is ('0'..<='9')), Some("number"))
+    _ if @lexer.ascii_word(c) => {
+      let end = @lexer.take_while(line, next, @lexer.ascii_word)
+      if line.get(end) == Some(':') {
+        (end + 1, Some("tag"))
+      } else {
+        (end, config.registers.get((input.lowercase_word)(pos, end)))
+      }
+    }
+    '#' if config.arm =>
+      (@lexer.take_while(line, next, @lexer.ascii_word), Some("number"))
+    _ => (next, None)
+  }
+}
+
+///|
+/// Highlight one assembler line, keeping block comments open across lines.
+///
+/// ```mbt check
+/// test {
+///   let s = @gas.State::new(architecture="ARMv6")
+///   assert_eq(s.tokenize_line("r0")[0].style, Some("variable"))
+/// }
+/// ```
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+) -> Array[@tokenizer.Span] {
+  @lexer.tokenize_line(line, (input, pos) => self.read_token(input, pos))
+}
+
+///|
+/// Tokenize a GNU assembler document into line-relative UTF-16 spans.
+///
+/// ```mbt check
+/// test {
+///   assert_eq(@gas.tokenize("eax")[0][0].style, Some("variable-2"))
+/// }
+/// ```
+pub fn tokenize(
+  text : String,
+  architecture~ : String = "x86",
+) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new(architecture~)
+  @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }

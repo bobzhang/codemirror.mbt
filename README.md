@@ -152,7 +152,7 @@ moon add bobzhang/codemirror
 ```
 
 The editor targets JavaScript (`--target js`). The Go, Diff, Properties/INI,
-Pascal, Fortran, CMake, Brainfuck, IDL, troff, Protocol Buffers, N-Triples/N-Quads, TOML, ASCII Armor, and HTTP tokenizers
+Pascal, Fortran, CMake, Brainfuck, IDL, troff, Protocol Buffers, N-Triples/N-Quads, TOML, ASCII Armor, HTTP, and GNU assembler tokenizers
 support JavaScript, Native, and Wasm GC.
 
 Import `bobzhang/codemirror/modes/go` in your `moon.pkg` to tokenize Go source:
@@ -185,6 +185,10 @@ IDL (`bobzhang/codemirror/modes/idl`), troff (`bobzhang/codemirror/modes/troff`)
 Protocol Buffers (`bobzhang/codemirror/modes/protobuf`), and N-Triples/N-Quads
 (`bobzhang/codemirror/modes/ntriples`) are stateless.
 Each provides `tokenize(text)` for a document and `tokenize_line(line)` for one line.
+
+GNU assembler (`bobzhang/codemirror/modes/gas`) defaults to x86.
+Pass `architecture="arm"` or `architecture="armv6"` to `State::new` or `tokenize`
+to use the ARM registers, immediate operands, and comment syntax.
 
 The editor and standalone tokenizers take well-formed UTF-16 source text.
 Each standalone span has a style and half-open UTF-16 offsets into the original

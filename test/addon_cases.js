@@ -555,6 +555,14 @@ ADDON_CASES.runmode_protobuf = async place => {
   return JSON.stringify([[style, stream.pos], mode.fold, cm.getHelper(CodeMirror.Pos(0, 0), "hintWords"),
     runModeTranscript("text/x-protobuf", sample)])
 }
+ADDON_CASES.runmode_gas = async () => {
+  const response = await fetch("/.repos/codemirror5/mode/gas/index.html")
+  const doc = new DOMParser().parseFromString(await response.text(), "text/html")
+  const source = doc.querySelector("#code").value + '\r\n/*𠮷\n\n*/ .WORD EAX r0 #12 @😀'
+  return JSON.stringify(["text/x-gas", {name:"gas", architecture:"ARMv6"}, {name:"gas", architecture:"other"}]
+    .map(spec => runModeTranscript(spec, source)))
+}
+ADDON_UPSTREAM.push('mode/gas/gas.js')
 ADDON_CASES.runmode_http = async () => {
   const response = await fetch("/.repos/codemirror5/mode/http/index.html")
   const doc = new DOMParser().parseFromString(await response.text(), "text/html")
