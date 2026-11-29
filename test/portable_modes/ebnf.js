@@ -1,0 +1,31 @@
+ADDON_UPSTREAM.push('mode/javascript/javascript.js','mode/ebnf/ebnf.js')
+ADDON_CASES.runmode_ebnf = async () => {
+  const demo = await (await fetch('/.repos/codemirror5/mode/ebnf/index.html')).text()
+  const sample = new DOMParser().parseFromString(demo,'text/html').querySelector('textarea').value
+  const mode=CodeMirror.getMode({bracesMode:'javascript',indentUnit:3},'text/x-ebnf')
+  const state=CodeMirror.startState(mode)
+  function line(st,text) {
+    const out=[], stream=new CodeMirror.StringStream(text,4)
+    let stalled=0
+    while(!stream.eol()){
+      stream.start=stream.pos
+      const style=mode.token(stream,st)
+      if(stream.pos===stream.start){if(++stalled>3)throw Error('EBNF stalled')}else stalled=0
+      out.push([stream.pos,style])
+    }
+    return out
+  }
+  const host=document.body.appendChild(document.createElement('div'))
+  const cm=CodeMirror(host,{mode:'text/x-ebnf',bracesMode:{name:'javascript'},value:'item: { return 3; }'})
+  let inEditor
+  try { inEditor=cm.getLineTokens(0,true).map(t=>[t.start,t.end,t.type]) } finally { host.remove() }
+  const demoState=CodeMirror.startState(mode)
+  const action=line(state,'item: { function f(x) {')
+  const copy=CodeMirror.copyState(mode,state)
+  return JSON.stringify([inEditor,sample.split(/\r?\n/).map(l=>line(demoState,l)), action,
+    line(copy,' return x+1; }'),line(state,' return "}"; }'), line(state,'} ; after: rule'),
+    runModeTranscript('text/x-ebnf',[
+      "a: [ab] [] [\\w] <<TOKEN>> $2 $$ %name %% %} // old",
+      "/* one", "*/ (* x*) returnx call(x) . /^ +", "'😀' \\name /word",
+    ].join('\r\n'))])
+}

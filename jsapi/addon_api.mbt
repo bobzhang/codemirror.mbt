@@ -275,7 +275,7 @@ pub fn mode_to_js_value(m : @mode.Mode) -> JsVal {
 }
 
 ///|
-/// A mode configuration from JS editor options (`indentUnit`, `tabSize`).
+/// Read the mode configuration from JavaScript editor options.
 pub fn mode_config_of_js(options : JsVal) -> @mode.ModeConfig {
   let int = (k : String, d : Int32) => {
     let v = if options.is_nullish() {
@@ -292,5 +292,6 @@ pub fn mode_config_of_js(options : JsVal) -> @mode.ModeConfig {
   @mode.ModeConfig::new(
     indent_unit=int("indentUnit", 2),
     tab_size=int("tabSize", 4),
+    extra=mode_options_of_js(options),
   )
 }

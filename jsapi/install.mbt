@@ -26,6 +26,20 @@ fn mode_json_of(v : JsVal) -> Json {
 }
 
 ///|
+// bracesMode is a mode spec on the editor options, as used by the EBNF
+// demo. Pass its object form through the same conversion as the main mode.
+fn mode_options_of_js(options : JsVal) -> Map[String, Json] {
+  let extra = {}
+  if !options.is_nullish() {
+    let braces = options.get("bracesMode")
+    if braces.truthy() {
+      extra["bracesMode"] = mode_json_of(braces)
+    }
+  }
+  extra
+}
+
+///|
 fn apply_special_option(
   options : @core.Options,
   name : String,
@@ -119,7 +133,7 @@ fn create_editor(place : JsVal, options : JsVal, doc_mb : JsVal) -> JsVal {
   }
   let core_names = @core.all_option_names()
   let ext_names = @core.ext_option_names()
-  let config : Map[String, Json] = Map([])
+  let config = mode_options_of_js(options)
   for k in options.keys() {
     let v = options.get(k)
     if k == "mode" {
