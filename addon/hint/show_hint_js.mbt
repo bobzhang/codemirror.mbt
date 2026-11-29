@@ -25,7 +25,7 @@ fn resolve_auto_hints(cm : Editor, pos : Pos) -> JsVal {
       let callback = args.index(1)
       let options = args.index(2)
       let app = applicable_helpers(cm, helpers)
-      let run = Ref::new(fn(_i : Int32) {  })
+      let run = Ref::Ref(fn(_i : Int32) {  })
       run.val = i => {
         if i == app.length() {
           ignore(callback.call1(JsVal::null()))

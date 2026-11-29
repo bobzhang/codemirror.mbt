@@ -38,7 +38,7 @@ fn show_tooltip(cm : Editor, st : LintState, e : Event, content : Node) -> Node 
   } else {
     ignore(doc.body().unwrap().append_child(tt))
   }
-  let position = Ref::new(fn(_e : Event) {  })
+  let position = Ref::Ref(fn(_e : Event) {  })
   position.val = e => {
     if tt.parent_node() is None {
       return doc.remove_event_listener("mousemove", position.val)
@@ -102,7 +102,7 @@ fn show_tooltip_for(
   node : Node,
 ) -> Unit {
   let tooltip : Ref[Node?] = { val: Some(show_tooltip(cm, st, e, content)), }
-  let hide = Ref::new(fn(_e : Event) {  })
+  let hide = Ref::Ref(fn(_e : Event) {  })
   hide.val = _ => {
     node.remove_event_listener("mouseout", hide.val)
     match tooltip.val {

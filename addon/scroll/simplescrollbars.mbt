@@ -46,7 +46,7 @@ fn Bar::new(
     let axis = if self.orientation == "horizontal" { "pageX" } else { "pageY" }
     let start = event_page(e, axis)
     let startpos = self.pos
-    let done = Ref::new(fn(_e : Event) {  })
+    let done = Ref::Ref(fn(_e : Event) {  })
     let move_ = (e : Event) => {
       if event_which(e) != 1 {
         return (done.val)(e)
