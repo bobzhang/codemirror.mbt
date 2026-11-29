@@ -1,9 +1,6 @@
 // Soy (Closure Templates) mode (port of mode/soy/soy.js).
 
 ///|
-using @js {type RegExp}
-
-///|
 priv struct TagInfo {
   no_end_tag : Bool
   soy_state : String?
@@ -125,34 +122,15 @@ priv struct Context {
 }
 
 ///|
-priv struct LocalState {
-  mode : @mode.Mode
-  state : &@mode.ModeState
-}
-
-///|
-priv struct Conf {
+priv struct Config[T] {
   indent_unit : Int32
-  html : @mode.Mode
-  text : @mode.Mode
-  css : @mode.Mode
-  js : @mode.Mode
+  child : (String) -> T
+  indent : (T, String, String) -> Int32??
 }
 
 ///|
-fn Conf::kind_mode(self : Conf, kind : String) -> @mode.Mode {
-  match kind {
-    "html" => self.html
-    "attributes" | "text" | "uri" | "trusted_resource_uri" => self.text
-    "css" => self.css
-    "js" => self.js
-    _ => self.html
-  }
-}
-
-///|
-priv struct SoyState {
-  conf : Conf
+priv struct Model[T] {
+  conf : Config[T]
   mut tag : String?
   soy_state : Array[String]
   mut variables : Vars?
@@ -160,70 +138,76 @@ priv struct SoyState {
   mut quote_kind : String?
   mut context : Context?
   mut lookup_variables : Bool
-  local_states : Array[LocalState]
+  local_states : Array[T]
+  mut boundary : (String, Bool, Int32, Int32)?
 }
 
 ///|
-fn last_soy(state : SoyState) -> String? {
+fn[T] Model::new(conf : Config[T]) -> Model[T] {
+  {
+    conf,
+    tag: None,
+    soy_state: [],
+    variables: prepend(None, "ij"),
+    indent: 0,
+    quote_kind: None,
+    context: None,
+    lookup_variables: true,
+    local_states: [(conf.child)("html")],
+    boundary: None,
+  }
+}
+
+///|
+fn[T] last_soy(state : Model[T]) -> String? {
   state.soy_state.last()
 }
 
 ///|
-fn last_local(state : SoyState) -> LocalState {
-  state.local_states[state.local_states.length() - 1]
+fn[T] last_local(state : Model[T]) -> T {
+  state.local_states.last().unwrap()
 }
 
 ///|
-/// The inner mode's indentation, for adjusting `state.indent`. (A Pass
-/// result, which the original would concatenate as a string, counts as 0.)
-fn local_indent(ls : LocalState, text_after : String, line : String) -> Int32 {
-  if ls.mode.has_indent {
-    ls.state.indent(text_after, line).unwrap_or(0)
-  } else {
-    0
-  }
-}
+type LocalRead[T] = (T, Int32, Int32) -> (Int32, String?)
 
 ///|
-let space_re : RegExp = RegExp::new("\\s")
-
-///|
-fn token_until(
-  stream : @mode.StringStream,
-  state : SoyState,
-  until_re : RegExp,
+fn[T] token_until(
+  stream : Stream,
+  state : Model[T],
+  literal : Bool,
+  read : LocalRead[T],
 ) -> String? {
-  if stream.sol() {
-    let mut indent = 0
-    while indent < state.indent {
-      if stream.eat_re(space_re) is None {
-        break
-      }
-      indent += 1
+  if stream.sol() && state.indent > 0 {
+    let from = stream.pos
+    while stream.pos - from < state.indent &&
+          stream.string.get(stream.pos) is Some(c) &&
+          @tokenizer.is_space(c) {
+      stream.pos += 1
     }
-    if indent != 0 {
+    if stream.pos > from {
       return None
     }
   }
-  let old_string = stream.string
-  match
-    until_re.exec(@js.str_slice(old_string, stream.pos, old_string.length())) {
-    Some(m) =>
-      // We don't use backUp because it backs up just the position, not the
-      // state.
-      stream.string = @js.str_slice(old_string, 0, stream.pos + m.index)
-    None => ()
+  let from = slice_index(stream.string, stream.pos)
+  let end = match state.boundary {
+    Some((line, kind, begin, end)) if physical_equal(line, stream.string) &&
+      kind == literal &&
+      from >= begin &&
+      from <= end => end
+    _ => {
+      let end = boundary(stream.string, from, literal)
+      state.boundary = Some((stream.string, literal, from, end))
+      end
+    }
   }
-  let result = stream.hide_first_chars(state.indent, () => {
-    let cur = last_local(state)
-    cur.state.token(stream)
-  })
-  stream.string = old_string
-  result
+  let (next, style) = read(last_local(state), end, state.indent)
+  stream.pos = next
+  style
 }
 
 ///|
-fn popcontext(state : SoyState) -> Unit {
+fn[T] popcontext(state : Model[T]) -> Unit {
   match state.context {
     None => ()
     Some(c) => {
@@ -254,217 +238,71 @@ fn new_context(prev : Context?, tag : String, scope : Vars?) -> Context? {
 }
 
 ///|
-fn re(s : String) -> RegExp {
-  RegExp::new(s)
-}
-
-///|
-let list_open_re : RegExp = re("[[]")
-
-///|
-let map_re : RegExp = re("\\bmap(?=\\()")
-
-///|
-let record_re : RegExp = re("\\brecord(?=\\()")
-
-///|
-let callee_re : RegExp = re("([\\w]+)(?=\\()")
-
-///|
-let quote_re : RegExp = re("^[\"']")
-
-///|
-let open_paren_re : RegExp = re("^[(]")
-
-///|
-let atom_re : RegExp = re("(null|true|false)(?!\\w)")
-
-///|
-let hex_re : RegExp = re("0x([0-9a-fA-F]{2,})")
-
-///|
-let num_re : RegExp = re("-?([0-9]*[.])?[0-9]+(e[0-9]*)?")
-
-///|
-let operator_re : RegExp = re("(\\||[+\\-*\\/%]|[=!]=|\\?:|[<>]=?)")
-
-///|
-let var_re : RegExp = re("^\\$([\\w]+)")
-
-///|
-let word_re : RegExp = re("^\\w+")
-
-///|
-let expr_keyword_re : RegExp = re("^(?:as|and|or|not|in|if)$")
-
-///|
-fn expression(stream : @mode.StringStream, state : SoyState) -> String? {
-  if stream.matches(list_open_re) {
+fn[T] expression(stream : Stream, state : Model[T]) -> String? {
+  if stream.matches(ListOpen) {
     state.soy_state.push("list-literal")
     state.context = new_context(state.context, "list-literal", state.variables)
     state.lookup_variables = false
     return None
-  } else if stream.matches(map_re) {
+  } else if stream.matches(Map) {
     state.soy_state.push("map-literal")
     return Some("keyword")
-  } else if stream.matches(record_re) {
+  } else if stream.matches(Record) {
     state.soy_state.push("record-literal")
     return Some("keyword")
-  } else if stream.matches(callee_re) {
+  } else if stream.matches(Callee) {
     return Some("variable callee")
-  } else if stream.match_re(quote_re) is Some(m) {
+  } else if stream.match_re(Quote) is Some(m) {
     state.soy_state.push("string")
-    state.quote_kind = Some(m.text())
+    state.quote_kind = Some(m.text)
     return Some("string")
-  } else if stream.matches(open_paren_re) {
+  } else if stream.matches(OpenParen) {
     state.soy_state.push("open-parentheses")
     return None
-  } else if stream.matches(atom_re) ||
-    stream.matches(hex_re) ||
-    stream.matches(num_re) {
+  } else if stream.matches(Atom) || stream.matches(Hex) || stream.matches(Num) {
     return Some("atom")
-  } else if stream.matches(operator_re) {
+  } else if stream.matches(Operator) {
     // Tokenize filter, binary, null propagator, and equality operators.
     return Some("operator")
-  } else if stream.match_re(var_re) is Some(m) {
+  } else if stream.match_re(Var) is Some(m) {
     return Some(
-      ref_(state.variables, m.group(1).unwrap_or(""), !state.lookup_variables),
+      ref_(state.variables, m.capture.unwrap_or(""), !state.lookup_variables),
     )
-  } else if stream.match_re(word_re) is Some(m) {
-    return if expr_keyword_re.matches(m.text()) {
+  } else if stream.match_re(Word) is Some(m) {
+    return if m.text is ("as" | "and" | "or" | "not" | "in" | "if") {
       Some("keyword")
     } else {
       None
     }
   }
-  ignore(stream.next())
+  stream.next()
   None
 }
 
 ///|
-let comment_end_re : RegExp = re("^.*?\\*\\/")
-
-///|
-let param_re : RegExp = RegExp::new("@param\\??\\s+(\\S+)", flags="g")
-
-///|
-let string_re : RegExp = re("^.*?([\"']|\\\\[\\s\\S])")
-
-///|
-let block_comment_re : RegExp = re("^\\/\\*")
-
-///|
-let sol_comment_re : RegExp = re("^\\s*\\/\\/.*")
-
-///|
-let line_comment_re : RegExp = re("^\\s+\\/\\/.*")
-
-///|
-let templ_def_re : RegExp = re("^\\.?([\\w]+(?!\\.[\\w]+)*)")
-
-///|
-let templ_ref_re : RegExp = re("(\\.?[a-zA-Z_][a-zA-Z_0-9]+)+")
-
-///|
-let namespace_re : RegExp = re("^\\.?([\\w\\.]+)")
-
-///|
-let star_re : RegExp = re("^\\*")
-
-///|
-let close_paren_re : RegExp = re("[)]")
-
-///|
-let param_type_re : RegExp = re("^([\\w]+|[?])")
-
-///|
-let gt_re : RegExp = re("^[>]")
-
-///|
-let lt_comma_re : RegExp = re("^[<,]")
-
-///|
-let gt_any_re : RegExp = re("[>]")
-
-///|
-let in_re : RegExp = re("\\bin\\b")
-
-///|
-let close_paren_start_re : RegExp = re("^[)]")
-
-///|
-let open_comma_re : RegExp = re("[(,]")
-
-///|
-let for_re : RegExp = re("\\bfor\\b")
-
-///|
-let word_any_re : RegExp = re("[\\w]+")
-
-///|
-let colon_re : RegExp = re("^[:]")
-
-///|
-let colon_paren_re : RegExp = re("^[:)]")
-
-///|
-let import_as_re : RegExp = re("\\w+(?=\\s+as\\b)")
-
-///|
-let w_re : RegExp = re("\\w+")
-
-///|
-let from_as_re : RegExp = re("\\b(from|as)\\b")
-
-///|
-let tag_close_re : RegExp = re("^\\/?}")
-
-///|
-let attr_re : RegExp = re("^([\\w?]+)(?==)")
-
-///|
-let kind_re : RegExp = re("^=\"([^\"]+)")
-
-///|
-let call_attr_re : RegExp = re("^([\\w-?]+)(?==)")
-
-///|
-let literal_end_re : RegExp = re("\\{\\/literal}")
-
-///|
-let tag_open_re : RegExp = re("^\\{([/@\\\\]?\\w+\\??)(?=$|[\\s}]|\\/[/*])")
-
-///|
-let import_re : RegExp = re("import\\b")
-
-///|
-let until_re : RegExp = re("\\{|\\s+\\/\\/|\\/\\*")
-
-///|
-fn token(stream : @mode.StringStream, state : SoyState) -> String? {
+fn[T] token(stream : Stream, state : Model[T], read : LocalRead[T]) -> String? {
   let conf = state.conf
   let indent_unit = conf.indent_unit
   match last_soy(state) {
     Some("comment") => {
-      if stream.matches(comment_end_re) {
+      if stream.matches(CommentEnd) {
         ignore(state.soy_state.pop())
       } else {
         stream.skip_to_end()
       }
       if state.context is None || state.context.unwrap().scope is None {
         let current = stream.current()
-        param_re.set_last_index(0)
-        while param_re.exec(current) is Some(m) {
-          state.variables = prepend(state.variables, m.group(1).unwrap_or(""))
-        }
+        each_param(current, name => {
+          state.variables = prepend(state.variables, name)
+        })
       }
       return Some("comment")
     }
     Some("string") => {
-      match stream.match_re(string_re) {
+      match stream.match_re(Quoted) {
         None => stream.skip_to_end()
         Some(m) =>
-          if m.group(1) == state.quote_kind {
+          if m.capture == state.quote_kind {
             state.quote_kind = None
             ignore(state.soy_state.pop())
           }
@@ -474,14 +312,14 @@ fn token(stream : @mode.StringStream, state : SoyState) -> String? {
     _ => ()
   }
   if last_soy(state) != Some("literal") {
-    if stream.matches(block_comment_re) {
+    if stream.matches(BlockComment) {
       state.soy_state.push("comment")
       return Some("comment")
     } else if stream.matches(
         if stream.sol() {
-          sol_comment_re
+          SolComment
         } else {
-          line_comment_re
+          InlineComment
         },
       ) {
       return Some("comment")
@@ -489,77 +327,77 @@ fn token(stream : @mode.StringStream, state : SoyState) -> String? {
   }
   match last_soy(state) {
     Some("templ-def") => {
-      if stream.matches(templ_def_re) {
+      if stream.matches(TemplDef) {
         ignore(state.soy_state.pop())
         return Some("def")
       }
-      ignore(stream.next())
+      stream.next()
       return None
     }
     Some("templ-ref") => {
-      match stream.match_re(templ_ref_re) {
+      match stream.match_re(TemplRef) {
         Some(m) => {
           ignore(state.soy_state.pop())
           // If the first character is '.', it can only be a cur template.
-          if @js.str_char_at(m.text(), 0) == "." {
+          if m.text.get(0) == Some(46) {
             return Some("variable-2")
           }
           return Some("variable")
         }
         None => ()
       }
-      match stream.match_re(var_re) {
+      match stream.match_re(Var) {
         Some(m) => {
           ignore(state.soy_state.pop())
           return Some(
             ref_(
               state.variables,
-              m.group(1).unwrap_or(""),
+              m.capture.unwrap_or(""),
               !state.lookup_variables,
             ),
           )
         }
         None => ()
       }
-      ignore(stream.next())
+      stream.next()
       return None
     }
     Some("namespace-def") => {
-      if stream.matches(namespace_re) {
+      if stream.matches(Namespace) {
         ignore(state.soy_state.pop())
         return Some("variable")
       }
-      ignore(stream.next())
+      stream.next()
       return None
     }
     Some("param-def") => {
-      if stream.matches(star_re) {
+      if stream.matches(Star) {
         ignore(state.soy_state.pop())
         state.soy_state.push("param-type")
         return Some("type")
       }
-      match stream.match_re(word_re) {
+      match stream.match_re(Word) {
         Some(m) => {
-          state.variables = prepend(state.variables, m.text())
+          state.variables = prepend(state.variables, m.text)
           ignore(state.soy_state.pop())
           state.soy_state.push("param-type")
           return Some("def")
         }
         None => ()
       }
-      ignore(stream.next())
+      stream.next()
       return None
     }
     Some("param-ref") => {
-      if stream.matches(word_re) {
+      if stream.matches(Word) {
         ignore(state.soy_state.pop())
         return Some("property")
       }
-      ignore(stream.next())
+      stream.next()
       return None
     }
     Some("open-parentheses") => {
-      if stream.matches(close_paren_re) {
+      if stream.matches(CloseParen) {
         ignore(state.soy_state.pop())
         return None
       }
@@ -567,7 +405,7 @@ fn token(stream : @mode.StringStream, state : SoyState) -> String? {
     }
     Some("param-type") => {
       let peek_char = stream.peek_str()
-      if peek_char != "" && @js.str_index_of("}]=>,", peek_char, 0) != -1 {
+      if peek_char != "" && "}]=>,".contains(peek_char) {
         ignore(state.soy_state.pop())
         return None
       } else if peek_char == "[" {
@@ -579,10 +417,10 @@ fn token(stream : @mode.StringStream, state : SoyState) -> String? {
       } else if peek_char == "<" {
         state.soy_state.push("param-type-parameter")
         return None
-      } else if stream.matches(param_type_re) {
+      } else if stream.matches(ParamType) {
         return Some("type")
       }
-      ignore(stream.next())
+      stream.next()
       return None
     }
     Some("param-type-record") => {
@@ -590,52 +428,52 @@ fn token(stream : @mode.StringStream, state : SoyState) -> String? {
         ignore(state.soy_state.pop())
         return None
       }
-      if stream.matches(word_re) {
+      if stream.matches(Word) {
         state.soy_state.push("param-type")
         return Some("property")
       }
-      ignore(stream.next())
+      stream.next()
       return None
     }
     Some("param-type-parameter") => {
-      if stream.matches(gt_re) {
+      if stream.matches(Gt) {
         ignore(state.soy_state.pop())
         return None
       }
-      if stream.matches(lt_comma_re) {
+      if stream.matches(LtComma) {
         state.soy_state.push("param-type")
         return None
       }
-      ignore(stream.next())
+      stream.next()
       return None
     }
     Some("param-type-template") => {
-      if stream.matches(gt_any_re) {
+      if stream.matches(Gt) {
         ignore(state.soy_state.pop())
         state.soy_state.push("param-type")
         return None
       }
-      if stream.matches(word_re) {
+      if stream.matches(Word) {
         state.soy_state.push("param-type")
         return Some("def")
       }
-      ignore(stream.next())
+      stream.next()
       return None
     }
     Some("var-def") => {
-      match stream.match_re(var_re) {
+      match stream.match_re(Var) {
         Some(m) => {
-          state.variables = prepend(state.variables, m.group(1).unwrap_or(""))
+          state.variables = prepend(state.variables, m.capture.unwrap_or(""))
           ignore(state.soy_state.pop())
           return Some("def")
         }
         None => ()
       }
-      ignore(stream.next())
+      stream.next()
       return None
     }
     Some("for-loop") => {
-      if stream.matches(in_re) {
+      if stream.matches(In) {
         ignore(state.soy_state.pop())
         return Some("keyword")
       }
@@ -643,33 +481,33 @@ fn token(stream : @mode.StringStream, state : SoyState) -> String? {
         state.soy_state.push("var-def")
         return None
       }
-      ignore(stream.next())
+      stream.next()
       return None
     }
     Some("record-literal") => {
-      if stream.matches(close_paren_start_re) {
+      if stream.matches(CloseParen) {
         ignore(state.soy_state.pop())
         return None
       }
-      if stream.matches(open_comma_re) {
+      if stream.matches(OpenComma) {
         state.soy_state.push("map-value")
         state.soy_state.push("record-key")
         return None
       }
-      ignore(stream.next())
+      stream.next()
       return None
     }
     Some("map-literal") => {
-      if stream.matches(close_paren_start_re) {
+      if stream.matches(CloseParen) {
         ignore(state.soy_state.pop())
         return None
       }
-      if stream.matches(open_comma_re) {
+      if stream.matches(OpenComma) {
         state.soy_state.push("map-value")
         state.soy_state.push("map-value")
         return None
       }
-      ignore(stream.next())
+      stream.next()
       return None
     }
     Some("list-literal") => {
@@ -679,7 +517,7 @@ fn token(stream : @mode.StringStream, state : SoyState) -> String? {
         popcontext(state)
         return None
       }
-      if stream.matches(for_re) {
+      if stream.matches(For) {
         state.lookup_variables = true
         state.soy_state.push("for-loop")
         return Some("keyword")
@@ -687,20 +525,20 @@ fn token(stream : @mode.StringStream, state : SoyState) -> String? {
       return expression(stream, state)
     }
     Some("record-key") => {
-      if stream.matches(word_any_re) {
+      if stream.matches(Word) {
         return Some("property")
       }
-      if stream.matches(colon_re) {
+      if stream.matches(Colon) {
         ignore(state.soy_state.pop())
         return None
       }
-      ignore(stream.next())
+      stream.next()
       return None
     }
     Some("map-value") => {
       if stream.peek() == Some(")") ||
         stream.peek() == Some(",") ||
-        stream.matches(colon_paren_re) {
+        stream.matches(ColonParen) {
         ignore(state.soy_state.pop())
         return None
       }
@@ -712,38 +550,38 @@ fn token(stream : @mode.StringStream, state : SoyState) -> String? {
         state.indent -= 2 * indent_unit
         return None
       }
-      if stream.matches(import_as_re) {
+      if stream.matches(ImportAs) {
         return Some("variable")
       }
-      match stream.match_re(w_re) {
+      match stream.match_re(Word) {
         Some(m) =>
-          return if from_as_re.matches(m.text()) {
+          return if m.text is ("from" | "as") {
             Some("keyword")
           } else {
             Some("def")
           }
         None => ()
       }
-      match stream.match_re(quote_re) {
+      match stream.match_re(Quote) {
         Some(m) => {
           state.soy_state.push("string")
-          state.quote_kind = Some(m.text())
+          state.quote_kind = Some(m.text)
           return Some("string")
         }
         None => ()
       }
-      ignore(stream.next())
+      stream.next()
       return None
     }
     Some("tag") => {
       let (end_tag, tag_name) = match state.tag {
         None => (true, "")
         Some(t) => {
-          let end_tag = @js.str_char_at(t, 0) == "/"
-          (end_tag, if end_tag { @js.str_slice(t, 1, t.length()) } else { t })
+          let end_tag = t.get(0) == Some(47)
+          (end_tag, if end_tag { t[1:].to_owned() } else { t })
         }
       }
-      if stream.matches(tag_close_re) {
+      if stream.matches(TagClose) {
         let self_closed = stream.current() == "/}"
         if self_closed && !end_tag {
           popcontext(state)
@@ -761,20 +599,19 @@ fn token(stream : @mode.StringStream, state : SoyState) -> String? {
         }
         ignore(state.soy_state.pop())
         return Some("keyword")
-      } else if stream.matches(attr_re) {
+      } else if stream.matches(Attr) {
         match state.context {
           Some(context) if context.tag == tag_name && stream.current() == "kind" =>
-            match stream.match_re(kind_re, consume=false) {
+            match stream.match_re(Kind, consume=false) {
               Some(m) => {
-                let kind = m.group(1).unwrap_or("")
+                let kind = m.capture.unwrap_or("")
                 context.kind = Some(kind)
-                let mode = conf.kind_mode(kind)
+                let child = (conf.child)(kind)
                 let cur = last_local(state)
-                state.indent += local_indent(cur, "", "")
-                state.local_states.push({
-                  mode,
-                  state: @mode.start_state(mode),
-                })
+                state.indent += (conf.indent)(cur, "", "")
+                  .bind(x => x)
+                  .unwrap_or(0)
+                state.local_states.push(child)
               }
               None => ()
             }
@@ -785,7 +622,7 @@ fn token(stream : @mode.StringStream, state : SoyState) -> String? {
       return expression(stream, state)
     }
     Some("template-call-expression") => {
-      if stream.matches(call_attr_re) {
+      if stream.matches(CallAttr) {
         return Some("attribute")
       } else if stream.eat(">") is Some(_) {
         ignore(state.soy_state.pop())
@@ -799,32 +636,32 @@ fn token(stream : @mode.StringStream, state : SoyState) -> String? {
     Some("literal") => {
       if stream.match_str("{/literal}", consume=false) {
         ignore(state.soy_state.pop())
-        return token(stream, state)
+        return token(stream, state, read)
       }
-      return token_until(stream, state, literal_end_re)
+      return token_until(stream, state, true, read)
     }
     Some("export") => {
-      match stream.match_re(w_re) {
+      match stream.match_re(Word) {
         Some(m) => {
           ignore(state.soy_state.pop())
-          if m.text() == "const" {
+          if m.text == "const" {
             state.soy_state.push("const-def")
             return Some("keyword")
-          } else if m.text() == "extern" {
+          } else if m.text == "extern" {
             state.soy_state.push("param-def")
             return Some("keyword")
           }
         }
-        None => ignore(stream.next())
+        None => stream.next()
       }
       return None
     }
     Some("const-def") => {
-      if stream.matches(word_re) {
+      if stream.matches(Word) {
         ignore(state.soy_state.pop())
         return Some("def")
       }
-      ignore(stream.next())
+      stream.next()
       return None
     }
     _ => ()
@@ -835,17 +672,13 @@ fn token(stream : @mode.StringStream, state : SoyState) -> String? {
     state.context = new_context(state.context, "literal", state.variables)
     return Some("keyword")
     // A tag-keyword must be followed by whitespace, comment or a closing tag.
-  } else if stream.match_re(tag_open_re) is Some(m) {
+  } else if stream.match_re(TagOpen) is Some(m) {
     let prev_tag = state.tag
-    let stag = m.group(1).unwrap_or("")
+    let stag = m.capture.unwrap_or("")
     state.tag = Some(stag)
-    let end_tag = @js.str_char_at(stag, 0) == "/"
+    let end_tag = stag.get(0) == Some(47)
     let indenting_tag = tag_info(stag) is Some(_)
-    let tag_name = if end_tag {
-      @js.str_slice(stag, 1, stag.length())
-    } else {
-      stag
-    }
+    let tag_name = if end_tag { stag[1:].to_owned() } else { stag }
     let tag = tag_info(tag_name)
     if stag != "/switch" {
       let reduce = match tag {
@@ -900,7 +733,9 @@ fn token(stream : @mode.StringStream, state : SoyState) -> String? {
                 if c.kind is Some(_) {
                   ignore(state.local_states.pop())
                   let cur = last_local(state)
-                  state.indent -= local_indent(cur, "", "")
+                  state.indent -= (conf.indent)(cur, "", "")
+                    .bind(x => x)
+                    .unwrap_or(0)
                 }
                 popcontext(state)
               }
@@ -919,7 +754,7 @@ fn token(stream : @mode.StringStream, state : SoyState) -> String? {
     state.indent += 2 * indent_unit
     state.soy_state.push("tag")
     return Some("keyword")
-  } else if state.context is None && stream.sol() && stream.matches(import_re) {
+  } else if state.context is None && stream.sol() && stream.matches(Import) {
     state.soy_state.push("import")
     state.indent += 2 * indent_unit
     return Some("keyword")
@@ -932,43 +767,15 @@ fn token(stream : @mode.StringStream, state : SoyState) -> String? {
     state.indent -= 1 * indent_unit
     return Some("keyword")
   }
-  token_until(stream, state, until_re)
+  token_until(stream, state, false, read)
 }
 
 ///|
-let literal_after_re : RegExp = re("^\\{\\/literal}")
-
-///|
-let template_end_re : RegExp = re("^\\s*\\{\\/(template|deltemplate)\\b")
-
-///|
-let dedent_re : RegExp = re("^\\{(\\/|(fallbackmsg|elseif|else|ifempty)\\b)")
-
-///|
-let case_re : RegExp = re("^\\{(case|default)\\b")
-
-///|
-let switch_end_re : RegExp = re("^\\{\\/switch\\b")
-
-///|
-impl @mode.ModeState for SoyState with fn copy(self) {
-  {
-    ..self,
-    soy_state: self.soy_state.copy(),
-    local_states: self.local_states.map(ls => {
-      mode: ls.mode,
-      state: @mode.copy_state(ls.state),
-    }),
-  }
-}
-
-///|
-impl @mode.ModeState for SoyState with fn token(self, stream) {
-  token(stream, self)
-}
-
-///|
-impl @mode.ModeState for SoyState with fn indent(self, text_after, line) {
+fn[T] Model::indent(
+  self : Model[T],
+  text_after : String,
+  line : String,
+) -> Int32? {
   let state = self
   let indent_unit = state.conf.indent_unit
   let mut indent = state.indent
@@ -977,108 +784,29 @@ impl @mode.ModeState for SoyState with fn indent(self, text_after, line) {
     return None
   }
   if top == Some("literal") {
-    if literal_after_re.matches(text_after) {
+    if indent_test(LiteralAfter, text_after) {
       indent -= indent_unit
     }
   } else {
-    if template_end_re.matches(text_after) {
+    if indent_test(TemplateEnd, text_after) {
       return Some(0)
     }
-    if dedent_re.matches(text_after) {
+    if indent_test(Dedent, text_after) {
       indent -= indent_unit
     }
-    if state.tag != Some("switch") && case_re.matches(text_after) {
+    if state.tag != Some("switch") && indent_test(Case, text_after) {
       indent -= indent_unit
     }
-    if switch_end_re.matches(text_after) {
+    if indent_test(SwitchEnd, text_after) {
       indent -= indent_unit
     }
   }
   let cur = last_local(state)
-  if indent != 0 && cur.mode.has_indent {
-    match cur.state.indent(text_after, line) {
+  if indent != 0 && (state.conf.indent)(cur, text_after, line) is Some(hint) {
+    match hint {
       Some(i) => indent += i
       None => return None
     }
   }
   Some(indent)
-}
-
-///|
-impl @mode.ModeState for SoyState with fn inner_mode(self) {
-  if self.soy_state.length() > 0 && last_soy(self) != Some("literal") {
-    None
-  } else {
-    let ls = last_local(self)
-    Some((ls.mode, ls.state))
-  }
-}
-
-///|
-pub fn register() -> Unit {
-  @mode.define_mode("soy", (config, _) => {
-    let text_mode = @mode.get_mode(config, @mode.ModeSpec::new("text/plain"))
-    let conf : Conf = {
-      indent_unit: config.indent_unit,
-      html: @mode.get_mode(
-        config,
-        @mode.ModeSpec::new("text/html", options={
-          "multilineTagIndentFactor": 2,
-          "multilineTagIndentPastTag": false,
-          "allowMissingTagName": true,
-        }),
-      ),
-      text: text_mode,
-      css: @mode.get_mode(config, @mode.ModeSpec::new("text/css")),
-      js: @mode.get_mode(
-        config,
-        @mode.ModeSpec::new("text/javascript", options={
-          "statementIndent": Json::number((2 * config.indent_unit).to_double()),
-        }),
-      ),
-    }
-    @mode.Mode::new(
-      "soy",
-      _ => {
-        let st : SoyState = {
-          conf,
-          tag: None,
-          soy_state: [],
-          variables: prepend(None, "ij"),
-          indent: 0,
-          quote_kind: None,
-          context: None,
-          lookup_variables: true,
-          local_states: [
-            { mode: conf.html, state: @mode.start_state(conf.html), },
-          ],
-        }
-        st
-      },
-      has_indent=true,
-      has_inner_mode=true,
-      electric_input=re(
-        "^\\s*\\{(\\/|\\/template|\\/deltemplate|\\/switch|fallbackmsg|elseif|else|case|default|ifempty|\\/literal\\})$",
-      ),
-      line_comment="//",
-      block_comment_start="/*",
-      block_comment_end="*/",
-      block_comment_continue=" * ",
-      props={ "useInnerComments": false, "fold": "indent" },
-    )
-  })
-  @mode.register_helper("wordChars", "soy", re("[\\w$]").to_jsval())
-  let hint = @js.JsVal::array()
-  for t in tag_list {
-    hint.push(@js.JsVal::from_string(t.0))
-  }
-  hint.push(@js.JsVal::from_string("css"))
-  hint.push(@js.JsVal::from_string("debugger"))
-  @mode.register_helper("hintWords", "soy", hint)
-  @mode.define_mime("text/x-soy", @mode.ModeSpec::new("soy"))
-}
-
-///|
-fn init {
-  register()
 }

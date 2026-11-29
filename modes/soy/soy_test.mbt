@@ -1,0 +1,51 @@
+///|
+fn styled(state : @soy.State, line : String) -> Array[(String, String?)] {
+  state
+  .tokenize_line(line, tab_size=4)
+  .map(span => (line[span.start:span.end].to_owned(), span.style))
+}
+
+///|
+test "template variables keep their scope in expressions and HTML attributes" {
+  let state = @soy.State::new()
+  assert_true(
+    styled(state, "{template .card}").contains((".card", Some("def"))),
+  )
+  assert_true(
+    styled(state, "  {let $name: 'hello' /}").contains(("$name", Some("def"))),
+  )
+  let html = styled(state, "  <b title=\"{$name}\">😀</b>")
+  assert_true(html.contains(("title", Some("attribute"))))
+  assert_true(html.contains(("$name", Some("variable-2"))))
+  assert_true(html.contains(("😀", None)))
+  assert_eq(state.indent("{/template}"), Some(0))
+  ignore(styled(state, "{/template}"))
+  assert_true(
+    styled(state, "{$name}").contains(("$name", Some("variable-2 error"))),
+  )
+}
+
+///|
+test "literal blocks delegate braces to the selected language until the closing tag" {
+  let state = @soy.State::new()
+  ignore(styled(state, "{template .colors kind=\"css\"}"))
+  let css = styled(state, "{literal}a{color: red}{/literal}")
+  assert_true(css.contains(("color", Some("property"))))
+  assert_true(css.contains(("{/literal", Some("keyword"))))
+  ignore(styled(state, "{/template}"))
+  assert_eq(@soy.tokenize("😀\r\n\r").length(), 3)
+}
+
+///|
+test "JavaScript and plain-text blocks stop at a Soy expression, then resume" {
+  let state = @soy.State::new()
+  ignore(styled(state, "{template .app kind=\"js\"}"))
+  let js = styled(state, "const x = {$ij.x};")
+  assert_true(js.contains(("const", Some("keyword"))))
+  assert_true(js.contains(("$ij", Some("variable-2"))))
+  ignore(styled(state, "{/template}"))
+  ignore(styled(state, "{template .text kind=\"text\"}"))
+  let plain = styled(state, "<b>😀</b>{$ij}")
+  assert_true(plain.contains(("<b>😀</b>", None)))
+  assert_true(plain.contains(("$ij", Some("variable-2"))))
+}
