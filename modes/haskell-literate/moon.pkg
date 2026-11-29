@@ -1,6 +1,19 @@
 import {
-  "bobzhang/codemirror/js",
+  "bobzhang/codemirror/modes/haskell",
+  "bobzhang/codemirror/tokenizer",
+}
+
+#cfg(target="js")
+import {
   "bobzhang/codemirror/mode",
 }
 
-supported_targets = "js"
+import {
+  "bobzhang/codemirror/modes/haskell-literate" @lhs,
+} for "test"
+
+supported_targets = "js+native+wasm-gc"
+
+options(
+  targets: { "editor.mbt": [ "js" ], "editor_wbtest.mbt": [ "js" ] },
+)
