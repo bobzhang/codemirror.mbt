@@ -98,3 +98,12 @@ test "sibling scripts reuse indentation within deeply nested inline tags" {
   assert_eq(spans.filter(t => t.style == Some("variable")).length(), n)
   assert_eq(s.indent(""), Some(0))
 }
+
+///|
+test "raw closing markup retains a leading half of a parent-consumed scalar" {
+  let s = @htmlmixed.State::new()
+  ignore(s.tokenize_line("<script"))
+  let read = s.raw_line_reader(@tokenizer.Line::new("😀>const x"))
+  assert_eq(read(1, 2), (3, Some("tag bracket")))
+  assert_eq(read(3, 3), (10, None))
+}

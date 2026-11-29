@@ -1,7 +1,22 @@
 import {
-  "bobzhang/codemirror/js",
-  "bobzhang/codemirror/mode",
-  "moonbitlang/core/json",
+  "bobzhang/codemirror/internal/ttcn" @ttcn_vocab,
+  "bobzhang/codemirror/internal/lexer",
+  "bobzhang/codemirror/tokenizer",
 }
 
-supported_targets = "js"
+#cfg(target="js")
+import {
+  "moonbitlang/core/json",
+  "bobzhang/codemirror/js",
+  "bobzhang/codemirror/mode",
+}
+
+supported_targets = "js+native+wasm-gc"
+
+options(
+  targets: { "editor.mbt": [ "js" ], "editor_test.mbt": [ "js" ] },
+)
+
+import {
+  "bobzhang/codemirror/modes/ttcn-cfg" @ttcn_cfg,
+} for "test"

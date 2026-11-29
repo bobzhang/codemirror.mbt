@@ -89,3 +89,33 @@ pub fn spans_from_code_units(
   }
   spans
 }
+
+///|
+/// Extract a JS slice for token classification without discarding unmatched
+/// boundary code units. Each unmatched unit becomes one replacement character.
+pub fn scalar_slice(line : String, start : Int32, end : Int32) -> String {
+  let i = if start < 0 {
+    (line.length() + start).max(0)
+  } else {
+    start.min(line.length())
+  }
+  let j = if end < 0 {
+    (line.length() + end).max(0)
+  } else {
+    end.min(line.length())
+  }
+  guard j > i else { return "" }
+  // A raw callback can start or end inside a scalar. Preserve the unmatched
+  // unit as a replacement for word lookup without constructing invalid UTF-16.
+  let split_start = line[i].is_trailing_surrogate()
+  let split_end = j < line.length() && line[j].is_trailing_surrogate()
+  if split_start || split_end {
+    let lo = if split_start { i + 1 } else { i }
+    let hi = if split_end { j - 1 } else { j }
+    (if split_start { "�" } else { "" }) +
+    line[lo:hi].to_owned() +
+    (if split_end { "�" } else { "" })
+  } else {
+    line[i:j].to_owned()
+  }
+}

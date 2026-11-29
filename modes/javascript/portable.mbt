@@ -104,6 +104,26 @@ pub fn State::line_reader(
   self : State,
   source : @tokenizer.Line,
 ) -> (Int32) -> (Int32, String?) {
+  let read = self.reader(source, @tokenizer.scalar_width)
+  pos => read(pos, pos)
+}
+
+///|
+/// Read one child transition at the current UTF-16 position while retaining
+/// the enclosing token start. A transition can return an empty token.
+pub fn State::raw_line_reader(
+  self : State,
+  source : @tokenizer.Line,
+) -> (Int32, Int32) -> (Int32, String?) {
+  self.reader(source, _ => 1)
+}
+
+///|
+fn State::reader(
+  self : State,
+  source : @tokenizer.Line,
+  width : (UInt16) -> Int32,
+) -> (Int32, Int32) -> (Int32, String?) {
   let line = source.text
   let mut pos = 0
   let stream : Cursor = {
@@ -112,14 +132,14 @@ pub fn State::line_reader(
     start: 0,
     line_start: source.start,
     whitespace_end: () => source.whitespace_end(),
-    width: @tokenizer.scalar_width,
+    width,
     indentation: () => source.indentation(),
     column: () => source.column(pos),
   }
-  start => {
+  (start, at) => {
     pos = start
     stream.start = start
-    stream.pos = start
+    stream.pos = at
     let style = self.read_token(stream)
     (stream.pos, style)
   }

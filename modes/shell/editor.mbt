@@ -10,7 +10,6 @@ impl @mode.ModeState for State with fn token(self, stream) {
     stream.pos,
     stream.start,
     stream.sol(),
-    _ => 1,
   )
   stream.pos = end
   style
