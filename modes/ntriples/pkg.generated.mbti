@@ -1,8 +1,16 @@
 // Generated using `moon info`, DON'T EDIT IT
 package "bobzhang/codemirror/modes/ntriples"
 
+import {
+  "bobzhang/codemirror/tokenizer",
+}
+
 // Values
 pub fn register() -> Unit
+
+pub fn tokenize(String) -> Array[Array[@tokenizer.Span]]
+
+pub fn tokenize_line(String) -> Array[@tokenizer.Span]
 
 // Errors
 
