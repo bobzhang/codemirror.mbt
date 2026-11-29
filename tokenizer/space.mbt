@@ -1,6 +1,6 @@
 ///|
 /// ECMAScript WhiteSpace and LineTerminator, as matched by StringStream.eatSpace.
-fn is_space(c : UInt16) -> Bool {
+pub fn is_space(c : UInt16) -> Bool {
   match c {
     0x0009..<=0x000D
     | 0x0020

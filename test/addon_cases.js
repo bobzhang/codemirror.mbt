@@ -518,7 +518,15 @@ ADDON_CASES.runmode_cmake = () => runModeTranscript("text/x-cmake",
   "set (VAR ${HOME})\r\n\"x${A}\\$B\n\n 😀\"\n'a $NO'\nmessage(\"𠮷\")\n# comment")
 ADDON_CASES.runmode_brainfuck = () => runModeTranscript("text/x-brainfuck",
   "[]+-<>.,\u00a0😀+\r\n#+ \n\n  +-\r+\n")
-ADDON_UPSTREAM.push('mode/brainfuck/brainfuck.js')
+ADDON_CASES.runmode_idl = () => runModeTranscript("text/x-idl",
+  'PRO 😀x, ABS(x)\r\nresult = -0x2F + .25D-2\nIF\u2003THEN\n"a""b"; 𠮷\nEND\n')
+ADDON_CASES.runmode_idl_multiplex = () => {
+  CodeMirror.defineMode("idl-delimiter-test", config => CodeMirror.multiplexingMode(
+    CodeMirror.getMode(config, "text/plain"),
+    {open: /@./, close: ";", mode: CodeMirror.getMode(config, "idl")}))
+  return runModeTranscript("idl-delimiter-test", "@😀𠮷+;\n@😀IF;")
+}
+ADDON_UPSTREAM.push('mode/brainfuck/brainfuck.js', 'mode/idl/idl.js')
 ADDON_UPSTREAM.push('mode/diff/diff.js', 'mode/properties/properties.js', 'mode/go/go.js', 'mode/pascal/pascal.js', 'mode/fortran/fortran.js', 'mode/cmake/cmake.js', 'mode/python/python.js', 'addon/wrap/hardwrap.js', 'addon/scroll/scrollpastend.js',
   'addon/scroll/simplescrollbars.js', 'addon/runmode/runmode.js', 'addon/runmode/colorize.js')
 

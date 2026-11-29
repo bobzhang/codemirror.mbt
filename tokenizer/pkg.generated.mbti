@@ -6,6 +6,8 @@ import {
 }
 
 // Values
+pub fn is_space(UInt16) -> Bool
+
 pub fn lines(String) -> Iter[String]
 
 pub fn scalar_width(UInt16) -> Int32
