@@ -94,3 +94,16 @@ test "a partial target index only answers when the examined units determine a ma
     }
   }
 }
+
+///|
+test "line terminators respect UTF-16 view bounds and choose the first match" {
+  let pad = "😀".repeat(510)
+  let line = "\r\n" + pad + "\u2029\u2028\n\r" + pad + "\r"
+  let view = line.unsafe_view(start=2, end=line.length() - 1)
+  let offset = pad.length()
+  for
+    start in [0, 1, 127, offset - 1, offset, offset + 1, offset + 2, offset + 3] {
+    assert_eq(first_line_terminator(view, start), offset.max(start))
+  }
+  assert_eq(first_line_terminator(view, offset + 4), view.length())
+}

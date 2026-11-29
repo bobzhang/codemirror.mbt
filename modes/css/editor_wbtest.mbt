@@ -20,3 +20,18 @@ test "CSS honors raw starts and signed or past-end positions inside composed mod
     assert_eq(s.pos, end)
   }
 }
+
+///|
+test "a CSS comment consumes a virtual prefix before an empty visible line" {
+  let state = @mode.start_state(
+    @mode.get_mode(@mode.ModeConfig::new(), @mode.ModeSpec::new("text/css")),
+  )
+  ignore(state.token(@mode.StringStream::new("/*")))
+  let empty = @mode.StringStream::new("")
+  empty.pos = -1
+  assert_eq(state.token(empty), Some("comment"))
+  assert_eq(empty.pos, 0)
+  let closer = @mode.StringStream::new("*/a")
+  assert_eq(state.token(closer), Some("comment"))
+  assert_eq(closer.pos, 2)
+}

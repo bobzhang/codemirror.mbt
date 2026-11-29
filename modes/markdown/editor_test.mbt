@@ -90,3 +90,19 @@ test "a host can replace fence text at every split in the permitted indentation"
     }
   }
 }
+
+///|
+test "shortening the visible input behind a link cursor keeps its raw position" {
+  let state = @mode.start_state(
+    @mode.get_mode(@mode.ModeConfig::new(), @mode.ModeSpec::new("markdown")),
+  )
+  let line = @mode.StringStream::new("[x](y)")
+  while line.pos < 3 {
+    line.start = line.pos
+    ignore(state.token(line))
+  }
+  line.start = line.pos
+  line.string = "[x"
+  assert_eq(state.token(line), Some("error"))
+  assert_eq(line.pos, 3)
+}

@@ -87,16 +87,22 @@ ADDON_CASES.runmode_markdown=async()=>{
     }
   }
   const work=[]
-  function boundedReads(size,budget,run) {
+  function boundedReads(size,budget,run,countSearch=false) {
     const original=String.prototype.charCodeAt
+    const indexOf=String.prototype.indexOf
     let reads=0
     try {
+      if(countSearch) String.prototype.indexOf=function(needle,from=0) {
+        const hit=indexOf.call(this,needle,from)
+        if(this.length===size) reads+=(hit<0?size:hit+needle.length)-from
+        return hit
+      }
       String.prototype.charCodeAt=function(i) {
         if(this.length===size) reads++
         return original.call(this,i)
       }
       work.push(run())
-    } finally {String.prototype.charCodeAt=original}
+    } finally {String.prototype.charCodeAt=original; String.prototype.indexOf=indexOf}
     if(reads>budget) throw Error('Markdown used '+reads+' source-unit reads')
   }
   for(const marker of ['# ','> ','- ','1) ','![alt](x) ','<https://a.b> ','[r]: u ','<a x="v"> ']) {
@@ -108,7 +114,7 @@ ADDON_CASES.runmode_markdown=async()=>{
   narrow.token(headingStream,headingState)
   headingStream.start=headingStream.pos
   boundedReads(heading.length,256,()=>[narrow.token(headingStream,headingState),headingStream.pos])
-  function budgetAt(line,at,opening) {
+  function budgetAt(line,at,opening,countSearch=false) {
     const stream=new CodeMirror.StringStream(line), state=CodeMirror.startState(narrow)
     if(opening) {
       const first=new CodeMirror.StringStream(opening)
@@ -116,13 +122,15 @@ ADDON_CASES.runmode_markdown=async()=>{
     }
     while(stream.pos<at){stream.start=stream.pos;narrow.token(stream,state)}
     stream.start=stream.pos
-    boundedReads(line.length,512,()=>[narrow.token(stream,state),stream.pos])
+    boundedReads(line.length,512,()=>[narrow.token(stream,state),stream.pos],countSearch)
   }
   for(const [open,close] of [['(',')'],['[',']']]){
     budgetAt('[x]'+open+'a'.repeat(32)+open+open+'x'+close.repeat(3)+' '+'😀'.repeat(16384),4)
   }
   budgetAt('a  b'+' '.repeat(32768),1)
   budgetAt('*x'+'*'.repeat(32768),0)
+  for(const sep of ['\r','\n','\u2028','\u2029']) budgetAt('[r]:'+sep+'😀'.repeat(32768),0,null,true)
+  budgetAt('~~~\n'+'😀'.repeat(32768),0)
   budgetAt('~x'+'~'.repeat(32768),0,'~~~javascript')
   for(const opening of ['~~~','~~~javascript']) budgetAt(' x'+' '.repeat(32768),0,opening)
   const labels='['.repeat(2048), stream=new CodeMirror.StringStream(labels), nestedLabelState=CodeMirror.startState(narrow)

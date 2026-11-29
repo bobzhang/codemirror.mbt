@@ -82,7 +82,7 @@ fn[T] Cursor::eat_while(self : Cursor[T], ch : String) -> Bool {
 ///|
 fn[T] Cursor::eat_space(self : Cursor[T]) -> Bool {
   let from = self.pos
-  if from >= 0 {
+  if from >= 0 && from < self.string.length() {
     self.pos = @tokenizer.whitespace_end(self.string, from)
   }
   self.pos != from
@@ -232,8 +232,7 @@ fn[T] Cursor::open_fence(self : Cursor[T]) -> (String, String)? {
   let info = @lexer.take_while(line, language, c => {
     @lexer.ascii_word(c) || c is ('/' | '+' | '#' | '-')
   })
-  let tail = line.unsafe_view(start=info, end=line.length())
-  guard !tail.contains_code_unit('`') && !tail.contains_code_unit('\n') else {
+  guard first_of(line[:], info, fence_info_delimiters) == line.length() else {
     return None
   }
   self.pos += line.length() - from
@@ -305,11 +304,49 @@ fn link_definition(line : String) -> Bool {
   }
   let colon = from + n + 1
   guard line.get(colon) == Some(':') else { return false }
-  let body = line.unsafe_view(start=colon + 1, end=line.length())
-  body.find_code_unit('\r') is None &&
-  body.find_code_unit('\n') is None &&
-  body.find_code_unit(0x2028) is None &&
-  body.find_code_unit(0x2029) is None
+  first_line_terminator(line[:], colon + 1) == line.length()
+}
+
+///|
+let line_terminators : FixedArray[UInt16] = ['\r', '\n', 0x2028, 0x2029]
+
+///|
+let fence_info_delimiters : FixedArray[UInt16] = ['`', '\n']
+
+///|
+fn first_line_terminator(line : StringView, from : Int32) -> Int32 {
+  first_of(line, from, line_terminators)
+}
+
+///|
+// Each new window is at most as large as the already examined prefix, after
+// the initial small window. An early match bounds the work; long runs benefit
+// from the core's fast UTF-16 search primitives.
+fn first_of(
+  line : StringView,
+  from : Int32,
+  markers : FixedArray[UInt16],
+) -> Int32 {
+  let from = from.max(0)
+  for start = from; start < line.length(); {
+    let size = (start - from).max(128).min(line.length() - start)
+    let end = start + size
+    let mut first = end
+    for marker in markers {
+      let part = line.unsafe_view(start~, end=first)
+      if part.find_code_unit(marker) is Some(n) {
+        first = start + n
+        if first == start {
+          return first
+        }
+      }
+    }
+    if first < end {
+      return first
+    }
+    continue end
+  }
+  line.length()
 }
 
 ///|
