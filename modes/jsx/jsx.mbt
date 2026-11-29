@@ -12,8 +12,8 @@ pub struct State {
 ///|
 let xml_options : Map[String, Json] = {
   "allowMissing": true,
-  "allowMissingTagName": true,
   "multilineTagIndentPastTag": false,
+  "allowMissingTagName": true,
 }
 
 ///|
@@ -84,8 +84,8 @@ pub fn State::tokenize_line(
     while true {
       let frame = routing.frame
       match
-        routing.before(frame, line, pos, child => {
-          child is JsChild(j) && j.expression_allowed(line, pos)
+        routing.before(frame, line, pos, (child, is_tag) => {
+          child is JsChild(j) && j.expression_allowed(line, pos) && is_tag()
         }) {
         Switch => continue
         Comment(next) => break (next, Some("comment"))

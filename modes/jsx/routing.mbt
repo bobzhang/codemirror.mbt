@@ -16,8 +16,8 @@ priv struct Frame[T] {
 ///|
 priv struct Routing[T] {
   mut frame : Frame[T]
+  mut generics : (String, Int32, Int32, Bool)?
   mut tag_end : (String, Int32, Int32, Bool)?
-  mut generics : (String, Int32, Int32, Set[Int32])?
   // Entering a child also advances the parent's parser over its embedded value.
   enter_xml : (T, Bool) -> T
   skip_expression : (T) -> Unit
@@ -33,66 +33,73 @@ priv enum Step {
 }
 
 ///|
-// The generic prefix is a nonempty sequence of ordinary code units or
-// <...> groups followed by comma, optional whitespace and >. Work backwards:
-// tail accepts zero more items, item accepts at least one, and after_close
-// resumes at the position following the nearest >.
+// An initial ordinary item or one complete <...> group must precede the comma.
+// Spaces after that comma use the ECMAScript whitespace class.
+fn generic_ending(text : StringView, needs_item : Bool) -> Bool {
+  let first = if needs_item { 1 } else { 0 }
+  guard first < text.length() else { return false }
+  // Only the final comma before the close could terminate the generic list.
+  let body = text.unsafe_view(start=first, end=text.length())
+  guard body.rev_find_code_unit(',') is Some(comma) else { return false }
+  lexmatch body.unsafe_view(start=comma, end=body.length()) with longest {
+    (
+      re"^,[\u0009-\u000d \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]*$",
+      after=_,
+    ) => true
+    _ => false
+  }
+}
+
+///|
 fn[T] Routing::generic_arrow(
   self : Routing[T],
   line : String,
   pos : Int32,
 ) -> Bool {
-  if self.generics is Some((cached, first, end, starts)) &&
+  if self.generics is Some((source, first, end, result)) &&
     first <= pos &&
     pos < end &&
-    cached.length() == line.length() &&
-    physical_equal(cached, line) {
-    return starts.contains(pos)
-  }
-  // The first > outside a <...> group terminates every candidate within
-  // this region. Independent script elements therefore inspect only their own
-  // tag, while a long comparison list without a closer shares a single scan.
-  let mut group = false
-  let end = for i = pos + 1; i < line.length(); i = i + 1 {
-    match line[i] {
-      '<' => group = true
-      '>' => if group { group = false } else { break i + 1 }
+    physical_equal(source, line) {
+    // Starts with another opener before the next > consume the same group.
+    if first == pos {
+      return result
+    }
+    let tail = line.unsafe_view(start=pos + 1, end~)
+    lexmatch tail with longest {
+      (re"^[^<>]*<", after=_) => return result
       _ => ()
     }
+  }
+  let (end, result) = for from = pos + 1; from < line.length(); {
+    let tail = line.unsafe_view(start=from, end=line.length())
+    guard tail.find_code_unit('>') is Some(n) else {
+      break (line.length(), false)
+    }
+    let close = from + n
+    let part = line.unsafe_view(start=from, end=close)
+    if part.find_code_unit('<') is None {
+      if from == pos + 1 {
+        return generic_ending(part, true)
+      }
+      break (close + 1, generic_ending(part, false))
+    }
+    let next = close + 1
+    // Consume short adjacent groups in one regular-expression pass. Bound
+    // this view so a long group body still uses the bulk delimiter search.
+    let window = line.unsafe_view(
+      start=next,
+      end=next + (line.length() - next).min(1024),
+    )
+    let skipped = lexmatch window with longest {
+      (re"^(?:[^<>]*<[^>]*>)+" as groups, after=_) => groups.length()
+      _ => 0
+    }
+    continue next + skipped
   } nobreak {
-    line.length()
+    (line.length(), false)
   }
-  let starts : Set[Int32] = Set([])
-  let mut tail = false
-  let mut item = false
-  let mut after_close = false
-  let mut spaced_close = false
-  for i = end - 1; i >= pos; i = i - 1 {
-    let c = line[i]
-    match c {
-      '<' => {
-        if item {
-          starts.insert(i)
-        }
-        item = after_close
-        tail = item
-      }
-      '>' => {
-        after_close = tail
-        item = false
-        tail = false
-      }
-      _ => {
-        item = tail
-        tail = item || (c == ',' && spaced_close)
-      }
-    }
-    if !@tokenizer.is_space(c) {
-      spaced_close = c == '>'
-    }
-  }
-  self.generics = Some((line, pos, end, starts))
-  starts.contains(pos)
+  self.generics = Some((line, pos, end, result))
+  result
 }
 
 ///|
@@ -163,14 +170,13 @@ fn[T] Routing::before(
   frame : Frame[T],
   line : String,
   pos : Int32,
-  allowed : (T) -> Bool,
+  allows_tag : (T, () -> Bool) -> Bool,
 ) -> Step {
   let ch = line.get(pos)
   match frame.section {
     JavaScript(_) => {
       if ch == Some('<') &&
-        !self.generic_arrow(line, pos) &&
-        allowed(frame.child) {
+        allows_tag(frame.child, () => !self.generic_arrow(line, pos)) {
         self.frame = {
           child: (self.enter_xml)(frame.child, false),
           section: Xml,

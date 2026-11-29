@@ -50,8 +50,9 @@ impl @mode.ModeState for Editor with fn copy(self) {
 impl @mode.ModeState for Editor with fn token(self, stream) {
   let frame = self.routing.frame
   match
-    self.routing.before(frame, stream.string, stream.pos, child => {
+    self.routing.before(frame, stream.string, stream.pos, (child, is_tag) => {
       self.js_mode.stream_funcs.get("expressionAllowed") is Some(f) &&
+      is_tag() &&
       f(stream, child) is True
     }) {
     Switch => None

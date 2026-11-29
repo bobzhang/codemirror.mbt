@@ -177,7 +177,10 @@ fn in_text(input : Cursor, st : State) -> String? {
       Some(if ok && input.eat(';') { "atom" } else { "error" })
     }
     _ => {
-      ignore(input.take(c => !(c is ('<' | '&')) && input.text_stop != Some(c)))
+      match input.text_stop {
+        None => ignore(input.take(c => !(c is ('<' | '&'))))
+        Some(stop) => ignore(input.take(c => !(c is ('<' | '&')) && c != stop))
+      }
       None
     }
   }

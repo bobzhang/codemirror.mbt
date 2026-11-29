@@ -84,4 +84,55 @@ test "JSX uses a registered MoonBit base's expression callbacks" {
   assert_eq(state.inner_mode().unwrap().0.name, child.name)
   stream.start = stream.pos
   assert_eq(state.token(stream), Some("custom"))
+  let generic = @mode.StringStream::new("<T,>(x: T)")
+  assert_eq(@mode.start_state(mode).token(generic), Some("custom"))
+  assert_eq(allowed, [0])
+  assert_eq(skipped, [true])
+}
+
+///|
+priv struct ObservedState {
+  inner : &@mode.ModeState
+  reads : Array[String]
+}
+
+///|
+impl @mode.ModeState for ObservedState with fn copy(self) {
+  { ..self, inner: self.inner.copy(), }
+}
+
+///|
+impl @mode.ModeState for ObservedState with fn token(self, stream) {
+  self.inner.token(stream)
+}
+
+///|
+impl @mode.ModeState for ObservedState with fn get(self, key) {
+  self.reads.push(key)
+  self.inner.get(key)
+}
+
+///|
+test "the built-in expression callback still honors a wrapped base state's getters" {
+  let config = @mode.ModeConfig::new()
+  let js = @mode.get_mode(config, @mode.ModeSpec::new("javascript"))
+  let reads = []
+  let wrapped = @mode.Mode::new("portable-jsx-borrowed-predicate", base => ObservedState::{
+    inner: @mode.start_state(js, base~),
+    reads,
+  })
+  wrapped.stream_funcs["expressionAllowed"] = js.stream_funcs["expressionAllowed"]
+  @mode.define_mode(wrapped.name, (_, _) => wrapped)
+  let editor = @jsx.jsx_mode(config, {
+    name: "jsx",
+    options: { "base": Json::string(wrapped.name) },
+  })
+  let state = @mode.start_state(editor)
+  assert_eq(
+    state.token(@mode.StringStream::new("<T,>(x:T)=>x")),
+    Some("operator"),
+  )
+  assert_eq(reads.length(), 0)
+  ignore(@mode.start_state(editor).token(@mode.StringStream::new("<A/>")))
+  assert_true(reads.contains("tokenizeIsBase"))
 }

@@ -78,6 +78,21 @@ ADDON_CASES.runmode_jsx = async () => {
   const bracedTokens=scanAll(scripts,CodeMirror.startState(scripts),new CodeMirror.StringStream(
     braced+'<img alt="'+'x'.repeat(4096)+'">'))
   out.push(["braced JSX siblings",bracedTokens.filter(([t,s])=>t==="x"&&s==="variable").length])
+  const compareScripts='<script type="text/jsx">if(a<b) f()</script>'.repeat(32)
+  const img='<img src="data:image/png;base64,'+'x'.repeat(262144)+'">'
+  for (const suffix of [
+    img, '<img alt="'+'1,'.repeat(65536)+'">',
+    img+'<script type="text/jsx">const id=<T,>(x:T)=>x; const view=<A/></script>',
+    '<svg>'+'<path d="M0,0L10,10Z"/>'.repeat(2048)+'</svg>',
+  ]) {
+    const compared=scanAll(scripts,CodeMirror.startState(scripts),new CodeMirror.StringStream(compareScripts+suffix))
+    out.push(["comparison scripts",compared.filter(([text,style])=>text==="<" && style==="operator").length,
+      compared.filter(([text,style])=>text==="A" && style==="tag").length])
+  }
+  const attrScripts='<script type="text/jsx">const v=<A ok={a<b}/></script>'.repeat(32)
+  const svg='<svg>'+'<path d="M0,0L10,10Z"/>'.repeat(2048)+'</svg>'
+  const attrTokens=scanAll(scripts,CodeMirror.startState(scripts),new CodeMirror.StringStream(attrScripts+svg))
+  out.push(["attribute comparisons",attrTokens.filter(([text,style])=>text==="A"&&style==="tag").length])
   // Both versions of the MoonBit JS bridge advance a negative position once
   // and clamp a negative token start. Pin its two public results separately
   // from the raw mode callbacks, whose signed positions are tested in MoonBit.
