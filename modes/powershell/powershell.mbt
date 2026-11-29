@@ -41,10 +41,12 @@ fn token_base(stream : Cursor, state : State) -> String? {
       }
     None => ()
   }
-  let spaces = @tokenizer.whitespace_end(stream.line, stream.pos.max(0))
-  if stream.pos >= 0 && spaces > stream.pos {
-    stream.pos = spaces
-    return None
+  if stream.pos >= 0 {
+    let spaces = @tokenizer.whitespace_end(stream.line, stream.pos)
+    if spaces > stream.pos {
+      stream.pos = spaces
+      return None
+    }
   }
   if stream.eat('(') {
     state.bracket_nesting += 1

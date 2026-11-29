@@ -11,7 +11,7 @@ ADDON_CASES.runmode_powershell = async () => {
   const mode = CodeMirror.getMode({}, 'powershell'), state = CodeMirror.startState(mode)
   function line(st, text, origin = 0) {
     const stream = new CodeMirror.StringStream(text, 4), out = []
-    stream.lineStart = origin
+    stream.pos = stream.lineStart = origin
     for (let i = 0; !stream.eol(); ++i) {
       if (i > text.length * 4 + 3) throw Error('PowerShell did not advance')
       stream.start = stream.pos
@@ -21,8 +21,9 @@ ADDON_CASES.runmode_powershell = async () => {
     return out
   }
   const rows = [line(state, '@"'), line(state, 'A$("B$(1+2)C")D😀')]
+  rows.push(line(state, 'value $('))
   const copy = CodeMirror.copyState(mode, state)
-  rows.push(line(copy, ' "__'), line(state, 'z"@;42', 1), line(copy, '"@'), line(copy, 'Get-ChildItem'))
+  rows.push(line(state, '1)original'), line(copy, '2)copy'), line(state, 'z"@;42', 1), line(copy, '"@'), line(copy, 'Get-ChildItem'))
   return JSON.stringify([names, rows, runModeTranscript('application/x-powershell', demo),
     runModeTranscript('powershell', "0xeL 12. 1.e2 .2dKB 12.5e-2tb C:\\test get-x--- $$ $? ${abc\nb😀} <# x\n#> @("),
     runModeTranscript('powershell', 'if-or -Icontains-foo abc--- @\"x @q A: _:' )])

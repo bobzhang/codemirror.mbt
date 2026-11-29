@@ -116,6 +116,32 @@ fn number_end(line : String, pos : Int32) -> Int32? {
 }
 
 ///|
+/// Check a finite word list, including its following ASCII boundary.
+/// A failed candidate only needs one code unit beyond the longest entry.
+fn listed_end(
+  line : String,
+  pos : Int32,
+  entries : Set[String],
+  longest : Int32,
+  accept : (UInt16) -> Bool,
+) -> Int32? {
+  let limit = (pos + longest + 1).min(line.length())
+  let end = for i = pos + 1; i < limit; i = i + 1 {
+    if !accept(line[i]) {
+      break i
+    }
+  } nobreak {
+    limit
+  }
+  if end - pos <= longest &&
+    entries.contains(line[pos:end].to_owned().to_lower()) {
+    Some(end)
+  } else {
+    None
+  }
+}
+
+///|
 fn literal(line : String, pos : Int32) -> (Int32, String)? {
   guard line.get(pos) is Some(c) else { return None }
   let next = line.get(pos + 1)
@@ -123,9 +149,7 @@ fn literal(line : String, pos : Int32) -> (Int32, String)? {
     return Some((end, "number"))
   }
   if c == '-' && next is Some('a'..<='z' | 'A'..<='Z') {
-    let end = @lexer.take_while(line, pos + 1, @lexer.ascii_word)
-    if end - pos <= 13 &&
-      word_operators.contains(line[pos:end].to_owned().to_lower()) {
+    if listed_end(line, pos, word_operators, 13, @lexer.ascii_word) is Some(end) {
       return Some((end, "operator"))
     }
   }
@@ -165,13 +189,11 @@ fn literal(line : String, pos : Int32) -> (Int32, String)? {
     return Some((word_end, style))
   }
   if c == '$' {
-    let end = if next is Some('$' | '?' | '^' | '_') &&
+    if next is Some('$' | '?' | '^' | '_') &&
       !(line.get(pos + 2) is Some(n) && name_char(n)) {
       return Some((pos + 2, "builtin"))
-    } else {
-      @lexer.take_while(line, pos + 1, name_char)
     }
-    if end - pos <= 33 && builtins.contains(line[pos:end].to_owned().to_lower()) {
+    if listed_end(line, pos, builtins, 33, name_char) is Some(end) {
       return Some((end, "builtin"))
     }
   }
