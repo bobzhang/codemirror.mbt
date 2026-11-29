@@ -413,6 +413,9 @@ fn[T] MdState::leave_fence(self : MdState[T]) -> Unit {
 ///|
 fn[T] local_block(stream : Cursor[T], st : MdState[T]) -> String? {
   if st.indentation < st.list_stack.last().unwrap_or(0) {
+    if st.conf.highlight_formatting {
+      st.formatting = Some(["code-block"])
+    }
     st.leave_fence()
     return switch_block(stream, st, BlockNormal)
   }
@@ -947,6 +950,10 @@ fn[T] MdState::read(
 ) -> String? {
   self.formatting = None
   if !same_line {
+    // A copied editor state may continue on another line after only the indent.
+    if self.f == ClosingFence {
+      self.f = Local
+    }
     self.header = 0
     self.hr = false
     if stream.matches(blank_re) {
@@ -970,6 +977,10 @@ fn[T] MdState::read(
       if width >= list_indent &&
         width <= list_indent + 3 &&
         is_fence_end(stream.string, end, opening) {
+        if self.local_state is None {
+          self.indentation = width
+          self.indentation_diff = None
+        }
         self.f = ClosingFence
         if end > from {
           stream.pos += end - from

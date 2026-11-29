@@ -1,0 +1,28 @@
+///|
+test "copying after the indent of a closer can resume on a different JavaScript line" {
+  let state = @mode.start_state(
+    @mode.get_mode(@mode.ModeConfig::new(), @mode.ModeSpec::new("markdown")),
+  )
+  let line = @mode.StringStream::new("~~~javascript")
+  assert_eq(state.token(line), Some("comment"))
+  let closer = @mode.StringStream::new("  ~~~")
+  assert_eq(state.token(closer), None)
+  assert_eq(closer.pos, 2)
+  let fork = state.copy()
+  let replacement = @mode.StringStream::new("const x = 1")
+  assert_eq(fork.token(replacement), Some("keyword"))
+  assert_eq(replacement.pos, 5)
+  closer.start = closer.pos
+  assert_eq(state.token(closer), Some("comment"))
+}
+
+///|
+test "plain fences expose the actual closing line indentation" {
+  let state = @mode.start_state(
+    @mode.get_mode(@mode.ModeConfig::new(), @mode.ModeSpec::new("markdown")),
+  )
+  ignore(state.token(@mode.StringStream::new("~~~")))
+  let closer = @mode.StringStream::new("   ~~~")
+  ignore(state.token(closer))
+  assert_eq(state.get("indentation"), Json::number(3))
+}
