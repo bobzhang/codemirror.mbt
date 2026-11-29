@@ -118,51 +118,53 @@ pub fn State::tokenize_line(
   }
   let source = @tokenizer.Line::new(line, tab_size~)
   let mut active : (Embedded, Int32?, (Int32, Int32) -> (Int32, String?))? = None
-  @lexer.spans_from_code_units(line, start => {
-    let stream : Stream[Embedded] = {
-      string: line,
-      start,
-      pos: start,
-      line_start: 0,
-      slice: (a, b) => line.clamped_view(start=a, end=b).to_owned(),
-      column_at: at => source.column(at),
-      find_column: (end, goal) => {
-        let mut col = 0
-        let mut i = 0
-        while i < end && col < goal {
-          col += if line[i] == '\t' {
-            source.tab_size() - col % source.tab_size()
+  let stream : Stream[Embedded] = {
+    string: line,
+    start: 0,
+    pos: 0,
+    line_start: 0,
+    slice: (a, b) => line.clamped_view(start=a, end=b).to_owned(),
+    column_at: at => source.column(at),
+    find_column: (end, goal) => {
+      let mut col = 0
+      let mut i = 0
+      while i < end && col < goal {
+        col += if line[i] == '\t' {
+          source.tab_size() - col % source.tab_size()
+        } else {
+          1
+        }
+        i += 1
+      }
+      i
+    },
+    child: (child, s, offset) => {
+      let origin = offset.unwrap_or(0)
+      let read = match active {
+        Some((prev, at, read)) if physical_equal(prev, child) && at == offset =>
+          read
+        _ => {
+          let visible = if origin == 0 {
+            source
           } else {
-            1
+            @tokenizer.Line::new(
+              line.clamped_view(start=origin).to_owned(),
+              tab_size~,
+            )
           }
-          i += 1
+          let read = child.reader(visible)
+          active = Some((child, offset, read))
+          read
         }
-        i
-      },
-      child: (child, s, offset) => {
-        let origin = offset.unwrap_or(0)
-        let read = match active {
-          Some((prev, at, read)) if physical_equal(prev, child) && at == offset =>
-            read
-          _ => {
-            let visible = if origin == 0 {
-              source
-            } else {
-              @tokenizer.Line::new(
-                line.clamped_view(start=origin).to_owned(),
-                tab_size~,
-              )
-            }
-            let read = child.reader(visible)
-            active = Some((child, offset, read))
-            read
-          }
-        }
-        let (end, style) = read(s.start - origin, s.pos - origin)
-        s.pos = end + origin
-        style
-      },
-    }
+      }
+      let (end, style) = read(s.start - origin, s.pos - origin)
+      s.pos = end + origin
+      style
+    },
+  }
+  @lexer.spans_from_code_units(line, start => {
+    stream.start = start
+    stream.pos = start
     for _ in 0..<10 {
       let style = self.model.token(stream)
       if stream.pos > start {
