@@ -97,12 +97,19 @@ fn number_end(line : String, pos : Int32) -> Int32 {
 }
 
 ///|
-fn word(line : String, start : Int32) -> String {
-  let end = @lexer.take_while(line, start, @lexer.ascii_word)
+fn keyword_candidate(line : String, start : Int32) -> String {
+  // "suchthat" and "elsecase" are the longest Oz keywords.
+  let mut end = start
+  while end < line.length() && @lexer.ascii_word(line[end]) {
+    if end - start == 8 {
+      return ""
+    }
+    end += 1
+  }
   if end == start {
     ""
   } else {
-    line[start:end].to_owned()
+    line.unsafe_view(start~, end~).to_owned()
   }
 }
 
@@ -209,7 +216,7 @@ fn State::read(self : State, line : String, pos : Int32) -> (Int32, String?) {
     }
   }
   if first is Some('a'..<='z') {
-    let name = word(line, at)
+    let name = keyword_candidate(line, at)
     if atoms.contains(name) {
       return (pos + name.length(), Some("atom"))
     }
@@ -278,7 +285,7 @@ fn State::read(self : State, line : String, pos : Int32) -> (Int32, String?) {
 ///|
 /// Indentation for a prospective line, accounting for middle and closing keywords.
 pub fn State::indentation(self : State, after : String) -> Int32 {
-  let first = word(after, @tokenizer.whitespace_end(after, 0))
+  let first = keyword_candidate(after, @tokenizer.whitespace_end(after, 0))
   if first == "end" || middle_set.contains(first) || after.contains("[]") {
     self.indent_unit * (self.depth - 1)
   } else {

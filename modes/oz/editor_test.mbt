@@ -26,3 +26,17 @@ test "a negative Oz comment cursor consumes one empty unit and resumes on the ne
   assert_eq(state.token(line), Some("comment"))
   assert_eq(line.pos, 2)
 }
+
+///|
+test "negative Oz cursors test complete keyword boundaries on long identifiers" {
+  let m = @mode.get_mode(@mode.ModeConfig::new(), @mode.ModeSpec::new("oz"))
+  let s = @mode.start_state(m)
+  let base = "suchthat"
+  let line = @mode.StringStream::new(base + "a".repeat(4096))
+  line.pos = -line.string.length()
+  assert_eq(s.token(line), Some("variable"))
+  assert_eq(line.pos, 1 - line.string.length())
+  let keyword = @mode.StringStream::new(base + " ")
+  assert_eq(s.token(keyword), Some("keyword"))
+  assert_eq(keyword.pos, 8)
+}

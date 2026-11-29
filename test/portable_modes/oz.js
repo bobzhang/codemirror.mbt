@@ -12,10 +12,12 @@ ADDON_CASES.runmode_oz = async () => {
       stream.start = stream.pos
       const style = mode.token(stream, target)
       out.push([stream.current(), style, stream.pos])
-      if (stream.pos === stream.start && ++retries > 5) throw Error("Oz did not advance")
+      retries = stream.pos === stream.start ? retries + 1 : 0
+      if (retries > 1) throw Error("Oz did not advance")
     }
     out.push(mode.indent(target, "end", "end"))
   }
+  scan("proc $ ".repeat(6), state)
   scan("class Bad", state)
   scan("meth `name` `greedy`", state)
   scan("fun {F x} if x then x else 0 end end", state)
