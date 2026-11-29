@@ -1,265 +1,289 @@
-// Velocity templates mode (port of mode/velocity/velocity.js).
+///|
+let keywords : Array[StringView] = keywords_str.split(" ").collect()
 
 ///|
-using @js {type RegExp}
+let functions : Array[StringView] = functions_str.split(" ").collect()
 
 ///|
-fn parse_words(s : String) -> Map[String, Unit] {
-  let m = Map([])
-  for w in @js.str_split(s, " ") {
-    m[w] = ()
-  }
-  m
-}
+let specials : Array[StringView] = specials_str.split(" ").collect()
 
 ///|
-let keywords : Map[String, Unit] = parse_words(keywords_str)
-
-///|
-let functions : Map[String, Unit] = parse_words(functions_str)
-
-///|
-let specials : Map[String, Unit] = parse_words(specials_str)
-
-///|
-let operator_re : RegExp = RegExp::new("[+\\-*&%=<>!?:\\/|]")
-
-///|
-let punc_re : RegExp = RegExp::new("[\\[\\]{}\\(\\),;\\.]")
-
-///|
-let digit_re : RegExp = RegExp::new("\\d")
-
-///|
-let number_re : RegExp = RegExp::new("[\\w\\.]")
-
-///|
-let unparsed_re : RegExp = RegExp::new(" *\\[ *\\[")
-
-///|
-let var_re : RegExp = RegExp::new("[\\w\\d\\$_\\.{}-]")
-
-///|
-let word_re : RegExp = RegExp::new("[\\w\\$_{}@]")
-
-///|
-let directive_re : RegExp = RegExp::new("^#@?[a-z0-9_]+ *$", flags="i")
-
-///|
-priv enum Tok {
-  Base
-  Str(String)
+priv enum Context {
+  Text
+  Quoted(UInt16)
   Comment
   Unparsed
 }
 
 ///|
-priv struct VelocityState {
-  mut tokenize : Tok
-  mut before_params : Bool
-  mut in_params : Bool
-  mut in_string : Bool
-  mut last_token_was_builtin : Bool
+pub struct State {
+  priv mut context : Context
+  priv mut before_params : Bool
+  priv mut in_params : Bool
+  priv mut in_string : Bool
+  priv mut last_builtin : Bool
 }
 
 ///|
-fn chain(
-  stream : @mode.StringStream,
-  state : VelocityState,
-  f : Tok,
-) -> String? {
-  state.tokenize = f
-  run(f, stream, state)
+pub fn State::new() -> State {
+  {
+    context: Text,
+    before_params: false,
+    in_params: false,
+    in_string: false,
+    last_builtin: false,
+  }
 }
 
 ///|
-fn token_base(stream : @mode.StringStream, state : VelocityState) -> String? {
-  let before_params = state.before_params
-  state.before_params = false
-  let ch = stream.next().unwrap_or("")
-  if ch == "'" && !state.in_string && state.in_params {
-    // start of unparsed string
-    state.last_token_was_builtin = false
-    chain(stream, state, Str(ch))
-  } else if ch == "\"" {
-    // start of parsed string
-    state.last_token_was_builtin = false
-    if state.in_string {
-      state.in_string = false
-      Some("string")
-    } else if state.in_params {
-      chain(stream, state, Str(ch))
-    } else {
-      None
-    }
-  } else if punc_re.matches(ch) {
-    if ch == "(" && before_params {
-      state.in_params = true
-    } else if ch == ")" {
-      state.in_params = false
-      state.last_token_was_builtin = true
-    }
-    None
-  } else if digit_re.matches(ch) {
-    state.last_token_was_builtin = false
-    ignore(stream.eat_while_re(number_re))
-    Some("number")
-  } else if ch == "#" && stream.eat("*") is Some(_) {
-    // multi line comment
-    state.last_token_was_builtin = false
-    chain(stream, state, Comment)
-  } else if ch == "#" && stream.matches(unparsed_re) {
-    // unparsed content
-    state.last_token_was_builtin = false
-    chain(stream, state, Unparsed)
-  } else if ch == "#" && stream.eat("#") is Some(_) {
-    // single line comment
-    state.last_token_was_builtin = false
-    stream.skip_to_end()
-    Some("comment")
-  } else if ch == "$" {
-    // variable
-    ignore(stream.eat("!"))
-    ignore(stream.eat_while_re(var_re))
-    if specials.contains(stream.current()) {
-      Some("keyword")
-    } else {
-      state.last_token_was_builtin = true
-      state.before_params = true
-      Some("builtin")
-    }
-  } else if operator_re.matches(ch) {
-    state.last_token_was_builtin = false
-    ignore(stream.eat_while_re(operator_re))
-    Some("operator")
+fn operator(c : UInt16) -> Bool {
+  c
+  is ('+'
+  | '-'
+  | '*'
+  | '&'
+  | '%'
+  | '='
+  | '<'
+  | '>'
+  | '!'
+  | '?'
+  | ':'
+  | '/'
+  | '|')
+}
+
+///|
+fn slice_index(line : String, index : Int32) -> Int32 {
+  if index < 0 {
+    (line.length() + index).max(0)
   } else {
-    // get the whole word
-    ignore(stream.eat_while_re(word_re))
-    let word = stream.current()
+    index.min(line.length())
+  }
+}
+
+///|
+fn directive(line : String, start : Int32, end : Int32) -> Bool {
+  let from = start + (if line.get(start + 1) == Some('@') { 2 } else { 1 })
+  let mut i = from
+  while i < end && @lexer.ascii_word(line[i]) {
+    i += 1
+  }
+  guard i > from else { return false }
+  while i < end && line[i] == ' ' {
+    i += 1
+  }
+  i == end
+}
+
+///|
+fn unparsed_start(line : String, pos : Int32) -> Int32? {
+  let first = @lexer.take_while(line, pos, c => c == ' ')
+  guard line.get(first) == Some('[') else { return None }
+  let second = @lexer.take_while(line, first + 1, c => c == ' ')
+  if line.get(second) == Some('[') {
+    Some(second + 1)
+  } else {
+    None
+  }
+}
+
+///|
+fn State::read_context(
+  self : State,
+  line : String,
+  pos : Int32,
+) -> (Int32, String?) {
+  let mut i = pos.max(-1)
+  match self.context {
+    Text => abort("expected a Velocity string, comment or unparsed block")
+    Quoted(quote) => {
+      let mut escaped = false
+      while i < line.length() {
+        let ch = line.get(i)
+        i += 1
+        if ch == Some(quote) && !escaped {
+          self.context = Text
+          break
+        }
+        if quote == '"' && line.get(i) == Some('$') && !escaped {
+          self.in_string = true
+          self.context = Text
+          break
+        }
+        escaped = !escaped && ch == Some('\\')
+      }
+      (i, Some("string"))
+    }
+    Comment => {
+      let mut star = false
+      while i < line.length() {
+        let ch = line.get(i)
+        i += 1
+        if ch == Some('#') && star {
+          self.context = Text
+          break
+        }
+        star = ch == Some('*')
+      }
+      (i, Some("comment"))
+    }
+    Unparsed => {
+      let mut brackets = 0
+      while i < line.length() {
+        let ch = line.get(i)
+        i += 1
+        match ch {
+          Some('#') if brackets == 2 => {
+            self.context = Text
+            break
+          }
+          Some(']') => brackets += 1
+          Some(' ') => ()
+          _ => brackets = 0
+        }
+      }
+      (i, Some("meta"))
+    }
+  }
+}
+
+///|
+fn State::read(
+  self : State,
+  line : String,
+  pos : Int32,
+  token_start : Int32,
+) -> (Int32, String?) {
+  if line.get(pos) is Some(c) && @tokenizer.is_space(c) {
+    return (@tokenizer.whitespace_end(line, pos), None)
+  }
+  guard self.context is Text else { return self.read_context(line, pos) }
+  let before = self.before_params
+  self.before_params = false
+  let first = line.get(pos)
+  let mut end = if pos < line.length() { pos + 1 } else { pos }
+  match first {
+    Some('\'') if self.in_params && !self.in_string => {
+      self.last_builtin = false
+      self.context = Quoted('\'')
+      return self.read_context(line, end)
+    }
+    Some('"') => {
+      self.last_builtin = false
+      if self.in_string {
+        self.in_string = false
+        return (end, Some("string"))
+      }
+      if self.in_params {
+        self.context = Quoted('"')
+        return self.read_context(line, end)
+      }
+      return (end, None)
+    }
+    Some('[' | ']' | '{' | '}' | '(' | ')' | ',' | ';' | '.') => {
+      if first == Some('(') && before {
+        self.in_params = true
+      }
+      if first == Some(')') {
+        self.in_params = false
+        self.last_builtin = true
+      }
+      return (end, None)
+    }
+    Some('0'..<='9') => {
+      self.last_builtin = false
+      return (
+        @lexer.take_while(line, end, c => @lexer.ascii_word(c) || c == '.'),
+        Some("number"),
+      )
+    }
+    Some('#') if line.get(end) == Some('*') => {
+      self.last_builtin = false
+      self.context = Comment
+      return self.read_context(line, end + 1)
+    }
+    Some('#') if unparsed_start(line, end) is Some(after) => {
+      self.last_builtin = false
+      self.context = Unparsed
+      return self.read_context(line, after)
+    }
+    Some('#') if line.get(end) == Some('#') => {
+      self.last_builtin = false
+      return (line.length(), Some("comment"))
+    }
+    Some('$') => {
+      if line.get(end) == Some('!') {
+        end += 1
+      }
+      end = @lexer.take_while(line, end, c => {
+        @lexer.ascii_word(c) || c is ('$' | '.' | '{' | '}' | '-')
+      })
+      let from = slice_index(line, token_start)
+      if from < end && line[from] == '$' && specials.contains(line[from:end]) {
+        return (end, Some("keyword"))
+      }
+      self.last_builtin = true
+      self.before_params = true
+      return (end, Some("builtin"))
+    }
+    Some(c) if operator(c) => {
+      self.last_builtin = false
+      return (@lexer.take_while(line, end, operator), Some("operator"))
+    }
+    _ => ()
+  }
+  if end >= 0 && end < line.length() {
+    end = @lexer.take_while(line, end, c => {
+      @lexer.ascii_word(c) || c is ('$' | '{' | '}' | '@')
+    })
+  }
+  let from = slice_index(line, token_start)
+  let until = slice_index(line, end)
+  if from < until &&
+    line[from] == '#' &&
+    !line[until - 1].is_leading_surrogate() {
+    let word = line[from:until]
     if keywords.contains(word) {
-      return Some("keyword")
+      return (end, Some("keyword"))
     }
     if functions.contains(word) ||
       (
-        directive_re.matches(stream.current()) &&
-        stream.peek() == Some("(") &&
-        !functions.contains(@js.to_lower(word))
+        line.get(end) == Some('(') &&
+        directive(line, from, until) &&
+        !functions.any(f => f.equal_ignore_ascii_case(word))
       ) {
-      state.before_params = true
-      state.last_token_was_builtin = false
-      return Some("keyword")
-    }
-    if state.in_string {
-      state.last_token_was_builtin = false
-      return Some("string")
-    }
-    let wlen = word.length()
-    if stream.pos > wlen &&
-      @js.str_char_at(stream.string, stream.pos - wlen - 1) == "." &&
-      state.last_token_was_builtin {
-      return Some("builtin")
-    }
-    // default: just a "word"
-    state.last_token_was_builtin = false
-    None
-  }
-}
-
-///|
-fn run(
-  tok : Tok,
-  stream : @mode.StringStream,
-  state : VelocityState,
-) -> String? {
-  match tok {
-    Base => token_base(stream, state)
-    Str(quote) => {
-      let mut escaped = false
-      let mut end = false
-      while stream.next() is Some(next) {
-        if next == quote && !escaped {
-          end = true
-          break
-        }
-        if quote == "\"" && stream.peek() == Some("$") && !escaped {
-          state.in_string = true
-          end = true
-          break
-        }
-        escaped = !escaped && next == "\\"
-      }
-      if end {
-        state.tokenize = Base
-      }
-      Some("string")
-    }
-    Comment => {
-      let mut maybe_end = false
-      while stream.next() is Some(ch) {
-        if ch == "#" && maybe_end {
-          state.tokenize = Base
-          break
-        }
-        maybe_end = ch == "*"
-      }
-      Some("comment")
-    }
-    Unparsed => {
-      let mut maybe_end = 0
-      while stream.next() is Some(ch) {
-        if ch == "#" && maybe_end == 2 {
-          state.tokenize = Base
-          break
-        }
-        if ch == "]" {
-          maybe_end += 1
-        } else if ch != " " {
-          maybe_end = 0
-        }
-      }
-      Some("meta")
+      self.before_params = true
+      self.last_builtin = false
+      return (end, Some("keyword"))
     }
   }
-}
-
-///|
-impl @mode.ModeState for VelocityState with fn copy(self) {
-  { ..self, }
-}
-
-///|
-impl @mode.ModeState for VelocityState with fn token(self, stream) {
-  if stream.eat_space() {
-    return None
+  if self.in_string {
+    self.last_builtin = false
+    return (end, Some("string"))
   }
-  run(self.tokenize, stream, self)
+  let word_length = (until - from).max(0)
+  if self.last_builtin &&
+    end > word_length &&
+    line.get(end - word_length - 1) == Some('.') {
+    return (end, Some("builtin"))
+  }
+  self.last_builtin = false
+  (end, None)
 }
 
 ///|
-pub fn register() -> Unit {
-  @mode.define_mode("velocity", (_, _) => {
-    @mode.Mode::new(
-      "velocity",
-      _ => {
-        let st : VelocityState = {
-          tokenize: Base,
-          before_params: false,
-          in_params: false,
-          in_string: false,
-          last_token_was_builtin: false,
-        }
-        st
-      },
-      block_comment_start="#*",
-      block_comment_end="*#",
-      line_comment="##",
-      props={ "fold": Json::string("velocity") },
-    )
-  })
-  @mode.define_mime("text/velocity", @mode.ModeSpec::new("velocity"))
+/// Tokenize a template line, retaining comments, literal blocks and directive context.
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+) -> Array[@tokenizer.Span] {
+  @lexer.spans_from_code_units(line, pos => self.read(line, pos, pos))
 }
 
 ///|
-fn init {
-  register()
+/// Return line-relative UTF-16 spans for a Velocity template.
+pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new()
+  @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }
