@@ -220,15 +220,13 @@ fn State::read_token(state : State, stream : StringStream) -> String? {
 }
 
 ///|
-fn starts_label(text : String, keyword : String) -> Bool {
+fn starts_label(text : StringView, keyword : String) -> Bool {
   text.has_prefix(keyword) &&
   (text.length() == keyword.length() || !ascii_word(text[keyword.length()]))
 }
 
 ///|
-/// Compute indentation before tokenizing a line, given its text after leading whitespace.
-/// Returns None inside a continued string or comment, as in CodeMirror.
-pub fn State::indent(self : State, text_after : String) -> Int32? {
+fn State::indent_after(self : State, text_after : StringView) -> Int32? {
   if self.tokenize is Some(_) {
     return None
   }

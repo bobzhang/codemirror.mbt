@@ -142,7 +142,10 @@ test "aligned and closing delimiters" {
     (0, 4, "next", Some("variable")),
     (4, 5, ",", None),
   ])
-  check_line(state, ")", Some(5), [(0, 1, ")", None)])
+  check_line(state, "\u{1680}\u{202F})", Some(5), [
+    (0, 2, "\u{1680}\u{202F}", None),
+    (2, 3, ")", None),
+  ])
   check_line(state, "a[", Some(0), [
     (0, 1, "a", Some("variable")),
     (1, 2, "[", None),
@@ -176,7 +179,7 @@ test "standalone indentation follows ECMAScript whitespace and tab stops" {
   let tokens = state.tokenize_line("\u{FEFF}\tf(α,", tab_size=4)
   assert_eq(tokens[0], { start: 0, end: 2, text: "\u{FEFF}\t", style: None, })
   assert_eq(state.indent("next"), Some(6))
-  assert_eq(state.indent(")"), Some(5))
+  assert_eq(state.indent("\u{1680}\u{202F})"), Some(5))
   // U+0085 is Unicode whitespace but not ECMAScript whitespace.
   let nel = @go.tokenize("\u{85}x")
   assert_eq(nel[0], [

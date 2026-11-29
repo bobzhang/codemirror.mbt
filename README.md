@@ -132,8 +132,8 @@ let token = lines[1][0] // text "变量😀x", style Some("variable"), offsets 0
 ```
 
 Token offsets are UTF-16 code units relative to each line. For incremental
-input, keep a `@go.State::new()` across lines. Call `state.indent(text_after)`
-with leading whitespace removed before calling `state.tokenize_line(line)`.
+input, keep a `@go.State::new()` across lines. Call `state.indent(line)`
+before `state.tokenize_line(line)` to compute indentation from the preceding lines.
 
 ## Building
 

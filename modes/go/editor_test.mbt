@@ -14,8 +14,11 @@ fn check_line(
   indent : Int32?,
   tokens : Array[(Int32, Int32, String, String?)],
 ) -> Unit raise {
-  assert_eq(state.indent(line.trim_start().to_owned(), line), indent, msg=line)
   let stream = @mode.StringStream::new(line, tab_size=4)
+  ignore(stream.eat_space())
+  let text_after = line.clamped_view(start=stream.pos).to_owned()
+  assert_eq(state.indent(text_after, line), indent, msg=line)
+  stream.pos = 0
   let actual = []
   if stream.eol() {
     ignore(state.blank_line())

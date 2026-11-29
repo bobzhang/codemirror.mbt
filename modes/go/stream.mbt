@@ -43,30 +43,9 @@ fn StringStream::current(self : StringStream) -> String {
 }
 
 ///|
-/// ECMAScript WhiteSpace and LineTerminator, as matched by StringStream.eatSpace.
-fn is_space(c : UInt16) -> Bool {
-  match c {
-    0x0009..<=0x000D
-    | 0x0020
-    | 0x00A0
-    | 0x1680
-    | 0x2000..<=0x200A
-    | 0x2028
-    | 0x2029
-    | 0x202F
-    | 0x205F
-    | 0x3000
-    | 0xFEFF => true
-    _ => false
-  }
-}
-
-///|
 fn StringStream::eat_space(self : StringStream) -> Bool {
   let before = self.pos
-  while !self.eol() && is_space(self.string[self.pos]) {
-    self.pos += 1
-  }
+  self.pos = whitespace_end(self.string, before)
   self.pos > before
 }
 

@@ -10,7 +10,7 @@ fn check_line(
   indent : Int32?,
   tokens : Array[(Int32, Int32, String, String?)],
 ) -> Unit raise {
-  assert_eq(state.indent(line.trim_start().to_owned()), indent, msg=line)
+  assert_eq(state.indent(line), indent, msg=line)
   let actual = state
     .tokenize_line(line, tab_size=4)
     .map(t => (t.start, t.end, t.text, t.style))
