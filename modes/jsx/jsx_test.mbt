@@ -72,3 +72,17 @@ test "JSX stops XML text at expressions while retaining quoted braces and commen
   assert_eq(items.filter(t => t == ("x", None)).length(), 300)
   assert_eq(items.filter(t => t == ("v", Some("variable"))).length(), 300)
 }
+
+///|
+test "long TSX comparison lists and nested generic arguments retain their routing" {
+  let s = @jsx.State::new(typescript=true)
+  let line = "a<b;".repeat(1024) + "const f=<X<Y>, >(v:X)=>v;"
+  let spans = s.tokenize_line(line)
+  assert_eq(
+    spans
+    .filter(t => t.style == Some("operator") && line[t.start:t.end] == "<")
+    .length(),
+    1026,
+  )
+  assert_eq(spans.last().unwrap().end, line.length())
+}

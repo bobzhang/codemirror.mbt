@@ -226,20 +226,18 @@ fn mode_of_js(js_mode : JsVal, fresh~ : Bool = false) -> @mode.Mode {
   }
   let ei = js_mode.get("electricInput")
   let fs = js_mode.get("flattenSpans")
+  fn start(base : JsVal) -> &@mode.ModeState {
+    let st = if has_start {
+      call_method(js_mode, "startState", js_array([base]))
+    } else {
+      js_bool(true)
+    }
+    new_js_state(js_mode, st)
+  }
   let m = @mode.Mode::new(
     js_prop_str(js_mode, "name").unwrap_or(""),
-    base => {
-      let st = if has_start {
-        call_method(
-          js_mode,
-          "startState",
-          js_array([if base == 0 { JsVal::undefined() } else { js_int(base) }]),
-        )
-      } else {
-        js_bool(true)
-      }
-      new_js_state(js_mode, st)
-    },
+    base => start(js_int(base)),
+    start_without_base=() => start(JsVal::undefined()),
     has_state=has_start,
     has_inner_mode=has_method(js_mode, "innerMode"),
     has_indent=has_method(js_mode, "indent"),
@@ -347,7 +345,10 @@ fn mode_to_js(m : @mode.Mode) -> JsVal {
       "startState",
       JsVal::wrap(fn(base : JsVal) -> JsVal {
         state_to_js(
-          (m.start_state)(if base.is_number() { base.as_int() } else { 0 }),
+          @mode.start_state(
+            m,
+            base?=if base.is_number() { Some(base.as_int()) } else { None },
+          ),
         )
       }),
     )
@@ -366,7 +367,7 @@ fn mode_to_js(m : @mode.Mode) -> JsVal {
     JsVal::wrap(fn(js : JsVal, st : JsVal) -> JsVal {
       let state = match mbstate_of(st) {
         Some(s) => s
-        None => (m.start_state)(0)
+        None => @mode.start_state(m)
       }
       let stream = mb_stream_of(js)
       // External modes can pass a cursor before their sliced buffer (JS Slim

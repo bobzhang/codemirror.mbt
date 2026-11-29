@@ -35,6 +35,7 @@ pub fn State::new(
   }
   let routing : Routing[Child] = {
     tag_end: None,
+    generics: None,
     frame: { child: JsChild(js(0)), section: JavaScript(None), prev: None, },
     enter_xml: (child, _) => {
       match child {
