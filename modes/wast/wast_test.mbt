@@ -64,3 +64,17 @@ test "valid quoted WAST bytes and line terminators keep exact span offsets" {
     ("\u2029", None),
   ])
 }
+
+///|
+test "repeated line-comment prefixes validate the terminator on each input" {
+  let s = @wast.State::new()
+  let prefix = ";".repeat(16000)
+  assert_eq(s.tokenize_line(prefix + "\u2028").length(), 16001)
+  assert_eq(tokens(s, prefix + "x"), [(prefix + "x", Some("comment"))])
+  assert_eq(tokens(s, ";;\u2029;;x"), [
+    (";", None),
+    (";", None),
+    ("\u2029", None),
+    (";;x", Some("comment")),
+  ])
+}

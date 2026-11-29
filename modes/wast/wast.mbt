@@ -3,17 +3,38 @@ pub struct State {
   priv mut comment : Bool
   priv indent_stack : Array[Int32]
   priv indent_unit : Int32
+  priv mut break_hint : Int32
 }
 
 ///|
 /// Start a WebAssembly text-format document outside a block comment.
 pub fn State::new(indent_unit~ : Int32 = 2) -> State {
-  { comment: false, indent_stack: [], indent_unit, }
+  { comment: false, indent_stack: [], indent_unit, break_hint: -1, }
 }
 
 ///|
 fn line_break(c : UInt16) -> Bool {
   c is ('\n' | '\r' | 0x2028 | 0x2029)
+}
+
+///|
+// A line comment only matches if its suffix reaches EOF without a line
+// terminator. One previously witnessed terminator is enough to prove failure
+// even after an editor replaces or shortens the line: validate that unit.
+fn State::has_break_after(self : State, line : String, from : Int32) -> Bool {
+  if from <= self.break_hint &&
+    line.get(self.break_hint) is Some(c) &&
+    line_break(c) {
+    return true
+  }
+  let rest = line.unsafe_view(start=from, end=line.length())
+  for c in [('\n' : UInt16), '\r', 0x2028, 0x2029] {
+    if rest.rev_find_code_unit(c) is Some(i) {
+      self.break_hint = from + i
+      return true
+    }
+  }
+  false
 }
 
 ///|
@@ -125,12 +146,10 @@ fn State::read_token(
       ignore(self.indent_stack.pop())
       return (pos + 1, None)
     }
-    Some(';') if line.get(from + 1) == Some(';') => {
-      let end = @lexer.take_while(line, from + 2, c => !line_break(c))
-      if end == line.length() {
-        return (delta + end, Some("comment"))
+    Some(';') if line.get(from + 1) == Some(';') =>
+      if !self.has_break_after(line, from + 2) {
+        return (delta + line.length(), Some("comment"))
       }
-    }
     Some('$') => {
       let end = @lexer.take_while(line, from + 1, variable_unit)
       if end > from + 1 {
