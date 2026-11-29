@@ -63,10 +63,21 @@ ADDON_CASES.runmode_markdown=async()=>{
     }
     listCallbacks.push(calls)
   }
+  CodeMirror.defineMode('markdown-one-unit-child',()=>({
+    token(stream) { stream.next(); return 'comment' }
+  }))
+  const narrow=CodeMirror.getMode({},'markdown'), hiddenState=CodeMirror.startState(narrow)
+  const opening=new CodeMirror.StringStream('~~~markdown-one-unit-child')
+  while(!opening.eol()){opening.start=opening.pos; narrow.token(opening,hiddenState)}
+  const hidden=new CodeMirror.StringStream(' '.repeat(256)+'x'), hiddenCalls=[]
+  while(!hidden.eol()) {
+    hidden.start=hidden.pos
+    hiddenCalls.push([hidden.hideFirstChars(256,()=>narrow.token(hidden,hiddenState)),hidden.pos])
+  }
   const host=document.body.appendChild(document.createElement('div'))
   const editor=CodeMirror(host,{mode:options,value:data.join('\n')})
   try {
     const parsed=data.map((_,i)=>editor.getLineTokens(i,true).map(t=>[t.start,t.end,t.type]))
-    return JSON.stringify([changed,clipped,links,listCallbacks,runModeTranscript(options,deep),parsed,runModeTranscript(options,data.join('\n')),runModeTranscript('text/x-markdown',demo)])
+    return JSON.stringify([changed,clipped,links,listCallbacks,hiddenCalls,runModeTranscript(options,deep),parsed,runModeTranscript(options,data.join('\n')),runModeTranscript('text/x-markdown',demo)])
   } finally {host.remove()}
 }

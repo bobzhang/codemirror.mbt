@@ -512,9 +512,9 @@ fn Lookahead::fence_indent(
   } else {
     None
   }
-  // Calls before the virtual origin may disappear on a later callback when
-  // a host consumes part of its hidden prefix.
-  if from >= origin && from < end {
+  // Every later start in this whitespace run reaches the same candidate,
+  // including starts before a hidden origin. A nonspace ends the interval.
+  if from < end {
     self.fence = Some({ opening, origin, from, end, width, })
   }
   (end, width)
