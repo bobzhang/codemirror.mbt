@@ -134,12 +134,35 @@ extern "js" fn with_stream_window(
   #|}
 
 ///|
+extern "js" fn with_stream_restore(
+  call : () -> JsVal,
+  restore : () -> Unit,
+) -> JsVal = "(call, restore) => { try { return call() } finally { restore() } }"
+
+///|
 fn on_active_stream(
   stream : @mode.StringStream,
   call : (JsVal) -> JsVal,
 ) -> JsVal {
   fn invoke(js) {
-    let result = call(js)
+    // A foreign mode can reenter MoonBit on a temporary slice of this stream.
+    // The caller will inspect its own token after the foreign call returns.
+    let text = stream.string
+    let origin = stream.line_start
+    let start = stream.start
+    let pos = stream.pos
+    let column_pos = stream.last_column_pos
+    let column_value = stream.last_column_value
+    let result = with_stream_restore(() => call(js), () => {
+      stream.start = start
+      stream.pos = pos
+      if stream.string != text || stream.line_start != origin {
+        stream.string = text
+        stream.line_start = origin
+        stream.last_column_pos = column_pos
+        stream.last_column_value = column_value
+      }
+    })
     sync_stream_out(js, stream)
     result
   }

@@ -188,6 +188,42 @@ ADDON_CASES.runmode_jsx = async () => {
     if(columnWork>2*line.length)throw Error("clipped foreign token lost its column cache")
     out.push(["clipped column cache",tokens.filter(([,style])=>style==="column").length])
   }
+  const child = CodeMirror.getMode({indentUnit:2},"javascript")
+  for (const derived of [true,false]) {
+    const name = derived ? "portable-jsx-derived-window" : "portable-jsx-reused-window"
+    CodeMirror.defineMode(name, () => ({
+      startState(base) {return CodeMirror.startState(child,base)},
+      copyState(state) {return CodeMirror.copyState(child,state)},
+      expressionAllowed(stream,state) {return child.expressionAllowed(stream,state)},
+      skipExpression(state) {child.skipExpression(state)},
+      indent(state,after,line) {return child.indent(state,after,line)},
+      token(stream,state) {
+        const {string,start,pos,lineStart,lastColumnPos,lastColumnValue}=stream
+        const view = derived ? Object.create(stream) : stream
+        view.string=string.slice(start)
+        view.pos=pos-start
+        view.start=view.lineStart=view.lastColumnPos=view.lastColumnValue=0
+        let end=pos
+        try {
+          const style=child.token(view,state)
+          end=start+view.pos
+          return style
+        } finally {
+          Object.assign(stream,{string,start,lineStart,lastColumnPos,lastColumnValue,pos:end})
+        }
+      },
+    }))
+    const parent=CodeMirror.getMode({indentUnit:2},{name:"jsx",base:name})
+    const state=CodeMirror.startState(parent), stream=new CodeMirror.StringStream("<A>{x}</A>")
+    let calls=0
+    while (!stream.eol()) {
+      stream.start=stream.pos
+      const style=parent.token(stream,state), inner=CodeMirror.innerMode(parent,state).mode.name
+      out.push([name,stream.current(),style,inner])
+      if ((stream.current()==="}" && inner!=="xml") ||
+          (stream.current()==="A" && style!=="tag") || ++calls>20) throw Error("JSX child window")
+    }
+  }
   // Both versions of the MoonBit JS bridge advance a negative position once
   // and clamp a negative token start. Pin its two public results separately
   // from the raw mode callbacks, whose signed positions are tested in MoonBit.
