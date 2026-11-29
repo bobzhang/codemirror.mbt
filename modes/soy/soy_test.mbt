@@ -49,3 +49,27 @@ test "JavaScript and plain-text blocks stop at a Soy expression, then resume" {
   assert_true(plain.contains(("<b>😀</b>", None)))
   assert_true(plain.contains(("$ij", Some("variable-2"))))
 }
+
+///|
+test "JavaScript arrow lookbehind sees the physical prefix before a Soy tag" {
+  for
+    (open, closing) in [
+      ("{template .code kind=\"js\"}", ""),
+      ("<script>", "</script>"),
+    ] {
+    let s = @soy.State::new()
+    ignore(s.tokenize_line(open))
+    ignore(s.tokenize_line("a =>"))
+    let xs = styled(s, "{sp}x=>x" + closing).filter(xs => xs.0 == "x")
+    assert_eq(xs, [("x", Some("variable")), ("x", Some("variable"))])
+  }
+}
+
+///|
+test "interleaved template islands retain their positions on a long HTML line" {
+  let s = @soy.State::new()
+  let line = "<b>x</b>{sp}".repeat(256)
+  let spans = s.tokenize_line(line)
+  assert_eq(spans.filter(t => t.style == Some("tag")).length(), 512)
+  assert_eq(spans.last().unwrap().end, line.length())
+}
