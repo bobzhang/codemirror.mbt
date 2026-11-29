@@ -116,27 +116,14 @@ pub fn State::tokenize_line(
   line : String,
   tab_size~ : Int32 = 8,
 ) -> Array[@tokenizer.Span] {
-  guard self.html is Some(html) else {
-    return @lexer.spans_from_code_units(line, pos => self.inner.read(line, pos))
+  let base = match self.html {
+    None => _ => (line.length(), None)
+    Some(html) => {
+      let read = html.raw_line_reader(@tokenizer.Line::new(line, tab_size~))
+      pos => read(pos, pos)
+    }
   }
-  let read_html = html.raw_line_reader(@tokenizer.Line::new(line, tab_size~))
-  let mut base = (0, None)
-  let mut overlay = (0, None)
-  @lexer.spans_from_code_units(line, pos => {
-    while base.0 == pos {
-      base = read_html(pos, pos)
-    }
-    if overlay.0 == pos {
-      overlay = self.inner.read(line, pos)
-    }
-    (
-      base.0.min(overlay.0),
-      match overlay.1 {
-        Some(_) as style => style
-        None => base.1
-      },
-    )
-  })
+  @lexer.overlay_spans(line, base, pos => self.inner.read(line, pos))
 }
 
 ///|

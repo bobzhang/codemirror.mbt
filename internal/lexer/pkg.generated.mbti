@@ -11,6 +11,8 @@ pub fn ascii_word(UInt16) -> Bool
 
 pub fn editor_token(@mode.StringStream, (Input, Int32) -> (Int32, String?)) -> String?
 
+pub fn overlay_spans(String, (Int32) -> (Int32, String?), (Int32) -> (Int32, String?)) -> Array[@tokenizer.Span]
+
 pub fn quoted_end(String, Int32, UInt16) -> (Int32, Bool)
 
 pub fn scalar_slice(String, Int32, Int32) -> String

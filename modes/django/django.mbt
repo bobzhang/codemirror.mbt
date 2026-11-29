@@ -1,26 +1,17 @@
-// Django templates mode (port of mode/django/django.js).
-
 ///|
-using @js {type RegExp}
-
-///|
-fn alt_regexp(words : Array[String]) -> RegExp {
-  RegExp::new("^\\b(" + words.join("|") + ")\\b")
-}
-
-///|
-let keywords : RegExp = alt_regexp([
-  "block", "endblock", "for", "endfor", "true", "false", "filter", "endfilter", "loop",
-  "none", "self", "super", "if", "elif", "endif", "as", "else", "import", "with",
-  "endwith", "without", "context", "ifequal", "endifequal", "ifnotequal", "endifnotequal",
-  "extends", "include", "load", "comment", "endcomment", "empty", "url", "static",
-  "trans", "blocktrans", "endblocktrans", "now", "regroup", "lorem", "ifchanged",
-  "endifchanged", "firstof", "debug", "cycle", "csrf_token", "autoescape", "endautoescape",
-  "spaceless", "endspaceless", "ssi", "templatetag", "verbatim", "endverbatim", "widthratio",
+let keywords : Set[String] = Set::from_array([
+  "in", "not", "or", "and", "block", "endblock", "for", "endfor", "true", "false",
+  "filter", "endfilter", "loop", "none", "self", "super", "if", "elif", "endif",
+  "as", "else", "import", "with", "endwith", "without", "context", "ifequal", "endifequal",
+  "ifnotequal", "endifnotequal", "extends", "include", "load", "comment", "endcomment",
+  "empty", "url", "static", "trans", "blocktrans", "endblocktrans", "now", "regroup",
+  "lorem", "ifchanged", "endifchanged", "firstof", "debug", "cycle", "csrf_token",
+  "autoescape", "endautoescape", "spaceless", "endspaceless", "ssi", "templatetag",
+  "verbatim", "endverbatim", "widthratio",
 ])
 
 ///|
-let filters : RegExp = alt_regexp([
+let filters : Set[String] = Set::from_array([
   "add", "addslashes", "capfirst", "center", "cut", "date", "default", "default_if_none",
   "dictsort", "dictsortreversed", "divisibleby", "escape", "escapejs", "filesizeformat",
   "first", "floatformat", "force_escape", "get_digit", "iriencode", "join", "last",
@@ -33,30 +24,6 @@ let filters : RegExp = alt_regexp([
 ])
 
 ///|
-let operators : RegExp = alt_regexp(["==", "!=", "<", ">", "<=", ">="])
-
-///|
-let word_operators : RegExp = alt_regexp(["in", "not", "or", "and"])
-
-///|
-let open_re : RegExp = RegExp::new("\\{[{%#]")
-
-///|
-let dot_nonword_re : RegExp = RegExp::new("\\.\\W+")
-
-///|
-let word_re : RegExp = RegExp::new("\\b(\\w+)\\b")
-
-///|
-let number_re : RegExp = RegExp::new("\\b\\d+(\\.\\d+)?\\b")
-
-///|
-let comment_end_re : RegExp = RegExp::new("^.*?#\\}")
-
-///|
-let endcomment_re : RegExp = RegExp::new("\\{%\\s*endcomment\\s*%\\}")
-
-///|
 priv enum Tok {
   Base
   InVariable
@@ -64,7 +31,7 @@ priv enum Tok {
   InComment
   InBlockComment
   /// Delimiter, and whether the previous tokenizer was `InTag`.
-  InString(String, Bool)
+  InString(UInt16, Bool)
 }
 
 ///|
@@ -79,234 +46,277 @@ priv struct DjangoState {
 }
 
 ///|
-fn token_base(stream : @mode.StringStream, state : DjangoState) -> String? {
-  if stream.match_str("{{") {
-    state.tokenize = InVariable
-    return Some("tag")
-  } else if stream.match_str("{%") {
-    state.tokenize = InTag
-    return Some("tag")
-  } else if stream.match_str("{#") {
-    state.tokenize = InComment
-    return Some("comment")
+fn DjangoState::new() -> DjangoState {
+  {
+    tokenize: Base,
+    escape_next: false,
+    wait_dot: false,
+    wait_pipe: false,
+    wait_property: false,
+    wait_filter: false,
+    block_comment_tag: false,
   }
-  while stream.next() is Some(_) && !stream.matches(open_re, consume=false) {
-
-  }
-  None
 }
 
 ///|
-/// The part shared by variables and tags: property/filter chains, spaces,
-/// numbers and strings. `None` means no match.
-fn token_common(
-  stream : @mode.StringStream,
-  state : DjangoState,
-  in_tag : Bool,
-) -> String?? {
-  if state.wait_dot {
-    state.wait_dot = false
-    if stream.peek() != Some(".") {
-      return Some(Some("null"))
-    }
-    if stream.matches(dot_nonword_re) {
-      return Some(Some("error"))
-    } else if stream.eat(".") is Some(_) {
-      state.wait_property = true
-      return Some(Some("null"))
-    }
+fn slice_index(line : String, pos : Int32) -> Int32 {
+  if pos < 0 {
+    (line.length() + pos).max(0)
+  } else {
+    pos.min(line.length())
   }
-  if state.wait_pipe {
-    state.wait_pipe = false
-    if stream.peek() != Some("|") {
-      return Some(Some("null"))
-    }
-    if stream.matches(dot_nonword_re) {
-      return Some(Some("error"))
-    } else if stream.eat("|") is Some(_) {
-      state.wait_filter = true
-      return Some(Some("null"))
-    }
-  }
-  if state.wait_property {
-    state.wait_property = false
-    if stream.matches(word_re) {
-      state.wait_dot = true // A property can be followed by another property
-      state.wait_pipe = true // A property can be followed by a filter
-      return Some(Some("property"))
-    }
-  }
-  if state.wait_filter {
-    state.wait_filter = false
-    if stream.matches(filters) {
-      return Some(Some("variable-2"))
-    }
-  }
-  if stream.eat_space() {
-    state.wait_property = false
-    return Some(Some("null"))
-  }
-  if stream.matches(number_re) {
-    return Some(Some("number"))
-  }
-  if stream.match_str("'") {
-    state.tokenize = InString("'", in_tag)
-    return Some(Some("string"))
-  } else if stream.match_str("\"") {
-    state.tokenize = InString("\"", in_tag)
-    return Some(Some("string"))
-  }
-  None
 }
 
 ///|
-fn reset_waits(state : DjangoState) -> Unit {
-  state.wait_property = false
-  state.wait_filter = false
-  state.wait_dot = false
-  state.wait_pipe = false
+fn at(line : String, pos : Int32, text : String) -> Bool {
+  pos >= 0 &&
+  pos <= line.length() - text.length() &&
+  line.unsafe_range_equal(start=pos, text, other_start=0, len=text.length())
 }
 
 ///|
-fn in_variable(stream : @mode.StringStream, state : DjangoState) -> String? {
-  match token_common(stream, state, false) {
-    Some(r) => return r
-    None => ()
-  }
-  if stream.matches(word_re) {
-    state.wait_dot = true
-    state.wait_pipe = true // A property can be followed by a filter
-    return Some("variable")
-  }
-  if stream.match_str("}}") {
-    reset_waits(state)
-    state.tokenize = Base
-    return Some("tag")
-  }
-  ignore(stream.next())
-  Some("null")
+fn literal(line : String, pos : Int32, text : String) -> Bool {
+  let from = slice_index(line, pos)
+  slice_index(line, pos + text.length()) - from == text.length() &&
+  at(line, from, text)
 }
 
 ///|
-fn in_tag(stream : @mode.StringStream, state : DjangoState) -> String? {
-  match token_common(stream, state, true) {
-    Some(r) => return r
-    None => ()
+fn opener(line : String, pos : Int32) -> Bool {
+  line.get(pos) == Some('{') && line.get(pos + 1) is Some('{' | '%' | '#')
+}
+
+///|
+fn digit(c : UInt16) -> Bool {
+  c is ('0'..<='9')
+}
+
+///|
+fn number_end(line : String, from : Int32) -> Int32 {
+  guard line.get(from) is Some(c) && digit(c) else { return from }
+  let whole = @lexer.take_while(line, from + 1, digit)
+  if line.get(whole) == Some('.') && line.get(whole + 1) is Some(d) && digit(d) {
+    let fraction = @lexer.take_while(line, whole + 2, digit)
+    if !(line.get(fraction) is Some(w) && @lexer.ascii_word(w)) {
+      return fraction
+    }
   }
-  if stream.matches(operators) {
-    return Some("operator")
+  if line.get(whole) is Some(w) && @lexer.ascii_word(w) {
+    from
+  } else {
+    whole
   }
-  if stream.matches(word_operators) {
-    return Some("keyword")
-  }
-  match stream.match_re(keywords) {
-    Some(m) => {
-      if m.text() == "comment" {
-        state.block_comment_tag = true
+}
+
+///|
+fn end_comment_at(line : String, from : Int32) -> Bool {
+  guard at(line, from, "{%") else { return false }
+  let word = @tokenizer.whitespace_end(line, from + 2)
+  at(line, word, "endcomment") &&
+  at(line, @tokenizer.whitespace_end(line, word + 10), "%}")
+}
+
+///|
+fn DjangoState::read(
+  self : DjangoState,
+  line : String,
+  pos : Int32,
+) -> (Int32, String?) {
+  let from = slice_index(line, pos)
+  let next = if pos < line.length() { pos + 1 } else { pos }
+  match self.tokenize {
+    Base => {
+      if literal(line, pos, "{{") {
+        self.tokenize = InVariable
+        return (pos + 2, Some("tag"))
       }
-      return Some("keyword")
+      if literal(line, pos, "{%") {
+        self.tokenize = InTag
+        return (pos + 2, Some("tag"))
+      }
+      if literal(line, pos, "{#") {
+        self.tokenize = InComment
+        return (pos + 2, Some("comment"))
+      }
+      let mut end = next
+      while end < line.length() && !opener(line, slice_index(line, end)) {
+        end += 1
+      }
+      (end, None)
     }
-    None => ()
-  }
-  if stream.matches(word_re) {
-    state.wait_dot = true
-    state.wait_pipe = true // A property can be followed by a filter
-    return Some("variable")
-  }
-  if stream.match_str("%}") {
-    reset_waits(state)
-    if state.block_comment_tag {
-      state.block_comment_tag = false // Release the "lock"
-      state.tokenize = InBlockComment
-    } else {
-      state.tokenize = Base
-    }
-    return Some("tag")
-  }
-  ignore(stream.next())
-  Some("null")
-}
-
-///|
-fn run(tok : Tok, stream : @mode.StringStream, state : DjangoState) -> String? {
-  match tok {
-    Base => token_base(stream, state)
-    InVariable => in_variable(stream, state)
-    InTag => in_tag(stream, state)
     InComment => {
-      if stream.matches(comment_end_re) {
-        state.tokenize = Base
-      } else {
-        stream.skip_to_end()
+      for i = from; i < line.length(); i = i + 1 {
+        if line[i] is ('\r' | '\n' | '\u2028' | '\u2029') {
+          break
+        }
+        if at(line, i, "#}") {
+          self.tokenize = Base
+          return (pos + i - from + 2, Some("comment"))
+        }
       }
-      Some("comment")
+      (line.length(), Some("comment"))
     }
     InBlockComment =>
-      if stream.matches(endcomment_re, consume=false) {
-        state.tokenize = InTag
-        ignore(stream.match_str("{%"))
-        Some("tag")
+      if end_comment_at(line, from) {
+        self.tokenize = InTag
+        (if literal(line, pos, "{%") { pos + 2 } else { pos }, Some("tag"))
       } else {
-        ignore(stream.next())
-        Some("comment")
+        (next, Some("comment"))
       }
-    InString(delimiter, prev_is_tag) => {
-      if !state.escape_next && stream.eat(delimiter) is Some(_) {
-        state.tokenize = if prev_is_tag { InTag } else { InVariable }
+    InString(delimiter, prev_tag) => {
+      let ch = line.get(pos)
+      if !self.escape_next && ch == Some(delimiter) {
+        self.tokenize = if prev_tag { InTag } else { InVariable }
       } else {
-        if state.escape_next {
-          state.escape_next = false
-        }
-        if stream.next() == Some("\\") {
-          state.escape_next = true
-        }
+        self.escape_next = ch == Some('\\')
       }
-      Some("string")
+      (next, Some("string"))
     }
+    InVariable | InTag =>
+      self.read_expression(line, pos, from, next, self.tokenize is InTag)
   }
 }
 
 ///|
-impl @mode.ModeState for DjangoState with fn copy(self) {
-  { ..self, }
-}
-
-///|
-impl @mode.ModeState for DjangoState with fn token(self, stream) {
-  run(self.tokenize, stream, self)
-}
-
-///|
-pub fn register() -> Unit {
-  @mode.define_mode("django:inner", (_, _) => {
-    @mode.Mode::new(
-      "django:inner",
-      _ => {
-        let st : DjangoState = {
-          tokenize: Base,
-          escape_next: false,
-          wait_dot: false,
-          wait_pipe: false,
-          wait_property: false,
-          wait_filter: false,
-          block_comment_tag: false,
+fn DjangoState::read_expression(
+  self : DjangoState,
+  line : String,
+  pos : Int32,
+  from : Int32,
+  next : Int32,
+  tag : Bool,
+) -> (Int32, String?) {
+  if self.wait_dot {
+    self.wait_dot = false
+    guard line.get(pos) == Some('.') else { return (pos, Some("null")) }
+    let end = @lexer.take_while(line, from + 1, c => !@lexer.ascii_word(c))
+    if end > from + 1 {
+      return (pos + end - from, Some("error"))
+    }
+    self.wait_property = true
+    return (next, Some("null"))
+  }
+  if self.wait_pipe {
+    self.wait_pipe = false
+    guard line.get(pos) == Some('|') else { return (pos, Some("null")) }
+    self.wait_filter = true
+    return (next, Some("null"))
+  }
+  let word = @lexer.take_while(line, from, @lexer.ascii_word)
+  if self.wait_property {
+    self.wait_property = false
+    if word > from {
+      self.wait_dot = true
+      self.wait_pipe = true
+      return (pos + word - from, Some("property"))
+    }
+  }
+  if self.wait_filter {
+    self.wait_filter = false
+    if word > from &&
+      filters.contains(line.unsafe_view(start=from, end=word).to_owned()) {
+      return (pos + word - from, Some("variable-2"))
+    }
+  }
+  if pos >= 0 && pos < line.length() {
+    let end = @tokenizer.whitespace_end(line, pos)
+    if end > pos {
+      return (end, Some("null"))
+    }
+  }
+  let number = number_end(line, from)
+  if number > from {
+    return (pos + number - from, Some("number"))
+  }
+  for delimiter in ["'", "\""] {
+    if literal(line, pos, delimiter) {
+      self.tokenize = InString(delimiter[0], tag)
+      return (next, Some("string"))
+    }
+  }
+  if word > from {
+    if tag {
+      let token = line.unsafe_view(start=from, end=word).to_owned()
+      if keywords.contains(token) {
+        if token == "comment" {
+          self.block_comment_tag = true
         }
-        st
-      },
-      block_comment_start="{% comment %}",
-      block_comment_end="{% endcomment %}",
-    )
-  })
-  @mode.define_mode("django", (config, _) => {
-    @mode.overlay_mode(
-      @mode.get_mode(config, @mode.ModeSpec::new("text/html")),
-      @mode.get_mode(config, @mode.ModeSpec::new("django:inner")),
-    )
-  })
-  @mode.define_mime("text/x-django", @mode.ModeSpec::new("django"))
+        return (pos + word - from, Some("keyword"))
+      }
+    }
+    self.wait_dot = true
+    self.wait_pipe = true
+    return (pos + word - from, Some("variable"))
+  }
+  // The upstream punctuation-operator regexp begins with a word boundary.
+  // Its first character is punctuation, so it never matches an anchored suffix.
+  if literal(line, pos, if tag { "%}" } else { "}}" }) {
+    self.tokenize = if self.block_comment_tag { InBlockComment } else { Base }
+    self.block_comment_tag = false
+    return (pos + 2, Some("tag"))
+  }
+  (next, Some("null"))
 }
 
 ///|
-fn init {
-  register()
+pub struct State {
+  priv inner : DjangoState
+  priv html : @htmlmixed.State?
+}
+
+///|
+pub fn State::new(
+  inner_only~ : Bool = false,
+  indent_unit~ : Int32 = 2,
+) -> State {
+  {
+    inner: DjangoState::new(),
+    html: if inner_only {
+      None
+    } else {
+      Some(@htmlmixed.State::new(indent_unit~))
+    },
+  }
+}
+
+///|
+pub fn State::indent(
+  self : State,
+  after : String,
+  full_line? : String,
+) -> Int32? {
+  match self.html {
+    None => None
+    Some(html) => html.indent(after, full_line?)
+  }
+}
+
+///|
+/// Advance the HTML and Django readers independently. Each overlay style
+/// lasts until its reader advances, including across several HTML tokens.
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+  tab_size~ : Int32 = 8,
+) -> Array[@tokenizer.Span] {
+  let base = match self.html {
+    None => _ => (line.length(), None)
+    Some(html) => {
+      let read = html.raw_line_reader(@tokenizer.Line::new(line, tab_size~))
+      pos => read(pos, pos)
+    }
+  }
+  @lexer.overlay_spans(line, base, pos => self.inner.read(line, pos))
+}
+
+///|
+pub fn tokenize(
+  text : String,
+  inner_only~ : Bool = false,
+  tab_size~ : Int32 = 8,
+) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new(inner_only~)
+  @tokenizer.lines(text)
+  .map(line => state.tokenize_line(line, tab_size~))
+  .collect()
 }
