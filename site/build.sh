@@ -6,7 +6,7 @@ out=_site
 rm -rf "$out"
 mkdir -p "$out/css/theme"
 moon build --target js --release
-cp site/index.html "$out/"
+cp site/index.html site/unicode-data-LICENSE.txt "$out/"
 cp _build/js/release/build/bundle/bundle.js "$out/codemirror.js"
 cp css/codemirror.css "$out/css/"
 cp css/theme/*.css "$out/css/theme/"
