@@ -1,314 +1,377 @@
-// SAS mode (port of mode/sas/sas.js).
-
 ///|
-using @js {type RegExp}
-
-///|
-let double_operator_syms : Array[String] = [
-  "eq", "lt", "le", "gt", "ge", "in", "ne", "or",
-]
-
-///|
-let double_op_re : RegExp = RegExp::new("(<=|>=|!=|<>)")
-
-///|
-let single_op_re : RegExp = RegExp::new("[=\\(:\\),{}.*<>+\\-\\/^\\[\\]]")
-
-///|
-let number_start_re : RegExp = RegExp::new("[\\d\\.]")
-
-///|
-let frac_re : RegExp = RegExp::new("^[0-9]+([eE][\\-+]?[0-9]+)?")
-
-///|
-let hex_re : RegExp = RegExp::new("^[xX][0-9a-fA-F]+")
-
-///|
-let oct_re : RegExp = RegExp::new("^0[0-7]+")
-
-///|
-let dec_re : RegExp = RegExp::new("^[0-9]*\\.?[0-9]*([eE][\\-+]?[0-9]+)?")
-
-///|
-let word_chars_re : RegExp = RegExp::new("[%&;\\w]+")
-
-///|
-let amp_re : RegExp = RegExp::new("&")
-
-///|
-let word_re : RegExp = RegExp::new("[\\w]+")
-
-///|
-let run_re : RegExp = RegExp::new("run\\s;")
-
-///|
-let alnum_re : RegExp = RegExp::new("\\w")
-
-///|
-let eq_re : RegExp = RegExp::new("=")
-
-///|
-let title_re : RegExp = RegExp::new("title[1-9]")
-
-///|
-let digit19_re : RegExp = RegExp::new("[1-9]")
-
-///|
-priv struct SasState {
-  mut in_data_step : Bool
-  mut in_proc : Bool
-  mut in_macro : Bool
-  mut nextword : Bool
-  mut continue_string : String?
-  mut continue_comment : Bool
+pub struct State {
+  priv mut in_data_step : Bool
+  priv mut in_proc : Bool
+  priv mut in_macro : Bool
+  priv mut nextword : Bool
+  priv mut quote : UInt16?
+  priv mut comment : Bool
 }
 
 ///|
-fn has_context(word : String, ctx : String) -> Bool {
-  match words.get(word) {
-    Some((_, states)) => states.contains(ctx)
-    None => false
+pub fn State::new() -> State {
+  {
+    in_data_step: false,
+    in_proc: false,
+    in_macro: false,
+    nextword: false,
+    quote: None,
+    comment: false,
   }
 }
 
 ///|
-fn style_of(word : String) -> String? {
-  match words.get(word) {
-    Some((style, _)) => Some(style)
-    None => None
+let longest_word : Int32 = words
+  .keys()
+  .fold(init=0, (n, word) => n.max(word.length()))
+
+///|
+priv struct Cursor {
+  line : String
+  mut pos : Int32
+}
+
+///|
+fn Cursor::next(self : Cursor) -> UInt16? {
+  let c = self.line.get(self.pos)
+  if self.pos < self.line.length() {
+    self.pos += 1
+  }
+  c
+}
+
+///|
+/// CodeMirror regexp matches read from string.slice(pos) and advance
+/// the original cursor by the match length, even for a delegated signed offset.
+fn Cursor::offset(self : Cursor) -> Int32 {
+  if self.pos < 0 {
+    (self.line.length() + self.pos).max(0)
+  } else {
+    self.pos.min(self.line.length())
   }
 }
 
 ///|
-fn tokenize(stream : @mode.StringStream, state : SasState) -> String? {
-  let ch = stream.next().unwrap_or("")
-  // BLOCKCOMMENT
-  if ch == "/" && stream.eat("*") is Some(_) {
-    state.continue_comment = true
+fn Cursor::take(self : Cursor, pred : (UInt16) -> Bool) -> Unit {
+  let at = self.offset()
+  self.pos += @lexer.take_while(self.line, at, pred) - at
+}
+
+///|
+fn Cursor::skip_to(self : Cursor, c : UInt16) -> Bool {
+  for at in self.pos.max(0)..<self.line.length() {
+    if self.line[at] == c {
+      self.pos = at
+      return true
+    }
+  }
+  false
+}
+
+///|
+fn digit(c : UInt16) -> Bool {
+  c is ('0'..<='9')
+}
+
+///|
+fn Cursor::number(self : Cursor, initial : UInt16) -> Unit {
+  let line = self.line
+  let start = self.offset()
+  if initial == '0' {
+    let end = match line.get(start) {
+      Some('x' | 'X') =>
+        @lexer.take_while(line, start + 1, c => {
+          digit(c) || c is ('a'..<='f' | 'A'..<='F')
+        })
+      Some('0') => @lexer.take_while(line, start + 1, c => c is ('0'..<='7'))
+      _ => start
+    }
+    if end - start >= 2 {
+      self.pos += end - start
+    }
+    return
+  }
+  let mut end = @lexer.take_while(line, start, digit)
+  if initial == '.' {
+    if end == start {
+      return
+    }
+  } else if line.get(end) == Some('.') {
+    end = @lexer.take_while(line, end + 1, digit)
+  }
+  if line.get(end) is Some('e' | 'E') {
+    let digits = if line.get(end + 1) is Some('+' | '-') {
+      end + 2
+    } else {
+      end + 1
+    }
+    let exp = @lexer.take_while(line, digits, digit)
+    if exp > digits {
+      end = exp
+    }
+  }
+  self.pos += end - start
+}
+
+///|
+fn word_char(c : UInt16) -> Bool {
+  @lexer.ascii_word(c) || c is ('%' | '&' | ';')
+}
+
+///|
+fn single_op(c : UInt16) -> Bool {
+  c
+  is ('='
+  | '('
+  | ':'
+  | ')'
+  | ','
+  | '{'
+  | '}'
+  | '.'
+  | '*'
+  | '<'
+  | '>'
+  | '+'
+  | '-'
+  | '/'
+  | '^'
+  | '['
+  | ']')
+}
+
+///|
+fn text_operator(a : UInt16?, b : UInt16?) -> Bool {
+  match (a, b) {
+    (Some('e'), Some('q'))
+    | (Some('l' | 'g'), Some('t' | 'e'))
+    | (Some('i'), Some('n'))
+    | (Some('n'), Some('e'))
+    | (Some('o'), Some('r')) => true
+    _ => false
+  }
+}
+
+///|
+fn State::read(
+  self : State,
+  cur : Cursor,
+  start : Int32,
+  at_indent : () -> Bool,
+) -> String? {
+  let line = cur.line
+  if line.get(cur.pos) is Some(c) && @tokenizer.is_space(c) {
+    cur.pos = @tokenizer.whitespace_end(line, cur.pos)
+    return None
+  }
+  let first = cur.pos
+  let ch = cur.next()
+  let peek = line.get(cur.pos)
+  if ch == Some('/') && peek == Some('*') {
+    cur.pos += 1
+    self.comment = true
     return Some("comment")
-  } else if state.continue_comment {
-    // in comment block; comment ends at the beginning of the line
-    if ch == "*" && stream.peek() == Some("/") {
-      ignore(stream.next())
-      state.continue_comment = false
-    } else if stream.skip_to("*") {
-      // comment is potentially later in line
-      ignore(stream.skip_to("*"))
-      ignore(stream.next())
-      if stream.eat("/") is Some(_) {
-        state.continue_comment = false
+  }
+  if self.comment {
+    if ch == Some('*') && peek == Some('/') {
+      cur.pos += 1
+      self.comment = false
+    } else if cur.skip_to('*') {
+      cur.pos += 1
+      if line.get(cur.pos) == Some('/') {
+        cur.pos += 1
+        self.comment = false
       }
     } else {
-      stream.skip_to_end()
+      cur.pos = line.length()
     }
     return Some("comment")
   }
-  if ch == "*" && stream.column() == stream.indentation() {
-    stream.skip_to_end()
+  if ch == Some('*') && at_indent() {
+    cur.pos = line.length()
     return Some("comment")
   }
-  let peek = stream.peek().unwrap_or("undefined")
-  let double_operator = ch + peek
-  if (ch == "\"" || ch == "'") && state.continue_string is None {
-    state.continue_string = Some(ch)
-    return Some("string")
-  } else if state.continue_string is Some(q) {
-    if q == ch {
-      state.continue_string = None
-    } else if stream.skip_to(q) {
-      // quote found on this line
-      ignore(stream.next())
-      state.continue_string = None
+  if self.quote is Some(q) {
+    if ch == Some(q) {
+      self.quote = None
+    } else if cur.skip_to(q) {
+      cur.pos += 1
+      self.quote = None
     } else {
-      stream.skip_to_end()
+      cur.pos = line.length()
     }
     return Some("string")
-  } else if number_start_re.matches(ch) {
-    // find numbers
-    if ch == "." {
-      ignore(stream.match_re(frac_re))
-    } else if ch == "0" {
-      if !stream.matches(hex_re) {
-        ignore(stream.match_re(oct_re))
-      }
-    } else {
-      ignore(stream.match_re(dec_re))
+  }
+  if ch is Some(c) {
+    if c is ('"' | '\'') {
+      self.quote = Some(c)
+      return Some("string")
     }
-    return Some("number")
-  } else if double_op_re.matches(ch + peek) {
-    // TWO SYMBOL TOKENS
-    ignore(stream.next())
-    return Some("operator")
-  } else if double_operator_syms.contains(double_operator) {
-    ignore(stream.next())
-    if stream.peek() == Some(" ") {
+    if digit(c) || c == '.' {
+      cur.number(c)
+      return Some("number")
+    }
+    if (c is ('<' | '>' | '!') && peek == Some('=')) ||
+      (c == '<' && peek == Some('>')) {
+      cur.pos += 1
       return Some("operator")
     }
-  } else if single_op_re.matches(ch) {
-    // SINGLE SYMBOL TOKENS
+  }
+  if text_operator(ch, peek) {
+    cur.pos += 1
+    if line.get(cur.pos) == Some(' ') {
+      return Some("operator")
+    }
+  } else if ch is Some(c) && single_op(c) {
     return Some("operator")
   }
-  // Matches one whole word -- even if the word is a character
-  let mut word = if stream.matches(word_chars_re, consume=false) {
-    let w = ch + stream.match_re(word_chars_re).unwrap().text()
-    if amp_re.matches(w) {
-      return Some("variable")
-    }
-    w
-  } else {
-    ch
+  // A textual operator that was not followed by a space has consumed its
+  // second letter. SAS constructs the word from the first unit and the tail.
+  let tail = cur.offset()
+  let end = @lexer.take_while(line, tail, word_char)
+  cur.pos += end - tail
+  let rest = line.unsafe_view(start=tail, end~)
+  if end > tail && (ch == Some('&') || rest.contains("&")) {
+    return Some("variable")
   }
-  // the word after DATA PROC or MACRO
-  if state.nextword {
-    ignore(stream.match_re(word_re))
-    // match memname.libname
-    if stream.peek() == Some(".") {
-      ignore(stream.skip_to(" "))
+  if self.nextword {
+    cur.take(@lexer.ascii_word)
+    if line.get(cur.pos) == Some('.') {
+      ignore(cur.skip_to(' '))
     }
-    state.nextword = false
+    self.nextword = false
     return Some("variable-2")
   }
-  word = @js.to_lower(word)
-  // Are we in a DATA Step?
-  if state.in_data_step {
-    if word == "run;" || stream.matches(run_re) {
-      state.in_data_step = false
+  let has_word = ch is Some(_) || end > tail
+  // The SAS dictionary and statement delimiters are ASCII. U+212A is
+  // the only other individual code unit that lowercases to an ASCII letter.
+  let word = if end - tail > longest_word {
+    ""
+  } else {
+    match ch {
+      Some('K') => "k" + rest.to_owned().to_lower()
+      Some(c) if c.to_int() <= 127 && tail == first + 1 =>
+        line.unsafe_view(start=first, end~).to_owned().to_lower()
+      Some(c) if c.to_int() <= 127 =>
+        (line.unsafe_view(start=first, end=first + 1).to_owned() +
+        rest.to_owned()).to_lower()
+      None => rest.to_owned().to_lower()
+      _ => ""
+    }
+  }
+  let entry = if word.is_empty() { None } else { words.get(word) }
+  if self.in_data_step {
+    let at = cur.offset()
+    if word == "run;" {
+      self.in_data_step = false
       return Some("builtin")
     }
-    // variable formats
-    if word != "" && stream.next() == Some(".") {
-      // either a format or libname.memname
-      if alnum_re.matches(stream.peek().unwrap_or("undefined")) {
-        return Some("variable-2")
+    if line.get(at) == Some('r') &&
+      line.get(at + 1) == Some('u') &&
+      line.get(at + 2) == Some('n') &&
+      line.get(at + 3) is Some(c) &&
+      @tokenizer.is_space(c) &&
+      line.get(at + 4) == Some(';') {
+      cur.pos += 5
+      self.in_data_step = false
+      return Some("builtin")
+    }
+    if has_word && cur.next() == Some('.') {
+      return if line.get(cur.pos) is None ||
+        (line.get(cur.pos) is Some(c) && @lexer.ascii_word(c)) {
+        Some("variable-2")
       } else {
-        return Some("variable")
+        Some("variable")
       }
     }
-    // do we have a DATA Step keyword
-    if word != "" &&
-      (has_context(word, "inDataStep") || has_context(word, "ALL")) {
-      // backup to the start of the word
-      if stream.start < stream.pos {
-        stream.back_up(stream.pos - stream.start)
+    if entry is Some((style, contexts)) &&
+      (contexts.contains("inDataStep") || contexts.contains("ALL")) {
+      if start < cur.pos {
+        cur.pos = start
       }
-      // advance the length of the word and return
-      for _ in 0..<word.length() {
-        ignore(stream.next())
-      }
-      return style_of(word)
+      cur.pos = (cur.pos + word.length()).min(line.length())
+      return Some(style)
     }
   }
-  // Are we in an Proc statement?
-  if state.in_proc {
-    if word == "run;" || word == "quit;" {
-      state.in_proc = false
+  if self.in_proc {
+    if word is ("run;" | "quit;") {
+      self.in_proc = false
       return Some("builtin")
     }
-    // do we have a proc keyword
-    if word != "" && (has_context(word, "inProc") || has_context(word, "ALL")) {
-      ignore(stream.match_re(word_re))
-      return style_of(word)
+    if entry is Some((style, ctx)) &&
+      (ctx.contains("inProc") || ctx.contains("ALL")) {
+      cur.take(@lexer.ascii_word)
+      return Some(style)
     }
   }
-  // Are we in a Macro statement?
-  if state.in_macro {
+  if self.in_macro {
     if word == "%mend" {
-      if stream.peek() == Some(";") {
-        ignore(stream.next())
+      if line.get(cur.pos) == Some(';') {
+        cur.pos += 1
       }
-      state.in_macro = false
+      self.in_macro = false
       return Some("builtin")
     }
-    if word != "" && (has_context(word, "inMacro") || has_context(word, "ALL")) {
-      ignore(stream.match_re(word_re))
-      return style_of(word)
+    if entry is Some((style, ctx)) &&
+      (ctx.contains("inMacro") || ctx.contains("ALL")) {
+      cur.take(@lexer.ascii_word)
+      return Some(style)
     }
     return Some("atom")
   }
-  // Do we have Keywords specific words?
-  if word != "" && words.contains(word) {
-    // Negates the initial next()
-    stream.back_up(1)
-    // Actually move the stream
-    ignore(stream.match_re(word_re))
-    if word == "data" && !eq_re.matches(stream.peek().unwrap_or("undefined")) {
-      state.in_data_step = true
-      state.nextword = true
+  guard entry is Some((style, ctx)) else { return None }
+  cur.pos -= 1
+  cur.take(@lexer.ascii_word)
+  match word {
+    "data" if line.get(cur.pos) != Some('=') => {
+      self.in_data_step = true
+      self.nextword = true
       return Some("builtin")
     }
-    if word == "proc" {
-      state.in_proc = true
-      state.nextword = true
+    "proc" => {
+      self.in_proc = true
+      self.nextword = true
       return Some("builtin")
     }
-    if word == "%macro" {
-      state.in_macro = true
-      state.nextword = true
+    "%macro" => {
+      self.in_macro = true
+      self.nextword = true
       return Some("builtin")
     }
-    if title_re.matches(word) {
+    "footnote" => {
+      if line.get(cur.pos) is Some('1'..<='9') {
+        cur.pos += 1
+      }
       return Some("def")
     }
-    if word == "footnote" {
-      ignore(stream.eat_re(digit19_re))
-      return Some("def")
-    }
-    // Returns their value as state in the prior define methods
-    if state.in_data_step && has_context(word, "inDataStep") {
-      return style_of(word)
-    }
-    if state.in_proc && has_context(word, "inProc") {
-      return style_of(word)
-    }
-    if state.in_macro && has_context(word, "inMacro") {
-      return style_of(word)
-    }
-    if has_context(word, "ALL") {
-      return style_of(word)
-    }
-    return None
+    _ => ()
   }
-  // Unrecognized syntax
-  None
-}
-
-///|
-impl @mode.ModeState for SasState with fn copy(self) {
-  { ..self, }
-}
-
-///|
-impl @mode.ModeState for SasState with fn token(self, stream) {
-  if stream.eat_space() {
-    return None
+  if ctx.contains("ALL") ||
+    (self.in_data_step && ctx.contains("inDataStep")) ||
+    (self.in_proc && ctx.contains("inProc")) {
+    Some(style)
+  } else {
+    None
   }
-  tokenize(stream, self)
 }
 
 ///|
-pub fn register() -> Unit {
-  @mode.define_mode("sas", (_, _) => {
-    @mode.Mode::new(
-      "sas",
-      _ => {
-        let st : SasState = {
-          in_data_step: false,
-          in_proc: false,
-          in_macro: false,
-          nextword: false,
-          continue_string: None,
-          continue_comment: false,
-        }
-        st
-      },
-      block_comment_start="/*",
-      block_comment_end="*/",
-    )
+/// Highlight a SAS line and retain its open string, comment, and statement state.
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+) -> Array[@tokenizer.Span] {
+  let indent = @tokenizer.whitespace_end(line, 0)
+  @lexer.spans_from_code_units(line, pos => {
+    let cur : Cursor = { line, pos, }
+    let style = self.read(cur, pos, () => pos == indent)
+    (cur.pos, style)
   })
-  @mode.define_mime("text/x-sas", @mode.ModeSpec::new("sas"))
 }
 
 ///|
-fn init {
-  register()
+/// Highlight a SAS document with line-relative UTF-16 offsets.
+pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new()
+  @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }
