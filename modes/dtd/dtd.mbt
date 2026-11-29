@@ -1,232 +1,270 @@
-// DTD mode (port of mode/dtd/dtd.js).
+// DTD highlighting and indentation from CodeMirror 5.
 
 ///|
-using @js {type RegExp}
-
-///|
-priv enum Tok {
+priv enum Context {
   Base
-  SgmlComment
-  Str(String)
-  InBlock(String, String)
+  Comment
+  Quoted(UInt16)
+  ProcessingInstruction
 }
 
 ///|
-priv struct DtdState {
-  indent_unit : Int32
-  /// The type of the last token, shared by all states of a mode instance
-  /// (a closure variable in the original).
-  last_type : Ref[String?]
-  mut tokenize : Tok
-  base_indent : Int32
-  stack : Array[String]
+priv enum Kind {
+  Unspecified
+  Declaration
+  Tag
+  OpenBracket
+  CloseBracket
+  CloseAngle
+  Other
 }
 
 ///|
-let dash_re : RegExp = RegExp::new("[\\-]")
-
-///|
-let word_re : RegExp = RegExp::new("[\\w]")
-
-///|
-let punc_re : RegExp = RegExp::new("[\\(\\)\\[\\]\\-\\.,\\+\\?>]")
-
-///|
-let tag_re : RegExp = RegExp::new("[a-zA-Z\\?\\+\\d]")
-
-///|
-let qp_re : RegExp = RegExp::new("\\?|\\+")
-
-///|
-let other_re : RegExp = RegExp::new("[\\w\\\\\\-_%.{,]")
-
-///|
-fn ret(state : DtdState, style : String?, tp : String?) -> String? {
-  state.last_type.val = tp
-  style
+pub struct State {
+  priv indent_unit : Int32
+  priv base : Int32
+  priv last : Ref[Kind]
+  priv mut context : Context
+  priv mut depth : Int32
 }
 
 ///|
-fn token_base(stream : @mode.StringStream, state : DtdState) -> String? {
-  let ch = stream.next().unwrap_or("")
-  if ch == "<" && stream.eat("!") is Some(_) {
-    if stream.eat_while_re(dash_re) {
-      state.tokenize = SgmlComment
-      return run(SgmlComment, stream, state)
-    } else if stream.eat_while_re(word_re) {
-      return ret(state, Some("keyword"), Some("doindent"))
-    }
-    // Falls through to the end of the original's if/else chain.
-    None
-  } else if ch == "<" && stream.eat("?") is Some(_) {
-    // xml declaration
-    state.tokenize = InBlock("meta", "?>")
-    ret(state, Some("meta"), Some(ch))
-  } else if ch == "#" && stream.eat_while_re(word_re) {
-    ret(state, Some("atom"), Some("tag"))
-  } else if ch == "|" {
-    ret(state, Some("keyword"), Some("separator"))
-  } else if punc_re.matches(ch) {
-    ret(state, None, Some(ch))
-  } else if ch == "\"" || ch == "'" {
-    state.tokenize = Str(ch)
-    run(Str(ch), stream, state)
-  } else if stream.eat_while_re(tag_re) {
-    let sc = stream.current()
-    if qp_re.matches(@js.str_slice(sc, sc.length() - 1, sc.length())) {
-      stream.back_up(1)
-    }
-    ret(state, Some("tag"), Some("tag"))
-  } else if ch == "%" || ch == "*" {
-    ret(state, Some("number"), Some("number"))
+/// Start a DTD document with its own token and indentation state.
+pub fn State::new(indent_unit~ : Int32 = 2, base~ : Int32 = 0) -> State {
+  { indent_unit, base, last: Ref(Unspecified), context: Base, depth: 0, }
+}
+
+///|
+fn slice_index(length : Int32, offset : Int32) -> Int32 {
+  if offset < 0 {
+    (length + offset).max(0)
   } else {
-    ignore(stream.eat_while_re(other_re))
-    ret(state, None, None)
+    offset.min(length)
   }
 }
 
 ///|
-fn run(tok : Tok, stream : @mode.StringStream, state : DtdState) -> String? {
-  match tok {
-    Base => token_base(stream, state)
-    SgmlComment => {
-      let mut dashes = 0
-      while stream.next() is Some(ch) {
-        if dashes >= 2 && ch == ">" {
-          state.tokenize = Base
-          break
-        }
-        dashes = if ch == "-" { dashes + 1 } else { 0 }
+fn find_from(line : String, start : Int32, needle : StringView) -> Int32? {
+  // Both terminators are ASCII. Advancing past a trailing surrogate cannot
+  // skip their first code unit.
+  let view = line.clamped_view(start=start.max(0))
+  view.find(needle).map(i => view.start_offset() + i)
+}
+
+///|
+fn State::processing_instruction(
+  self : State,
+  line : String,
+  pos : Int32,
+) -> Int32 {
+  if pos < 0 {
+    // A negative StringStream.match first searches the suffix relative to
+    // the end, while advances and the returned offset use the raw cursor.
+    let from = slice_index(line.length(), pos)
+    if find_from(line, from, "?>") is Some(close) {
+      self.context = Base
+      return if close == 0 && pos < -line.length() {
+        pos + 2
+      } else {
+        close - line.length() + 2
       }
-      ret(state, Some("comment"), Some("comment"))
     }
-    Str(quote) => {
-      let mut escaped = false
-      while stream.next() is Some(ch) {
-        if ch == quote && !escaped {
-          state.tokenize = Base
-          break
-        }
-        escaped = !escaped && ch == "\\"
+  }
+  if find_from(line, pos, "?>") is Some(close) {
+    self.context = Base
+    return close + 2
+  }
+  pos.max(line.length())
+}
+
+///|
+fn State::comment(self : State, line : String, start : Int32) -> Int32 {
+  if find_from(line, start, "-->") is Some(close) {
+    self.context = Base
+    return close + 3
+  }
+  start.max(line.length())
+}
+
+///|
+fn State::quoted(
+  self : State,
+  line : String,
+  start : Int32,
+  quote : UInt16,
+) -> Int32 {
+  let mut escaped = false
+  for i in start.max(0)..<line.length() {
+    if line[i] == quote && !escaped {
+      self.context = Base
+      return i + 1
+    }
+    escaped = !escaped && line[i] == '\\'
+  }
+  start.max(line.length())
+}
+
+///|
+fn State::base_token(
+  self : State,
+  line : String,
+  pos : Int32,
+  current_start : Int32,
+  width : (UInt16) -> Int32,
+) -> (Int32, String?, Kind?) {
+  let ch = line.get(pos)
+  let next = match ch {
+    Some(c) => pos + width(c)
+    None if pos < 0 => pos + 1
+    None => pos
+  }
+  match ch {
+    Some('<') if line.get(next) == Some('!') => {
+      let start = next + 1
+      if line.get(start) == Some('-') {
+        self.context = Comment
+        let dashes = @lexer.take_while(line, start, c => c == '-')
+        return (self.comment(line, dashes), Some("comment"), Some(Other))
       }
-      ret(state, Some("string"), Some("tag"))
-    }
-    InBlock(style, terminator) => {
-      while !stream.eol() {
-        if stream.match_str(terminator) {
-          state.tokenize = Base
-          break
-        }
-        ignore(stream.next())
+      let end = @lexer.take_while(line, start, @lexer.ascii_word)
+      if end > start {
+        return (end, Some("keyword"), Some(Declaration))
       }
-      Some(style)
+      // An incomplete declaration keeps the previous token kind.
+      return (start, None, None)
+    }
+    Some('<') if line.get(next) == Some('?') => {
+      self.context = ProcessingInstruction
+      return (next + 1, Some("meta"), Some(Other))
+    }
+    Some('#') if line.get(next) is Some(c) && @lexer.ascii_word(c) =>
+      return (
+        @lexer.take_while(line, next, @lexer.ascii_word),
+        Some("atom"),
+        Some(Tag),
+      )
+    Some('|') => return (next, Some("keyword"), Some(Other))
+    Some('[') => return (next, None, Some(OpenBracket))
+    Some(']') => return (next, None, Some(CloseBracket))
+    Some('>') => return (next, None, Some(CloseAngle))
+    Some('(' | ')' | '-' | '.' | ',' | '+' | '?') =>
+      return (next, None, Some(Other))
+    Some('\'' | '"' as q) => {
+      self.context = Quoted(q)
+      return (self.quoted(line, next, q), Some("string"), Some(Tag))
+    }
+    _ => ()
+  }
+  if next >= 0 && next < line.length() {
+    let end = @lexer.take_while(line, next, c => {
+      c is ('a'..<='z' | 'A'..<='Z' | '?' | '+' | '0'..<='9')
+    })
+    if end > next {
+      let back_up = end > current_start && line[end - 1] is ('?' | '+')
+      return (if back_up { end - 1 } else { end }, Some("tag"), Some(Tag))
     }
   }
-}
-
-///|
-impl @mode.ModeState for DtdState with fn copy(self) {
-  { ..self, stack: self.stack.copy(), }
-}
-
-///|
-impl @mode.ModeState for DtdState with fn token(self, stream) {
-  let state = self
-  if stream.eat_space() {
-    return None
+  if ch is Some('%' | '*') {
+    return (next, Some("number"), Some(Other))
   }
-  let style = run(state.tokenize, stream, state)
-  let context = state.stack.last()
-  let type_ = state.last_type.val
-  let cur = stream.current()
-  if cur == "[" || type_ == Some("doindent") || type_ == Some("[") {
-    state.stack.push("rule")
-  } else if type_ == Some("endtag") {
-    state.stack[state.stack.length() - 1] = "endtag"
-  } else if cur == "]" ||
-    type_ == Some("]") ||
-    (type_ == Some(">") && context == Some("rule")) {
-    ignore(state.stack.pop())
-  } else if type_ == Some("[") {
-    state.stack.push("[")
+  let end = if next < 0 || next >= line.length() {
+    next
+  } else {
+    @lexer.take_while(line, next, c => {
+      @lexer.ascii_word(c) || c is ('\\' | '-' | '%' | '.' | '{' | ',')
+    })
   }
-  style
+  (end, None, Some(Unspecified))
 }
 
 ///|
-impl @mode.ModeState for DtdState with fn indent(self, text_after, _line) {
-  let state = self
-  let type_ = state.last_type.val
-  let mut n = state.stack.length()
-  let len = text_after.length()
-  let top = state.stack.last()
-  if @js.str_char_at(text_after, 0) == "]" {
-    n -= 1
-  } else if @js.str_slice(text_after, len - 1, len) == ">" {
-    let first = @js.str_slice(text_after, 0, 1)
-    if first == "<" {
-
-    } else if type_ == Some("doindent") && len > 1 {
-
-    } else if type_ == Some("doindent") {
-      n -= 1
-    } else if type_ == Some(">") && len > 1 {
-
-    } else if type_ == Some("tag") && text_after != ">" {
-
-    } else if type_ == Some("tag") && top == Some("rule") {
-      n -= 1
-    } else if type_ == Some("tag") {
-      n += 1
-    } else if text_after == ">" && top == Some("rule") && type_ == Some(">") {
-      n -= 1
-    } else if text_after == ">" && top == Some("rule") {
-
-    } else if first != "<" && first == ">" {
-      n = n - 1
-    } else if text_after == ">" {
-
-    } else {
-      n = n - 1
-    }
-    //over rule them all
-    if type_ is None || type_ == Some("]") {
-      n -= 1
-    }
+fn State::read_token(
+  self : State,
+  line : String,
+  pos : Int32,
+  token_start : Int32,
+  width : (UInt16) -> Int32,
+) -> (Int32, String?) {
+  if line.get(pos) is Some(c) && @tokenizer.is_space(c) {
+    return (@tokenizer.whitespace_end(line, pos), None)
   }
-  Some(state.base_indent + n * state.indent_unit)
+  let start = slice_index(line.length(), token_start)
+  let (end, style, kind) = match self.context {
+    Base => self.base_token(line, pos, start, width)
+    ProcessingInstruction =>
+      (self.processing_instruction(line, pos), Some("meta"), None)
+    Comment => (self.comment(line, pos), Some("comment"), Some(Other))
+    Quoted(q) => (self.quoted(line, pos, q), Some("string"), Some(Tag))
+  }
+  if kind is Some(k) {
+    self.last.val = k
+  }
+  // The original stack only ever pushes "rule", so its depth is sufficient.
+  let single = slice_index(line.length(), end) - start == 1
+  if (single && line[start] == '[') ||
+    self.last.val is (Declaration | OpenBracket) {
+    self.depth += 1
+  } else if (single && line[start] == ']') ||
+    self.last.val is (CloseBracket | CloseAngle) {
+    self.depth = (self.depth - 1).max(0)
+  }
+  (end, style)
 }
 
 ///|
-pub fn dtd_mode(
-  config : @mode.ModeConfig,
-  _spec : @mode.ModeSpec,
-) -> @mode.Mode {
-  let last_type : Ref[String?] = { val: None, }
-  @mode.Mode::new(
-    "dtd",
-    base => {
-      let st : DtdState = {
-        indent_unit: config.indent_unit,
-        last_type,
-        tokenize: Base,
-        base_indent: base,
-        stack: [],
+/// Suggest indentation in columns for the text that follows the cursor.
+pub fn State::indent(self : State, text_after : String) -> Int32 {
+  let mut levels = self.depth
+  let first = text_after.get(0)
+  if first == Some(']') {
+    levels -= 1
+  } else if text_after.get(text_after.length() - 1) == Some('>') {
+    let single = text_after.length() == 1
+    let kind = self.last.val
+    if first != Some('<') {
+      match kind {
+        Declaration => if single { levels -= 1 }
+        CloseAngle if !single => ()
+        Tag => if single { levels += if self.depth > 0 { -1 } else { 1 } }
+        _ if single && self.depth > 0 => if kind is CloseAngle { levels -= 1 }
+        _ => levels -= 1
       }
-      st
-    },
-    has_indent=true,
-    electric_chars="]>",
-  )
+    }
+    if kind is (Unspecified | CloseBracket) {
+      levels -= 1
+    }
+  }
+  self.base + levels * self.indent_unit
 }
 
 ///|
-pub fn register() -> Unit {
-  @mode.define_mode("dtd", dtd_mode)
-  @mode.define_mime("application/xml-dtd", @mode.ModeSpec::new("dtd"))
+/// Highlight a line, retaining multiline delimiters and declaration nesting.
+///
+/// ```mbt check
+/// test {
+///   let s = @dtd.State::new()
+///   assert_eq(s.tokenize_line("<!ELEMENT")[0].style, Some("keyword"))
+///   assert_eq(s.indent("name"), 2)
+/// }
+/// ```
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+) -> Array[@tokenizer.Span] {
+  @tokenizer.spans(line, pos => {
+    self.read_token(line, pos, pos, @tokenizer.scalar_width)
+  }).collect()
 }
 
 ///|
-fn init {
-  register()
+/// Return line-relative UTF-16 spans ending at scalar boundaries.
+///
+/// ```mbt check
+/// test {
+///   assert_eq(@dtd.tokenize("<?xml\nversion?>")[1][0].style, Some("meta"))
+/// }
+/// ```
+pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new()
+  @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }
