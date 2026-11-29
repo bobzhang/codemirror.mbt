@@ -203,14 +203,14 @@ pub fn State::tokenize_line(
             .find("{{")
             .map(i => pos + i)
           let bound = open.unwrap_or(line.length())
-          let reader = if open is Some(_) && bound > pos {
+          let reader = if pos == 0 && bound == line.length() {
+            base(source)
+          } else if bound > pos {
             let read = base(source.segment(pos, bound))
             offset => {
               let (end, style) = read(offset - pos)
               (end + pos, style)
             }
-          } else if open is None {
-            base(source)
           } else {
             offset => (offset, None)
           }

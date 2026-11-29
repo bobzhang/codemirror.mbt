@@ -132,3 +132,25 @@ test "standalone HTMLMixed keeps script lookahead inside its closing tag" {
     ),
   )
 }
+
+///|
+test "a Markdown base sees only visible text in the final suffix" {
+  for text in ["{{! *one}}two", "{{! *one}}two{{x}}"] {
+    let md = @markdown.State::new()
+    let s = @handlebars.State::new(base=source => {
+      let spans = md.tokenize_line(source.text)
+      pos => {
+        for span in spans {
+          if span.start <= pos && pos < span.end {
+            break (span.end, span.style)
+          }
+        } nobreak {
+          (source.text.length(), None)
+        }
+      }
+    })
+    assert_true(
+      styled(s, text).iter().any(t => t.0.contains("two") && t.1 == None),
+    )
+  }
+}
