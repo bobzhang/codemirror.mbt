@@ -137,6 +137,7 @@ fn State::reader(
     string: line,
     pos: 0,
     start: 0,
+    physical: source.physical_view(),
     line_start: source.start,
     closing_delimiter: (needle, from) => {
       source.closing_delimiter(needle, from, shared=raw)
@@ -213,6 +214,7 @@ pub fn State::lexical_indent(self : State) -> Int32 {
 fn Cursor::empty() -> Cursor {
   {
     string: "",
+    physical: ""[:],
     find_literal: (_, _) => None,
     closing_delimiter: (_, _) => (None, false),
     pos: 0,

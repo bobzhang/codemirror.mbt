@@ -1,88 +1,139 @@
-// Tornado templates mode (port of mode/tornado/tornado.js).
+///|
+let keywords : Set[String] = Set::from_array([
+  "and", "as", "assert", "autoescape", "block", "break", "class", "comment", "context",
+  "continue", "datetime", "def", "del", "elif", "else", "end", "escape", "except",
+  "exec", "extends", "false", "finally", "for", "from", "global", "if", "import",
+  "in", "include", "is", "json_encode", "lambda", "length", "linkify", "load", "module",
+  "none", "not", "or", "pass", "print", "put", "raise", "raw", "return", "self",
+  "set", "squeeze", "super", "true", "try", "url_escape", "while", "with", "without",
+  "xhtml_escape", "yield",
+])
 
 ///|
-using @js {type RegExp}
-
-///|
-let keywords : RegExp = RegExp::new(
-  "^((" +
-  [
-    "and", "as", "assert", "autoescape", "block", "break", "class", "comment", "context",
-    "continue", "datetime", "def", "del", "elif", "else", "end", "escape", "except",
-    "exec", "extends", "false", "finally", "for", "from", "global", "if", "import",
-    "in", "include", "is", "json_encode", "lambda", "length", "linkify", "load",
-    "module", "none", "not", "or", "pass", "print", "put", "raise", "raw", "return",
-    "self", "set", "squeeze", "super", "true", "try", "url_escape", "while", "with",
-    "without", "xhtml_escape", "yield",
-  ].join(")|(") +
-  "))\\b",
-)
-
-///|
-let not_brace_re : RegExp = RegExp::new("[^\\{]")
-
-///|
-let tag_open_re : RegExp = RegExp::new("\\{|%|#")
+let longest_keyword : Int32 = keywords
+  .iter()
+  .fold(init=0, (n, word) => n.max(word.length()))
 
 ///|
 priv struct InnerState {
-  /// The closing character of the current tag, if inside one.
-  mut in_tag : String?
+  mut close : UInt16?
 }
 
 ///|
-impl @mode.ModeState for InnerState with fn copy(self) {
-  { ..self, }
-}
-
-///|
-impl @mode.ModeState for InnerState with fn token(self, stream) {
-  match self.in_tag {
-    None => {
-      ignore(stream.eat_while_re(not_brace_re))
-      if stream.next() == Some("{") {
-        match stream.eat_re(tag_open_re) {
-          Some(ch) => {
-            self.in_tag = Some(if ch == "{" { "}" } else { ch })
-            return Some("tag")
-          }
-          None => ()
-        }
-      }
-      None
+fn keyword_width(line : String, pos : Int32) -> Int32 {
+  let from = if pos < 0 { (line.length() + pos).max(0) } else { pos }
+  guard line.get(from) is Some('a'..<='z') else { return 0 }
+  let mut end = from + 1
+  while line.get(end) is Some(c) && @lexer.ascii_word(c) {
+    if end - from == longest_keyword {
+      return 0
     }
-    Some(close) => {
-      let ch = stream.next()
-      if ch == Some(close) && stream.eat("}") is Some(_) {
-        self.in_tag = None
-        return Some("tag")
+    end += 1
+  }
+  if keywords.contains(line.unsafe_view(start=from, end~).to_owned()) {
+    end - from
+  } else {
+    0
+  }
+}
+
+///|
+fn InnerState::read(
+  self : InnerState,
+  line : String,
+  pos : Int32,
+) -> (Int32, String?) {
+  if self.close is Some(close) {
+    if line.get(pos) == Some(close) && line.get(pos + 1) == Some('}') {
+      self.close = None
+      return (pos + 2, Some("tag"))
+    }
+    // The upstream callback consumes one code unit before testing the keyword.
+    let next = if pos < line.length() { pos + 1 } else { pos }
+    let width = keyword_width(line, next)
+    if width > 0 {
+      (next + width, Some("keyword"))
+    } else {
+      (next, Some(if close == '#' { "comment" } else { "string" }))
+    }
+  } else {
+    guard pos >= 0 && pos < line.length() else {
+      return (if pos < 0 { pos + 1 } else { pos }, None)
+    }
+    let rest = line.unsafe_view(start=pos, end=line.length())
+    guard rest.find_code_unit('{') is Some(offset) else {
+      return (line.length(), None)
+    }
+    let next = pos + offset + 1
+    match line.get(next) {
+      Some('{' | '%' | '#' as tag) => {
+        self.close = Some(if tag == '{' { '}' } else { tag })
+        (next + 1, Some("tag"))
       }
-      if stream.matches(keywords) {
-        return Some("keyword")
-      }
-      Some(if close == "#" { "comment" } else { "string" })
+      _ => (next, None)
     }
   }
 }
 
 ///|
-pub fn register() -> Unit {
-  @mode.define_mode("tornado:inner", (_, _) => {
-    @mode.Mode::new("tornado:inner", _ => {
-      let st : InnerState = { in_tag: None, }
-      st
-    })
-  })
-  @mode.define_mode("tornado", (config, _) => {
-    @mode.overlay_mode(
-      @mode.get_mode(config, @mode.ModeSpec::new("text/html")),
-      @mode.get_mode(config, @mode.ModeSpec::new("tornado:inner")),
-    )
-  })
-  @mode.define_mime("text/x-tornado", @mode.ModeSpec::new("tornado"))
+pub struct State {
+  priv inner : InnerState
+  priv html : @htmlmixed.State?
 }
 
 ///|
-fn init {
-  register()
+pub fn State::new(
+  inner_only~ : Bool = false,
+  indent_unit~ : Int32 = 2,
+) -> State {
+  {
+    inner: { close: None, },
+    html: if inner_only {
+      None
+    } else {
+      Some(@htmlmixed.State::new(indent_unit~))
+    },
+  }
+}
+
+///|
+pub fn State::indent(
+  self : State,
+  after : String,
+  full_line? : String,
+) -> Int32? {
+  match self.html {
+    None => None
+    Some(html) => html.indent(after, full_line?)
+  }
+}
+
+///|
+/// Advance the HTML and Tornado readers independently. Each overlay style
+/// lasts until its reader advances, including across several HTML tokens.
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+  tab_size~ : Int32 = 8,
+) -> Array[@tokenizer.Span] {
+  let base = match self.html {
+    None => _ => (line.length(), None)
+    Some(html) => {
+      let read = html.raw_line_reader(@tokenizer.Line::new(line, tab_size~))
+      pos => read(pos, pos)
+    }
+  }
+  @lexer.overlay_spans(line, base, pos => self.inner.read(line, pos))
+}
+
+///|
+pub fn tokenize(
+  text : String,
+  inner_only~ : Bool = false,
+  tab_size~ : Int32 = 8,
+) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new(inner_only~)
+  @tokenizer.lines(text)
+  .map(line => state.tokenize_line(line, tab_size~))
+  .collect()
 }

@@ -292,7 +292,10 @@ fn token_base(stream : Cursor, st : State) -> String? {
         stream.pos = line.length()
         return ret(st, "comment", style="comment")
       }
-      if st.expression_allowed(stream.string, stream.pos - 1) {
+      if st.expression_allowed(
+          stream.physical.data(),
+          stream.physical.start_offset() + stream.pos - 1,
+        ) {
         read_regexp(stream)
         return ret(st, "regexp", style="string-2")
       }

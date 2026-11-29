@@ -117,3 +117,30 @@ pub fn scalar_slice(line : String, start : Int32, end : Int32) -> String {
   line[first:last].to_owned() +
   (if cut_right { "�" } else { "" })
 }
+
+///|
+/// Overlay one stream of raw tokens on another. Each reader advances at its
+/// own boundaries and can return an empty transition before its next token.
+pub fn overlay_spans(
+  line : String,
+  read_base : (Int32) -> (Int32, String?),
+  read_overlay : (Int32) -> (Int32, String?),
+) -> Array[@tokenizer.Span] {
+  let mut base = (0, None)
+  let mut overlay = (0, None)
+  spans_from_code_units(line, pos => {
+    while base.0 == pos {
+      base = read_base(pos)
+    }
+    while overlay.0 == pos {
+      overlay = read_overlay(pos)
+    }
+    (
+      base.0.min(overlay.0),
+      match overlay.1 {
+        Some(_) as style => style
+        None => base.1
+      },
+    )
+  })
+}

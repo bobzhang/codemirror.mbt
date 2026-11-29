@@ -9,6 +9,7 @@ impl @mode.ModeState for State with fn token(self, stream) {
     string: stream.string,
     pos: stream.pos,
     start: stream.start,
+    physical: stream.string[:],
     line_start: stream.line_start,
     closing_delimiter: (needle, from) => {
       @tokenizer.closing_delimiter(stream.string, needle, from)
