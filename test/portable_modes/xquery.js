@@ -56,7 +56,8 @@ ADDON_CASES.runmode_xquery = async () => {
   const equal=(body+'\n'+body).split('\n'), repeated=CodeMirror.startState(mode)
   const copies=[consume(equal[0],repeated,false),consume(equal[1],repeated,false),
     consume(body,repeated,true)]
+  const addresses=line(CodeMirror.startState(mode),'('+Array(256).fill("'2001:db8::1'").join(',')+')')
   const edited=editedQuotes("'a','u' x", "'a','u':x")
-  return JSON.stringify([names,rows,[tokens.length,counts,tokens[tokens.length-1],grouped.length,edited,copies],runModeTranscript('application/xquery',demo),
+  return JSON.stringify([names,rows,[tokens.length,counts,tokens[tokens.length-1],grouped.length,addresses.length,edited,copies],runModeTranscript('application/xquery',demo),
     runModeTranscript('xquery', 'declare function "namespace":get($x){$x};\n<a x="😀"/>')])
 }

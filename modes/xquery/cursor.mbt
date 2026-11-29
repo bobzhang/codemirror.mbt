@@ -38,41 +38,28 @@ fn index(line : String, pos : Int32) -> Int32 {
 ///|
 fn next_quote_boundary(line : String, quote : UInt16, from : Int32) -> Int32? {
   let n = line.length()
+  let blocker = line
+    .unsafe_view(start=from, end=n)
+    .find_code_unit('"')
+    .map(i => from + i)
   if quote == '"' {
-    return line
-      .unsafe_view(start=from, end=n)
-      .find_code_unit('"')
-      .map(i => from + i)
+    return blocker
   }
-  // Either a double quote blocks this single-quoted name, or a quote-colon
-  // pair ends it. Search expanding windows so a nearby boundary is cheap
-  // regardless of the length of the remaining physical line. Colons are
-  // the useful anchor for consecutively quoted ordinary values.
-  for start = from, width = 16; start < n; {
-    let end = start + width.min(n - start)
-    let blocked = line
-      .unsafe_view(start~, end~)
-      .find_code_unit('"')
-      .map(i => start + i)
-    let until = blocked.unwrap_or(end)
-    let limit = if until < n { until + 1 } else { n }
-    for i = start + 1; i < limit; {
-      guard line.unsafe_view(start=i, end=limit).find_code_unit(':')
-        is Some(delta) else {
-        break
-      }
-      let colon = i + delta
-      if line[colon - 1] == '\'' {
-        return Some(colon - 1)
-      }
-      continue colon + 1
+  // [^"]+': can only match before the next double quote. The colon anchor
+  // immediately rules out ordinary sequences of quoted strings without colons.
+  let stop = blocker.unwrap_or(n)
+  if from + 1 < stop &&
+    line.unsafe_view(start=from + 1, end=stop).find_code_unit(':')
+    is Some(delta) {
+    let colon = from + 1 + delta
+    if line[colon - 1] == '\'' {
+      return Some(colon - 1)
     }
-    if blocked is Some(_) {
-      return blocked
+    if line.unsafe_view(start=colon + 1, end=stop).find("':"[:]) is Some(at) {
+      return Some(colon + 1 + at)
     }
-    continue end, width + width.min(n - end)
   }
-  None
+  blocker
 }
 
 ///|
