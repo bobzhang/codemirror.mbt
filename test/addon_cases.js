@@ -555,6 +555,17 @@ ADDON_CASES.runmode_protobuf = async place => {
   return JSON.stringify([[style, stream.pos], mode.fold, cm.getHelper(CodeMirror.Pos(0, 0), "hintWords"),
     runModeTranscript("text/x-protobuf", sample)])
 }
+ADDON_CASES.runmode_asciiarmor = async () => {
+  const response = await fetch("/.repos/codemirror5/mode/asciiarmor/index.html")
+  const doc = new DOMParser().parseFromString(await response.text(), "text/html")
+  const sample = '-----BEGIN A-----\r\nK: v\r\n\r\nY😀=\n-----END B-----\n-----END A-----'
+  return JSON.stringify([
+    runModeTranscript("application/pgp", doc.querySelector("#code").value),
+    ...["application/pgp-encrypted", "application/pgp-keys", "application/pgp-signature"]
+      .map(mime => runModeTranscript(mime, sample)),
+  ])
+}
+ADDON_UPSTREAM.push('mode/asciiarmor/asciiarmor.js')
 ADDON_CASES.runmode_toml = async () => {
   const response = await fetch("/.repos/codemirror5/mode/toml/index.html")
   const doc = new DOMParser().parseFromString(await response.text(), "text/html")
