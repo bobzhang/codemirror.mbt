@@ -1,332 +1,358 @@
-// Dylan mode (port of mode/dylan/dylan.js).
-
 ///|
-using @js {type RegExp}
-
-///|
-let unnamed_definition : Array[String] = ["interface"]
-
-///|
-let named_definition : Array[String] = [
-  "module", "library", "macro", "C-struct", "C-union", "C-function", "C-callable-wrapper",
-]
-
-///|
-let type_parameterized_definition : Array[String] = [
-  "class", "C-subtype", "C-mapped-subtype",
-]
-
-///|
-let other_parameterized_definition : Array[String] = [
-  "method", "function", "C-variable", "C-address",
-]
-
-///|
-let simple_definition : Array[String] = [
-  "constant", "variable", "generic", "domain", "C-pointer-type", "table",
-]
-
-///|
-let statement : Array[String] = [
-  "if", "block", "begin", "method", "case", "for", "select", "when", "unless", "until",
-  "while", "iterate", "profiling", "dynamic-bind",
-]
-
-///|
-let separator : Array[String] = [
-  "finally", "exception", "cleanup", "else", "elseif", "afterwards",
-]
-
-///|
-let other : Array[String] = [
-  "above", "below", "by", "from", "handler", "in", "instance", "let", "local", "otherwise",
-  "slot", "subclass", "then", "to", "keyed-by", "virtual",
-]
-
-///|
-let signaling_calls : Array[String] = [
-  "signal", "error", "cerror", "break", "check-type", "abort",
-]
-
-///|
-/// Word -> style; later groups override earlier ones, as in the original.
-let style_lookup : Map[String, String] = {
-  let m = Map([])
-  let keyword = []
-  keyword.append(statement)
-  keyword.append(separator)
-  keyword.append(other)
-  let definition = []
-  definition.append(type_parameterized_definition)
-  definition.append(unnamed_definition)
-  definition.append(named_definition)
-  definition.append(other_parameterized_definition)
-  for
-    group in [
-      (keyword, "keyword"),
-      (definition, "def"),
-      (simple_definition, "def"),
-      (signaling_calls, "builtin"),
-    ] {
-    let (ws, style) = group
-    for w in ws {
-      m[w] = style
-    }
-  }
-  m
-}
-
-///|
-let symbol_pattern : String = "[-_a-zA-Z?!*@<>$%]+"
-
-///|
-let symbol : RegExp = RegExp::new("^" + symbol_pattern)
-
-///|
-let patterns : Array[(RegExp, String)] = [
-  (RegExp::new("^" + symbol_pattern + ":"), "atom"),
-  (RegExp::new("^<" + symbol_pattern + ">"), "tag"),
-  (RegExp::new("^\\*" + symbol_pattern + "\\*"), "variable-2"),
-  (RegExp::new("^\\$" + symbol_pattern), "variable-3"),
-  // Names beginning "with-" and "without-" are commonly used as statement
-  // macros
-  (RegExp::new("^with(?:out)?-[-_a-zA-Z?!*@<>$%]+"), "keyword"),
-]
-
-///|
-let number_start_re : RegExp = RegExp::new("[+\\-\\d\\.]")
-
-///|
-let number_res : Array[RegExp] = [
-  RegExp::new("^[+-]?[0-9]*\\.[0-9]*([esdx][+-]?[0-9]+)?", flags="i"),
-  RegExp::new("^[+-]?[0-9]+([esdx][+-]?[0-9]+)", flags="i"),
-  RegExp::new("^[+-]?\\d+"),
-]
-
-///|
-let hash_atom_re : RegExp = RegExp::new(
-  "f|t|all-keys|include|key|next|rest",
-  flags="i",
-)
-
-///|
-let bin_re : RegExp = RegExp::new("[01]")
-
-///|
-let hex_re : RegExp = RegExp::new("[\\da-f]", flags="i")
-
-///|
-let oct_re : RegExp = RegExp::new("[0-7]")
-
-///|
-let hash_word_re : RegExp = RegExp::new("[-a-zA-Z]")
-
-///|
-let operator_re : RegExp = RegExp::new("[+\\-*\\/^=<>&|]")
-
-///|
-let word_re : RegExp = RegExp::new("[\\w\\-]")
-
-///|
-priv enum Tok {
+priv enum Phase {
   Base
   Comment
-  Str(String, String)
+  Str(UInt16)
 }
 
 ///|
-priv struct DylanState {
-  mut tokenize : Tok
+pub struct State {
+  priv mut phase : Phase
 }
 
 ///|
-fn chain(stream : @mode.StringStream, state : DylanState, f : Tok) -> String? {
-  state.tokenize = f
-  run(f, stream, state)
+/// Start a Dylan document outside a comment or quoted literal.
+pub fn State::new() -> State {
+  { phase: Base, }
 }
 
 ///|
-fn token_base(stream : @mode.StringStream, state : DylanState) -> String? {
-  let ch = stream.peek().unwrap_or("")
-  if ch == "'" || ch == "\"" {
-    ignore(stream.next())
-    return chain(stream, state, Str(ch, "string"))
-  } else if ch == "/" {
-    ignore(stream.next())
-    if stream.eat("*") is Some(_) {
-      return chain(stream, state, Comment)
-    } else if stream.eat("/") is Some(_) {
-      stream.skip_to_end()
-      return Some("comment")
+fn index_at(line : String, pos : Int32) -> Int32 {
+  if pos < 0 {
+    (line.length() + pos).max(0)
+  } else {
+    pos.min(line.length())
+  }
+}
+
+///|
+fn literal(line : String, pos : Int32, text : String) -> Bool {
+  let i = index_at(line, pos)
+  let len = text.length()
+  index_at(line, pos + len) - i == len &&
+  line.unsafe_range_equal(start=i, text, other_start=0, len~)
+}
+
+///|
+fn ascii_letter(c : UInt16) -> Bool {
+  c is ('a'..<='z' | 'A'..<='Z')
+}
+
+///|
+fn symbol(c : UInt16) -> Bool {
+  c
+  is ('a'..<='z'
+  | 'A'..<='Z'
+  | '-'
+  | '_'
+  | '?'
+  | '!'
+  | '*'
+  | '@'
+  | '<'
+  | '>'
+  | '$'
+  | '%')
+}
+
+///|
+fn hash_atom(line : String, pos : Int32) -> Int32? {
+  for w in ["f", "t", "all-keys", "include", "key", "next", "rest"] {
+    if w.length() <= line.length() - pos &&
+      line
+      .unsafe_view(start=pos, end=pos + w.length())
+      .equal_ignore_ascii_case(w) {
+      return Some(w.length())
     }
-    stream.back_up(1)
-  } else if number_start_re.matches(ch) {
-    if number_res.iter().any(r => stream.matches(r)) {
-      return Some("number")
-    }
-  } else if ch == "#" {
-    ignore(stream.next())
-    // Symbol with string syntax
-    let ch = stream.peek().unwrap_or("")
-    if ch == "\"" {
-      ignore(stream.next())
-      return chain(stream, state, Str("\"", "string"))
-    } else if ch == "b" {
-      // Binary number
-      ignore(stream.next())
-      ignore(stream.eat_while_re(bin_re))
-      return Some("number")
-    } else if ch == "x" {
-      // Hex number
-      ignore(stream.next())
-      ignore(stream.eat_while_re(hex_re))
-      return Some("number")
-    } else if ch == "o" {
-      // Octal number
-      ignore(stream.next())
-      ignore(stream.eat_while_re(oct_re))
-      return Some("number")
-    } else if ch == "#" {
-      // Token concatenation in macros
-      ignore(stream.next())
-      return Some("punctuation")
-    } else if ch == "[" || ch == "(" {
-      // Sequence literals
-      ignore(stream.next())
-      return Some("bracket")
-    } else if stream.matches(hash_atom_re) {
-      // Hash symbol
-      return Some("atom")
-    } else {
-      ignore(stream.eat_while_re(hash_word_re))
-      return Some("error")
-    }
-  } else if ch == "~" {
-    ignore(stream.next())
-    if stream.peek() == Some("=") {
-      ignore(stream.next())
-      if stream.peek() == Some("=") {
-        ignore(stream.next())
+  }
+  None
+}
+
+///|
+fn number_length(tail : StringView) -> Int32? {
+  lexmatch tail with longest {
+    (
+      re"^[+\-]?(?:[0-9]*\.[0-9]*(?:[esdxESDX][+\-]?[0-9]+)?|[0-9]+(?:[esdxESDX][+\-]?[0-9]+)?)" as num,
+      after=_,
+    ) => Some(num.length())
+    _ => None
+  }
+}
+
+///|
+priv struct SymbolRun {
+  line : String
+  start : Int32
+  end : Int32
+  last_angle : Int32
+  last_star : Int32
+}
+
+///|
+priv struct SymbolCache {
+  mut run : SymbolRun?
+}
+
+///|
+fn SymbolCache::new() -> SymbolCache {
+  { run: None, }
+}
+
+///|
+fn symbol_run(
+  symbols : SymbolCache,
+  line : String,
+  from : Int32,
+  line_scoped : Bool,
+) -> SymbolRun {
+  if symbols.run is Some(cached) && cached.start <= from && from < cached.end {
+    // A full-buffer comparison is cheap on the same editor string. Multiplex
+    // can supply new equal slices: only try it when its cost is bounded by
+    // the remaining run, otherwise validate just the suffix and its boundary.
+    let remaining = cached.end - from
+    if line_scoped ||
+      (
+        remaining >= line.length() - remaining &&
+        physical_equal(cached.line, line)
+      ) ||
+      (
+        cached.end <= line.length() &&
+        !(line.get(cached.end) is Some(c) && symbol(c)) &&
+        line[from:cached.end].to_owned() ==
+        cached.line[from:cached.end].to_owned()
+      ) {
+      if !line_scoped {
+        // A valid suffix may belong to a replacement line. Rebind the
+        // cache to that visible buffer and only the verified interval.
+        symbols.run = Some({ ..cached, line, start: from, })
       }
-    }
-    return Some("operator")
-  } else if ch == ":" {
-    ignore(stream.next())
-    let ch = stream.peek()
-    if ch == Some("=") {
-      ignore(stream.next())
-      return Some("operator")
-    } else if ch == Some(":") {
-      ignore(stream.next())
-      return Some("punctuation")
-    }
-  } else if ch != "" && @js.str_index_of("[](){}", ch, 0) != -1 {
-    ignore(stream.next())
-    return Some("bracket")
-  } else if ch != "" && @js.str_index_of(".,", ch, 0) != -1 {
-    ignore(stream.next())
-    return Some("punctuation")
-  } else if stream.match_str("end") {
-    return Some("keyword")
-  }
-  for entry in patterns {
-    let (pattern, style) = entry
-    if stream.matches(pattern) {
-      return Some(style)
+      return cached
     }
   }
-  if operator_re.matches(ch) {
-    ignore(stream.next())
-    return Some("operator")
+  let end = @lexer.take_while(line, from, symbol)
+  let view = line.unsafe_view(start=from, end~)
+  let run : SymbolRun = {
+    line,
+    start: from,
+    end,
+    last_angle: view.rev_find_code_unit('>').map(i => from + i).unwrap_or(-1),
+    last_star: view.rev_find_code_unit('*').map(i => from + i).unwrap_or(-1),
   }
-  if stream.match_str("define") {
-    return Some("def")
-  }
-  ignore(stream.eat_while_re(word_re))
-  match style_lookup.get(stream.current()) {
-    Some(style) => Some(style)
-    None =>
-      if symbol.matches(stream.current()) {
-        Some("variable")
-      } else {
-        ignore(stream.next())
-        Some("variable-2")
-      }
-  }
+  symbols.run = Some(run)
+  run
 }
 
 ///|
-fn run(tok : Tok, stream : @mode.StringStream, state : DylanState) -> String? {
-  match tok {
-    Base => token_base(stream, state)
-    Comment => {
-      let mut maybe_end = false
-      let mut maybe_nested = false
-      let mut nested_count = 0
-      while stream.next() is Some(ch) {
-        if ch == "/" && maybe_end {
-          if nested_count > 0 {
-            nested_count -= 1
+fn State::string(
+  self : State,
+  line : String,
+  pos : Int32,
+  q : UInt16,
+) -> (Int32, String?) {
+  let mut escaped = false
+  for i in pos.max(0)..<line.length() {
+    let c = line[i]
+    if c == q && !escaped {
+      self.phase = Base
+      return (i + 1, Some("string"))
+    }
+    escaped = !escaped && c == '\\'
+  }
+  self.phase = if escaped { Str(q) } else { Base }
+  (line.length().max(pos), Some("string"))
+}
+
+///|
+fn State::comment(self : State, line : String, pos : Int32) -> (Int32, String?) {
+  // Dylan's original mode measures nested markers separately on each line.
+  let mut prev : UInt16? = None
+  let mut nested = 0
+  for i in pos.max(0)..<line.length() {
+    let c = line[i]
+    if c == '/' && prev == Some('*') {
+      if nested == 0 {
+        self.phase = Base
+        return (i + 1, Some("comment"))
+      }
+      nested -= 1
+    } else if c == '*' && prev == Some('/') {
+      nested += 1
+    }
+    prev = Some(c)
+  }
+  self.phase = Comment
+  (line.length().max(pos), Some("comment"))
+}
+
+///|
+fn State::read(
+  self : State,
+  line : String,
+  pos : Int32,
+  start : Int32,
+  symbols : SymbolCache,
+  line_scoped : Bool,
+) -> (Int32, String?) {
+  let len = line.length()
+  let ch = line.get(pos)
+  if ch is Some(c) && @tokenizer.is_space(c) {
+    return (@tokenizer.whitespace_end(line, pos), None)
+  }
+  match self.phase {
+    Str(q) => return self.string(line, pos, q)
+    Comment => return self.comment(line, pos)
+    Base => ()
+  }
+  let mut raw = pos
+  match ch {
+    Some('"' | '\'' as q) => return self.string(line, pos + 1, q)
+    Some('/') if line.get(pos + 1) == Some('*') =>
+      return self.comment(line, pos + 2)
+    Some('/') if line.get(pos + 1) == Some('/') => return (len, Some("comment"))
+    Some('+' | '-' | '0'..<='9' | '.') =>
+      if number_length(line[pos:]) is Some(n) {
+        return (pos + n, Some("number"))
+      }
+    Some('#') => {
+      let i = pos + 1
+      match line.get(i) {
+        Some('"') => return self.string(line, i + 1, '"')
+        Some('b') =>
+          return (
+            @lexer.take_while(line, i + 1, c => c is ('0' | '1')),
+            Some("number"),
+          )
+        Some('x') =>
+          return (
+            @lexer.take_while(line, i + 1, c => {
+              c is ('0'..<='9' | 'a'..<='f' | 'A'..<='F')
+            }),
+            Some("number"),
+          )
+        Some('o') =>
+          return (
+            @lexer.take_while(line, i + 1, c => c is ('0'..<='7')),
+            Some("number"),
+          )
+        Some('#') => return (i + 1, Some("punctuation"))
+        Some('[' | '(') => return (i + 1, Some("bracket"))
+        _ =>
+          if hash_atom(line, i) is Some(n) {
+            return (i + n, Some("atom"))
           } else {
-            state.tokenize = Base
-            break
+            return (
+              @lexer.take_while(line, i, c => c == '-' || ascii_letter(c)),
+              Some("error"),
+            )
           }
-        } else if ch == "*" && maybe_nested {
-          nested_count += 1
-        }
-        maybe_end = ch == "*"
-        maybe_nested = ch == "/"
       }
-      Some("comment")
     }
-    Str(quote, style) => {
-      let mut escaped = false
-      let mut end = false
-      while stream.next() is Some(next) {
-        if next == quote && !escaped {
-          end = true
-          break
+    Some('~') => {
+      let end = if line.get(pos + 1) == Some('=') {
+        if line.get(pos + 2) == Some('=') {
+          pos + 3
+        } else {
+          pos + 2
         }
-        escaped = !escaped && next == "\\"
+      } else {
+        pos + 1
       }
-      if end || !escaped {
-        state.tokenize = Base
+      return (end, Some("operator"))
+    }
+    Some(':') => {
+      raw += 1
+      if line.get(raw) == Some('=') {
+        return (raw + 1, Some("operator"))
       }
-      Some(style)
+      if line.get(raw) == Some(':') {
+        return (raw + 1, Some("punctuation"))
+      }
+    }
+    Some('[' | ']' | '(' | ')' | '{' | '}') => return (pos + 1, Some("bracket"))
+    Some(',') => return (pos + 1, Some("punctuation"))
+    _ => if literal(line, pos, "end") { return (pos + 3, Some("keyword")) }
+  }
+  let i = index_at(line, raw)
+  if line.get(i) is Some(c) && symbol(c) {
+    let run = symbol_run(symbols, line, i, line_scoped)
+    let delta = raw - i
+    if line.get(run.end) == Some(':') {
+      return (delta + run.end + 1, Some("atom"))
+    }
+    if c == '<' && run.last_angle >= i + 2 {
+      return (delta + run.last_angle + 1, Some("tag"))
+    }
+    if c == '*' && run.last_star >= i + 2 {
+      return (delta + run.last_star + 1, Some("variable-2"))
+    }
+    if c == '$' && run.end > i + 1 {
+      return (delta + run.end, Some("variable-3"))
+    }
+    if (run.end - i > 5 && literal(line, i, "with-")) ||
+      (run.end - i > 8 && literal(line, i, "without-")) {
+      return (delta + run.end, Some("keyword"))
     }
   }
-}
-
-///|
-impl @mode.ModeState for DylanState with fn copy(self) {
-  { ..self, }
-}
-
-///|
-impl @mode.ModeState for DylanState with fn token(self, stream) {
-  if stream.eat_space() {
-    return None
+  let op = if ch == Some(':') { line.get(raw) } else { ch }
+  if op is Some(c) && "+-*/^=<>&|".contains_code_unit(c) {
+    return (if raw < len { raw + 1 } else { raw }, Some("operator"))
   }
-  run(self.tokenize, stream, self)
+  if literal(line, raw, "define") {
+    return (raw + 6, Some("def"))
+  }
+  let after = if raw >= 0 && raw < len {
+    @lexer.take_while(line, raw, c => @lexer.ascii_word(c) || c == '-')
+  } else {
+    raw
+  }
+  let from = index_at(line, start)
+  let end = index_at(line, after)
+  if from < end {
+    if end - from <= longest_word &&
+      !line[from].is_trailing_surrogate() &&
+      !line[end - 1].is_leading_surrogate() {
+      if style_lookup.get(line[from:end].to_owned()) is Some(k) {
+        return (after, Some(k))
+      }
+    }
+    if symbol(line[from]) {
+      return (after, Some("variable"))
+    }
+  }
+  (if after < len { after + 1 } else { after }, Some("variable-2"))
 }
 
 ///|
-pub fn register() -> Unit {
-  @mode.define_mode("dylan", (_, _) => {
-    @mode.Mode::new(
-      "dylan",
-      _ => {
-        let st : DylanState = { tokenize: Base, }
-        st
-      },
-      block_comment_start="/*",
-      block_comment_end="*/",
-    )
+/// Tokenize one source line, keeping comment and continued-string state.
+/// The editor and standalone API both highlight named `with-` and `without-`
+/// macros as keywords, retaining the MoonBit editor style. The pinned JavaScript
+/// implementation recognizes the same span and gives it no style.
+/// Spans enclose whole Unicode scalars and use half-open UTF-16 offsets.
+///
+/// ```mbt check
+/// test {
+///   assert_eq(@dylan.State::new().tokenize_line("<class>")[0].style, Some("tag"))
+/// }
+/// ```
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+) -> Array[@tokenizer.Span] {
+  let symbols = SymbolCache::new()
+  @lexer.spans_from_code_units(line, pos => {
+    self.read(line, pos, pos, symbols, true)
   })
-  @mode.define_mime("text/x-dylan", @mode.ModeSpec::new("dylan"))
 }
 
 ///|
-fn init {
-  register()
+/// Highlight a Dylan document by line, preserving blank lines.
+///
+/// ```mbt check
+/// test {
+///   assert_eq(@dylan.tokenize("define\r\n")[1], [])
+/// }
+/// ```
+pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
+  let st = State::new()
+  @tokenizer.lines(text).map(line => st.tokenize_line(line)).collect()
 }

@@ -12,32 +12,15 @@ pub fn State::new() -> State {
 }
 
 ///|
-fn slice_index(pos : Int32, len : Int32) -> Int32 {
-  if pos < 0 {
-    (len + pos).max(0)
-  } else {
-    pos.min(len)
-  }
-}
-
-///|
 fn State::literal(
   self : State,
   line : String,
   pos : Int32,
   q : UInt16,
 ) -> (Int32, String?) {
-  let mut escaped = false
-  for i in pos.max(0)..<line.length() {
-    let c = line[i]
-    if c == q && !escaped {
-      self.quote = None
-      return (i + 1, Some("string"))
-    }
-    escaped = !escaped && c == '\\'
-  }
-  self.quote = Some(q)
-  (line.length().max(pos), Some("string"))
+  let (end, closed) = @rdf.literal(line, pos, q)
+  self.quote = if closed { None } else { Some(q) }
+  (end, Some("string"))
 }
 
 ///|
@@ -79,23 +62,9 @@ fn State::read(
       }
       return (end, Some("variable-2"))
     }
-    Some('<') if !(line.get(next) is Some(c) &&
-      (@tokenizer.is_space(c) || c == '=')) => {
-      let end = @lexer.take_while(line, next, c => {
-        !@tokenizer.is_space(c) && c != '>'
-      })
-      return (
-        if line.get(end) == Some('>') {
-          end + 1
-        } else {
-          end
-        },
-        Some("atom"),
-      )
-    }
+    Some('<') if @rdf.iri(line, next) is Some(end) => return (end, Some("atom"))
     Some('"' | '\'' as q) => return self.literal(line, next, q)
-    Some('{' | '}' | '(' | ')' | ',' | '.' | ';' | '[' | ']') =>
-      return (next, Some("bracket"))
+    Some(c) if @rdf.punctuation(c) => return (next, Some("bracket"))
     Some('#') => return (len, Some("comment"))
     Some('*' | '+' | '-' | '<' | '>' | '=' | '&' | '|' | '^' | '/' | '!') =>
       return (next, Some("operator"))
@@ -116,8 +85,8 @@ fn State::read(
   } else {
     next
   }
-  let from = slice_index(token_start, len)
-  let limit = slice_index(end, len)
+  let from = @rdf.slice_index(token_start, len)
+  let limit = @rdf.slice_index(end, len)
   // These anchored, case-insensitive patterns have ASCII alternatives and do
   // not use the Unicode flag. Keep non-ASCII case folds out of the vocabulary.
   if limit > from &&

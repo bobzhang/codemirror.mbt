@@ -1,5 +1,6 @@
 import {
   "bobzhang/codemirror/internal/lexer",
+  "bobzhang/codemirror/internal/rdf",
   "bobzhang/codemirror/tokenizer",
 }
 

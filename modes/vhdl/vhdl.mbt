@@ -1,22 +1,10 @@
-// VHDL mode (port of mode/vhdl/vhdl.js).
-
 ///|
-using @js {type RegExp}
-
-///|
-/// Comma-separated words, also in all caps and with a capital first letter.
-fn words(s : String) -> Map[String, Unit] {
-  let m = Map([])
-  for w in @js.str_split(s, ",") {
-    m[w] = ()
-    m[@js.to_upper(w)] = ()
-    m[@js.to_upper(@js.str_char_at(w, 0)) + @js.str_slice(w, 1, w.length())] = ()
-  }
-  m
+fn words(s : String) -> Set[String] {
+  Set::from_iter(s.split(",").map(w => w.to_owned()))
 }
 
 ///|
-let keywords : Map[String, Unit] = words(
+let keywords : Set[String] = words(
   "abs,access,after,alias,all,and,architecture,array,assert,attribute,begin,block," +
   "body,buffer,bus,case,component,configuration,constant,disconnect,downto,else,elsif,end,end block,end case," +
   "end component,end for,end generate,end if,end loop,end process,end record,end units,entity,exit,file,for," +
@@ -27,29 +15,18 @@ let keywords : Map[String, Unit] = words(
 )
 
 ///|
-let block_keywords : Map[String, Unit] = words(
-  "architecture,entity,begin,case,port,else,elsif,end,for,function,if",
-)
-
-///|
-let atoms : Map[String, Unit] = words("null")
-
-///|
-let operator_re : RegExp = RegExp::new(
-  "[&|~><!\\)\\(*#%@+\\/=?\\:;}{,\\.\\^\\-\\[\\]]",
-)
-
-///|
-let punc_re : RegExp = RegExp::new("[\\[\\]{}\\(\\),;\\:\\.]")
-
-///|
-let number_start_re : RegExp = RegExp::new("[\\d']")
-
-///|
-let number_re : RegExp = RegExp::new("[\\w\\.']")
-
-///|
-let word_re : RegExp = RegExp::new("[\\w\\$_]")
+let block_keywords : Set[String] = {
+  let names : Set[String] = Set::new()
+  for
+    word in "architecture,entity,begin,case,port,else,elsif,end,for,function,if".split(
+      ",",
+    ) {
+    names.insert(word.to_owned())
+    names.insert(word.to_upper().to_owned())
+    names.insert(word[0:1].to_owned().to_upper() + word[1:].to_owned())
+  }
+  names
+}
 
 ///|
 priv struct Ctx {
@@ -61,81 +38,171 @@ priv struct Ctx {
 }
 
 ///|
-priv struct VhdlState {
-  indent_unit : Int32
-  multi_line_strings : Bool
-  cur_punc : Ref[String?]
+pub struct State {
+  priv indent_unit : Int32
+  priv multi_line_strings : Bool
   /// The open string's quote, if inside a string.
-  mut string_quote : String?
-  mut context : Ctx
-  mut indented : Int32
-  mut start_of_line : Bool
+  priv mut string_quote : UInt16?
+  priv mut context : Ctx
+  priv mut indented : Int32
 }
 
 ///|
-fn token_base(stream : @mode.StringStream, state : VhdlState) -> String? {
-  let ch = stream.next().unwrap_or("")
-  if ch == "`" || ch == "$" {
-    ignore(stream.eat_while_re(word_re))
-    return Some("meta")
+pub fn State::new(
+  indent_unit~ : Int32 = 2,
+  base~ : Int32 = 0,
+  multi_line_strings~ : Bool = false,
+) -> State {
+  {
+    indent_unit,
+    multi_line_strings,
+    string_quote: None,
+    context: {
+      indented: base - indent_unit,
+      column: 0,
+      type_: "top",
+      align: Some(false),
+      prev: None,
+    },
+    indented: 0,
   }
-  if ch == "\"" || ch == "'" {
-    state.string_quote = Some(ch)
-    return token_string(ch, stream, state)
-  }
-  if punc_re.matches(ch) {
-    state.cur_punc.val = Some(ch)
-    return None
-  }
-  if number_start_re.matches(ch) {
-    ignore(stream.eat_while_re(number_re))
-    return Some("number")
-  }
-  if ch == "-" {
-    if stream.eat("-") is Some(_) {
-      stream.skip_to_end()
-      return Some("comment")
-    }
-  }
-  if operator_re.matches(ch) {
-    ignore(stream.eat_while_re(operator_re))
-    return Some("operator")
-  }
-  ignore(stream.eat_while_re(word_re))
-  let cur = stream.current()
-  if keywords.contains(@js.to_lower(cur)) {
-    if block_keywords.contains(cur) {
-      state.cur_punc.val = Some("newstatement")
-    }
-    return Some("keyword")
-  }
-  if atoms.contains(cur) {
-    return Some("atom")
-  }
-  Some("variable")
 }
 
 ///|
-fn token_string(
-  quote : String,
-  stream : @mode.StringStream,
-  state : VhdlState,
-) -> String? {
-  let mut end = false
-  while stream.next() is Some(next) {
-    if next == quote {
-      end = true
-      break
-    }
-  }
-  if end || !state.multi_line_strings {
-    state.string_quote = None
-  }
-  Some(if quote == "\"" { "string-2" } else { "string" })
+fn word(c : UInt16) -> Bool {
+  @lexer.ascii_word(c) || c == '$'
 }
 
 ///|
-fn push_context(state : VhdlState, col : Int32, type_ : String) -> Ctx {
+fn punctuation(c : UInt16) -> Bool {
+  c is ('[' | ']' | '{' | '}' | '(' | ')' | ',' | ';' | ':' | '.')
+}
+
+///|
+fn operator(c : UInt16) -> Bool {
+  punctuation(c) ||
+  c
+  is ('&'
+  | '|'
+  | '~'
+  | '>'
+  | '<'
+  | '!'
+  | '*'
+  | '#'
+  | '%'
+  | '@'
+  | '+'
+  | '/'
+  | '='
+  | '?'
+  | '^'
+  | '-')
+}
+
+///|
+fn State::string(
+  self : State,
+  line : String,
+  pos : Int32,
+  quote : UInt16,
+) -> (Int32, String?, String?) {
+  let from = pos.max(0).min(line.length())
+  if line.unsafe_view(start=from, end=line.length()).find_code_unit(quote)
+    is Some(found) {
+    self.string_quote = None
+    return (
+      from + found + 1,
+      Some(if quote == '"' { "string-2" } else { "string" }),
+      None,
+    )
+  }
+  if !self.multi_line_strings {
+    self.string_quote = None
+  }
+  (line.length(), Some(if quote == '"' { "string-2" } else { "string" }), None)
+}
+
+///|
+fn slice_index(line : String, pos : Int32) -> Int32 {
+  if pos < 0 {
+    (line.length() + pos).max(0)
+  } else {
+    pos.min(line.length())
+  }
+}
+
+///|
+fn spelling(line : String, start : Int32, end : Int32) -> (String?, String?) {
+  let lo = slice_index(line, start)
+  let hi = slice_index(line, end)
+  // All keywords are ASCII. Neither half of a split scalar can be part of one.
+  if hi <= lo ||
+    line[lo].is_trailing_surrogate() ||
+    line[hi - 1].is_leading_surrogate() {
+    return (Some("variable"), None)
+  }
+  let original = line[lo:hi].to_owned()
+  // Kelvin sign is the only non-ASCII scalar whose JS lowercase is ASCII.
+  let lower = if original.contains("K") {
+    original.replace_all(old="K", new="k").to_lower()
+  } else {
+    original.to_lower()
+  }
+  if !keywords.contains(lower) {
+    return (Some("variable"), None)
+  }
+  // Only these three spellings introduce a statement context in the reference.
+  let statement = block_keywords.contains(original)
+  (Some("keyword"), if statement { Some("newstatement") } else { None })
+}
+
+///|
+fn State::lex(
+  self : State,
+  line : String,
+  start : Int32,
+  pos : Int32,
+) -> (Int32, String?, String?) {
+  if self.string_quote is Some(q) {
+    return self.string(line, pos, q)
+  }
+  let c = line.get(pos)
+  let from = if pos < line.length() { pos + 1 } else { pos }
+  match c {
+    Some('`' | '$') => (@lexer.take_while(line, from, word), Some("meta"), None)
+    Some('\'' | '"' as q) => {
+      self.string_quote = Some(q)
+      self.string(line, from, q)
+    }
+    Some(p) if punctuation(p) =>
+      (from, None, Some(p.to_int().unsafe_to_char().to_string()))
+    Some('0'..<='9') =>
+      (
+        @lexer.take_while(line, from, c => {
+          @lexer.ascii_word(c) || c is ('.' | '\'')
+        }),
+        Some("number"),
+        None,
+      )
+    Some('-') if line.get(from) == Some('-') =>
+      (line.length(), Some("comment"), None)
+    Some(p) if operator(p) =>
+      (@lexer.take_while(line, from, operator), Some("operator"), None)
+    _ => {
+      let end = if from >= 0 && from < line.length() {
+        @lexer.take_while(line, from, word)
+      } else {
+        from
+      }
+      let (style, punc) = spelling(line, start, end)
+      (end, style, punc)
+    }
+  }
+}
+
+///|
+fn push_context(state : State, col : Int32, type_ : String) -> Ctx {
   state.context = {
     indented: state.indented,
     column: col,
@@ -147,7 +214,7 @@ fn push_context(state : VhdlState, col : Int32, type_ : String) -> Ctx {
 }
 
 ///|
-fn pop_context(state : VhdlState) -> Ctx {
+fn pop_context(state : State) -> Ctx {
   let t = state.context.type_
   if t == ")" || t == "]" || t == "}" {
     state.indented = state.context.indented
@@ -160,116 +227,103 @@ fn pop_context(state : VhdlState) -> Ctx {
 }
 
 ///|
-impl @mode.ModeState for VhdlState with fn copy(self) {
-  { ..self, }
-}
-
-///|
-impl @mode.ModeState for VhdlState with fn token(self, stream) {
-  let state = self
-  let mut ctx = state.context
-  if stream.sol() {
+fn State::read(
+  self : State,
+  line : String,
+  start : Int32,
+  pos : Int32,
+  origin : Int32,
+  indentation : () -> Int32,
+  column : () -> Int32,
+) -> (Int32, String?) {
+  let mut ctx = self.context
+  if pos == origin {
     if ctx.align is None {
       ctx.align = Some(false)
     }
-    state.indented = stream.indentation()
-    state.start_of_line = true
+    self.indented = indentation()
   }
-  if stream.eat_space() {
-    return None
+  if pos >= 0 && pos < line.length() {
+    let end = @tokenizer.whitespace_end(line, pos)
+    if end > pos {
+      return (end, None)
+    }
   }
-  state.cur_punc.val = None
-  let style = match state.string_quote {
-    Some(q) => token_string(q, stream, state)
-    None => token_base(stream, state)
-  }
-  if style == Some("comment") || style == Some("meta") {
-    return style
+  let (end, style, cur_punc) = self.lex(line, start, pos)
+  if style is Some("comment" | "meta") {
+    return (end, style)
   }
   if ctx.align is None {
     ctx.align = Some(true)
   }
-  let cur_punc = state.cur_punc.val
   if (cur_punc == Some(";") || cur_punc == Some(":")) &&
     ctx.type_ == "statement" {
-    ignore(pop_context(state))
+    ignore(pop_context(self))
   } else if cur_punc == Some("{") {
-    ignore(push_context(state, stream.column(), "}"))
+    ignore(push_context(self, column(), "}"))
   } else if cur_punc == Some("[") {
-    ignore(push_context(state, stream.column(), "]"))
+    ignore(push_context(self, column(), "]"))
   } else if cur_punc == Some("(") {
-    ignore(push_context(state, stream.column(), ")"))
+    ignore(push_context(self, column(), ")"))
   } else if cur_punc == Some("}") {
     while ctx.type_ == "statement" {
-      ctx = pop_context(state)
+      ctx = pop_context(self)
     }
     if ctx.type_ == "}" {
-      ctx = pop_context(state)
+      ctx = pop_context(self)
     }
     while ctx.type_ == "statement" {
-      ctx = pop_context(state)
+      ctx = pop_context(self)
     }
   } else if cur_punc == Some(ctx.type_) {
-    ignore(pop_context(state))
+    ignore(pop_context(self))
   } else if ctx.type_ == "}" ||
     ctx.type_ == "top" ||
     (ctx.type_ == "statement" && cur_punc == Some("newstatement")) {
-    ignore(push_context(state, stream.column(), "statement"))
+    ignore(push_context(self, column(), "statement"))
   }
-  state.start_of_line = false
-  style
+  (end, style)
 }
 
 ///|
-impl @mode.ModeState for VhdlState with fn indent(self, text_after, _line) {
+pub fn State::indent(self : State, text_after : String) -> Int32 {
   if self.string_quote is Some(_) {
-    return Some(0)
+    return 0
   }
-  let first_char = @js.str_char_at(text_after, 0)
+  let c = text_after.get(0)
   let ctx = self.context
-  let closing = first_char == ctx.type_
+  let closing = ctx.type_.length() == 1 && ctx.type_.get(0) == c
   if ctx.type_ == "statement" {
-    Some(ctx.indented + (if first_char == "{" { 0 } else { self.indent_unit }))
+    ctx.indented + (if c == Some('{') { 0 } else { self.indent_unit })
   } else if ctx.align == Some(true) {
-    Some(ctx.column + (if closing { 0 } else { 1 }))
+    ctx.column + (if closing { 0 } else { 1 })
   } else {
-    Some(ctx.indented + (if closing { 0 } else { self.indent_unit }))
+    ctx.indented + (if closing { 0 } else { self.indent_unit })
   }
 }
 
 ///|
-pub fn register() -> Unit {
-  @mode.define_mode("vhdl", (config, spec) => {
-    let cur_punc : Ref[String?] = { val: None, }
-    let multi_line_strings = spec.get_bool("multiLineStrings")
-    @mode.Mode::new(
-      "vhdl",
-      basecolumn => {
-        let st : VhdlState = {
-          indent_unit: config.indent_unit,
-          multi_line_strings,
-          cur_punc,
-          string_quote: None,
-          context: {
-            indented: basecolumn - config.indent_unit,
-            column: 0,
-            type_: "top",
-            align: Some(false),
-            prev: None,
-          },
-          indented: 0,
-          start_of_line: true,
-        }
-        st
-      },
-      has_indent=true,
-      electric_chars="{}",
-    )
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+  tab_size~ : Int32 = 8,
+) -> Array[@tokenizer.Span] {
+  let source = @tokenizer.Line::new(line, tab_size~)
+  @lexer.spans_from_code_units(line, pos => {
+    self.read(line, pos, pos, 0, () => source.indentation(), () => {
+      source.column(pos)
+    })
   })
-  @mode.define_mime("text/x-vhdl", @mode.ModeSpec::new("vhdl"))
 }
 
 ///|
-fn init {
-  register()
+pub fn tokenize(
+  text : String,
+  tab_size~ : Int32 = 8,
+  multi_line_strings~ : Bool = false,
+) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new(multi_line_strings~)
+  @tokenizer.lines(text)
+  .map(line => state.tokenize_line(line, tab_size~))
+  .collect()
 }

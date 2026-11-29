@@ -100,3 +100,12 @@ test "Python's indentation stack marks inconsistent dedents in the highlighted s
   assert_eq(line[0].style, None)
   assert_eq(line[1].style, Some("keyword error"))
 }
+
+///|
+test "a Python reader entering the low surrogate still sees a nonempty token" {
+  let st = @python.State::new()
+  let read = st.line_reader(@tokenizer.Line::new("😀@name", start=1))
+  assert_eq(read(1), (2, Some("variable")))
+  assert_eq(read(2), (3, Some("operator")))
+  assert_eq(read(3), (7, Some("variable")))
+}

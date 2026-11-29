@@ -3,16 +3,24 @@ package "bobzhang/codemirror/modes/turtle"
 
 import {
   "bobzhang/codemirror/mode",
+  "bobzhang/codemirror/tokenizer",
 }
 
 // Values
 pub fn register() -> Unit
+
+pub fn tokenize(String) -> Array[Array[@tokenizer.Span]]
 
 pub fn turtle_mode(@mode.ModeConfig, @mode.ModeSpec) -> @mode.Mode
 
 // Errors
 
 // Types and methods
+pub struct State {
+  // private fields
+}
+pub fn State::new() -> Self
+pub fn State::tokenize_line(Self, String) -> Array[@tokenizer.Span]
 
 // Type aliases
 

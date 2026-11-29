@@ -1,252 +1,279 @@
-// Elm mode (port of mode/elm/elm.js).
-
 ///|
-using @js {type RegExp}
-
-///|
-let lower_re : RegExp = RegExp::new("[a-z]")
-
-///|
-let upper_re : RegExp = RegExp::new("[A-Z]")
-
-///|
-let inner_re : RegExp = RegExp::new("[a-zA-Z0-9_]")
-
-///|
-let digit_re : RegExp = RegExp::new("[0-9]")
-
-///|
-let hex_re : RegExp = RegExp::new("[0-9A-Fa-f]")
-
-///|
-let symbol_re : RegExp = RegExp::new("[-&*+.\\\\/<>=?^|:]")
-
-///|
-let special_re : RegExp = RegExp::new("[(),[\\]{}]")
-
-///|
-let spaces_re : RegExp = RegExp::new("[ \\v\\f]")
-
-///|
-let x_re : RegExp = RegExp::new("[xX]")
-
-///|
-let e_re : RegExp = RegExp::new("[eE]")
-
-///|
-let sign_re : RegExp = RegExp::new("[-+]")
-
-///|
-let well_known_words : Array[String] = [
-  "case", "of", "as", "if", "then", "else", "let", "in", "type", "alias", "module",
-  "where", "import", "exposing", "port",
-]
-
-///|
-priv enum F {
-  Normal
-  /// The nesting depth is shared between copies, like the original's
-  /// closure variable.
-  MultiComment(Ref[Int32])
-  MultiString
-  SingleString
-  Char
+priv enum Phase {
+  // The editor's shallow state copies share the current nested-comment depth.
+  Comment(Ref[Int32])
+  Triple
   Glsl
 }
 
 ///|
-priv struct ElmState {
-  mut f : F
+pub struct State {
+  priv mut phase : Phase?
 }
 
 ///|
-fn switch_state(
-  source : @mode.StringStream,
-  state : ElmState,
-  f : F,
-) -> String? {
-  state.f = f
-  run(f, source, state)
+/// Start an Elm source document outside literals and comments.
+pub fn State::new() -> State {
+  { phase: None, }
 }
 
 ///|
-fn multi_comment(nest : Int32) -> F {
-  if nest == 0 {
-    Normal
-  } else {
-    MultiComment({ val: nest, })
-  }
+priv struct Escapes {
+  mut single_done : Bool
+  mut double_done : Bool
 }
 
 ///|
-fn chomp_until(
-  source : @mode.StringStream,
-  state : ElmState,
-  escaped : String,
-  close : String,
-) -> String? {
-  while source.skip_to(escaped) {
-    ignore(source.next())
-    ignore(source.next())
-  }
-  if source.skip_to(close) {
-    ignore(source.next())
-    state.f = Normal
-    return Some("string")
-  }
-  source.skip_to_end()
-  state.f = Normal
-  Some("error")
+fn operator(c : UInt16) -> Bool {
+  c
+  is ('-'
+  | '&'
+  | '*'
+  | '+'
+  | '.'
+  | '\\'
+  | '/'
+  | '<'
+  | '>'
+  | '='
+  | '?'
+  | '^'
+  | '|'
+  | ':')
 }
 
 ///|
-fn normal(source : @mode.StringStream, state : ElmState) -> String? {
-  if source.eat_while_re(spaces_re) {
-    return None
-  }
-  let ch = source.next().unwrap_or("")
-  if special_re.matches(ch) {
-    return if ch == "{" && source.eat("-") is Some(_) {
-      switch_state(source, state, multi_comment(1))
-    } else if ch == "[" && source.match_str("glsl|") {
-      switch_state(source, state, Glsl)
-    } else {
-      Some("builtin")
+fn decimal(c : UInt16) -> Bool {
+  c is ('0'..<='9')
+}
+
+///|
+fn number(line : String, start : Int32) -> Int32 {
+  let mut pos = start + 1
+  if line[start] == '0' {
+    if line.get(pos) is Some('X' | 'x') {
+      return @lexer.take_while(line, pos + 1, c => {
+        c is ('0'..<='9' | 'A'..<='F' | 'a'..<='f')
+      })
     }
+  } else {
+    pos = @lexer.take_while(line, pos, decimal)
   }
-  if ch == "'" {
-    return switch_state(source, state, Char)
+  if line.get(pos) == Some('.') {
+    pos = @lexer.take_while(line, pos + 1, decimal)
   }
-  if ch == "\"" {
-    return if source.eat("\"") is Some(_) {
-      if source.eat("\"") is Some(_) {
-        switch_state(source, state, MultiString)
+  if line.get(pos) is Some('e' | 'E') {
+    pos += 1
+    if line.get(pos) is Some('-' | '+') {
+      pos += 1
+    }
+    pos = @lexer.take_while(line, pos, decimal)
+  }
+  pos
+}
+
+///|
+fn quote(
+  line : String,
+  start : Int32,
+  q : UInt16,
+  cache : Escapes?,
+) -> (Int32, String?) {
+  // The original consumes every escaped quote on this line before looking for
+  // the closing quote, including escapes beyond an earlier unescaped quote.
+  let mut pos = start
+  let search = match cache {
+    Some(c) => if q == '\'' { !c.single_done } else { !c.double_done }
+    None => true
+  }
+  if search {
+    let escaped = if q == '\'' { "\\'" } else { "\\\"" }
+    while line[pos:].find(escaped) is Some(i) {
+      pos = pos + i + 2
+    }
+    if cache is Some(c) {
+      if q == '\'' {
+        c.single_done = true
       } else {
-        Some("string")
+        c.double_done = true
       }
-    } else {
-      switch_state(source, state, SingleString)
     }
   }
-  if upper_re.matches(ch) {
-    ignore(source.eat_while_re(inner_re))
-    return Some("variable-2")
+  match line[pos:].find_code_unit(q) {
+    Some(i) => (pos + i + 1, Some("string"))
+    None => (line.length(), Some("error"))
   }
-  if lower_re.matches(ch) {
-    let is_def = source.pos == 1
-    ignore(source.eat_while_re(inner_re))
-    return Some(if is_def { "def" } else { "variable" })
-  }
-  if digit_re.matches(ch) {
-    if ch == "0" {
-      if source.eat_re(x_re) is Some(_) {
-        ignore(source.eat_while_re(hex_re)) // should require at least 1
-        return Some("number")
-      }
-    } else {
-      ignore(source.eat_while_re(digit_re))
-    }
-    if source.eat(".") is Some(_) {
-      ignore(source.eat_while_re(digit_re)) // should require at least 1
-    }
-    if source.eat_re(e_re) is Some(_) {
-      ignore(source.eat_re(sign_re))
-      ignore(source.eat_while_re(digit_re)) // should require at least 1
-    }
-    return Some("number")
-  }
-  if symbol_re.matches(ch) {
-    if ch == "-" && source.eat("-") is Some(_) {
-      source.skip_to_end()
-      return Some("comment")
-    }
-    ignore(source.eat_while_re(symbol_re))
-    return Some("keyword")
-  }
-  if ch == "_" {
-    return Some("keyword")
-  }
-  Some("error")
 }
 
 ///|
-fn run(f : F, source : @mode.StringStream, state : ElmState) -> String? {
-  match f {
-    Normal => normal(source, state)
-    MultiComment(nest) => {
-      while !source.eol() {
-        let ch = source.next()
-        if ch == Some("{") && source.eat("-") is Some(_) {
-          nest.val += 1
-        } else if ch == Some("-") && source.eat("}") is Some(_) {
-          nest.val -= 1
-          if nest.val == 0 {
-            state.f = Normal
-            return Some("comment")
+fn State::continued(
+  self : State,
+  line : String,
+  pos : Int32,
+  phase : Phase,
+) -> (Int32, String?) {
+  let len = line.length()
+  match phase {
+    Comment(depth) => {
+      for i = pos.max(0); i < len; {
+        if line[i] == '{' && line.get(i + 1) == Some('-') {
+          depth.val += 1
+          continue i + 2
+        }
+        if line[i] == '-' && line.get(i + 1) == Some('}') {
+          depth.val -= 1
+          if depth.val == 0 {
+            self.phase = None
+            return (i + 2, Some("comment"))
           }
+          continue i + 2
         }
+        continue i + 1
       }
-      state.f = multi_comment(nest.val)
-      Some("comment")
+      self.phase = if depth.val == 0 {
+        None
+      } else {
+        Some(Comment(Ref(depth.val)))
+      }
+      (len.max(pos), Some("comment"))
     }
-    MultiString => {
-      while !source.eol() {
-        let ch = source.next()
-        if ch == Some("\"") &&
-          source.eat("\"") is Some(_) &&
-          source.eat("\"") is Some(_) {
-          state.f = Normal
-          return Some("string")
+    Triple | Glsl => {
+      let close = if phase is Triple { "\"\"\"" } else { "|]" }
+      let tail = line[pos.clamp(min=0, max=len):]
+      match tail.find(close) {
+        Some(i) => {
+          self.phase = None
+          (tail.start_offset() + i + close.length(), Some("string"))
+        }
+        None => {
+          self.phase = Some(phase)
+          (len.max(pos), Some("string"))
         }
       }
-      Some("string")
-    }
-    SingleString => chomp_until(source, state, "\\\"", "\"")
-    Char => chomp_until(source, state, "\\'", "'")
-    Glsl => {
-      while !source.eol() {
-        let ch = source.next()
-        if ch == Some("|") && source.eat("]") is Some(_) {
-          state.f = Normal
-          return Some("string")
-        }
-      }
-      Some("string")
     }
   }
 }
 
 ///|
-impl @mode.ModeState for ElmState with fn copy(self) {
-  { ..self, }
+fn State::lex(
+  self : State,
+  line : String,
+  pos : Int32,
+  cache : Escapes?,
+) -> (Int32, String?) {
+  if self.phase is Some(phase) {
+    return self.continued(line, pos, phase)
+  }
+  let next = if pos < line.length() { pos + 1 } else { pos }
+  match line.get(pos) {
+    Some(' ' | '\u000b' | '\u000c') =>
+      (
+        @lexer.take_while(line, next, c => c is (' ' | '\u000b' | '\u000c')),
+        None,
+      )
+    Some('{') if line.get(next) == Some('-') =>
+      self.continued(line, next + 1, Comment(Ref(1)))
+    Some('[') if next <= line.length() - 5 &&
+      line.unsafe_range_equal(start=next, "glsl|", other_start=0, len=5) =>
+      self.continued(line, next + 5, Glsl)
+    Some('(' | ')' | ',' | '[' | ']' | '{' | '}') => (next, Some("builtin"))
+    Some('"') if line.get(next) == Some('"') =>
+      if line.get(next + 1) == Some('"') {
+        self.continued(line, next + 2, Triple)
+      } else {
+        (next + 1, Some("string"))
+      }
+    Some('"' | '\'' as q) => quote(line, next, q, cache)
+    Some('A'..<='Z') =>
+      (@lexer.take_while(line, next, @lexer.ascii_word), Some("variable-2"))
+    Some('a'..<='z') =>
+      (
+        @lexer.take_while(line, next, @lexer.ascii_word),
+        Some(if pos == 0 { "def" } else { "variable" }),
+      )
+    Some('0'..<='9') => (number(line, pos), Some("number"))
+    Some('-') if line.get(next) == Some('-') => (line.length(), Some("comment"))
+    Some(c) if operator(c) =>
+      (@lexer.take_while(line, next, operator), Some("keyword"))
+    Some('_') => (next, Some("keyword"))
+    _ => (next, Some("error"))
+  }
 }
 
 ///|
-impl @mode.ModeState for ElmState with fn token(self, stream) {
-  let t = run(self.f, stream, self)
-  if well_known_words.contains(stream.current()) {
-    Some("keyword")
+fn index_at(line : String, i : Int32) -> Int32 {
+  if i < 0 {
+    (line.length() + i).max(0)
   } else {
-    t
+    i.min(line.length())
   }
 }
 
 ///|
-pub fn register() -> Unit {
-  @mode.define_mode("elm", (_, _) => {
-    @mode.Mode::new(
-      "elm",
-      _ => {
-        let st : ElmState = { f: Normal, }
-        st
-      },
-      line_comment="--",
-    )
-  })
-  @mode.define_mime("text/x-elm", @mode.ModeSpec::new("elm"))
+fn State::read(
+  self : State,
+  line : String,
+  pos : Int32,
+  start : Int32,
+  cache : Escapes?,
+) -> (Int32, String?) {
+  let (end, style) = self.lex(line, pos, cache)
+  let a = index_at(line, start)
+  let b = index_at(line, end)
+  if b - a >= 2 &&
+    b - a <= 8 &&
+    line[a] is ('a'..<='z') &&
+    line[b - 1] is ('a'..<='z') {
+    match line[a:b] {
+      "case"
+      | "of"
+      | "as"
+      | "if"
+      | "then"
+      | "else"
+      | "let"
+      | "in"
+      | "type"
+      | "alias"
+      | "module"
+      | "where"
+      | "import"
+      | "exposing"
+      | "port" => return (end, Some("keyword"))
+      _ => ()
+    }
+  }
+  (end, style)
 }
 
 ///|
-fn init {
-  register()
+/// Tokenize a line while preserving nested comments, triple strings and GLSL.
+/// Offsets use half-open UTF-16 code-unit ranges on whole Unicode scalars.
+///
+/// ```mbt check
+/// test {
+///   assert_eq(@elm.State::new().tokenize_line("module")[0].style, Some("keyword"))
+/// }
+/// ```
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+) -> Array[@tokenizer.Span] {
+  let cache : Escapes = { single_done: false, double_done: false, }
+  @lexer.spans_from_code_units(line, pos => {
+    self.read(line, pos, pos, Some(cache))
+  })
+}
+
+///|
+/// Highlight an Elm document, preserving empty and trailing lines.
+///
+/// ```mbt check
+/// test {
+///   assert_eq(@elm.tokenize("module A\r\n").length(), 2)
+/// }
+/// ```
+pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new()
+  @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }
