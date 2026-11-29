@@ -484,6 +484,13 @@ pub fn State::new(
 }
 
 ///|
+/// Start a fresh parser using the same CSS mode configuration. Rule callbacks
+/// in that configuration retain their mode-level token history.
+pub fn State::fresh(self : State, base~ : Int32 = 0) -> State {
+  State::from_config(self.conf, base)
+}
+
+///|
 /// Highlight a line and retain its string, comment, and CSS parser state.
 /// Tabs expand to eight columns by default.
 ///
