@@ -28,6 +28,8 @@ ADDON_CASES.runmode_jsx = async () => {
     const tabbed=CodeMirror.startState(mode)
     scan(tabbed,"\t<A>{f(a,")
     scan(tabbed,"\t\tb)}</A>")
+    const scope=CodeMirror.startState(mode)
+    for(const line of ["function f(a) {","  <A>{0}</A>","  \\u0062()","}","a"]) scan(scope,line)
   }
   function scanAll(mode,state,raw) {
     const styles = []

@@ -23,20 +23,17 @@ pub fn State::new(
   typescript~ : Bool = false,
   indent_unit~ : Int32 = 2,
 ) -> State {
-  let js = base => {
-    @javascript.State::new(
-      dialect=if typescript { TypeScript } else { JavaScript },
-      indent_unit~,
-      base~,
-    )
-  }
+  let js = @javascript.State::new(
+    dialect=if typescript { TypeScript } else { JavaScript },
+    indent_unit~,
+  )
   let xml = base_indent => {
     @xml.State::new(options=xml_options, indent_unit~, base_indent~)
   }
   let routing : Routing[Child] = {
     tag_end: None,
     generics: None,
-    frame: { child: JsChild(js(0)), section: JavaScript(None), prev: None, },
+    frame: { child: JsChild(js), section: JavaScript(None), prev: None, },
     enter_xml: (child, _) => {
       match child {
         JsChild(s) => XmlChild(xml(s.indentation("").unwrap_or(0)))
@@ -66,7 +63,7 @@ pub fn State::new(
           }
         },
       )
-      JsChild(js(base))
+      JsChild(js.fresh(base~))
     },
     xml_open: child => child is XmlChild(x) && x.in_element(),
   }

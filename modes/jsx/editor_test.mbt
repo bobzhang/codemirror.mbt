@@ -17,7 +17,7 @@ test "JSX preserves a custom editor base and its stream state" {
 }
 
 ///|
-test "JSX retains the raw signed cursor when matching a tag comment" {
+test "raw JSX comment openers use the editor stream’s signed slice" {
   let mode = @jsx.jsx_mode(@mode.ModeConfig::new(), @mode.ModeSpec::new("jsx"))
   let state = @mode.start_state(mode)
   let line = @mode.StringStream::new("<A")
@@ -32,18 +32,21 @@ test "JSX retains the raw signed cursor when matching a tag comment" {
   assert_eq(signed.pos, -2)
   for
     sample in [
-      ("abc//", -2, 5),
-      ("//z", -8, 3),
-      ("abc/*", -2, 5),
-      ("/*z*/", -8, -1),
+      ("abc//", -2, -1),
+      ("//z", -8, -4),
+      ("abc/*", -2, 0),
+      ("/*z*/", -8, -3),
     ] {
     let (text, from, end) = sample
     let copy = state.copy()
     let signed = @mode.StringStream::new(text)
     signed.start = from
     signed.pos = from
-    assert_eq(copy.token(signed), Some("comment"))
+    assert_eq(copy.token(signed), Some("attribute"))
     assert_eq(signed.pos, end)
+    let next = @mode.StringStream::new(">")
+    assert_eq(copy.token(next), Some("tag bracket"))
+    assert_eq(next.pos, 1)
   }
 }
 

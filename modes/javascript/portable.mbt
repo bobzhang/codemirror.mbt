@@ -78,6 +78,13 @@ pub fn State::new(
 }
 
 ///|
+/// Start a parser with a new scope and the same JavaScript mode configuration.
+/// Embedded blocks of one mode share its last lexical classification.
+pub fn State::fresh(self : State, base~ : Int32 = 0) -> State {
+  State::with_config(self.conf, base)
+}
+
+///|
 /// Highlight a single line using UTF-16 offsets at complete character boundaries.
 ///
 /// ```mbt check

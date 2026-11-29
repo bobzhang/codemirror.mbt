@@ -207,7 +207,9 @@ fn[T] Routing::before(
           return Switch
         }
         let from = slice_index(line, pos)
-        if !tag || line.get(from) != Some('/') {
+        if !tag ||
+          line.get(from) != Some('/') ||
+          slice_index(line, pos + 2) - from != 2 {
           return Delegate
         }
         match line.get(from + 1) {

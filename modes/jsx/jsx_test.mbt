@@ -86,3 +86,18 @@ test "long TSX comparison lists and nested generic arguments retain their routin
   )
   assert_eq(spans.last().unwrap().end, line.length())
 }
+
+///|
+test "a braced JSX expression releases function parameter scope in JSX and TSX" {
+  let lines = ["function f(a) {", "  <A>{0}</A>", "  \\u0062()", "}", "a"]
+  for typescript in [false, true] {
+    let state = @jsx.State::new(typescript~)
+    for i in 0..<4 {
+      ignore(state.tokenize_line(lines[i]))
+    }
+    assert_eq(styled(state, "a"), [("a", Some("variable"))])
+    assert_eq(@jsx.tokenize(lines.join("\n"), typescript~)[4], [
+      { start: 0, end: 1, style: Some("variable"), },
+    ])
+  }
+}
