@@ -14,12 +14,13 @@ pub struct State {
 
 ///|
 pub fn State::new(indent_unit~ : Int32 = 2) -> State {
+  let css = @css.State::new(indent_unit~)
   let conf : Config[Child] = {
     indent_unit,
     child: kind => {
       match kind {
         "text" | "attributes" | "uri" | "trusted_resource_uri" => Plain
-        "css" => Css(@css.State::new(indent_unit~))
+        "css" => Css(css.fresh())
         "js" =>
           Js(
             @javascript.State::new(
@@ -80,7 +81,7 @@ pub fn State::tokenize_line(
   tab_size~ : Int32 = 8,
 ) -> Array[@tokenizer.Span] {
   let mut active : (Child, Int32, Int32, (Int32, Int32) -> (Int32, String?))? = None
-  let mut physical = @tokenizer.Line::new(line, tab_size~)
+  let physical = @tokenizer.Line::new(line, tab_size~)
   fn slice(start, end) {
     line.clamped_view(start~, end~).to_owned()
   }
@@ -99,14 +100,11 @@ pub fn State::tokenize_line(
             lim == limit &&
             origin == hidden => r
           _ => {
-            if physical.start != hidden {
-              physical = @tokenizer.Line::new(line, tab_size~, start=hidden)
-            }
             let from = cursor.start
-            let segment = if from == 0 && limit == line.length() {
+            let segment = if from == 0 && limit == line.length() && hidden == 0 {
               physical
             } else {
-              physical.segment(from, limit)
+              physical.segment(from, limit, start=hidden)
             }
             let read_child = child.reader(segment)
             let r = (start, pos) => {

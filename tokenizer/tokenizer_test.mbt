@@ -41,3 +41,17 @@ test "signed virtual origins retain visual columns outside the physical line" {
   assert_eq(after.column(0), -8)
   assert_eq(after.indentation(), -4)
 }
+
+///|
+test "fragments share tab stops across changing visible virtual starts" {
+  let ln = @tokenizer.Line::new("x\t<b>\tq", tab_size=4)
+  assert_eq(ln.column(7), 9)
+  assert_eq(ln.column(1), 1)
+  assert_eq(ln.column(2), 4)
+  assert_eq(ln.column(3), 5)
+  assert_eq(ln.column(6), 8)
+  let prefix = ln.segment(0, 1, start=3)
+  assert_eq(prefix.column(0), -3)
+  let later = ln.segment(2, 5, start=2)
+  assert_eq(later.column(2), 2)
+}

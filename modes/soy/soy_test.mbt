@@ -105,3 +105,25 @@ test "a hidden prefix in CSS keeps its visual column through tabs and short line
     assert_eq(s.indent("color: red"), Some(expected))
   }
 }
+
+///|
+test "hidden Soy columns exclude tabs after the actual child line end" {
+  let s = @soy.State::new()
+  for line in ["{template .a}", "{if 1}", "<x{\t$ij}"] {
+    ignore(s.tokenize_line(line, tab_size=8))
+  }
+  assert_eq(s.indent("attr"), Some(4))
+}
+
+///|
+test "separate CSS content blocks reuse mode callbacks and fresh parser contexts" {
+  let s = @soy.State::new()
+  for
+    line in [
+      "{template .a kind=\"css\"}", "a", "{/template}", "{template .b kind=\"css\"}",
+    ] {
+    ignore(s.tokenize_line(line))
+  }
+  let tokens = styled(s, "-widget")
+  assert_true(tokens.contains(("-", Some("tag"))))
+}

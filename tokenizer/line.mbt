@@ -6,18 +6,41 @@ pub struct Line {
   text : String
   start : Int32
   priv offset : Int32
+  priv origin_column : Int32
+  priv indentation_end : Int32
   priv columns : Columns
 }
 
 ///|
 priv struct Columns {
   text : String
-  origin_column : Int32
   tab_size : Int32
-  indentation : Int32
-  whitespace_end : Int32
-  mut last_offset : Int32
-  mut last_column : Int32
+  mut scanned : Int32
+  // Physical offset after each tab and the extra width accumulated there.
+  tabs : Array[(Int32, Int32)]
+}
+
+///|
+/// Compute a physical column. A clipped or negative offset outside the line
+/// has one column per additional code unit, as in an editor StringStream.
+fn Columns::at(self : Columns, offset : Int32) -> Int32 {
+  let end = offset.clamp(min=0, max=self.text.length())
+  let mut extra = self.tabs.last().map(t => t.1).unwrap_or(0)
+  if end > self.scanned {
+    for i in self.scanned..<end {
+      if self.text[i] == '\t' {
+        extra += self.tab_size - (i + extra) % self.tab_size - 1
+        self.tabs.push((i + 1, extra))
+      }
+    }
+    self.scanned = end
+  } else if self.tabs.last() is Some(last) && end < last.0 {
+    extra = match self.tabs.binary_search_by(t => t.0.compare(end)) {
+      Ok(i) => self.tabs[i].1
+      Err(i) => if i == 0 { 0 } else { self.tabs[i - 1].1 }
+    }
+  }
+  offset + extra
 }
 
 ///|
@@ -28,77 +51,78 @@ pub fn Line::new(
   tab_size~ : Int32 = 8,
   start~ : Int32 = 0,
 ) -> Line {
-  let size = if tab_size == 0 { 8 } else { tab_size }
-  let inside = start.clamp(min=0, max=text.length())
-  let prefix = whitespace_end(text, 0)
-  let mut column = 0
-  let mut indent = 0
-  let mut origin = 0
-  for i in 0..<inside.max(prefix) {
-    column += if text[i] == '\t' { size - column % size } else { 1 }
-    if i + 1 == prefix {
-      indent = column
-    }
-    if i + 1 == inside {
-      origin = column
-    }
+  let columns : Columns = {
+    text,
+    tab_size: if tab_size == 0 {
+      8
+    } else {
+      tab_size
+    },
+    scanned: 0,
+    tabs: [],
   }
-  origin += start - inside
   {
     text,
     start,
     offset: 0,
-    columns: {
-      text,
-      origin_column: origin,
-      tab_size: size,
-      indentation: indent - origin,
-      whitespace_end: prefix,
-      last_offset: 0,
-      last_column: 0,
-    },
+    origin_column: columns.at(start),
+    indentation_end: whitespace_end(text, 0),
+    columns,
   }
 }
 
 ///|
 /// The visual width of this line's leading ECMAScript whitespace.
 pub fn Line::indentation(self : Line) -> Int32 {
-  self.columns.indentation
+  self.columns.at(self.indentation_end) - self.origin_column
 }
 
 ///|
-/// The visual column of a UTF-16 offset. Consecutive forward calls scan each
-/// code unit once, even when several embedded readers share the line.
+/// The visual column of a UTF-16 offset. Embedded fragments share the physical
+/// tab index, including when an outer mode alternates between virtual origins.
 pub fn Line::column(self : Line, offset : Int32) -> Int32 {
-  let offset = self.offset + offset.max(0).min(self.text.length())
-  let physical = self.columns
-  if offset < physical.last_offset {
-    physical.last_offset = 0
-    physical.last_column = 0
-  }
-  for i in physical.last_offset..<offset {
-    physical.last_column += if physical.text[i] == '\t' {
-      physical.tab_size - physical.last_column % physical.tab_size
-    } else {
-      1
-    }
-  }
-  physical.last_offset = offset
-  physical.last_column - physical.origin_column
+  self.columns.at(self.offset + offset.clamp(min=0, max=self.text.length())) -
+  self.origin_column
 }
 
 ///|
-/// Read an embedded fragment using local offsets while keeping its physical
-/// indentation, tab stops and start-of-line tests. Only the fragment is copied.
-pub fn Line::segment(self : Line, from : Int32, to : Int32) -> Line {
+/// Read an embedded fragment with local offsets and physical tab stops. By
+/// default it inherits the virtual start and indentation. Supplying a new start
+/// chooses its offset in this source and measures it through the visible end.
+pub fn Line::segment(
+  self : Line,
+  from : Int32,
+  to : Int32,
+  start? : Int32,
+) -> Line {
   let view = self.text.clamped_view(start=from, end=to)
   let from = view.start_offset()
+  let end = self.offset + from + view.length()
+  let (origin, indent_end) = match start {
+    None => (self.origin_column, self.indentation_end)
+    Some(start) => {
+      let pos = self.offset + start
+      (
+        self.columns.at(pos.min(end)) + (pos - end).max(0),
+        self.indentation_end.min(end),
+      )
+    }
+  }
   {
     text: view.to_owned(),
-    start: self.start - from,
+    start: start.unwrap_or(self.start) - from,
     offset: self.offset + from,
+    origin_column: origin,
+    indentation_end: indent_end,
     columns: self.columns,
   }
+}
+
+///|
+/// Offset of the physical line's first non-whitespace code unit, relative to
+/// this segment. A negative value places it before the embedded fragment.
+pub fn Line::whitespace_end(self : Line) -> Int32 {
+  self.indentation_end - self.offset
 }
 
 ///|
@@ -109,11 +133,4 @@ pub fn Line::physical_view(self : Line) -> StringView {
     start=self.offset,
     end=self.offset + self.text.length(),
   )
-}
-
-///|
-/// Offset of the physical line's first non-whitespace code unit, relative to
-/// this segment. A negative value places it before the embedded fragment.
-pub fn Line::whitespace_end(self : Line) -> Int32 {
-  self.columns.whitespace_end - self.offset
 }
