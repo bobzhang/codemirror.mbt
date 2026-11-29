@@ -7,8 +7,11 @@ ADDON_CASES.runmode_gherkin = async () => {
   stream.start = stream.pos = 2
   const style = stream.hideFirstChars(2, () => mode.token(stream, state))
   const copy = CodeMirror.copyState(mode, state)
+  CodeMirror.defineMode("gherkin-delimiter-test", config => CodeMirror.multiplexingMode(
+    CodeMirror.getMode(config, "gherkin"), {open: "<", close: /@./, mode: CodeMirror.getMode(config, "text/plain")}))
   return JSON.stringify([stream.pos, style, mode.token(new CodeMirror.StringStream("Examples:"), copy),
     mode.token(new CodeMirror.StringStream("| name |"), state),
+    runModeTranscript("gherkin-delimiter-test", 'Feature:\nExamples:\n"""\n<@😀"""\n# still quoted'),
     runModeTranscript("text/x-feature", doc.querySelector("#code").value +
       '\r\n功能: пример\nScenario Outline: <𠮷>\nGiven x\n"""\na\u2028b\n"""\nExamples:\n| tête |\n\n| 😀 |\n@タグ # note')])
 }

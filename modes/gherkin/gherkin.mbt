@@ -173,7 +173,7 @@ fn State::read_token(
   let c = line.get(from)
   match self.argument {
     DocString => {
-      if line[from:].has_prefix("\"\"\"") {
+      if c == Some('"') && line[from:].has_prefix("\"\"\"") {
         self.argument = NoneAllowed
         return (pos + 3, Some("string"))
       }
@@ -196,7 +196,7 @@ fn State::read_token(
         self.argument = Table(header=true)
         return (pos + 1, Some("bracket"))
       }
-      if line[from:].has_prefix("\"\"\"") {
+      if c == Some('"') && line[from:].has_prefix("\"\"\"") {
         self.argument = DocString
         return (pos + 3, Some("string"))
       }
