@@ -91,6 +91,16 @@ fn expression_indent(
 }
 
 ///|
+// StringStream.match uses JavaScript slice indices in embedded buffers.
+fn slice_index(line : String, pos : Int32) -> Int32 {
+  if pos < 0 {
+    (line.length() + pos).max(0)
+  } else {
+    pos.min(line.length())
+  }
+}
+
+///|
 fn[T] Routing::before(
   self : Routing[T],
   line : String,
@@ -136,28 +146,26 @@ fn[T] Routing::before(
           }
           return Switch
         }
-        if !tag || ch != Some('/') {
+        let from = slice_index(line, pos)
+        if !tag ||
+          line.get(from) != Some('/') ||
+          slice_index(line, pos + 2) - from != 2 {
           return Delegate
         }
-        match line.get(pos + 1) {
+        match line.get(from + 1) {
           Some('/') => return Comment(line.length())
           Some('*') => frame.section = TagComment
           _ => return Delegate
         }
       }
-      let mut i = if tag {
-        pos + 2
-      } else if pos < 0 {
-        (line.length() + pos).max(0)
-      } else {
-        pos.min(line.length())
-      }
+      let cursor = if tag { pos + 2 } else { pos }
+      let mut i = slice_index(line, cursor)
       let from = i
       while i < line.length() &&
             !(line[i] is ('\r' | '\n' | '\u2028' | '\u2029')) {
         if line[i] == '*' && line.get(i + 1) == Some('/') {
           frame.section = Tag
-          return Comment(if tag { i + 2 } else { pos + (i - from) + 2 })
+          return Comment(cursor + (i - from) + 2)
         }
         i += 1
       }
