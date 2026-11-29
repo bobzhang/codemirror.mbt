@@ -122,6 +122,12 @@ and the addon transcripts must match.
   Grouping the digits keeps the same highlighting and scans long numbers in
   linear time.
 
+- **RPM changelog email candidates.** When a run of ASCII email-local
+  characters has no valid domain, the standalone line tokenizer emits the
+  whole run with no style. Every suffix reaches the same delimiter. The
+  editor preserves single-unit callbacks so embedded modes can recognize
+  their own anchored delimiters at every position.
+
 - **Position identity.** Upstream's `clipPos` returns an in-range position
   object unchanged, so `getCursor()`, `listSelections()` and similar calls
   can hand back the very `{line, ch}` object passed to `setSelection` and
