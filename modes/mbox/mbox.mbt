@@ -21,7 +21,7 @@ priv enum Phase {
 
 ///|
 let standard_fields : Map[String, Phase] = {
-  let fields = {}
+  let fields = Map([])
   for name in rfc2822 {
     fields[name] = AddressHeader
   }
