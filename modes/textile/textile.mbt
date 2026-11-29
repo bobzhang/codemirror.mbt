@@ -1,8 +1,3 @@
-// Textile mode (port of mode/textile/textile.js).
-
-///|
-using @js {type RegExp}
-
 ///|
 fn token_style(name : String) -> String {
   match name {
@@ -66,26 +61,26 @@ priv enum M {
 }
 
 ///|
-priv struct TxState {
-  mut mode : M
-  mut layout_type : String?
-  mut header : Int32?
+pub struct State {
+  priv mut mode : M
+  priv mut layout_type : String?
+  priv mut header : Int32?
   /// Boolean flags by name (phrase modifiers, spanningLayout, ...).
-  flags : Map[String, Bool]
+  priv flags : Map[String, Bool]
 }
 
 ///|
-fn flag(state : TxState, name : String) -> Bool {
+fn flag(state : State, name : String) -> Bool {
   state.flags.get(name).unwrap_or(false)
 }
 
 ///|
-fn set_flag(state : TxState, name : String, v : Bool) -> Unit {
+fn set_flag(state : State, name : String, v : Bool) -> Unit {
   state.flags[name] = v
 }
 
 ///|
-fn textile_disabled(state : TxState) -> String? {
+fn textile_disabled(state : State) -> String? {
   match state.layout_type {
     Some("notextile" | "code" | "pre" as t) => Some(token_style(t))
     t =>
@@ -104,7 +99,7 @@ fn textile_disabled(state : TxState) -> String? {
 }
 
 ///|
-fn token_styles(state : TxState) -> String? {
+fn token_styles(state : State) -> String? {
   match textile_disabled(state) {
     Some(d) => return Some(d)
     None => ()
@@ -137,7 +132,7 @@ fn token_styles(state : TxState) -> String? {
 }
 
 ///|
-fn token_styles_with(state : TxState, extra : String) -> String? {
+fn token_styles_with(state : State, extra : String) -> String? {
   match textile_disabled(state) {
     Some(d) => return Some(d)
     None => ()
@@ -149,44 +144,31 @@ fn token_styles_with(state : TxState, extra : String) -> String? {
 }
 
 ///|
-let non_word_re : RegExp = RegExp::new("\\W")
-
-///|
-let non_space_re : RegExp = RegExp::new("\\S")
-
-///|
 fn toggle_phrase_modifier(
-  stream : @mode.StringStream,
-  state : TxState,
+  stream : Cursor,
+  state : State,
   modifier : String,
   close_source : String,
   open_size : Int32,
 ) -> String? {
-  let char_before = if stream.pos > open_size {
-    Some(@js.str_char_at(stream.string, stream.pos - open_size - 1))
+  let before = if stream.pos > open_size {
+    stream.line.get(stream.pos - open_size - 1)
   } else {
     None
   }
-  let char_after = stream.peek()
+  let after = stream.line.get(stream.pos)
   if flag(state, modifier) {
-    if (char_after is None || non_word_re.matches(char_after.unwrap())) &&
-      char_before is Some(b) &&
-      b != "" &&
-      non_space_re.matches(b) {
-      let t = token_styles(state)
+    if !(after is Some(c) && @lexer.ascii_word(c)) &&
+      before is Some(c) &&
+      !@tokenizer.is_space(c) {
+      let style = token_styles(state)
       set_flag(state, modifier, false)
-      return t
+      return style
     }
-  } else if (match char_before {
-      None => true
-      Some(b) => b == "" || non_word_re.matches(b)
-    }) &&
-    char_after is Some(a) &&
-    non_space_re.matches(a) &&
-    stream.matches(
-      RegExp::new("^.*\\S" + close_source + "(?:\\W|$)"),
-      consume=false,
-    ) {
+  } else if !(before is Some(c) && @lexer.ascii_word(c)) &&
+    after is Some(c) &&
+    !@tokenizer.is_space(c) &&
+    has_close(stream.line, stream.offset(), close_source, modifier == "image") {
     set_flag(state, modifier, true)
     state.mode = Attributes
   }
@@ -194,62 +176,48 @@ fn toggle_phrase_modifier(
 }
 
 ///|
-let foot_cite_re : RegExp = RegExp::new("\\d+\\]")
-
-///|
-let special_char_re : RegExp = RegExp::new("^(r|tm|c)\\)")
-
-///|
-let inline_html_re : RegExp = RegExp::new("(\\w+)[^>]+>[^<]+<\\/\\1>")
-
-///|
-let url_re : RegExp = RegExp::new("^:\\S+")
-
-///|
 fn handle_phrase_modifier(
-  stream : @mode.StringStream,
-  state : TxState,
-  ch : String,
+  stream : Cursor,
+  state : State,
+  ch : UInt16?,
 ) -> String? {
   match ch {
-    "_" =>
-      if stream.eat("_") is Some(_) {
+    Some('_') =>
+      if stream.eat('_') {
         toggle_phrase_modifier(stream, state, "italic", "__", 2)
       } else {
         toggle_phrase_modifier(stream, state, "em", "_", 1)
       }
-    "*" =>
-      if stream.eat("*") is Some(_) {
-        toggle_phrase_modifier(stream, state, "bold", "\\*\\*", 2)
+    Some('*') =>
+      if stream.eat('*') {
+        toggle_phrase_modifier(stream, state, "bold", "**", 2)
       } else {
-        toggle_phrase_modifier(stream, state, "strong", "\\*", 1)
+        toggle_phrase_modifier(stream, state, "strong", "*", 1)
       }
-    "[" => {
-      if stream.matches(foot_cite_re) {
+    Some('[') => {
+      if stream.matches(FootCite) {
         set_flag(state, "footCite", true)
       }
       token_styles(state)
     }
-    "(" if stream.matches(special_char_re) =>
+    Some('(') if stream.matches(Special) =>
       token_styles_with(state, token_style("specialChar"))
-    "<" if stream.matches(inline_html_re) =>
+    Some('<') if stream.matches(InlineHtml) =>
       token_styles_with(state, token_style("html"))
-    "?" if stream.eat("?") is Some(_) =>
-      toggle_phrase_modifier(stream, state, "cite", "\\?\\?", 2)
-    "=" if stream.eat("=") is Some(_) =>
+    Some('?') if stream.eat('?') =>
+      toggle_phrase_modifier(stream, state, "cite", "??", 2)
+    Some('=') if stream.eat('=') =>
       toggle_phrase_modifier(stream, state, "notextile", "==", 2)
-    "-" if stream.eat("-") is None =>
+    Some('-') if !stream.eat('-') =>
       toggle_phrase_modifier(stream, state, "deletion", "-", 1)
-    "+" => toggle_phrase_modifier(stream, state, "addition", "\\+", 1)
-    "~" => toggle_phrase_modifier(stream, state, "sub", "~", 1)
-    "^" => toggle_phrase_modifier(stream, state, "sup", "\\^", 1)
-    "%" => toggle_phrase_modifier(stream, state, "span", "%", 1)
-    "@" => toggle_phrase_modifier(stream, state, "code", "@", 1)
-    "!" => {
-      let t = toggle_phrase_modifier(
-        stream, state, "image", "(?:\\([^\\)]+\\))?!", 1,
-      )
-      ignore(stream.match_re(url_re)) // optional Url portion
+    Some('+') => toggle_phrase_modifier(stream, state, "addition", "+", 1)
+    Some('~') => toggle_phrase_modifier(stream, state, "sub", "~", 1)
+    Some('^') => toggle_phrase_modifier(stream, state, "sup", "^", 1)
+    Some('%') => toggle_phrase_modifier(stream, state, "span", "%", 1)
+    Some('@') => toggle_phrase_modifier(stream, state, "code", "@", 1)
+    Some('!') => {
+      let t = toggle_phrase_modifier(stream, state, "image", "!", 1)
+      ignore(stream.matches(Url)) // optional Url portion
       t
     }
     _ => token_styles(state)
@@ -257,31 +225,25 @@ fn handle_phrase_modifier(
 }
 
 ///|
-let space_end_re : RegExp = RegExp::new("\\s*$")
-
-///|
-let non_space_run_re : RegExp = RegExp::new("\\S+")
-
-///|
-fn run(m : M, stream : @mode.StringStream, state : TxState) -> String? {
+fn run(m : M, stream : Cursor, state : State) -> String? {
   match m {
     NewLayout => {
-      if stream.matches(re_type_layout, consume=false) {
+      if stream.matches(BlockLayout, consume=false) {
         set_flag(state, "spanningLayout", false)
         state.mode = BlockType
         return run(BlockType, stream, state)
       }
       let mut new_mode = None
       if textile_disabled(state) is None {
-        if stream.matches(re_list_layout, consume=false) {
+        if stream.matches(ListLayout, consume=false) {
           new_mode = Some(List)
-        } else if stream.matches(re_draw_table, consume=false) {
+        } else if stream.matches(DrawTable, consume=false) {
           new_mode = Some(Table)
-        } else if stream.matches(re_link_definition, consume=false) {
+        } else if stream.matches(LinkDef, consume=false) {
           new_mode = Some(LinkDefinition)
-        } else if stream.matches(re_definition_list) {
+        } else if stream.matches(Definition) {
           new_mode = Some(DefinitionList)
-        } else if stream.matches(re_html, consume=false) {
+        } else if stream.matches(HtmlLine, consume=false) {
           new_mode = Some(Html)
         }
       }
@@ -291,45 +253,33 @@ fn run(m : M, stream : @mode.StringStream, state : TxState) -> String? {
     }
     BlockType => {
       state.layout_type = None
-      let type_ = match stream.match_re(re_type) {
-        Some(m) => m.text()
+      let type_ = match stream.take(BlockName) {
+        Some(m) => m
         None => {
           state.mode = Text
           return run(Text, stream, state)
         }
       }
-      match re_header.match_str(type_) {
-        Some(m) => {
+      match type_ {
+        ['h', _] => {
           state.layout_type = Some("header")
-          let digit = @js.str_char_at(m.text(), 1)
-          state.header = Some(digit.code_unit_at(0).to_int() - 48)
+          state.header = Some(type_[1].to_int() - 48)
         }
-        None =>
-          if re_bq.matches(type_) {
-            state.layout_type = Some("quote")
-          } else if re_bc.matches(type_) {
-            state.layout_type = Some("code")
-          } else if re_foot.matches(type_) {
-            state.layout_type = Some("footnote")
-          } else if re_notextile.matches(type_) {
-            state.layout_type = Some("notextile")
-          } else if re_pre.matches(type_) {
-            state.layout_type = Some("pre")
-          } else if re_div.matches(type_) {
-            state.layout_type = Some("div")
-          } else if re_table.matches(type_) {
-            state.layout_type = Some("table")
-          }
+        "bq" => state.layout_type = Some("quote")
+        "bc" => state.layout_type = Some("code")
+        ['f', 'n', ..] => state.layout_type = Some("footnote")
+        "notextile" | "pre" | "div" | "table" => state.layout_type = Some(type_)
+        _ => ()
       }
       state.mode = Attributes
       token_styles(state)
     }
     Text => {
-      if stream.matches(re_text) {
+      if stream.matches(TextChunk) {
         return token_styles(state)
       }
-      let ch = stream.next().unwrap_or("")
-      if ch == "\"" {
+      let ch = stream.next()
+      if ch == Some('"') {
         state.mode = Link
         return run(Link, stream, state)
       }
@@ -337,22 +287,22 @@ fn run(m : M, stream : @mode.StringStream, state : TxState) -> String? {
     }
     Attributes => {
       state.mode = LayoutLength
-      if stream.matches(re_attributes) {
+      if stream.matches(Attrs) {
         token_styles_with(state, token_style("attributes"))
       } else {
         token_styles(state)
       }
     }
     LayoutLength => {
-      if stream.eat(".") is Some(_) && stream.eat(".") is Some(_) {
+      if stream.eat('.') && stream.eat('.') {
         set_flag(state, "spanningLayout", true)
       }
       state.mode = Text
       token_styles(state)
     }
     List => {
-      let depth = match stream.match_re(re_list) {
-        Some(m) => m.text().length()
+      let depth = match stream.take(ListMark) {
+        Some(m) => m.length()
         None => 0
       }
       let list_mod = (depth - 1) % 3
@@ -370,20 +320,20 @@ fn run(m : M, stream : @mode.StringStream, state : TxState) -> String? {
     }
     Link => {
       state.mode = Text
-      if stream.matches(re_link) {
-        ignore(stream.match_re(non_space_run_re))
+      if stream.matches(LinkHead) {
+        ignore(stream.matches(Nonspace))
         return token_styles_with(state, token_style("link"))
       }
       token_styles(state)
     }
     LinkDefinition => {
-      stream.skip_to_end()
+      stream.pos = stream.line.length()
       token_styles_with(state, token_style("linkDefinition"))
     }
     DefinitionList => {
-      ignore(stream.match_re(re_definition_list))
+      ignore(stream.matches(Definition))
       state.layout_type = Some("definitionList")
-      if stream.matches(space_end_re) {
+      if stream.matches(SpaceEnd) {
         set_flag(state, "spanningLayout", true)
       } else {
         state.mode = Attributes
@@ -391,7 +341,7 @@ fn run(m : M, stream : @mode.StringStream, state : TxState) -> String? {
       token_styles(state)
     }
     Html => {
-      stream.skip_to_end()
+      stream.pos = stream.line.length()
       token_styles_with(state, token_style("html"))
     }
     Table => {
@@ -400,51 +350,46 @@ fn run(m : M, stream : @mode.StringStream, state : TxState) -> String? {
       run(TableCell, stream, state)
     }
     TableCell => {
-      if stream.matches(re_table_heading) {
+      if stream.matches(HeadingCell) {
         set_flag(state, "tableHeading", true)
       } else {
-        ignore(stream.eat("|"))
+        ignore(stream.eat('|'))
       }
       state.mode = TableCellAttributes
       token_styles(state)
     }
     TableCellAttributes => {
       state.mode = TableText
-      if stream.matches(re_table_cell_attributes) {
+      if stream.matches(CellAttrs) {
         token_styles_with(state, token_style("attributes"))
       } else {
         token_styles(state)
       }
     }
     TableText => {
-      if stream.matches(re_table_text) {
+      if stream.matches(TableChunk) {
         return token_styles(state)
       }
-      if stream.peek() == Some("|") {
+      if stream.line.get(stream.pos) == Some('|') {
         // end of cell
         state.mode = TableCell
         return token_styles(state)
       }
-      let ch = stream.next().unwrap_or("")
+      let ch = stream.next()
       handle_phrase_modifier(stream, state, ch)
     }
   }
 }
 
 ///|
-impl @mode.ModeState for TxState with fn copy(self) {
-  { ..self, flags: self.flags.copy(), }
-}
-
-///|
-impl @mode.ModeState for TxState with fn token(self, stream) {
+fn State::read(self : State, stream : Cursor, sol : Bool) -> String? {
   let state = self
-  if stream.sol() {
+  if sol {
     state.mode = NewLayout
     set_flag(state, "tableHeading", false)
     if state.layout_type == Some("definitionList") &&
       flag(state, "spanningLayout") &&
-      stream.matches(re_definition_list_end, consume=false) {
+      stream.matches(DefinitionEnd, consume=false) {
       set_flag(state, "spanningLayout", false)
     }
   }
@@ -452,7 +397,7 @@ impl @mode.ModeState for TxState with fn token(self, stream) {
 }
 
 ///|
-impl @mode.ModeState for TxState with fn blank_line(self) {
+fn State::blank(self : State) -> Unit {
   let spanning = flag(self, "spanningLayout")
   let type_ = self.layout_type
   self.flags.clear()
@@ -463,26 +408,36 @@ impl @mode.ModeState for TxState with fn blank_line(self) {
     self.layout_type = type_
     set_flag(self, "spanningLayout", true)
   }
-  None
 }
 
 ///|
-pub fn register() -> Unit {
-  @mode.define_mode("textile", (_, _) => {
-    @mode.Mode::new("textile", _ => {
-      let st : TxState = {
-        mode: NewLayout,
-        layout_type: None,
-        header: None,
-        flags: Map([]),
-      }
-      st
-    })
+pub fn State::new() -> State {
+  { mode: NewLayout, layout_type: None, header: None, flags: Map([]), }
+}
+
+///|
+/// Highlight a Textile line and retain phrase modifiers and spanning block layouts.
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+) -> Array[@tokenizer.Span] {
+  if line.is_empty() {
+    self.blank()
+  }
+  @lexer.spans_from_code_units(line, pos => {
+    let cur : Cursor = { line, pos, }
+    let mut style = self.read(cur, pos == 0)
+    while cur.pos == pos {
+      // Optional attributes, layout length and table cells hand off at the same offset.
+      style = run(self.mode, cur, self)
+    }
+    (cur.pos, style)
   })
-  @mode.define_mime("text/x-textile", @mode.ModeSpec::new("textile"))
 }
 
 ///|
-fn init {
-  register()
+/// Highlight a Textile document with line-relative UTF-16 offsets.
+pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new()
+  @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }

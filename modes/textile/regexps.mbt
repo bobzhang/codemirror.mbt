@@ -1,84 +1,491 @@
-// GENERATED from mode/textile/textile.js. Do not edit.
+///|
+priv enum Pattern {
+  DefinitionEnd
+  BlockLayout
+  ListLayout
+  DrawTable
+  LinkDef
+  Definition
+  HtmlLine
+  BlockName
+  TextChunk
+  Attrs
+  ListMark
+  LinkHead
+  HeadingCell
+  CellAttrs
+  TableChunk
+  FootCite
+  Special
+  InlineHtml
+  Url
+  SpaceEnd
+  Nonspace
+}
 
 ///|
-let re_definition_list_end : @js.RegExp = @js.RegExp::new("^.*=:\\s*$")
+fn literal(line : String, at : Int32, text : String) -> Bool {
+  at >= 0 &&
+  at <= line.length() &&
+  line.unsafe_view(start=at, end=line.length()).has_prefix(text[:])
+}
 
 ///|
-let re_type_layout : @js.RegExp = @js.RegExp::new(
-  "^(?:div|fn\\d+|h[1-6]|bc|bq|notextile|pre|table|p)(?:\\([^\\(][^\\)]+\\)|\\{[^\\}]+\\}|\\[[^\\[\\]]+\\]|(?:<>|<|>|=)|(?:\\(+|\\)+){1,2})*\\.\\.?(\\s+|$)",
-)
+fn seek(line : String, at : Int32, c : UInt16) -> Int32 {
+  if at >= line.length() {
+    return line.length()
+  }
+  at +
+  line
+  .unsafe_view(start=at, end=line.length())
+  .find_code_unit(c)
+  .unwrap_or(line.length() - at)
+}
 
 ///|
-let re_list_layout : @js.RegExp = @js.RegExp::new(
-  "^(?:#+|\\*+)(?:\\([^\\(][^\\)]+\\)|\\{[^\\}]+\\}|\\[[^\\[\\]]+\\]|(?:<>|<|>|=)|(?:\\(+|\\)+){1,2})*\\s+",
-)
+fn digit(c : UInt16) -> Bool {
+  c is ('0'..<='9')
+}
 
 ///|
-let re_draw_table : @js.RegExp = @js.RegExp::new("^\\|.*\\|$")
+fn js_break(c : UInt16) -> Bool {
+  c is ('\r' | '\n' | '\u2028' | '\u2029')
+}
 
 ///|
-let re_link_definition : @js.RegExp = @js.RegExp::new("^\\[[^\\s\\]]+\\]\\S+$")
+fn name_end(line : String, at : Int32) -> Int32 {
+  if literal(line, at, "fn") {
+    let digits = @lexer.take_while(line, at + 2, digit)
+    if digits > at + 2 {
+      return digits
+    }
+  }
+  if line.get(at) == Some('h') && line.get(at + 1) is Some('1'..<='6') {
+    return at + 2
+  }
+  for word in ["div", "bc", "bq", "notextile", "pre", "table", "p"] {
+    if literal(line, at, word) {
+      return at + word.length()
+    }
+  }
+  at
+}
 
 ///|
-let re_definition_list : @js.RegExp = @js.RegExp::new("^- .*?:=+")
+fn attrs_end(
+  line : String,
+  at : Int32,
+  cell~ : Bool = false,
+  alternatives~ : (Array[Int32], Set[Int32])? = None,
+) -> Int32 {
+  let mut i = at
+  while i < line.length() {
+    if alternatives is Some((_, seen)) {
+      if seen.contains(i) {
+        return i
+      }
+      seen.insert(i)
+    }
+    match line[i] {
+      '/' | '\\' if cell && line.get(i + 1) is Some('0'..<='9') =>
+        i = @lexer.take_while(line, i + 2, digit)
+      '<' | '>' | '=' => i += 1
+      '(' => {
+        if i + 2 < line.length() && line[i + 1] != '(' && line[i + 2] != ')' {
+          let close = seek(line, i + 3, ')')
+          if close < line.length() {
+            if alternatives is Some((pending, _)) {
+              pending.push(i + 1)
+            }
+            i = close + 1
+            continue
+          }
+        }
+        let end = @lexer.take_while(line, i + 1, c => c == '(')
+        if end > i + 1 && alternatives is Some((pending, _)) {
+          pending.push(end - 1)
+        }
+        i = end
+      }
+      ')' => i = @lexer.take_while(line, i + 1, c => c == ')')
+      '{' => {
+        let end = seek(line, i + 1, '}')
+        if end == i + 1 || end == line.length() {
+          break
+        }
+        i = end + 1
+      }
+      '[' => {
+        let end = @lexer.take_while(line, i + 1, c => !(c is ('[' | ']')))
+        if end == i + 1 || line.get(end) != Some(']') {
+          break
+        }
+        i = end + 1
+      }
+      _ => break
+    }
+  }
+  i
+}
 
 ///|
-let re_html : @js.RegExp = @js.RegExp::new(
-  "^\\s*<(?:\\/)?(\\w+)(?:[^>]+)?>(?:[^<]+<\\/\\1>)?(?:\\s*<(?:\\/)?(\\w+)(?:[^>]+)?>(?:[^<]+<\\/\\1>)?)*$",
-)
+/// Padding parentheses and parenthesized attributes share an opener. For a
+/// layout or table cell, try the alternate split only if the suffix is missing.
+fn attrs_before(
+  line : String,
+  at : Int32,
+  cell~ : Bool = false,
+  suffix : (Int32) -> Int32?,
+) -> Int32? {
+  let pending = [at]
+  let seen : Set[Int32] = Set([])
+  while pending.pop() is Some(start) {
+    let end = attrs_end(line, start, cell~, alternatives=Some((pending, seen)))
+    if suffix(end) is Some(match_end) {
+      return Some(match_end)
+    }
+  }
+  None
+}
 
 ///|
-let re_type : @js.RegExp = @js.RegExp::new(
-  "^(?:div|fn\\d+|h[1-6]|bc|bq|notextile|pre|table|p)",
-)
+fn list_end(line : String, at : Int32) -> Int32 {
+  if line.get(at) is Some('#' | '*' as c) {
+    @lexer.take_while(line, at + 1, d => d == c)
+  } else {
+    at
+  }
+}
 
 ///|
-let re_header : @js.RegExp = @js.RegExp::new("^h[1-6]")
+/// In the Textile HTML-line expression each optional text body closes the
+/// first captured tag name, even in a later element. The capture may end
+/// before the first opening name does, with its suffix consumed as attributes.
+fn html_line(line : String, at : Int32) -> Bool {
+  let mut i = @tokenizer.whitespace_end(line, at)
+  let mut first : StringView? = None
+  let mut captured : StringView? = None
+  while i < line.length() {
+    if line[i] != '<' {
+      return false
+    }
+    let name = i + (if line.get(i + 1) == Some('/') { 2 } else { 1 })
+    let end = @lexer.take_while(line, name, @lexer.ascii_word)
+    if end == name {
+      return false
+    }
+    if first is None {
+      first = Some(line.unsafe_view(start=name, end~))
+    }
+    let gt = seek(line, end, '>')
+    if gt == line.length() {
+      return false
+    }
+    i = gt + 1
+    if i == line.length() {
+      return true
+    }
+    let space = @tokenizer.whitespace_end(line, i)
+    if line.get(space) == Some('<') {
+      i = space
+      continue
+    }
+    let lt = seek(line, space, '<')
+    if !literal(line, lt, "</") {
+      return false
+    }
+    let k = @lexer.take_while(line, lt + 2, @lexer.ascii_word)
+    if k == lt + 2 || line.get(k) != Some('>') {
+      return false
+    }
+    let close = line.unsafe_view(start=lt + 2, end=k)
+    if captured is Some(w) {
+      if w != close {
+        return false
+      }
+    } else {
+      guard first is Some(w) && w.has_prefix(close) else { return false }
+      captured = Some(close)
+    }
+    i = k + 1
+    if i == line.length() {
+      return true
+    }
+    i = @tokenizer.whitespace_end(line, i)
+  }
+  false
+}
 
 ///|
-let re_bq : @js.RegExp = @js.RegExp::new("^bq")
+fn inline_html(line : String, at : Int32) -> Int32? {
+  let word = @lexer.take_while(line, at, @lexer.ascii_word)
+  if word == at {
+    return None
+  }
+  let gt = seek(line, word, '>')
+  if gt == line.length() {
+    return None
+  }
+  let lt = seek(line, gt + 1, '<')
+  if lt == gt + 1 || !literal(line, lt, "</") {
+    return None
+  }
+  let close = @lexer.take_while(line, lt + 2, @lexer.ascii_word)
+  let len = close - lt - 2
+  if len <= 0 ||
+    len > word - at ||
+    at + len >= gt ||
+    line.get(close) != Some('>') {
+    return None
+  }
+  if line.unsafe_view(start=at, end=at + len) ==
+    line.unsafe_view(start=lt + 2, end=close) {
+    Some(close + 1)
+  } else {
+    None
+  }
+}
 
 ///|
-let re_bc : @js.RegExp = @js.RegExp::new("^bc")
+fn text_char(c : UInt16, table~ : Bool) -> Bool {
+  match c {
+    '"' | '_' | '*' | '[' | '(' | '?' | '+' | '~' | '^' | '%' | '@' | '-' =>
+      false
+    '!' | '=' | '<' => table
+    '|' => !table
+    _ => true
+  }
+}
 
 ///|
-let re_foot : @js.RegExp = @js.RegExp::new("^fn\\d+")
+fn matched(line : String, at : Int32, p : Pattern) -> Int32? {
+  let n = line.length()
+  let positive = end => if end > at { Some(end) } else { None }
+  match p {
+    DefinitionEnd => {
+      let mut end = n
+      while end > at && @tokenizer.is_space(line[end - 1]) {
+        end -= 1
+      }
+      if end - at < 2 || !literal(line, end - 2, "=:") {
+        return None
+      }
+      if @lexer.take_while(line, at, c => !js_break(c)) >= end {
+        Some(n)
+      } else {
+        None
+      }
+    }
+    BlockName => positive(name_end(line, at))
+    BlockLayout | ListLayout => {
+      let is_block = p is BlockLayout
+      let name = if is_block { name_end(line, at) } else { list_end(line, at) }
+      if name == at {
+        return None
+      }
+      attrs_before(line, name, end => {
+        let mut stop = end
+        if is_block {
+          if line.get(stop) != Some('.') {
+            return None
+          }
+          stop += 1
+          if line.get(stop) == Some('.') {
+            stop += 1
+          }
+          if stop == n {
+            return Some(n)
+          }
+        }
+        let space = @tokenizer.whitespace_end(line, stop)
+        if space > stop {
+          Some(space)
+        } else {
+          None
+        }
+      })
+    }
+    DrawTable =>
+      if line.get(at) == Some('|') &&
+        n - at >= 2 &&
+        line[n - 1] == '|' &&
+        @lexer.take_while(line, at, c => !js_break(c)) == n {
+        Some(n)
+      } else {
+        None
+      }
+    LinkDef => {
+      if line.get(at) != Some('[') {
+        return None
+      }
+      let end = @lexer.take_while(line, at + 1, c => {
+        !@tokenizer.is_space(c) && c != ']'
+      })
+      if end == at + 1 || line.get(end) != Some(']') || end + 1 == n {
+        return None
+      }
+      if @lexer.take_while(line, end + 1, c => !@tokenizer.is_space(c)) == n {
+        Some(n)
+      } else {
+        None
+      }
+    }
+    Definition => {
+      if !literal(line, at, "- ") {
+        return None
+      }
+      for i in (at + 2)..<n {
+        if js_break(line[i]) {
+          break
+        }
+        if literal(line, i, ":=") {
+          return Some(@lexer.take_while(line, i + 2, c => c == '='))
+        }
+      }
+      None
+    }
+    HtmlLine => if html_line(line, at) { Some(n) } else { None }
+    TextChunk =>
+      positive(@lexer.take_while(line, at, c => text_char(c, table=false)))
+    TableChunk =>
+      positive(@lexer.take_while(line, at, c => text_char(c, table=true)))
+    Attrs => positive(attrs_end(line, at))
+    ListMark => positive(list_end(line, at))
+    LinkHead => {
+      let end = seek(line, at, '"')
+      if end > at &&
+        literal(line, end, "\":") &&
+        line.get(end + 2) is Some(c) &&
+        !@tokenizer.is_space(c) {
+        Some(end + 3)
+      } else {
+        None
+      }
+    }
+    HeadingCell => if literal(line, at, "|_.") { Some(at + 3) } else { None }
+    CellAttrs =>
+      attrs_before(line, at, cell=true, end => {
+        if end > at && line.get(end) == Some('.') {
+          Some(end + 1)
+        } else {
+          None
+        }
+      })
+    FootCite => {
+      let end = @lexer.take_while(line, at, digit)
+      if end > at && line.get(end) == Some(']') {
+        Some(end + 1)
+      } else {
+        None
+      }
+    }
+    Special => {
+      for text in ["r)", "tm)", "c)"] {
+        if literal(line, at, text) {
+          return Some(at + text.length())
+        }
+      }
+      None
+    }
+    InlineHtml => inline_html(line, at)
+    Url =>
+      if line.get(at) == Some(':') &&
+        line.get(at + 1) is Some(c) &&
+        !@tokenizer.is_space(c) {
+        Some(@lexer.take_while(line, at + 2, c => !@tokenizer.is_space(c)))
+      } else {
+        None
+      }
+    SpaceEnd =>
+      if @tokenizer.whitespace_end(line, at) == n {
+        Some(n)
+      } else {
+        None
+      }
+    Nonspace =>
+      positive(@lexer.take_while(line, at, c => !@tokenizer.is_space(c)))
+  }
+}
 
 ///|
-let re_notextile : @js.RegExp = @js.RegExp::new("^notextile")
+priv struct Cursor {
+  line : String
+  mut pos : Int32
+}
 
 ///|
-let re_pre : @js.RegExp = @js.RegExp::new("^pre")
+fn Cursor::offset(self : Cursor) -> Int32 {
+  if self.pos < 0 {
+    (self.line.length() + self.pos).max(0)
+  } else {
+    self.pos.min(self.line.length())
+  }
+}
 
 ///|
-let re_div : @js.RegExp = @js.RegExp::new("^div")
+fn Cursor::next(self : Cursor) -> UInt16? {
+  let ch = self.line.get(self.pos)
+  if self.pos < self.line.length() {
+    self.pos += 1
+  }
+  ch
+}
 
 ///|
-let re_table : @js.RegExp = @js.RegExp::new("^table")
+fn Cursor::eat(self : Cursor, c : UInt16) -> Bool {
+  if self.line.get(self.pos) == Some(c) {
+    self.pos += 1
+    true
+  } else {
+    false
+  }
+}
 
 ///|
-let re_text : @js.RegExp = @js.RegExp::new("^[^!\"_=\\*\\[\\(<\\?\\+~\\^%@-]+")
+fn Cursor::matches(self : Cursor, p : Pattern, consume~ : Bool = true) -> Bool {
+  let at = self.offset()
+  if matched(self.line, at, p) is Some(end) {
+    if consume {
+      self.pos += end - at
+    }
+    true
+  } else {
+    false
+  }
+}
 
 ///|
-let re_attributes : @js.RegExp = @js.RegExp::new(
-  "^(?:\\([^\\(][^\\)]+\\)|\\{[^\\}]+\\}|\\[[^\\[\\]]+\\]|(?:<>|<|>|=)|(?:\\(+|\\)+){1,2})+",
-)
+fn Cursor::take(self : Cursor, p : Pattern) -> String? {
+  let at = self.offset()
+  if matched(self.line, at, p) is Some(end) {
+    self.pos += end - at
+    Some(self.line.unsafe_view(start=at, end~).to_owned())
+  } else {
+    None
+  }
+}
 
 ///|
-let re_list : @js.RegExp = @js.RegExp::new("^(?:#+|\\*+)")
-
-///|
-let re_link : @js.RegExp = @js.RegExp::new("^[^\"]+\":\\S")
-
-///|
-let re_table_heading : @js.RegExp = @js.RegExp::new("^\\|_\\.")
-
-///|
-let re_table_cell_attributes : @js.RegExp = @js.RegExp::new(
-  "^(?:[\\/\\\\]\\d+|(?:\\([^\\(][^\\)]+\\)|\\{[^\\}]+\\}|\\[[^\\[\\]]+\\]|(?:<>|<|>|=)|(?:\\(+|\\)+){1,2}))+\\.",
-)
-
-///|
-let re_table_text : @js.RegExp = @js.RegExp::new(
-  "^[^\"_\\*\\[\\(\\?\\+~\\^%@|-]+",
-)
+fn has_close(line : String, at : Int32, close : String, image : Bool) -> Bool {
+  for i in at..<line.length() {
+    if js_break(line[i]) {
+      break
+    }
+    if i == at || @tokenizer.is_space(line[i - 1]) {
+      continue
+    }
+    let mut end = i
+    if image && line[i] == '(' {
+      let stop = seek(line, i + 1, ')')
+      if stop == i + 1 || stop == line.length() {
+        continue
+      }
+      end = stop + 1
+    }
+    if literal(line, end, close) &&
+      !(line.get(end + close.length()) is Some(c) && @lexer.ascii_word(c)) {
+      return true
+    }
+  }
+  false
+}
