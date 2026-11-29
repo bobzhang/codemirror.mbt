@@ -168,7 +168,15 @@ fn Line::cached_find(
   let ranges = searches.get_or_init((needle, unescaped), () => {
     @sorted_map.SortedMap([])
   })
-  let mut first = start
+  // Adjacent fragments can each test just one new start. Extend the previous
+  // miss immediately so these sequential calls retain a single interval.
+  let mut first = match ranges.get(start) {
+    Some(previous) if !previous.last_matches => {
+      ranges.remove(start)
+      previous.first
+    }
+    _ => start
+  }
   for pos = start {
     let next = ranges.first_gt(pos)
     let stop = next.map(entry => entry.1.first).unwrap_or(limit).min(limit)
