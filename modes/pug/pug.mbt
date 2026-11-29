@@ -489,7 +489,8 @@ fn inner_mode(
   state : PugState,
   force : Bool,
 ) -> String? {
-  if stream.indentation() > state.indent_of ||
+  let indentation = stream.indentation()
+  if indentation > state.indent_of ||
     (state.inner_mode_for_line && !stream.sol()) ||
     force {
     match state.inner_mode {
@@ -497,12 +498,19 @@ fn inner_mode(
         let inner_state = match state.inner_state {
           Some(s) => s
           None => {
-            let s = @mode.start_state(m, base=stream.indentation())
+            let s = @mode.start_state(m, base=indentation)
             state.inner_state = Some(s)
             s
           }
         }
-        return stream.hide_first_chars(state.indent_of + 2, () => {
+        // A parent may have consumed the indentation before delegating. The
+        // hidden offset depends only on this line's prefix and tab stops.
+        let columns = (state.indent_of + 2).min(indentation).max(0)
+        let start = stream.line_start
+        let prefix = stream.string.clamped_view(end=start + columns).to_owned()
+        let base = @mode.count_column(prefix, end=start, stream.tab_size)
+        let offset = @mode.find_column(prefix, base + columns, stream.tab_size)
+        return stream.hide_first_chars(offset - start, () => {
           or_true(inner_state.token(stream))
         })
       }
