@@ -114,3 +114,29 @@ test "a trailing slash run preserves one raw word per slash before the self-clos
     ("/>", Some("tag bracket")),
   ])
 }
+
+///|
+test "zero tab size inherits the editor default of eight columns" {
+  let s = @xml.State::new()
+  ignore(s.tokenize_line("\t<a>", tab_size=0))
+  assert_eq(s.indent("next"), Some(10))
+}
+
+///|
+test "large unquoted attributes stop at the same delimiter in every search window" {
+  for n in [63, 64, 65, 191, 192, 193, 4096] {
+    let s = @xml.State::new(options={ "htmlMode": true })
+    let value = "𐐀".repeat(n) + "/part"
+    assert_eq(tokens(s, "<img src=" + value + "\u202Fx/>"), [
+      ("<", Some("tag bracket")),
+      ("img", Some("tag")),
+      (" ", None),
+      ("src", Some("attribute")),
+      ("=", None),
+      (value, Some("string")),
+      ("\u202F", None),
+      ("x", Some("attribute")),
+      ("/>", Some("tag bracket")),
+    ])
+  }
+}

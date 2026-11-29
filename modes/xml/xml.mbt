@@ -450,7 +450,7 @@ pub fn State::tokenize_line(
   line : String,
   tab_size~ : Int32 = 8,
 ) -> Array[@tokenizer.Span] {
-  let size = tab_size.max(1)
+  let size = if tab_size == 0 { 8 } else { tab_size }
   let mut last_pos = 0
   let mut last_col = 0
   let column_at = (end : Int32) => {

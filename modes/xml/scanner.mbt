@@ -83,6 +83,50 @@ fn tag_word_unit(c : UInt16) -> Bool {
 }
 
 ///|
+/// Derive the bulk-search delimiters from the same predicate as short words.
+let word_delimiters : Array[UInt16] = {
+  let out = []
+  for code in 0..<0x10000 {
+    let c = code.to_uint16()
+    if !tag_word_unit(c) {
+      out.push(c)
+    }
+  }
+  out
+}
+
+///|
+fn tag_word_stop(line : String, from : Int32) -> Int32 {
+  let length = line.length()
+  let first = from + (length - from).min(64)
+  for i in from..<first {
+    if !tag_word_unit(line[i]) {
+      return i
+    }
+  }
+  // On long values use the library's bounded UTF-16 search. Growing the
+  // window keeps work proportional to this word, including among short words.
+  for pos = first, size = 128; pos < length; {
+    let limit = pos + (length - pos).min(size)
+    let mut stop = limit
+    for c in word_delimiters {
+      if stop == pos {
+        break
+      }
+      if line.unsafe_view(start=pos, end=stop).find_code_unit(c) is Some(i) {
+        stop = pos + i
+      }
+    }
+    if stop < limit {
+      return stop
+    }
+    continue limit, (size * 2).min(32768)
+  } nobreak {
+    length
+  }
+}
+
+///|
 fn run_tokenizer(input : Cursor, st : State) -> String? {
   match st.tokenize {
     InText => in_text(input, st)
@@ -176,20 +220,12 @@ fn in_tag(input : Cursor, st : State) -> String? {
       if from < input.trailing_slashes_end {
         return Some("word")
       }
-      let mut end = from
-      let stop = for i in from..<input.line.length() {
-        let c = input.line[i]
-        if c == '/' {
-          continue
-        }
-        if !tag_word_unit(c) {
-          break i
-        }
-        end = i + 1
-      } nobreak {
-        input.line.length()
-      }
+      let stop = tag_word_stop(input.line, from)
       input.trailing_slashes_end = stop
+      let mut end = stop
+      while end > from && input.line[end - 1] == '/' {
+        end -= 1
+      }
       input.pos += end - from
       Some("word")
     }
