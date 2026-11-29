@@ -1,260 +1,222 @@
-// Smalltalk mode (port of mode/smalltalk/smalltalk.js).
-
 ///|
-using @js {type RegExp}
-
-///|
-let special_chars : RegExp = RegExp::new("[+\\-\\/\\\\*~<>=@%|&?!.,:;^]")
-
-///|
-let keywords : RegExp = RegExp::new("true|false|nil|self|super|thisContext")
-
-///|
-priv enum Next {
-  Main
+priv enum Quote {
   Comment
-  Str
+  StringLiteral
   Symbol
+}
+
+///|
+priv enum Phase {
+  Main
+  Quoted(Quote)
   Temporaries
 }
 
 ///|
-priv struct Ctx {
-  next : Next
-  parent : Ctx?
+pub struct State {
+  priv mut phase : Phase
+  priv mut expect_variable : Bool
+  priv mut bracket_depth : Int32
 }
 
 ///|
-priv struct Token {
-  name : String?
-  context : Ctx
-  eos : Bool
+/// Start highlighting a Smalltalk method.
+pub fn State::new() -> State {
+  { phase: Main, expect_variable: true, bracket_depth: 0, }
 }
 
 ///|
-priv struct StState {
-  indent_unit : Int32
-  mut context : Ctx
-  mut expect_variable : Bool
-  mut indentation : Int32
-  mut user_indentation_delta : Double
-}
-
-///|
-fn StState::user_indent(self : StState, indentation : Int32) -> Unit {
-  self.user_indentation_delta = if indentation > 0 {
-    indentation.to_double() / self.indent_unit.to_double() -
-    self.indentation.to_double()
-  } else {
-    0.0
+fn is_operator(c : UInt16) -> Bool {
+  match c {
+    '+'
+    | '-'
+    | '/'
+    | '\\'
+    | '*'
+    | '~'
+    | '<'
+    | '>'
+    | '='
+    | '@'
+    | '%'
+    | '|'
+    | '&'
+    | '?'
+    | '!'
+    | '.'
+    | ','
+    | ':'
+    | ';'
+    | '^' => true
+    _ => false
   }
 }
 
 ///|
-let symbol_chars_re : RegExp = RegExp::new("[^\\s.{}\\[\\]()]")
-
-///|
-let not_gt_re : RegExp = RegExp::new("[^\\s>]")
-
-///|
-let bracket_re : RegExp = RegExp::new("[\\[\\]{}()]")
-
-///|
-let open_re : RegExp = RegExp::new("[\\[{(]")
-
-///|
-let digit_re : RegExp = RegExp::new("\\d")
-
-///|
-let alnum_re : RegExp = RegExp::new("[\\w\\d]")
-
-///|
-let ident_start_re : RegExp = RegExp::new("[\\w_]")
-
-///|
-let ident_re : RegExp = RegExp::new("[\\w\\d_]")
-
-///|
-let not_dq_re : RegExp = RegExp::new("[^\"]")
-
-///|
-let not_sq_re : RegExp = RegExp::new("[^']")
-
-///|
-let not_bar_re : RegExp = RegExp::new("[^|]")
-
-///|
-fn parent_or(context : Ctx) -> Ctx {
-  context.parent.unwrap_or(context)
+fn is_bracket(c : UInt16) -> Bool {
+  c is ('[' | ']' | '(' | ')' | '{' | '}')
 }
 
 ///|
-fn next_main(
-  stream : @mode.StringStream,
-  context : Ctx,
-  state : StState,
-) -> Token {
-  let mut token : Token = { name: None, context, eos: false, }
-  let a_char = stream.next().unwrap_or("")
-  if a_char == "\"" {
-    token = next_quoted(stream, { next: Comment, parent: Some(context), }, "\"")
-  } else if a_char == "'" {
-    token = next_quoted(stream, { next: Str, parent: Some(context), }, "'")
-  } else if a_char == "#" {
-    if stream.peek() == Some("'") {
-      ignore(stream.next())
-      token = next_quoted(stream, { next: Symbol, parent: Some(context), }, "'")
-    } else if stream.eat_while_re(symbol_chars_re) {
-      token = { ..token, name: Some("string-2"), }
-    } else {
-      token = { ..token, name: Some("meta"), }
+let keywords : ReadOnlyArray[String] = [
+  "true", "false", "nil", "self", "super", "thisContext",
+]
+
+///|
+fn has_keyword(line : String, start : Int32, end : Int32) -> Bool {
+  // CodeMirror tests an unanchored expression against stream.current().
+  let from = if start < 0 { (line.length() + start).max(0) } else { start }
+  let text = line.clamped_view(start=from, end~)
+  for keyword in keywords {
+    if text.contains(keyword) {
+      return true
     }
-  } else if a_char == "$" {
-    if stream.next() == Some("<") {
-      ignore(stream.eat_while_re(not_gt_re))
-      ignore(stream.next())
+  }
+  false
+}
+
+///|
+fn State::read_quoted(
+  self : State,
+  line : String,
+  pos : Int32,
+  quote : Quote,
+) -> (Int32, String?, Bool) {
+  let (close, style, expect) : (UInt16, String, Bool) = match quote {
+    Comment => ('"', "comment", true)
+    StringLiteral => ('\'', "string", false)
+    Symbol => ('\'', "string-2", false)
+  }
+  let end = if pos >= 0 && pos < line.length() {
+    @lexer.take_while(line, pos, u => u != close)
+  } else {
+    pos
+  }
+  if line.get(end) == Some(close) {
+    self.phase = Main
+    (end + 1, Some(style), expect)
+  } else {
+    self.phase = Quoted(quote)
+    (end, Some(style), expect)
+  }
+}
+
+///|
+fn State::read_main(
+  self : State,
+  line : String,
+  pos : Int32,
+  start : Int32,
+  width : (UInt16) -> Int32,
+) -> (Int32, String?, Bool) {
+  guard line.get(pos) is Some(c) else {
+    // StringStream.next advances a negative cursor towards the physical line.
+    return (if pos < 0 { pos + 1 } else { pos }, None, self.expect_variable)
+  }
+  let next = pos + width(c)
+  match c {
+    '"' => self.read_quoted(line, next, Comment)
+    '\'' => self.read_quoted(line, next, StringLiteral)
+    '#' if line.get(next) == Some('\'') =>
+      self.read_quoted(line, next + 1, Symbol)
+    '#' => {
+      let end = @lexer.take_while(line, next, u => {
+        !@tokenizer.is_space(u) && u != '.' && !is_bracket(u)
+      })
+      (end, Some(if end == next { "meta" } else { "string-2" }), false)
     }
-    token = { ..token, name: Some("string-2"), }
-  } else if a_char == "|" && state.expect_variable {
-    token = { ..token, context: { next: Temporaries, parent: Some(context), }, }
-  } else if bracket_re.matches(a_char) {
-    token = { ..token, name: Some("bracket"), eos: open_re.matches(a_char), }
-    if a_char == "[" {
-      state.indentation += 1
-    } else if a_char == "]" {
-      state.indentation = if state.indentation - 1 > 0 {
-        state.indentation - 1
+    '$' => {
+      let end = if line.get(next) == Some('<') {
+        let stop = @lexer.take_while(line, next + 1, u => {
+          !@tokenizer.is_space(u) && u != '>'
+        })
+        if stop < line.length() {
+          stop + 1
+        } else {
+          stop
+        }
+      } else if line.get(next) is Some(value) {
+        next + width(value)
       } else {
-        0
+        next
       }
+      (end, Some("string-2"), false)
     }
-  } else if special_chars.matches(a_char) {
-    ignore(stream.eat_while_re(special_chars))
-    // ; cascaded message expression
-    token = { ..token, name: Some("operator"), eos: a_char != ";", }
-  } else if digit_re.matches(a_char) {
-    ignore(stream.eat_while_re(alnum_re))
-    token = { ..token, name: Some("number"), }
-  } else if ident_start_re.matches(a_char) {
-    ignore(stream.eat_while_re(ident_re))
-    token = {
-      ..token,
-      name: if state.expect_variable {
-        Some(
-          if keywords.matches(stream.current()) {
-            "keyword"
-          } else {
-            "variable"
-          },
-        )
+    '|' if self.expect_variable => {
+      self.phase = Temporaries
+      (next, None, false)
+    }
+    _ if is_bracket(c) => {
+      match c {
+        '[' => self.bracket_depth += 1
+        ']' => self.bracket_depth = (self.bracket_depth - 1).max(0)
+        _ => ()
+      }
+      (next, Some("bracket"), c is ('[' | '(' | '{'))
+    }
+    _ if is_operator(c) =>
+      (@lexer.take_while(line, next, is_operator), Some("operator"), c != ';')
+    '0'..<='9' =>
+      (@lexer.take_while(line, next, @lexer.ascii_word), Some("number"), false)
+    _ if @lexer.ascii_word(c) => {
+      let end = @lexer.take_while(line, next, @lexer.ascii_word)
+      let style = if self.expect_variable {
+        Some(if has_keyword(line, start, end) { "keyword" } else { "variable" })
       } else {
         None
-      },
+      }
+      (end, style, false)
     }
-  } else {
-    token = { ..token, eos: state.expect_variable, }
-  }
-  token
-}
-
-///|
-fn next_quoted(
-  stream : @mode.StringStream,
-  context : Ctx,
-  quote : String,
-) -> Token {
-  let (re, name, eos) = match context.next {
-    Comment => (not_dq_re, "comment", true)
-    Str => (not_sq_re, "string", false)
-    _ => (not_sq_re, "string-2", false)
-  }
-  ignore(stream.eat_while_re(re))
-  let ctx = if stream.eat(quote) is Some(_) {
-    parent_or(context)
-  } else {
-    context
-  }
-  { name: Some(name), context: ctx, eos, }
-}
-
-///|
-fn next_temporaries(stream : @mode.StringStream, context : Ctx) -> Token {
-  let a_char = stream.next()
-  if a_char == Some("|") {
-    { name: None, context: parent_or(context), eos: true, }
-  } else {
-    ignore(stream.eat_while_re(not_bar_re))
-    { name: Some("variable"), context, eos: false, }
+    _ => (next, None, self.expect_variable)
   }
 }
 
 ///|
-impl @mode.ModeState for StState with fn copy(self) {
-  { ..self, }
-}
-
-///|
-impl @mode.ModeState for StState with fn token(self, stream) {
-  let state = self
-  state.user_indent(stream.indentation())
-  if stream.eat_space() {
-    return None
+fn State::read_token(
+  self : State,
+  line : String,
+  pos : Int32,
+  start : Int32,
+  width : (UInt16) -> Int32,
+) -> (Int32, String?) {
+  if line.get(pos) is Some(c) && @tokenizer.is_space(c) {
+    return (@tokenizer.whitespace_end(line, pos), None)
   }
-  let context = state.context
-  let token = match context.next {
-    Main => next_main(stream, context, state)
-    Comment => next_quoted(stream, context, "\"")
-    Str | Symbol => next_quoted(stream, context, "'")
-    Temporaries => next_temporaries(stream, context)
+  let (end, style, expect) = match self.phase {
+    Main => self.read_main(line, pos, start, width)
+    Quoted(quote) => self.read_quoted(line, pos, quote)
+    Temporaries if line.get(pos) == Some('|') => {
+      self.phase = Main
+      (pos + 1, None, true)
+    }
+    Temporaries => {
+      let next = if pos < line.length() { pos + 1 } else { pos }
+      let end = if next >= 0 && next < line.length() {
+        @lexer.take_while(line, next, u => u != '|')
+      } else {
+        next
+      }
+      (end, Some("variable"), false)
+    }
   }
-  state.context = token.context
-  state.expect_variable = token.eos
-  token.name
+  self.expect_variable = expect
+  (end, style)
 }
 
 ///|
-impl @mode.ModeState for StState with fn blank_line(self) {
-  self.user_indent(0)
-  None
+/// Highlight one line, retaining open literals, comments, and temporary declarations.
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+) -> Array[@tokenizer.Span] {
+  @tokenizer.spans(line, pos => {
+    self.read_token(line, pos, pos, @tokenizer.scalar_width)
+  }).collect()
 }
 
 ///|
-impl @mode.ModeState for StState with fn indent(self, text_after, _line) {
-  let i = if self.context.next is Main && @js.str_char_at(text_after, 0) == "]" {
-    -1.0
-  } else {
-    self.user_indentation_delta
-  }
-  Some(
-    ((self.indentation.to_double() + i) * self.indent_unit.to_double())
-    .round()
-    .to_int(),
-  )
-}
-
-///|
-pub fn register() -> Unit {
-  @mode.define_mode("smalltalk", (config, _) => {
-    @mode.Mode::new(
-      "smalltalk",
-      _ => {
-        let st : StState = {
-          indent_unit: config.indent_unit,
-          context: { next: Main, parent: None, },
-          expect_variable: true,
-          indentation: 0,
-          user_indentation_delta: 0.0,
-        }
-        st
-      },
-      has_indent=true,
-      electric_chars="]",
-    )
-  })
-  @mode.define_mime("text/x-stsrc", @mode.ModeSpec::new("smalltalk"))
-}
-
-///|
-fn init {
-  register()
+/// Highlight a document using line-relative UTF-16 offsets.
+pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new()
+  @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }
