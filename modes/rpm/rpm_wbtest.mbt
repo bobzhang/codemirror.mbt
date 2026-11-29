@@ -1,10 +1,9 @@
 ///|
-test "a changed local fragment or boundary invalidates a failed email" {
-  let scan = EmailScan::new(immutable_line=false)
-  assert_eq(scan.length_at("aaa@ ", 0), 0)
-  assert_eq(scan.length_at("aza@d", 1), 4)
-  assert_eq(scan.length_at("aaa x", 0), 0)
-  assert_eq(scan.length_at("a@b x", 0), 3)
-  assert_eq(scan.length_at("bbb", 0), 0)
-  assert_eq(scan.length_at("bbb@c", 1), 4)
+test "logical starts and negative editor cursor fallbacks" {
+  assert_eq(changes_token("0---", 1, true, _ => 1), (4, Some("tag")))
+  assert_eq(changes_token("0---", 1, false, _ => 1), (4, None))
+  assert_eq(changes_token("xabc", -3, false, _ => 1), (-2, None))
+  assert_eq(changes_token("xa@b", -3, false, _ => 1), (0, Some("string")))
+  assert_eq(changes_token("a@@b+c@d", 0, false, _ => 1), (1, None))
+  assert_eq(changes_token("a@@b+c@d", 3, false, _ => 1), (8, Some("string")))
 }

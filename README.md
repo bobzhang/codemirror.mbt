@@ -121,6 +121,11 @@ and the addon transcripts must match.
   Grouping the digits keeps the same highlighting and scans long numbers in
   linear time.
 
+- **RPM changelog email candidates.** When a run of ASCII email-local
+  characters has no valid domain, the mode emits the entire run with no
+  style. Every suffix reaches the same delimiter. This preserves the style
+  of every character and scans long words once.
+
 - **Position identity.** Upstream's `clipPos` returns an in-range position
   object unchanged, so `getCursor()`, `listSelections()` and similar calls
   can hand back the very `{line, ch}` object passed to `setSelection` and

@@ -88,95 +88,32 @@ fn email_local(c : UInt16) -> Bool {
 }
 
 ///|
-priv struct EmailScan {
-  // The standalone cursor only visits one immutable line.
-  immutable_line : Bool
-  mut from : Int32
-  mut until : Int32
-  mut previous : String
-}
-
-///|
-fn EmailScan::new(immutable_line~ : Bool) -> EmailScan {
-  { immutable_line, from: 0, until: 0, previous: "", }
-}
-
-///|
-fn EmailScan::failed(self : EmailScan, line : String, start : Int32) -> Bool {
-  if start < self.from || start >= self.until {
-    return false
-  }
-  if self.immutable_line {
-    return true
-  }
-  let end = self.until
-  if end > line.length() {
-    return false
-  }
-  let delimiter = line.get(end)
-  if delimiter is Some(c) &&
-    (
-      email_local(c) ||
-      (c == '@' && line.get(end + 1) is Some(d) && email_domain(d))
-    ) {
-    return false
-  }
-  // Multiplexing can supply a different prefix at every callback. Validate
-  // just the failed local part and its terminating delimiter in the new text.
-  let now = line.unsafe_view(start~, end~).to_owned()
-  let old = self.previous
-    .unsafe_view(start=start - self.from, end=end - self.from)
-    .to_owned()
-  now == old
-}
-
-///|
-fn EmailScan::length_at(
-  self : EmailScan,
-  line : String,
-  start : Int32,
-) -> Int32 {
-  if self.failed(line, start) {
-    return 0
-  }
-  let at = @lexer.take_while(line, start, email_local)
-  if at > start &&
-    line.get(at) == Some('@') &&
-    line.get(at + 1) is Some(c) &&
-    email_domain(c) {
-    self.until = 0
-    self.previous = ""
-    return @lexer.take_while(line, at + 2, email_domain) - start
-  }
-  self.from = start
-  self.until = at
-  self.previous = if self.immutable_line || at == start {
-    ""
-  } else {
-    line.unsafe_view(start~, end=at).to_owned()
-  }
-  0
-}
-
-///|
-fn EmailScan::changes_token(
-  self : EmailScan,
+fn changes_token(
   line : String,
   pos : Int32,
   sol : Bool,
   width : (UInt16) -> Int32,
 ) -> (Int32, String?) {
   let input = suffix(line, pos)
-  if input.get(0) is Some(c) && c < 128 {
-    if sol {
-      let n = match_length(header, input)
-      if n > 0 {
-        return (pos + n, Some("tag"))
-      }
-    }
-    let n = self.length_at(line, input.start_offset())
+  if sol && input.get(0) is Some(c) && c < 128 {
+    let n = match_length(header, input)
     if n > 0 {
-      return (pos + n, Some("string"))
+      return (pos + n, Some("tag"))
+    }
+  }
+  let start = input.start_offset()
+  let at = @lexer.take_while(line, start, email_local)
+  if at > start {
+    if line.get(at) == Some('@') &&
+      line.get(at + 1) is Some(c) &&
+      email_domain(c) {
+      let end = @lexer.take_while(line, at + 2, email_domain)
+      return (pos + (end - start), Some("string"))
+    }
+    // Each suffix of this local part reaches the same invalid delimiter.
+    // Negative editor positions retain StringStream's single-step fallback.
+    if pos >= 0 {
+      return (at, None)
     }
   }
   (advance(line, pos, width), None)
@@ -289,12 +226,10 @@ pub fn State::tokenize_line(
   line : String,
 ) -> Array[@tokenizer.Span] {
   match self.format {
-    Changes => {
-      let scan = EmailScan::new(immutable_line=true)
+    Changes =>
       @tokenizer.spans(line, pos => {
-        scan.changes_token(line, pos, pos == 0, @tokenizer.scalar_width)
+        changes_token(line, pos, pos == 0, @tokenizer.scalar_width)
       }).collect()
-    }
     Spec =>
       @tokenizer.spans(line, pos => {
         self.spec_token(line, pos, pos == 0, @tokenizer.scalar_width)

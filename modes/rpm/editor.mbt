@@ -15,19 +15,14 @@ impl @mode.ModeState for State with fn token(self, stream) {
 ///|
 pub fn register() -> Unit {
   @mode.define_mode("rpm-changes", (_, _) => {
-    let scan = EmailScan::new(immutable_line=false)
     @mode.Mode::stateless("rpm-changes", stream => {
-      let (end, style) = scan.changes_token(
+      let (end, style) = changes_token(
         stream.string,
         stream.pos,
         stream.sol(),
         _ => 1,
       )
       stream.pos = end
-      if stream.eol() {
-        scan.until = 0
-        scan.previous = ""
-      }
       style
     })
   })
