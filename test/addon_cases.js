@@ -559,7 +559,11 @@ ADDON_CASES.runmode_mathematica = async () => {
   const response = await fetch("/.repos/codemirror5/mode/mathematica/index.html")
   const doc = new DOMParser().parseFromString(await response.text(), "text/html")
   const source = doc.querySelector("#mathematicaCode").value + '\r\n(* (* 😀\n  *)*)x:=_T\n"𠮷\n x"'
-  return runModeTranscript("text/x-mathematica", source)
+  CodeMirror.defineMode("mma-delimiters", config => CodeMirror.multiplexingMode(
+    CodeMirror.getMode(config, "text/plain"), { open: "<", close: /(?=>)/, parseDelimiters: true,
+      mode: CodeMirror.getMode(config, "mathematica") }))
+  return JSON.stringify([runModeTranscript("text/x-mathematica", source + "\n__ ___n 😀"),
+    runModeTranscript("mma-delimiters", "<>")])
 }
 ADDON_UPSTREAM.push('mode/mathematica/mathematica.js')
 ADDON_CASES.runmode_gas = async () => {

@@ -56,3 +56,15 @@ test "nested comments and multiline strings with escapes" {
   ])
   assert_eq(@mathematica.tokenize("(*\r\n*)\r").length(), 3)
 }
+
+///|
+test "bare underscores are single operators, including before a supplementary scalar" {
+  let s = @mathematica.State::new()
+  assert_eq(spans(s, "___😀__T"), [
+    (0, 1, Some("operator")),
+    (1, 2, Some("operator")),
+    (2, 3, Some("operator")),
+    (3, 5, Some("error")),
+    (5, 8, Some("variable-2")),
+  ])
+}

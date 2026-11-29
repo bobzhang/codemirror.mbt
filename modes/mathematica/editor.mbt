@@ -6,7 +6,11 @@ impl @mode.ModeState for State with fn copy(self) {
 ///|
 impl @mode.ModeState for State with fn token(self, stream) {
   let (end, style) = self.read_token(stream.string, stream.pos, _ => 1)
-  stream.pos = end
+  stream.pos = if style == Some("operator") && end > stream.pos + 1 {
+    stream.pos + 1
+  } else {
+    end
+  }
   style
 }
 
