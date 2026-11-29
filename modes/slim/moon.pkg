@@ -6,6 +6,8 @@ import {
   "bobzhang/codemirror/modes/css",
   "bobzhang/codemirror/modes/coffeescript",
   "bobzhang/codemirror/modes/stylus",
+  "bobzhang/codemirror/modes/sass",
+  "bobzhang/codemirror/modes/htmlembedded",
   "bobzhang/codemirror/modes/textile",
   "bobzhang/codemirror/modes/javascript",
   "bobzhang/codemirror/modes/markdown",

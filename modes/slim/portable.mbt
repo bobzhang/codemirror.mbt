@@ -71,6 +71,14 @@ pub fn State::new(
         let s = @coffeescript.State::new(indent_unit~)
         Filter::new(line => s.raw_line_reader(line))
       }
+      "erb" => {
+        let s = @htmlembedded.State::new(script=Ruby, indent_unit~)
+        Filter::new(line => s.raw_line_reader(line))
+      }
+      "sass" => {
+        let s = @sass.State::new(indent_unit~)
+        Filter::new(line => s.raw_line_reader(line))
+      }
       "styl" => {
         let s = @stylus.State::new(indent_unit~)
         Filter::new(line => s.raw_line_reader(line))

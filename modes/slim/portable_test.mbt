@@ -71,3 +71,15 @@ test "a configured Markdown fence receives mixed tab indentation at the physical
   let tokens = s.tokenize_line("  \t  message(1)", tab_size=4)
   assert_true(tokens.contains({ start: 5, end: 12, style: Some("def"), }))
 }
+
+///|
+test "indented Sass and ERB dispatch back to the original Slim parser" {
+  let s = @slim.State::new()
+  ignore(words(s, "erb:"))
+  let erb = words(s, "  <%= user.name %>")
+  assert_true(erb.contains(("name", Some("property"))))
+  ignore(words(s, "sass:"))
+  ignore(words(s, "  .x"))
+  assert_true(words(s, "    color: red").contains(("color", Some("property"))))
+  assert_true(words(s, "p tail").contains(("p", Some("tag"))))
+}
