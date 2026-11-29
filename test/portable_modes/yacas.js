@@ -21,7 +21,7 @@ ADDON_CASES.runmode_yacas = async () => {
   const begin = line(state, 'For (x)')
   const copy = CodeMirror.copyState(mode, state)
   return JSON.stringify([
-    [begin, line(copy, '['), line(copy, '];'), line(state, ';'), line(copy, '/*'),
+    [begin, line(copy, '['), line(copy, '];'), mode.indent(state, 'x'), line(state, ';'), line(copy, '/*'),
       line(copy, '*/'), line(state, '"open'), line(state, '"')],
     runModeTranscript('text/x-yacas', doc.querySelector('#yacasCode').value),
     runModeTranscript('yacas', [

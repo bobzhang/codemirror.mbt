@@ -140,7 +140,18 @@ fn State::read_token(
   let cursor = if pos >= line.length() { pos - 1 } else { pos }
   let from = if cursor < 0 { (line.length() + cursor).max(0) } else { cursor }
   let delta = cursor - from
-  guard line.get(from) is Some(c) else { return (pos, Some("error")) }
+  let invalid_end = () => {
+    // Keep the upstream backed-up cursor for an explicit EOL probe.
+    // A live cursor (including a virtual negative offset) must make progress.
+    if pos >= line.length() {
+      cursor
+    } else if unit is Some(u) {
+      pos + width(u)
+    } else {
+      pos + 1
+    }
+  }
+  guard line.get(from) is Some(c) else { return (invalid_end(), Some("error")) }
   match c {
     '0'..<='9' => {
       let digit = digits_end(line, from + 1)
@@ -199,17 +210,7 @@ fn State::read_token(
     | '!'
     | '%'
     | '#' => (cursor + 1, Some("operator"))
-    _ => {
-      // Both original modes returned a zero-length error and stalled runMode.
-      let end = if unit is Some(u) {
-        pos + width(u)
-      } else if pos < 0 {
-        pos + 1
-      } else {
-        pos
-      }
-      (end, Some("error"))
-    }
+    _ => (invalid_end(), Some("error"))
   }
 }
 
