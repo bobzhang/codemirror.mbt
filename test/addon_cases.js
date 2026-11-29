@@ -495,18 +495,9 @@ ADDON_CASES.runmode_pascal = () => {
   scan("still a comment *)", copy)
   return JSON.stringify(tokens)
 }
-ADDON_CASES.runmode_fortran = () => {
+function runModeTranscript(mime, source) {
   const tokens = []
-  const source = 'INTEGER :: Kind = 1.E+2\r\n.aNd..NEQV. .unknown. !😀\n"x\\\n\n  𠮷"END\n😀kind'
-  CodeMirror.runMode(source, "text/x-fortran", (text, style, line, start) => {
-    tokens.push([text, style, line, start])
-  })
-  return JSON.stringify(tokens)
-}
-ADDON_CASES.runmode_cmake = () => {
-  const tokens = []
-  const source = "set (VAR ${HOME})\r\n\"x${A}\\$B\n\n 😀\"\n'a $NO'\nmessage(\"𠮷\")\n# comment"
-  CodeMirror.runMode(source, "text/x-cmake", (text, style, line, start) => {
+  CodeMirror.runMode(source, mime, (text, style, line, start) => {
     tokens.push([text, style, line, start])
   })
   return JSON.stringify(tokens)
@@ -521,6 +512,13 @@ ADDON_CASES.runmode_cmake_multiplex = () => {
   })
   return JSON.stringify(tokens)
 }
+ADDON_CASES.runmode_fortran = () => runModeTranscript("text/x-fortran",
+  'INTEGER :: Kind = 1.E+2\r\n.aNd..NEQV. .unknown. !😀\n"x\\\n\n  𠮷"END\n😀kind')
+ADDON_CASES.runmode_cmake = () => runModeTranscript("text/x-cmake",
+  "set (VAR ${HOME})\r\n\"x${A}\\$B\n\n 😀\"\n'a $NO'\nmessage(\"𠮷\")\n# comment")
+ADDON_CASES.runmode_brainfuck = () => runModeTranscript("text/x-brainfuck",
+  "[]+-<>.,\u00a0😀+\r\n#+ \n\n  +-\r+\n")
+ADDON_UPSTREAM.push('mode/brainfuck/brainfuck.js')
 ADDON_UPSTREAM.push('mode/diff/diff.js', 'mode/properties/properties.js', 'mode/go/go.js', 'mode/pascal/pascal.js', 'mode/fortran/fortran.js', 'mode/cmake/cmake.js', 'mode/python/python.js', 'addon/wrap/hardwrap.js', 'addon/scroll/scrollpastend.js',
   'addon/scroll/simplescrollbars.js', 'addon/runmode/runmode.js', 'addon/runmode/colorize.js')
 

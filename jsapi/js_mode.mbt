@@ -543,7 +543,8 @@ fn mb_stream_of(js : JsVal) -> @mode.StringStream {
     s
   }
   stream.pos = js_get_int(js, "pos")
-  stream.start = js_get_int(js, "start")
+  // An overlay can rewind pos to start before calling its child mode.
+  stream.start = js_get_int(js, "start").max(0)
   stream.line_start = js_get_int(js, "lineStart")
   stream
 }

@@ -1,79 +1,63 @@
 // Brainfuck mode (port of mode/brainfuck/brainfuck.js).
 
 ///|
-priv struct BfState {
-  mut comment_line : Bool
-  mut left : Int32
-  mut right : Int32
-  mut comment_loop : Bool
+pub struct State {
+  priv mut comment_line : Bool
 }
 
 ///|
-impl @mode.ModeState for BfState with fn copy(self) {
-  { ..self, }
+pub fn State::new() -> State {
+  { comment_line: false, }
 }
 
 ///|
-impl @mode.ModeState for BfState with fn token(self, stream) {
-  let state = self
-  if stream.eat_space() {
-    return None
+fn State::read_token(
+  self : State,
+  line : String,
+  pos : Int32,
+  sol : Bool,
+  width : (UInt16) -> Int32,
+) -> (Int32, String?) {
+  // Upstream consumes whitespace before checking sol or clearing a comment at eol.
+  let end = @tokenizer.whitespace_end(line, pos)
+  if end > pos {
+    return (end, None)
   }
-  if stream.sol() {
-    state.comment_line = false
+  if sol {
+    self.comment_line = false
   }
-  let ch = stream.next().unwrap_or("")
-  if ch != "" && @js.str_index_of("><+-.,[]", ch, 0) != -1 {
-    if state.comment_line {
-      if stream.eol() {
-        state.comment_line = false
-      }
-      return Some("comment")
+  guard line.get(pos) is Some(c) else {
+    self.comment_line = false
+    return (pos, Some("comment"))
+  }
+  let end = pos + width(c)
+  if !self.comment_line {
+    match c {
+      '[' | ']' => return (end, Some("bracket"))
+      '+' | '-' => return (end, Some("keyword"))
+      '<' | '>' => return (end, Some("atom"))
+      '.' | ',' => return (end, Some("def"))
+      _ => ()
     }
-    if ch == "]" || ch == "[" {
-      if ch == "[" {
-        state.left += 1
-      } else {
-        state.right += 1
-      }
-      return Some("bracket")
-    } else if ch == "+" || ch == "-" {
-      return Some("keyword")
-    } else if ch == "<" || ch == ">" {
-      return Some("atom")
-    } else if ch == "." || ch == "," {
-      return Some("def")
-    }
-  } else {
-    state.comment_line = true
-    if stream.eol() {
-      state.comment_line = false
-    }
-    return Some("comment")
   }
-  if stream.eol() {
-    state.comment_line = false
-  }
-  None
+  self.comment_line = end < line.length()
+  (end, Some("comment"))
 }
 
 ///|
-pub fn register() -> Unit {
-  @mode.define_mode("brainfuck", (_, _) => {
-    @mode.Mode::new("brainfuck", _ => {
-      let st : BfState = {
-        comment_line: false,
-        left: 0,
-        right: 0,
-        comment_loop: false,
-      }
-      st
-    })
-  })
-  @mode.define_mime("text/x-brainfuck", @mode.ModeSpec::new("brainfuck"))
+/// Tokenize one line and keep the upstream comment state for subsequent lines.
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+) -> Array[@tokenizer.Span] {
+  @tokenizer.spans(line, pos => {
+    self.read_token(line, pos, pos == 0, @tokenizer.scalar_width)
+  }).collect()
 }
 
 ///|
-fn init {
-  register()
+/// Tokenize a Brainfuck document into styled UTF-16 spans, one array per line.
+pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new()
+  @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }
