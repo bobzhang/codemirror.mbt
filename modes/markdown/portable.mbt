@@ -53,6 +53,12 @@ fn FencedMode::line_reader(
   let spans = (self.tokenize_line)(line, tab_size)
   let mut index = 0
   pos => {
+    if index > 0 && spans[index - 1].end > pos {
+      index = match spans.binary_search_by(span => span.end.compare(pos)) {
+        Ok(i) => i + 1
+        Err(i) => i
+      }
+    }
     while index < spans.length() && spans[index].end <= pos {
       index += 1
     }
@@ -188,21 +194,14 @@ pub fn State::tokenize_line(
   next_line? : String,
   tab_size~ : Int32 = 8,
 ) -> Array[@tokenizer.Span] {
-  if self.markdown.local_state is Some(Custom(child)) &&
-    @tokenizer.whitespace_end(text, 0) == text.length() {
-    // Markdown resets its paragraph state on a blank line. A stateful
-    // line-oriented fence also observes that physical content line once.
-    ignore(blank_line(self.markdown))
-    return @tokenizer.spans(text, child.line_reader(text, tab_size)).collect()
-  }
-  if text.is_empty() {
-    ignore(blank_line(self.markdown))
-    return []
-  }
   let read = self.raw_line_reader(
     @tokenizer.Line::new(text, tab_size~),
     next_line?,
   )
+  if text.is_empty() {
+    ignore(read(0, 0))
+    return []
+  }
   @lexer.spans_from_code_units(text, pos => {
     for _ in 0..<10 {
       let (end, style) = read(pos, pos)
@@ -233,6 +232,15 @@ pub fn State::raw_line_reader(
   let blank = @lazy.Lazy(() => {
     @tokenizer.whitespace_end(text, 0) == text.length()
   })
+  if self.markdown.local_state is Some(Custom(child)) && blank.force() {
+    // The line-oriented child owns white space too. A host can create a
+    // reader before delegating; advance state only when it actually calls us.
+    let reader = @lazy.Lazy(() => {
+      ignore(blank_line(self.markdown))
+      child.line_reader(text, source.tab_size())
+    })
+    return (_, pos) => reader.force()(pos)
+  }
   let definition = @lazy.Lazy(() => link_def_re.execute(text[:]) is Some(_))
   let heading = @lazy.Lazy(() => next_heading(next_line))
   let ahead = Lookahead::new(text)

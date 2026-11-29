@@ -192,13 +192,8 @@ fn[T] Cursor::horizontal_rule(self : Cursor[T]) -> Bool {
   guard line.get(from) is Some(marker) && marker is ('*' | '-' | '_') else {
     return false
   }
-  let mut n = 0
-  for i = from; i < line.length(); {
-    guard line[i] == marker else { return false }
-    n += 1
-    continue @tokenizer.whitespace_end(line, i + 1)
-  }
-  if n < 3 {
+  let (first, third) = (self.lookahead)().horizontal.force()
+  if from < first || from > third {
     return false
   }
   self.pos += line.length() - from
@@ -330,8 +325,36 @@ fn indentation_width(text : StringView) -> Int32 {
 }
 
 ///|
+// A horizontal rule can start at any of the last run's identical markers
+// except the last two. Whitespace after and between markers is permitted.
+fn horizontal_starts(line : String) -> (Int32, Int32) {
+  let mut last = line.length() - 1
+  while last >= 0 && @tokenizer.is_space(line[last]) {
+    last -= 1
+  }
+  guard last >= 0 && line[last] is ('*' | '-' | '_') else { return (0, -1) }
+  let marker = line[last]
+  let mut first = last
+  let mut third = -1
+  let mut count = 0
+  for i = last; i >= 0; i = i - 1 {
+    if line[i] == marker {
+      first = i
+      count += 1
+      if count == 3 {
+        third = i
+      }
+    } else if !@tokenizer.is_space(line[i]) {
+      break
+    }
+  }
+  (first, third)
+}
+
+///|
 priv struct Lookahead {
   line : String
+  horizontal : @lazy.Lazy[(Int32, Int32)]
   mut first_trailing_space : Int32?
   mut parens : FixedArray[Int32]?
   mut brackets : FixedArray[Int32]?
@@ -339,7 +362,13 @@ priv struct Lookahead {
 
 ///|
 fn Lookahead::new(line : String) -> Lookahead {
-  { line, first_trailing_space: None, parens: None, brackets: None, }
+  {
+    line,
+    horizontal: @lazy.Lazy(() => horizontal_starts(line)),
+    first_trailing_space: None,
+    parens: None,
+    brackets: None,
+  }
 }
 
 ///|

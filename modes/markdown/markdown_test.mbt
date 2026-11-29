@@ -301,3 +301,35 @@ test "long failed link bodies and trailing spaces preserve each raw token" {
   assert_eq(spaces.length(), 2001)
   assert_eq(spaces.last().unwrap().style, Some("trailing-space-new-line"))
 }
+
+///|
+test "raw whole-line fences keep sparse whitespace styles and following state" {
+  let calls = []
+  let md = @markdown.State::new(resolve_fence=_ => {
+    Some(
+      @markdown.FencedMode::new((line, _) => {
+        calls.push(line)
+        if line == "    " {
+          [{ start: 1, end: 2, style: Some("space"), }]
+        } else {
+          [
+            {
+              start: 0,
+              end: line.length(),
+              style: Some(calls.length().to_string()),
+            },
+          ]
+        }
+      }),
+    )
+  })
+  ignore(md.tokenize_line("~~~demo"))
+  let spaces = md.raw_line_reader(@tokenizer.Line::new("    "))
+  assert_eq(calls.length(), 0)
+  assert_eq(spaces(0, 0), (1, None))
+  assert_eq(spaces(1, 1), (2, Some("space")))
+  assert_eq(spaces(2, 2), (4, None))
+  assert_eq(spaces(1, 1), (2, Some("space")))
+  assert_eq(md.raw_line_reader(@tokenizer.Line::new("x"))(0, 0), (1, Some("2")))
+  assert_eq(calls, ["    ", "x"])
+}
