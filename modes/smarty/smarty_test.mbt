@@ -64,3 +64,15 @@ test "Smarty 3 ignores whitespace-surrounded opens and closes nested tags one at
   ])
   assert_eq(@smarty.tokenize("x\r\n").length(), 2)
 }
+
+///|
+test "the first surrogate owns the filter style while following ASCII keeps its own state" {
+  let spans = @smarty.State::new().tokenize_line("{|😀a}")
+  assert_eq(spans.map(t => (t.start, t.end, t.style)), [
+    (0, 1, Some("tag")),
+    (1, 2, Some("operator")),
+    (2, 4, Some("qualifier")),
+    (4, 5, Some("tag")),
+    (5, 6, Some("tag")),
+  ])
+}

@@ -18,7 +18,9 @@ impl @mode.ModeState for Editor with fn token(self, stream) {
       stream.string = full.unsafe_view(start=0, end=limit).to_owned()
     }
     let style = self.base.token(stream)
-    stream.string = full
+    if limit < full.length() {
+      stream.string = full
+    }
     (stream.pos, style)
   })
   stream.pos = end
