@@ -2,6 +2,7 @@
 /// A fresh stateful highlighter for a fenced block. Its tokens use UTF-16
 /// offsets relative to the line, including any leading indentation. Markdown
 /// preserves the styles and scalar-aligned spans supplied by the resolver.
+/// The tokenizer receives each physical content line, including blank lines.
 pub struct FencedMode {
   tokenize_line : (String, Int32) -> Array[@tokenizer.Span]
   indent : (String, String?) -> Int32?
@@ -13,6 +14,28 @@ pub fn FencedMode::new(
   indent~ : (String, String?) -> Int32? = (_, _) => None,
 ) -> FencedMode {
   { tokenize_line, indent, }
+}
+
+///|
+fn FencedMode::line_reader(
+  self : FencedMode,
+  line : String,
+  tab_size : Int32,
+) -> (Int32) -> (Int32, String?) {
+  let spans = (self.tokenize_line)(line, tab_size)
+  let mut index = 0
+  pos => {
+    while index < spans.length() && spans[index].end <= pos {
+      index += 1
+    }
+    guard index < spans.length() else { return (line.length(), None) }
+    let span = spans[index]
+    if pos < span.start {
+      (span.start, None)
+    } else {
+      (span.end, span.style)
+    }
+  }
 }
 
 ///|
@@ -132,14 +155,20 @@ pub fn State::tokenize_line(
   next_line? : String,
   tab_size~ : Int32 = 8,
 ) -> Array[@tokenizer.Span] {
+  if self.markdown.local_state is Some(Custom(child)) &&
+    @tokenizer.whitespace_end(text, 0) == text.length() {
+    // Markdown resets its paragraph state on a blank line. A stateful
+    // line-oriented fence also observes that physical content line once.
+    ignore(blank_line(self.markdown))
+    return @tokenizer.spans(text, child.line_reader(text, tab_size)).collect()
+  }
   if text.is_empty() {
     ignore(blank_line(self.markdown))
     return []
   }
   let source = @tokenizer.Line::new(text, tab_size~)
   let mut raw : (Builtin, (Int32, Int32) -> (Int32, String?))? = None
-  let mut fenced : Array[@tokenizer.Span]? = None
-  let mut fence_index = 0
+  let mut fenced : ((Int32) -> (Int32, String?))? = None
   let mut same_line = false
   let cursor : Cursor[Child] = {
     string: text,
@@ -164,26 +193,16 @@ pub fn State::tokenize_line(
           (start, end, style)
         }
         Custom(mode) => {
-          let spans = match fenced {
-            Some(tokens) => tokens
+          let read = match fenced {
+            Some(cached) => cached
             None => {
-              let tokens = (mode.tokenize_line)(text, tab_size)
-              fenced = Some(tokens)
-              tokens
+              let reader = mode.line_reader(text, tab_size)
+              fenced = Some(reader)
+              reader
             }
           }
-          while fence_index < spans.length() && spans[fence_index].end <= pos {
-            fence_index += 1
-          }
-          guard fence_index < spans.length() else {
-            return (start, text.length(), None)
-          }
-          let span = spans[fence_index]
-          if pos < span.start {
-            (start, span.start, None)
-          } else {
-            (start, span.end, span.style)
-          }
+          let (end, style) = read(pos)
+          (start, end, style)
         }
       }
     },
