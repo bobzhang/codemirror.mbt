@@ -3,6 +3,7 @@ priv struct Cursor {
   string : String
   mut pos : Int32
   mut start : Int32
+  physical : StringView
   line_start : Int32
   closing_delimiter : (String, Int32) -> (Int32?, Bool)
   find_literal : (String, Int32) -> Int32?
@@ -173,4 +174,10 @@ fn Cursor::ts_type_args(self : Cursor) -> Bool {
     }
   }
   false
+}
+
+///|
+fn Cursor::physical_start(self : Cursor) -> Int32 {
+  let offset = self.physical.start_offset()
+  offset + self.start.min(@int.MAX_VALUE - offset)
 }
