@@ -107,3 +107,14 @@ test "raw closing markup retains a leading half of a parent-consumed scalar" {
   assert_eq(read(1, 2), (3, Some("tag bracket")))
   assert_eq(read(3, 3), (10, None))
 }
+
+///|
+test "CSS classifies the complete word after a host consumes its Unicode prefix" {
+  let s = @htmlmixed.State::new()
+  ignore(s.tokenize_line("<style>a {"))
+  let property = s.raw_line_reader(@tokenizer.Line::new("bacKground:"))
+  assert_eq(property(0, 4), (10, Some("property")))
+  assert_eq(property(10, 10), (11, None))
+  let color = s.raw_line_reader(@tokenizer.Line::new("darKKhaKi"))
+  assert_eq(color(0, 5), (9, Some("keyword")))
+}

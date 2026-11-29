@@ -545,8 +545,17 @@ fn State::reader(
     start: 0,
     pos: 0,
     width,
+    find_literal: (needle, from) => source.find_literal(needle, from),
     slice: (start, end) => @lexer.scalar_slice(line, start, end),
-    lowercase: w => w.to_lower(),
+    // A host may consume a prefix of the word before calling CSS. U+212A
+    // is the only non-ASCII scalar that lowercases to a wholly ASCII key.
+    lowercase: word => {
+      if word.contains_code_unit('K') {
+        word.replace_all(old="K", new="k").to_lower()
+      } else {
+        word.to_lower()
+      }
+    },
     indentation: () => source.indentation(),
   }
   (start, pos) => {
