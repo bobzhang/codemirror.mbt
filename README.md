@@ -99,6 +99,12 @@ and the addon transcripts must match.
   and U+2029 inside a quoted string. The upstream scanner can stall when it
   starts a string chunk on either character.
 
+- **Markdown closing fences.** A closing fence starts at the logical line
+  indentation, up to three columns beyond the current list indentation.
+  Inside a `~~~javascript` block, `x;~~~` stays JavaScript, so the following
+  `*after*` is still JavaScript. CodeMirror 5 can close the block after the
+  semicolon and highlight `after` as Markdown emphasis.
+
 - **Incomplete troff color escapes.** While typing `\m[red`, the tokenizer
   highlights the unfinished escape through the end of the line. CodeMirror 5
   stops after the first character of the unclosed color name.
