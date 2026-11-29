@@ -1,13 +1,8 @@
-// Groovy mode (port of mode/groovy/groovy.js).
-
-///|
-using @js {type RegExp}
-
 ///|
 fn words(s : String) -> Map[String, Unit] {
   let m = Map([])
-  for w in @js.str_split(s, " ") {
-    m[w] = ()
+  for w in s.split(" ") {
+    m[w.to_owned()] = ()
   }
   m
 }
@@ -33,86 +28,14 @@ let standalone_keywords : Map[String, Unit] = words("return break continue")
 let atoms : Map[String, Unit] = words("null true false this")
 
 ///|
-let punc_re : RegExp = RegExp::new("[\\[\\]{}\\(\\),;\\:\\.]")
-
-///|
-let digit_re : RegExp = RegExp::new("\\d")
-
-///|
-let number_re : RegExp = RegExp::new("[\\w\\.]")
-
-///|
-let exp_re : RegExp = RegExp::new("eE")
-
-///|
-let exp_sign_re : RegExp = RegExp::new("\\+\\-")
-
-///|
-let op_start_re : RegExp = RegExp::new("[+\\-*&%=<>!?|\\/~]")
-
-///|
-let op_re : RegExp = RegExp::new("[+\\-*&%=<>|~]")
-
-///|
-let word_re : RegExp = RegExp::new("[\\w\\$_]")
-
-///|
-let annotation_re : RegExp = RegExp::new("[\\w\\$_\\.]")
-
-///|
-let word_start_re : RegExp = RegExp::new("^\\w")
-
-///|
-let deref_re : RegExp = RegExp::new("^(\\.|[\\w\\$_]+)")
-
-///|
-let deref_word_re : RegExp = RegExp::new("^[\\w$_]")
-
-///|
-let deref_dot_re : RegExp = RegExp::new("^\\.")
-
-///|
-let expr_punc_re : RegExp = RegExp::new("[\\.\\[\\{\\(,;:]")
-
-///|
 priv enum Tok {
   Base
-  Str(String, Bool)
+  Str(UInt16, Bool)
   /// The brace depth is shared between copies, like the original's closure
   /// variable.
   BaseUntilBrace(Ref[Int32])
   VariableDeref
   Comment
-}
-
-///|
-fn Tok::is_base(self : Tok) -> Bool {
-  self is (Base | BaseUntilBrace(_))
-}
-
-///|
-priv struct Ctx {
-  indented : Int32
-  column : Int32
-  type_ : String
-  mut align : Bool?
-  prev : Ctx?
-}
-
-///|
-priv struct GroovyState {
-  indent_unit : Int32
-  cur_punc : Ref[String?]
-  tokenize : Array[Tok]
-  mut context : Ctx
-  mut indented : Int32
-  mut start_of_line : Bool
-  mut last_token : String?
-}
-
-///|
-fn top(state : GroovyState) -> Tok {
-  state.tokenize[state.tokenize.length() - 1]
 }
 
 ///|
@@ -123,7 +46,7 @@ fn expect_expression(last : String?, newline : Bool) -> Bool {
       l == "" ||
       l == "operator" ||
       l == "->" ||
-      expr_punc_re.matches(l) ||
+      (l.length() == 1 && ".[{(,;:".contains_code_unit(l[0])) ||
       l == "newstatement" ||
       l == "keyword" ||
       l == "proplabel" ||
@@ -132,65 +55,213 @@ fn expect_expression(last : String?, newline : Bool) -> Bool {
 }
 
 ///|
-fn token_base(stream : @mode.StringStream, state : GroovyState) -> String? {
-  let ch = stream.next().unwrap_or("")
-  if ch == "\"" || ch == "'" {
-    return start_string(ch, stream, state)
+pub struct State {
+  priv stack : Array[Tok]
+  priv mut last_token : String?
+  priv mut punctuation : String?
+}
+
+///|
+/// Start a Groovy document in its base grammar.
+pub fn State::new() -> State {
+  { stack: [Base], last_token: None, punctuation: None, }
+}
+
+///|
+fn State::top(self : State) -> Tok {
+  self.stack[self.stack.length() - 1]
+}
+
+///|
+priv struct Cursor {
+  line : String
+  start : Int32
+  mut pos : Int32
+}
+
+///|
+fn Cursor::next(s : Cursor) -> UInt16? {
+  let c = s.line.get(s.pos)
+  if s.pos < s.line.length() {
+    s.pos += 1
   }
-  if punc_re.matches(ch) {
-    state.cur_punc.val = Some(ch)
-    return None
+  c
+}
+
+///|
+fn Cursor::eat(s : Cursor, c : UInt16) -> Bool {
+  if s.line.get(s.pos) == Some(c) {
+    s.pos += 1
+    true
+  } else {
+    false
   }
-  if digit_re.matches(ch) {
-    ignore(stream.eat_while_re(number_re))
-    if stream.eat_re(exp_re) is Some(_) {
-      ignore(stream.eat_re(exp_sign_re))
-      ignore(stream.eat_while_re(digit_re))
+}
+
+///|
+fn index_at(line : String, pos : Int32) -> Int32 {
+  if pos < 0 {
+    (line.length() + pos).max(0)
+  } else {
+    pos.min(line.length())
+  }
+}
+
+///|
+fn Cursor::double_quote(s : Cursor, q : UInt16) -> Bool {
+  let i = index_at(s.line, s.pos)
+  if index_at(s.line, s.pos + 2) - i == 2 &&
+    s.line[i] == q &&
+    s.line[i + 1] == q {
+    s.pos += 2
+    true
+  } else {
+    false
+  }
+}
+
+///|
+fn Cursor::run_units(s : Cursor, f : (UInt16) -> Bool) -> Unit {
+  if s.pos >= 0 && s.pos < s.line.length() {
+    s.pos = @lexer.take_while(s.line, s.pos, f)
+  }
+}
+
+///|
+fn Cursor::word(s : Cursor) -> String {
+  let a = index_at(s.line, s.start)
+  let b = index_at(s.line, s.pos)
+  if b <= a ||
+    b - a > "synchronized".length() ||
+    s.line[a].is_trailing_surrogate() ||
+    s.line[b - 1].is_leading_surrogate() {
+    ""
+  } else {
+    s.line[a:b].to_owned()
+  }
+}
+
+///|
+fn word_unit(c : UInt16) -> Bool {
+  @lexer.ascii_word(c) || c == '$'
+}
+
+///|
+fn State::string(
+  self : State,
+  s : Cursor,
+  q : UInt16,
+  triple : Bool,
+) -> String? {
+  let mut escaped = false
+  let mut end = !triple
+  while s.pos < s.line.length() {
+    let c = s.next()
+    if c == Some(q) && !escaped && (!triple || s.double_quote(q)) {
+      end = true
+      break
     }
-    return Some("number")
-  }
-  if ch == "/" {
-    if stream.eat("*") is Some(_) {
-      state.tokenize.push(Comment)
-      return token_comment(stream, state)
+    if q == '"' && c == Some('$') && !escaped {
+      if s.eat('{') {
+        self.stack.push(BaseUntilBrace(Ref(1)))
+        return Some("string")
+      }
+      if s.line.get(index_at(s.line, s.pos)) is Some(k) && @lexer.ascii_word(k) {
+        self.stack.push(VariableDeref)
+        return Some("string")
+      }
     }
-    if stream.eat("/") is Some(_) {
-      stream.skip_to_end()
+    escaped = !escaped && c == Some('\\')
+  }
+  if end {
+    ignore(self.stack.pop())
+  }
+  Some("string")
+}
+
+///|
+fn State::start_string(self : State, s : Cursor, q : UInt16) -> String? {
+  let triple = if q != '/' && s.eat(q) {
+    if !s.eat(q) {
+      return Some("string")
+    }
+    true
+  } else {
+    false
+  }
+  self.stack.push(Str(q, triple))
+  self.string(s, q, triple)
+}
+
+///|
+fn State::comment(self : State, s : Cursor) -> String? {
+  let mut star = false
+  while s.pos < s.line.length() {
+    let c = s.next()
+    if star && c == Some('/') {
+      ignore(self.stack.pop())
+      break
+    }
+    star = c == Some('*')
+  }
+  Some("comment")
+}
+
+///|
+fn State::base(self : State, s : Cursor) -> String? {
+  let ch = s.next()
+  match ch {
+    Some('"' | '\'' as q) => return self.start_string(s, q)
+    Some(c) if "[]{}(),;:.".contains_code_unit(c) => {
+      self.punctuation = Some(c.to_char().unwrap().to_string())
+      return None
+    }
+    Some('0'..<='9') => {
+      // The original /eE/ and /\\+\\-/ never match a single code unit.
+      s.run_units(c => @lexer.ascii_word(c) || c == '.')
+      return Some("number")
+    }
+    Some('/') if s.eat('*') => {
+      self.stack.push(Comment)
+      return self.comment(s)
+    }
+    Some('/') if s.eat('/') => {
+      s.pos = s.line.length()
       return Some("comment")
     }
-    if expect_expression(state.last_token, false) {
-      return start_string(ch, stream, state)
+    Some('/') if expect_expression(self.last_token, false) =>
+      return self.start_string(s, '/')
+    Some('-') if s.eat('>') => {
+      self.punctuation = Some("->")
+      return None
     }
+    Some(c) if "+-*&%=<>!?|/~".contains_code_unit(c) => {
+      s.run_units(u => "+-*&%=<>|~".contains_code_unit(u))
+      return Some("operator")
+    }
+    _ => ()
   }
-  if ch == "-" && stream.eat(">") is Some(_) {
-    state.cur_punc.val = Some("->")
-    return None
-  }
-  if op_start_re.matches(ch) {
-    ignore(stream.eat_while_re(op_re))
-    return Some("operator")
-  }
-  ignore(stream.eat_while_re(word_re))
-  if ch == "@" {
-    ignore(stream.eat_while_re(annotation_re))
+  s.run_units(word_unit)
+  if ch == Some('@') {
+    s.run_units(c => word_unit(c) || c == '.')
     return Some("meta")
   }
-  if state.last_token == Some(".") {
+  if self.last_token == Some(".") {
     return Some("property")
   }
-  if stream.eat(":") is Some(_) {
-    state.cur_punc.val = Some("proplabel")
+  if s.eat(':') {
+    self.punctuation = Some("proplabel")
     return Some("property")
   }
-  let cur = stream.current()
-  if atoms.contains(cur) {
+  let word = s.word()
+  if atoms.contains(word) {
     return Some("atom")
   }
-  if keywords.contains(cur) {
-    if block_keywords.contains(cur) {
-      state.cur_punc.val = Some("newstatement")
-    } else if standalone_keywords.contains(cur) {
-      state.cur_punc.val = Some("standalone")
+  if keywords.contains(word) {
+    if block_keywords.contains(word) {
+      self.punctuation = Some("newstatement")
+    } else if standalone_keywords.contains(word) {
+      self.punctuation = Some("standalone")
     }
     return Some("keyword")
   }
@@ -198,97 +269,44 @@ fn token_base(stream : @mode.StringStream, state : GroovyState) -> String? {
 }
 
 ///|
-fn start_string(
-  quote : String,
-  stream : @mode.StringStream,
-  state : GroovyState,
-) -> String? {
-  let mut triple_quoted = false
-  if quote != "/" && stream.eat(quote) is Some(_) {
-    if stream.eat(quote) is Some(_) {
-      triple_quoted = true
-    } else {
-      return Some("string")
-    }
-  }
-  let t = Str(quote, triple_quoted)
-  state.tokenize.push(t)
-  run(t, stream, state)
-}
-
-///|
-fn token_comment(stream : @mode.StringStream, state : GroovyState) -> String? {
-  let mut maybe_end = false
-  while stream.next() is Some(ch) {
-    if ch == "/" && maybe_end {
-      ignore(state.tokenize.pop())
-      break
-    }
-    maybe_end = ch == "*"
-  }
-  Some("comment")
-}
-
-///|
-fn run(tok : Tok, stream : @mode.StringStream, state : GroovyState) -> String? {
-  match tok {
-    Base => token_base(stream, state)
-    Comment => token_comment(stream, state)
-    Str(quote, triple_quoted) => {
-      let mut escaped = false
-      let mut end = !triple_quoted
-      while stream.next() is Some(next) {
-        if next == quote && !escaped {
-          if !triple_quoted {
-            break
-          }
-          if stream.match_str(quote + quote) {
-            end = true
-            break
-          }
-        }
-        if quote == "\"" && next == "$" && !escaped {
-          if stream.eat("{") is Some(_) {
-            state.tokenize.push(BaseUntilBrace({ val: 1, }))
-            return Some("string")
-          } else if stream.matches(word_start_re, consume=false) {
-            state.tokenize.push(VariableDeref)
-            return Some("string")
-          }
-        }
-        escaped = !escaped && next == "\\"
-      }
-      if end {
-        ignore(state.tokenize.pop())
-      }
-      Some("string")
-    }
+fn State::run(self : State, s : Cursor) -> String? {
+  match self.top() {
+    Base => self.base(s)
+    Comment => self.comment(s)
+    Str(q, t) => self.string(s, q, t)
     BaseUntilBrace(depth) => {
-      if stream.peek() == Some("}") {
+      if s.line.get(s.pos) == Some('}') {
         depth.val -= 1
         if depth.val == 0 {
-          ignore(state.tokenize.pop())
-          return run(top(state), stream, state)
+          ignore(self.stack.pop())
+          return self.run(s)
         }
-      } else if stream.peek() == Some("{") {
+      } else if s.line.get(s.pos) == Some('{') {
         depth.val += 1
       }
-      token_base(stream, state)
+      self.base(s)
     }
     VariableDeref => {
-      let next = stream.match_re(deref_re)
-      let is_dot = match next {
-        Some(m) => m.text() == "."
-        None => false
+      let i = index_at(s.line, s.pos)
+      let dot = s.line.get(i) == Some('.')
+      let end = if dot {
+        i + 1
+      } else {
+        @lexer.take_while(s.line, i, word_unit)
       }
-      if next is None ||
-        !stream.matches(if is_dot { deref_word_re } else { deref_dot_re }) {
-        ignore(state.tokenize.pop())
+      if end == i {
+        ignore(self.stack.pop())
+        return self.run(s)
       }
-      if next is None {
-        return run(top(state), stream, state)
+      s.pos += end - i
+      // The original consumes the next separator or first name unit here.
+      let j = index_at(s.line, s.pos)
+      if s.line.get(j) is Some(c) && (if dot { word_unit(c) } else { c == '.' }) {
+        s.pos += 1
+      } else {
+        ignore(self.stack.pop())
       }
-      if is_dot {
+      if dot {
         None
       } else {
         Some("variable")
@@ -298,165 +316,54 @@ fn run(tok : Tok, stream : @mode.StringStream, state : GroovyState) -> String? {
 }
 
 ///|
-fn push_context(state : GroovyState, col : Int32, type_ : String) -> Ctx {
-  state.context = {
-    indented: state.indented,
-    column: col,
-    type_,
-    align: None,
-    prev: Some(state.context),
-  }
-  state.context
-}
-
-///|
-fn pop_context(state : GroovyState) -> Ctx {
-  let t = state.context.type_
-  if t == ")" || t == "]" || t == "}" {
-    state.indented = state.context.indented
-  }
-  match state.context.prev {
-    Some(p) => state.context = p
-    None => ()
-  }
-  state.context
-}
-
-///|
-impl @mode.ModeState for GroovyState with fn copy(self) {
-  { ..self, tokenize: self.tokenize.copy(), }
-}
-
-///|
-impl @mode.ModeState for GroovyState with fn token(self, stream) {
-  let state = self
-  let mut ctx = state.context
-  if stream.sol() {
-    if ctx.align is None {
-      ctx.align = Some(false)
-    }
-    state.indented = stream.indentation()
-    state.start_of_line = true
-    // Automatic semicolon insertion
-    if ctx.type_ == "statement" && !expect_expression(state.last_token, true) {
-      ignore(pop_context(state))
-      ctx = state.context
-    }
-  }
-  if stream.eat_space() {
+fn State::read(self : State, s : Cursor) -> String? {
+  if s.line.get(s.pos) is Some(c) && @tokenizer.is_space(c) {
+    s.pos = @tokenizer.whitespace_end(s.line, s.pos)
     return None
   }
-  state.cur_punc.val = None
-  let style = run(top(state), stream, state)
-  if style == Some("comment") {
-    return style
-  }
-  if ctx.align is None {
-    ctx.align = Some(true)
-  }
-  let cur_punc = state.cur_punc.val
-  if (cur_punc == Some(";") || cur_punc == Some(":")) &&
-    ctx.type_ == "statement" {
-    ignore(pop_context(state))
-  } else if cur_punc == Some("->") &&
-    ctx.type_ == "statement" &&
-    (match ctx.prev {
-      Some(p) => p.type_ == "}"
-      None => false
-    }) {
-    // Handle indentation for {x -> \n ... }
-    ignore(pop_context(state))
-    state.context.align = Some(false)
-  } else if cur_punc == Some("{") {
-    ignore(push_context(state, stream.column(), "}"))
-  } else if cur_punc == Some("[") {
-    ignore(push_context(state, stream.column(), "]"))
-  } else if cur_punc == Some("(") {
-    ignore(push_context(state, stream.column(), ")"))
-  } else if cur_punc == Some("}") {
-    while ctx.type_ == "statement" {
-      ctx = pop_context(state)
+  self.punctuation = None
+  let style = self.run(s)
+  if style != Some("comment") {
+    self.last_token = match self.punctuation {
+      Some(p) => Some(p)
+      None => style
     }
-    if ctx.type_ == "}" {
-      ctx = pop_context(state)
-    }
-    while ctx.type_ == "statement" {
-      ctx = pop_context(state)
-    }
-  } else if cur_punc == Some(ctx.type_) {
-    ignore(pop_context(state))
-  } else if ctx.type_ == "}" ||
-    ctx.type_ == "top" ||
-    (ctx.type_ == "statement" && cur_punc == Some("newstatement")) {
-    ignore(push_context(state, stream.column(), "statement"))
-  }
-  state.start_of_line = false
-  state.last_token = match cur_punc {
-    Some(p) if p != "" => Some(p)
-    _ => style
   }
   style
 }
 
 ///|
-impl @mode.ModeState for GroovyState with fn indent(self, text_after, _line) {
-  if !top(self).is_base() {
-    return None
-  }
-  let first_char = @js.str_char_at(text_after, 0)
-  let mut ctx = self.context
-  if ctx.type_ == "statement" && !expect_expression(self.last_token, true) {
-    ctx = ctx.prev.unwrap_or(ctx)
-  }
-  let closing = first_char == ctx.type_
-  if ctx.type_ == "statement" {
-    Some(ctx.indented + (if first_char == "{" { 0 } else { self.indent_unit }))
-  } else if ctx.align == Some(true) {
-    Some(ctx.column + (if closing { 0 } else { 1 }))
-  } else {
-    Some(ctx.indented + (if closing { 0 } else { self.indent_unit }))
-  }
-}
-
-///|
-pub fn register() -> Unit {
-  @mode.define_mode("groovy", (config, _) => {
-    let cur_punc : Ref[String?] = { val: None, }
-    @mode.Mode::new(
-      "groovy",
-      basecolumn => {
-        let st : GroovyState = {
-          indent_unit: config.indent_unit,
-          cur_punc,
-          tokenize: [Base],
-          context: {
-            indented: basecolumn - config.indent_unit,
-            column: 0,
-            type_: "top",
-            align: Some(false),
-            prev: None,
-          },
-          indented: 0,
-          start_of_line: true,
-          last_token: None,
-        }
-        st
-      },
-      has_indent=true,
-      electric_chars="{}",
-      block_comment_start="/*",
-      block_comment_end="*/",
-      line_comment="//",
-      props={
-        "closeBrackets": { "triples": "'\"" },
-        "fold": Json::string("brace"),
-      },
-    )
+/// Read one Groovy source line, preserving strings, nested interpolation and
+/// expression context. Spans have scalar-aligned UTF-16 offsets.
+///
+/// ```mbt check
+/// test {
+///   assert_eq(
+///     @groovy.State::new().tokenize_line("def name")[0].style,
+///     Some("keyword"),
+///   )
+/// }
+/// ```
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+) -> Array[@tokenizer.Span] {
+  @lexer.spans_from_code_units(line, pos => {
+    let cursor : Cursor = { line, start: pos, pos, }
+    let style = self.read(cursor)
+    (cursor.pos, style)
   })
-  @mode.define_mime("text/x-groovy", @mode.ModeSpec::new("groovy"))
 }
 
 ///|
-fn init {
-  register()
+/// Highlight all lines, including empty lines and trailing line breaks.
+///
+/// ```mbt check
+/// test {
+///   assert_eq(@groovy.tokenize("x\r\n")[1], [])
+/// }
+/// ```
+pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new()
+  @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }

@@ -11,6 +11,8 @@ pub fn all_words() -> Array[String]
 
 pub fn css_mode(@mode.ModeConfig, @mode.ModeSpec) -> @mode.Mode
 
+pub fn has_keyword(KeywordGroup, String) -> Bool
+
 pub fn register() -> Unit
 
 pub fn tokenize(String, dialect? : Dialect, tab_size? : Int32) -> Array[Array[@tokenizer.Span]]
@@ -24,6 +26,14 @@ pub(all) enum Dialect {
   Scss
   Less
   Gss
+}
+
+pub(all) enum KeywordGroup {
+  Property
+  PropertyPrefix
+  Color
+  Value
+  FontProperty
 }
 
 pub struct State {

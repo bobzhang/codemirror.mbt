@@ -1,151 +1,228 @@
-// PEG.js grammar mode (port of mode/pegjs/pegjs.js).
+///|
+priv enum Literal {
+  Normal
+  Quoted(UInt16)
+  Comment
+}
 
 ///|
-using @js {type RegExp}
-
-///|
-let identifier_re : RegExp = RegExp::new("^[a-zA-Z_][a-zA-Z0-9_]*")
-
-///|
-let string_chunk_re : RegExp = RegExp::new("^.[^\\\\\\\"\\']*")
-
-///|
-let comment_chunk_re : RegExp = RegExp::new("^.[^\\*]*")
-
-///|
-let class_chunk_re : RegExp = RegExp::new("^[^\\]\\\\]+")
-
-///|
-let class_escape_re : RegExp = RegExp::new("^\\\\.")
-
-///|
-priv struct PegState {
-  js_mode : @mode.Mode
-  mut in_string : Bool
-  mut string_type : String?
-  mut in_comment : Bool
-  mut in_character_class : Bool
+priv struct Grammar {
+  mut literal : Literal
+  mut character_class : Bool
   mut braced : Int32
-  lhs : Bool
-  /// Shared between copies of the state, as in the original (which copies
-  /// it shallowly).
-  mut local_state : &@mode.ModeState?
 }
 
 ///|
-impl @mode.ModeState for PegState with fn copy(self) {
-  { ..self, }
+fn Grammar::new() -> Grammar {
+  { literal: Normal, character_class: false, braced: 0, }
 }
 
 ///|
-impl @mode.ModeState for PegState with fn token(self, stream) {
-  let state = self
-  //check for state changes
-  if !state.in_string &&
-    !state.in_comment &&
-    (stream.peek() == Some("\"") || stream.peek() == Some("'")) {
-    state.string_type = stream.peek()
-    ignore(stream.next()) // Skip quote
-    state.in_string = true // Update state
+fn offset(line : String, pos : Int32) -> Int32 {
+  if pos < 0 {
+    (line.length() + pos).max(0)
+  } else {
+    pos.min(line.length())
   }
-  if !state.in_string && !state.in_comment && stream.match_str("/*") {
-    state.in_comment = true
+}
+
+///|
+fn pair(line : String, at : Int32, a : UInt16, b : UInt16) -> Bool {
+  line.get(at) == Some(a) && line.get(at + 1) == Some(b)
+}
+
+///|
+fn js_dot(c : UInt16) -> Bool {
+  !(c is ('\r' | '\n' | '\u2028' | '\u2029'))
+}
+
+///|
+fn Grammar::quoted(
+  self : Grammar,
+  line : String,
+  pos : Int32,
+  quote : UInt16,
+) -> (Int32, String?) {
+  let mut i = pos
+  // Regexp matching uses slice(pos), whereas peek reads the raw code unit.
+  while i < 0 {
+    let at = offset(line, i)
+    let end = if at < line.length() {
+      @lexer.take_while(line, at + 1, c => !(c is ('\\' | '\'' | '"')))
+    } else {
+      at
+    }
+    i += (end - at).max(1)
   }
-  if state.in_string {
-    while state.in_string && !stream.eol() {
-      if stream.peek() == state.string_type {
-        ignore(stream.next()) // Skip quote
-        state.in_string = false // Clear flag
-      } else if stream.peek() == Some("\\") {
-        ignore(stream.next())
-        ignore(stream.next())
-      } else {
-        ignore(stream.match_re(string_chunk_re))
-      }
+  while i < line.length() {
+    let c = line[i]
+    i += 1
+    if c == quote {
+      self.literal = Normal
+      break
     }
-    Some(if state.lhs { "property string" } else { "string" })
-  } else if state.in_comment {
-    while state.in_comment && !stream.eol() {
-      if stream.match_str("*/") {
-        state.in_comment = false // Clear flag
-      } else {
-        ignore(stream.match_re(comment_chunk_re))
-      }
+    if c == '\\' && i < line.length() {
+      i += 1
     }
-    Some("comment")
-  } else if state.in_character_class {
-    while state.in_character_class && !stream.eol() {
-      if !(stream.matches(class_chunk_re) || stream.matches(class_escape_re)) {
-        state.in_character_class = false
-      }
+  }
+  (i, Some("property string"))
+}
+
+///|
+fn Grammar::comment(
+  self : Grammar,
+  line : String,
+  pos : Int32,
+) -> (Int32, String?) {
+  let mut i = pos
+  while i < 0 {
+    let at = offset(line, i)
+    if pair(line, at, '*', '/') {
+      self.literal = Normal
+      return (i + 2, Some("comment"))
     }
-    None
-  } else if stream.peek() == Some("[") {
-    ignore(stream.next())
-    state.in_character_class = true
-    Some("bracket")
-  } else if stream.match_str("//") {
-    stream.skip_to_end()
-    Some("comment")
-  } else if state.braced != 0 || stream.peek() == Some("{") {
-    let ls = match state.local_state {
-      Some(ls) => ls
-      None => {
-        let ls = @mode.start_state(state.js_mode)
-        state.local_state = Some(ls)
-        ls
-      }
+    let end = if at < line.length() {
+      @lexer.take_while(line, at + 1, c => c != '*')
+    } else {
+      at
     }
-    let token = ls.token(stream)
-    let text = stream.current()
-    if token is None || token == Some("") {
-      for c in text {
-        if c == '{' {
-          state.braced += 1
-        } else if c == '}' {
-          state.braced -= 1
+    i += (end - at).max(1)
+  }
+  if i < line.length() &&
+    line.unsafe_view(start=i, end=line.length()).find("*/") is Some(delta) {
+    self.literal = Normal
+    return (i + delta + 2, Some("comment"))
+  }
+  (line.length().max(i), Some("comment"))
+}
+
+///|
+fn Grammar::class_end(self : Grammar, line : String, pos : Int32) -> Int32 {
+  let mut i = pos
+  while i < line.length() {
+    let at = offset(line, i)
+    let end = @lexer.take_while(line, at, c => !(c is (']' | '\\')))
+    if end > at {
+      i += end - at
+    } else if line.get(at) == Some('\\') &&
+      line.get(at + 1) is Some(c) &&
+      js_dot(c) {
+      i += 2
+    } else {
+      self.character_class = false
+      break
+    }
+  }
+  i
+}
+
+///|
+fn Grammar::read(
+  self : Grammar,
+  line : String,
+  pos : Int32,
+  read_js : (Int32) -> (Int32, String?, StringView),
+) -> (Int32, String?) {
+  let at = offset(line, pos)
+  let ch = line.get(pos)
+  match self.literal {
+    Quoted(q) => return self.quoted(line, pos, q)
+    Comment => return self.comment(line, pos)
+    Normal => ()
+  }
+  if ch is Some('"' | '\'' as q) {
+    self.literal = Quoted(q)
+    return self.quoted(line, pos + 1, q)
+  }
+  if pair(line, at, '/', '*') {
+    self.literal = Comment
+    return self.comment(line, pos + 2)
+  }
+  if self.character_class {
+    return (self.class_end(line, pos), None)
+  }
+  if ch == Some('[') {
+    self.character_class = true
+    return (pos + 1, Some("bracket"))
+  }
+  if pair(line, at, '/', '/') {
+    return (line.length(), Some("comment"))
+  }
+  if self.braced != 0 || ch == Some('{') {
+    let (end, style, current) = read_js(pos)
+    if style is (None | Some("")) {
+      for i in 0..<current.length() {
+        match current[i] {
+          '{' => self.braced += 1
+          '}' => self.braced -= 1
+          _ => ()
         }
       }
     }
-    token
-  } else if stream.matches(identifier_re) {
-    if stream.peek() == Some(":") {
-      Some("variable")
-    } else {
-      Some("variable-2")
-    }
-  } else if stream.peek() is Some("[" | "]" | "(" | ")") {
-    ignore(stream.next())
-    Some("bracket")
-  } else {
-    if !stream.eat_space() {
-      ignore(stream.next())
-    }
-    None
+    return (end, style)
   }
+  if line.get(at) is Some('a'..<='z' | 'A'..<='Z' | '_') {
+    let end = pos + (@lexer.take_while(line, at + 1, @lexer.ascii_word) - at)
+    return (
+      end,
+      if line.get(end) == Some(':') {
+        Some("variable")
+      } else {
+        Some("variable-2")
+      },
+    )
+  }
+  if ch is Some(']' | '(' | ')') {
+    return (pos + 1, Some("bracket"))
+  }
+  if ch is Some(c) && @tokenizer.is_space(c) {
+    return (@tokenizer.whitespace_end(line, pos), None)
+  }
+  (if pos < line.length() { pos + 1 } else { pos }, None)
 }
 
 ///|
-pub fn register() -> Unit {
-  @mode.define_mode("pegjs", (config, _) => {
-    let js_mode = @mode.get_mode(config, @mode.ModeSpec::new("javascript"))
-    @mode.Mode::new("pegjs", _ => {
-      let st : PegState = {
-        js_mode,
-        in_string: false,
-        string_type: None,
-        in_comment: false,
-        in_character_class: false,
-        braced: 0,
-        lhs: true,
-        local_state: None,
-      }
-      st
-    })
+pub struct State {
+  priv grammar : Grammar
+  priv js : @javascript.State
+}
+
+///|
+/// Start a PEG.js grammar and its embedded JavaScript action parser.
+pub fn State::new() -> State {
+  { grammar: Grammar::new(), js: @javascript.State::new(), }
+}
+
+///|
+/// Highlight a grammar line; JavaScript actions share the JavaScript package's parser.
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+  tab_size~ : Int32 = 8,
+) -> Array[@tokenizer.Span] {
+  let reader = self.js.line_reader(@tokenizer.Line::new(line, tab_size~))
+  let js = pos => {
+    let (end, style) = reader(pos)
+    (end, style, line.unsafe_view(start=pos, end~))
+  }
+  @lexer.spans_from_code_units(line, pos => {
+    let (end, style) = self.grammar.read(line, pos, js)
+    if end == pos {
+      self.grammar.read(line, pos, js)
+    } else {
+      (end, style)
+    }
   })
 }
 
 ///|
-fn init {
-  register()
+/// Highlight a PEG.js document with line-relative UTF-16 offsets.
+pub fn tokenize(
+  text : String,
+  tab_size~ : Int32 = 8,
+) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new()
+  @tokenizer.lines(text)
+  .map(line => state.tokenize_line(line, tab_size~))
+  .collect()
 }

@@ -242,3 +242,45 @@ test "raw HTML script lookahead matches the editor up to its clipped token bound
     assert_true(row.contains({ start: 14, end: 16, style: Some("comment"), }))
   }
 }
+
+///|
+test "a stateful custom fence sees blank content lines but not its closer" {
+  let seen = []
+  let md = @markdown.State::new(resolve_fence=_ => {
+    Some(
+      @markdown.FencedMode::new((line, _) => {
+        seen.push(line)
+        if line.is_empty() {
+          []
+        } else {
+          [{ start: 0, end: line.length(), style: Some("string"), }]
+        }
+      }),
+    )
+  })
+  ignore(md.tokenize_line("- item"))
+  ignore(md.tokenize_line("  ~~~custom"))
+  assert_eq(styles(md.tokenize_line("  ")), [Some("string")])
+  assert_eq(md.tokenize_line(""), [])
+  ignore(md.tokenize_line("  x"))
+  ignore(md.tokenize_line("  ~~~"))
+  assert_eq(seen, ["  ", "", "  x"])
+}
+
+///|
+test "long failed link bodies and trailing spaces preserve each raw token" {
+  let s = @markdown.State::new()
+  let prefix = "[x]("
+  let body = "a".repeat(2000)
+  let link = s.tokenize_line(prefix + body + "\\) tail [ok](z)")
+  assert_true(
+    link.contains({ start: 100, end: 101, style: Some("string url"), }),
+  )
+  assert_eq(
+    link.last().unwrap().end,
+    (prefix + body + "\\) tail [ok](z)").length(),
+  )
+  let spaces = s.tokenize_line("x" + " ".repeat(2000))
+  assert_eq(spaces.length(), 2001)
+  assert_eq(spaces.last().unwrap().style, Some("trailing-space-new-line"))
+}

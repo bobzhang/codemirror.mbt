@@ -71,6 +71,17 @@ fn js_stream_for(stream : @mode.StringStream) -> JsVal {
 }
 
 ///|
+/// A JS hook sees the caller's actual StringStream with the current child
+/// window. Nested modes may temporarily shorten that window or rewind it.
+/// Restore the caller's fields even if a foreign hook throws.
+extern "js" fn with_stream_window(stream : JsVal, call : () -> Bool) -> Bool =
+  #|(s, call) => {
+  #|  const {string, pos, start, lineStart, tabSize, lastColumnPos, lastColumnValue} = s
+  #|  try { return call() }
+  #|  finally { Object.assign(s, {string, pos, start, lineStart, tabSize, lastColumnPos, lastColumnValue}) }
+  #|}
+
+///|
 extern "js" fn make_oracle(
   look_ahead : (Int32) -> JsVal,
   base_token : (Int32) -> JsVal,
@@ -226,20 +237,17 @@ fn mode_of_js(js_mode : JsVal, fresh~ : Bool = false) -> @mode.Mode {
   }
   let ei = js_mode.get("electricInput")
   let fs = js_mode.get("flattenSpans")
+  fn start(base : JsVal) -> &@mode.ModeState {
+    let st = if has_start {
+      call_method(js_mode, "startState", js_array([base]))
+    } else {
+      js_bool(true)
+    }
+    new_js_state(js_mode, st)
+  }
   let m = @mode.Mode::new(
     js_prop_str(js_mode, "name").unwrap_or(""),
-    base => {
-      let st = if has_start {
-        call_method(
-          js_mode,
-          "startState",
-          js_array([if base == 0 { JsVal::undefined() } else { js_int(base) }]),
-        )
-      } else {
-        js_bool(true)
-      }
-      new_js_state(js_mode, st)
-    },
+    base => start(js_int(base)),
     has_state=has_start,
     has_inner_mode=has_method(js_mode, "innerMode"),
     has_indent=has_method(js_mode, "indent"),
@@ -258,6 +266,50 @@ fn mode_of_js(js_mode : JsVal, fresh~ : Bool = false) -> @mode.Mode {
     helper_type?=js_prop_str(js_mode, "helperType"),
     props~,
   )
+  let default_start = () => start(JsVal::undefined())
+  JsVal::wrap(m.start_state).set_hidden(
+    "__cmStartWithoutBase",
+    JsVal::wrap(default_start),
+  )
+  if has_method(js_mode, "expressionAllowed") {
+    m.stream_funcs["expressionAllowed"] = (stream, state) => {
+      fn invoke(js) {
+        let result = call_method(
+          js_mode,
+          "expressionAllowed",
+          js_array([js, state_to_js(state)]),
+        )
+        sync_stream_out(js, stream)
+        result.truthy()
+      }
+      let source = JsVal::wrap(stream).get("__cmSourceStream")
+      Json::boolean(
+        if source.is_nullish() {
+          invoke(js_stream_for(stream))
+        } else {
+          with_stream_window(source, () => {
+            sync_stream_in(
+              source,
+              stream.string,
+              stream.pos,
+              stream.start,
+              stream.line_start,
+              stream.tab_size,
+            )
+            invoke(source)
+          })
+        },
+      )
+    }
+  }
+  if has_method(js_mode, "skipExpression") {
+    m.funcs["skipExpression"] = state => {
+      ignore(
+        call_method(js_mode, "skipExpression", js_array([state_to_js(state)])),
+      )
+      Json::null()
+    }
+  }
   JsVal::wrap(m).set_hidden("__js", js_mode)
   js_mode.set_hidden("__mbmode", JsVal::wrap(m))
   m
@@ -327,7 +379,10 @@ fn mode_to_js(m : @mode.Mode) -> JsVal {
       "startState",
       JsVal::wrap(fn(base : JsVal) -> JsVal {
         state_to_js(
-          (m.start_state)(if base.is_number() { base.as_int() } else { 0 }),
+          @mode.start_state(
+            m,
+            base?=if base.is_number() { Some(base.as_int()) } else { None },
+          ),
         )
       }),
     )
@@ -346,7 +401,7 @@ fn mode_to_js(m : @mode.Mode) -> JsVal {
     JsVal::wrap(fn(js : JsVal, st : JsVal) -> JsVal {
       let state = match mbstate_of(st) {
         Some(s) => s
-        None => (m.start_state)(0)
+        None => @mode.start_state(m)
       }
       let stream = mb_stream_of(js)
       // External modes can pass a cursor before their sliced buffer (JS Slim
@@ -539,7 +594,9 @@ fn mb_stream_of(js : JsVal) -> @mode.StringStream {
       tab_size=js_get_int(js, "tabSize"),
       oracle=JsOracle::{ js, },
     )
-    js.set_hidden("__mbstream", JsVal::wrap(s))
+    let holder = JsVal::wrap(s)
+    js.set_hidden("__mbstream", holder)
+    holder.set_hidden("__cmSourceStream", js)
     s
   }
   stream.pos = js_get_int(js, "pos")

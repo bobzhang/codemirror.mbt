@@ -130,3 +130,46 @@ fn configuration(
     ty: None,
   }
 }
+
+///|
+let property_prefixes : Set[String] = {
+  let prefixes = Set([])
+  for word in property_keywords_list {
+    for i in 1..<word.length() {
+      if word[i] == '-' {
+        prefixes.insert(word[:i].to_owned())
+      }
+    }
+  }
+  prefixes
+}
+
+///|
+/// Default CSS word lists used by the indented Sass syntax.
+pub(all) enum KeywordGroup {
+  Property
+  PropertyPrefix
+  Color
+  Value
+  FontProperty
+}
+
+///|
+/// Look up a lowercase CSS spelling in the specified built-in keyword group.
+///
+/// ```mbt check
+/// test {
+///   assert_true(@css.has_keyword(Property, "font-size"))
+///   assert_true(@css.has_keyword(Color, "red"))
+///   assert_true(@css.has_keyword(PropertyPrefix, "border-top"))
+/// }
+/// ```
+pub fn has_keyword(group : KeywordGroup, word : String) -> Bool {
+  match group {
+    Property => property_keywords.contains(word)
+    PropertyPrefix => property_prefixes.contains(word)
+    Color => color_keywords.contains(word)
+    Value => value_keywords.contains(word)
+    FontProperty => font_properties.contains(word)
+  }
+}

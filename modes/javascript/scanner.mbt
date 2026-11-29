@@ -59,15 +59,14 @@ fn follows_quasi_brace(line : String, pos : Int32) -> Bool {
 }
 
 ///|
-fn expression_allowed(stream : Cursor, st : State, back_up : Int32) -> Bool {
-  (st.tokenize == Base && allows_expression(st.last_type)) ||
-  (
-    st.last_type == "quasi" &&
-    follows_quasi_brace(
-      stream.physical.data(),
-      stream.physical.start_offset() + stream.pos - back_up,
-    )
-  )
+/// Whether an embedded expression can start at a UTF-16 offset in this line.
+pub fn State::expression_allowed(
+  self : State,
+  line : String,
+  pos : Int32,
+) -> Bool {
+  (self.tokenize == Base && allows_expression(self.last_type)) ||
+  (self.last_type == "quasi" && follows_quasi_brace(line, pos))
 }
 
 ///|
@@ -160,15 +159,19 @@ fn regexp_flags(line : String, pos : Int32) -> Int32 {
 ///|
 fn read_regexp(stream : Cursor) -> Unit {
   let mut escaped = false
-  let mut in_set = false
   while stream.pos < stream.string.length() {
     let next = stream.next()
     if !escaped {
-      match next {
-        Some('/') if !in_set => break
-        Some('[') => in_set = true
-        Some(']') => in_set = false
-        _ => ()
+      if next == Some('/') {
+        break
+      }
+      if next == Some('[') {
+        let (close, _) = (stream.closing_delimiter)("]", stream.pos)
+        guard close is Some(i) else {
+          stream.pos = stream.string.length()
+          break
+        }
+        stream.pos = i + 1
       }
     }
     escaped = !escaped && next == Some('\\')
@@ -177,11 +180,12 @@ fn read_regexp(stream : Cursor) -> Unit {
 }
 
 ///|
-fn async_follows(line : String, pos : Int32) -> Bool {
+fn async_follows(stream : Cursor, pos : Int32) -> Bool {
+  let line = stream.string
   let mut i = @tokenizer.whitespace_end(line, pos)
   while starts_at(line, i, "/*") {
-    match line[i + 2:].find("*/") {
-      Some(n) => i = @tokenizer.whitespace_end(line, i + 2 + n + 2)
+    match (stream.find_literal)("*/", i + 2) {
+      Some(end) => i = @tokenizer.whitespace_end(line, end + 2)
       None => return false
     }
   }
@@ -207,8 +211,12 @@ fn token_string(quote : UInt16, stream : Cursor, st : State) -> String? {
       return ret(st, "jsonld-keyword", style="meta")
     }
   }
-  let (end, escaped) = @lexer.quoted_end(line, stream.pos.max(0), quote)
-  stream.pos = end.max(stream.pos)
+  let delimiter = if quote == '\'' { "'" } else { "\"" }
+  let (hit, escaped) = (stream.closing_delimiter)(
+    delimiter,
+    stream.pos.max(0).min(line.length()),
+  )
+  stream.pos = hit.map(i => i + 1).unwrap_or(line.length()).max(stream.pos)
   if !escaped {
     st.tokenize = Base
   }
@@ -219,9 +227,9 @@ fn token_string(quote : UInt16, stream : Cursor, st : State) -> String? {
 fn token_comment(stream : Cursor, st : State) -> String? {
   let line = stream.string
   let from = stream.pos.max(0).min(line.length())
-  match line.unsafe_view(start=from, end=line.length()).find("*/") {
-    Some(n) => {
-      stream.pos = from + n + 2
+  match (stream.find_literal)("*/", from) {
+    Some(end) => {
+      stream.pos = end + 2
       st.tokenize = Base
     }
     None => stream.pos = line.length().max(stream.pos)
@@ -284,7 +292,10 @@ fn token_base(stream : Cursor, st : State) -> String? {
         stream.pos = line.length()
         return ret(st, "comment", style="comment")
       }
-      if expression_allowed(stream, st, 1) {
+      if st.expression_allowed(
+          stream.physical.data(),
+          stream.physical.start_offset() + stream.pos - 1,
+        ) {
         read_regexp(stream)
         return ret(st, "regexp", style="string-2")
       }
@@ -337,7 +348,7 @@ fn token_base(stream : Cursor, st : State) -> String? {
       if keywords.get(word) is Some((ty, style)) {
         return ret(st, ty, style~, cont=word)
       }
-      if word == "async" && async_follows(line, slice_index(line, stream.pos)) {
+      if word == "async" && async_follows(stream, slice_index(line, stream.pos)) {
         return ret(st, "async", style="keyword", cont=word)
       }
     }

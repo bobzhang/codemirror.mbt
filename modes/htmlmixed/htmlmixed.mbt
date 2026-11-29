@@ -140,9 +140,15 @@ fn State::reader(
 ) -> (Int32, Int32) -> (Int32, String?) {
   let line = source.text
   let html = self.html.raw_line_reader(source)
+  let mut owner : Closing? = None
+  let mut bounded_from = 0
   let mut active_reader : (Int32, (Int32, Int32) -> (Int32, String?))? = None
   (start, pos) => {
     if self.embedded is Some((closing, child)) {
+      if !(owner is Some(last) && physical_equal(last, closing)) {
+        active_reader = None
+        owner = Some(closing)
+      }
       // Raw hosts observe one physical child callback, including lookahead
       // beyond a candidate closing tag, then clip the returned token like
       // the editor. A progressive consumer can bound its entire scan instead.
@@ -165,8 +171,9 @@ fn State::reader(
         return (closing.clip(line, start, end), style)
       }
       let (close, read) = match active_reader {
-        Some(pair) if pos <= pair.0 => pair
+        Some(pair) if bounded_from <= pos && pos <= pair.0 => pair
         _ => {
+          bounded_from = pos
           let pair = child.bounded_reader(closing, source, pos)
           active_reader = Some(pair)
           pair
@@ -182,7 +189,7 @@ fn State::reader(
       }
     }
     let (end, style) = html(start, pos)
-    let current = line[start:end].to_owned()
+    let current = @lexer.scalar_slice(line, start, end)
     let tag = () => self.html.tag_name().map(n => n.to_lower())
     if self.routing.observe(
         style,

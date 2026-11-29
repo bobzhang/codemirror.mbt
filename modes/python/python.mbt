@@ -348,23 +348,36 @@ pub fn State::tokenize_line(
   line : String,
   tab_size~ : Int32 = 8,
 ) -> Array[@tokenizer.Span] {
-  let indent = count_indent(line, if tab_size == 0 { 8 } else { tab_size })
+  @tokenizer.spans(
+    line,
+    self.line_reader(@tokenizer.Line::new(line, tab_size~)),
+  ).collect()
+}
+
+///|
+/// Read a Python token at a UTF-16 offset on an immutable source line.
+/// Embedded modes can enter after their own prefix and keep document state.
+pub fn State::line_reader(
+  self : State,
+  source : @tokenizer.Line,
+) -> (Int32) -> (Int32, String?) {
+  let line = source.text
   let stream : Stream = {
     line,
     start: 0,
     pos: 0,
-    line_start: 0,
+    line_start: source.start,
     width: @tokenizer.scalar_width,
-    slice: (start, end) => line[start:end].to_owned(),
-    indentation: () => indent,
+    slice: (start, end) => @lexer.scalar_slice(line, start, end),
+    indentation: () => source.indentation(),
     column: None,
   }
-  @tokenizer.spans(line, pos => {
+  pos => {
     stream.pos = pos
     stream.start = pos
     let style = self.read(stream)
     (stream.pos, style)
-  }).collect()
+  }
 }
 
 ///|

@@ -1,35 +1,3 @@
-// Visual Basic mode (port of mode/vb/vb.js).
-
-///|
-using @js {type RegExp}
-
-///|
-fn word_regexp(words : Array[String]) -> RegExp {
-  RegExp::new("^((" + words.join(")|(") + "))\\b", flags="i")
-}
-
-///|
-let single_operators : RegExp = RegExp::new("^[\\+\\-\\*/%&\\\\|\\^~<>!]")
-
-///|
-let single_delimiters : RegExp = RegExp::new("^[\\(\\)\\[\\]\\{\\}@,:`=;\\.]")
-
-///|
-let double_operators : RegExp = RegExp::new(
-  "^((==)|(<>)|(<=)|(>=)|(<>)|(<<)|(>>)|(//)|(\\*\\*))",
-)
-
-///|
-let double_delimiters : RegExp = RegExp::new(
-  "^((\\+=)|(\\-=)|(\\*=)|(%=)|(/=)|(&=)|(\\|=)|(\\^=))",
-)
-
-///|
-let triple_delimiters : RegExp = RegExp::new("^((//=)|(>>=)|(<<=)|(\\*\\*=))")
-
-///|
-let identifiers : RegExp = RegExp::new("^[_A-Za-z][_A-Za-z0-9]*")
-
 ///|
 let opening_keywords : Array[String] = [
   "class", "module", "sub", "enum", "select", "while", "if", "function", "get", "set",
@@ -50,287 +18,259 @@ let operator_keywords : Array[String] = [
 ]
 
 ///|
-let word_operators : RegExp = word_regexp(operator_keywords)
-
-///|
-let keywords : RegExp = word_regexp(common_keywords)
-
-///|
-let types : RegExp = word_regexp(common_types)
-
-///|
-let opening : RegExp = word_regexp(opening_keywords)
-
-///|
-let middle : RegExp = word_regexp(middle_keywords)
-
-///|
-let closing : RegExp = word_regexp(end_keywords)
-
-///|
-let double_closing : RegExp = word_regexp(["end"])
-
-///|
-let do_opening : RegExp = word_regexp(["do"])
-
-///|
-let number_start_re : RegExp = RegExp::new(
-  "^((&H)|(&O))?[0-9\\.a-f]",
-  flags="i",
-)
-
-///|
-let float_res : Array[RegExp] = [
-  RegExp::new("^\\d*\\.\\d+F?", flags="i"),
-  RegExp::new("^\\d+\\.\\d*F?"),
-  RegExp::new("^\\.\\d+F?"),
-]
-
-///|
-let j_re : RegExp = RegExp::new("J", flags="i")
-
-///|
-let l_re : RegExp = RegExp::new("L", flags="i")
-
-///|
-let hex_re : RegExp = RegExp::new("^&H[0-9a-f]+", flags="i")
-
-///|
-let oct_re : RegExp = RegExp::new("^&O[0-7]+", flags="i")
-
-///|
-let dec_re : RegExp = RegExp::new("^[1-9]\\d*F?")
-
-///|
-let zero_re : RegExp = RegExp::new("^0(?![\\dx])", flags="i")
-
-///|
-let not_quote_re : RegExp = RegExp::new("[^'\"]")
-
-///|
-let quote_re : RegExp = RegExp::new("['\"]")
-
-///|
-let trim_re : RegExp = RegExp::new("^\\s+|\\s+$", flags="g")
-
-///|
-priv struct VbState {
-  indent_unit : Int32
-  single_line_string_errors : Bool
-  /// The open string's delimiter, if inside a string.
-  mut string_delim : String?
-  mut current_indent : Int32
-  mut next_line_indent : Int32
-  mut do_in_current_line : Bool
+priv enum Word {
+  Operator
+  Do
+  Open
+  Middle
+  End
+  Close
+  Keyword
 }
 
 ///|
-fn token_base(stream : @mode.StringStream, state : VbState) -> String? {
-  if stream.eat_space() {
-    return None
-  }
-  let ch = stream.peek()
-  // Handle Comments
-  if ch == Some("'") {
-    stream.skip_to_end()
-    return Some("comment")
-  }
-  // Handle Number Literals
-  if stream.matches(number_start_re, consume=false) {
-    // Floats
-    if float_res.iter().any(r => stream.matches(r)) {
-      // Float literals may be "imaginary"
-      ignore(stream.eat_re(j_re))
-      return Some("number")
-    }
-    // Integers
-    let mut int_literal = false
-    if stream.matches(hex_re) || stream.matches(oct_re) {
-      int_literal = true
-    } else if stream.matches(dec_re) {
-      // Decimal literals may be "imaginary"
-      ignore(stream.eat_re(j_re))
-      int_literal = true
-    } else if stream.matches(zero_re) {
-      // Zero by itself with no other piece of number.
-      int_literal = true
-    }
-    if int_literal {
-      // Integer literals may be "long"
-      ignore(stream.eat_re(l_re))
-      return Some("number")
+let words : Map[String, Word] = {
+  let m = Map([])
+  for
+    (entries, kind) in [
+      (common_types, Keyword),
+      (common_keywords, Keyword),
+      (end_keywords, Close),
+      (middle_keywords, Middle),
+      (opening_keywords, Open),
+      (operator_keywords, Operator),
+    ] {
+    for word in entries {
+      m[word] = kind
     }
   }
-  // Handle Strings
-  if stream.match_str("\"") {
-    state.string_delim = Some(stream.current())
-    return token_string(stream.current(), stream, state)
-  }
-  // Handle operators and Delimiters
-  if stream.matches(triple_delimiters) || stream.matches(double_delimiters) {
-    return None
-  }
-  if stream.matches(double_operators) ||
-    stream.matches(single_operators) ||
-    stream.matches(word_operators) {
-    return Some("operator")
-  }
-  if stream.matches(single_delimiters) {
-    return None
-  }
-  if stream.matches(do_opening) {
-    state.current_indent += 1
-    state.do_in_current_line = true
-    return Some("keyword")
-  }
-  if stream.matches(opening) {
-    if !state.do_in_current_line {
-      state.current_indent += 1
-    } else {
-      state.do_in_current_line = false
-    }
-    return Some("keyword")
-  }
-  if stream.matches(middle) {
-    return Some("keyword")
-  }
-  if stream.matches(double_closing) {
-    state.current_indent -= 2
-    return Some("keyword")
-  }
-  if stream.matches(closing) {
-    state.current_indent -= 1
-    return Some("keyword")
-  }
-  if stream.matches(types) || stream.matches(keywords) {
-    return Some("keyword")
-  }
-  if stream.matches(identifiers) {
-    return Some("variable")
-  }
-  // Handle non-detected items
-  ignore(stream.next())
-  Some("error")
+  m["end"] = End
+  m["do"] = Do
+  m
 }
 
 ///|
-fn token_string(
-  delimiter : String,
-  stream : @mode.StringStream,
-  state : VbState,
-) -> String? {
-  let singleline = delimiter.length() == 1
-  while !stream.eol() {
-    ignore(stream.eat_while_re(not_quote_re))
-    if stream.match_str(delimiter) {
-      state.string_delim = None
-      return Some("string")
-    } else {
-      ignore(stream.eat_re(quote_re))
-    }
+let max_word : Int32 = words.keys().fold(init=0, (n, w) => n.max(w.length()))
+
+///|
+pub struct State {
+  priv indent_unit : Int32
+  priv errors : Bool
+  priv mut delimiter : String?
+  priv mut depth : Int32
+  priv mut after_do : Bool
+}
+
+///|
+/// Start a Visual Basic document with the editor's string error option.
+pub fn State::new(
+  indent_unit~ : Int32 = 2,
+  single_line_string_errors~ : Bool = false,
+) -> State {
+  {
+    indent_unit,
+    errors: single_line_string_errors,
+    delimiter: None,
+    depth: 0,
+    after_do: false,
   }
-  if singleline {
-    if state.single_line_string_errors {
+}
+
+///|
+fn lookup(line : String, i : Int32, end : Int32) -> Word? {
+  if end == i || end - i > max_word {
+    None
+  } else {
+    words.get(line[i:end].to_owned().to_lower())
+  }
+}
+
+///|
+fn State::string(self : State, s : @basic.Cursor, d : String) -> String? {
+  if s.finish_string(d) {
+    self.delimiter = None
+  } else if d.length() == 1 {
+    if self.errors {
       return Some("error")
-    } else {
-      state.string_delim = None
     }
+    self.delimiter = None
   }
   Some("string")
 }
 
 ///|
-fn tokenize(stream : @mode.StringStream, state : VbState) -> String? {
-  match state.string_delim {
-    Some(d) => token_string(d, stream, state)
-    None => token_base(stream, state)
+fn State::token(self : State, s : @basic.Cursor) -> String? {
+  if self.delimiter is Some(d) {
+    return self.string(s, d)
   }
+  if s.eat_space() {
+    return None
+  }
+  if s.line.get(s.pos) == Some('\'') {
+    s.pos = s.line.length()
+    return Some("comment")
+  }
+  if s.number() {
+    return Some("number")
+  }
+  if s.literal("\"") {
+    let d = s.current().to_owned()
+    self.delimiter = Some(d)
+    return self.string(s, d)
+  }
+  let i = s.index()
+  let c = s.line.get(i)
+  let next = s.line.get(i + 1)
+  if c is Some('/' | '<' | '>' | '*' as op) &&
+    next == Some(op) &&
+    s.line.get(i + 2) == Some('=') {
+    s.pos += 3
+    return None
+  }
+  if c is Some('+' | '-' | '*' | '%' | '/' | '&' | '|' | '^') &&
+    next == Some('=') {
+    s.pos += 2
+    return None
+  }
+  if (c == Some('=') && next == Some('=')) ||
+    (c == Some('<') && next is Some('>' | '=' | '<')) ||
+    (c == Some('>') && next is Some('=' | '>')) ||
+    (c is Some('/' | '*' as op) && next == Some(op)) {
+    s.pos += 2
+    return Some("operator")
+  }
+  if c
+    is Some(
+      '+'
+      | '-'
+      | '*'
+      | '/'
+      | '%'
+      | '&'
+      | '\\'
+      | '|'
+      | '^'
+      | '~'
+      | '<'
+      | '>'
+      | '!',
+    ) {
+    s.pos += 1
+    return Some("operator")
+  }
+  if c
+    is Some(
+      '('
+      | ')'
+      | '['
+      | ']'
+      | '{'
+      | '}'
+      | '@'
+      | ','
+      | ':'
+      | '`'
+      | '='
+      | ';'
+      | '.',
+    ) {
+    s.pos += 1
+    return None
+  }
+  if c is Some('A'..<='Z' | 'a'..<='z' | '_' | '#') {
+    let end = @basic.ident_end(s.line, if c == Some('#') { i + 1 } else { i })
+    if lookup(s.line, i, end) is Some(kind) {
+      s.pos += end - i
+      match kind {
+        Do => {
+          self.depth += 1
+          self.after_do = true
+        }
+        Open =>
+          if self.after_do {
+            self.after_do = false
+          } else {
+            self.depth += 1
+          }
+        End => self.depth -= 2
+        Close => self.depth -= 1
+        Operator => return Some("operator")
+        _ => ()
+      }
+      return Some("keyword")
+    }
+    if c != Some('#') {
+      s.pos += end - i
+      return Some("variable")
+    }
+  }
+  if s.pos < s.line.length() {
+    s.pos += 1
+  }
+  Some("error")
 }
 
 ///|
-impl @mode.ModeState for VbState with fn copy(self) {
-  { ..self, }
-}
-
-///|
-impl @mode.ModeState for VbState with fn token(self, stream) {
-  let state = self
-  if stream.sol() {
-    state.current_indent += state.next_line_indent
-    state.next_line_indent = 0
-    state.do_in_current_line = false
+fn State::read(self : State, s : @basic.Cursor, sol : Bool) -> String? {
+  if sol {
+    self.after_do = false
   }
-  let style = tokenize(stream, state)
-  let current = stream.current()
-  // Handle '.' connected identifiers
+  let style = self.token(s)
+  let current = s.current()
   if current == "." {
-    let style = tokenize(stream, state)
-    return if style == Some("variable") {
+    return if self.token(s) == Some("variable") {
       Some("variable")
     } else {
       Some("error")
     }
   }
-  if current != "" && @js.str_index_of("[({", current, 0) != -1 {
-    state.current_indent += 1
-  }
-  if current != "" && @js.str_index_of("])}", current, 0) != -1 {
-    state.current_indent -= 1
+  if current.length() > 0 && current.length() <= 3 {
+    if "[({"[:].contains(current) {
+      self.depth += 1
+    }
+    if "])}"[:].contains(current) {
+      self.depth -= 1
+    }
   }
   style
 }
 
 ///|
-impl @mode.ModeState for VbState with fn indent(self, text_after, _line) {
-  let true_text = trim_re.replace(text_after, "")
-  if closing.matches(true_text) ||
-    double_closing.matches(true_text) ||
-    middle.matches(true_text) {
-    return Some(self.indent_unit * (self.current_indent - 1))
+/// Return the editor's indentation hint before the supplied text.
+pub fn State::indent(self : State, after : String) -> Int32 {
+  let first = @tokenizer.whitespace_end(after, 0)
+  let end = @basic.ident_end(after, first)
+  if lookup(after, first, end) is Some(Close | End | Middle) {
+    return self.indent_unit * (self.depth - 1)
   }
-  if self.current_indent < 0 {
-    return Some(0)
-  }
-  Some(self.current_indent * self.indent_unit)
+  self.depth.max(0) * self.indent_unit
 }
 
 ///|
-pub fn register() -> Unit {
-  let hint = @js.JsVal::array()
-  for
-    list in [
-      opening_keywords, middle_keywords, end_keywords, operator_keywords, common_keywords,
-      common_types,
-    ] {
-    for w in list {
-      hint.push(@js.JsVal::from_string(w))
-    }
-  }
-  @mode.register_helper("hintWords", "vb", hint)
-  @mode.define_mode("vb", (config, spec) => {
-    let single_line_string_errors = spec.get_bool("singleLineStringErrors")
-    @mode.Mode::new(
-      "vb",
-      _ => {
-        let st : VbState = {
-          indent_unit: config.indent_unit,
-          single_line_string_errors,
-          string_delim: None,
-          current_indent: 0,
-          next_line_indent: 0,
-          do_in_current_line: false,
-        }
-        st
-      },
-      has_indent=true,
-      electric_chars="dDpPtTfFeE ",
-      line_comment="'",
-    )
+/// Highlight one source line, retaining string and block state. Spans use
+/// half-open UTF-16 offsets at complete Unicode scalar boundaries.
+///
+/// ```mbt check
+/// test {
+///   assert_eq(@vb.State::new().tokenize_line("Dim x")[0].style, Some("keyword"))
+/// }
+/// ```
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+) -> Array[@tokenizer.Span] {
+  let s = @basic.Cursor::new(line)
+  @lexer.spans_from_code_units(line, pos => {
+    s.start = pos
+    s.pos = pos
+    let style = self.read(s, pos == 0)
+    (s.pos, style)
   })
-  @mode.define_mime("text/x-vb", @mode.ModeSpec::new("vb"))
 }
 
 ///|
-fn init {
-  register()
+/// Highlight a document, preserving blank and trailing lines.
+pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
+  let st = State::new()
+  @tokenizer.lines(text).map(line => st.tokenize_line(line)).collect()
 }

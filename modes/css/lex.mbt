@@ -3,9 +3,9 @@ fn token_comment(stream : Stream, st : State) -> (String?, String?) {
   let line = stream.line
   let from = stream.pos.max(0)
   if from < line.length() {
-    match line.unsafe_view(start=from, end=line.length()).find("*/") {
+    match (stream.find_literal)("*/", from) {
       Some(i) => {
-        stream.pos = from + i + 2
+        stream.pos = i + 2
         st.tokenize = None
       }
       None => stream.pos = line.length()
@@ -20,18 +20,20 @@ fn token_string(
   st : State,
   quote : UInt16,
 ) -> (String?, String?) {
-  let mut escaped = false
-  while stream.next() is Some(c) {
-    if c == quote && !escaped {
-      if quote == ')' {
-        stream.pos -= 1
-      }
-      st.tokenize = None
-      break
-    }
-    escaped = !escaped && c == '\\'
-  } nobreak {
-    if !escaped && quote != ')' {
+  let line = stream.line
+  let from = stream.pos.max(0).min(line.length())
+  let delimiter = match quote {
+    ')' => ")"
+    '"' => "\""
+    _ => "'"
+  }
+  let (hit, escaped) = (stream.closing_delimiter)(delimiter, from)
+  if hit is Some(end) {
+    stream.pos = if quote == ')' { end } else { end + 1 }
+    st.tokenize = None
+  } else {
+    stream.pos = stream.pos.max(line.length())
+    if quote != ')' && !escaped {
       st.tokenize = None
     }
   }

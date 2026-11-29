@@ -1,0 +1,6 @@
+import {
+  "bobzhang/codemirror/internal/lexer",
+  "bobzhang/codemirror/tokenizer",
+}
+
+supported_targets = "js+native+wasm-gc"

@@ -11,6 +11,15 @@ impl @mode.ModeState for State with fn token(self, stream) {
     start: stream.start,
     physical: stream.string[:],
     line_start: stream.line_start,
+    closing_delimiter: (needle, from) => {
+      @tokenizer.closing_delimiter(stream.string, needle, from)
+    },
+    find_literal: (needle, from) => {
+      stream.string
+      .unsafe_view(start=from, end=stream.string.length())
+      .find(needle[:])
+      .map(i => from + i)
+    },
     whitespace_end: () => @tokenizer.whitespace_end(stream.string, 0),
     column: () => stream.column(),
     indentation: () => stream.indentation(),
@@ -46,7 +55,7 @@ impl @mode.ModeState for State with fn get(self, key) {
     }
     // Side-effecting accessor backing the mode's `skipExpression` helper.
     "skipExpression" => {
-      ignore(parse_js(self, Some("atom"), "atom", "true", Cursor::empty()))
+      self.skip_expression()
       Json::null()
     }
     _ => Json::null()
@@ -198,19 +207,4 @@ pub fn register() -> Unit {
 ///|
 fn init {
   register()
-}
-
-///|
-fn Cursor::empty() -> Cursor {
-  {
-    string: "",
-    pos: 0,
-    start: 0,
-    physical: ""[:],
-    line_start: 0,
-    whitespace_end: () => 0,
-    column: () => 0,
-    indentation: () => 0,
-    width: _ => 1,
-  }
 }

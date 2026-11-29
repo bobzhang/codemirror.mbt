@@ -1,8 +1,3 @@
-// Haxe and hxml modes (port of mode/haxe/haxe.js).
-
-///|
-using @js {type RegExp}
-
 ///|
 fn keyword(word : String) -> (String, String)? {
   match word {
@@ -41,59 +36,6 @@ fn keyword(word : String) -> (String, String)? {
 }
 
 ///|
-let is_operator_char : RegExp = RegExp::new("[+\\-*&%=<>!?|]")
-
-///|
-let punc_re : RegExp = RegExp::new("[\\[\\]{}\\(\\),;\\:\\.]")
-
-///|
-let x_re : RegExp = RegExp::new("x", flags="i")
-
-///|
-let hex_re : RegExp = RegExp::new("[\\da-f]", flags="i")
-
-///|
-let digit_re : RegExp = RegExp::new("\\d")
-
-///|
-let number_re : RegExp = RegExp::new(
-  "^\\d*(?:\\.\\d*(?!\\.))?(?:[eE][+\\-]?\\d+)?",
-)
-
-///|
-let slash_re : RegExp = RegExp::new("\\/")
-
-///|
-let re_flags_re : RegExp = RegExp::new("[gimsu]")
-
-///|
-let colon_re : RegExp = RegExp::new(":")
-
-///|
-let word_re : RegExp = RegExp::new("[\\w_]")
-
-///|
-let upper_re : RegExp = RegExp::new("[A-Z]")
-
-///|
-let lower_re : RegExp = RegExp::new("[a-z]")
-
-///|
-let type_word_re : RegExp = RegExp::new("[\\w_<>]")
-
-///|
-let inc_dec_re : RegExp = RegExp::new("\\+\\+|--")
-
-///|
-let closing_re : RegExp = RegExp::new("[;\\}\\)\\],]")
-
-///|
-let re_allowed_re : RegExp = RegExp::new("^[\\[{}\\(,;:]$")
-
-///|
-let case_re : RegExp = RegExp::new("^(?:case|default)\\b")
-
-///|
 priv struct Var {
   name : String
   next : Var?
@@ -126,7 +68,7 @@ priv enum Imported {
 ///|
 priv enum Tok {
   Base
-  Str(String)
+  Str(UInt16)
   Comment
 }
 
@@ -169,26 +111,18 @@ fn Comb::is_lex(self : Comb) -> Bool {
 }
 
 ///|
-priv struct Conf {
-  indent_unit : Int32
-  mut cx_state : HaxeState?
-  mut cx_stream : @mode.StringStream?
-  mut cx_marked : String?
-}
-
-///|
-priv struct HaxeState {
-  conf : Conf
-  mut tokenize : Tok
-  mut re_allowed : Bool
-  mut kw_allowed : Bool
-  cc : Array[Comb]
-  mut lexical : Lexical
-  mut local_vars : Var?
-  mut importedtypes : Imported
-  mut context : Ctx?
-  mut indented : Int32
-  mut global_vars : Var?
+pub struct State {
+  priv indent_unit : Int32
+  priv mut tokenize : Tok
+  priv mut re_allowed : Bool
+  priv mut kw_allowed : Bool
+  priv cc : Array[Comb]
+  priv mut lexical : Lexical
+  priv mut local_vars : Var?
+  priv mut importedtypes : Imported
+  priv mut context : Ctx?
+  priv mut indented : Int32
+  priv mut global_vars : Var?
 }
 
 ///|
@@ -205,96 +139,51 @@ fn ret(ty : String, style? : String, content? : String) -> Ret {
 }
 
 ///|
-fn to_unescaped(stream : @mode.StringStream, end : String) -> Bool {
-  let mut escaped = false
-  while stream.next() is Some(next) {
-    if next == end && !escaped {
-      return true
-    }
-    escaped = !escaped && next == "\\"
-  }
-  false
-}
-
-///|
-fn run_tok(tok : Tok, stream : @mode.StringStream, state : HaxeState) -> Ret {
-  match tok {
-    Base => token_base(stream, state)
-    Str(quote) => {
-      if to_unescaped(stream, quote) {
-        state.tokenize = Base
-      }
-      ret("string", style="string")
-    }
-    Comment => {
-      let mut maybe_end = false
-      while stream.next() is Some(ch) {
-        if ch == "/" && maybe_end {
-          state.tokenize = Base
-          break
-        }
-        maybe_end = ch == "*"
-      }
-      ret("comment", style="comment")
-    }
-  }
-}
-
-///|
-fn chain(stream : @mode.StringStream, state : HaxeState, f : Tok) -> Ret {
-  state.tokenize = f
-  run_tok(f, stream, state)
-}
-
-///|
-fn token_base(stream : @mode.StringStream, state : HaxeState) -> Ret {
-  let ch = stream.next().unwrap_or("")
-  if ch == "\"" || ch == "'" {
-    chain(stream, state, Str(ch))
-  } else if punc_re.matches(ch) {
-    ret(ch)
-  } else if ch == "0" && stream.eat_re(x_re) is Some(_) {
-    ignore(stream.eat_while_re(hex_re))
-    ret("number", style="number")
-  } else if digit_re.matches(ch) ||
-    (ch == "-" && stream.eat_re(digit_re) is Some(_)) {
-    ignore(stream.matches(number_re))
-    ret("number", style="number")
-  } else if state.re_allowed && ch == "~" && stream.eat_re(slash_re) is Some(_) {
-    ignore(to_unescaped(stream, "/"))
-    ignore(stream.eat_while_re(re_flags_re))
-    ret("regexp", style="string-2")
-  } else if ch == "/" {
-    if stream.eat("*") is Some(_) {
-      chain(stream, state, Comment)
-    } else if stream.eat("/") is Some(_) {
-      stream.skip_to_end()
-      ret("comment", style="comment")
+fn initial(
+  base_column : Int32,
+  indent_unit : Int32,
+  local_vars : Var?,
+  global_vars : Var?,
+) -> State {
+  {
+    indent_unit,
+    tokenize: Base,
+    re_allowed: true,
+    kw_allowed: true,
+    cc: [],
+    lexical: {
+      indented: base_column - indent_unit,
+      column: 0,
+      ty: "block",
+      align: Some(false),
+      prev: None,
+      info: None,
+    },
+    local_vars,
+    importedtypes: Defaults([
+      "Int", "Float", "String", "Void", "Std", "Bool", "Dynamic", "Array",
+    ]),
+    context: if local_vars is Some(_) {
+      Some({ prev: None, vars: local_vars, })
     } else {
-      ignore(stream.eat_while_re(is_operator_char))
-      ret("operator", content=stream.current())
-    }
-  } else if ch == "#" {
-    stream.skip_to_end()
-    ret("conditional", style="meta")
-  } else if ch == "@" {
-    ignore(stream.eat_re(colon_re))
-    ignore(stream.eat_while_re(word_re))
-    ret("metadata", style="meta")
-  } else if is_operator_char.matches(ch) {
-    ignore(stream.eat_while_re(is_operator_char))
-    ret("operator", content=stream.current())
-  } else if upper_re.matches(ch) {
-    ignore(stream.eat_while_re(type_word_re))
-    ret("type", style="variable-3", content=stream.current())
-  } else {
-    ignore(stream.eat_while_re(word_re))
-    let word = stream.current()
-    match keyword(word) {
-      Some((ty, style)) if state.kw_allowed => ret(ty, style~, content=word)
-      _ => ret("variable", style="variable", content=word)
-    }
+      None
+    },
+    indented: 0,
+    global_vars,
   }
+}
+
+///|
+/// Start a Haxe document with its initial indentation.
+pub fn State::new(base_column~ : Int32 = 0, indent_unit~ : Int32 = 2) -> State {
+  initial(base_column, indent_unit, None, None)
+}
+
+///|
+priv struct Parse {
+  state : State
+  column : () -> Int32
+  mut marked : String?
 }
 
 // Parser
@@ -317,8 +206,8 @@ fn in_list(name : String, list : Var?) -> Bool {
 }
 
 ///|
-fn imported(state : HaxeState, typename : String) -> Bool {
-  if lower_re.matches(@js.str_char_at(typename, 0)) {
+fn imported(state : State, typename : String) -> Bool {
+  if typename.get(0) is Some('a'..<='z') {
     return false
   }
   match state.importedtypes {
@@ -329,16 +218,13 @@ fn imported(state : HaxeState, typename : String) -> Bool {
 
 ///|
 fn parse_haxe(
-  state : HaxeState,
+  state : State,
   style : String?,
   ty : String,
   content : String?,
-  stream : @mode.StringStream,
+  column : () -> Int32,
 ) -> String? {
-  let conf = state.conf
-  conf.cx_state = Some(state)
-  conf.cx_stream = Some(stream)
-  conf.cx_marked = None
+  let conf : Parse = { state, column, marked: None, }
   if state.lexical.align is None {
     state.lexical.align = Some(true)
   }
@@ -352,7 +238,7 @@ fn parse_haxe(
         let c = state.cc.pop().unwrap()
         ignore(run_comb(conf, c, "", None))
       }
-      match conf.cx_marked {
+      match conf.marked {
         Some(m) => return Some(m)
         None => ()
       }
@@ -372,13 +258,8 @@ fn parse_haxe(
 }
 
 ///|
-fn cx(conf : Conf) -> HaxeState {
-  conf.cx_state.unwrap()
-}
-
-///|
-fn pass(conf : Conf, combs : Array[Comb]) -> Bool {
-  let cc = cx(conf).cc
+fn pass(conf : Parse, combs : Array[Comb]) -> Bool {
+  let cc = conf.state.cc
   for i = combs.length() - 1; i >= 0; i = i - 1 {
     cc.push(combs[i])
   }
@@ -386,14 +267,14 @@ fn pass(conf : Conf, combs : Array[Comb]) -> Bool {
 }
 
 ///|
-fn cont(conf : Conf, combs : Array[Comb]) -> Bool {
+fn cont(conf : Parse, combs : Array[Comb]) -> Bool {
   ignore(pass(conf, combs))
   true
 }
 
 ///|
-fn register_import(conf : Conf, importname : String) -> Unit {
-  let state = cx(conf)
+fn register_import(conf : Parse, importname : String) -> Unit {
+  let state = conf.state
   match state.importedtypes {
     Registered(list) => if in_list(importname, Some(list)) { return }
     Defaults(_) => ()
@@ -406,10 +287,10 @@ fn register_import(conf : Conf, importname : String) -> Unit {
 }
 
 ///|
-fn register(conf : Conf, varname : String) -> Unit {
-  let state = cx(conf)
+fn register(conf : Parse, varname : String) -> Unit {
+  let state = conf.state
   if state.context is Some(_) {
-    conf.cx_marked = Some("def")
+    conf.marked = Some("def")
     if in_list(varname, state.local_vars) {
       return
     }
@@ -428,17 +309,17 @@ let default_vars : Var = { name: "this", next: None, }
 ///|
 fn starts_upper(value : String?) -> Bool {
   match value {
-    Some(v) => upper_re.matches(@js.str_char_at(v, 0))
+    Some(v) => v.get(0) is Some('A'..<='Z')
     None => false
   }
 }
 
 ///|
 /// Run a combinator. Returns true when the token was consumed ("cont").
-fn run_comb(conf : Conf, c : Comb, ty : String, value : String?) -> Bool {
+fn run_comb(conf : Parse, c : Comb, ty : String, value : String?) -> Bool {
   match c {
     PushContext => {
-      let st = cx(conf)
+      let st = conf.state
       if st.context is None {
         st.local_vars = Some(default_vars)
       }
@@ -446,7 +327,7 @@ fn run_comb(conf : Conf, c : Comb, ty : String, value : String?) -> Bool {
       false
     }
     PopContext => {
-      let st = cx(conf)
+      let st = conf.state
       match st.context {
         Some(c) => {
           st.local_vars = c.vars
@@ -457,10 +338,10 @@ fn run_comb(conf : Conf, c : Comb, ty : String, value : String?) -> Bool {
       false
     }
     PushLex(t, info) => {
-      let st = cx(conf)
+      let st = conf.state
       st.lexical = {
         indented: st.indented,
-        column: conf.cx_stream.unwrap().column(),
+        column: (conf.column)(),
         ty: t,
         align: None,
         prev: Some(st.lexical),
@@ -469,7 +350,7 @@ fn run_comb(conf : Conf, c : Comb, ty : String, value : String?) -> Bool {
       false
     }
     PopLex => {
-      let st = cx(conf)
+      let st = conf.state
       match st.lexical.prev {
         Some(p) => {
           if st.lexical.ty == ")" {
@@ -583,13 +464,15 @@ fn run_comb(conf : Conf, c : Comb, ty : String, value : String?) -> Bool {
         }
       }
     MaybeExpression =>
-      if closing_re.matches(ty) {
+      if ty is (";" | "}" | ")" | "]" | ",") {
         pass(conf, [])
       } else {
         pass(conf, [Expression])
       }
     MaybeOperator =>
-      if ty == "operator" && inc_dec_re.matches(value.unwrap_or("undefined")) {
+      if ty == "operator" &&
+        value is Some(v) &&
+        (v.contains("++") || v.contains("--")) {
         cont(conf, [MaybeOperator])
       } else if ty == "operator" || ty == ":" {
         cont(conf, [Expression])
@@ -664,14 +547,14 @@ fn run_comb(conf : Conf, c : Comb, ty : String, value : String?) -> Bool {
       }
     Property =>
       if ty == "variable" {
-        conf.cx_marked = Some("property")
+        conf.marked = Some("property")
         cont(conf, [])
       } else {
         false
       }
     ObjProp => {
       if ty == "variable" {
-        conf.cx_marked = Some("property")
+        conf.marked = Some("property")
       }
       if is_atomic(ty) {
         cont(conf, [Expect(":"), Expression])
@@ -762,18 +645,19 @@ fn run_comb(conf : Conf, c : Comb, ty : String, value : String?) -> Bool {
 }
 
 ///|
-impl @mode.ModeState for HaxeState with fn copy(self) {
-  { ..self, cc: self.cc.copy(), }
-}
-
-///|
-impl @mode.ModeState for HaxeState with fn token(self, stream) {
+fn State::read(
+  self : State,
+  stream : Cursor,
+  sol : Bool,
+  indentation : () -> Int32,
+  column : () -> Int32,
+) -> String? {
   let state = self
-  if stream.sol() {
+  if sol {
     if state.lexical.align is None {
       state.lexical.align = Some(false)
     }
-    state.indented = stream.indentation()
+    state.indented = indentation()
   }
   if stream.eat_space() {
     return None
@@ -785,190 +669,91 @@ impl @mode.ModeState for HaxeState with fn token(self, stream) {
   }
   state.re_allowed = ty == "operator" ||
     ty == "keyword c" ||
-    re_allowed_re.matches(ty)
+    ty is ("[" | "{" | "}" | "(" | "," | ";" | ":")
   state.kw_allowed = ty != "."
-  parse_haxe(state, r.style, ty, r.content, stream)
+  parse_haxe(state, r.style, ty, r.content, column)
 }
 
 ///|
-impl @mode.ModeState for HaxeState with fn indent(self, text_after, _line) {
+/// Return the editor indentation hint before a physical line.
+pub fn State::indent(self : State, text_after : String) -> Int32 {
   let state = self
-  let indent_unit = state.conf.indent_unit
+  let indent_unit = state.indent_unit
   if !(state.tokenize is Base) {
-    return Some(0)
+    return 0
   }
-  let first_char = @js.str_char_at(text_after, 0)
+  let first_char = text_after.get(0)
   let mut lexical = state.lexical
-  if lexical.ty == "stat" && first_char == "}" {
+  if lexical.ty == "stat" && first_char == Some('}') {
     match lexical.prev {
       Some(p) => lexical = p
       None => ()
     }
   }
   let ty = lexical.ty
-  let closing = first_char == ty
+  let closing = ty.length() == 1 && ty.get(0) == first_char
   if ty == "vardef" {
-    Some(lexical.indented + 4)
-  } else if ty == "form" && first_char == "{" {
-    Some(lexical.indented)
+    lexical.indented + 4
+  } else if ty == "form" && first_char == Some('{') {
+    lexical.indented
   } else if ty == "stat" || ty == "form" {
-    Some(lexical.indented + indent_unit)
+    lexical.indented + indent_unit
   } else if lexical.info == Some("switch") && !closing {
-    Some(
-      lexical.indented +
-      (if case_re.matches(text_after) { indent_unit } else { 2 * indent_unit }),
-    )
+    lexical.indented +
+    (if case_or_default(text_after) { indent_unit } else { 2 * indent_unit })
   } else if lexical.align == Some(true) {
-    Some(lexical.column + (if closing { 0 } else { 1 }))
+    lexical.column + (if closing { 0 } else { 1 })
   } else {
-    Some(lexical.indented + (if closing { 0 } else { indent_unit }))
+    lexical.indented + (if closing { 0 } else { indent_unit })
   }
 }
 
 ///|
-/// Converts a `{name, next}` linked list given in the mode options.
-fn vars_of_json(j : Json?) -> Var? {
-  match j {
-    Some(Object(o)) =>
-      Some({
-        name: match o.get("name") {
-          Some(String(s)) => s
-          _ => "undefined"
-        },
-        next: vars_of_json(o.get("next")),
-      })
-    _ => None
-  }
+fn case_or_default(line : String) -> Bool {
+  (line.has_prefix("case") && !(line.get(4) is Some(n) && @lexer.ascii_word(n))) ||
+  (
+    line.has_prefix("default") &&
+    !(line.get(7) is Some(n) && @lexer.ascii_word(n))
+  )
 }
 
 ///|
-pub fn register_modes() -> Unit {
-  @mode.define_mode("haxe", (config, spec) => {
-    let conf : Conf = {
-      indent_unit: config.indent_unit,
-      cx_state: None,
-      cx_stream: None,
-      cx_marked: None,
-    }
-    let local_vars = vars_of_json(spec.get("localVars"))
-    let global_vars = vars_of_json(spec.get("globalVars"))
-    @mode.Mode::new(
-      "haxe",
-      basecolumn => {
-        let st : HaxeState = {
-          conf,
-          tokenize: Base,
-          re_allowed: true,
-          kw_allowed: true,
-          cc: [],
-          lexical: {
-            indented: basecolumn - config.indent_unit,
-            column: 0,
-            ty: "block",
-            align: Some(false),
-            prev: None,
-            info: None,
-          },
-          local_vars,
-          importedtypes: Defaults([
-            "Int", "Float", "String", "Void", "Std", "Bool", "Dynamic", "Array",
-          ]),
-          context: if local_vars is Some(_) {
-            Some({ prev: None, vars: local_vars, })
-          } else {
-            None
-          },
-          indented: 0,
-          global_vars,
-        }
-        st
-      },
-      has_indent=true,
-      electric_chars="{}",
-      block_comment_start="/*",
-      block_comment_end="*/",
-      line_comment="//",
-    )
+/// Tokenize one line, carrying parser and lexical state to the next. Spans
+/// use half-open UTF-16 offsets on Unicode scalar boundaries.
+///
+/// ```mbt check
+/// test {
+///   assert_eq(
+///     @haxe.State::new().tokenize_line("class Demo")[0].style,
+///     Some("keyword"),
+///   )
+/// }
+/// ```
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+  tab_size~ : Int32 = 8,
+) -> Array[@tokenizer.Span] {
+  let input = @tokenizer.Line::new(line, tab_size~)
+  let cursor : Cursor = { line, start: 0, pos: 0, }
+  @lexer.spans_from_code_units(line, pos => {
+    cursor.start = pos
+    cursor.pos = pos
+    let k = self.read(cursor, pos == 0, () => input.indentation(), () => {
+      input.column(pos)
+    })
+    (cursor.pos, k)
   })
-  @mode.define_mime("text/x-haxe", @mode.ModeSpec::new("haxe"))
-  @mode.define_mode("hxml", (_, _) => {
-    @mode.Mode::new(
-      "hxml",
-      _ => {
-        let st : HxmlState = { define: false, in_string: false, }
-        st
-      },
-      line_comment="#",
-    )
-  })
-  @mode.define_mime("text/x-hxml", @mode.ModeSpec::new("hxml"))
 }
 
 ///|
-priv struct HxmlState {
-  mut define : Bool
-  mut in_string : Bool
-}
-
-///|
-let dash_re : RegExp = RegExp::new("-")
-
-///|
-let d_re : RegExp = RegExp::new("[D]")
-
-///|
-let alpha_re : RegExp = RegExp::new("[A-Z]", flags="i")
-
-///|
-impl @mode.ModeState for HxmlState with fn copy(self) {
-  { ..self, }
-}
-
-///|
-impl @mode.ModeState for HxmlState with fn token(self, stream) {
-  let state = self
-  let ch = stream.peek()
-  let sol = stream.sol()
-  // comments
-  if ch == Some("#") {
-    stream.skip_to_end()
-    return Some("comment")
-  }
-  if sol && ch == Some("-") {
-    let mut style = "variable-2"
-    ignore(stream.eat_re(dash_re))
-    if stream.peek() == Some("-") {
-      ignore(stream.eat_re(dash_re))
-      style = "keyword a"
-    }
-    if stream.peek() == Some("D") {
-      ignore(stream.eat_re(d_re))
-      style = "keyword c"
-      state.define = true
-    }
-    ignore(stream.eat_while_re(alpha_re))
-    return Some(style)
-  }
-  let ch = stream.peek()
-  if !state.in_string && ch == Some("'") {
-    state.in_string = true
-    ignore(stream.next())
-  }
-  if state.in_string {
-    if !stream.skip_to("'") {
-      stream.skip_to_end()
-    }
-    if stream.peek() == Some("'") {
-      ignore(stream.next())
-      state.in_string = false
-    }
-    return Some("string")
-  }
-  ignore(stream.next())
-  None
-}
-
-///|
-fn init {
-  register_modes()
+/// Highlight a Haxe document including empty and trailing lines.
+pub fn tokenize(
+  text : String,
+  tab_size~ : Int32 = 8,
+) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new()
+  @tokenizer.lines(text)
+  .map(line => state.tokenize_line(line, tab_size~))
+  .collect()
 }

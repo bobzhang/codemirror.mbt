@@ -552,33 +552,18 @@ fn State::reader(
     start: 0,
     pos: 0,
     width,
-    slice: (start, end) => {
-      let i = if start < 0 {
-        (line.length() + start).max(0)
+    closing_delimiter: (needle, from) => source.closing_delimiter(needle, from),
+    find_literal: (needle, from) => source.find_literal(needle, from),
+    slice: (start, end) => @lexer.scalar_slice(line, start, end),
+    // A host may consume a prefix of the word before calling CSS. U+212A
+    // is the only non-ASCII scalar that lowercases to a wholly ASCII key.
+    lowercase: word => {
+      if word.contains_code_unit('K') {
+        word.replace_all(old="K", new="k").to_lower()
       } else {
-        start.min(line.length())
-      }
-      let j = if end < 0 {
-        (line.length() + end).max(0)
-      } else {
-        end.min(line.length())
-      }
-      guard j > i else { return "" }
-      // A raw callback can start or end inside a scalar. Preserve the unmatched
-      // unit as a replacement for word lookup without constructing invalid UTF-16.
-      let split_start = line[i].is_trailing_surrogate()
-      let split_end = j < line.length() && line[j].is_trailing_surrogate()
-      if split_start || split_end {
-        let lo = if split_start { i + 1 } else { i }
-        let hi = if split_end { j - 1 } else { j }
-        (if split_start { "�" } else { "" }) +
-        line[lo:hi].to_owned() +
-        (if split_end { "�" } else { "" })
-      } else {
-        line[i:j].to_owned()
+        word.to_lower()
       }
     },
-    lowercase: w => w.to_lower(),
     indentation: () => source.indentation(),
   }
   (start, pos) => {
