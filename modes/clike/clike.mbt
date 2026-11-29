@@ -1,16 +1,3 @@
-// C-like mode (port of mode/clike/clike.js): C, C++, Java, C#, Scala,
-// Kotlin, GLSL, nesC, Objective-C(++), Squirrel and Ceylon. The mode can be
-// extended from JavaScript (as mode/php and mode/dart do) with hook
-// functions, which may install JavaScript tokenizers in the state.
-
-///|
-using @js {type JsVal, type RegExp}
-
-///|
-fn re(s : String, flags~ : String = "") -> RegExp {
-  RegExp::new(s, flags~)
-}
-
 ///|
 priv struct Ctx {
   indented : Int32
@@ -23,39 +10,16 @@ priv struct Ctx {
 }
 
 ///|
-fn Ctx::to_json(self : Ctx) -> Json {
-  let o : Map[String, Json] = {
-    "indented": Json::number(self.indented.to_double()),
-    "column": Json::number(self.column.to_double()),
-    "type": Json::string(self.type_),
-    "info": match self.info {
-      Some(s) => Json::string(s)
-      None => Json::null()
-    },
-    "align": match self.align {
-      Some(b) => Json::boolean(b)
-      None => Json::null()
-    },
-    "prev": match self.prev {
-      Some(p) => p.to_json()
-      None => Json::null()
-    },
-  }
-  Json::object(o)
-}
-
-///|
 priv enum Words {
   Set(Map[String, Unit])
   Pred((String) -> Bool)
-  Foreign(JsVal)
 }
 
 ///|
 fn words(s : String) -> Words {
   let m : Map[String, Unit] = Map([])
-  for w in @js.str_split(s, " ") {
-    m[w] = ()
+  for w in s.split(" ") {
+    m[w.to_owned()] = ()
   }
   Set(m)
 }
@@ -70,23 +34,6 @@ fn Words::contains(self : Words, w : String) -> Bool {
   match self {
     Set(m) => m.contains(w)
     Pred(f) => f(w)
-    Foreign(f) =>
-      if f.is_function() {
-        f.call1(JsVal::from_string(w)).truthy()
-      } else {
-        prop_is_enumerable(f, w)
-      }
-  }
-}
-
-///|
-extern "js" fn prop_is_enumerable(o : JsVal, k : String) -> Bool = "(o, k) => Object.prototype.propertyIsEnumerable.call(o, k)"
-
-///|
-fn Words::list(self : Words) -> Array[String] {
-  match self {
-    Set(m) => m.keys().collect()
-    _ => []
   }
 }
 
@@ -111,7 +58,7 @@ priv enum Tok {
   DartString(String, Bool, Bool)
   DartInterpolation
   DartInterpolationIdentifier
-  ForeignTok(JsVal)
+  External
 }
 
 ///|
@@ -119,9 +66,9 @@ priv enum Tok {
 /// the original), `Some(style)` a token. A token hook's `None` keeps the
 /// style.
 priv struct Hooks {
-  chars : Map[String, (@mode.StringStream, CState) -> String??]
-  token : ((@mode.StringStream, CState, String?) -> String??)?
-  indent : ((CState, Ctx, String, Int32) -> Int32?)?
+  chars : Map[String, (Cursor, State) -> String??]
+  token : ((Cursor, State, String?) -> String??)?
+  indent : ((State, Ctx, String, Int32) -> Int32?)?
 }
 
 ///|
@@ -139,41 +86,40 @@ priv struct Conf {
   multi_line_strings : Bool
   indent_statements : Bool
   namespace_separator : String?
-  is_punctuation_char : RegExp
-  number_start : RegExp
-  number : RegExp
-  is_operator_char : RegExp
-  is_identifier_char : RegExp
+  is_punctuation_char : UnitRule
+  number_start : UnitRule
+  number : Matcher
+  is_operator_char : UnitRule
+  is_identifier_char : UnitRule
   is_reserved_identifier : ((String) -> Bool)?
   type_first_definitions : Bool
   style_defs : Bool
   allman_indentation : Bool
-  dont_indent_statements : RegExp?
+  dont_indent_statements : ((String) -> Bool)?
   mut cur_punc : String?
   mut is_def_keyword : Bool
 }
 
 ///|
-priv struct CState {
-  conf : Conf
-  mut tokenize : Tok?
-  mut context : Ctx
-  mut indented : Int32
-  mut start_of_line : Bool
-  mut prev_token : String?
-  mut type_at_end_of_line : Bool
-  mut cpp11_raw_string_delim : String
+pub struct State {
+  priv conf : Conf
+  priv ceylon_resume : Ref[Tok?]
+  priv mut tokenize : Tok?
+  priv mut context : Ctx
+  priv mut indented : Int32
+  priv mut start_of_line : Bool
+  priv mut prev_token : String?
+  priv mut type_at_end_of_line : Bool
+  priv mut cpp11_raw_string_delim : String
   /// PHP's stack of (string delimiter, brace depth) pairs.
-  tok_stack : Array[(String, Int32)]
+  priv tok_stack : Array[(String, Int32)]
   /// Dart's stack of tokenizers to resume after string interpolations.
-  interpolation_stack : Array[Tok?]
-  /// Properties set by JavaScript hooks (e.g. PHP's `tokStack`).
-  mut extra : JsVal?
+  priv interpolation_stack : Array[Tok?]
 }
 
 ///|
 fn push_context(
-  state : CState,
+  state : State,
   col : Int32,
   type_ : String,
   info? : String,
@@ -194,7 +140,7 @@ fn push_context(
 }
 
 ///|
-fn pop_context(state : CState) -> Ctx {
+fn pop_context(state : State) -> Ctx {
   let t = state.context.type_
   if t == ")" || t == "]" || t == "}" {
     state.indented = state.context.indented
@@ -208,21 +154,14 @@ fn pop_context(state : CState) -> Ctx {
 }
 
 ///|
-let type_before_re : RegExp = re("\\S(?:[^- ]>|[*\\]])\\s*$|\\*$")
-
-///|
-fn type_before(
-  stream : @mode.StringStream,
-  state : CState,
-  pos : Int32,
-) -> Bool {
+fn type_before(stream : Cursor, state : State, pos : Int32) -> Bool {
   if state.prev_token == Some("variable") || state.prev_token == Some("type") {
     return true
   }
-  if type_before_re.matches(@js.str_slice(stream.string, 0, pos)) {
+  if type_prefix(stream.line, slice_index(stream.line, pos)) {
     return true
   }
-  if state.type_at_end_of_line && stream.column() == stream.indentation() {
+  if state.type_at_end_of_line && (stream.column)() == (stream.indentation)() {
     return true
   }
   false
@@ -253,8 +192,9 @@ fn is_top_scope(context : Ctx?) -> Bool {
 }
 
 ///|
-fn token_base(stream : @mode.StringStream, state : CState) -> String? {
+fn token_base(stream : Cursor, state : State) -> String? {
   let conf = state.conf
+  let first = stream.pos
   let ch = stream.next().unwrap_or("")
   match conf.hooks.chars.get(ch) {
     Some(hook) =>
@@ -268,14 +208,14 @@ fn token_base(stream : @mode.StringStream, state : CState) -> String? {
     state.tokenize = Some(Str(ch))
     return run_tok(Str(ch), stream, state)
   }
-  if conf.number_start.matches(ch) {
+  if (conf.number_start)(stream.line, first) {
     stream.back_up(1)
     if stream.matches(conf.number) {
       return Some("number")
     }
     ignore(stream.next())
   }
-  if conf.is_punctuation_char.matches(ch) {
+  if (conf.is_punctuation_char)(stream.line, first) {
     conf.cur_punc = Some(ch)
     return None
   }
@@ -289,18 +229,18 @@ fn token_base(stream : @mode.StringStream, state : CState) -> String? {
       return Some("comment")
     }
   }
-  if conf.is_operator_char.matches(ch) {
-    while !stream.matches(comment_start_re, consume=false) &&
-          stream.eat_re(conf.is_operator_char) is Some(_) {
+  if (conf.is_operator_char)(stream.line, first) {
+    while !stream.matches(comment_start, consume=false) &&
+          stream.eat_if(conf.is_operator_char) is Some(_) {
 
     }
     return Some("operator")
   }
-  ignore(stream.eat_while_re(conf.is_identifier_char))
+  ignore(stream.eat_while(conf.is_identifier_char))
   match conf.namespace_separator {
     Some(sep) =>
-      while stream.match_str(sep) {
-        ignore(stream.eat_while_re(conf.is_identifier_char))
+      while !sep.is_empty() && stream.match_str(sep) {
+        ignore(stream.eat_while(conf.is_identifier_char))
       }
     None => ()
   }
@@ -334,14 +274,7 @@ fn token_base(stream : @mode.StringStream, state : CState) -> String? {
 }
 
 ///|
-let comment_start_re : RegExp = re("^\\/[\\/*]")
-
-///|
-fn token_string(
-  quote : String,
-  stream : @mode.StringStream,
-  state : CState,
-) -> String? {
+fn token_string(quote : String, stream : Cursor, state : State) -> String? {
   let mut escaped = false
   let mut end = false
   while stream.next() is Some(next) {
@@ -358,7 +291,7 @@ fn token_string(
 }
 
 ///|
-fn token_comment(stream : @mode.StringStream, state : CState) -> String? {
+fn token_comment(stream : Cursor, state : State) -> String? {
   let mut maybe_end = false
   while stream.next() is Some(ch) {
     if ch == "/" && maybe_end {
@@ -371,7 +304,7 @@ fn token_comment(stream : @mode.StringStream, state : CState) -> String? {
 }
 
 ///|
-fn run_tok(tok : Tok, stream : @mode.StringStream, state : CState) -> String? {
+fn run_tok(tok : Tok, stream : Cursor, state : State) -> String? {
   match tok {
     Str(q) => token_string(q, stream, state)
     Comment => token_comment(stream, state)
@@ -389,27 +322,12 @@ fn run_tok(tok : Tok, stream : @mode.StringStream, state : CState) -> String? {
     DartInterpolationIdentifier => dart_interpolation_identifier(stream, state)
     PhpSeq(kind, step, closing, escapes) =>
       php_match_sequence(kind, step, closing, escapes, stream, state)
-    ForeignTok(f) => style_of_js(@mode.call_foreign(f, stream, state, []))
+    External => stream.dispatch(Resume).unwrap_or(None)
   }
 }
 
 ///|
-fn style_of_js(v : JsVal) -> String? {
-  if v.is_nullish() || (v.is_bool() && !v.as_bool()) {
-    None
-  } else {
-    Some(v.as_string())
-  }
-}
-
-///|
-let eol_comment_re : RegExp = re("^\\s*(?:\\/\\/.*)?$")
-
-///|
-let def_paren_re : RegExp = re("^\\s*\\(")
-
-///|
-fn maybe_eol(stream : @mode.StringStream, state : CState) -> Unit {
+fn maybe_eol(stream : Cursor, state : State) -> Unit {
   if state.conf.type_first_definitions &&
     stream.eol() &&
     is_top_scope(Some(state.context)) {
@@ -418,20 +336,7 @@ fn maybe_eol(stream : @mode.StringStream, state : CState) -> Unit {
 }
 
 ///|
-impl @mode.ModeState for CState with fn copy(self) {
-  {
-    ..self,
-    tok_stack: self.tok_stack.copy(),
-    interpolation_stack: self.interpolation_stack.copy(),
-    extra: match self.extra {
-      Some(e) => Some(@js.copy_props(e))
-      None => None
-    },
-  }
-}
-
-///|
-impl @mode.ModeState for CState with fn token(self, stream) {
+fn State::read(self : State, stream : Cursor) -> String? {
   let state = self
   let conf = self.conf
   let mut ctx = state.context
@@ -439,7 +344,7 @@ impl @mode.ModeState for CState with fn token(self, stream) {
     if ctx.align is None {
       ctx.align = Some(false)
     }
-    state.indented = stream.indentation()
+    state.indented = (stream.indentation)()
     state.start_of_line = true
   }
   if stream.eat_space() {
@@ -461,16 +366,19 @@ impl @mode.ModeState for CState with fn token(self, stream) {
   let cur_punc = conf.cur_punc
   if cur_punc == Some(";") ||
     cur_punc == Some(":") ||
-    (cur_punc == Some(",") && stream.matches(eol_comment_re, consume=false)) {
+    (
+      cur_punc == Some(",") &&
+      stream.matches(line_end_or_comment, consume=false)
+    ) {
     while state.context.type_ == "statement" {
       ignore(pop_context(state))
     }
   } else if cur_punc == Some("{") {
-    ignore(push_context(state, stream.column(), "}"))
+    ignore(push_context(state, (stream.column)(), "}"))
   } else if cur_punc == Some("[") {
-    ignore(push_context(state, stream.column(), "]"))
+    ignore(push_context(state, (stream.column)(), "]"))
   } else if cur_punc == Some("(") {
-    ignore(push_context(state, stream.column(), ")"))
+    ignore(push_context(state, (stream.column)(), ")"))
   } else if cur_punc == Some("}") {
     while ctx.type_ == "statement" {
       ctx = pop_context(state)
@@ -489,7 +397,7 @@ impl @mode.ModeState for CState with fn token(self, stream) {
       (ctx.type_ == "statement" && cur_punc == Some("newstatement"))
     ) {
     ignore(
-      push_context(state, stream.column(), "statement", info=stream.current()),
+      push_context(state, (stream.column)(), "statement", info=stream.current()),
     )
   }
   if style == Some("variable") &&
@@ -499,7 +407,7 @@ impl @mode.ModeState for CState with fn token(self, stream) {
         conf.type_first_definitions &&
         type_before(stream, state, stream.start) &&
         is_top_scope(Some(state.context)) &&
-        stream.matches(def_paren_re, consume=false)
+        stream.matches(opening_paren_after_space, consume=false)
       )
     ) {
     style = Some("def")
@@ -529,10 +437,9 @@ impl @mode.ModeState for CState with fn token(self, stream) {
 }
 
 ///|
-let case_default_re : RegExp = re("^(?:case|default)\\b")
-
-///|
-impl @mode.ModeState for CState with fn indent(self, text_after, _line) {
+/// CodeMirror's indentation hint for the text following the cursor. A missing
+/// hint delegates indentation to the editor.
+pub fn State::indent_hint(self : State, text_after : String) -> Int32? {
   let state = self
   let conf = self.conf
   if state.tokenize is Some(_) ||
@@ -540,14 +447,14 @@ impl @mode.ModeState for CState with fn indent(self, text_after, _line) {
     return None
   }
   let mut ctx = state.context
-  let first_char = @js.str_char_at(text_after, 0)
+  let first_char = first_text(text_after)
   let closing = first_char == ctx.type_
   if ctx.type_ == "statement" && first_char == "}" {
     ctx = ctx.prev.unwrap_or(ctx)
   }
   match conf.dont_indent_statements {
     Some(dis) =>
-      while ctx.type_ == "statement" && dis.matches(ctx.info.unwrap_or("null")) {
+      while ctx.type_ == "statement" && dis(ctx.info.unwrap_or("null")) {
         ctx = ctx.prev.unwrap_or(ctx)
       }
     None => ()
@@ -585,101 +492,10 @@ impl @mode.ModeState for CState with fn indent(self, text_after, _line) {
   Some(
     ctx.indented +
     (if closing { 0 } else { conf.indent_unit }) +
-    (if !closing && switch_block && !case_default_re.matches(text_after) {
+    (if !closing && switch_block && !case_or_default(text_after) {
       conf.indent_unit
     } else {
       0
     }),
   )
-}
-
-///|
-impl @mode.ModeState for CState with fn get(self, key) {
-  match key {
-    "tokenize" =>
-      match self.tokenize {
-        None => Json::null()
-        Some(_) => Json::string("tokenize")
-      }
-    "context" => self.context.to_json()
-    "indented" => Json::number(self.indented.to_double())
-    "startOfLine" => Json::boolean(self.start_of_line)
-    "prevToken" =>
-      match self.prev_token {
-        Some(s) => Json::string(s)
-        None => Json::null()
-      }
-    "typeAtEndOfLine" => Json::boolean(self.type_at_end_of_line)
-    "cpp11RawStringDelim" => Json::string(self.cpp11_raw_string_delim)
-    "tokStack" => {
-      let a = []
-      for e in self.tok_stack {
-        a.push(Json::string(e.0))
-        a.push(Json::number(e.1.to_double()))
-      }
-      Json::array(a)
-    }
-    _ => Json::null()
-  }
-}
-
-///|
-impl @mode.ModeState for CState with fn set(self, key, value) {
-  match (key, value) {
-    ("indented", Number(n, ..)) => self.indented = n.to_int()
-    ("startOfLine", True) => self.start_of_line = true
-    ("startOfLine", False) => self.start_of_line = false
-    ("prevToken", String(s)) => self.prev_token = Some(s)
-    ("prevToken", Null) => self.prev_token = None
-    ("typeAtEndOfLine", v) => self.type_at_end_of_line = v is True
-    ("cpp11RawStringDelim", String(s)) => self.cpp11_raw_string_delim = s
-    _ => ()
-  }
-}
-
-///|
-let native_keys : Array[String] = [
-  "context", "indented", "startOfLine", "prevToken", "typeAtEndOfLine", "cpp11RawStringDelim",
-]
-
-///|
-impl @mode.ModeState for CState with fn get_foreign(self, key) {
-  if key == "tokenize" {
-    return match self.tokenize {
-      Some(ForeignTok(f)) => Some(f)
-      _ => None
-    }
-  }
-  if native_keys.contains(key) {
-    return None
-  }
-  match self.extra {
-    Some(e) => Some(e.get(key))
-    None => Some(JsVal::undefined())
-  }
-}
-
-///|
-impl @mode.ModeState for CState with fn set_foreign(self, key, value) {
-  if key == "tokenize" {
-    self.tokenize = if value.is_function() {
-      Some(ForeignTok(value))
-    } else {
-      None
-    }
-    return true
-  }
-  if native_keys.contains(key) {
-    return false
-  }
-  let e = match self.extra {
-    Some(e) => e
-    None => {
-      let e = JsVal::object()
-      self.extra = Some(e)
-      e
-    }
-  }
-  e.set(key, value)
-  true
 }
