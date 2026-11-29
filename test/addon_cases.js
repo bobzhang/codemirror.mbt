@@ -545,8 +545,14 @@ ADDON_CASES.runmode_protobuf = async place => {
   const proto2 = doc.querySelector("#code").value
   const proto3 = doc.querySelector("#code2").value
   const cm = CodeMirror(place, {mode: "text/x-protobuf"})
+  // An embedding mode may temporarily shorten the line after setting the cursor.
+  const stream = new CodeMirror.StringStream("rpc {")
+  stream.start = stream.pos = 5
+  stream.string = "rpc"
+  const mode = cm.getMode()
+  const style = mode.token(stream, CodeMirror.startState(mode))
   const sample = [proto2, proto3, 'MeSsAgE名 😀x = -.5D-2; //𠮷', '"a""b" 0xF 1E+'].join("\r\n")
-  return JSON.stringify([cm.getMode().fold, cm.getHelper(CodeMirror.Pos(0, 0), "hintWords"),
+  return JSON.stringify([[style, stream.pos], mode.fold, cm.getHelper(CodeMirror.Pos(0, 0), "hintWords"),
     runModeTranscript("text/x-protobuf", sample)])
 }
 ADDON_UPSTREAM.push('mode/brainfuck/brainfuck.js', 'mode/idl/idl.js', 'mode/troff/troff.js', 'mode/protobuf/protobuf.js')

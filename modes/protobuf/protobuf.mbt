@@ -13,11 +13,11 @@ let keywords : Set[String] = Set::from_iter(keyword_array.iter())
 
 ///|
 fn read_token(line : String, pos : Int32) -> (Int32, String?) {
+  guard line.get(pos) is Some(c) else { return (pos, None) }
   let space_end = @tokenizer.whitespace_end(line, pos)
-  if space_end > pos || pos >= line.length() {
+  if space_end > pos {
     return (space_end, None)
   }
-  let c = line[pos]
   if c == '/' && line.get(pos + 1) == Some('/') {
     return (line.length(), Some("comment"))
   }
