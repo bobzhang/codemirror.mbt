@@ -1,0 +1,31 @@
+ADDON_UPSTREAM.push('mode/rpm/rpm.js')
+ADDON_CASES.runmode_rpm = async () => {
+  const response = await fetch('/.repos/codemirror5/mode/rpm/index.html')
+  const doc = new DOMParser().parseFromString(await response.text(), 'text/html')
+  const mode = CodeMirror.getMode({}, 'text/x-rpm-spec')
+  const state = CodeMirror.startState(mode)
+  const step = (mode, state, text, pos = 0, sol = 0) => {
+    const stream = new CodeMirror.StringStream(text)
+    stream.start = stream.pos = pos
+    stream.lineStart = sol
+    const style = mode.token(stream, state)
+    return [stream.pos, style]
+  }
+  const opened = step(mode, state, '%ifarch')
+  const copy = CodeMirror.copyState(mode, state)
+  const changes = CodeMirror.getMode({}, 'text/x-rpm-changes')
+  return JSON.stringify([
+    [opened, step(mode, copy, 'alphaev6'), step(mode, copy, '=='),
+     step(mode, state, '=='), step(mode, state, 'xxName:', 2, 2),
+     step(mode, state, '😀%prep', 1, 1), step(changes, true, '😀a@b', 1, 1)],
+    runModeTranscript('text/x-rpm-spec', doc.querySelector('#code2').value),
+    runModeTranscript('text/x-rpm-changes', doc.querySelector('#code').value),
+    runModeTranscript('rpm-spec', [
+      '%ifnarch 2', '>= 12 x86_64', '<= 12', '%attr(0775,', '42) ${name} $other',
+      '%{?with-x:! yes} %elseX %endif#😀', '%pretransX %triggerpostunX', '😀#comment',
+    ].join('\r\n')),
+    runModeTranscript('rpm-changes', [
+      '---', 'Fri May  7 12:34 UTC 2021 - a+b@c.de', '😀a@b x@',
+    ].join('\r\n')),
+  ])
+}
