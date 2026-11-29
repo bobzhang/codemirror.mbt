@@ -20,6 +20,18 @@ priv enum Phase {
 }
 
 ///|
+let standard_fields : Map[String, Phase] = {
+  let fields = {}
+  for name in rfc2822 {
+    fields[name] = AddressHeader
+  }
+  for name in rfc2822_no_email {
+    fields[name] = if name == "Subject" { Subject } else { PlainHeader }
+  }
+  fields
+}
+
+///|
 pub struct State {
   priv mut phase : Phase
 }
@@ -92,7 +104,7 @@ fn State::read_token(
       line.get(start) is Some(' ' | '\t') {
       return (pos + 1, None)
     }
-    if line[start:].has_prefix("From ") {
+    if line.get(start) == Some('F') && line[start:].has_prefix("From ") {
       self.phase = Separator
       return (pos + 5, Some("atom"))
     }
@@ -103,21 +115,27 @@ fn State::read_token(
     } else {
       line.length()
     }
-    if line[start:limit].find_code_unit(':') is Some(amount) && amount > 0 {
-      let name = line[start:start + amount]
-      if line.get(start + amount + 1) == Some(' ') {
-        if rfc2822_no_email.iter().any(w => w[:] == name) {
-          self.phase = if name == "Subject" { Subject } else { PlainHeader }
-          return (pos + amount + 2, Some("atom"))
-        }
-        if rfc2822.iter().any(w => w[:] == name) {
-          self.phase = AddressHeader
-          return (pos + amount + 2, Some("atom"))
-        }
+    // A hidden line start can be the second code unit of a scalar. Scan
+    // raw units here, and only slice a standard name starting at an ASCII letter.
+    let colon = for i in start..<limit {
+      if line[i] == ':' {
+        break Some(i)
+      }
+    } nobreak {
+      None
+    }
+    if colon is Some(i) && i > start {
+      let size = i - start
+      if size <= "Resent-Message-ID".length() &&
+        line[start] is ('A'..<='Z') &&
+        line.get(i + 1) == Some(' ') &&
+        standard_fields.get(line[start:i].to_owned()) is Some(field) {
+        self.phase = field
+        return (pos + size + 2, Some("atom"))
       }
       if !(self.phase is Body) {
         self.phase = AddressHeader
-        return (pos + amount + 1, Some("atom"))
+        return (pos + size + 1, Some("atom"))
       }
     }
     self.phase = Body
