@@ -20,12 +20,15 @@ fn variable_end(line : String, pos : Int32) -> Int32? {
 
 ///|
 fn definition_end(line : String, pos : Int32) -> Int32? {
-  let start = @tokenizer.whitespace_end(line, pos)
+  // StringStream.match applies its pattern to string.slice(pos).
+  let origin = if pos < 0 { (line.length() + pos).max(0) } else { pos }
+  let start = @tokenizer.whitespace_end(line, origin)
   let end = @lexer.take_while(line, start, @lexer.ascii_word)
   guard end > start else { return None }
   match line.get(end) {
-    Some('(') => Some(end)
-    Some(' ') if line.get(end + 1) == Some('(') => Some(end + 1)
+    Some('(') => Some(pos + (end - origin))
+    Some(' ') if line.get(end + 1) == Some('(') =>
+      Some(pos + (end - origin) + 1)
     _ => None
   }
 }
@@ -62,33 +65,27 @@ fn State::read_token(
   if end > pos {
     return (end, None)
   }
-  guard line.get(pos) is Some(c) else {
-    // A multiplex delimiter can truncate the line at the current position.
-    // Upstream next() stays at EOL, then backUp(1) resumes the quoted string.
-    return match self.quote {
-      Some(q) => self.read_string(line, pos - 1, q)
-      None => (pos, None)
-    }
-  }
-  let end = pos + (input.width)(c)
-  if c == '$' {
+  let (c, end) = input.next(pos)
+  if c == Some('$') {
     return match variable_end(line, end) {
       Some(close) => (close, Some("variable-2"))
       None => (end, Some("variable"))
     }
   }
   if self.quote is Some(q) {
-    return self.read_string(line, pos, q)
+    // At a multiplex boundary next() can stay at EOL. Upstream then backs up
+    // one unit before resuming the quoted string.
+    return self.read_string(line, if end == pos { pos - 1 } else { pos }, q)
   }
   // Upstream tests for a command after consuming its first character.
   if definition_end(line, end) is Some(close) {
     return (close, Some("def"))
   }
   match c {
-    '#' => (line.length(), Some("comment"))
-    '\'' | '"' => self.read_string(line, end, c)
-    '(' | ')' => (end, Some("bracket"))
-    '0'..<='9' => (end, Some("number"))
+    Some('#') => (line.length(), Some("comment"))
+    Some('\'' | '"' as q) => self.read_string(line, end, q)
+    Some('(' | ')') => (end, Some("bracket"))
+    Some('0'..<='9') => (end, Some("number"))
     _ =>
       (
         @lexer.take_while(line, end, u => @lexer.ascii_word(u) || u == '-'),

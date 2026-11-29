@@ -86,6 +86,30 @@ if (diff.length) {
 }
 if (native.size == 0) ok = false
 
+// index.html also supports unmodified JS Slim and Markdown wrapping a
+// MoonBit mode. Compare that composition with the same JS wrapper and the
+// pinned upstream inner mode, including its pre-buffer cursor on a tab.
+const mixedPage = await newPage("index.html#__none__")
+async function checkSlimFence(language, code) {
+  const source = "markdown:\n    ~~~" + language + "\n\t" + code
+  const scan = () => mixedPage.evaluate(source => {
+    const tokens = []
+    CodeMirror.runMode(source, "slim", (text, style, line, start) => {
+      tokens.push([text, style, line, start])
+    }, {tabSize: 4})
+    return JSON.stringify(tokens)
+  }, source)
+  const actual = await scan()
+  await mixedPage.addScriptTag({url: "/.repos/codemirror5/mode/" + language + "/" + language + ".js"})
+  const expected = await scan()
+  if (actual !== expected) {
+    console.log("JS Slim / " + language + ": " + actual + " differs from " + expected)
+    ok = false
+  }
+}
+await checkSlimFence("cmake", "message(1)")
+await mixedPage.close()
+
 await browser.close()
 server.kill()
 console.log(ok ? "OK" : "FAILED")

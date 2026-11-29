@@ -6,6 +6,16 @@ pub struct Input {
 }
 
 ///|
+/// Read one unit (editor) or scalar (standalone). CodeMirror's next()
+/// advances before the start of the buffer and stays still at end of line.
+pub fn Input::next(self : Input, pos : Int32) -> (UInt16?, Int32) {
+  match self.line.get(pos) {
+    Some(c) => (Some(c), pos + (self.width)(c))
+    None => (None, if pos < 0 { pos + 1 } else { pos })
+  }
+}
+
+///|
 pub fn tokenize_line(
   line : String,
   read : (Input, Int32) -> (Int32, String?),
@@ -40,11 +50,11 @@ pub fn take_while(
   pos : Int32,
   accept : (UInt16) -> Bool,
 ) -> Int32 {
-  for i = pos; i < line.length(); i = i + 1 {
-    guard accept(line[i]) else { break i }
-  } nobreak {
-    line.length()
+  let mut i = pos
+  while line.get(i) is Some(c) && accept(c) {
+    i += 1
   }
+  i
 }
 
 ///|
