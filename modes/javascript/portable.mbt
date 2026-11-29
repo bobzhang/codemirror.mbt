@@ -199,9 +199,9 @@ pub fn State::lexical_indent(self : State) -> Int32 {
 fn Cursor::empty() -> Cursor {
   {
     string: "",
+    physical: ""[:],
     find_literal: (_, _) => None,
     closing_delimiter: (_, _) => (None, false),
-    physical: ""[:],
     pos: 0,
     start: 0,
     line_start: 0,
