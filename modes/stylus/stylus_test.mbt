@@ -90,3 +90,9 @@ test "continued comments retain leading whitespace in their span" {
   assert_eq(spans[0], { start: 0, end: 4098, style: Some("comment"), })
   assert_eq(spans.last().unwrap().end, line.length())
 }
+
+///|
+test "attribute bracket matching uses the exact tag spelling and accepts a prefix" {
+  assert_eq(words(@stylus.State::new(), "p [pre]")[0], ("p", Some("atom")))
+  assert_eq(words(@stylus.State::new(), "P [pre]")[0], ("P", Some("tag")))
+}

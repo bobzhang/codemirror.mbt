@@ -3,7 +3,8 @@ priv struct Words {
   line : String
   mut first : String?
   mut simple : String?
-  mut brackets : Bool?
+  // Unchecked, bracket-free, or a table keyed by the exact tag spelling.
+  mut bracket_matches : Map[String, Bool]??
   leading : Int32
 }
 
@@ -16,7 +17,7 @@ fn Conf::words(self : Conf, line : String) -> Words {
     line,
     first: None,
     simple: None,
-    brackets: None,
+    bracket_matches: None,
     leading: @tokenizer.whitespace_end(line, 0),
   }
   self.recent = Some(w)
@@ -266,16 +267,30 @@ fn lower(s : String) -> String {
 ///|
 fn Stream::bracket_word(self : Stream, word : String) -> Bool {
   let line = self.string
-  let brackets = match self.words.brackets {
-    Some(b) => b
+  let matches = match self.words.bracket_matches {
+    Some(m) => m
     None => {
-      let b = line[:].find_code_unit('[') is Some(_) ||
-        line[:].find_code_unit(']') is Some(_)
-      self.words.brackets = Some(b)
-      b
+      let m = if line[:].find_code_unit('[') is Some(_) ||
+        line[:].find_code_unit(']') is Some(_) {
+        Some(Map([]))
+      } else {
+        None
+      }
+      self.words.bracket_matches = Some(m)
+      m
     }
   }
-  guard brackets else { return false }
+  guard matches is Some(cache) else { return false }
+  if cache.get(word) is Some(answer) {
+    return answer
+  }
+  let found = bracket_contains(line, word)
+  cache[word] = found
+  found
+}
+
+///|
+fn bracket_contains(line : String, word : String) -> Bool {
   // This branch only runs for a known HTML tag, whose spelling is literal.
   let mut i = 0
   while i < line.length() {
