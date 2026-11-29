@@ -101,24 +101,30 @@ fn classify(
   if raw is Some('(' | ')') {
     return (pos + 1, Some("bracket"))
   }
-  if c is ('A'..<='Z' | 'a'..<='z' | '%' | '$') {
-    let body = if c == '$' { start + 1 } else { start }
+  if c == '$' {
+    let body = start + 1
+    let mut end = body
+    while end < line.length() &&
+          end - body < longest_keyword &&
+          alphanumeric(line[end]) {
+      end += 1
+    }
+    let boundary = !(line.get(end) is Some(u) && @lexer.ascii_word(u))
+    if end > body &&
+      boundary &&
+      intrinsics.contains(line[body:end].to_lower().to_owned()) {
+      return (pos + (end - start), Some("builtin"))
+    }
+  } else if c is ('A'..<='Z' | 'a'..<='z' | '%') {
     let end = @lexer.take_while(line, start + 1, alphanumeric)
     // An underscore defeats the regex word boundary but starts its own token.
-    if (command || c == '$') &&
-      end - body <= longest_keyword &&
-      line.get(end) != Some('_') {
-      let word = line[body:end].to_lower().to_owned()
-      if c == '$' && intrinsics.contains(word) {
-        return (pos + (end - start), Some("builtin"))
-      }
-      if c != '$' && commands.contains(word) {
-        return (pos + (end - start), Some("variable-2"))
-      }
+    if command &&
+      end - start <= longest_keyword &&
+      line.get(end) != Some('_') &&
+      commands.contains(line[start:end].to_lower().to_owned()) {
+      return (pos + (end - start), Some("variable-2"))
     }
-    if c != '$' {
-      return (pos + (end - start), Some("variable"))
-    }
+    return (pos + (end - start), Some("variable"))
   }
   match raw {
     Some('$' | '^') => (pos + 1, Some("builtin"))

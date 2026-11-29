@@ -28,16 +28,20 @@ function snapshot(cm) {
 }
 window.addonSnapshot = snapshot
 
-window.runAddonCases = async function(names) {
+window.runAddonCaseResults = async function(names) {
   const out = []
   for (const name of names || Object.keys(ADDON_CASES)) {
     const place = document.createElement("div")
     document.body.appendChild(place)
-    try { out.push(name + ": " + await ADDON_CASES[name](place)) }
-    catch (e) { out.push(name + ": ERROR " + e.message) }
-    place.remove()
+    try { out.push({name, output: String(await ADDON_CASES[name](place))}) }
+    catch (e) { out.push({name, error: String(e?.message ?? e)}) }
+    finally { place.remove() }
   }
-  return out.join("\n")
+  return out
+}
+window.runAddonCases = async function(names) {
+  return (await runAddonCaseResults(names)).map(r =>
+    r.name + ": " + (r.error === undefined ? r.output : "ERROR " + r.error)).join("\n")
 }
 window.addonSleep = ms => new Promise(r => setTimeout(r, ms))
 
