@@ -32,6 +32,20 @@ test "IDL identifies complete names and word operators" {
 }
 
 ///|
+test "IDL whitespace separates complete identifiers" {
+  for
+    separator in [
+      "\u{a0}", "\u{1680}", "\u{2003}", "\u{2028}", "\u{3000}", "\u{feff}",
+    ] {
+    assert_eq(spans("IF" + separator + "THEN"), [
+      (0, 2, Some("keyword")),
+      (2, 3, None),
+      (3, 7, Some("keyword")),
+    ])
+  }
+}
+
+///|
 test "IDL matches numeric prefixes and preserves incomplete exponents" {
   assert_eq(spans("-0x2F .25D-2 1E+ +"), [
     (0, 5, Some("number")),

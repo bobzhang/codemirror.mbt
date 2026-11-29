@@ -19,13 +19,32 @@ let word_styles : Map[String, String] = {
 }
 
 ///|
+fn non_ascii_name_unit(c : UInt16) -> Bool {
+  c >= 0xA1 && !@tokenizer.is_space(c)
+}
+
+///|
 fn read_token(line : String, pos : Int32) -> (Int32, String?) {
   let end = @tokenizer.whitespace_end(line, pos)
   if end > pos || pos >= line.length() {
     return (end, None)
   }
-  if line[pos] == ';' {
+  let c = line[pos]
+  if c == ';' {
     return (line.length(), Some("comment"))
+  }
+  if c is ('a'..<='z' | 'A'..<='Z' | '_') || c >= 0xA1 {
+    let end = @lexer.take_while(line, pos, @lexer.ascii_word)
+    if line.get(end) is Some(u) && non_ascii_name_unit(u) {
+      // Only ASCII names occur in the vocabulary. Consume the whole identifier
+      // using source offsets even if a JS delimiter split its first scalar.
+      let close = @lexer.take_while(line, end + 1, u => {
+        @lexer.ascii_word(u) || non_ascii_name_unit(u)
+      })
+      return (close, Some("variable"))
+    }
+    let word = line.clamped_view(start=pos, end~).to_lower().to_owned()
+    return (end, Some(word_styles.get(word).unwrap_or("variable")))
   }
   lexmatch line.clamped_view(start=pos) with longest {
     (re"^[+\-]?0x[0-9A-Fa-f]+" as n, after=_) =>
@@ -34,14 +53,6 @@ fn read_token(line : String, pos : Int32) -> (Int32, String?) {
       (pos + n.length(), Some("number"))
     (re"^\"([^\"]|\"\")*\"" as s, after=_) => (pos + s.length(), Some("string"))
     (re"^'([^']|'')*'" as s, after=_) => (pos + s.length(), Some("string"))
-    (
-      re"^[_a-zA-Z\u{a1}-\u{10ffff}][_a-zA-Z0-9\u{a1}-\u{10ffff}]*" as w,
-      after=_,
-    ) =>
-      (
-        pos + w.length(),
-        Some(word_styles.get(w.to_lower().to_owned()).unwrap_or("variable")),
-      )
     (re"^[+\-*&=<>/@#~$]", after=_) => (pos + 1, Some("operator"))
     _ => (pos + 1, None)
   }
