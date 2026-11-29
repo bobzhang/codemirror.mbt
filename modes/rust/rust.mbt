@@ -200,13 +200,24 @@ fn State::word(self : State, line : String, pos : Int32) -> (Int32, String?) {
 fn metadata_end(line : String, pos : Int32) -> Int32? {
   let bracket = if line.get(pos + 1) == Some('!') { pos + 2 } else { pos + 1 }
   guard line.get(bracket) == Some('[') else { return None }
-  let mut last = None
-  for i = bracket + 1; i < line.length() && dot(line[i]); i = i + 1 {
-    if line[i] == ']' {
-      last = Some(i + 1)
+  let from = bracket + 1
+  let rest = line.unsafe_view(start=from, end=line.length())
+  guard rest.rev_find_code_unit(']') is Some(last) else { return None }
+  let mut end = from + last + 1
+  // The pinned greedy dot stops at the first JavaScript line separator.
+  for separator in [('\r' : UInt16), '\n', 0x2028, 0x2029] {
+    if line.unsafe_view(start=from, end~).find_code_unit(separator) is Some(i) {
+      end = from + i
     }
   }
-  last
+  if end == from + last + 1 {
+    Some(end)
+  } else {
+    line
+    .unsafe_view(start=from, end~)
+    .rev_find_code_unit(']')
+    .map(i => from + i + 1)
+  }
 }
 
 ///|
@@ -287,12 +298,17 @@ fn State::literal(self : State, line : String, pos : Int32) -> (Int32, String?) 
       Some("string"),
     )
   }
+  if !quoted {
+    let rest = line.unsafe_view(start=pos, end=line.length())
+    let end = if raw_hash { rest.find("\"#") } else { rest.find_code_unit('"') }
+    return (end.map(i => pos + i).unwrap_or(line.length()), Some("string"))
+  }
   for i = pos; i < line.length(); {
     let c = line[i]
-    if c == '"' && (!raw_hash || line.get(i + 1) == Some('#')) {
+    if c == '"' {
       break (i, Some("string"))
     }
-    if quoted && c == '\\' {
+    if c == '\\' {
       if line.get(i + 1) is Some(next) {
         if !dot(next) {
           // The original nullable string rule stalls before this escape.

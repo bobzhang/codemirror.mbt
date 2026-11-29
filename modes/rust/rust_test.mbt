@@ -54,3 +54,12 @@ test "escaped JS line separators and astral characters make progress inside stri
   assert_true(r.iter().all(x => x.1 == Some("string")))
   assert_eq(@rust.tokenize("r\"a\r\n\r\"\n").length(), 4)
 }
+
+///|
+test "greedy attributes end at the last bracket before a JS line separator" {
+  let s = @rust.State::new()
+  let a = styled(s, "#[a] #[b]\u{2028} #[c]")
+  assert_true(a.contains(("#[a] #[b]", Some("meta"))))
+  assert_true(a.contains(("#[c]", Some("meta"))))
+  assert_false(styled(s, "#[x\u{2029}]").iter().any(t => t.1 == Some("meta")))
+}
