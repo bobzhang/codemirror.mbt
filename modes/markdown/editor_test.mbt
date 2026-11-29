@@ -48,4 +48,6 @@ test "a parent-consumed prefix participates in closing-fence eligibility" {
   assert_eq(run("{{x}}  ~~~", 5, 0), Some("comment"))
   assert_eq(run("    ~~~", 3, 0), Some("comment"))
   assert_eq(run("{{x}}  ~~~", 5, 5), Some("em"))
+  assert_eq(run("  ~~~", 0, 2), Some("em"))
+  assert_eq(run("xx~~~", 0, 2), Some("comment"))
 }
