@@ -108,6 +108,23 @@ ADDON_CASES.runmode_markdown=async()=>{
   narrow.token(headingStream,headingState)
   headingStream.start=headingStream.pos
   boundedReads(heading.length,256,()=>[narrow.token(headingStream,headingState),headingStream.pos])
+  function budgetAt(line,at,opening) {
+    const stream=new CodeMirror.StringStream(line), state=CodeMirror.startState(narrow)
+    if(opening) {
+      const first=new CodeMirror.StringStream(opening)
+      while(!first.eol()){first.start=first.pos;narrow.token(first,state)}
+    }
+    while(stream.pos<at){stream.start=stream.pos;narrow.token(stream,state)}
+    stream.start=stream.pos
+    boundedReads(line.length,512,()=>[narrow.token(stream,state),stream.pos])
+  }
+  for(const [open,close] of [['(',')'],['[',']']]){
+    budgetAt('[x]'+open+'a'.repeat(32)+open+open+'x'+close.repeat(3)+' '+'😀'.repeat(16384),4)
+  }
+  budgetAt('a  b'+' '.repeat(32768),1)
+  budgetAt('*x'+'*'.repeat(32768),0)
+  budgetAt('~x'+'~'.repeat(32768),0,'~~~javascript')
+  for(const opening of ['~~~','~~~javascript']) budgetAt(' x'+' '.repeat(32768),0,opening)
   const labels='['.repeat(2048), stream=new CodeMirror.StringStream(labels), nestedLabelState=CodeMirror.startState(narrow)
   boundedReads(labels.length,labels.length*128,()=>{
     let n=0, last

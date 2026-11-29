@@ -48,3 +48,49 @@ test "closing fences retain their physical suffix across moving hidden origins" 
     }
   }
 }
+
+///|
+test "a partial target index only answers when the examined units determine a match" {
+  fn reference(line : String, start : Int32) -> Int32 {
+    let mut nested = false
+    for i = start; i < line.length(); {
+      match line[i] {
+        '\\' => {
+          guard line.get(i + 1) is Some(c) && dot(c) else { break -1 }
+          continue i + 2
+        }
+        '(' => {
+          if nested {
+            break -1
+          }
+          nested = true
+        }
+        ')' => {
+          if !nested {
+            break i
+          }
+          nested = false
+        }
+        _ => ()
+      }
+      continue i + 1
+    } nobreak {
+      -1
+    }
+  }
+  for
+    line in [
+      "abc((q)))tail", "a(b)c(d)e)", "a\\(b)\\)x", "(a\\\nb)c)", "abc\\", "a(bc",
+    ] {
+    for start in 0..<line.length() {
+      for end in (start + 1)..<=line.length() {
+        let known = link_closers(line, start, end, '(', ')')
+        for i in start..<end {
+          if known[i - start] != -2 {
+            assert_eq(known[i - start], reference(line, i))
+          }
+        }
+      }
+    }
+  }
+}

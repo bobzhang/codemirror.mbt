@@ -344,20 +344,9 @@ fn[T] Cursor::continued_title(self : Cursor[T], closing : String) -> Bool {
 // The first ']' or ECMAScript line terminator determines every nested label
 // lookup in the intervening text. A rewind can extend the known run to its left.
 fn Lookahead::label_boundary(self : Lookahead, from : Int32) -> Int32 {
-  let (limit, next) = match self.label {
-    Some((start, end)) if start <= from && from <= end => return end
-    Some((start, end)) if from < start => (start, end)
-    _ => (self.line.length(), self.line.length())
-  }
-  let end = for i in from..<limit {
-    if self.line[i] == ']' || !dot(self.line[i]) {
-      break i
-    }
-  } nobreak {
-    next
-  }
-  self.label = Some((from, end))
-  end
+  let run = scanned_run(self.line, from, self.label, c => c != ']' && dot(c))
+  self.label = Some(run)
+  run.1
 }
 
 ///|
@@ -377,11 +366,17 @@ fn[T] Cursor::link_body(self : Cursor[T], closing : String) -> Unit {
   let open : UInt16 = if close == ')' { '(' } else { '[' }
   let ahead = (self.lookahead)()
   let cached = if close == ')' { ahead.parens } else { ahead.brackets }
-  if cached is Some((origin, hits)) && from >= origin {
-    if hits[from - origin] >= 0 {
-      self.pos += hits[from - origin] - from
+  if cached is Some((origin, hits)) &&
+    from >= origin &&
+    from - origin < hits.length() - 2 {
+    let hit = hits[from - origin]
+    if hit >= 0 {
+      self.pos += hit - from
+      return
     }
-    return
+    if hit == -1 {
+      return
+    }
   }
   let mut nested = false
   let mut i = from
@@ -409,11 +404,8 @@ fn[T] Cursor::link_body(self : Cursor[T], closing : String) -> Unit {
   // Ordinary successful links scan only the text they consume. A long failed
   // match, however, leaves the next raw callback just one unit further along.
   if i - from >= 32 {
-    let origin = match cached {
-      Some((_, old)) => (from - old.length()).max(0)
-      None => from
-    }
-    let hits = (origin, link_closers(line, origin, open, close))
+    let stop = (i + 1).min(line.length())
+    let hits = (from, link_closers(line, from, stop, open, close))
     if close == ')' {
       ahead.parens = Some(hits)
     } else {
@@ -438,7 +430,8 @@ priv struct Lookahead {
   line : String
   mut fence : FenceSuffix?
   mut label : (Int32, Int32)?
-  mut first_trailing_space : Int32?
+  mut spaces : (Int32, Int32)?
+  mut indentation : (Int32, Int32)?
   mut parens : (Int32, FixedArray[Int32])?
   mut brackets : (Int32, FixedArray[Int32])?
 }
@@ -449,7 +442,8 @@ fn Lookahead::new(line : String) -> Lookahead {
     line,
     fence: None,
     label: None,
-    first_trailing_space: None,
+    spaces: None,
+    indentation: None,
     parens: None,
     brackets: None,
   }
@@ -459,20 +453,38 @@ fn Lookahead::new(line : String) -> Lookahead {
 fn[T] Cursor::remaining_spaces(self : Cursor[T]) -> Bool {
   let from = slice_index(self.string, self.pos)
   guard self.string.get(from) == Some(' ') else { return false }
-  from >= (self.lookahead)().trailing_spaces()
+  (self.lookahead)().space_end(from) == self.string.length()
 }
 
 ///|
-fn Lookahead::trailing_spaces(self : Lookahead) -> Int32 {
-  if self.first_trailing_space is Some(first) {
-    return first
+// Only extend the known contiguous run when a query lies outside it.
+// The first rejected unit determines the result for every offset in the run.
+fn scanned_run(
+  line : String,
+  from : Int32,
+  previous : (Int32, Int32)?,
+  accept : (UInt16) -> Bool,
+) -> (Int32, Int32) {
+  let (limit, next) = match previous {
+    Some((start, end)) if start <= from && from <= end => return (start, end)
+    Some((start, end)) if from < start => (start, end)
+    _ => (line.length(), line.length())
   }
-  let mut first = self.line.length()
-  while first > 0 && self.line[first - 1] == ' ' {
-    first -= 1
+  let end = for i in from..<limit {
+    if !accept(line[i]) {
+      break i
+    }
+  } nobreak {
+    next
   }
-  self.first_trailing_space = Some(first)
-  first
+  (from, end)
+}
+
+///|
+fn Lookahead::space_end(self : Lookahead, from : Int32) -> Int32 {
+  let run = scanned_run(self.line, from, self.spaces, c => c == ' ')
+  self.spaces = Some(run)
+  run.1
 }
 
 ///|
@@ -482,13 +494,16 @@ fn Lookahead::trailing_spaces(self : Lookahead) -> Int32 {
 fn link_closers(
   line : String,
   from : Int32,
+  stop : Int32,
   open : UInt16,
   close : UInt16,
 ) -> FixedArray[Int32] {
-  let hits = FixedArray::make(line.length() - from + 2, -1)
-  let mut nested = -1
-  let mut nested_after_next = -1
-  for j = line.length() - from - 1; j >= 0; j = j - 1 {
+  // -1 is a proven failure; -2 needs input beyond the examined region.
+  let boundary = if stop == line.length() { -1 } else { -2 }
+  let hits = FixedArray::make(stop - from + 2, boundary)
+  let mut nested = boundary
+  let mut nested_after_next = boundary
+  for j = stop - from - 1; j >= 0; j = j - 1 {
     let i = from + j
     let old_nested = nested
     let c = line[i]
@@ -503,6 +518,7 @@ fn link_closers(
         hits[j] = hits[j + 2]
         nested = nested_after_next
       } else {
+        hits[j] = -1
         nested = -1
       }
     } else {
@@ -514,47 +530,36 @@ fn link_closers(
 }
 
 ///|
-// A closer can occur only in the final run of identical fence markers. The
-// whitespace immediately before it can supply indentation for a virtual line.
+// An observed marker run and its trailing spaces. Only a syntactically valid
+// closer needs to inspect the indentation to the left of its marker.
 priv struct FenceSuffix {
-  indent : Int32
-  ascii_indent : Int32
+  mut indent : Int32
+  mut ascii_indent : Int32
   marker : Int32
   end : Int32
-  tabs : Array[Int32] // Descending physical offsets within the indentation.
+  closes : Bool
+  tabs : Array[Int32] // Descending offsets in the verified indentation.
 }
 
 ///|
-fn Lookahead::fence_suffix(self : Lookahead) -> FenceSuffix {
-  if self.fence is Some(saved) {
-    return saved
-  }
+fn Lookahead::fence_suffix(self : Lookahead, at : Int32) -> FenceSuffix {
   let line = self.line
-  let end = self.trailing_spaces()
-  let mut marker = end
-  let mut indent = end
-  let mut ascii_indent = end
-  let tabs = []
-  if end > 0 && line[end - 1] is ('~' | '`') {
-    let c = line[end - 1]
-    while marker > 0 && line[marker - 1] == c {
-      marker -= 1
-    }
-    indent = marker
-    ascii_indent = marker
-    while indent > 0 {
-      let unit = line[indent - 1]
-      guard @tokenizer.is_space(unit) else { break }
-      if indent == ascii_indent && unit is (' ' | '\t') {
-        ascii_indent -= 1
-      }
-      if unit == '\t' {
-        tabs.push(indent - 1)
-      }
-      indent -= 1
-    }
+  let marker = line[at]
+  let previous = match self.fence {
+    Some(saved) if saved.marker <= at && at < saved.end => return saved
+    Some(saved) if line[saved.marker] == marker =>
+      Some((saved.marker, saved.end))
+    _ => None
   }
-  let suffix = { indent, ascii_indent, marker, end, tabs, }
+  let (start, end) = scanned_run(line, at, previous, c => c == marker)
+  let suffix = {
+    indent: start,
+    ascii_indent: start,
+    marker: start,
+    end,
+    closes: self.space_end(end) == line.length(),
+    tabs: [],
+  }
   self.fence = Some(suffix)
   suffix
 }
@@ -567,20 +572,42 @@ fn Lookahead::fence_indent(
   from : Int32,
   child~ : Bool = false,
 ) -> (Int32, Int32)? {
-  let suffix = self.fence_suffix()
-  let first = origin.min(from)
-  // A virtual origin can fall inside the marker run. Characters before it
-  // belong to the host and cannot count toward the closing fence length.
-  let marker = first.max(suffix.marker)
-  // A delegated mode gets to consume non-ASCII indentation itself. A child
-  // inside a multiline comment can consume the marker in that same callback.
-  guard (!child || from >= suffix.ascii_indent) &&
-    first >= suffix.indent &&
-    origin.max(from) <= marker &&
-    suffix.end - marker >= opening.length() &&
-    self.line[marker] == opening[0] else {
+  let line = self.line
+  let run = scanned_run(line, from, self.indentation, @tokenizer.is_space)
+  self.indentation = Some(run)
+  let marker = run.1
+  guard marker >= origin && line.get(marker) == Some(opening[0]) else {
     return None
   }
+  let suffix = self.fence_suffix(marker)
+  guard suffix.closes && suffix.end - marker >= opening.length() else {
+    return None
+  }
+  // An origin inside the marker run hides all its earlier markers. Its own
+  // remaining run can close only when the callback is at that exact origin.
+  if marker > suffix.marker {
+    return if from == marker && origin == marker {
+      Some((marker, 0))
+    } else {
+      None
+    }
+  }
+  let first = origin.min(from)
+  while suffix.indent > first {
+    let i = suffix.indent - 1
+    let unit = line[i]
+    guard @tokenizer.is_space(unit) else { return None }
+    if suffix.indent == suffix.ascii_indent && unit is (' ' | '\t') {
+      suffix.ascii_indent = i
+    }
+    if unit == '\t' {
+      suffix.tabs.push(i)
+    }
+    suffix.indent = i
+  }
+  // A nested mode decides whether it consumes non-ASCII indentation together
+  // with the marker, e.g. as one token inside a multiline comment.
+  guard !child || from >= suffix.ascii_indent else { return None }
   let tabs = if suffix.tabs.is_empty() {
     0
   } else {
