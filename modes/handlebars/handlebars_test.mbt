@@ -89,3 +89,14 @@ test "arrow parameter lookbehind can cross preceding template tags" {
   assert_true(row.contains({ start: 17, end: 18, style: Some("variable"), }))
   assert_true(row.contains({ start: 20, end: 21, style: Some("variable"), }))
 }
+
+///|
+test "TypeScript return annotation indices match the editor across islands" {
+  for annotation in ["T", "T[]", "Box<T>", "{key:T}"] {
+    let js = @javascript.State::new(dialect=TypeScript)
+    let s = @handlebars.State::new(base=source => js.line_reader(source))
+    let text = "const f=x=>{{!a}}(y):" + annotation + "=>y;{{!b}}"
+    let ys = styled(s, text).filter(t => t.0 == "y")
+    assert_eq(ys, [("y", Some("variable")), ("y", Some("variable"))])
+  }
+}
