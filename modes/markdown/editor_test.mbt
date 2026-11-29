@@ -51,3 +51,42 @@ test "a parent-consumed prefix participates in closing-fence eligibility" {
   assert_eq(run("  ~~~", 0, 2), Some("em"))
   assert_eq(run("xx~~~", 0, 2), Some("comment"))
 }
+
+///|
+test "a host can replace fence text at every split in the permitted indentation" {
+  let mode = @mode.get_mode(
+    @mode.ModeConfig::new(),
+    @mode.ModeSpec::new("markdown"),
+  )
+  for cut in 0..<=3 {
+    for indent in cut..<=4 {
+      for
+        (before, after, valid) in [
+          ("~~", "~~~", true),
+          ("~~~ + x", "~~~", true),
+          ("~~~", "~~ + x", false),
+        ] {
+        // The host can also rewind a callback to an earlier split of this stream.
+        let state = @mode.start_state(mode)
+        ignore(state.token(@mode.StringStream::new("~~~unknown")))
+        let stream = @mode.StringStream::new("   " + before)
+        ignore(state.token(stream))
+        let copy = state.copy()
+        stream.string = " ".repeat(indent) + after
+        for current in [state, copy] {
+          stream.pos = cut
+          while !stream.eol() {
+            stream.start = stream.pos
+            ignore(current.token(stream))
+            assert_true(stream.pos > stream.start)
+          }
+          let next = current.token(@mode.StringStream::new("*next*"))
+          assert_eq(
+            next,
+            Some(if valid && indent <= 3 { "em" } else { "comment" }),
+          )
+        }
+      }
+    }
+  }
+}

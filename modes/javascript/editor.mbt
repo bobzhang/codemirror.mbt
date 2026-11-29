@@ -10,6 +10,15 @@ impl @mode.ModeState for State with fn token(self, stream) {
     pos: stream.pos,
     start: stream.start,
     line_start: stream.line_start,
+    closing_delimiter: (needle, from) => {
+      @tokenizer.closing_delimiter(stream.string, needle, from)
+    },
+    find_literal: (needle, from) => {
+      stream.string
+      .unsafe_view(start=from, end=stream.string.length())
+      .find(needle[:])
+      .map(i => from + i)
+    },
     whitespace_end: () => @tokenizer.whitespace_end(stream.string, 0),
     column: () => stream.column(),
     indentation: () => stream.indentation(),
@@ -206,6 +215,8 @@ fn Cursor::empty() -> Cursor {
     pos: 0,
     start: 0,
     line_start: 0,
+    find_literal: (_, _) => None,
+    closing_delimiter: (_, _) => (None, false),
     whitespace_end: () => 0,
     column: () => 0,
     indentation: () => 0,

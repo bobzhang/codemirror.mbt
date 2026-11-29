@@ -8,11 +8,30 @@ ADDON_CASES.runmode_markdown=async()=>{
     '1) [label](x(y)z "tip") and ![alt](img) <https://a.b> <a@b.c>',
     '😀*😀* \\😀  ','<div><script>let z="😀"</script>','**in HTML**</div> **outside**',
     '```cmake','set(VAR "start','continued")','```','*end*','~~~unknown','*code*','~~~~',
-    '<😀@x>','[r]: u','A \t B','[ref]: http://example',' (title)','[link][ref]']
+    '<😀@x>','[r]: u','A \t B','[ref]: http://example',' (title)','[link][ref]',
+    '[x]('+'a'.repeat(80)+'\\) and [y](z)', '[x]['+'a'.repeat(80)+'\\] [b]',
+    '[x]('+'ab'.repeat(40)+'(x(y)) tail)', 'middle'+' '.repeat(72)+'x'+' '.repeat(80)]
+  const mode = CodeMirror.getMode({}, {name:'markdown', fencedCodeBlockDefaultMode:'javascript'})
+  function changeFence(before,after) {
+    const state=CodeMirror.startState(mode), open=new CodeMirror.StringStream('~~~javascript')
+    while(!open.eol()) { open.start=open.pos; mode.token(open,state) }
+    const stream=new CodeMirror.StringStream(before)
+    mode.token(stream,state)
+    const copy=CodeMirror.copyState(mode,state)
+    stream.start=stream.pos
+    stream.string=after
+    return [state,copy].map(current=>{
+      stream.pos=stream.start
+      const style=mode.token(stream,current), end=stream.pos
+      return [style,end,mode.token(new CodeMirror.StringStream('*next*'),current)]
+    })
+  }
+  const changed=[changeFence('  ~~~','  ~~~ + x'),changeFence('  ~~~ + x','  ~~~'),
+    changeFence('  ~~','  ~~~')]
   const host=document.body.appendChild(document.createElement('div'))
   const editor=CodeMirror(host,{mode:options,value:data.join('\n')})
   try {
     const parsed=data.map((_,i)=>editor.getLineTokens(i,true).map(t=>[t.start,t.end,t.type]))
-    return JSON.stringify([parsed,runModeTranscript(options,data.join('\n')),runModeTranscript('text/x-markdown',demo)])
+    return JSON.stringify([changed,parsed,runModeTranscript(options,data.join('\n')),runModeTranscript('text/x-markdown',demo)])
   } finally {host.remove()}
 }

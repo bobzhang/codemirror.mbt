@@ -2,20 +2,11 @@
 // HTML-embedding "php" mode itself is in modes/php.
 
 ///|
-let php_var_re : RegExp = re("^\\$[a-zA-Z_][a-zA-Z0-9_]*")
-
-///|
-let php_obj_op_re : RegExp = re("^->\\w")
-
-///|
-let php_interp_re : RegExp = re("^(\\$[a-zA-Z_][a-zA-Z0-9_]*|\\$\\{)")
-
-///|
 /// The steps of the two interpolation sequences: patterns (regexp or
 /// literal string) and their styles.
 priv enum SeqPattern {
   Lit(String)
-  Re(RegExp)
+  Re(Matcher)
 }
 
 ///|
@@ -24,14 +15,14 @@ let php_sequences : Array[Array[Array[(SeqPattern, String?)]]] = [
   [
     [(Lit("["), None)],
     [
-      (Re(re("^\\d[\\w\\.]*")), Some("number")),
-      (Re(re("^\\$[a-zA-Z_][a-zA-Z0-9_]*")), Some("variable-2")),
-      (Re(re("^[\\w\\$]+")), Some("variable")),
+      (Re(php_index_number), Some("number")),
+      (Re(php_variable), Some("variable-2")),
+      (Re(php_index_word), Some("variable")),
     ],
     [(Lit("]"), None)],
   ],
   // Object operator
-  [[(Lit("->"), None)], [(Re(re("^[\\w]+")), Some("variable"))]],
+  [[(Lit("->"), None)], [(Re(php_member), Some("variable"))]],
 ]
 
 ///|
@@ -40,8 +31,8 @@ fn php_match_sequence(
   step : Int32,
   closing : String,
   escapes : Bool,
-  stream : @mode.StringStream,
-  state : CState,
+  stream : Cursor,
+  state : State,
 ) -> String? {
   let list = php_sequences[kind]
   if step >= list.length() {
@@ -71,8 +62,8 @@ fn php_match_sequence(
 
 ///|
 fn php_string(
-  stream : @mode.StringStream,
-  state : CState,
+  stream : Cursor,
+  state : State,
   closing : String,
   escapes : Bool,
 ) -> String? {
@@ -83,13 +74,13 @@ fn php_string(
     return Some("string")
   }
   // Simple syntax
-  if escapes && stream.matches(php_var_re) {
+  if escapes && stream.matches(php_variable) {
     // After the variable name there may appear array or object operator.
     if stream.match_str("[", consume=false) {
       // Match array operator
       state.tokenize = Some(PhpSeq(0, 0, closing, escapes))
     }
-    if stream.matches(php_obj_op_re, consume=false) {
+    if stream.matches(php_object_access, consume=false) {
       // Match object operator
       state.tokenize = Some(PhpSeq(1, 0, closing, escapes))
     }
@@ -103,7 +94,7 @@ fn php_string(
           !escapes ||
           (
             !stream.match_str("{$", consume=false) &&
-            !stream.matches(php_interp_re, consume=false)
+            !stream.matches(php_interpolation, consume=false)
           )
         ) {
     if !escaped && stream.match_str(closing) {
@@ -117,26 +108,14 @@ fn php_string(
 }
 
 ///|
-let heredoc_start_re : RegExp = re("^<<\\s*")
-
-///|
-let quote_char_re : RegExp = re("['\"]")
-
-///|
-let heredoc_word_re : RegExp = re("[\\w\\.]")
-
-///|
-let php_ident_re : RegExp = re("[\\w\\$_]")
-
-///|
-fn php_skip_line_comment(stream : @mode.StringStream) -> Unit {
+fn php_skip_line_comment(stream : Cursor) -> Unit {
   while !stream.eol() && !stream.match_str("?>", consume=false) {
     ignore(stream.next())
   }
 }
 
 ///|
-fn php_dialect() -> Dialect {
+fn php_dialect() -> Conf {
   dialect(
     keywords=words(php_keywords),
     block_keywords=words(
@@ -148,19 +127,16 @@ fn php_dialect() -> Dialect {
     multi_line_strings=true,
     chars={
       "$": (stream, _state) => {
-        ignore(stream.eat_while_re(php_ident_re))
+        ignore(stream.eat_while(php_identifier_char))
         Some(Some("variable-2"))
       },
       "<": (stream, state) => {
-        match stream.match_re(heredoc_start_re) {
+        match stream.match_length(heredoc_start) {
           Some(before) => {
-            let quoted = stream.eat_re(quote_char_re)
-            ignore(stream.eat_while_re(heredoc_word_re))
-            let cur = stream.current()
-            let delim = @js.str_slice(
-              cur,
-              before.text().length() + (if quoted is Some(_) { 2 } else { 1 }),
-              cur.length(),
+            let quoted = stream.eat_if(quote_char)
+            ignore(stream.eat_while(heredoc_word_char))
+            let delim = stream.current_from(
+              before + (if quoted is Some(_) { 2 } else { 1 }),
             )
             match quoted {
               Some(q) => ignore(stream.eat(q))
@@ -214,23 +190,4 @@ fn php_dialect() -> Dialect {
       },
     },
   )
-}
-
-///|
-fn register_php() -> Unit {
-  let hint = JsVal::array()
-  for list in [php_keywords, php_atoms, php_builtin] {
-    for w in @js.str_split(list, " ") {
-      hint.push(JsVal::from_string(w))
-    }
-  }
-  @mode.register_helper("hintWords", "php", hint)
-  @mode.register_helper("wordChars", "php", re("[\\w$]").to_jsval())
-  @mode.define_mime("text/x-php", {
-    name: "clike",
-    options: {
-      "dialect": Json::string("php"),
-      "helperType": Json::string("php"),
-    },
-  })
 }

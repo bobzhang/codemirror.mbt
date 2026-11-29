@@ -1,269 +1,408 @@
-// Common Lisp mode (port of mode/commonlisp/commonlisp.js).
-
-///|
-using @js {type RegExp}
-
-///|
-let special_form : RegExp = RegExp::new(
-  "^(block|let*|return-from|catch|load-time-value|setq|eval-when|locally|symbol-macrolet|flet|macrolet|tagbody|function|multiple-value-call|the|go|multiple-value-prog1|throw|if|progn|unwind-protect|labels|progv|let|quote)$",
-)
-
-///|
-let assume_body : RegExp = RegExp::new(
-  "^with|^def|^do|^prog|case$|^cond$|bind$|when$|unless$",
-)
-
-///|
-let num_literal : RegExp = RegExp::new(
-  "^(?:[+\\-]?(?:\\d+|\\d*\\.\\d+)(?:[efd][+\\-]?\\d+)?|[+\\-]?\\d+(?:\\/[+\\-]?\\d+)?|#b[+\\-]?[01]+|#o[+\\-]?[0-7]+|#x[+\\-]?[\\da-f]+)",
-)
-
-///|
-let symbol : RegExp = RegExp::new("[^\\s'`,@()\\[\\]\";]")
-
-///|
-let quote_re : RegExp = RegExp::new("['`,@]")
-
-///|
-let reader_re : RegExp = RegExp::new("[+\\-=\\.']")
-
-///|
-let digit_re : RegExp = RegExp::new("\\d")
-
-///|
-let digits_hash_re : RegExp = RegExp::new("^\\d*#")
-
 ///|
 priv enum IndentTo {
-  Null
+  Pending
   Next
   At(Int32)
 }
 
 ///|
-/// Contexts are shared between copies of the state, as in the original.
-priv struct Ctx {
-  prev : Ctx?
+// CodeMirror's copies share the active indentation contexts.
+priv struct Context {
+  prev : Context?
   start : Int32
-  mut indent_to : IndentTo
+  mut indent : IndentTo
 }
 
 ///|
-priv enum Tok {
+priv enum Phase {
   Base
-  InString
-  InComment
+  Quoted
+  Comment
 }
 
 ///|
-priv struct LispState {
-  indent_unit : Int32
-  /// The type of the current token (a closure variable of the original).
-  type_ : Ref[String?]
-  mut ctx : Ctx
-  mut last_type : String?
-  mut tokenize : Tok
+priv enum Kind {
+  Other
+  Space
+  Open
+  Close
+  Symbol
 }
 
 ///|
-fn read_sym(stream : @mode.StringStream) -> String {
-  while stream.next() is Some(ch) {
-    if ch == "\\" {
-      ignore(stream.next())
-    } else if !symbol.matches(ch) {
-      stream.back_up(1)
-      break
-    }
-  }
-  stream.current()
+pub struct State {
+  priv indent_unit : Int32
+  priv mut phase : Phase
+  priv mut ctx : Context
+  priv mut last : Kind
 }
 
 ///|
-fn base(stream : @mode.StringStream, state : LispState) -> String? {
-  if stream.eat_space() {
-    state.type_.val = Some("ws")
-    return None
+/// Start a Common Lisp document with the editor's default indentation unit.
+pub fn State::new(indent_unit~ : Int32 = 2) -> State {
+  {
+    indent_unit,
+    phase: Base,
+    ctx: { prev: None, start: 0, indent: At(0), },
+    last: Other,
   }
-  if stream.matches(num_literal) {
-    return Some("number")
-  }
-  let mut ch = stream.next().unwrap_or("undefined")
-  if ch == "\\" {
-    ch = stream.next().unwrap_or("undefined")
-  }
-  if ch == "\"" {
-    state.tokenize = InString
-    in_string(stream, state)
-  } else if ch == "(" {
-    state.type_.val = Some("open")
-    Some("bracket")
-  } else if ch == ")" || ch == "]" {
-    state.type_.val = Some("close")
-    Some("bracket")
-  } else if ch == ";" {
-    stream.skip_to_end()
-    state.type_.val = Some("ws")
-    Some("comment")
-  } else if quote_re.matches(ch) {
-    None
-  } else if ch == "|" {
-    if stream.skip_to("|") {
-      ignore(stream.next())
-      Some("symbol")
-    } else {
-      stream.skip_to_end()
-      Some("error")
-    }
-  } else if ch == "#" {
-    let ch = stream.next().unwrap_or("undefined")
-    if ch == "(" {
-      state.type_.val = Some("open")
-      Some("bracket")
-    } else if reader_re.matches(ch) {
-      None
-    } else if digit_re.matches(ch) && stream.matches(digits_hash_re) {
-      None
-    } else if ch == "|" {
-      state.tokenize = InComment
-      in_comment(stream, state)
-    } else if ch == ":" {
-      ignore(read_sym(stream))
-      Some("meta")
-    } else if ch == "\\" {
-      ignore(stream.next())
-      ignore(read_sym(stream))
-      Some("string-2")
-    } else {
-      Some("error")
-    }
+}
+
+///|
+priv struct Cursor {
+  line : String
+  start : Int32
+  mut pos : Int32
+  origin : Int32
+  column : () -> Int32
+}
+
+///|
+fn slice_index(line : String, i : Int32) -> Int32 {
+  if i < 0 {
+    (line.length() + i).max(0)
   } else {
-    let name = read_sym(stream)
-    if name == "." {
-      return None
-    }
-    state.type_.val = Some("symbol")
-    let first = @js.str_char_at(name, 0)
-    if name == "nil" || name == "t" || first == ":" {
-      return Some("atom")
-    }
-    if state.last_type == Some("open") &&
-      (special_form.matches(name) || assume_body.matches(name)) {
-      return Some("keyword")
-    }
-    if first == "&" {
-      return Some("variable-2")
-    }
-    Some("variable")
+    i.min(line.length())
   }
 }
 
 ///|
-fn in_string(stream : @mode.StringStream, state : LispState) -> String? {
-  let mut escaped = false
-  while stream.next() is Some(next) {
-    if next == "\"" && !escaped {
-      state.tokenize = Base
+fn Cursor::current(s : Cursor) -> StringView {
+  let a = slice_index(s.line, s.start)
+  let end = slice_index(s.line, s.pos).max(a)
+  s.line.unsafe_view(start=a, end~)
+}
+
+///|
+fn Cursor::next(s : Cursor) -> UInt16? {
+  let c = s.line.get(s.pos)
+  if s.pos < s.line.length() {
+    s.pos += 1
+  }
+  c
+}
+
+///|
+fn symbol(c : UInt16) -> Bool {
+  !@tokenizer.is_space(c) &&
+  !(c is ('\'' | '`' | ',' | '@' | '(' | ')' | '[' | ']' | '"' | ';'))
+}
+
+///|
+fn read_symbol(s : Cursor) -> Unit {
+  while s.pos < s.line.length() {
+    let c = s.next()
+    if c == Some('\\') {
+      ignore(s.next())
+    } else if !(c is Some(n) && symbol(n)) {
+      s.pos -= 1
       break
     }
-    escaped = !escaped && next == "\\"
   }
-  Some("string")
 }
 
 ///|
-fn in_comment(stream : @mode.StringStream, state : LispState) -> String? {
-  let mut last = None
-  while stream.next() is Some(next) {
-    if next == "#" && last == Some("|") {
-      state.tokenize = Base
-      break
-    }
-    last = Some(next)
-  }
-  state.type_.val = Some("ws")
-  Some("comment")
+fn body(word : StringView) -> Bool {
+  word.has_prefix("with") ||
+  word.has_prefix("def") ||
+  word.has_prefix("do") ||
+  word.has_prefix("prog") ||
+  word.has_suffix("case") ||
+  word == "cond" ||
+  word.has_suffix("bind") ||
+  word.has_suffix("when") ||
+  word.has_suffix("unless")
 }
 
 ///|
-impl @mode.ModeState for LispState with fn copy(self) {
-  { ..self, }
-}
-
-///|
-impl @mode.ModeState for LispState with fn token(self, stream) {
-  let state = self
-  if stream.sol() && !(state.ctx.indent_to is At(_)) {
-    state.ctx.indent_to = At(state.ctx.start + 1)
-  }
-  state.type_.val = None
-  let style = match state.tokenize {
-    Base => base(stream, state)
-    InString => in_string(stream, state)
-    InComment => in_comment(stream, state)
-  }
-  let type_ = state.type_.val
-  if type_ != Some("ws") {
-    if state.ctx.indent_to is Null {
-      if type_ == Some("symbol") && assume_body.matches(stream.current()) {
-        state.ctx.indent_to = At(state.ctx.start + state.indent_unit)
-      } else {
-        state.ctx.indent_to = Next
+fn special(word : StringView) -> Bool {
+  match word {
+    "block"
+    | "return-from"
+    | "catch"
+    | "load-time-value"
+    | "setq"
+    | "eval-when"
+    | "locally"
+    | "symbol-macrolet"
+    | "flet"
+    | "macrolet"
+    | "tagbody"
+    | "function"
+    | "multiple-value-call"
+    | "the"
+    | "go"
+    | "multiple-value-prog1"
+    | "throw"
+    | "if"
+    | "progn"
+    | "unwind-protect"
+    | "labels"
+    | "progv"
+    | "quote" => true
+    _ => {
+      // The pinned expression spells this alternative as "let*".
+      if !word.has_prefix("le") {
+        return false
       }
-    } else if state.ctx.indent_to is Next {
-      state.ctx.indent_to = At(stream.column())
+      for i in 2..<word.length() {
+        if word.code_unit_at(i) != 't' {
+          return false
+        }
+      }
+      true
     }
-    state.last_type = type_
   }
-  if type_ == Some("open") {
-    state.ctx = {
-      prev: Some(state.ctx),
-      start: stream.column(),
-      indent_to: Null,
+}
+
+///|
+fn sign_end(line : String, i : Int32) -> Int32 {
+  if line.get(i) is Some('+' | '-') {
+    i + 1
+  } else {
+    i
+  }
+}
+
+///|
+fn digits(line : String, i : Int32) -> Int32 {
+  @lexer.take_while(line, i, c => c is ('0'..<='9'))
+}
+
+///|
+fn number_end(line : String, i : Int32) -> Int32 {
+  if line.get(i) == Some('#') {
+    let radix = line.get(i + 1)
+    if !(radix is Some('b' | 'o' | 'x')) {
+      return i
     }
-  } else if type_ == Some("close") {
-    state.ctx = state.ctx.prev.unwrap_or(state.ctx)
+    let start = sign_end(line, i + 2)
+    let end = @lexer.take_while(line, start, c => {
+      match radix {
+        Some('b') => c is ('0'..<='1')
+        Some('o') => c is ('0'..<='7')
+        _ => c is ('0'..<='9' | 'a'..<='f')
+      }
+    })
+    return if end > start { end } else { i }
+  }
+  let start = sign_end(line, i)
+  let end = if line.get(start) == Some('.') {
+    let k = digits(line, start + 1)
+    if k == start + 1 {
+      return i
+    }
+    k
+  } else {
+    let k = digits(line, start)
+    if k == start {
+      return i
+    }
+    k
+  }
+  if line.get(end) is Some('e' | 'f' | 'd') {
+    let p = sign_end(line, end + 1)
+    let k = digits(line, p)
+    if k > p {
+      return k
+    }
+  }
+  end
+}
+
+///|
+fn State::quoted(self : State, s : Cursor) -> (String?, Kind) {
+  let mut escaped = false
+  while s.pos < s.line.length() {
+    let c = s.next()
+    if c == Some('"') && !escaped {
+      self.phase = Base
+      break
+    }
+    escaped = !escaped && c == Some('\\')
+  }
+  (Some("string"), Other)
+}
+
+///|
+fn State::comment(self : State, s : Cursor) -> (String?, Kind) {
+  let mut bar = false
+  while s.pos < s.line.length() {
+    let c = s.next()
+    if bar && c == Some('#') {
+      self.phase = Base
+      break
+    }
+    bar = c == Some('|')
+  }
+  (Some("comment"), Space)
+}
+
+///|
+fn State::base(self : State, s : Cursor) -> (String?, Kind) {
+  if s.line.get(s.pos) is Some(c) && @tokenizer.is_space(c) {
+    s.pos = @tokenizer.whitespace_end(s.line, s.pos)
+    return (None, Space)
+  }
+  let i = slice_index(s.line, s.pos)
+  let end = number_end(s.line, i)
+  if end > i {
+    s.pos += end - i
+    return (Some("number"), Other)
+  }
+  let ch = s.next()
+  let ch = if ch == Some('\\') { s.next() } else { ch }
+  match ch {
+    Some('"') => {
+      self.phase = Quoted
+      self.quoted(s)
+    }
+    Some('(') => (Some("bracket"), Open)
+    Some(')' | ']') => (Some("bracket"), Close)
+    Some(';') => {
+      s.pos = s.line.length()
+      (Some("comment"), Space)
+    }
+    Some('\'' | '`' | ',' | '@') => (None, Other)
+    Some('|') => {
+      let a = s.pos.clamp(min=0, max=s.line.length())
+      if s.line.unsafe_view(start=a, end=s.line.length()).find_code_unit('|')
+        is Some(n) {
+        s.pos = a + n + 1
+        (Some("symbol"), Other)
+      } else {
+        s.pos = s.line.length()
+        (Some("error"), Other)
+      }
+    }
+    Some('#') =>
+      match s.next() {
+        Some('(') => (Some("bracket"), Open)
+        Some('+' | '-' | '=' | '.' | '\'') => (None, Other)
+        Some('0'..<='9') => {
+          let a = slice_index(s.line, s.pos)
+          let end = digits(s.line, a)
+          if s.line.get(end) == Some('#') {
+            s.pos += end + 1 - a
+            (None, Other)
+          } else {
+            (Some("error"), Other)
+          }
+        }
+        Some('|') => {
+          self.phase = Comment
+          self.comment(s)
+        }
+        Some(':') => {
+          read_symbol(s)
+          (Some("meta"), Other)
+        }
+        Some('\\') => {
+          ignore(s.next())
+          read_symbol(s)
+          (Some("string-2"), Other)
+        }
+        _ => (Some("error"), Other)
+      }
+    _ => {
+      read_symbol(s)
+      let word = s.current()
+      if word == "." {
+        return (None, Other)
+      }
+      let k = if word == "nil" || word == "t" || word.has_prefix(":") {
+        "atom"
+      } else if self.last is Open && (body(word) || special(word)) {
+        "keyword"
+      } else if word.has_prefix("&") {
+        "variable-2"
+      } else {
+        "variable"
+      }
+      (Some(k), Symbol)
+    }
+  }
+}
+
+///|
+fn State::read(self : State, s : Cursor) -> String? {
+  if s.pos == s.origin && !(self.ctx.indent is At(_)) {
+    self.ctx.indent = At(self.ctx.start + 1)
+  }
+  let (style, kind) = match self.phase {
+    Base => self.base(s)
+    Quoted => self.quoted(s)
+    Comment => self.comment(s)
+  }
+  if !(kind is Space) {
+    match self.ctx.indent {
+      Pending =>
+        self.ctx.indent = if kind is Symbol && body(s.current()) {
+          At(self.ctx.start + self.indent_unit)
+        } else {
+          Next
+        }
+      Next => self.ctx.indent = At((s.column)())
+      At(_) => ()
+    }
+    self.last = kind
+  }
+  if kind is Open {
+    self.ctx = { prev: Some(self.ctx), start: (s.column)(), indent: Pending, }
+  } else if kind is Close {
+    self.ctx = self.ctx.prev.unwrap_or(self.ctx)
   }
   style
 }
 
 ///|
-impl @mode.ModeState for LispState with fn indent(self, _text_after, _line) {
-  match self.ctx.indent_to {
-    At(i) => Some(i)
-    _ => Some(self.ctx.start + 1)
+/// Return the indentation that the editor would suggest for the next line.
+pub fn State::indent(self : State) -> Int32 {
+  match self.ctx.indent {
+    At(n) => n
+    _ => self.ctx.start + 1
   }
 }
 
 ///|
-pub fn register() -> Unit {
-  @mode.define_mode("commonlisp", (config, _) => {
-    let type_ : Ref[String?] = { val: None, }
-    @mode.Mode::new(
-      "commonlisp",
-      _ => {
-        let st : LispState = {
-          indent_unit: config.indent_unit,
-          type_,
-          ctx: { prev: None, start: 0, indent_to: At(0), },
-          last_type: None,
-          tokenize: Base,
-        }
-        st
-      },
-      has_indent=true,
-      line_comment=";;",
-      block_comment_start="#|",
-      block_comment_end="|#",
-      props={
-        "closeBrackets": { "pairs": "()[]{}\"\"" },
-        "fold": Json::string("brace-paren"),
-      },
-    )
+/// Highlight one line and retain Common Lisp string, comment and list state.
+/// The returned half-open UTF-16 spans enclose whole Unicode scalars.
+///
+/// ```mbt check
+/// test {
+///   assert_eq(
+///     @commonlisp.State::new().tokenize_line("(if x)")[1].style,
+///     Some("keyword"),
+///   )
+/// }
+/// ```
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+  tab_size~ : Int32 = 8,
+) -> Array[@tokenizer.Span] {
+  let text = @tokenizer.Line::new(line, tab_size~)
+  @lexer.spans_from_code_units(line, pos => {
+    let s : Cursor = {
+      line,
+      start: pos,
+      pos,
+      origin: 0,
+      column: () => text.column(pos),
+    }
+    let k = self.read(s)
+    (s.pos, k)
   })
-  @mode.define_mime("text/x-common-lisp", @mode.ModeSpec::new("commonlisp"))
 }
 
 ///|
-fn init {
-  register()
+/// Highlight a document, preserving empty and trailing lines.
+pub fn tokenize(
+  text : String,
+  tab_size~ : Int32 = 8,
+) -> Array[Array[@tokenizer.Span]] {
+  let st = State::new()
+  @tokenizer.lines(text)
+  .map(line => st.tokenize_line(line, tab_size~))
+  .collect()
 }

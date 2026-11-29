@@ -33,10 +33,23 @@ pub fn State::new(
 fn Child::reader(
   self : Child,
   source : @tokenizer.Line,
+  raw : Bool,
 ) -> (Int32, Int32) -> (Int32, String?) {
   match self {
-    JavaScript(s) => s.raw_line_reader(source)
-    Css(s) => s.raw_line_reader(source)
+    JavaScript(s) =>
+      if raw {
+        s.raw_line_reader(source)
+      } else {
+        let read = s.line_reader(source)
+        (_, pos) => read(pos)
+      }
+    Css(s) =>
+      if raw {
+        s.raw_line_reader(source)
+      } else {
+        let read = s.line_reader(source)
+        (_, pos) => read(pos)
+      }
     Plain => (_, _) => (source.text.length(), None)
   }
 }
@@ -52,7 +65,7 @@ fn Child::bounded_reader(
 ) -> (Int32, (Int32, Int32) -> (Int32, String?)) {
   let line = source.text
   guard (closing.find)(line, from, line.length()) is Some(close) else {
-    return (line.length(), self.reader(source))
+    return (line.length(), self.reader(source, false))
   }
   let end = close +
     line
@@ -60,12 +73,19 @@ fn Child::bounded_reader(
     .find_code_unit('>')
     .unwrap() +
     1
-  let read = self.reader(source.segment(from, end))
+  let origin = if from > 0 &&
+    line.get(from) is Some(c) &&
+    c.is_trailing_surrogate() {
+    from - 1
+  } else {
+    from
+  }
+  let read = self.reader(source.segment(origin, end), false)
   (
     close,
     (start, pos) => {
-      let (next, style) = read(start - from, pos - from)
-      (from + next, style)
+      let (next, style) = read(start - origin, pos - origin)
+      (origin + next, style)
     },
   )
 }
@@ -89,7 +109,7 @@ pub fn State::line_reader(
   self : State,
   source : @tokenizer.Line,
 ) -> (Int32) -> (Int32, String?) {
-  let read = self.raw_line_reader(source)
+  let read = self.reader(source, false)
   pos => {
     while true {
       let (end, style) = read(pos, pos)
@@ -109,26 +129,51 @@ pub fn State::raw_line_reader(
   self : State,
   source : @tokenizer.Line,
 ) -> (Int32, Int32) -> (Int32, String?) {
+  self.reader(source, true)
+}
+
+///|
+fn State::reader(
+  self : State,
+  source : @tokenizer.Line,
+  raw : Bool,
+) -> (Int32, Int32) -> (Int32, String?) {
   let line = source.text
   let html = self.html.raw_line_reader(source)
+  let mut owner : Closing? = None
+  let mut bounded_from = 0
   let mut active_reader : (Int32, (Int32, Int32) -> (Int32, String?))? = None
   (start, pos) => {
     if self.embedded is Some((closing, child)) {
-      // A host can consume a prefix before calling us. In that case the
-      // child sees the original input and the closing-tag check covers the
-      // complete token, including the already-consumed prefix.
-      if start != pos {
-        if (closing.at)(line, pos, line.length()) {
+      if !(owner is Some(last) && physical_equal(last, closing)) {
+        active_reader = None
+        owner = Some(closing)
+      }
+      // Raw hosts observe one physical child callback, including lookahead
+      // beyond a candidate closing tag, then clip the returned token like
+      // the editor. A progressive consumer can bound its entire scan instead.
+      if raw {
+        let from = if pos < 0 { (line.length() + pos).max(0) } else { pos }
+        if (closing.at)(line, from, line.length()) {
           self.embedded = None
           active_reader = None
           return (pos, None)
         }
-        let (end, style) = child.reader(source)(start, pos)
+        let read = match active_reader {
+          Some((_, cached)) => cached
+          None => {
+            let reader = child.reader(source, true)
+            active_reader = Some((line.length(), reader))
+            reader
+          }
+        }
+        let (end, style) = read(start, pos)
         return (closing.clip(line, start, end), style)
       }
       let (close, read) = match active_reader {
-        Some(pair) if pos <= pair.0 => pair
+        Some(pair) if bounded_from <= pos && pos <= pair.0 => pair
         _ => {
+          bounded_from = pos
           let pair = child.bounded_reader(closing, source, pos)
           active_reader = Some(pair)
           pair
@@ -144,7 +189,7 @@ pub fn State::raw_line_reader(
       }
     }
     let (end, style) = html(start, pos)
-    let current = line[start:end].to_owned()
+    let current = @lexer.scalar_slice(line, start, end)
     let tag = () => self.html.tag_name().map(n => n.to_lower())
     if self.routing.observe(
         style,

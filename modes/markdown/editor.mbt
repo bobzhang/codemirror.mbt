@@ -8,6 +8,7 @@ priv struct EditorChild {
 priv struct EditorState {
   engine : MdState[EditorChild]
   own_mode : @mode.Mode
+  mut lookahead : Lookahead?
   mut previous : @mode.StringStream?
 }
 
@@ -41,6 +42,7 @@ fn html_block_ended(child : EditorChild) -> Bool {
 impl @mode.ModeState for EditorState with fn copy(self) {
   {
     ..self,
+    lookahead: None,
     engine: self.engine.copy(child => { ..child, state: child.state.copy(), }),
   }
 }
@@ -55,6 +57,9 @@ impl @mode.ModeState for EditorState with fn token(self, stream) {
   let same_line = self.engine.this_line.text is Some(_) &&
     self.previous is Some(last) &&
     physical_equal(last, stream)
+  if !same_line {
+    self.lookahead = None
+  }
   self.previous = Some(stream)
   let cursor : Cursor[EditorChild] = {
     string: stream.string,
@@ -63,6 +68,16 @@ impl @mode.ModeState for EditorState with fn token(self, stream) {
     start: stream.start,
     visual_column: _ => stream.column(),
     next_line: () => stream.look_ahead(1),
+    lookahead: () => {
+      match self.lookahead {
+        Some(saved) if physical_equal(saved.line, stream.string) => saved
+        _ => {
+          let saved = Lookahead::new(stream.string)
+          self.lookahead = Some(saved)
+          saved
+        }
+      }
+    },
     line_text: () => stream.string,
     delegate: (child, start, pos) => {
       stream.start = start
@@ -123,6 +138,7 @@ pub fn markdown_mode(
         {
           own_mode: own.val.unwrap(),
           previous: None,
+          lookahead: None,
           engine: MdState::new(conf),
         } : EditorState)
     },

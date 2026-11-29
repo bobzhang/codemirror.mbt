@@ -147,6 +147,9 @@ test "only a line-initial fence within three columns closes even inside a child 
       ("    ", false),
       ("\t", false),
       ("x", false),
+      ("\u{B}", false),
+      ("\u{A0}", false),
+      ("\u{2028}", false),
     ] {
     let s = @markdown.State::new()
     ignore(s.tokenize_line("~~~javascript"))
@@ -212,4 +215,72 @@ test "HTML indentation uses Markdown's token start after a failed seven-hash hea
   let s = @markdown.State::new()
   ignore(s.tokenize_line("####### <div"))
   assert_eq(s.indent("id=x"), Some(5))
+}
+
+///|
+test "embedded CSS preserves the raw styles on either side of an astral boundary" {
+  for prefix in [["<style>"], ["~~~css"], ["~~~html", "<style>"]] {
+    let s = @markdown.State::new()
+    for line in prefix {
+      ignore(s.tokenize_line(line))
+    }
+    let row = s.tokenize_line("😀f()")
+    assert_eq(row[0], { start: 0, end: 2, style: None, })
+    assert_eq(row[1], { start: 2, end: 3, style: Some("variable callee"), })
+  }
+}
+
+///|
+test "raw HTML script lookahead matches the editor up to its clipped token boundary" {
+  for prefix in [[], ["~~~html"]] {
+    let md = @markdown.State::new()
+    for line in prefix {
+      ignore(md.tokenize_line(line))
+    }
+    let row = md.tokenize_line("<script>async /*</script>*/ f")
+    assert_true(row.contains({ start: 8, end: 13, style: Some("keyword"), }))
+    assert_true(row.contains({ start: 14, end: 16, style: Some("comment"), }))
+  }
+}
+
+///|
+test "a stateful custom fence sees blank content lines but not its closer" {
+  let seen = []
+  let md = @markdown.State::new(resolve_fence=_ => {
+    Some(
+      @markdown.FencedMode::new((line, _) => {
+        seen.push(line)
+        if line.is_empty() {
+          []
+        } else {
+          [{ start: 0, end: line.length(), style: Some("string"), }]
+        }
+      }),
+    )
+  })
+  ignore(md.tokenize_line("- item"))
+  ignore(md.tokenize_line("  ~~~custom"))
+  assert_eq(styles(md.tokenize_line("  ")), [Some("string")])
+  assert_eq(md.tokenize_line(""), [])
+  ignore(md.tokenize_line("  x"))
+  ignore(md.tokenize_line("  ~~~"))
+  assert_eq(seen, ["  ", "", "  x"])
+}
+
+///|
+test "long failed link bodies and trailing spaces preserve each raw token" {
+  let s = @markdown.State::new()
+  let prefix = "[x]("
+  let body = "a".repeat(2000)
+  let link = s.tokenize_line(prefix + body + "\\) tail [ok](z)")
+  assert_true(
+    link.contains({ start: 100, end: 101, style: Some("string url"), }),
+  )
+  assert_eq(
+    link.last().unwrap().end,
+    (prefix + body + "\\) tail [ok](z)").length(),
+  )
+  let spaces = s.tokenize_line("x" + " ".repeat(2000))
+  assert_eq(spaces.length(), 2001)
+  assert_eq(spaces.last().unwrap().style, Some("trailing-space-new-line"))
 }

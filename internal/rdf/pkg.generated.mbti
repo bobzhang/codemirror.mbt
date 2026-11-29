@@ -1,0 +1,30 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "bobzhang/codemirror/internal/rdf"
+
+import {
+  "bobzhang/codemirror/mode",
+}
+
+// Values
+pub fn iri(String, Int32) -> Int32?
+
+pub fn literal(String, Int32, UInt16) -> (Int32, Bool)
+
+pub fn punctuation(UInt16) -> Bool
+
+pub fn slice_index(Int32, Int32) -> Int32
+
+// Errors
+
+// Types and methods
+pub struct Layout {
+  // private fields
+}
+pub fn Layout::copy(Self) -> Self
+pub fn Layout::indent(Self, String) -> Int32
+pub fn Layout::new(Int32, close_parent_pattern~ : Bool) -> Self
+pub fn Layout::token(Self, @mode.StringStream, Bool, (String, Int32, Int32) -> (Int32, String?)) -> String?
+
+// Type aliases
+
+// Traits

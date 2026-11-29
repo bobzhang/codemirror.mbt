@@ -3,6 +3,7 @@ package "bobzhang/codemirror/modes/clike"
 
 import {
   "bobzhang/codemirror/mode",
+  "bobzhang/codemirror/tokenizer",
 }
 
 // Values
@@ -10,9 +11,37 @@ pub fn clike_mode(@mode.ModeConfig, @mode.ModeSpec) -> @mode.Mode
 
 pub fn register() -> Unit
 
+pub fn tokenize(String, dialect? : Dialect, tab_size? : Int32) -> Array[Array[@tokenizer.Span]]
+
 // Errors
 
 // Types and methods
+pub(all) enum Dialect {
+  C
+  Cpp
+  Java
+  CSharp
+  Scala
+  Kotlin
+  Shader
+  NesC
+  ObjectiveC
+  ObjectiveCpp
+  Squirrel
+  Ceylon
+  Php
+  Dart
+}
+
+pub struct State {
+  // private fields
+}
+pub fn State::at_top(Self) -> Bool
+pub fn State::in_token(Self) -> Bool
+pub fn State::indent_hint(Self, String) -> Int32?
+pub fn State::line_reader(Self, @tokenizer.Line) -> (Int32) -> (Int32, String?)
+pub fn State::new(dialect? : Dialect, indent_unit? : Int32, base? : Int32) -> Self
+pub fn State::tokenize_line(Self, String, tab_size? : Int32) -> Array[@tokenizer.Span]
 
 // Type aliases
 
