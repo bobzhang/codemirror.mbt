@@ -53,10 +53,20 @@ ADDON_CASES.runmode_markdown=async()=>{
   }
   const deep=['-'+' '.repeat(127)+'item',' '.repeat(128)+'~~~javascript',
     ' '.repeat(64)+'1;'.repeat(32),' '.repeat(128)+'~~~','*after*'].join('\n')
+  const listState=CodeMirror.startState(nested), listCallbacks=[]
+  for(const line of ['-'+' '.repeat(127)+'item',' '.repeat(128)+'~~~javascript',
+    ' '.repeat(64)+'1;{{x}}'.repeat(12),' '.repeat(128)+'~~~','*after*']) {
+    const stream=new CodeMirror.StringStream(line), calls=[]
+    while(!stream.eol()) {
+      stream.start=stream.pos
+      calls.push([nested.token(stream,listState),stream.pos])
+    }
+    listCallbacks.push(calls)
+  }
   const host=document.body.appendChild(document.createElement('div'))
   const editor=CodeMirror(host,{mode:options,value:data.join('\n')})
   try {
     const parsed=data.map((_,i)=>editor.getLineTokens(i,true).map(t=>[t.start,t.end,t.type]))
-    return JSON.stringify([changed,clipped,links,runModeTranscript(options,deep),parsed,runModeTranscript(options,data.join('\n')),runModeTranscript('text/x-markdown',demo)])
+    return JSON.stringify([changed,clipped,links,listCallbacks,runModeTranscript(options,deep),parsed,runModeTranscript(options,data.join('\n')),runModeTranscript('text/x-markdown',demo)])
   } finally {host.remove()}
 }

@@ -26,9 +26,9 @@ pub struct Line {
   start : Int32
   // private fields
 }
-pub fn Line::closing_delimiter(Self, String, Int32) -> (Int32?, Bool)
+pub fn Line::closing_delimiter(Self, String, Int32, shared? : Bool) -> (Int32?, Bool)
 pub fn Line::column(Self, Int32) -> Int32
-pub fn Line::find_literal(Self, String, Int32) -> Int32?
+pub fn Line::find_literal(Self, String, Int32, shared? : Bool) -> Int32?
 pub fn Line::indentation(Self) -> Int32
 pub fn Line::new(String, tab_size? : Int32, start? : Int32) -> Self
 pub fn Line::segment(Self, Int32, Int32) -> Self

@@ -349,8 +349,8 @@ fn indentation_width(text : StringView) -> Int32 {
 priv struct Lookahead {
   line : String
   mut regex_text : (Int32, StringView)?
+  mut fence : FenceIndent?
   mut first_trailing_space : Int32?
-  mut fence_indent : (Int32, Int32, Int32)?
   mut parens : (Int32, FixedArray[Int32])?
   mut brackets : (Int32, FixedArray[Int32])?
 }
@@ -360,8 +360,8 @@ fn Lookahead::new(line : String) -> Lookahead {
   {
     line,
     regex_text: None,
+    fence: None,
     first_trailing_space: None,
-    fence_indent: None,
     parens: None,
     brackets: None,
   }
@@ -468,23 +468,54 @@ fn link_closers(
 }
 
 ///|
-fn Lookahead::leading_indent(
+priv struct FenceIndent {
+  opening : String
+  origin : Int32
+  from : Int32
+  end : Int32
+  width : Int32?
+}
+
+///|
+// The suffix decides whether there is a candidate. Only then inspect its
+// prefix. A custom fence mode may consume indentation one unit at a time,
+// so every position in the same immutable whitespace run shares the result.
+fn Lookahead::fence_indent(
   self : Lookahead,
+  opening : String,
   origin : Int32,
-) -> (Int32, Int32) {
-  if self.fence_indent is Some((saved, end, width)) && saved == origin {
-    return (end, width)
+  from : Int32,
+) -> (Int32, Int32?) {
+  if self.fence is Some(saved) &&
+    saved.origin == origin &&
+    saved.opening == opening &&
+    saved.from <= from &&
+    from <= saved.end {
+    return (saved.end, saved.width)
   }
-  let mut end = origin
-  let mut width = 0
-  while end < self.line.length() {
-    match self.line[end] {
-      ' ' => width += 1
-      '\t' => width += 4
-      _ => break
+  let line = self.line
+  let end = @lexer.take_while(line, from, c => c is (' ' | '\t'))
+  let width = if end >= origin && is_fence_end(line, end, opening) {
+    let mut columns = 0
+    for i = end - 1; i >= from.min(origin); i = i - 1 {
+      let step = match line[i] {
+        ' ' => 1
+        '\t' => 4
+        _ => break None
+      }
+      if i >= origin {
+        columns += step
+      }
+    } nobreak {
+      Some(columns)
     }
-    end += 1
+  } else {
+    None
   }
-  self.fence_indent = Some((origin, end, width))
+  // Calls before the virtual origin may disappear on a later callback when
+  // a host consumes part of its hidden prefix.
+  if from >= origin && from < end {
+    self.fence = Some({ opening, origin, from, end, width, })
+  }
   (end, width)
 }

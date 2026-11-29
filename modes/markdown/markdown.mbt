@@ -944,20 +944,17 @@ fn[T] MdState::closing_indent(
   if from - origin > list_indent + 3 {
     return None
   }
-  // A host can call before its hidden origin. Non-whitespace in that
-  // pre-consumed physical prefix disqualifies a closing fence.
-  if from < origin {
-    for i in from..<origin {
-      if !(stream.string[i] is (' ' | '\t')) {
-        return None
-      }
-    }
+  let line = stream.string
+  if from > origin && !(line[from - 1] is (' ' | '\t')) {
+    return None
   }
-  let (end, width) = (stream.lookahead)().leading_indent(origin)
-  if from <= end &&
-    (width >= list_indent || self.local_state is Some(_)) &&
+  guard line.get(from) is Some(c) && (c is (' ' | '\t') || c == opening[0]) else {
+    return None
+  }
+  let (end, width) = (stream.lookahead)().fence_indent(opening, origin, from)
+  if width is Some(width) &&
     width <= list_indent + 3 &&
-    is_fence_end(stream.string, end, opening) {
+    (width >= list_indent || self.local_state is Some(_)) {
     Some((from, end, width))
   } else {
     None
