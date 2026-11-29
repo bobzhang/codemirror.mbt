@@ -113,6 +113,14 @@ fn slice_index(line : String, pos : Int32) -> Int32 {
 }
 
 ///|
+fn lookup_key(line : String, start : Int32, end : Int32) -> String {
+  let from = slice_index(line, start)
+  let until = slice_index(line, end).max(from)
+  // current() preserves raw UTF-16 boundaries during editor delegation.
+  @case_mapping.uppercase(line.unsafe_view(start=from, end=until))
+}
+
+///|
 fn State::read_token(
   self : State,
   line : String,
@@ -158,18 +166,12 @@ fn State::read_token(
   } else {
     next
   }
-  let from = slice_index(line, start)
-  let until = slice_index(line, end).max(from)
-  // StringStream.current() can include unpaired code units at either end
-  // when a parent mode delegates from inside a supplementary character.
-  let mut upper = @case_mapping.uppercase(
-    line.unsafe_view(start=from, end=until),
-  )
+  let mut upper = lookup_key(line, start, end)
   if self.conf.keywords.contains(upper) {
     match line.get(end) {
-      Some(')' | '.' as c) => {
+      Some(')' | '.') => {
         end += 1
-        upper += if c == ')' { ")" } else { "." }
+        upper = lookup_key(line, start, end)
       }
       _ => return (end, Some("keyword"))
     }

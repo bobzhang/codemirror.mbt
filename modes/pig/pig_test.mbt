@@ -46,3 +46,9 @@ test "comments and configurable strings preserve the upstream error style" {
   ignore(single.tokenize_line("'x"))
   assert_eq(tokens(single, "LOAD"), [("LOAD", Some("keyword"))])
 }
+
+///|
+test "custom dictionaries use the same Unicode 18 uppercase mapping on every backend" {
+  let s = @pig.State::new(keywords=["꟝"])
+  assert_eq(tokens(s, "ɷ"), [("ɷ", Some("keyword"))])
+}
