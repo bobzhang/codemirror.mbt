@@ -91,27 +91,6 @@ pub fn State::at_top(self : State) -> Bool {
 }
 
 ///|
-// Embedded readers may start on either code unit. Keep the full token text
-// for suffix-sensitive word classes, replacing only unmatched boundary units.
-fn scalar_slice(line : String, start : Int32, end : Int32) -> String {
-  let a = slice_index(line, start)
-  let b = slice_index(line, end)
-  if b <= a {
-    return ""
-  }
-  let cut_left = line[a].is_trailing_surrogate()
-  let cut_right = line[b - 1].is_leading_surrogate()
-  if !cut_left && !cut_right {
-    return line[a:b].to_owned()
-  }
-  let first = a + (if cut_left { 1 } else { 0 })
-  let last = b - (if cut_right { 1 } else { 0 })
-  (if cut_left { "�" } else { "" }) +
-  line[first:last].to_owned() +
-  (if cut_right { "�" } else { "" })
-}
-
-///|
 /// Bind the scanner to a source line for use by an embedding language. Supply
 /// the UTF-16 offset of the next token. The returned end is exclusive.
 pub fn State::line_reader(
@@ -147,7 +126,7 @@ pub fn State::raw_line_reader(
     start: 0,
     pos: 0,
     line_start: source.start,
-    slice: (start, end) => scalar_slice(line, start, end),
+    slice: (start, end) => @lexer.scalar_slice(line, start, end),
     indentation: () => source.indentation(),
     column: () => source.column(at),
     hook: None,
