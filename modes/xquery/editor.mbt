@@ -9,7 +9,7 @@ impl @mode.ModeState for State with fn token(self, stream) {
     line: stream.string,
     start: stream.start,
     pos: stream.pos,
-    search: (needle, from) => find_at(stream.string, needle, from),
+    quote_end: (quote, from) => next_quote_boundary(stream.string, quote, from),
   }
   let style = self.read(cursor)
   stream.pos = cursor.pos

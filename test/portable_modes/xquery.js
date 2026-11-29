@@ -25,6 +25,10 @@ ADDON_CASES.runmode_xquery = async () => {
   rows.push(line(state,"text'>😀{declare function fn:a() { 3.4E+8 }}</outer>"),
             line(copy,"rest'/>"), line(state,'(: nested (: x :)'),line(state,' end :) let $x:=2'),
             line(copy,'<![CDATA[a]]><?target x?>'))
-  return JSON.stringify([names,rows,runModeTranscript('application/xquery',demo),
+  const mixed='(' + Array(4096).fill(`'a',"b"`).join(',') + ')'
+  const tokens=line(CodeMirror.startState(mode),mixed)
+  const counts={}
+  for(const [,style] of tokens) counts[style]=(counts[style]||0)+1
+  return JSON.stringify([names,rows,[tokens.length,counts,tokens[tokens.length-1]],runModeTranscript('application/xquery',demo),
     runModeTranscript('xquery', 'declare function "namespace":get($x){$x};\n<a x="😀"/>')])
 }

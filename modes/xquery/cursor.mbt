@@ -3,7 +3,7 @@ priv struct Cursor {
   line : String
   mut start : Int32
   mut pos : Int32
-  search : (String, Int32) -> Int32?
+  quote_end : (UInt16, Int32) -> Int32?
 }
 
 ///|
@@ -36,16 +36,21 @@ fn index(line : String, pos : Int32) -> Int32 {
 }
 
 ///|
-fn find_at(line : String, needle : String, from : Int32) -> Int32? {
-  line
-  .unsafe_view(start=from, end=line.length())
-  .find(needle[:])
-  .map(i => from + i)
-}
-
-///|
-fn Cursor::find(self : Cursor, needle : String, from : Int32) -> Int32? {
-  (self.search)(needle, from)
+fn next_quote_boundary(line : String, quote : UInt16, from : Int32) -> Int32? {
+  if quote == '"' {
+    return line
+      .unsafe_view(start=from, end=line.length())
+      .find("\""[:])
+      .map(i => from + i)
+  }
+  // The single-quoted EQName pattern stops at either a double quote or the sequence `':`.
+  // Keep the first boundary so later starts can reuse it.
+  for i = from; i < line.length(); i = i + 1 {
+    if line[i] == '"' || (line[i] == '\'' && line.get(i + 1) == Some(':')) {
+      return Some(i)
+    }
+  }
+  None
 }
 
 ///|

@@ -66,17 +66,15 @@ fn chain(stream : Cursor, state : State, f : Tok) -> String? {
 
 ///|
 fn is_eqname_ahead(stream : Cursor) -> Bool {
-  let q = stream.current_unit()
-  guard q is Some('\'' | '"') else { return false }
-  let from = index(stream.line, stream.pos)
-  let stop = stream.find("\"", from).unwrap_or(stream.line.length())
-  if q == Some('"') {
-    stop > from && stream.line.get(stop + 1) == Some(':')
-  } else {
-    // This is [^"]+': in the original, so intervening single quotes count.
-    stream.find("':", (from + 1).min(stream.line.length())) is Some(i) &&
-    i < stop
+  guard stream.current_unit() is Some(q) && q is ('\'' | '"') else {
+    return false
   }
+  let from = index(stream.line, stream.pos)
+  guard from < stream.line.length() && stream.line[from] != '"' else {
+    return false
+  }
+  guard (stream.quote_end)(q, from + 1) is Some(end) else { return false }
+  stream.line[end] == q && stream.line.get(end + 1) == Some(':')
 }
 
 ///|
@@ -392,18 +390,18 @@ pub fn State::tokenize_line(
   self : State,
   line : String,
 ) -> Array[@tokenizer.Span] {
-  let hits : Map[String, (Int32, Int32?)] = Map([])
+  let hits : Map[UInt16, (Int32, Int32?)] = Map([])
   let cursor : Cursor = {
     line,
     start: 0,
     pos: 0,
-    search: (needle, from) => {
-      match hits.get(needle) {
+    quote_end: (quote, from) => {
+      match hits.get(quote) {
         Some((lo, hit)) if lo <= from && from <= hit.unwrap_or(line.length()) =>
           hit
         _ => {
-          let hit = find_at(line, needle, from)
-          hits[needle] = (from, hit)
+          let hit = next_quote_boundary(line, quote, from)
+          hits[quote] = (from, hit)
           hit
         }
       }
