@@ -179,25 +179,13 @@ pub fn State::tokenize_line(
   line : String,
   tab_size~ : Int32 = 8,
 ) -> Array[@tokenizer.Span] {
-  @lexer.spans_from_code_units(
-    line,
-    self.code_unit_reader(@tokenizer.Line::new(line, tab_size~)),
-  )
+  let read = self.raw_line_reader(@tokenizer.Line::new(line, tab_size~))
+  @lexer.spans_from_code_units(line, pos => read(pos, pos))
 }
 
 ///|
-/// Read one raw Ruby token at a UTF-16 offset. An embedding mode can retain
-/// Ruby state while combining code-unit callbacks into scalar-aligned spans.
-pub fn State::code_unit_reader(
-  self : State,
-  source : @tokenizer.Line,
-) -> (Int32) -> (Int32, String?) {
-  let read = self.raw_line_reader(source)
-  pos => read(pos, pos)
-}
-
-///|
-/// Read one editor callback while retaining the enclosing token start.
+/// Read one Ruby callback within a possibly bounded physical line, preserving
+/// any token prefix already consumed by an embedding language.
 pub fn State::raw_line_reader(
   self : State,
   source : @tokenizer.Line,
@@ -210,13 +198,24 @@ pub fn State::raw_line_reader(
     punc: None,
   }
   (start, pos) => {
-    input.pos = pos
     input.start = start
+    input.pos = pos
     let style = self.read_token(input, () => source.indentation(), () => {
       source.column(start)
     })
     (input.pos, style)
   }
+}
+
+///|
+/// Read one raw Ruby token at a UTF-16 offset. An embedding mode can retain
+/// Ruby state while combining code-unit callbacks into scalar-aligned spans.
+pub fn State::code_unit_reader(
+  self : State,
+  source : @tokenizer.Line,
+) -> (Int32) -> (Int32, String?) {
+  let read = self.raw_line_reader(source)
+  pos => read(pos, pos)
 }
 
 ///|
