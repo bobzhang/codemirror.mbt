@@ -1,5 +1,4 @@
 import {
-  "bobzhang/codemirror/js",
   "bobzhang/codemirror/jsapi",
   "bobzhang/codemirror/addon/search",
   "bobzhang/codemirror/addon/comment",
@@ -138,6 +137,10 @@ import {
   "bobzhang/codemirror/modes/tiddlywiki",
   "bobzhang/codemirror/modes/tiki",
 }
+
+// Modes and add-ons register themselves in fn init when the bundle loads.
+
+warnings = "-unused_package"
 
 supported_targets = "js"
 
