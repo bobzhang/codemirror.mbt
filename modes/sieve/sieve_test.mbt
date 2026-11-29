@@ -40,7 +40,7 @@ test "multiline text headers, dot escapes and standalone terminator" {
   ])
   assert_eq(
     state.tokenize_line("😀#tail").map(t => (t.start, t.end, t.style)),
-    [(0, 2, Some("string")), (2, 7, Some("comment"))],
+    [(0, 7, Some("string"))],
   )
   assert_eq(tokens(state, " ."), [(" ", None), (".", Some("string"))])
   assert_eq(tokens(state, "..if"), [

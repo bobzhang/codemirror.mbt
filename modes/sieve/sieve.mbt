@@ -102,6 +102,12 @@ fn State::read_token(
           Some(if unit == Some('#') { "comment" } else { "string" }),
         )
       }
+      // The editor's next token would start on a low surrogate and consume
+      // the rest of this text line as a string. Keep that style on every
+      // following unit while letting a standalone span cover the whole scalar.
+      if next - pos == 2 {
+        return (line.length(), Some("string"))
+      }
       if unit == Some('.') && next == line.length() {
         self.phase = Base
       }
