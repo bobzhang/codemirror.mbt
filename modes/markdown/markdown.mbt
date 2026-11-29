@@ -622,13 +622,13 @@ fn[T] inline_normal(stream : Cursor[T], st : MdState[T]) -> String? {
       )
     }
   }
-  if ch == "!" && stream.matches(image_re, consume=false) {
+  if ch == "!" && stream.image_label(false) {
     st.image_marker = true
     st.image = true
     set_formatting(st, "image")
     return get_type(st)
   }
-  if ch == "[" && st.image_marker && stream.matches(image_alt_re, consume=false) {
+  if ch == "[" && st.image_marker && stream.image_label(true) {
     st.image_marker = false
     st.image_alt_text = true
     set_formatting(st, "image")
@@ -655,7 +655,10 @@ fn[T] inline_normal(stream : Cursor[T], st : MdState[T]) -> String? {
     set_formatting(st, "link")
     let ty = get_type(st)
     st.link_text = false
-    let next = if stream.matches(link_after_re, consume=false) {
+    let next = if link_argument(
+        stream.string,
+        slice_index(stream.string, stream.pos),
+      ) {
       LinkHref
     } else {
       InlineNormal
@@ -664,26 +667,17 @@ fn[T] inline_normal(stream : Cursor[T], st : MdState[T]) -> String? {
     st.f = next
     return ty
   }
-  if ch == "<" && stream.matches(url_re, consume=false) {
+  if ch == "<" && stream.angle_link() is Some(kind) {
     st.f = LinkInline
     st.inline = LinkInline
     set_formatting(st, "link")
-    return Some(with_space(get_type(st)) + conf.tt("linkInline"))
+    return Some(with_space(get_type(st)) + conf.tt(kind))
   }
-  if ch == "<" && stream.matches(email_re, consume=false) {
-    st.f = LinkInline
-    st.inline = LinkInline
-    set_formatting(st, "link")
-    return Some(with_space(get_type(st)) + conf.tt("linkEmail"))
-  }
-  if conf.xml && ch == "<" && stream.matches(html_open_re, consume=false) {
+  if conf.xml && ch == "<" && stream.html_open() {
     let end = stream.find_gt()
     if end != -1 {
       let from = stream.start.max(0).min(end)
-      let atts = (stream.lookahead)()
-        .regex_input(from)
-        .unsafe_view(start=0, end=end - from)
-      if md_attr_re.execute(atts) is Some(_) {
+      if markdown_attribute(stream.string, from, end) {
         st.md_inside = true
       }
     }
@@ -783,7 +777,9 @@ fn[T] inline_normal(stream : Cursor[T], st : MdState[T]) -> String? {
         let t = get_type(st)
         st.strikethrough = false
         return t
-      } else if stream.matches(non_ws_start_re, consume=false) {
+      } else if stream.string.get(slice_index(stream.string, stream.pos))
+        is Some(unit) &&
+        !@tokenizer.is_space(unit) {
         // Add strikethrough
         st.strikethrough = true
         set_formatting(st, "strikethrough")
@@ -873,7 +869,7 @@ fn[T] link_href_inside(
 
 ///|
 fn[T] footnote_link(stream : Cursor[T], st : MdState[T]) -> String? {
-  if stream.matches(footnote_re, consume=false) {
+  if stream.footnote_body(true) {
     st.f = FootnoteLinkInside
     ignore(stream.next()) // Consume [
     set_formatting(st, "link")
@@ -893,7 +889,7 @@ fn[T] footnote_link_inside(stream : Cursor[T], st : MdState[T]) -> String? {
     st.link_text = false
     return return_type
   }
-  ignore(stream.match_re(footnote_body_re))
+  ignore(stream.footnote_body(false))
   Some(st.conf.tt("linkText"))
 }
 
@@ -904,14 +900,18 @@ fn[T] footnote_url(stream : Cursor[T], st : MdState[T]) -> String? {
     return None
   }
   // Match URL
-  ignore(stream.match_re(non_ws_run_re))
+  let from = slice_index(stream.string, stream.pos)
+  stream.pos += @lexer.take_while(stream.string, from, c => {
+      !@tokenizer.is_space(c)
+    }) -
+    from
   // Check for link title
   if stream.peek() is None {
     // End of line, set flag to check next line
     st.link_title = true
   } else {
     // More content on line, check if link title
-    ignore(stream.match_re(link_title_re))
+    stream.link_title()
   }
   st.f = InlineNormal
   st.inline = InlineNormal

@@ -136,7 +136,9 @@ fn[T] Cursor::match_re(
   consume~ : Bool = true,
 ) -> @string.MatchResult? {
   let from = slice_index(self.string, self.pos)
-  let result = re_.execute((self.lookahead)().regex_input(from))
+  let result = re_.execute(
+    self.string.unsafe_view(start=from, end=self.string.length()),
+  )
   if result is Some(m) && m.before().is_empty() {
     if consume {
       self.pos += m.content().length()
@@ -302,8 +304,12 @@ fn link_definition(line : String) -> Bool {
     return false
   }
   let colon = from + n + 1
-  line.get(colon) == Some(':') &&
-  @lexer.take_while(line, colon + 1, dot) == line.length()
+  guard line.get(colon) == Some(':') else { return false }
+  let body = line.unsafe_view(start=colon + 1, end=line.length())
+  body.find_code_unit('\r') is None &&
+  body.find_code_unit('\n') is None &&
+  body.find_code_unit(0x2028) is None &&
+  body.find_code_unit(0x2029) is None
 }
 
 ///|
@@ -430,7 +436,6 @@ fn indentation_width(text : StringView) -> Int32 {
 ///|
 priv struct Lookahead {
   line : String
-  mut regex_text : (Int32, StringView)?
   mut fence : FenceSuffix?
   mut label : (Int32, Int32)?
   mut first_trailing_space : Int32?
@@ -442,56 +447,12 @@ priv struct Lookahead {
 fn Lookahead::new(line : String) -> Lookahead {
   {
     line,
-    regex_text: None,
     fence: None,
     label: None,
     first_trailing_space: None,
     parens: None,
     brackets: None,
   }
-}
-
-///|
-// Markdown's regular expressions distinguish ASCII syntax and whitespace.
-// Their other character classes match one UTF-16 unit in CodeMirror. Map
-// surrogate units to equally wide ordinary characters for those matches,
-// including a half exposed when a raw host truncates its physical line.
-fn Lookahead::regex_input(self : Lookahead, from : Int32) -> StringView {
-  let text = self.line
-  let origin = match self.regex_text {
-    Some((origin, view)) if from >= origin =>
-      return view.unsafe_view(start=from - origin, end=view.length())
-    // Grow geometrically on rewinds. A one-unit HTML lookbehind can stay
-    // inside its current island, even when the physical prefix is very long.
-    Some((_, view)) => (from - view.length().max(1)).max(0)
-    None => from // A host may expose a new, longer prefix after every island.
-  }
-  let mut start = origin
-  let mut output : StringBuilder? = None
-  for i in origin..<text.length() {
-    if text[i] is (0xD800..<=0xDFFF) {
-      let b = match output {
-        Some(b) => b
-        None => {
-          let b = StringBuilder()
-          output = Some(b)
-          b
-        }
-      }
-      b.write_view(text.unsafe_view(start~, end=i))
-      b.write_char('\uFFFD')
-      start = i + 1
-    }
-  }
-  let result = match output {
-    None => text.unsafe_view(start=origin, end=text.length())
-    Some(b) => {
-      b.write_view(text.unsafe_view(start~, end=text.length()))
-      b.to_string()[:]
-    }
-  }
-  self.regex_text = Some((origin, result))
-  result.unsafe_view(start=from - origin, end=result.length())
 }
 
 ///|
@@ -629,4 +590,147 @@ fn Lookahead::fence_indent(
     }
   }
   Some((marker, marker - origin + tabs * 3))
+}
+
+///|
+// An unescaped delimiter or a backslash without a following dot-matching
+// code unit ends these runs in link labels, titles and angle autolinks.
+fn escaped_end(line : String, from : Int32, close : UInt16) -> Int32 {
+  for i = from; i < line.length(); {
+    let c = line[i]
+    if c == close {
+      break i
+    }
+    if c == '\\' {
+      guard line.get(i + 1) is Some(next) && dot(next) else { break i }
+      continue i + 2
+    }
+    continue i + 1
+  } nobreak {
+    line.length()
+  }
+}
+
+///|
+fn link_argument(line : String, from : Int32) -> Bool {
+  let start = if line.get(from) == Some(' ') { from + 1 } else { from }
+  let close : UInt16 = match line.get(start) {
+    Some('(') if start == from => ')'
+    Some('[') => ']'
+    _ => return false
+  }
+  let end = @lexer.take_while(line, start + 1, c => c != close && dot(c))
+  line.get(end) == Some(close)
+}
+
+///|
+fn[T] Cursor::image_label(self : Cursor[T], alt : Bool) -> Bool {
+  let line = self.string
+  let from = slice_index(line, self.pos)
+  if !alt && line.get(from) != Some('[') {
+    return false
+  }
+  let start = if alt { from } else { from + 1 }
+  guard line.unsafe_view(start~, end=line.length()).find_code_unit(']')
+    is Some(n) else {
+    return false
+  }
+  let after = start + n + 1
+  if alt {
+    return link_argument(line, after)
+  }
+  let argument = if line.get(after) == Some(' ') { after + 1 } else { after }
+  line.get(argument) is Some('(' | '[')
+}
+
+///|
+fn[T] Cursor::angle_link(self : Cursor[T]) -> String? {
+  let line = self.string
+  let from = slice_index(line, self.pos)
+  let rest = line.unsafe_view(start=from, end=line.length())
+  let scheme = if rest.has_prefix("https://") {
+    8
+  } else if rest.has_prefix("http://") || rest.has_prefix("ftps://") {
+    7
+  } else if rest.has_prefix("ftp://") {
+    6
+  } else {
+    0
+  }
+  if scheme > 0 {
+    let end = escaped_end(line, from + scheme, '>')
+    if end > from + scheme && line.get(end) == Some('>') {
+      return Some("linkInline")
+    }
+  }
+  // The first usable @ leaves the longest possible address body.
+  guard line.get(from) is Some(c) && !(c is ('>' | ' ' | '\\')) else {
+    return None
+  }
+  let at = @lexer.take_while(line, from + 1, c => {
+    !(c is ('@' | '>' | ' ' | '\\'))
+  })
+  guard line.get(at) == Some('@') else { return None }
+  let end = escaped_end(line, at + 1, '>')
+  if end > at + 1 && line.get(end) == Some('>') {
+    Some("linkEmail")
+  } else {
+    None
+  }
+}
+
+///|
+fn[T] Cursor::footnote_body(self : Cursor[T], definition : Bool) -> Bool {
+  let line = self.string
+  let from = slice_index(line, self.pos)
+  let end = escaped_end(line, from, ']')
+  if definition {
+    return line.get(end) == Some(']') && line.get(end + 1) == Some(':')
+  }
+  self.pos += end - from
+  end > from
+}
+
+///|
+fn[T] Cursor::link_title(self : Cursor[T]) -> Unit {
+  let line = self.string
+  let from = slice_index(line, self.pos)
+  let quote = @tokenizer.whitespace_end(line, from)
+  guard quote > from else { return }
+  let marker : UInt16 = match line.get(quote) {
+    Some('(') => ')'
+    Some(c) if c is ('\u0022' | '\'') => c
+    _ => return
+  }
+  let end = escaped_end(line, quote + 1, marker)
+  if end > quote + 1 && line.get(end) == Some(marker) {
+    self.pos += end + 1 - from
+  }
+}
+
+///|
+fn[T] Cursor::html_open(self : Cursor[T]) -> Bool {
+  guard self.match_re(html_open_re, consume=false) is Some(m) else {
+    return false
+  }
+  let from = slice_index(self.string, self.pos)
+  let end = from + m.content().length()
+  // The upstream attribute value [^>]+ accepts any nonempty run up to the
+  // next > or EOL, even a single space or one surrogate exposed by a host.
+  self.string[end - 1] != '=' || (self.string.get(end) is Some(c) && c != '>')
+}
+
+///|
+fn markdown_attribute(line : String, from : Int32, end : Int32) -> Bool {
+  for start = from; start < end; {
+    guard line.unsafe_view(start~, end~).find("markdown"[:]) is Some(offset) else {
+      return false
+    }
+    let at = start + offset
+    if md_attr_re.execute(line.unsafe_view(start=at, end~)) is Some(_) {
+      return true
+    }
+    continue at + "markdown".length()
+  }
+  false
 }

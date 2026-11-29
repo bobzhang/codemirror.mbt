@@ -41,7 +41,9 @@ ADDON_CASES.runmode_markdown=async()=>{
     return out
   }
   const clipped=[clippedLine('~~~javascript 😀',s=>s.slice(0,-1),'const x = 1'),
-    clippedLine('<a@😀>',s=>s.slice(0,3)+s.slice(4),'next')]
+    clippedLine('<a@😀>',s=>s.slice(0,3)+s.slice(4),'next'),
+    clippedLine('<tag x="😀" markdown=1>',s=>s.slice(0,8)+s.slice(9),'*next*'),
+    clippedLine('<tag x="😀" markdown=1>',s=>s.slice(0,9)+s.slice(10),'*next*')]
   const nested=CodeMirror.multiplexingMode(mode,{open:'{{',close:'}}',
     mode:CodeMirror.getMode({},'text/plain')})
   const link='[x]('+'a'.repeat(40)+'(b(c))) [x]['+'a'.repeat(40)+'[b[c]]] {{x}} '
@@ -97,10 +99,15 @@ ADDON_CASES.runmode_markdown=async()=>{
     } finally {String.prototype.charCodeAt=original}
     if(reads>budget) throw Error('Markdown used '+reads+' source-unit reads')
   }
-  for(const marker of ['# ','> ','- ','1) ']) {
+  for(const marker of ['# ','> ','- ','1) ','![alt](x) ','<https://a.b> ','[r]: u ','<a x="v"> ']) {
     const line=marker+'😀'.repeat(16384), stream=new CodeMirror.StringStream(line)
     boundedReads(line.length,256,()=>[narrow.token(stream,CodeMirror.startState(narrow)),stream.pos])
   }
+  const heading='# *em* '+'😀'.repeat(16384), headingStream=new CodeMirror.StringStream(heading)
+  const headingState=CodeMirror.startState(narrow)
+  narrow.token(headingStream,headingState)
+  headingStream.start=headingStream.pos
+  boundedReads(heading.length,256,()=>[narrow.token(headingStream,headingState),headingStream.pos])
   const labels='['.repeat(2048), stream=new CodeMirror.StringStream(labels), nestedLabelState=CodeMirror.startState(narrow)
   boundedReads(labels.length,labels.length*128,()=>{
     let n=0, last
