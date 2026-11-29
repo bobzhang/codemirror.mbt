@@ -62,11 +62,10 @@ fn Child::bounded_reader(
   closing : Closing,
   source : @tokenizer.Line,
   from : Int32,
-  raw : Bool,
 ) -> (Int32, (Int32, Int32) -> (Int32, String?)) {
   let line = source.text
   guard (closing.find)(line, from, line.length()) is Some(close) else {
-    return (line.length(), self.reader(source, raw))
+    return (line.length(), self.reader(source, false))
   }
   let end = close +
     line
@@ -81,7 +80,7 @@ fn Child::bounded_reader(
   } else {
     from
   }
-  let read = self.reader(source.segment(origin, end), raw)
+  let read = self.reader(source.segment(origin, end), false)
   (
     close,
     (start, pos) => {
@@ -144,22 +143,31 @@ fn State::reader(
   let mut active_reader : (Int32, (Int32, Int32) -> (Int32, String?))? = None
   (start, pos) => {
     if self.embedded is Some((closing, child)) {
-      // A host can consume a prefix before calling us. In that case the
-      // child sees the original input and the closing-tag check covers the
-      // complete token, including the already-consumed prefix.
-      if start != pos {
-        if (closing.at)(line, pos, line.length()) {
+      // Raw hosts observe one physical child callback, including lookahead
+      // beyond a candidate closing tag, then clip the returned token like
+      // the editor. A progressive consumer can bound its entire scan instead.
+      if raw {
+        let from = if pos < 0 { (line.length() + pos).max(0) } else { pos }
+        if (closing.at)(line, from, line.length()) {
           self.embedded = None
           active_reader = None
           return (pos, None)
         }
-        let (end, style) = child.reader(source, raw)(start, pos)
+        let read = match active_reader {
+          Some((_, cached)) => cached
+          None => {
+            let reader = child.reader(source, true)
+            active_reader = Some((line.length(), reader))
+            reader
+          }
+        }
+        let (end, style) = read(start, pos)
         return (closing.clip(line, start, end), style)
       }
       let (close, read) = match active_reader {
         Some(pair) if pos <= pair.0 => pair
         _ => {
-          let pair = child.bounded_reader(closing, source, pos, raw)
+          let pair = child.bounded_reader(closing, source, pos)
           active_reader = Some(pair)
           pair
         }
