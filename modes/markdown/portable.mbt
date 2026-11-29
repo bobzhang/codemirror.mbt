@@ -127,6 +127,14 @@ pub fn State::tokenize_line(
   }
   let source = @tokenizer.Line::new(text, tab_size~)
   let mut html : (@htmlmixed.State, (Int32) -> (Int32, String?))? = None
+  // The outer parser owns a closing fence independently of whether the
+  // child would emit whitespace, one broad token, or no tokens at all.
+  let indent_end = source.whitespace_end()
+  let close_after_indent = indent_end > 0 &&
+    self.markdown.fence is Some(opening) &&
+    self.markdown.indentation <=
+    self.markdown.list_stack.last().unwrap_or(0) + 3 &&
+    is_fence_end(text, indent_end, opening)
   let mut fenced : Array[@tokenizer.Span]? = None
   let mut fence_index = 0
   let mut same_line = false
@@ -152,6 +160,9 @@ pub fn State::tokenize_line(
           (start, end, style)
         }
         Fence(mode) => {
+          if close_after_indent && pos < indent_end {
+            return (start, indent_end, None)
+          }
           let spans = match fenced {
             Some(tokens) => tokens
             None => {

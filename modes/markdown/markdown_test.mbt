@@ -95,6 +95,26 @@ test "a sparse fenced lexer leaves indentation available to Markdown closing fen
 }
 
 ///|
+test "empty and whole-line custom tokens cannot hide a Markdown closer" {
+  for ignore_line in [true, false] {
+    let s = @markdown.State::new(resolve_fence=_ => {
+      Some(
+        @markdown.FencedMode::new((line, _) => {
+          if ignore_line {
+            []
+          } else {
+            [{ start: 0, end: line.length(), style: Some("string"), }]
+          }
+        }),
+      )
+    })
+    ignore(s.tokenize_line("~~~custom"))
+    assert_eq(styles(s.tokenize_line("  ~~~")), [None, Some("comment")])
+    assert_true(styles(s.tokenize_line("*paragraph*")).contains(Some("em")))
+  }
+}
+
+///|
 test "HTML block and fence indentation receive the complete physical line" {
   for prefix in ["", "```html"] {
     let s = @markdown.State::new()
