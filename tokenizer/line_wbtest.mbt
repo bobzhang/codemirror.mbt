@@ -26,3 +26,19 @@ test "sparse lookups index only requested delimiter and backslash ranges" {
   assert_eq(line.closing_delimiter("'", slashes + 1), (None, false))
   assert_eq(line.columns.backslashes.unwrap().length(), 1)
 }
+
+///|
+test "escape parity only examines the visible part of a backslash run" {
+  let count = 65536
+  let line = Line::new("\\".repeat(count) + "'")
+  assert_eq(line.closing_delimiter("'", count), (Some(count), false))
+  assert_true(line.columns.backslashes is None)
+  assert_eq(line.closing_delimiter("'", count - 2), (Some(count), false))
+  assert_eq(line.columns.backslashes.unwrap()[count], count - 2)
+  let clipped = line.segment(0, 1024)
+  assert_eq(clipped.closing_delimiter("'", 1021), (None, true))
+  assert_eq(line.columns.backslashes.unwrap()[1024], 1021)
+  assert_eq(line.closing_delimiter("'", 100), (Some(count), false))
+  assert_eq(line.columns.backslashes.unwrap().length(), 1)
+  assert_eq(line.columns.backslashes.unwrap()[count], 100)
+}

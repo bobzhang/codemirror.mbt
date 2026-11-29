@@ -166,3 +166,15 @@ test "resuming an earlier raw reader follows the currently active embedded state
   }
   assert_true(found)
 }
+
+///|
+test "a raw attribute callback past the visible end separates the next attribute" {
+  let state = @htmlmixed.State::new()
+  ignore(state.tokenize_line("<script"))
+  let read = state.raw_line_reader(@tokenizer.Line::new(" foo"))
+  assert_eq(read(0, 5), (5, Some("attribute")))
+  ignore(state.tokenize_line("type='text/plain'>"))
+  let plain = state.raw_line_reader(@tokenizer.Line::new("const n=1"))
+  assert_eq(plain(0, 0), (9, None))
+  assert_eq(plain(0, 0x7FFF_FFFF), (9, None))
+}
