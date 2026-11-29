@@ -3,6 +3,7 @@ package "bobzhang/codemirror/modes/mscgen"
 
 import {
   "bobzhang/codemirror/mode",
+  "bobzhang/codemirror/tokenizer",
 }
 
 // Values
@@ -10,9 +11,23 @@ pub fn mscgen_mode(@mode.ModeConfig, @mode.ModeSpec) -> @mode.Mode
 
 pub fn register() -> Unit
 
+pub fn tokenize(String, dialect? : Dialect) -> Array[Array[@tokenizer.Span]]
+
 // Errors
 
 // Types and methods
+#derive(Eq)
+pub(all) enum Dialect {
+  Mscgen
+  Xu
+  Msgenny
+}
+
+pub struct State {
+  // private fields
+}
+pub fn State::new(dialect? : Dialect) -> Self
+pub fn State::tokenize_line(Self, String) -> Array[@tokenizer.Span]
 
 // Type aliases
 
