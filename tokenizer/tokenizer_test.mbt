@@ -29,3 +29,15 @@ test "segment bounds use the same scalar alignment as their text" {
   assert_eq(segment.whitespace_end(), -3)
   assert_eq(line.segment(100, 200).column(0), 4)
 }
+
+///|
+test "embedded delimiter lookups respect fragment limits, rewinds and overlapping matches" {
+  let line = @tokenizer.Line::new("/**/xx/**/aaa")
+  assert_eq(line.segment(0, 3).find_literal("*/", 0), None)
+  assert_eq(line.find_literal("*/", 0), Some(2))
+  assert_eq(line.segment(5, 10).find_literal("*/", 0), Some(3))
+  assert_eq(line.find_literal("*/", 0), Some(2))
+  assert_eq(line.find_literal("aa", 10), Some(10))
+  assert_eq(line.find_literal("aa", 11), Some(11))
+  assert_eq(line.find_literal("aa", 12), None)
+}
