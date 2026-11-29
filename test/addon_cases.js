@@ -563,11 +563,13 @@ ADDON_CASES.runmode_ntriples = async () => {
   const source = new CodeMirror.StringStream("<s#anchor>")
   mode.token(source, state)
   source.start = source.pos
-  const fragmentStyle = mode.token(source, CodeMirror.copyState(mode, state))
+  const copy = CodeMirror.copyState(mode, state)
+  const distinctCopy = copy !== null && typeof copy === "object" && copy !== state
+  const fragmentStyle = mode.token(source, copy)
   const triples = doc.querySelector("#ntriples").value
   const quads = doc.querySelector("#nquads").value
   return JSON.stringify([
-    [source.current(), fragmentStyle],
+    [distinctCopy, source.current(), fragmentStyle],
     runModeTranscript("application/n-triples", triples),
     runModeTranscript("application/n-quads", quads),
     runModeTranscript("text/n-triples", '<😀#名> _:b "𠮷"@en .\r\n^>x😀\n😀.'),
