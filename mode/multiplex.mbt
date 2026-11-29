@@ -75,7 +75,24 @@ fn is_newline(d : Delim?) -> Bool {
 }
 
 ///|
+/// Create a per-mode cache for clipping raw editor streams at embedded mode delimiters.
+/// Consecutive callbacks with the same stream, visible text and boundary reuse
+/// the same prefix. Weak keys release prefixes when the stream is collected.
+pub extern "js" fn visible_prefix_cache() -> (StringStream, String, Int32) -> String =
+  #|() => {
+  #|  const byStream = new WeakMap()
+  #|  return (stream, text, end) => {
+  #|    const old = byStream.get(stream)
+  #|    if (old && old.end === end && old.text === text) return old.prefix
+  #|    const prefix = text.slice(0,end)
+  #|    byStream.set(stream,{text,end,prefix})
+  #|    return prefix
+  #|  }
+  #|}
+
+///|
 priv struct MultiplexState {
+  visible_prefix : (StringStream, String, Int32) -> String
   outer_mode : Mode
   others : Array[InnerMode]
   outer : &ModeState
@@ -132,7 +149,7 @@ impl ModeState for MultiplexState with fn token(self, stream) {
         }
       }
       if cut_off != -1 {
-        stream.string = @js.str_slice(old_content, 0, cut_off)
+        stream.string = (state.visible_prefix)(stream, old_content, cut_off)
       }
       let outer_token = state.outer.token(stream)
       if cut_off != -1 {
@@ -168,7 +185,7 @@ impl ModeState for MultiplexState with fn token(self, stream) {
         return delim_token(cur_inner.delim_style, "-close")
       }
       if found > -1 {
-        stream.string = @js.str_slice(old_content, 0, found)
+        stream.string = (state.visible_prefix)(stream, old_content, found)
       }
       let mut inner_token = state.inner.unwrap().token(stream)
       if found > -1 {
@@ -259,10 +276,12 @@ impl ModeState for MultiplexState with fn inner_mode(self) {
 ///|
 /// Combine an outer mode with inner modes delimited by open/close patterns.
 pub fn multiplexing_mode(outer : Mode, others : Array[InnerMode]) -> Mode {
+  let visible_prefix = visible_prefix_cache()
   Mode::new(
     outer.name,
     _ => {
       let st : MultiplexState = {
+        visible_prefix,
         outer_mode: outer,
         others,
         outer: start_state(outer),

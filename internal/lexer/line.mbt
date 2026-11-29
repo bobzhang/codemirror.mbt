@@ -91,31 +91,81 @@ pub fn spans_from_code_units(
 }
 
 ///|
-/// Extract a JS slice for token classification without discarding unmatched
-/// boundary code units. Each unmatched unit becomes one replacement character.
+/// Drive a CodeMirror callback with a stable token start. A retry resumes
+/// from the cursor the previous transition returned, including a rewind.
+pub fn spans_from_raw_tokens(
+  line : String,
+  read : (Int32, Int32) -> (Int32, String?),
+) -> Array[@tokenizer.Span] {
+  spans_from_code_units(line, start => {
+    let mut pos = start
+    for _ in 0..<10 {
+      let (end, style) = read(start, pos)
+      if end > start {
+        break (end, style)
+      }
+      pos = end
+    } nobreak {
+      abort("mode did not advance")
+    }
+  })
+}
+
+///|
+/// Embedded readers may start on either code unit. Keep the full token text
+/// for suffix-sensitive word classes, replacing only unmatched boundary units.
 pub fn scalar_slice(line : String, start : Int32, end : Int32) -> String {
-  let i = if start < 0 {
-    (line.length() + start).max(0)
-  } else {
-    start.min(line.length())
+  let index = (i : Int32) => {
+    if i < 0 {
+      (line.length() + i).max(0)
+    } else {
+      i.min(line.length())
+    }
   }
-  let j = if end < 0 {
-    (line.length() + end).max(0)
-  } else {
-    end.min(line.length())
+  let a = index(start)
+  let b = index(end)
+  if b <= a {
+    return ""
   }
-  guard j > i else { return "" }
-  // A raw callback can start or end inside a scalar. Preserve the unmatched
-  // unit as a replacement for word lookup without constructing invalid UTF-16.
-  let split_start = line[i].is_trailing_surrogate()
-  let split_end = j < line.length() && line[j].is_trailing_surrogate()
-  if split_start || split_end {
-    let lo = if split_start { i + 1 } else { i }
-    let hi = if split_end { j - 1 } else { j }
-    (if split_start { "�" } else { "" }) +
-    line[lo:hi].to_owned() +
-    (if split_end { "�" } else { "" })
-  } else {
-    line[i:j].to_owned()
+  let cut_left = line[a].is_trailing_surrogate()
+  let cut_right = line[b - 1].is_leading_surrogate()
+  if !cut_left && !cut_right {
+    return line[a:b].to_owned()
   }
+  let first = a + (if cut_left { 1 } else { 0 })
+  let last = b - (if cut_right { 1 } else { 0 })
+  (if cut_left { "�" } else { "" }) +
+  line[first:last].to_owned() +
+  (if cut_right { "�" } else { "" })
+}
+
+///|
+/// The current token in a bounded fragment. The host's token start may fall
+/// before the fragment. Negative physical positions follow String.slice,
+/// using the visible right edge of the input.
+pub fn token_view(
+  fragment : StringView,
+  start : Int32,
+  end : Int32,
+) -> StringView {
+  let offset = fragment.start_offset()
+  let limit = offset + fragment.length()
+  let resolve = (local : Int32) => {
+    let raw = offset + local
+    if raw < 0 {
+      (limit + raw).max(0)
+    } else {
+      raw.min(limit)
+    }
+  }
+  let last = resolve(end)
+  fragment.data().unsafe_view(start=resolve(start).min(last), end=last)
+}
+
+///|
+/// The physical token text with any unmatched UTF-16 boundary units replaced.
+pub fn token_text(fragment : StringView, start : Int32, end : Int32) -> String {
+  let token = token_view(fragment, start, end)
+  let from = token.start_offset()
+  scalar_slice(token.data(), from, from + token.length())
 }

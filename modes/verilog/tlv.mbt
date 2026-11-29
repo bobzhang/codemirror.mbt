@@ -1,41 +1,9 @@
-// The TL-Verilog hooks of mode/verilog/verilog.js (MIME type text/x-tlv).
-
-///|
-let sv_region_re : RegExp = RegExp::new("\\\\SV")
-
-///|
-let tlv_region_re : RegExp = RegExp::new("\\\\TLV")
-
-///|
-let three_spaces_re : RegExp = RegExp::new("^   ")
-
-///|
-let block_comment_end_re : RegExp = RegExp::new("^.*?\\*\\/")
-
-///|
-let tabs_re : RegExp = RegExp::new("^\\t+")
-
-///|
-let meta_chars_re : RegExp = RegExp::new("^[\\[\\]{}\\(\\);\\:]+")
-
-///|
-let m4_re : RegExp = RegExp::new("^[mM]4([\\+_])?[\\w\\d_]*")
-
-///|
-let m4_sv_re : RegExp = RegExp::new("^[mM]4([\\w\\d_]*)")
-
-///|
-let spaces_re : RegExp = RegExp::new("^ +")
-
-///|
-let alnum_re : RegExp = RegExp::new("^[\\w\\d_]+")
-
 ///|
 /// The style for the scope at an indentation column. Columns that are not
 /// a multiple of the indent unit name no scope ("undefined"), as in the
-/// original.
+/// previous MoonBit editor.
 fn tlv_scope_style(
-  state : VState,
+  state : State,
   indentation : Int32,
   type_ : String,
 ) -> String {
@@ -50,199 +18,226 @@ fn tlv_scope_style(
 }
 
 ///|
-fn tlv_ident_next(stream : @mode.StringStream) -> Bool {
-  match stream.match_re(tlv_ident_match_re, consume=false) {
-    Some(m) => m.group(2).unwrap_or("").length() > 0
-    None => false
-  }
+fn prefix_unit(c : UInt16) -> Bool {
+  c
+  is ('!'
+  | '"'
+  | '#'
+  | '$'
+  | '%'
+  | '&'
+  | '\''
+  | '*'
+  | '+'
+  | '/'
+  | '<'
+  | '='
+  | '>'
+  | '?'
+  | '@'
+  | '\\'
+  | '^'
+  | '|'
+  | '~')
 }
 
 ///|
-/// Returns None for verilog tokenizing, or the style of a TLV token.
-fn tlv_token(stream : @mode.StringStream, state : VState) -> String?? {
-  let mut style : String? = None
-  // Set highlighting mode based on code region (TLV or SV).
-  if stream.sol() && !state.tlv_in_block_comment {
-    // Process region.
-    if stream.peek() == Some("\\") {
-      style = Some("def")
-      stream.skip_to_end()
-      if sv_region_re.matches(stream.string) {
-        state.tlv_code_active = false
-      } else if tlv_region_re.matches(stream.string) {
-        state.tlv_code_active = true
+let longest_prefix : Int32 = tlv_identifier_style
+  .keys()
+  .fold(init=0, (n, k) => n.max(k.length()))
+
+///|
+fn tlv_prefix(line : String, i : Int32) -> (Int32, String?) {
+  let limit = i + longest_prefix.min(line.length() - i)
+  let mut j = i
+  while j < limit && prefix_unit(line[j]) {
+    j += 1
+  }
+  if j == i || (line.get(j) is Some(c) && prefix_unit(c)) {
+    return (j, None)
+  }
+  (j, Some(line[i:j].to_owned()))
+}
+
+///|
+fn tlv_ident_next(s : Cursor) -> Bool {
+  let i = index(s.line, s.pos)
+  let after = @lexer.take_while(s.line, i, prefix_unit)
+  after > i && s.line.get(after) is Some(c) && @lexer.ascii_word(c)
+}
+
+///|
+fn update_scope(s : Cursor, st : State) -> Unit {
+  if st.tlv_code_active &&
+    s.pos == 0 &&
+    st.indented == 0 &&
+    s.line.get(0) is Some('!' | ' ') {
+    st.indented = @lexer.take_while(s.line, 1, c => c == ' ')
+  }
+  let mut n = st.indented
+  let aligned = n % tlv_indent_unit == 0
+  let mut depth = n / tlv_indent_unit
+  let levels = st.tlv_indentation_style
+  if (aligned && depth <= levels.length()) ||
+    (!aligned && n < levels.length() * tlv_indent_unit) {
+    let blank = s.line.length() == n
+    let i = index(s.line, n)
+    if i < s.line.length() && prefix_unit(s.line[i]) {
+      let ch = s.line[i:i + 1].to_owned()
+      if tlv_scope_prefix_chars.get(ch) is Some(scope) &&
+        tlv_prefix(s.line, i).1 is Some(prefix) &&
+        tlv_identifier_style.contains(prefix) {
+        let nested_keyword = ch == "\\" && n > 0
+        n += tlv_indent_unit
+        if !nested_keyword {
+          if aligned && depth >= 0 {
+            if depth < levels.length() {
+              levels[depth] = scope
+            } else {
+              levels.push(scope)
+            }
+          }
+          depth += 1
+        }
       }
     }
-    // Correct indentation in the face of a line prefix char.
-    if state.tlv_code_active && stream.pos == 0 && state.indented == 0 {
-      match stream.match_re(tlv_line_indentation_match_re, consume=false) {
-        Some(m) => state.indented = m.text().length()
-        None => ()
+    if !blank {
+      let keep = (if aligned { depth } else { depth + 1 }).max(0)
+      while levels.length() > keep {
+        ignore(levels.pop())
       }
     }
-    // Compute indentation state:
-    //   o Auto indentation on next line
-    //   o Indentation scope styles
-    let mut indented = state.indented
-    let integral = indented % tlv_indent_unit == 0
-    let mut depth = indented / tlv_indent_unit
-    let depth_le = if integral {
-      depth <= state.tlv_indentation_style.length()
+  }
+  st.tlv_next_indent = n
+}
+
+///|
+fn tlv_token(s : Cursor, st : State) -> String? {
+  let mut region = false
+  if s.sol() && !st.tlv_in_block_comment {
+    if s.line.get(s.pos) == Some('\\') {
+      region = true
+      s.pos = s.line.length()
+      if s.line.contains("\\SV") {
+        st.tlv_code_active = false
+      } else if s.line.contains("\\TLV") {
+        st.tlv_code_active = true
+      }
+    }
+    update_scope(s, st)
+  }
+  let i = index(s.line, s.pos)
+  let ch = s.line.get(i)
+  let m4 = ch is Some('M' | 'm') && s.line.get(i + 1) == Some('4')
+  if !st.tlv_code_active {
+    if m4 {
+      s.pos += @lexer.take_while(s.line, i + 2, @lexer.ascii_word) - i
+      return Some("tlv-m4")
+    }
+    return if region { Some("def") } else { None }
+  }
+  let kind = if region {
+    "def " + tlv_scope_style(st, 0, "scope-ident")
+  } else if s.pos < st.tlv_indentation_style.length() * tlv_indent_unit &&
+    (ch == Some(' ') || (s.sol() && ch == Some('!'))) &&
+    s.line.get(i + 1) == Some(' ') &&
+    s.line.get(i + 2) == Some(' ') {
+    s.pos += 3
+    let mut style = "tlv-indent-" +
+      (if s.pos % 2 == 0 { "even" } else { "odd" }) +
+      " " +
+      tlv_scope_style(st, s.pos - tlv_indent_unit, "indent")
+    if ch == Some('!') {
+      style += " tlv-alert-line-prefix"
+    }
+    if tlv_ident_next(s) {
+      style += " " + tlv_scope_style(st, s.pos, "before-scope-ident")
+    }
+    style
+  } else if st.tlv_in_block_comment {
+    let mut j = i
+    while j < s.line.length() &&
+          !(s.line[j] is ('\n' | '\r' | '\u2028' | '\u2029')) &&
+          !(s.line[j] == '*' && s.line.get(j + 1) == Some('/')) {
+      j += 1
+    }
+    if s.line.get(j) == Some('*') {
+      s.pos += j + 2 - i
+      st.tlv_in_block_comment = false
     } else {
-      indented < state.tlv_indentation_style.length() * tlv_indent_unit
+      s.pos = s.line.length()
     }
-    if depth_le {
-      // not deeper than current scope
-      let blankline = stream.string.length() == indented
-      let ch_pos = indented
-      if ch_pos < stream.string.length() {
-        let body_string = @js.str_slice(
-          stream.string,
-          ch_pos,
-          stream.string.length(),
-        )
-        let ch = @js.str_char_at(body_string, 0)
-        match
-          (
-            tlv_scope_prefix_chars.get(ch),
-            tlv_ident_match_re.match_str(body_string),
-          ) {
-          (Some(scope), Some(m)) if tlv_identifier_style.contains(
-              m.group(1).unwrap_or(""),
-            ) => {
-            // This line begins scope. Next line gets indented one level.
-            indented += tlv_indent_unit
-            // Style the next level of indentation (except non-region keyword
-            // identifiers, which are statements themselves)
-            if !(ch == "\\" && ch_pos > 0) {
-              if integral {
-                if depth < state.tlv_indentation_style.length() {
-                  state.tlv_indentation_style[depth] = scope
-                } else {
-                  state.tlv_indentation_style.push(scope)
-                }
-              }
-              depth += 1
-            }
-          }
-          _ => ()
-        }
+    "comment"
+  } else if ch == Some('/') && s.line.get(i + 1) is Some('/' | '*' as second) {
+    s.pos += 2
+    if second == '/' {
+      s.pos = s.line.length()
+    } else {
+      st.tlv_in_block_comment = true
+    }
+    "comment"
+  } else if ch is Some(c) && prefix_unit(c) {
+    let (end, prefix) = tlv_prefix(s.line, i)
+    let known = match prefix {
+      Some(p) => tlv_identifier_style.get(p)
+      None => None
+    }
+    let normal = s.start == s.pos && s.pos >= 0
+    let has_word = s.line.get(end) is Some(n) && @lexer.ascii_word(n)
+    if known is Some(style) && (has_word || s.pos + end - i >= s.line.length()) {
+      s.pos += @lexer.take_while(s.line, end, @lexer.ascii_word) - i
+      let col = (s.column)()
+      if col == st.indented {
+        style + " " + tlv_scope_style(st, col, "scope-ident")
+      } else {
+        style
       }
-      // Clear out deeper indentation levels unless line is blank.
-      if !blankline {
-        let keep = if integral { depth } else { depth + 1 }
-        while state.tlv_indentation_style.length() > keep {
-          ignore(state.tlv_indentation_style.pop())
-        }
+    } else {
+      // The grammar matches a whole unknown prefix, then backs up to one
+      // unit of the callback's token. Only a disjoint start needs its length.
+      if normal {
+        s.pos += 1
+      } else {
+        let j = @lexer.take_while(s.line, end, prefix_unit)
+        let last = @lexer.take_while(s.line, j, @lexer.ascii_word)
+        s.pos += last - i
+        s.pos -= s.current().length() - 1
       }
+      "tlv-default"
     }
-    // Set next level of indentation.
-    state.tlv_next_indent = indented
-  }
-  if state.tlv_code_active {
-    // Highlight as TLV.
-    let len = state.tlv_indentation_style.length()
-    match style {
-      Some(s) =>
-        // Region line.
-        style = Some(s + " " + tlv_scope_style(state, 0, "scope-ident"))
-      None =>
-        if stream.pos < len * tlv_indent_unit &&
-          stream.match_re(
-            if stream.sol() {
-              tlv_first_level_indent_match_re
-            } else {
-              three_spaces_re
-            },
-          )
-          is Some(m) {
-          // Indentation; make this style distinct from the previous one to
-          // prevent codemirror from combining spans, and style it
-          let mut s = "tlv-indent-" +
-            (if stream.pos % 2 == 0 { "even" } else { "odd" }) +
-            " " +
-            tlv_scope_style(state, stream.pos - tlv_indent_unit, "indent")
-          // Style the line prefix character.
-          if @js.str_char_at(m.text(), 0) == "!" {
-            s += " tlv-alert-line-prefix"
-          }
-          // Place a class before a scope identifier.
-          if tlv_ident_next(stream) {
-            s += " " + tlv_scope_style(state, stream.pos, "before-scope-ident")
-          }
-          style = Some(s)
-        } else if state.tlv_in_block_comment {
-          // In a block comment.
-          if stream.matches(block_comment_end_re) {
-            // Exit block comment.
-            state.tlv_in_block_comment = false
-          } else {
-            stream.skip_to_end()
-          }
-          style = Some("comment")
-        } else if stream.match_re(tlv_comment_match_re) is Some(m) {
-          // Start comment.
-          if m.text() == "//" {
-            // Line comment.
-            stream.skip_to_end()
-          } else {
-            // Block comment.
-            state.tlv_in_block_comment = true
-          }
-          style = Some("comment")
-        } else if stream.match_re(tlv_ident_match_re) is Some(m) {
-          // looks like an identifier (or identifier prefix)
-          let prefix = m.group(1).unwrap_or("")
-          let mnemonic = m.group(2).unwrap_or("")
-          match tlv_identifier_style.get(prefix) {
-            Some(s) if mnemonic.length() > 0 || stream.eol() => {
-              let mut s = s
-              if stream.column() == state.indented {
-                // Begin scope.
-                s += " " +
-                  tlv_scope_style(state, stream.column(), "scope-ident")
-              }
-              style = Some(s)
-            }
-            _ => {
-              // Just swallow one character and try again.
-              stream.back_up(stream.current().length() - 1)
-              style = Some("tlv-default")
-            }
-          }
-        } else if stream.matches(tabs_re) {
-          // Highlight tabs, which are illegal.
-          style = Some("tlv-tab")
-        } else if stream.matches(meta_chars_re) {
-          // [:], (), {}, ;.
-          style = Some("meta")
-        } else if stream.match_re(m4_re) is Some(m) {
-          // m4 pre proc
-          style = Some(
-            if m.group(1) == Some("+") {
-              "tlv-m4-plus"
-            } else {
-              "tlv-m4"
-            },
-          )
-        } else if stream.matches(spaces_re) {
-          // Skip over spaces.
-          style = Some(if stream.eol() { "error" } else { "tlv-default" })
-        } else if stream.matches(alnum_re) {
-          // alpha-numeric token.
-          style = Some("number")
-        } else {
-          // Eat the next char w/ no formatting.
-          ignore(stream.next())
-          style = Some("tlv-default")
-        }
+  } else if ch == Some('\t') {
+    s.pos += @lexer.take_while(s.line, i + 1, c => c == '\t') - i
+    "tlv-tab"
+  } else if ch is Some('[' | ']' | '{' | '}' | '(' | ')' | ';' | ':') {
+    s.pos += @lexer.take_while(s.line, i + 1, c => {
+        c is ('[' | ']' | '{' | '}' | '(' | ')' | ';' | ':')
+      }) -
+      i
+    "meta"
+  } else if m4 {
+    let plus = s.line.get(i + 2) == Some('+')
+    let start = if plus { i + 3 } else { i + 2 }
+    s.pos += @lexer.take_while(s.line, start, @lexer.ascii_word) - i
+    if plus {
+      "tlv-m4-plus"
+    } else {
+      "tlv-m4"
     }
-  } else if stream.matches(m4_sv_re) {
-    // m4 pre proc
-    style = Some("tlv-m4")
+  } else if ch == Some(' ') {
+    s.pos += @lexer.take_while(s.line, i + 1, c => c == ' ') - i
+    if s.pos >= s.line.length() {
+      "error"
+    } else {
+      "tlv-default"
+    }
+  } else if ch is Some(n) && @lexer.ascii_word(n) {
+    s.pos += @lexer.take_while(s.line, i + 1, @lexer.ascii_word) - i
+    "number"
+  } else {
+    if s.pos < s.line.length() {
+      s.pos += 1
+    }
+    "tlv-default"
   }
-  match style {
-    Some(s) => Some(Some(s))
-    None => None
-  }
+  Some(kind)
 }

@@ -26,6 +26,7 @@ fn spec_delim(
 
 ///|
 priv struct EditorState {
+  visible_prefix : (@mode.StringStream, String, Int32) -> String
   html_mode : @mode.Mode
   script_mode : @mode.Mode
   comment_mode : @mode.Mode
@@ -112,7 +113,7 @@ impl @mode.ModeState for EditorState with fn token(self, stream) {
     }
     Read(limit) => {
       if limit is Some(end) {
-        stream.string = @js.str_slice(line, 0, end)
+        stream.string = (self.visible_prefix)(stream, line, end)
       }
       let (_, s) = self.active_mode()
       let style = s.token(stream)
@@ -194,11 +195,13 @@ pub fn htmlembedded_mode(
     open_script: spec_delim(spec, ["open", "scriptStartRegex"], "<%"),
     close_script: spec_delim(spec, ["close", "scriptEndRegex"], "%>"),
   }
+  let visible_prefix = @mode.visible_prefix_cache()
   @mode.Mode::new(
     html_mode.name,
     _ => {
       (
         {
+          visible_prefix,
           html_mode,
           script_mode,
           comment_mode,

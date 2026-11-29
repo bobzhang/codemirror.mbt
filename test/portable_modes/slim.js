@@ -24,5 +24,15 @@ ADDON_CASES.runmode_slim = async () => {
   const fork=CodeMirror.copyState(mode,state)
   scan(fork,"  fork'")
   scan(state,"  original'")
+  const paragraph=CodeMirror.startState(mode)
+  scan(paragraph,"markdown:");scan(paragraph,"  hello")
+  const line="  a "+"*x".repeat(512)+"-".repeat(512), str=new CodeMirror.StringStream(line,4)
+  let tokens=0,em=0
+  while(!str.eol()) {
+    str.start=str.pos
+    if(mode.token(str,paragraph)==="em") em++
+    if(++tokens>4*line.length) throw Error("detached Markdown failed to advance")
+  }
+  out.push(["detached paragraph",str.pos,tokens,em])
   return JSON.stringify(out)
 }

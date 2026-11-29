@@ -109,16 +109,3 @@ fn Stream::match_str(
     false
   }
 }
-
-///|
-fn count_indent(line : String, tab : Int32) -> Int32 {
-  let mut column = 0
-  for i in 0..<line.length() {
-    let unit = line[i]
-    if !@tokenizer.is_space(unit) {
-      break
-    }
-    column += if unit == '\t' { tab - column % tab } else { 1 }
-  }
-  column
-}

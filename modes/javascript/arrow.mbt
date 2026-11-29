@@ -86,16 +86,46 @@ fn find_fat_arrow(stream : Cursor, st : State) -> Unit {
     // That substring-relative index becomes the absolute search position.
     arrow = relative
   }
-  // fat_arrow_at is compared with token starts in this fragment. A
-  // separator immediately to its left can still place the candidate at its
-  // first unit. Farther-left results cannot name a parameter in this input.
   let floor = physical.start_offset().min(raw).max(0)
+  st.fat_arrow_at = scan_arrow(line, arrow, st.conf.word_at, floor)
+}
+
+///|
+priv enum Arrow {
+  At(Int32)
+  // An embedding may resume at an earlier column, even on a later line that
+  // starts in the outer template. Resolve the original prefix only on demand.
+  Earlier(Int32, String, Int32)
+}
+
+///|
+fn State::arrow_at(self : State, at : Int32) -> Bool {
+  match self.fat_arrow_at {
+    Some(Earlier(floor, line, arrow)) if at < floor => {
+      self.fat_arrow_at = scan_arrow(line, arrow, self.conf.word_at, 0)
+      self.fat_arrow_at is Some(At(pos)) && pos == at
+    }
+    Some(At(pos)) => pos == at
+    _ => false
+  }
+}
+
+///|
+fn scan_arrow(
+  line : String,
+  arrow : Int32,
+  word_at : (String, Int32) -> Bool,
+  floor : Int32,
+) -> Arrow? {
+  // A separator just before the fragment can bind its first token. Resolve
+  // nearby earlier candidates immediately, with bounded work per sibling.
+  let cutoff = (floor - 32).max(0)
   let mut depth = 0
   let mut saw = false
   let mut pos = arrow - 1
   while pos >= 0 {
-    if pos < floor - 1 {
-      return
+    if pos < cutoff {
+      return Some(Earlier(floor, line, arrow))
     }
     let ch = line[pos]
     match ch {
@@ -113,11 +143,14 @@ fn find_fat_arrow(stream : Cursor, st : State) -> Unit {
         }
       }
       ')' | ']' | '}' => depth += 1
-      _ if (st.conf.word_at)(line, pos) => saw = true
+      _ if word_at(line, pos) => saw = true
       '"' | '\'' | '/' | '`' =>
         while true {
-          if pos <= floor {
-            return
+          if pos == 0 {
+            return None
+          }
+          if pos <= cutoff {
+            return Some(Earlier(floor, line, arrow))
           }
           let before = line[pos - 1]
           if before == ch && line.get(pos - 2) != Some('\\') {
@@ -134,7 +167,9 @@ fn find_fat_arrow(stream : Cursor, st : State) -> Unit {
     }
     pos -= 1
   }
-  if saw && depth == 0 && pos.max(0) >= floor {
-    st.fat_arrow_at = Some(pos.max(0))
+  if saw && depth == 0 {
+    Some(At(pos.max(0)))
+  } else {
+    None
   }
 }

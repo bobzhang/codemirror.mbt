@@ -68,13 +68,30 @@ pub fn State::new(
   statement_indent? : Int32,
   double_indent_switch~ : Bool = true,
 ) -> State {
-  State::with_config(
-    configuration(
-      dialect, indent_unit, statement_indent, track_scope, double_indent_switch,
-      default_word,
-    ),
-    base,
+  let start = State::factory(
+    dialect~,
+    indent_unit~,
+    track_scope~,
+    statement_indent?,
+    double_indent_switch~,
   )
+  start(base)
+}
+
+///|
+/// Start independent parser states from one configured JavaScript mode instance.
+/// Embedded documents can reopen a region at a different base indentation.
+pub fn State::factory(
+  dialect~ : Dialect = JavaScript,
+  indent_unit~ : Int32 = 2,
+  track_scope~ : Bool = true,
+  statement_indent? : Int32,
+  double_indent_switch~ : Bool = true,
+) -> (Int32) -> State {
+  let conf = configuration(
+    dialect, indent_unit, statement_indent, track_scope, double_indent_switch, default_word,
+  )
+  base => State::with_config(conf, base)
 }
 
 ///|
@@ -199,9 +216,9 @@ pub fn State::lexical_indent(self : State) -> Int32 {
 fn Cursor::empty() -> Cursor {
   {
     string: "",
+    physical: ""[:],
     find_literal: (_, _) => None,
     closing_delimiter: (_, _) => (None, false),
-    physical: ""[:],
     pos: 0,
     start: 0,
     line_start: 0,

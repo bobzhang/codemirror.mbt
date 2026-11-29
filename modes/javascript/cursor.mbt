@@ -24,9 +24,7 @@ fn slice_index(line : String, pos : Int32) -> Int32 {
 
 ///|
 fn Cursor::current(self : Cursor) -> String {
-  let from = slice_index(self.string, self.start)
-  let end = slice_index(self.string, self.pos)
-  self.string.unsafe_view(start=from, end=end.max(from)).to_owned()
+  @lexer.token_view(self.physical, self.start, self.pos).to_owned()
 }
 
 ///|

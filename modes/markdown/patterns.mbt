@@ -8,9 +8,6 @@ let setext_header_re : @string.Regex = re"^ {0,3}(?:={1,}|-{2,})[\u{09}-\u{0D}\u
 let fenced_code_re : @string.Regex = re"^(~~~+|```+)[ \t]*([A-Za-z0-9_/+#\-]*)[^\n`]*$"
 
 ///|
-let link_def_re : @string.Regex = re"^[\u{09}-\u{0D}\u{20}\u{A0}\u{1680}\u{2000}-\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}\u{FEFF}]*\[[^\]]+?\]:[^\r\n\u{2028}\u{2029}]*$"
-
-///|
 let only_hashes_re : @string.Regex = re"^#+$"
 
 ///|

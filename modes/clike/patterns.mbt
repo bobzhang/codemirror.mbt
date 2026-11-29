@@ -76,14 +76,11 @@ fn starts(line : String, pos : Int32, text : String) -> Bool {
 }
 
 ///|
-fn type_prefix(line : String, end : Int32) -> Bool {
+fn type_prefix(line : String, end : Int32, nonspace : (Int32) -> Int32) -> Bool {
   if end > 0 && line[end - 1] == '*' {
     return true
   }
-  let mut i = end
-  while i > 0 && @tokenizer.is_space(line[i - 1]) {
-    i -= 1
-  }
+  let i = nonspace(end)
   if i < 2 {
     return false
   }

@@ -25,5 +25,21 @@ ADDON_CASES.runmode_htmlembedded=async()=>{
   rows.push(line(state,'<i><% def f'))
   const copy=CodeMirror.copyState(mode,state)
   rows.push(line(copy,'end %></i>'),line(state,'  puts 1'),line(state,'%>ok'))
+  CodeMirror.defineMode('embedded-source-probe',()=>({
+    token(s) { rows.push([s.string,s.start,s.pos,s.column(),s.sol()]);s.next();return 'variable' }
+  }))
+  const probe=CodeMirror.getMode({indentUnit:2},{name:'htmlembedded',scriptingModeSpec:'embedded-source-probe'})
+  const layered=CodeMirror.multiplexingMode(CodeMirror.getMode({},'text/plain'),{
+    open:'{{',close:'}}',mode:probe
+  })
+  const nested=CodeMirror.startState(layered), raw=new CodeMirror.StringStream('{{<%ab%>}}tail',4)
+  raw.hideFirstChars(1,()=>{
+    for(let n=0;n<12&&!raw.eol();n++) {
+      raw.start=raw.pos
+      if(raw.pos===5)raw.string='{{<%aZ%>}}tail'
+      const k=layered.token(raw,nested)
+      rows.push([raw.start,raw.pos,k||null,raw.string])
+    }
+  })
   return JSON.stringify(rows)
 }

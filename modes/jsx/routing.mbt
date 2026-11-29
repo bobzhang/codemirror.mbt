@@ -20,6 +20,7 @@ priv struct Routing[T] {
   mut generics : (String, Set[Int32])?
   // Entering a child also advances the parent's parser over its embedded value.
   enter_xml : (T, Bool) -> T
+  skip_expression : (T) -> Unit
   enter_js : (T, T?, Bool, () -> Bool) -> T
   xml_open : (T) -> Bool
 }
@@ -54,7 +55,7 @@ fn[T] Routing::generic_arrow(
         match c {
           '<' => {
             if item {
-              starts.add(i)
+              starts.insert(i)
             }
             item = after_close
             tail = item
@@ -162,6 +163,7 @@ fn[T] Routing::before(
           section: Xml,
           prev: Some(frame),
         }
+        (self.skip_expression)(frame.child)
         return Switch
       }
       Delegate
