@@ -1,12 +1,4 @@
-// Slim mode (port of mode/slim/slim.js).
-
-///|
-using @js {type RegExp}
-
-///|
-fn re(s : String) -> RegExp {
-  RegExp::new(s)
-}
+// Slim template tokenization, shared by the browser and standalone backends.
 
 ///|
 let embedded : Array[(String, String)] = [
@@ -29,9 +21,6 @@ let embedded : Array[(String, String)] = [
   ("nokogiri", "text/x-nokogiri"), // no highlighting so far
   ("erb", "application/x-erb"),
 ]
-
-///|
-let embedded_re : RegExp = re("^(" + embedded.map(e => e.0).join("|") + "):")
 
 ///|
 fn map_style(style : String?) -> String? {
@@ -59,85 +48,9 @@ fn closing(c : String) -> String? {
 }
 
 ///|
-let name_start_char : String = "_a-zA-Z\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u02FF\\u0370-\\u037D\\u037F-\\u1FFF\\u200C-\\u200D\\u2070-\\u218F\\u2C00-\\u2FEF\\u3001-\\uD7FF\\uF900-\\uFDCF\\uFDF0-\\uFFFD"
-
-///|
-let name_char : String = name_start_char +
-  "\\-0-9\\u00B7\\u0300-\\u036F\\u203F-\\u2040"
-
-///|
-let name_re : RegExp = re(
-  "^[:" + name_start_char + "](?::[" + name_char + "]|[" + name_char + "]*)",
-)
-
-///|
-let attribute_name_re : RegExp = re(
-  "^[:" + name_start_char + "][:\\." + name_char + "]*(?=\\s*=)",
-)
-
-///|
-let wrapped_attribute_name_re : RegExp = re(
-  "^[:" + name_start_char + "][:\\." + name_char + "]*",
-)
-
-///|
-let class_name_re : RegExp = re("^\\.-?[_a-zA-Z]+[\\w\\-]*")
-
-///|
-let class_id_re : RegExp = re("^#[_a-zA-Z]+[\\w\\-]*")
-
-///|
-let backslash_eol_re : RegExp = re("^\\\\$")
-
-///|
-let trailing_backslash_re : RegExp = re("(?:^|[^\\\\])(?:\\\\\\\\)*\\\\$")
-
-///|
-let trailing_comma_re : RegExp = re(",$")
-
-///|
-let interp_re : RegExp = re("^#\\{")
-
-///|
-let interp_unescaped_re : RegExp = re("[^\\\\]#\\{")
-
-///|
-let assign_re : RegExp = re("^==?")
-
-///|
-let bool_re : RegExp = re("^(true|false|nil)\\b")
-
-///|
-let pipe_re : RegExp = re("^[|']")
-
-///|
-let comment_re : RegExp = re("^\\/(!|\\[\\w+])?")
-
-///|
-let switch_re : RegExp = re("^(-|==?[<>]?)")
-
-///|
-let doctype_re : RegExp = re("^doctype\\b")
-
-///|
-let whitespace_re : RegExp = re("^(<>?|><?)")
-
-///|
-let open_bracket_re : RegExp = re("^([\\[\\{\\(])")
-
-///|
-let symbol_re : RegExp = re("^[^\\s],(?=:)")
-
-///|
-let close_hint_re : RegExp = re("^\\/$")
-
-///|
-let colon_re : RegExp = re("^:")
-
-///|
 /// The tokenizer functions. Those with data stand for closures of the
 /// original, and are compared by identity (`physical_equal`) like them.
-priv enum Tok {
+priv enum Tok[T] {
   Slim
   SlimTag
   SlimTagExtras
@@ -156,70 +69,55 @@ priv enum Tok {
   Sub
   FirstSub
   DoctypeLine
-  Backup(Int32, Tok, String?)
-  Restore(Int32, Tok, String?)
-  LineContinuable(Int32, Tok)
-  CommaContinuable(Int32, Tok)
-  RubyInQuote(String, Tok)
-  StartRubySplat(Ref[&@mode.ModeState?], Tok)
-  RunSplat(Ref[&@mode.ModeState?], Tok)
-  StartHtmlLine(Tok)
-  ReadQuoted(String, String, Bool, Bool, Tok)
+  Backup(Int32, Tok[T], String?)
+  Restore(Int32, Tok[T], String?)
+  LineContinuable(Int32, Tok[T])
+  CommaContinuable(Int32, Tok[T])
+  RubyInQuote(String, Tok[T])
+  StartRubySplat(Ref[T?], Tok[T])
+  RunSplat(Ref[T?], Tok[T])
+  StartHtmlLine(Tok[T])
+  ReadQuoted(String, String, Bool, Bool, Tok[T])
 }
 
 ///|
-priv struct Stack {
-  parent : Stack?
+priv struct Stack[T] {
+  parent : Stack[T]?
   style : String
   indented : Int32
-  tokenize : Tok
-  line : Tok?
+  tokenize : Tok[T]
+  line : Tok[T]?
   end_quote : String?
 }
 
 ///|
-priv struct Conf {
-  config : @mode.ModeConfig
-  html_mode : @mode.Mode
-  ruby_mode : @mode.Mode
-  modes : Map[String, @mode.Mode]
+priv struct Conf[T] {
+  fresh : (String) -> T
+  at_base : (T) -> Bool
+  has_parent : (T) -> Bool
 }
 
 ///|
-priv struct SlimState {
-  conf : Conf
-  html_state : &@mode.ModeState
-  mut ruby_state : &@mode.ModeState
-  mut sub_mode : @mode.Mode?
-  mut sub_state : &@mode.ModeState?
-  mut stack : Stack?
+priv struct SlimState[T] {
+  conf : Conf[T]
+  html_state : T
+  mut ruby_state : T
+  mut sub_state : T?
+  mut stack : Stack[T]?
   mut sub_offset : Int32
-  mut tokenize : Tok
-  mut line : Tok
+  mut tokenize : Tok[T]
+  mut line : Tok[T]
   mut indented : Int32
   mut start_of_line : Bool
 }
 
 ///|
-fn ruby_depth(state : SlimState) -> Int32 {
-  match state.ruby_state.get("tokenize") {
-    Array(a) => a.length()
-    _ => 0
-  }
-}
-
-///|
-fn ruby_has_prev(state : SlimState) -> Bool {
-  state.ruby_state.get("context.prev") is True
-}
-
-///|
-fn push_stack(
-  state : SlimState,
+fn[T] push_stack(
+  state : SlimState[T],
   style : String,
   indented : Int32,
-  tokenize : Tok,
-  line? : Tok,
+  tokenize : Tok[T],
+  line? : Tok[T],
   end_quote? : String,
 ) -> Unit {
   state.stack = Some({
@@ -233,33 +131,30 @@ fn push_stack(
 }
 
 ///|
-fn maybe_backup(
-  stream : @mode.StringStream,
-  state : SlimState,
-  pat : RegExp,
-  offset : Int32,
+fn[T] maybe_backup(
+  stream : Stream[T],
+  state : SlimState[T],
   style : String?,
 ) -> String? {
   let cur = stream.current()
-  match pat.match_str(cur) {
-    Some(m) => {
-      let idx = m.index
+  for i in 1..<cur.length() {
+    if cur[i - 1] != '\\' && cur[i] == '#' && cur.get(i + 1) == Some('{') {
       state.tokenize = Backup(stream.pos, state.tokenize, style)
-      stream.back_up(cur.length() - idx - offset)
+      stream.back_up(cur.length() - i)
+      break
     }
-    None => ()
   }
   style
 }
 
 ///|
-fn continue_line(state : SlimState, column : Int32) -> Unit {
+fn[T] continue_line(state : SlimState[T], column : Int32) -> Unit {
   push_stack(state, "continuation", column, state.line)
   state.line = state.tokenize
 }
 
 ///|
-fn finish_continue(state : SlimState) -> Unit {
+fn[T] finish_continue(state : SlimState[T]) -> Unit {
   if physical_equal(state.line, state.tokenize) {
     match state.stack {
       Some(s) => {
@@ -272,32 +167,32 @@ fn finish_continue(state : SlimState) -> Unit {
 }
 
 ///|
-fn ruby(stream : @mode.StringStream, state : SlimState) -> String? {
-  state.ruby_state.token(stream)
+fn[T] ruby(stream : Stream[T], state : SlimState[T]) -> String? {
+  (stream.child)(state.ruby_state, stream, None)
 }
 
 ///|
-fn html(stream : @mode.StringStream, state : SlimState) -> String? {
-  if stream.matches(interp_re) {
+fn[T] html(stream : Stream[T], state : SlimState[T]) -> String? {
+  if stream.matches(Interp) {
     state.tokenize = RubyInQuote("}", state.tokenize)
     return None
   }
-  let style = state.html_state.token(stream)
-  maybe_backup(stream, state, interp_unescaped_re, 1, style)
+  let style = (stream.child)(state.html_state, stream, None)
+  maybe_backup(stream, state, style)
 }
 
 ///|
-fn html_line(stream : @mode.StringStream, state : SlimState) -> String? {
-  if stream.matches(backslash_eol_re) {
+fn[T] html_line(stream : Stream[T], state : SlimState[T]) -> String? {
+  if stream.matches(BackslashEol) {
     return Some("lineContinuation")
   }
   html(stream, state)
 }
 
 ///|
-fn start_html_mode(
-  stream : @mode.StringStream,
-  state : SlimState,
+fn[T] start_html_mode(
+  stream : Stream[T],
+  state : SlimState[T],
   offset : Int32,
 ) -> String? {
   // pipe + space
@@ -308,7 +203,7 @@ fn start_html_mode(
 }
 
 ///|
-fn comment(stream : @mode.StringStream, state : SlimState) -> String? {
+fn[T] comment(stream : Stream[T], state : SlimState[T]) -> String? {
   stream.skip_to_end()
   match state.stack {
     Some(s) => Some(s.style)
@@ -317,17 +212,17 @@ fn comment(stream : @mode.StringStream, state : SlimState) -> String? {
 }
 
 ///|
-fn comment_mode(stream : @mode.StringStream, state : SlimState) -> String? {
+fn[T] comment_mode(stream : Stream[T], state : SlimState[T]) -> String? {
   push_stack(state, "comment", state.indented + 1, state.line)
   state.line = Comment
   comment(stream, state)
 }
 
 ///|
-fn start_attribute_wrapper_mode(
-  state : SlimState,
+fn[T] start_attribute_wrapper_mode(
+  state : SlimState[T],
   end_quote : String?,
-  tokenize : Tok,
+  tokenize : Tok[T],
 ) -> String? {
   push_stack(
     state,
@@ -343,39 +238,8 @@ fn start_attribute_wrapper_mode(
 }
 
 ///|
-fn create_mode(conf : Conf, mode : String) -> @mode.Mode {
-  let query = match embedded.search_by(e => e.0 == mode) {
-    Some(i) => embedded[i].1
-    None => "undefined"
-  }
-  match @mode.mime_spec(query) {
-    Some(spec) => @mode.get_mode(conf.config, spec)
-    None =>
-      if @mode.has_mode(query) {
-        @mode.get_mode(conf.config, @mode.ModeSpec::new(query))
-      } else {
-        @mode.get_mode(conf.config, @mode.ModeSpec::new("null"))
-      }
-  }
-}
-
-///|
-fn get_sub_mode(conf : Conf, mode : String) -> @mode.Mode {
-  match conf.modes.get(mode) {
-    Some(m) => m
-    None => {
-      let m = create_mode(conf, mode)
-      conf.modes[mode] = m
-      m
-    }
-  }
-}
-
-///|
-fn start_sub_mode(mode : String, state : SlimState) -> String? {
-  let sub_mode = get_sub_mode(state.conf, mode)
-  state.sub_mode = Some(sub_mode)
-  state.sub_state = Some(@mode.start_state(sub_mode))
+fn[T] start_sub_mode(mode : String, state : SlimState[T]) -> String? {
+  state.sub_state = Some((state.conf.fresh)(mode))
   push_stack(state, "sub", state.indented + 1, state.line)
   state.line = FirstSub
   state.tokenize = state.line
@@ -383,43 +247,43 @@ fn start_sub_mode(mode : String, state : SlimState) -> String? {
 }
 
 ///|
-fn start_line(stream : @mode.StringStream, state : SlimState) -> String? {
+fn[T] start_line(stream : Stream[T], state : SlimState[T]) -> String? {
   let ch = stream.peek()
   if ch == Some("<") {
     state.tokenize = StartHtmlLine(state.tokenize)
     return run(state.tokenize, stream, state)
   }
-  if stream.matches(pipe_re) {
+  if stream.matches(Pipe) {
     return start_html_mode(stream, state, 1)
   }
-  if stream.matches(comment_re) {
+  if stream.matches(CommentPrefix) {
     return comment_mode(stream, state)
   }
-  if stream.matches(switch_re) {
+  if stream.matches(Switch) {
     state.tokenize = LineContinuable(
       stream.column(),
       CommaContinuable(stream.column(), Ruby),
     )
     return Some("slimSwitch")
   }
-  if stream.matches(doctype_re) {
+  if stream.matches(Doctype) {
     state.tokenize = DoctypeLine
     return Some("keyword")
   }
-  match stream.match_re(embedded_re) {
-    Some(m) => return start_sub_mode(m.group(1).unwrap_or(""), state)
+  match stream.filter_name() {
+    Some(name) => return start_sub_mode(name, state)
     None => ()
   }
   run(SlimTag, stream, state)
 }
 
 ///|
-fn splat(tok : Tok) -> Tok {
+fn[T] splat(tok : Tok[T]) -> Tok[T] {
   StartRubySplat({ val: None, }, tok)
 }
 
 ///|
-fn run(tok : Tok, stream : @mode.StringStream, state : SlimState) -> String? {
+fn[T] run(tok : Tok[T], stream : Stream[T], state : SlimState[T]) -> String? {
   match tok {
     Backup(pos, tokenize, style) => {
       state.tokenize = Restore(pos, tokenize, style)
@@ -435,12 +299,12 @@ fn run(tok : Tok, stream : @mode.StringStream, state : SlimState) -> String? {
     }
     LineContinuable(column, tokenize) => {
       finish_continue(state)
-      if stream.matches(backslash_eol_re) {
+      if stream.matches(BackslashEol) {
         continue_line(state, column)
         return Some("lineContinuation")
       }
       let style = run(tokenize, stream, state)
-      if stream.eol() && trailing_backslash_re.matches(stream.current()) {
+      if stream.eol() && odd_trailing_backslash(stream.current()) {
         stream.back_up(1)
       }
       style
@@ -448,7 +312,7 @@ fn run(tok : Tok, stream : @mode.StringStream, state : SlimState) -> String? {
     CommaContinuable(column, tokenize) => {
       finish_continue(state)
       let style = run(tokenize, stream, state)
-      if stream.eol() && trailing_comma_re.matches(stream.current()) {
+      if stream.eol() && stream.current().has_suffix(",") {
         continue_line(state, column)
       }
       style
@@ -456,7 +320,7 @@ fn run(tok : Tok, stream : @mode.StringStream, state : SlimState) -> String? {
     RubyInQuote(end_quote, tokenize) => {
       // TODO: add multi line support
       let ch = stream.peek()
-      if ch == Some(end_quote) && ruby_depth(state) == 1 {
+      if ch == Some(end_quote) && (state.conf.at_base)(state.ruby_state) {
         // step out of ruby context as it seems to complete processing all
         // the braces
         ignore(stream.next())
@@ -468,12 +332,13 @@ fn run(tok : Tok, stream : @mode.StringStream, state : SlimState) -> String? {
     }
     StartRubySplat(saved, tokenize) => {
       saved.val = Some(state.ruby_state)
-      state.ruby_state = @mode.start_state(state.conf.ruby_mode)
+      state.ruby_state = (state.conf.fresh)("ruby")
       state.tokenize = RunSplat(saved, tokenize)
       ruby(stream, state)
     }
     RunSplat(saved, tokenize) => {
-      if ruby_depth(state) == 1 && !ruby_has_prev(state) {
+      if (state.conf.at_base)(state.ruby_state) &&
+        !(state.conf.has_parent)(state.ruby_state) {
         stream.back_up(1)
         if stream.eat_space() {
           state.ruby_state = saved.val.unwrap()
@@ -506,7 +371,7 @@ fn run(tok : Tok, stream : @mode.StringStream, state : SlimState) -> String? {
         state.stack = s.parent
         return None
       }
-      if stream.matches(wrapped_attribute_name_re) {
+      if stream.matches(WrappedAttribute) {
         state.tokenize = AttributeWrapperAssign
         return Some("slimAttribute")
       }
@@ -514,7 +379,7 @@ fn run(tok : Tok, stream : @mode.StringStream, state : SlimState) -> String? {
       None
     }
     AttributeWrapperAssign => {
-      if stream.matches(assign_re) {
+      if stream.matches(Assign) {
         state.tokenize = AttributeWrapperValue
         return None
       }
@@ -537,27 +402,18 @@ fn run(tok : Tok, stream : @mode.StringStream, state : SlimState) -> String? {
         Some("[") => return run(splat(AttributeWrapper), stream, state)
         _ => ()
       }
-      if stream.matches(bool_re) {
+      if stream.matches(BoolWord) {
         state.tokenize = AttributeWrapper
         return Some("keyword")
       }
       run(splat(AttributeWrapper), stream, state)
     }
     Sub => {
-      if stream.matches(interp_re) {
+      if stream.matches(Interp) {
         state.tokenize = RubyInQuote("}", state.tokenize)
         return None
       }
-      let offset = state.sub_offset
-      let sub_stream = @mode.StringStream::new(
-        @js.str_slice(stream.string, offset, stream.string.length()),
-        tab_size=stream.tab_size,
-      )
-      sub_stream.pos = stream.pos - offset
-      sub_stream.start = stream.start - offset
-      let style = state.sub_state.unwrap().token(sub_stream)
-      stream.pos = sub_stream.pos + offset
-      style
+      (stream.child)(state.sub_state.unwrap(), stream, Some(state.sub_offset))
     }
     FirstSub => {
       state.stack = Some({ ..state.stack.unwrap(), indented: stream.column(), })
@@ -581,41 +437,37 @@ fn run(tok : Tok, stream : @mode.StringStream, state : SlimState) -> String? {
         state.tokenize = splat(SlimTagExtras)
         return None
       }
-      if stream.matches(name_re) {
+      if stream.matches(TagName) {
         state.tokenize = SlimTagExtras
         return Some("slimTag")
       }
       run(SlimClass, stream, state)
     }
     SlimTagExtras => {
-      if stream.matches(whitespace_re) {
+      if stream.matches(Angle) {
         state.tokenize = SlimClass
         return None
       }
       run(SlimClass, stream, state)
     }
     SlimClass => {
-      if stream.matches(class_id_re) {
+      if stream.matches(Id) {
         state.tokenize = SlimClass
         return Some("slimId")
       }
-      if stream.matches(class_name_re) {
+      if stream.matches(Class) {
         state.tokenize = SlimClass
         return Some("slimClass")
       }
       run(SlimAttribute, stream, state)
     }
     SlimAttribute => {
-      match stream.match_re(open_bracket_re) {
+      match stream.open_bracket() {
         Some(m) =>
-          return start_attribute_wrapper_mode(
-            state,
-            closing(m.group(1).unwrap_or("")),
-            SlimAttribute,
-          )
+          return start_attribute_wrapper_mode(state, closing(m), SlimAttribute)
         None => ()
       }
-      if stream.matches(attribute_name_re) {
+      if stream.matches(Attribute) {
         state.tokenize = SlimAttributeAssign
         return Some("slimAttribute")
       }
@@ -627,7 +479,7 @@ fn run(tok : Tok, stream : @mode.StringStream, state : SlimState) -> String? {
       run(SlimContent, stream, state)
     }
     SlimAttributeAssign => {
-      if stream.matches(assign_re) {
+      if stream.matches(Assign) {
         state.tokenize = SlimAttributeValue
         return None
       }
@@ -646,7 +498,7 @@ fn run(tok : Tok, stream : @mode.StringStream, state : SlimState) -> String? {
         Some(":") => return run(splat(SlimAttributeSymbols), stream, state)
         _ => ()
       }
-      if stream.matches(bool_re) {
+      if stream.matches(BoolWord) {
         state.tokenize = SlimAttribute
         return Some("keyword")
       }
@@ -654,7 +506,7 @@ fn run(tok : Tok, stream : @mode.StringStream, state : SlimState) -> String? {
     }
     SlimAttributeSymbols => {
       stream.back_up(1)
-      if stream.matches(symbol_re) {
+      if stream.matches(Symbol) {
         state.tokenize = splat(SlimAttributeSymbols)
         return None
       }
@@ -664,14 +516,14 @@ fn run(tok : Tok, stream : @mode.StringStream, state : SlimState) -> String? {
     ReadQuoted(quote, style, embed, unescaped, next_tokenize) => {
       finish_continue(state)
       let fresh = stream.current().length() == 0
-      if stream.matches(backslash_eol_re, consume=fresh) {
+      if stream.matches(BackslashEol, consume=fresh) {
         if !fresh {
           return Some(style)
         }
         continue_line(state, state.indented)
         return Some("lineContinuation")
       }
-      if stream.matches(interp_re, consume=fresh) {
+      if stream.matches(Interp, consume=fresh) {
         if !fresh {
           return Some(style)
         }
@@ -698,16 +550,16 @@ fn run(tok : Tok, stream : @mode.StringStream, state : SlimState) -> String? {
       Some(style)
     }
     SlimContent => {
-      if stream.matches(assign_re) {
+      if stream.matches(Assign) {
         state.tokenize = Ruby
         return Some("slimSwitch")
       }
-      if stream.matches(close_hint_re) {
+      if stream.matches(CloseHint) {
         // tag close hint
         state.tokenize = Slim
         return None
       }
-      if stream.matches(colon_re) {
+      if stream.matches(Colon) {
         // inline tag
         state.tokenize = SlimTag
         return Some("slimSwitch")
@@ -719,20 +571,7 @@ fn run(tok : Tok, stream : @mode.StringStream, state : SlimState) -> String? {
 }
 
 ///|
-impl @mode.ModeState for SlimState with fn copy(self) {
-  {
-    ..self,
-    html_state: @mode.copy_state(self.html_state),
-    ruby_state: @mode.copy_state(self.ruby_state),
-    sub_state: match self.sub_state {
-      Some(s) => Some(@mode.copy_state(s))
-      None => None
-    },
-  }
-}
-
-///|
-impl @mode.ModeState for SlimState with fn token(self, stream) {
+fn[T] SlimState::token(self : SlimState[T], stream : Stream[T]) -> String? {
   let state = self
   // A containing mode may delegate before consuming its hidden prefix.
   if stream.pos < stream.line_start {
@@ -744,20 +583,7 @@ impl @mode.ModeState for SlimState with fn token(self, stream) {
   if sol {
     // Only the visible leading whitespace contributes to Slim indentation.
     // Count the hidden prefix so a tab still lands on its physical tab stop.
-    let prefix = stream.string.clamped_view(end=stream.pos).to_owned()
-    let hidden = @mode.count_column(
-      prefix,
-      end=stream.line_start,
-      stream.tab_size,
-    )
-    state.indented = @mode.count_column(
-        prefix,
-        end=stream.pos,
-        stream.tab_size,
-        start_index=stream.line_start,
-        start_value=hidden,
-      ) -
-      hidden
+    state.indented = (stream.column_at)(stream.pos)
     state.start_of_line = true
     state.tokenize = state.line
     while state.stack is Some(s) &&
@@ -766,15 +592,10 @@ impl @mode.ModeState for SlimState with fn token(self, stream) {
       state.line = s.tokenize
       state.tokenize = state.line
       state.stack = s.parent
-      state.sub_mode = None
       state.sub_state = None
     }
     if state.line is Sub && state.stack is Some(block) {
-      state.sub_offset = @mode.find_column(
-        prefix,
-        hidden + block.indented,
-        stream.tab_size,
-      )
+      state.sub_offset = (stream.find_column)(stream.pos, block.indented)
     }
   }
   if space {
@@ -786,58 +607,17 @@ impl @mode.ModeState for SlimState with fn token(self, stream) {
 }
 
 ///|
-impl @mode.ModeState for SlimState with fn blank_line(self) {
-  match self.sub_state {
-    Some(s) if self.sub_mode is Some(_) => s.blank_line()
-    _ => None
+fn[T] SlimState::new(conf : Conf[T]) -> SlimState[T] {
+  {
+    conf,
+    html_state: (conf.fresh)("html"),
+    ruby_state: (conf.fresh)("ruby"),
+    sub_state: None,
+    stack: None,
+    sub_offset: 0,
+    tokenize: Slim,
+    line: Slim,
+    indented: 0,
+    start_of_line: false,
   }
-}
-
-///|
-impl @mode.ModeState for SlimState with fn inner_mode(self) {
-  match (self.sub_mode, self.sub_state) {
-    (Some(m), Some(s)) => Some((m, s))
-    _ => None
-  }
-}
-
-///|
-pub fn register() -> Unit {
-  @mode.define_mode("slim", (config, _) => {
-    let html_mode = @mode.get_mode(config, @mode.ModeSpec::new("htmlmixed"))
-    let ruby_mode = @mode.get_mode(config, @mode.ModeSpec::new("ruby"))
-    let conf : Conf = {
-      config,
-      html_mode,
-      ruby_mode,
-      modes: { "html": html_mode, "ruby": ruby_mode },
-    }
-    @mode.Mode::new(
-      "slim",
-      _ => {
-        let st : SlimState = {
-          conf,
-          html_state: @mode.start_state(html_mode),
-          ruby_state: @mode.start_state(ruby_mode),
-          sub_mode: None,
-          sub_state: None,
-          stack: None,
-          sub_offset: 0,
-          tokenize: Slim,
-          line: Slim,
-          indented: 0,
-          start_of_line: false,
-        }
-        st
-      },
-      has_inner_mode=true,
-    )
-  })
-  @mode.define_mime("text/x-slim", @mode.ModeSpec::new("slim"))
-  @mode.define_mime("application/x-slim", @mode.ModeSpec::new("slim"))
-}
-
-///|
-fn init {
-  register()
 }
