@@ -62,3 +62,29 @@ test "closing searches reuse escaped failures but count slashes from each reques
     }
   }
 }
+
+///|
+test "lookahead and actual readers can alternate among several distant hits" {
+  let prefix = "<script>async /*x</script>".repeat(256)
+  let source = @tokenizer.Line::new(prefix + "*/ /* a */ /* b */")
+  for start in 0..<256 {
+    assert_eq(source.find_literal("*/", start), Some(prefix.length()))
+    assert_eq(
+      source.find_literal("*/", prefix.length() + 2),
+      Some(prefix.length() + 8),
+    )
+    assert_eq(
+      source.find_literal("*/", prefix.length() + 10),
+      Some(prefix.length() + 16),
+    )
+  }
+  let text = "x" + "\\".repeat(2048)
+  let source = @tokenizer.Line::new(text)
+  for start in 0..<256 {
+    let fragment = source.segment(0, text.length() - start)
+    assert_eq(
+      fragment.closing_delimiter(")", start),
+      (None, (fragment.text.length() - start.max(1)) % 2 == 1),
+    )
+  }
+}
