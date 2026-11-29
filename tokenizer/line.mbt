@@ -16,6 +16,7 @@ priv struct Columns {
   tab_size : Int32
   indentation : Int32
   whitespace_end : Int32
+  mut searches : Map[(String, Bool), (Int32, Int32?)]?
   mut last_offset : Int32
   mut last_column : Int32
 }
@@ -52,6 +53,7 @@ pub fn Line::new(
       tab_size,
       indentation: indent - origin,
       whitespace_end: prefix,
+      searches: None,
       last_offset: 0,
       last_column: 0,
     },
@@ -61,7 +63,11 @@ pub fn Line::new(
 ///|
 /// The visual width of this line's leading ECMAScript whitespace.
 pub fn Line::indentation(self : Line) -> Int32 {
-  self.columns.indentation
+  if self.offset + self.text.length() < self.columns.whitespace_end {
+    self.column(self.text.length())
+  } else {
+    self.columns.indentation
+  }
 }
 
 ///|
@@ -114,7 +120,137 @@ pub fn Line::physical_view(self : Line) -> StringView {
 /// Offset of the physical line's first non-whitespace code unit, relative to
 /// this segment. A negative value places it before the embedded fragment.
 pub fn Line::whitespace_end(self : Line) -> Int32 {
-  self.columns.whitespace_end - self.offset
+  self.text.length().min(self.columns.whitespace_end - self.offset)
+}
+
+///|
+/// Find a nonempty literal at or after a UTF-16 offset, within this fragment.
+/// Embedded readers of one physical line share forward delimiter searches.
+pub fn Line::find_literal(self : Line, needle : String, from : Int32) -> Int32? {
+  self.cached_find(needle, from, false)
+}
+
+///|
+fn Line::cached_find(
+  self : Line,
+  needle : String,
+  from : Int32,
+  unescaped : Bool,
+) -> Int32? {
+  guard !needle.is_empty() && from >= 0 && from <= self.text.length() else {
+    return None
+  }
+  let physical = self.columns
+  let searches = match physical.searches {
+    Some(cached) => cached
+    None => {
+      let table = Map([])
+      physical.searches = Some(table)
+      table
+    }
+  }
+  let start = self.offset + from
+  let key = (needle, unescaped)
+  let hit = match searches.get(key) {
+    Some((lo, found)) if lo <= start &&
+      start <= found.unwrap_or(physical.text.length()) => found
+    _ => {
+      let found = next_occurrence(physical.text, needle, start, 0, unescaped)
+      searches[key] = (start, found)
+      found
+    }
+  }
+  match hit {
+    Some(i) if i - self.offset <= self.text.length() - needle.length() =>
+      Some(i - self.offset)
+    _ => None
+  }
+}
+
+///|
+fn escaped_at(line : String, from : Int32, pos : Int32) -> Bool {
+  let mut i = pos
+  while i > from && line[i - 1] == '\\' {
+    i -= 1
+  }
+  (pos - i) % 2 == 1
+}
+
+///|
+fn next_occurrence(
+  line : String,
+  needle : String,
+  pos : Int32,
+  origin : Int32,
+  unescaped : Bool,
+) -> Int32? {
+  for i = pos; i <= line.length(); {
+    guard line.unsafe_view(start=i, end=line.length()).find(needle[:])
+      is Some(delta) else {
+      return None
+    }
+    let hit = i + delta
+    if !unescaped || !escaped_at(line, origin, hit) {
+      return Some(hit)
+    }
+    continue hit + 1
+  }
+  None
+}
+
+///|
+/// Find the first literal closer that follows an even number of backslashes.
+/// When there is no closer, the boolean reports an unmatched final backslash.
+pub fn closing_delimiter(
+  line : String,
+  needle : String,
+  from : Int32,
+) -> (Int32?, Bool) {
+  guard !needle.is_empty() && from >= 0 && from <= line.length() else {
+    return (None, false)
+  }
+  let hit = next_occurrence(line, needle, from, from, true)
+  (hit, hit is None && escaped_at(line, from, line.length()))
+}
+
+///|
+/// Share closing-delimiter searches across embedded readers on an immutable
+/// line. Escape parity starts at the caller's offset, including inside a run.
+pub fn Line::closing_delimiter(
+  self : Line,
+  needle : String,
+  from : Int32,
+) -> (Int32?, Bool) {
+  let text = self.text
+  guard !needle.is_empty() && from >= 0 && from <= text.length() else {
+    return (None, false)
+  }
+  if needle[0] == '\\' {
+    return closing_delimiter(text, needle, from)
+  }
+  let start = self.offset + from
+  let mut scan = from
+  if start > 0 && self.columns.text[start - 1] == '\\' {
+    // Only the first non-backslash following our origin can disagree with
+    // the physical-line parity. Once past it, all later answers are shared.
+    while scan < text.length() && text[scan] == '\\' {
+      scan += 1
+    }
+    if scan <= text.length() - needle.length() &&
+      text.unsafe_range_equal(
+        start=scan,
+        needle,
+        other_start=0,
+        len=needle.length(),
+      ) {
+      if (scan - from) % 2 == 0 {
+        return (Some(scan), false)
+      }
+      scan += 1
+    }
+  }
+  let hit = self.cached_find(needle, scan, true)
+  (hit, hit is None && escaped_at(text, from, text.length()))
 }
 
 ///|

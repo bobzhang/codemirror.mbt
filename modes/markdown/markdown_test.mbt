@@ -283,3 +283,21 @@ test "a custom fence receives the caller's tab size on blank and nonblank conten
   }
   assert_eq(sizes, [0, 0])
 }
+
+///|
+test "long failed link bodies and trailing spaces preserve each raw token" {
+  let s = @markdown.State::new()
+  let prefix = "[x]("
+  let body = "a".repeat(2000)
+  let link = s.tokenize_line(prefix + body + "\\) tail [ok](z)")
+  assert_true(
+    link.contains({ start: 100, end: 101, style: Some("string url"), }),
+  )
+  assert_eq(
+    link.last().unwrap().end,
+    (prefix + body + "\\) tail [ok](z)").length(),
+  )
+  let spaces = s.tokenize_line("x" + " ".repeat(2000))
+  assert_eq(spaces.length(), 2001)
+  assert_eq(spaces.last().unwrap().style, Some("trailing-space-new-line"))
+}

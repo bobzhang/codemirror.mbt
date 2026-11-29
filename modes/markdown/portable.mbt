@@ -228,12 +228,14 @@ pub fn State::raw_line_reader(
   let text = source.text
   let mut raw : (Builtin, (Int32, Int32) -> (Int32, String?))? = None
   let mut fenced : ((Int32) -> (Int32, String?))? = None
+  let ahead = Lookahead::new(text)
   let mut same_line = false
   let cursor : Cursor[Child] = {
     string: text,
     line_start: source.start,
     pos: 0,
     start: 0,
+    lookahead: () => ahead,
     line_text: () => text,
     next_line: () => next_line,
     visual_column: offset => source.column(offset),

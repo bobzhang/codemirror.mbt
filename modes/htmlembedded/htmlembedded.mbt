@@ -1,5 +1,4 @@
 ///|
-#derive(Eq)
 priv enum Part {
   Html
   Comment
@@ -7,7 +6,6 @@ priv enum Part {
 }
 
 ///|
-#derive(Eq, Hash)
 priv enum Mark {
   OpenComment
   CloseComment
@@ -19,18 +17,13 @@ priv enum Mark {
 priv enum Step {
   Enter(Part, Mark)
   Leave(Mark)
-  Read(Int32)
+  Read(Int32?)
 }
 
 ///|
 /// Comment openers take precedence when both delimiters start at the same
 /// offset. The active child sees input only through its next delimiter.
-fn route(
-  part : Part,
-  pos : Int32,
-  end : Int32,
-  find : (Mark) -> Int32?,
-) -> Step {
+fn route(part : Part, pos : Int32, find : (Mark) -> Int32?) -> Step {
   match part {
     Html => {
       let comment = find(OpenComment)
@@ -41,7 +34,13 @@ fn route(
       if script == Some(pos) {
         return Enter(Script, OpenScript)
       }
-      Read(comment.unwrap_or(end).min(script.unwrap_or(end)))
+      Read(
+        match (comment, script) {
+          (Some(a), Some(b)) => Some(a.min(b))
+          (Some(_) as c, _) => c
+          (_, s) => s
+        },
+      )
     }
     Comment | Script => {
       let mark = if part is Comment { CloseComment } else { CloseScript }
@@ -49,7 +48,7 @@ fn route(
       if close == Some(pos) {
         Leave(mark)
       } else {
-        Read(close.unwrap_or(end))
+        Read(close)
       }
     }
   }
@@ -210,27 +209,12 @@ pub fn State::raw_line_reader(
   source : @tokenizer.Line,
 ) -> (Int32, Int32) -> (Int32, String?) {
   let line = source.text
-  // Results are valid on this immutable line between the searched offset
-  // and the next occurrence. Each of the four delimiters advances monotonically.
-  let matches : Map[Mark, (Int32, Int32?)] = {}
   let mut active : (Int32, Int32, (Int32, Int32) -> (Int32, String?))? = None
   (start, pos) => {
-    let find = (mark : Mark) => {
-      match matches.get(mark) {
-        Some((from, hit)) if from <= pos && pos <= hit.unwrap_or(line.length()) =>
-          hit
-        _ => {
-          let from = pos.max(0).min(line.length())
-          let hit = line
-            .unsafe_view(start=from, end=line.length())
-            .find(self.marks.get(mark)[:])
-            .map(i => from + i)
-          matches[mark] = (pos, hit)
-          hit
-        }
-      }
+    let find = mark => {
+      source.find_literal(self.marks.get(mark), pos.max(0).min(line.length()))
     }
-    match route(self.part, pos, line.length(), find) {
+    match route(self.part, pos, find) {
       Enter(part, mark) => {
         self.part = part
         self.inner = if part is Script {
@@ -247,7 +231,8 @@ pub fn State::raw_line_reader(
         active = None
         (pos + self.marks.get(mark).length(), mark.style())
       }
-      Read(limit) => {
+      Read(cut) => {
+        let limit = cut.unwrap_or(line.length())
         if self.part is Comment {
           return (limit, Some("comment"))
         }

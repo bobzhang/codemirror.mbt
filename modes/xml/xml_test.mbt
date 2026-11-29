@@ -140,3 +140,12 @@ test "large unquoted attributes stop at the same delimiter in every search windo
     ])
   }
 }
+
+///|
+test "the scalar XML reader ignores surrogate delimiters" {
+  let s = @xml.State::new()
+  let text = "a😀b"
+  let read = s.line_reader(@tokenizer.Line::new(text), text_stop=0xDE00)
+  let spans = @tokenizer.spans(text, read).collect()
+  assert_eq(spans, [{ start: 0, end: 4, style: None, }])
+}
