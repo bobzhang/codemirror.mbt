@@ -160,3 +160,15 @@ test "XML factories retain their first-class signatures for enclosing modes" {
     raw(@xml.State::new(), line)(0, 0),
   )
 }
+
+///|
+test "a whitespace delimiter can interrupt an XML text whitespace run" {
+  let read = @xml.State::new().line_reader_until(
+    @tokenizer.Line::new("<A> \tvalue</A>"),
+    '\t',
+  )
+  ignore(read(0))
+  ignore(read(1))
+  ignore(read(2))
+  assert_eq(read(3), (4, None))
+}

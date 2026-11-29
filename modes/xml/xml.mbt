@@ -324,7 +324,15 @@ fn run_state(f : StateFn, ty : String, stream : Cursor, st : State) -> StateFn {
 ///|
 fn State::read_token(self : State, stream : Cursor) -> String? {
   if stream.line.get(stream.pos) is Some(c) && @tokenizer.is_space(c) {
-    stream.pos = @tokenizer.whitespace_end(stream.line, stream.pos)
+    stream.pos = if self.tokenize is InText &&
+      stream.text_stop is Some(delimiter) &&
+      @tokenizer.is_space(delimiter) {
+      @lexer.take_while(stream.line, stream.pos + 1, c => {
+        c != delimiter && @tokenizer.is_space(c)
+      })
+    } else {
+      @tokenizer.whitespace_end(stream.line, stream.pos)
+    }
     return None
   }
   self.conf.ty = None

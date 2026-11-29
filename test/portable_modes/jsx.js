@@ -1,4 +1,4 @@
-ADDON_UPSTREAM.push("mode/jsx/jsx.js")
+ADDON_UPSTREAM.push("addon/mode/multiplex.js","mode/jsx/jsx.js")
 ADDON_CASES.runmode_jsx = async () => {
   const response = await fetch("/.repos/codemirror5/mode/jsx/index.html")
   const doc = new DOMParser().parseFromString(await response.text(), "text/html")
@@ -61,6 +61,27 @@ ADDON_CASES.runmode_jsx = async () => {
   const fork = CodeMirror.copyState(custom, st)
   scanCustom(fork, "/>}</A>y")
   scanCustom(st, " q/>}</A>z")
+  CodeMirror.defineMode("portable-jsx-window", () => ({
+    token(stream) { stream.skipToEnd(); return "host" },
+    expressionAllowed() { return false },
+    skipExpression() {},
+    indent() { return 0 },
+  }))
+  const outer = CodeMirror.getMode({indentUnit:2},{name:"jsx",base:"portable-jsx-window"})
+  const text = CodeMirror.getMode({}, "text/plain")
+  const mux = CodeMirror.multiplexingMode(outer, {open:"[",close:"]",mode:text})
+  const ms = CodeMirror.startState(mux), line = new CodeMirror.StringStream("pre[x]post")
+  let steps = 0
+  while (!line.eol() && ++steps < 12) {
+    line.start = line.pos
+    const style = mux.token(line, ms)
+    out.push(["window",line.current(),style,line.string])
+  }
+  if (line.pos !== 10 || line.string !== "pre[x]post") throw Error("truncated JSX host")
+  const signed = new CodeMirror.StringStream("xa")
+  signed.start = -1; signed.pos = 1
+  outer.token(signed,CodeMirror.startState(outer))
+  out.push(["signed-host",signed.start,signed.current()])
   // Both versions of the MoonBit JS bridge advance a negative position once
   // and clamp a negative token start. Pin its two public results separately
   // from the raw mode callbacks, whose signed positions are tested in MoonBit.
