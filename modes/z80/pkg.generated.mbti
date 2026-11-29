@@ -3,10 +3,15 @@ package "bobzhang/codemirror/modes/z80"
 
 import {
   "bobzhang/codemirror/mode",
+  "bobzhang/codemirror/tokenizer",
 }
 
 // Values
 pub fn register() -> Unit
+
+pub fn tokenize(String, ez80? : Bool) -> Array[Array[@tokenizer.Span]]
+
+pub fn tokenize_line(String, ez80? : Bool) -> Array[@tokenizer.Span]
 
 pub fn z80_mode(@mode.ModeConfig, @mode.ModeSpec) -> @mode.Mode
 
