@@ -161,3 +161,26 @@ test "detached Markdown paragraphs retain every emphasis after a long prefix" {
   assert_eq(spans.last().unwrap().end, line.length())
   assert_true(spans.length() >= 512)
 }
+
+///|
+test "CSS filter blocks start fresh parsers and keep their dialect token history" {
+  for name in ["css", "less", "scss"] {
+    let state = @slim.State::new()
+    ignore(words(state, name + ":"))
+    ignore(words(state, "  body {"))
+    ignore(words(state, "p"))
+    ignore(words(state, name + ":"))
+    assert_true(
+      words(state, "  -foo { color: red }").contains(
+        ("foo", Some(if name == "css" { "property error" } else { "tag" })),
+      ),
+      msg=name,
+    )
+    let word = @slim.State::new()
+    ignore(words(word, name + ":"))
+    ignore(words(word, "  body"))
+    ignore(words(word, "p back"))
+    ignore(words(word, name + ":"))
+    assert_true(words(word, "  -").contains(("-", Some("tag"))), msg=name)
+  }
+}

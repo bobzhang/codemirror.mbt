@@ -17,6 +17,8 @@ pub fn scalar_slice(String, Int32, Int32) -> String
 
 pub fn spans_from_code_units(String, (Int32) -> (Int32, String?)) -> Array[@tokenizer.Span]
 
+pub fn spans_from_raw_tokens(String, (Int32, Int32) -> (Int32, String?)) -> Array[@tokenizer.Span]
+
 pub fn take_while(String, Int32, (UInt16) -> Bool) -> Int32
 
 pub fn token_text(StringView, Int32, Int32) -> String

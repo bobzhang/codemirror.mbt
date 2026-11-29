@@ -4,13 +4,13 @@
 /// while changing its own state.
 pub struct Filter {
   priv reader : (@tokenizer.Line) -> (Int32, Int32) -> (Int32, String?)
-  priv blank : () -> Unit
+  priv blank : (Int32) -> Unit
 }
 
 ///|
 pub fn Filter::new(
   reader : (@tokenizer.Line) -> (Int32, Int32) -> (Int32, String?),
-  blank~ : () -> Unit = () => (),
+  blank~ : (Int32) -> Unit = _ => (),
 ) -> Filter {
   { reader, blank, }
 }
@@ -42,6 +42,7 @@ pub fn State::new(
   indent_unit~ : Int32 = 2,
   resolve_filter? : (String) -> Filter?,
 ) -> State {
+  let css_modes : Map[String, @css.State] = Map([])
   fn fresh(name : String) -> Embedded {
     if name == "ruby" {
       return Ruby(@ruby.State::new(indent_unit~))
@@ -61,7 +62,10 @@ pub fn State::new(
           "scss" => Scss
           _ => Css
         }
-        let s = @css.State::new(dialect~, indent_unit~)
+        let template = css_modes.get_or_init(name, () => {
+          @css.State::new(dialect~, indent_unit~)
+        })
+        let s = template.fresh()
         Filter::new(line => s.raw_line_reader(line))
       }
       "coffee" => {
@@ -82,7 +86,7 @@ pub fn State::new(
       }
       "textile" => {
         let s = @textile.State::new()
-        Filter::new(line => s.raw_line_reader(line), blank=() => {
+        Filter::new(line => s.raw_line_reader(line), blank=_ => {
           ignore(s.tokenize_line(""))
         })
       }
@@ -90,8 +94,8 @@ pub fn State::new(
         let s = @markdown.State::new(indent_unit~)
         // Slim hands Markdown a fresh StringStream for every callback, even on
         // the same line. Markdown uses that identity to reset its block state.
-        Filter::new(line => s.raw_line_reader(line, detached_stream=true), blank=() => {
-          ignore(s.tokenize_line(""))
+        Filter::new(line => s.raw_line_reader(line, detached_stream=true), blank=tab_size => {
+          ignore(s.tokenize_line("", tab_size~))
         })
       }
       _ => Filter::new(line => (_, _) => (line.text.length(), None))
@@ -123,7 +127,7 @@ pub fn State::tokenize_line(
 ) -> Array[@tokenizer.Span] {
   if line.is_empty() {
     if self.model.sub_state is Some(Other(s)) {
-      (s.blank)()
+      (s.blank)(tab_size)
     }
     return []
   }

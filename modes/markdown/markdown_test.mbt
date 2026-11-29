@@ -399,3 +399,26 @@ test "raw whole-line fences keep sparse whitespace styles and following state" {
   assert_eq(md.raw_line_reader(@tokenizer.Line::new("x"))(0, 0), (1, Some("2")))
   assert_eq(calls, ["    ", "x"])
 }
+
+///|
+test "incremental fences preserve the cursor after rewinding into a previous token" {
+  let calls = []
+  let md = @markdown.State::new(resolve_fence=_ => {
+    Some(
+      @markdown.FencedMode::from_reader(_ => {
+        (start, pos) => {
+          calls.push((start, pos))
+          if start == 1 && pos == 1 {
+            (0, None)
+          } else {
+            (start + 1, Some("child"))
+          }
+        }
+      }),
+    )
+  })
+  ignore(md.tokenize_line("~~~demo"))
+  let result = md.tokenize_line("xy")
+  assert_eq(calls, [(0, 0), (1, 1), (1, 0)])
+  assert_eq(result.last().unwrap().style, Some("child"))
+}

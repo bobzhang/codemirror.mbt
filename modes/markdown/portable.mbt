@@ -30,16 +30,7 @@ pub fn FencedMode::from_reader(
     indent,
     tokenize_line: (text, tab_size) => {
       let token = read(@tokenizer.Line::new(text, tab_size~))
-      @lexer.spans_from_code_units(text, pos => {
-        for _ in 0..<10 {
-          let (end, style) = token(pos, pos)
-          if end > pos {
-            break (end, style)
-          }
-        } nobreak {
-          abort("fenced mode did not advance")
-        }
-      })
+      @lexer.spans_from_raw_tokens(text, token)
     },
   }
 }
@@ -221,16 +212,7 @@ pub fn State::tokenize_line(
     ignore(read(0, 0))
     return []
   }
-  @lexer.spans_from_code_units(text, pos => {
-    for _ in 0..<10 {
-      let (end, style) = read(pos, pos)
-      if end > pos {
-        break (end, style)
-      }
-    } nobreak {
-      abort("Markdown mode did not advance")
-    }
-  })
+  @lexer.spans_from_raw_tokens(text, read)
 }
 
 ///|

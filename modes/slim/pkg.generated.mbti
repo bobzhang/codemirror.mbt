@@ -16,7 +16,7 @@ pub fn tokenize(String, indent_unit? : Int32, tab_size? : Int32, resolve_filter?
 pub struct Filter {
   // private fields
 }
-pub fn Filter::new((@tokenizer.Line) -> (Int32, Int32) -> (Int32, String?), blank? : () -> Unit) -> Self
+pub fn Filter::new((@tokenizer.Line) -> (Int32, Int32) -> (Int32, String?), blank? : (Int32) -> Unit) -> Self
 
 pub struct State {
   // private fields

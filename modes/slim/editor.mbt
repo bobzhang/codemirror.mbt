@@ -7,6 +7,7 @@ priv struct Child {
 ///|
 priv struct Editor {
   model : SlimState[Child]
+  mut filter_text : (String, Int32, String)?
 }
 
 ///|
@@ -15,6 +16,7 @@ impl @mode.ModeState for Editor with fn copy(self) {
     { ..c, state: @mode.copy_state(c.state), }
   }
   Editor::{
+    filter_text: None,
     model: {
       ..self.model,
       html_state: copy(self.model.html_state),
@@ -66,10 +68,17 @@ impl @mode.ModeState for Editor with fn token(self, s) {
           t
         }
         Some(i) => {
-          let sub = @mode.StringStream::new(
-            @js.str_slice(s.string, i, s.string.length()),
-            tab_size=s.tab_size,
-          )
+          let text = match self.filter_text {
+            Some((outer, cut, text)) if cut == i &&
+              outer.length() == s.string.length() &&
+              physical_equal(outer, s.string) => text
+            _ => {
+              let text = @js.str_slice(s.string, i, s.string.length())
+              self.filter_text = Some((s.string, i, text))
+              text
+            }
+          }
+          let sub = @mode.StringStream::new(text, tab_size=s.tab_size)
           sub.pos = stream.pos - i
           sub.start = stream.start - i
           let t = c.state.token(sub)
@@ -133,7 +142,10 @@ pub fn register() -> Unit {
     @mode.Mode::new(
       "slim",
       _ => {
-        let editor : Editor = { model: SlimState::new(conf), }
+        let editor : Editor = {
+          model: SlimState::new(conf),
+          filter_text: None,
+        }
         editor
       },
       has_inner_mode=true,

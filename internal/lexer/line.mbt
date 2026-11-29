@@ -91,6 +91,27 @@ pub fn spans_from_code_units(
 }
 
 ///|
+/// Drive a CodeMirror callback with a stable token start. A retry resumes
+/// from the cursor the previous transition returned, including a rewind.
+pub fn spans_from_raw_tokens(
+  line : String,
+  read : (Int32, Int32) -> (Int32, String?),
+) -> Array[@tokenizer.Span] {
+  spans_from_code_units(line, start => {
+    let mut pos = start
+    for _ in 0..<10 {
+      let (end, style) = read(start, pos)
+      if end > start {
+        break (end, style)
+      }
+      pos = end
+    } nobreak {
+      abort("mode did not advance")
+    }
+  })
+}
+
+///|
 /// Embedded readers may start on either code unit. Keep the full token text
 /// for suffix-sensitive word classes, replacing only unmatched boundary units.
 pub fn scalar_slice(line : String, start : Int32, end : Int32) -> String {
