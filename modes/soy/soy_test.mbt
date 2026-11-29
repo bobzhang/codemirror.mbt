@@ -141,3 +141,24 @@ test "spaces before a Soy expression preserve each callback unless they introduc
   assert_eq(comment.last().unwrap().start, 3)
   assert_eq(comment.last().unwrap().style, Some("comment"))
 }
+
+///|
+test "component closing tags reuse the same bounded HTML text" {
+  let line = "x</>".repeat(1024) + "{sp}"
+  let tokens = @soy.State::new().tokenize_line(line)
+  assert_eq(tokens.last().unwrap().end, line.length())
+  assert_eq(tokens.filter(t => line[t.start:t.end] == "x").length(), 1024)
+  let source = @tokenizer.Line::new(line).segment(0, line.length() - 4)
+  let shifted = source.segment_with_start(0, source.text.length(), 3)
+  assert_true(physical_equal(source.text, shifted.text))
+}
+
+///|
+test "compact conditional expressions preserve individual booleans and operators" {
+  let n = 512
+  let source = "{if " + "true?".repeat(n) + "true" + ":false".repeat(n) + "}"
+  let tokens = styled(@soy.State::new(), source)
+  assert_eq(tokens.filter(t => t.0 == "true").length(), n + 1)
+  assert_eq(tokens.filter(t => t.0 == "false").length(), n)
+  assert_eq(tokens.filter(t => t.0 == "?").length(), n)
+}

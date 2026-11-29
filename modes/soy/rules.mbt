@@ -30,9 +30,7 @@ priv enum Rule {
   ColonParen
   ImportAs
   TagClose
-  Attr
   Kind
-  CallAttr
   TagOpen
   Import
 }
@@ -320,16 +318,6 @@ fn Rule::read(self : Rule, line : String, from : Int32) -> (Int32, Int32?)? {
       } else {
         simple(line, from, "}")
       }
-    Attr | CallAttr => {
-      let end = @lexer.take_while(line, from, c => {
-        @lexer.ascii_word(c) || c == '?' || (self is CallAttr && c == '-')
-      })
-      if end > from && line.get(end) == Some('=') {
-        Some(end)
-      } else {
-        None
-      }
-    }
     Kind => {
       if !at(line, from, "=\"") {
         return None

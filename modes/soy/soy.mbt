@@ -139,6 +139,7 @@ priv struct Model[T] {
   mut context : Context?
   mut lookup_variables : Bool
   local_states : Array[T]
+  mut failed_attribute : (String, Bool, Int32, Int32)?
   mut comment_gap : (String, Int32, Int32)?
   mut boundary : (String, Bool, Int32, Int32)?
 }
@@ -155,9 +156,38 @@ fn[T] Model::new(conf : Config[T]) -> Model[T] {
     context: None,
     lookup_variables: true,
     local_states: [(conf.child)("html")],
+    failed_attribute: None,
     comment_gap: None,
     boundary: None,
   }
+}
+
+///|
+fn[T] Model::match_attribute(
+  self : Model[T],
+  stream : Stream,
+  call~ : Bool,
+) -> Bool {
+  let line = stream.string
+  let from = slice_index(line, stream.pos)
+  if self.failed_attribute is Some((cached, kind, lo, hi)) &&
+    kind == call &&
+    lo <= from &&
+    from < hi &&
+    cached.length() == line.length() &&
+    physical_equal(cached, line) {
+    return false
+  }
+  let end = @lexer.take_while(line, from, c => {
+    @lexer.ascii_word(c) || c == '?' || (call && c == '-')
+  })
+  guard end > from else { return false }
+  guard line.get(end) == Some('=') else {
+    self.failed_attribute = Some((line, call, from, end))
+    return false
+  }
+  stream.pos += end - from
+  true
 }
 
 ///|
@@ -630,7 +660,7 @@ fn[T] token(stream : Stream, state : Model[T], read : LocalRead[T]) -> String? {
         }
         ignore(state.soy_state.pop())
         return Some("keyword")
-      } else if stream.matches(Attr) {
+      } else if state.match_attribute(stream, call=false) {
         match state.context {
           Some(context) if context.tag == tag_name && stream.current() == "kind" =>
             match stream.match_re(Kind, consume=false) {
@@ -652,7 +682,7 @@ fn[T] token(stream : Stream, state : Model[T], read : LocalRead[T]) -> String? {
       return expression(stream, state)
     }
     Some("template-call-expression") => {
-      if stream.matches(CallAttr) {
+      if state.match_attribute(stream, call=true) {
         return Some("attribute")
       } else if stream.eat(">") is Some(_) {
         ignore(state.soy_state.pop())

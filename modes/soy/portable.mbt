@@ -82,6 +82,7 @@ pub fn State::tokenize_line(
 ) -> Array[@tokenizer.Span] {
   let mut active : (Child, Int32, Int32, (Int32, Int32) -> (Int32, String?))? = None
   let physical = @tokenizer.Line::new(line, tab_size~)
+  let mut bounded : (Int32, Int32, @tokenizer.Line)? = None
   fn slice(start, end) {
     line.clamped_view(start~, end~).to_owned()
   }
@@ -100,12 +101,22 @@ pub fn State::tokenize_line(
             lim == limit &&
             origin == hidden => r
           _ => {
-            let from = cursor.start
-            let segment = if from == 0 && limit == line.length() && hidden == 0 {
-              physical
-            } else {
-              physical.segment_with_start(from, limit, hidden)
+            // An HTML tag can change the virtual start while the next Soy
+            // boundary stays put. Reuse the visible text and its physical map.
+            let (from, visible) = match bounded {
+              Some((first, end, source)) if end == limit => (first, source)
+              _ => {
+                let first = cursor.start
+                let source = physical.segment(first, limit)
+                bounded = Some((first, limit, source))
+                (first, source)
+              }
             }
+            let segment = visible.segment_with_start(
+              0,
+              visible.text.length(),
+              hidden - from,
+            )
             let read_child = child.reader(segment)
             let r = (start, pos) => {
               let (end, style) = read_child(start - from, pos - from)

@@ -23,6 +23,11 @@ test "Soy preserves raw negative cursors and registered child callback order" {
   raw.start = -3
   assert_eq(st.token(raw), Some(""))
   assert_eq(raw.pos, 0)
+  let inherited = @mode.StringStream::new("ab{")
+  inherited.start = -2
+  inherited.pos = -2
+  assert_eq(st.token(inherited), Some("ab"))
+  assert_eq(inherited.pos, 2)
   let line = @mode.StringStream::new("{template .card kind=\"js\"}")
   while !line.eol() {
     line.start = line.pos

@@ -131,7 +131,11 @@ fn Line::fragment(
     }
   }
   {
-    text: view.to_owned(),
+    text: if from == 0 && view.length() == self.text.length() {
+      self.text
+    } else {
+      view.to_owned()
+    },
     start: start.unwrap_or(self.start) - from,
     offset: self.offset + from,
     origin_column: origin,
