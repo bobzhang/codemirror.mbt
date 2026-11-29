@@ -4,3 +4,9 @@ import {
 }
 
 supported_targets = "js"
+
+import {
+  "bobzhang/codemirror/modes/markdown",
+  "bobzhang/codemirror/modes/go",
+  "bobzhang/codemirror/modes/cmake",
+} for "test"

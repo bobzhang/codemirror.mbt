@@ -1,0 +1,78 @@
+///|
+fn scan_line(
+  state : &@mode.ModeState,
+  line : String,
+  tab_size : Int32,
+  hidden~ : Int32 = 0,
+) -> Array[(Int32, Int32, String, String?)] raise {
+  let stream = @mode.StringStream::new(line, tab_size~)
+  stream.start = hidden
+  stream.pos = hidden
+  stream.line_start = hidden
+  let tokens = []
+  while !stream.eol() {
+    let style = state.token(stream)
+    assert_true(
+      stream.start < stream.pos && stream.pos <= line.length(),
+      msg=line,
+    )
+    tokens.push((stream.start, stream.pos, stream.current(), style))
+    stream.start = stream.pos
+  }
+  tokens
+}
+
+///|
+test "Slim uses each physical line's UTF-16 offset for a Markdown fence" {
+  @slim.register()
+  @markdown.register()
+  @go.register()
+  @cmake.register()
+  for
+    (size, fence, indent) in [
+      (4, "    ", "\t"),
+      (8, "\t", "        "),
+      (4, "  ", " \t"),
+      (4, "    ", "    "),
+    ] {
+    let mode = @mode.get_mode(
+      @mode.ModeConfig::new(tab_size=size),
+      @mode.ModeSpec::new("slim"),
+    )
+    let go = @mode.start_state(mode)
+    ignore(scan_line(go, "markdown:", size))
+    ignore(scan_line(go, fence + "~~~go", size))
+    let start = indent.length()
+    assert_eq(scan_line(go, indent + "var 😀x", size), [
+      (0, start, indent, None),
+      (start, start + 3, "var", Some("keyword")),
+      (start + 3, start + 4, " ", None),
+      (start + 4, start + 7, "😀x", Some("variable")),
+    ])
+    let cmake = @mode.start_state(mode)
+    ignore(scan_line(cmake, "markdown:", size))
+    ignore(scan_line(cmake, fence + "~~~cmake", size))
+    assert_eq(
+      scan_line(cmake, indent + "message(1)", size)[1],
+      (start, start + 7, "message", Some("def")),
+    )
+  }
+}
+
+///|
+test "Slim respects the containing mode's hidden prefix and tab stops" {
+  @slim.register()
+  @markdown.register()
+  @go.register()
+  let mode = @mode.get_mode(
+    @mode.ModeConfig::new(tab_size=4),
+    @mode.ModeSpec::new("slim"),
+  )
+  let state = @mode.start_state(mode)
+  ignore(scan_line(state, " \tmarkdown:", 4, hidden=2))
+  ignore(scan_line(state, " \t    ~~~go", 4, hidden=2))
+  assert_eq(scan_line(state, " \t\tvar", 4, hidden=2), [
+    (2, 3, "\t", None),
+    (3, 6, "var", Some("keyword")),
+  ])
+}

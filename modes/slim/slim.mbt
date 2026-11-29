@@ -548,17 +548,34 @@ fn run(tok : Tok, stream : @mode.StringStream, state : SlimState) -> String? {
         state.tokenize = RubyInQuote("}", state.tokenize)
         return None
       }
-      let indented = state.stack.unwrap().indented
+      let indent_columns = state.stack.unwrap().indented
+      // Slim's indentation is relative to the visible line. A tab can span
+      // multiple columns, so resolve the offset on this particular line.
+      let hidden_columns = if stream.line_start == 0 {
+        0
+      } else {
+        @mode.count_column(
+          stream.string,
+          end=stream.line_start,
+          stream.tab_size,
+        )
+      }
+      let prefix = stream.string.clamped_view(
+        end=stream.line_start + indent_columns,
+      )
+      let offset = @mode.find_column(
+        prefix.to_owned(),
+        hidden_columns + indent_columns,
+        stream.tab_size,
+      )
       let sub_stream = @mode.StringStream::new(
-        @js.str_slice(stream.string, indented, stream.string.length()),
+        @js.str_slice(stream.string, offset, stream.string.length()),
         tab_size=stream.tab_size,
       )
-      sub_stream.pos = stream.pos - indented
-      sub_stream.start = stream.start - indented
-      sub_stream.last_column_pos = stream.last_column_pos - indented
-      sub_stream.last_column_value = stream.last_column_value - indented
+      sub_stream.pos = stream.pos - offset
+      sub_stream.start = stream.start - offset
       let style = state.sub_state.unwrap().token(sub_stream)
-      stream.pos = sub_stream.pos + indented
+      stream.pos = sub_stream.pos + offset
       style
     }
     FirstSub => {
