@@ -69,10 +69,24 @@ test "Slim respects the containing mode's hidden prefix and tab stops" {
     @mode.ModeSpec::new("slim"),
   )
   let state = @mode.start_state(mode)
-  ignore(scan_line(state, " \tmarkdown:", 4, hidden=2))
-  ignore(scan_line(state, " \t    ~~~go", 4, hidden=2))
-  assert_eq(scan_line(state, " \t\tvar", 4, hidden=2), [
-    (2, 3, "\t", None),
-    (3, 6, "var", Some("keyword")),
+  ignore(scan_line(state, "> markdown:", 4, hidden=2))
+  ignore(scan_line(state, ">     ~~~go", 4, hidden=2))
+  assert_eq(scan_line(state, ">   \tvar", 4, hidden=2), [
+    (2, 5, "  \t", None),
+    (5, 8, "var", Some("keyword")),
   ])
+}
+
+///|
+test "Slim dedents after unstyled embedded text" {
+  @slim.register()
+  @markdown.register()
+  let mode = @mode.get_mode(
+    @mode.ModeConfig::new(),
+    @mode.ModeSpec::new("slim"),
+  )
+  let state = @mode.start_state(mode)
+  ignore(scan_line(state, "markdown:", 4))
+  ignore(scan_line(state, "\tfoo_bar_baz", 4))
+  assert_eq(scan_line(state, "p", 4), [(0, 1, "p", Some("tag"))])
 }

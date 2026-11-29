@@ -57,3 +57,9 @@ test "CMake recognizes a command after consuming a complete supplementary scalar
     [],
   ])
 }
+
+///|
+test "CMake highlights a long decimal as one number" {
+  let number = "7".repeat(8000)
+  assert_eq(spans(@cmake.State::new(), number), [(0, 8000, Some("number"))])
+}

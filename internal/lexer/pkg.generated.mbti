@@ -25,7 +25,6 @@ pub struct Input {
   width : (UInt16) -> Int32
   lowercase_word : (Int32, Int32) -> String
 }
-pub fn Input::next(Self, Int32) -> (UInt16?, Int32)
 
 // Type aliases
 

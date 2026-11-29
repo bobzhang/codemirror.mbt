@@ -171,7 +171,7 @@ priv enum Tok {
 priv struct Stack {
   parent : Stack?
   style : String
-  mut indented : Int32
+  indented : Int32
   tokenize : Tok
   line : Tok?
   end_quote : String?
@@ -193,7 +193,7 @@ priv struct SlimState {
   mut sub_mode : @mode.Mode?
   mut sub_state : &@mode.ModeState?
   mut stack : Stack?
-  mut last : String?
+  mut sub_offset : Int32
   mut tokenize : Tok
   mut line : Tok
   mut indented : Int32
@@ -548,26 +548,7 @@ fn run(tok : Tok, stream : @mode.StringStream, state : SlimState) -> String? {
         state.tokenize = RubyInQuote("}", state.tokenize)
         return None
       }
-      let indent_columns = state.stack.unwrap().indented
-      // Slim's indentation is relative to the visible line. A tab can span
-      // multiple columns, so resolve the offset on this particular line.
-      let hidden_columns = if stream.line_start == 0 {
-        0
-      } else {
-        @mode.count_column(
-          stream.string,
-          end=stream.line_start,
-          stream.tab_size,
-        )
-      }
-      let prefix = stream.string.clamped_view(
-        end=stream.line_start + indent_columns,
-      )
-      let offset = @mode.find_column(
-        prefix.to_owned(),
-        hidden_columns + indent_columns,
-        stream.tab_size,
-      )
+      let offset = state.sub_offset
       let sub_stream = @mode.StringStream::new(
         @js.str_slice(stream.string, offset, stream.string.length()),
         tab_size=stream.tab_size,
@@ -579,7 +560,8 @@ fn run(tok : Tok, stream : @mode.StringStream, state : SlimState) -> String? {
       style
     }
     FirstSub => {
-      state.stack.unwrap().indented = stream.column()
+      state.stack = Some({ ..state.stack.unwrap(), indented: stream.column(), })
+      state.sub_offset = stream.start
       state.line = Sub
       state.tokenize = state.line
       run(state.tokenize, stream, state)
@@ -752,28 +734,49 @@ impl @mode.ModeState for SlimState with fn copy(self) {
 ///|
 impl @mode.ModeState for SlimState with fn token(self, stream) {
   let state = self
-  if stream.sol() {
-    state.indented = stream.indentation()
+  let sol = stream.sol()
+  let space = stream.eat_space()
+  if sol {
+    // Only the visible leading whitespace contributes to Slim indentation.
+    // Count the hidden prefix so a tab still lands on its physical tab stop.
+    let prefix = stream.string.clamped_view(end=stream.pos).to_owned()
+    let hidden = @mode.count_column(
+      prefix,
+      end=stream.line_start,
+      stream.tab_size,
+    )
+    state.indented = @mode.count_column(
+        prefix,
+        end=stream.pos,
+        stream.tab_size,
+        start_index=stream.line_start,
+        start_value=hidden,
+      ) -
+      hidden
     state.start_of_line = true
     state.tokenize = state.line
     while state.stack is Some(s) &&
           s.indented > state.indented &&
-          state.last != Some("slimSubmode") {
+          !(state.line is FirstSub) {
       state.line = s.tokenize
       state.tokenize = state.line
       state.stack = s.parent
       state.sub_mode = None
       state.sub_state = None
     }
+    if state.line is Sub && state.stack is Some(block) {
+      state.sub_offset = @mode.find_column(
+        prefix,
+        hidden + block.indented,
+        stream.tab_size,
+      )
+    }
   }
-  if stream.eat_space() {
+  if space {
     return None
   }
   let style = run(state.tokenize, stream, state)
   state.start_of_line = false
-  if style is Some(_) {
-    state.last = style
-  }
   map_style(style)
 }
 
@@ -814,7 +817,7 @@ pub fn register() -> Unit {
           sub_mode: None,
           sub_state: None,
           stack: None,
-          last: None,
+          sub_offset: 0,
           tokenize: Slim,
           line: Slim,
           indented: 0,

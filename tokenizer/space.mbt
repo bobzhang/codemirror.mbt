@@ -19,9 +19,9 @@ fn is_space(c : UInt16) -> Bool {
 
 ///|
 pub fn whitespace_end(text : String, start : Int32) -> Int32 {
-  let mut i = start
-  while text.get(i) is Some(c) && is_space(c) {
-    i += 1
+  for i = start; i < text.length(); i = i + 1 {
+    guard is_space(text[i]) else { break i }
+  } nobreak {
+    text.length()
   }
-  i
 }
