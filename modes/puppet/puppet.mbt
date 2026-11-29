@@ -1,15 +1,15 @@
 ///|
 let words : Map[String, String] = {
   let m = Map([])
-  let define = (style : String, s : String) => {
+  let add_words = (style : String, s : String) => {
     for w in s.split(" ") {
       m[w.to_owned()] = style
     }
   }
-  define("keyword", "class define site node include import inherits")
-  define("keyword", "case if else in and elsif default or")
-  define("atom", "false true running present absent file directory undef")
-  define(
+  add_words("keyword", "class define site node include import inherits")
+  add_words("keyword", "case if else in and elsif default or")
+  add_words("atom", "false true running present absent file directory undef")
+  add_words(
     "builtin",
     "action augeas burst chain computer cron destination dport exec " +
     "file filebucket group host icmp iniface interface jump k5login limit log_level " +
@@ -108,13 +108,38 @@ fn State::string(self : State, line : String, pos : Int32) -> (Int32, String?) {
 }
 
 ///|
-fn resource(line : String, start : Int32) -> Bool {
+fn resource(
+  line : String,
+  start : Int32,
+  missing : Ref[(Int32, Int32)?]?,
+) -> Bool {
+  if missing is Some(memo) &&
+    memo.val is Some((from, end)) &&
+    start >= from &&
+    start < end {
+    return false
+  }
   let end = @lexer.take_while(line, start, name_char)
-  end > start && line.get(@tokenizer.whitespace_end(line, end)) == Some('{')
+  if end == start {
+    return false
+  }
+  if line.get(@tokenizer.whitespace_end(line, end)) == Some('{') {
+    return true
+  }
+  // Every suffix of this contiguous name has the same missing opening brace.
+  if missing is Some(memo) && end - start > 1 {
+    memo.val = Some((start, end))
+  }
+  false
 }
 
 ///|
-fn State::read(self : State, line : String, pos : Int32) -> (Int32, String?) {
+fn State::read(
+  self : State,
+  line : String,
+  pos : Int32,
+  missing : Ref[(Int32, Int32)?]?,
+) -> (Int32, String?) {
   let ch = line.get(pos)
   if ch is Some(c) && @tokenizer.is_space(c) {
     return (@tokenizer.whitespace_end(line, pos), None)
@@ -216,13 +241,13 @@ fn State::read(self : State, line : String, pos : Int32) -> (Int32, String?) {
       )
     }
   }
-  if resource(line, old_first) {
+  if resource(line, old_first, missing) {
     let end = @lexer.take_while(line, first, name_char)
     return (if end > first { next + (end - from) } else { next }, Some("def"))
   }
   if line.get(old_first) == Some('@') {
     let n = if line.get(old_first + 1) == Some('@') { 2 } else { 1 }
-    if resource(line, old_first + n) {
+    if resource(line, old_first + n, missing) {
       let end = if line.get(first) == Some('@') {
         first + (if line.get(first + 1) == Some('@') { 2 } else { 1 })
       } else {
@@ -278,7 +303,10 @@ pub fn State::tokenize_line(
   self : State,
   line : String,
 ) -> Array[@tokenizer.Span] {
-  @lexer.spans_from_code_units(line, pos => self.read(line, pos))
+  // Standalone scans own one immutable line. An editor may replace its
+  // buffer between callbacks, so it performs the lookahead on its input.
+  let missing : Ref[(Int32, Int32)?] = { val: None, }
+  @lexer.spans_from_code_units(line, pos => self.read(line, pos, Some(missing)))
 }
 
 ///|

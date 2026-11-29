@@ -53,3 +53,12 @@ test "Puppet variables, namespaces and interpolation retain quote state" {
   assert_eq(tokens(s, " world\""), [(" ", None), ("world\"", Some("string"))])
   assert_eq(@puppet.tokenize("😀\r\n").length(), 2)
 }
+
+///|
+test "a long unclosed Puppet namespace preserves each short token" {
+  let line = "x::".repeat(2000) + "x"
+  let spans = @puppet.State::new().tokenize_line(line)
+  assert_eq(spans.length(), 4001)
+  assert_eq(spans[spans.length() - 1].end, line.length())
+  assert_eq(spans[spans.length() - 1].style, None)
+}

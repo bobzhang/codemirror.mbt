@@ -5,7 +5,7 @@ impl @mode.ModeState for State with fn copy(self) {
 
 ///|
 impl @mode.ModeState for State with fn token(self, stream) {
-  let (end, style) = self.read(stream.string, stream.pos)
+  let (end, style) = self.read(stream.string, stream.pos, None)
   stream.pos = end
   style
 }
