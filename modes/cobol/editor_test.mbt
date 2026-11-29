@@ -26,3 +26,14 @@ test "rewinding an embedded COBOL cursor scans an open string to its quote" {
   assert_eq(state.token(next), Some("string"))
   assert_eq(next.pos, 2)
 }
+
+///|
+test "a wide embedded token past column 79 cannot consume its next symbol" {
+  let m = @mode.get_mode(@mode.ModeConfig::new(), @mode.ModeSpec::new("cobol"))
+  let s = @mode.start_state(m)
+  let stream = @mode.StringStream::new("!".repeat(65_536) + "MOVE")
+  stream.start = 80
+  stream.pos = 65_535
+  assert_eq(s.token(stream), None)
+  assert_eq(stream.pos, 65_536)
+}

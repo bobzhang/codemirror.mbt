@@ -67,3 +67,14 @@ test "header on a trailing surrogate keeps its quote out of the next line" {
   ])
   assert_eq(tokens(s, "000100 MOVE X")[7], ("MOVE", Some("keyword")))
 }
+
+///|
+test "wide tab stops stay beyond the last fixed-format column" {
+  assert_eq(tokens(@cobol.State::new(), "\t\tMOVE", tab_size=1_073_741_824), [
+    ("\t\t", None),
+    ("M", None),
+    ("O", None),
+    ("V", None),
+    ("E", None),
+  ])
+}

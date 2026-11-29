@@ -126,14 +126,16 @@ fn State::read_token(
   }
   let from = slice_index(line, start)
   let mut end = next
-  let first_end = slice_index(line, next)
-  for i in from..<first_end {
-    if symbol(line[i]) {
-      while col < 71 && line.get(end) is Some(c) && symbol(c) {
-        col += 1
-        end += 1
+  if col < 71 && line.get(next) is Some(c) && symbol(c) {
+    let first_end = slice_index(line, next)
+    for i in from..<first_end {
+      if symbol(line[i]) {
+        while col < 71 && line.get(end) is Some(c) && symbol(c) {
+          col += 1
+          end += 1
+        }
+        break
       }
-      break
     }
   }
   let until = slice_index(line, end).max(from)
@@ -164,12 +166,16 @@ pub fn State::tokenize_line(
   line : String,
   tab_size~ : Int32 = 8,
 ) -> Array[@tokenizer.Span] {
-  let tab = if tab_size == 0 { 8 } else { tab_size }
-  let mut col = 0
+  let tab = if tab_size == 0 { 8L } else { tab_size.to_int64() }
+  let mut col = 0L
   @lexer.spans_from_code_units(line, pos => {
-    let (end, style) = self.read_token(line, pos, pos, () => col)
+    // Only columns 0 through 79 have special meaning. Keep the running
+    // column wide so tabs can cross the 32-bit boundary in either direction.
+    let (end, style) = self.read_token(line, pos, pos, () => {
+      col.clamp(min=-0x8000_0000L, max=80L).to_int()
+    })
     for i in pos..<end {
-      col += if line[i] == '\t' { tab - col % tab } else { 1 }
+      col += if line[i] == '\t' { tab - col % tab } else { 1L }
     }
     (end, style)
   })
