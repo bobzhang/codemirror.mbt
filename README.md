@@ -122,9 +122,10 @@ and the addon transcripts must match.
   linear time.
 
 - **RPM changelog email candidates.** When a run of ASCII email-local
-  characters has no valid domain, the mode emits the entire run with no
-  style. Every suffix reaches the same delimiter. This preserves the style
-  of every character and scans long words once.
+  characters has no valid domain, the standalone line tokenizer emits the
+  whole run with no style. Every suffix reaches the same delimiter. The
+  editor preserves single-unit callbacks so embedded modes can recognize
+  their own anchored delimiters at every position.
 
 - **Position identity.** Upstream's `clipPos` returns an in-range position
   object unchanged, so `getCursor()`, `listSelections()` and similar calls
