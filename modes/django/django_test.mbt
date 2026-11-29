@@ -45,3 +45,11 @@ test "the HTML and template states continue through comments and line breaks" {
   assert_eq(styled(inner, "still#}"), [("still#}", Some("comment"))])
   assert_eq(styled(inner, "text"), [("text", None)])
 }
+
+///|
+test "HTML overlay reuses searches for unclosed comments across sibling style elements" {
+  let text = "<style>/*x</style>".repeat(1024)
+  let spans = @django.State::new().tokenize_line(text)
+  assert_eq(spans.filter(t => t.style == Some("comment")).length(), 1024)
+  assert_eq(spans.last().unwrap().end, text.length())
+}
