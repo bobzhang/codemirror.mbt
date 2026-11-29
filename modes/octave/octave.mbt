@@ -18,6 +18,12 @@ let keywords : Set[String] = Set::from_array([
 ])
 
 ///|
+let longest_reserved : Int32 = keywords
+  .iter()
+  .concat(builtins.iter())
+  .fold(init=3, (n, s) => n.max(s.length()))
+
+///|
 priv enum Phase {
   Base
   Transpose
@@ -129,9 +135,7 @@ fn State::read_token(
   }
   let ch = line.get(start)
   if ch is Some('%' | '#') {
-    if ch == Some('%') &&
-      line.get(start + 1) == Some('{') &&
-      slice_index(line, pos + 2) - start == 2 {
+    if ch == Some('%') && line.get(start + 1) == Some('{') {
       self.phase = Comment
     }
     return (line.length(), Some("comment"))
@@ -148,7 +152,7 @@ fn State::read_token(
   if ch is Some(c) &&
     (c >= 0x00A1 || c == '_' || c is ('a'..<='z' | 'A'..<='Z')) {
     let ascii_end = @lexer.take_while(line, start, @lexer.ascii_word)
-    if start < ascii_end {
+    if start < ascii_end && ascii_end - start <= longest_reserved {
       let word = line[start:ascii_end].to_owned()
       if word is ("nan" | "NaN" | "inf" | "Inf") {
         self.phase = Transpose
