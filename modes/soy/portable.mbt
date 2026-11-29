@@ -80,6 +80,7 @@ pub fn State::tokenize_line(
   tab_size~ : Int32 = 8,
 ) -> Array[@tokenizer.Span] {
   let mut active : (Child, Int32, Int32, (Int32, Int32) -> (Int32, String?))? = None
+  let mut physical = @tokenizer.Line::new(line, tab_size~)
   fn slice(start, end) {
     line.clamped_view(start~, end~).to_owned()
   }
@@ -98,13 +99,21 @@ pub fn State::tokenize_line(
             lim == limit &&
             origin == hidden => r
           _ => {
-            let full = @tokenizer.Line::new(line, tab_size~, start=hidden)
-            let bounded = if limit == line.length() {
-              full
-            } else {
-              full.segment(0, limit)
+            let origin = hidden.clamp(min=0, max=line.length())
+            if physical.start != origin {
+              physical = @tokenizer.Line::new(line, tab_size~, start=origin)
             }
-            let r = child.reader(bounded)
+            let from = cursor.start
+            let segment = if from == 0 && limit == line.length() {
+              physical
+            } else {
+              physical.segment(from, limit)
+            }
+            let read_child = child.reader(segment)
+            let r = (start, pos) => {
+              let (end, style) = read_child(start - from, pos - from)
+              (from + end, style)
+            }
             active = Some((child, limit, hidden, r))
             r
           }
