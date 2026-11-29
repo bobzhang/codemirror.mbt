@@ -221,14 +221,6 @@ fn[T] Cursor::task(self : Cursor[T], consume : Bool) -> Bool? {
 }
 
 ///|
-fn is_fence_end(line : String, from : Int32, opening : String) -> Bool {
-  let marker = opening[0]
-  let end = @lexer.take_while(line, from, c => c == marker)
-  end - from >= opening.length() &&
-  @lexer.take_while(line, end, c => c == ' ') == line.length()
-}
-
-///|
 fn is_space(ch : String) -> Bool {
   ch.get(0) is Some(c) && @tokenizer.is_space(c)
 }
@@ -349,7 +341,7 @@ fn indentation_width(text : StringView) -> Int32 {
 priv struct Lookahead {
   line : String
   mut regex_text : (Int32, StringView)?
-  mut fence : FenceIndent?
+  mut fence : FenceSuffix?
   mut first_trailing_space : Int32?
   mut parens : (Int32, FixedArray[Int32])?
   mut brackets : (Int32, FixedArray[Int32])?
@@ -414,19 +406,20 @@ fn Lookahead::regex_input(self : Lookahead, from : Int32) -> StringView {
 fn[T] Cursor::remaining_spaces(self : Cursor[T]) -> Bool {
   let from = slice_index(self.string, self.pos)
   guard self.string.get(from) == Some(' ') else { return false }
-  let ahead = (self.lookahead)()
-  let first = match ahead.first_trailing_space {
-    Some(first) => first
-    None => {
-      let mut first = self.string.length()
-      while first > 0 && self.string[first - 1] == ' ' {
-        first -= 1
-      }
-      ahead.first_trailing_space = Some(first)
-      first
-    }
+  from >= (self.lookahead)().trailing_spaces()
+}
+
+///|
+fn Lookahead::trailing_spaces(self : Lookahead) -> Int32 {
+  if self.first_trailing_space is Some(first) {
+    return first
   }
-  from >= first
+  let mut first = self.line.length()
+  while first > 0 && self.line[first - 1] == ' ' {
+    first -= 1
+  }
+  self.first_trailing_space = Some(first)
+  first
 }
 
 ///|
@@ -468,54 +461,70 @@ fn link_closers(
 }
 
 ///|
-priv struct FenceIndent {
-  opening : String
-  origin : Int32
-  from : Int32
+// A closer can occur only in the final run of identical fence markers. The
+// whitespace immediately before it can supply indentation for a virtual line.
+priv struct FenceSuffix {
+  indent : Int32
+  marker : Int32
   end : Int32
-  width : Int32?
+  tabs : Array[Int32] // Descending physical offsets within the indentation.
 }
 
 ///|
-// The suffix decides whether there is a candidate. Only then inspect its
-// prefix. A custom fence mode may consume indentation one unit at a time,
-// so every position in the same immutable whitespace run shares the result.
+fn Lookahead::fence_suffix(self : Lookahead) -> FenceSuffix {
+  if self.fence is Some(saved) {
+    return saved
+  }
+  let line = self.line
+  let end = self.trailing_spaces()
+  let mut marker = end
+  let mut indent = end
+  let tabs = []
+  if end > 0 && line[end - 1] is ('~' | '`') {
+    let c = line[end - 1]
+    while marker > 0 && line[marker - 1] == c {
+      marker -= 1
+    }
+    indent = marker
+    while indent > 0 {
+      match line[indent - 1] {
+        ' ' => ()
+        '\t' => tabs.push(indent - 1)
+        _ => break
+      }
+      indent -= 1
+    }
+  }
+  let suffix = { indent, marker, end, tabs, }
+  self.fence = Some(suffix)
+  suffix
+}
+
+///|
 fn Lookahead::fence_indent(
   self : Lookahead,
   opening : String,
   origin : Int32,
   from : Int32,
-) -> (Int32, Int32?) {
-  if self.fence is Some(saved) &&
-    saved.origin == origin &&
-    saved.opening == opening &&
-    saved.from <= from &&
-    from <= saved.end {
-    return (saved.end, saved.width)
+) -> (Int32, Int32)? {
+  let suffix = self.fence_suffix()
+  let first = origin.min(from)
+  // A virtual origin can fall inside the marker run. Characters before it
+  // belong to the host and cannot count toward the closing fence length.
+  let marker = first.max(suffix.marker)
+  guard first >= suffix.indent &&
+    origin.max(from) <= marker &&
+    suffix.end - marker >= opening.length() &&
+    self.line[marker] == opening[0] else {
+    return None
   }
-  let line = self.line
-  let end = @lexer.take_while(line, from, c => c is (' ' | '\t'))
-  let width = if end >= origin && is_fence_end(line, end, opening) {
-    let mut columns = 0
-    for i = end - 1; i >= from.min(origin); i = i - 1 {
-      let step = match line[i] {
-        ' ' => 1
-        '\t' => 4
-        _ => break None
-      }
-      if i >= origin {
-        columns += step
-      }
-    } nobreak {
-      Some(columns)
-    }
+  let tabs = if suffix.tabs.is_empty() {
+    0
   } else {
-    None
+    match suffix.tabs.binary_search_by(i => origin.compare(i)) {
+      Ok(i) => i + 1
+      Err(i) => i
+    }
   }
-  // Every later start in this whitespace run reaches the same candidate,
-  // including starts before a hidden origin. A nonspace ends the interval.
-  if from < end {
-    self.fence = Some({ opening, origin, from, end, width, })
-  }
-  (end, width)
+  Some((marker, marker - origin + tabs * 3))
 }

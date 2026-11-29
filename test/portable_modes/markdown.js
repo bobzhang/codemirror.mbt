@@ -66,14 +66,18 @@ ADDON_CASES.runmode_markdown=async()=>{
   CodeMirror.defineMode('markdown-one-unit-child',()=>({
     token(stream) { stream.next(); return 'comment' }
   }))
-  const narrow=CodeMirror.getMode({},'markdown'), hiddenState=CodeMirror.startState(narrow)
-  const opening=new CodeMirror.StringStream('~~~markdown-one-unit-child')
-  while(!opening.eol()){opening.start=opening.pos; narrow.token(opening,hiddenState)}
-  const hidden=new CodeMirror.StringStream(' '.repeat(256)+'x'), hiddenCalls=[]
-  while(!hidden.eol()) {
-    hidden.start=hidden.pos
-    hiddenCalls.push([hidden.hideFirstChars(256,()=>narrow.token(hidden,hiddenState)),hidden.pos])
-  }
+  const narrow=CodeMirror.getMode({},'markdown')
+  const hiddenCalls=[false,true].map(moving=>{
+    const state=CodeMirror.startState(narrow), opening=new CodeMirror.StringStream('~~~markdown-one-unit-child')
+    while(!opening.eol()){opening.start=opening.pos; narrow.token(opening,state)}
+    const hidden=new CodeMirror.StringStream(' '.repeat(256)+'x'), calls=[]
+    while(!hidden.eol()) {
+      hidden.start=hidden.pos
+      const origin=moving?hidden.pos:256
+      calls.push([hidden.hideFirstChars(origin,()=>narrow.token(hidden,state)),hidden.pos])
+    }
+    return calls
+  })
   const host=document.body.appendChild(document.createElement('div'))
   const editor=CodeMirror(host,{mode:options,value:data.join('\n')})
   try {

@@ -951,8 +951,8 @@ fn[T] MdState::closing_indent(
   guard line.get(from) is Some(c) && (c is (' ' | '\t') || c == opening[0]) else {
     return None
   }
-  let (end, width) = (stream.lookahead)().fence_indent(opening, origin, from)
-  if width is Some(width) &&
+  if (stream.lookahead)().fence_indent(opening, origin, from)
+    is Some((end, width)) &&
     width <= list_indent + 3 &&
     (width >= list_indent || self.local_state is Some(_)) {
     Some((from, end, width))

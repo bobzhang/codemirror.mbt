@@ -1,10 +1,47 @@
 ///|
-test "a one-unit child can resume anywhere in a hidden whitespace run" {
-  let line = Lookahead::new("   x    ~~~")
-  assert_eq(line.fence_indent("~~~", 8, 0), (3, None))
-  assert_true(line.fence is Some(run) && run.from == 0 && run.end == 3)
-  assert_eq(line.fence_indent("~~~", 8, 1), (3, None))
-  assert_true(line.fence is Some(run) && run.from == 0)
-  assert_eq(line.fence_indent("~~~", 8, 4), (8, Some(0)))
-  assert_eq(line.fence_indent("~~~", 8, 7), (8, Some(0)))
+test "closing fences retain their physical suffix across moving hidden origins" {
+  fn expected(line : String, opening : String, origin : Int32, from : Int32) {
+    let mut end = from.min(origin)
+    let mut width = 0
+    while end < line.length() && line[end] is (' ' | '\t') {
+      if end >= origin {
+        width += if line[end] == '\t' { 4 } else { 1 }
+      }
+      end += 1
+    }
+    if end < from.max(origin) {
+      return None
+    }
+    let mut close = end
+    while close < line.length() && line[close] == opening[0] {
+      close += 1
+    }
+    if close - end < opening.length() {
+      return None
+    }
+    while close < line.length() && line[close] == ' ' {
+      close += 1
+    }
+    if close == line.length() {
+      Some((end, width))
+    } else {
+      None
+    }
+  }
+  for prefix in ["", "    ", "\t \t\t ", "   x \t ", "~~~", "x    "] {
+    for tail in ["", "x", "~~~", "~~~~~  ", "~~~\t", "````   ", "~~ ~~~"] {
+      let line = prefix + tail
+      let probe = Lookahead::new(line)
+      for opening in ["~~~", "~~~~", "```"] {
+        for from in 0..<=line.length() {
+          for origin = line.length(); origin >= 0; origin = origin - 1 {
+            assert_eq(
+              probe.fence_indent(opening, origin, from),
+              expected(line, opening, origin, from),
+            )
+          }
+        }
+      }
+    }
+  }
 }
