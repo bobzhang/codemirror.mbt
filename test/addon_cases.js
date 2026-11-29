@@ -555,6 +555,26 @@ ADDON_CASES.runmode_protobuf = async place => {
   return JSON.stringify([[style, stream.pos], mode.fold, cm.getHelper(CodeMirror.Pos(0, 0), "hintWords"),
     runModeTranscript("text/x-protobuf", sample)])
 }
+ADDON_CASES.runmode_http = async () => {
+  const response = await fetch("/.repos/codemirror5/mode/http/index.html")
+  const doc = new DOMParser().parseFromString(await response.text(), "text/html")
+  const sources = [doc.querySelector("#code").value, "GET /😀 HTTP/1.1\r\nX: 𠮷\n continuation\n\nbody",
+    "HTTP/1.0 000404 no\rBad\u2028:name\r\n\r\n😀"]
+  const mode = CodeMirror.getMode({}, "message/http")
+  const headers = mode.startState()
+  const start = new CodeMirror.StringStream("GET / HTTP/1.1")
+  while (!start.eol()) { mode.token(start, headers); start.start = start.pos }
+  const body = CodeMirror.copyState(mode, headers)
+  mode.blankLine(body)
+  const hidden = [headers, body].map(state => {
+    const stream = new CodeMirror.StringStream("😀X: v")
+    stream.start = stream.pos = 2
+    const style = stream.hideFirstChars(2, () => mode.token(stream, state))
+    return [stream.current(), style, stream.pos]
+  })
+  return JSON.stringify([hidden, ...sources.map(source => runModeTranscript("message/http", source))])
+}
+ADDON_UPSTREAM.push('mode/http/http.js')
 ADDON_CASES.runmode_asciiarmor = async () => {
   const response = await fetch("/.repos/codemirror5/mode/asciiarmor/index.html")
   const doc = new DOMParser().parseFromString(await response.text(), "text/html")

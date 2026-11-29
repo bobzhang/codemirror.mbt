@@ -35,7 +35,7 @@ jobs:
 
       - name: Portable modes on Native and Wasm GC
         run: |
-          modes=(modes/go modes/diff modes/properties modes/pascal modes/fortran modes/cmake modes/brainfuck modes/idl modes/troff modes/protobuf modes/ntriples modes/toml modes/asciiarmor)
+          modes=(modes/go modes/diff modes/properties modes/pascal modes/fortran modes/cmake modes/brainfuck modes/idl modes/troff modes/protobuf modes/ntriples modes/toml modes/asciiarmor modes/http)
           moon test "${modes[@]}" --target native
           moon test "${modes[@]}" --target wasm-gc
 
