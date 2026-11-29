@@ -62,12 +62,10 @@ fn has_keyword(line : String, start : Int32, end : Int32) -> Bool {
   // CodeMirror tests an unanchored expression against stream.current().
   let from = if start < 0 { (line.length() + start).max(0) } else { start }
   let text = line.clamped_view(start=from, end~)
-  for keyword in ["true", "false", "nil", "self", "super", "thisContext"] {
-    if text.contains(keyword) {
-      return true
-    }
+  lexmatch text {
+    (re"true|false|nil|self|super|thisContext", before=_, after=_) => true
+    _ => false
   }
-  false
 }
 
 ///|
