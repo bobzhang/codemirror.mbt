@@ -38,17 +38,17 @@ fn State::read_string(
   quote : UInt16,
 ) -> (Int32, String?) {
   self.quote = Some(quote)
-  for i in start..<line.length() {
+  for i in start.max(0)..<line.length() {
     let c = line[i]
     if c == quote {
       self.quote = None
       return (i + 1, Some("string"))
     }
-    if c == '$' && quote == '"' && (i == start || line[i - 1] != '\\') {
+    if c == '$' && quote == '"' && (i == start || line.get(i - 1) != Some('\\')) {
       return (i, Some("string"))
     }
   }
-  (line.length(), Some("string"))
+  (line.length().max(start), Some("string"))
 }
 
 ///|
@@ -62,7 +62,14 @@ fn State::read_token(
   if end > pos {
     return (end, None)
   }
-  guard line.get(pos) is Some(c) else { return (pos, None) }
+  guard line.get(pos) is Some(c) else {
+    // A multiplex delimiter can truncate the line at the current position.
+    // Upstream next() stays at EOL, then backUp(1) resumes the quoted string.
+    return match self.quote {
+      Some(q) => self.read_string(line, pos - 1, q)
+      None => (pos, None)
+    }
+  }
   let end = pos + (input.width)(c)
   if c == '$' {
     return match variable_end(line, end) {

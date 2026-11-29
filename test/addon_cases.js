@@ -511,6 +511,16 @@ ADDON_CASES.runmode_cmake = () => {
   })
   return JSON.stringify(tokens)
 }
+ADDON_CASES.runmode_cmake_multiplex = () => {
+  CodeMirror.defineMode("cmake-delimiter-test", config => CodeMirror.multiplexingMode(
+    CodeMirror.getMode(config, "text/plain"),
+    {open: "<", close: /(?=>)/, mode: CodeMirror.getMode(config, "cmake"), parseDelimiters: true}))
+  const tokens = []
+  CodeMirror.runMode('<"x\n>', "cmake-delimiter-test", (text, style, line, start) => {
+    tokens.push([text, style, line, start])
+  })
+  return JSON.stringify(tokens)
+}
 ADDON_UPSTREAM.push('mode/diff/diff.js', 'mode/properties/properties.js', 'mode/go/go.js', 'mode/pascal/pascal.js', 'mode/fortran/fortran.js', 'mode/cmake/cmake.js', 'mode/python/python.js', 'addon/wrap/hardwrap.js', 'addon/scroll/scrollpastend.js',
   'addon/scroll/simplescrollbars.js', 'addon/runmode/runmode.js', 'addon/runmode/colorize.js')
 
