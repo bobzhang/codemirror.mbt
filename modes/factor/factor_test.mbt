@@ -96,3 +96,24 @@ test "quoted strings, escape rules and all three string phases resume across lin
   assert_eq(tokens(s, " end\"\"\""), [(" end\"\"\"", Some("string"))])
   assert_eq(@factor.tokenize("a\r\n\rb\n").map(l => l.length()), [1, 0, 1, 0])
 }
+
+///|
+test "unterminated strings and adjacent vocabulary openings retain progress" {
+  let s = @factor.State::new()
+  let separators = "\u2028\u2029".repeat(2048)
+  assert_eq(tokens(s, "\"" + separators), [
+    ("\"", Some("string")),
+    (separators, Some("string")),
+  ])
+  assert_eq(tokens(s, "tail\""), [("tail\"", Some("string"))])
+  assert_eq(tokens(s, "\"a\\\u2028b\""), [
+    ("\"", Some("string")),
+    ("a\\", Some("string")),
+    ("\u2028b\"", Some("string")),
+  ])
+  assert_eq(s.tokenize_line("USING:;".repeat(2048)).length(), 4096)
+  assert_eq(tokens(s, "USING:;USING:\"x\""), [
+    ("USING:;USING:\"", Some("string")),
+    ("x\"", Some("string")),
+  ])
+}

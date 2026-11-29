@@ -13,8 +13,34 @@ test "copied Factor state retains independent pending capture lengths" {
   let detached = @mode.StringStream::new("x")
   assert_eq(copy.token(detached), None)
   assert_eq(detached.pos, 1)
+  detached.pos = 0
+  assert_eq(copy.token(detached), Some("def"))
+  assert_eq(detached.pos, 4)
   assert_eq(state.token(stream), None)
   assert_eq(stream.pos, 3)
   assert_eq(state.token(stream), Some("def"))
   assert_eq(stream.pos, 7)
+}
+
+///|
+test "a shortened or replaced editor word invalidates its old quote bound" {
+  let mode = @mode.get_mode(
+    @mode.ModeConfig::new(),
+    @mode.ModeSpec::new("factor"),
+  )
+  for
+    (before, after, expected_end) in [
+      ("USING:;USING:bc ", "USING:;USING:b\" ", 15),
+      ("USING:;USING:b ", "USING:;USING:b\"", 15),
+      ("USING:;USING:bcde ", "USING:;x\"", 9),
+    ] {
+    let s = @mode.start_state(mode)
+    let stream = @mode.StringStream::new(before)
+    assert_eq(s.token(stream), Some("keyword"))
+    assert_eq(s.token(stream), Some("keyword"))
+    assert_eq(stream.pos, 7)
+    stream.string = after
+    assert_eq(s.token(stream), Some("string"))
+    assert_eq(stream.pos, expected_end)
+  }
 }

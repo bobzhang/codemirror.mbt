@@ -13,12 +13,14 @@ pub struct State {
   priv mut phase : Phase
   // The grouped simple-mode rules return their captures on subsequent calls.
   priv pending : Array[(Int32, String?)]
+  // A USING: transition can consume only the prefix of a nonspace word.
+  priv mut word_hint : (String, Int32, Int32)?
 }
 
 ///|
 /// Start a Factor document outside a definition, vocabulary or string.
 pub fn State::new() -> State {
-  { phase: Start, pending: [], }
+  { phase: Start, pending: [], word_hint: None, }
 }
 
 ///|
@@ -86,6 +88,9 @@ fn State::quoted(
   // The closing rule can cross a line separator as literal content, but a
   // backslash cannot escape one. The fallback .* stops at the first separator.
   let mut first_break = line.length()
+  // After the upstream fallback stops at a separator, a second failed
+  // closing match would return zero. Consume the whole failed fragment then.
+  let at_break = line.get(from) is Some(c) && line_break(c)
   for i = from; i < line.length(); {
     let c = line[i]
     if line_break(c) {
@@ -97,13 +102,17 @@ fn State::quoted(
     }
     if c == '\\' && i + 1 < line.length() {
       if line_break(line[i + 1]) {
-        return first_break.min(i + 1)
+        return if at_break { i + 1 } else { first_break.min(i + 1) }
       }
       continue i + 2
     }
     continue i + 1
   } nobreak {
-    first_break
+    if at_break {
+      line.length()
+    } else {
+      first_break
+    }
   }
 }
 
@@ -151,10 +160,46 @@ fn State::definition(
 }
 
 ///|
+fn State::word_end(
+  self : State,
+  line : String,
+  from : Int32,
+  immutable_line~ : Bool,
+) -> Int32 {
+  if self.word_hint is Some((previous, start, stop)) &&
+    start <= from &&
+    from < stop {
+    // An editor may shorten or replace its stream between tokens. Validate
+    // only the remaining word and its terminator, including the old EOF.
+    if immutable_line ||
+      (
+        stop <= line.length() &&
+        line.get(stop) == previous.get(stop) &&
+        line.unsafe_view(start=from, end=stop) ==
+        previous.unsafe_view(start=from, end=stop)
+      ) {
+      return stop
+    }
+  }
+  let stop = @lexer.take_while(line, from, c => {
+    c != '"' && !@tokenizer.is_space(c)
+  })
+  self.word_hint = if stop > from + 6 &&
+    literal(line, from, "USING:") &&
+    line.get(stop) != Some('"') {
+    Some((line, from, stop))
+  } else {
+    None
+  }
+  stop
+}
+
+///|
 fn State::read_token(
   self : State,
   line : String,
   pos : Int32,
+  immutable_line~ : Bool,
 ) -> (Int32, String?) {
   if !self.pending.is_empty() {
     let (length, style) = self.pending.remove(0)
@@ -228,17 +273,10 @@ fn State::read_token(
     self.phase = StringBlock
     return (pos + 7, Some("keyword"))
   }
-  let word_end = for i in from..<line.length() {
-    let v = line[i]
-    if v == '"' {
-      self.phase = StringLiteral
-      return (delta + i + 1, Some("string"))
-    }
-    if @tokenizer.is_space(v) {
-      break i
-    }
-  } nobreak {
-    line.length()
+  let word_end = self.word_end(line, from, immutable_line~)
+  if line.get(word_end) == Some('"') {
+    self.phase = StringLiteral
+    return (delta + word_end + 1, Some("string"))
   }
   if (digits(unit) || unit == '-') && number_end(line, from) is Some(end) {
     return (delta + end, Some("number"))
@@ -288,7 +326,12 @@ pub fn State::tokenize_line(
   self : State,
   line : String,
 ) -> Array[@tokenizer.Span] {
-  @lexer.spans_from_code_units(line, pos => self.read_token(line, pos))
+  self.word_hint = None
+  let spans = @lexer.spans_from_code_units(line, pos => {
+    self.read_token(line, pos, immutable_line=true)
+  })
+  self.word_hint = None
+  spans
 }
 
 ///|

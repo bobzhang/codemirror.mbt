@@ -1,11 +1,15 @@
 ///|
 impl @mode.ModeState for State with fn copy(self) {
-  { ..self, pending: self.pending.copy(), }
+  { ..self, pending: self.pending.copy(), word_hint: None, }
 }
 
 ///|
 impl @mode.ModeState for State with fn token(self, stream) {
-  let (end, style) = self.read_token(stream.string, stream.pos)
+  let (end, style) = self.read_token(
+    stream.string,
+    stream.pos,
+    immutable_line=false,
+  )
   stream.pos = end
   style
 }
