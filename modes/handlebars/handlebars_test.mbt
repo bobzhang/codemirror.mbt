@@ -163,3 +163,18 @@ test "false arrows inside comments in sibling scripts cannot name parameters in 
     assert_eq(spans.filter(t => t.style == Some("comment")).length(), 4800)
   }
 }
+
+///|
+test "a template can resume a JS arrow candidate at an earlier column on the next line" {
+  for gap in [0, 80] {
+    for dialect in [@javascript.JavaScript, @javascript.TypeScript] {
+      let js = @javascript.State::new(dialect~)
+      let s = @handlebars.State::new(base=source => js.line_reader(source))
+      let first = "const f=x=>{{!/" + " ".repeat(gap) + "}}/y=>/;"
+      ignore(s.tokenize_line(first))
+      let second = "{{!}}const g= z=>z;"
+      let zs = styled(s, second).filter(t => t.0 == "z")
+      assert_eq(zs, [("z", Some("def")), ("z", Some("variable-2"))])
+    }
+  }
+}

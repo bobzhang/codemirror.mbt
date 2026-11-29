@@ -318,7 +318,8 @@ fn token_base(stream : Cursor, st : State) -> String? {
     (
       c == Some('-') &&
       stream.eat_prefix("->") &&
-      (stream.whitespace_end)() >= slice_index(line, stream.start)
+      stream.physical.start_offset() + (stream.whitespace_end)() >=
+      @lexer.token_view(stream.physical, stream.start, stream.start).start_offset()
     ) {
     stream.pos = line.length()
     return ret(st, "comment", style="comment")

@@ -268,23 +268,6 @@ test "a stateful custom fence sees blank content lines but not its closer" {
 }
 
 ///|
-test "a custom fence receives the caller's tab size on blank and nonblank content" {
-  let sizes = []
-  let st = @markdown.State::new(resolve_fence=_ => {
-    Some(
-      @markdown.FencedMode::new((_, size) => {
-        sizes.push(size)
-        []
-      }),
-    )
-  })
-  for line in ["```custom", "hi", "", "```"] {
-    ignore(st.tokenize_line(line, tab_size=0))
-  }
-  assert_eq(sizes, [0, 0])
-}
-
-///|
 test "long failed link bodies and trailing spaces preserve each raw token" {
   let s = @markdown.State::new()
   let prefix = "[x]("
@@ -300,6 +283,89 @@ test "long failed link bodies and trailing spaces preserve each raw token" {
   let spaces = s.tokenize_line("x" + " ".repeat(2000))
   assert_eq(spaces.length(), 2001)
   assert_eq(spaces.last().unwrap().style, Some("trailing-space-new-line"))
+}
+
+///|
+test "fences resolve built-in dialect names and registered MIME aliases" {
+  for
+    (canonical, aliases, text) in [
+      (
+        "javascript",
+        [
+          "text/ecmascript", "application/ecmascript", "application/x-javascript",
+          "node", "ecmascript",
+        ],
+        "const n = 12",
+      ),
+      (
+        "json",
+        [
+          "application/x-json", "application/manifest+json", "application/custom+json",
+          "json5",
+        ],
+        "{\"key\": true}",
+      ),
+      ("jsonld", ["application/ld+json", "JSON-LD"], "{\"@id\": \"an:id\"}"),
+      (
+        "ts",
+        ["text/typescript", "application/typescript"],
+        "interface I {field: string}",
+      ),
+      ("scss", ["text/x-scss"], "$blue: #00f;"),
+      ("less", ["text/x-less"], "@blue: #00f;"),
+      ("html", ["xhtml", "text/html"], "<b>text</b>"),
+    ] {
+    let highlight = (name : String) => {
+      let state = @markdown.State::new()
+      ignore(state.tokenize_line("~~~" + name))
+      state.tokenize_line(text)
+    }
+    let expected = highlight(canonical)
+    assert_true(expected.length() > 1)
+    for name in aliases {
+      assert_eq(highlight(name), expected)
+    }
+  }
+}
+
+///|
+test "fence defaults fold display names while preserving the case of MIME keys" {
+  let parse = (name : String, line : String) => {
+    let s = @markdown.State::new(options={
+      "fencedCodeBlockDefaultMode": Json::string(name),
+    })
+    ignore(s.tokenize_line("~~~"))
+    s.tokenize_line(line)
+  }
+  let json = "{\"@id\":\"x\"}"
+  assert_eq(parse("Application/ld+json", json), parse("application/json", json))
+  assert_true(
+    parse("application/ld+json", json) != parse("application/json", json),
+  )
+  let stylesheet = "@def COLOR #fff;"
+  assert_eq(
+    parse("Closure Stylesheets (GSS)", stylesheet),
+    parse("text/x-gss", stylesheet),
+  )
+  assert_true(parse("text/x-gss", stylesheet).length() > 1)
+  assert_eq(styles(parse("TEXT/CSS", "x {}")), [Some("comment")])
+}
+
+///|
+test "a custom fence receives the caller's tab size on blank and nonblank content" {
+  let sizes = []
+  let st = @markdown.State::new(resolve_fence=_ => {
+    Some(
+      @markdown.FencedMode::new((_, size) => {
+        sizes.push(size)
+        []
+      }),
+    )
+  })
+  for line in ["```custom", "hi", "", "```"] {
+    ignore(st.tokenize_line(line, tab_size=0))
+  }
+  assert_eq(sizes, [0, 0])
 }
 
 ///|

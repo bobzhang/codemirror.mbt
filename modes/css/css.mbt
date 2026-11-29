@@ -484,6 +484,13 @@ pub fn State::new(
 }
 
 ///|
+/// Start a fresh parser using the same CSS mode configuration. Rule callbacks
+/// in that configuration retain their mode-level token history.
+pub fn State::fresh(self : State, base~ : Int32 = 0) -> State {
+  State::from_config(self.conf, base)
+}
+
+///|
 /// Highlight a line and retain its string, comment, and CSS parser state.
 /// Tabs expand to eight columns by default.
 ///
@@ -547,7 +554,7 @@ fn State::reader(
     width,
     closing_delimiter: (needle, from) => source.closing_delimiter(needle, from),
     find_literal: (needle, from) => source.find_literal(needle, from),
-    slice: (start, end) => @lexer.scalar_slice(line, start, end),
+    slice: (start, end) => @lexer.token_text(source.physical_view(), start, end),
     // A host may consume a prefix of the word before calling CSS. U+212A
     // is the only non-ASCII scalar that lowercases to a wholly ASCII key.
     lowercase: word => {

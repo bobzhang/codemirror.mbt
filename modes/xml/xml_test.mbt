@@ -145,7 +145,30 @@ test "large unquoted attributes stop at the same delimiter in every search windo
 test "the scalar XML reader ignores surrogate delimiters" {
   let s = @xml.State::new()
   let text = "a😀b"
-  let read = s.line_reader(@tokenizer.Line::new(text), text_stop=0xDE00)
+  let read = s.line_reader_until(@tokenizer.Line::new(text), 0xDE00)
   let spans = @tokenizer.spans(text, read).collect()
   assert_eq(spans, [{ start: 0, end: 4, style: None, }])
+}
+
+///|
+test "XML factories retain their first-class signatures for enclosing modes" {
+  let single : (@xml.State, @tokenizer.Line) -> (Int32) -> (Int32, String?) = @xml.State::line_reader
+  let raw : (@xml.State, @tokenizer.Line) -> (Int32, Int32) -> (Int32, String?) = @xml.State::raw_line_reader
+  let line = @tokenizer.Line::new("text")
+  assert_eq(
+    single(@xml.State::new(), line)(0),
+    raw(@xml.State::new(), line)(0, 0),
+  )
+}
+
+///|
+test "a whitespace delimiter can interrupt an XML text whitespace run" {
+  let read = @xml.State::new().line_reader_until(
+    @tokenizer.Line::new("<A> \tvalue</A>"),
+    '\t',
+  )
+  ignore(read(0))
+  ignore(read(1))
+  ignore(read(2))
+  assert_eq(read(3), (4, None))
 }

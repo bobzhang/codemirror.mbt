@@ -12,21 +12,40 @@ ADDON_CASES.runmode_markdown=async()=>{
     '[x]('+'a'.repeat(80)+'\\) and [y](z)', '[x]['+'a'.repeat(80)+'\\] [b]',
     '[x]('+'ab'.repeat(40)+'(x(y)) tail)', 'middle'+' '.repeat(72)+'x'+' '.repeat(80)]
   const mode = CodeMirror.getMode({}, {name:'markdown', fencedCodeBlockDefaultMode:'javascript'})
-  const state = CodeMirror.startState(mode)
-  const open = new CodeMirror.StringStream('~~~javascript')
-  while (!open.eol()) { open.start=open.pos; mode.token(open,state) }
-  const changing = new CodeMirror.StringStream('  ~~~')
-  mode.token(changing,state)
-  const copied = CodeMirror.copyState(mode,state)
-  changing.string='  ~~~ + x'
-  changing.start=changing.pos
-  const changed=[mode.token(changing,state),changing.pos]
-  changing.pos=changing.start
-  changed.push(mode.token(changing,copied),changing.pos)
+  function changeFence(before,after) {
+    const state=CodeMirror.startState(mode), open=new CodeMirror.StringStream('~~~javascript')
+    while(!open.eol()) { open.start=open.pos; mode.token(open,state) }
+    const stream=new CodeMirror.StringStream(before)
+    mode.token(stream,state)
+    const copy=CodeMirror.copyState(mode,state)
+    stream.start=stream.pos
+    stream.string=after
+    return [state,copy].map(current=>{
+      stream.pos=stream.start
+      const style=mode.token(stream,current), end=stream.pos
+      return [style,end,mode.token(new CodeMirror.StringStream('*next*'),current)]
+    })
+  }
+  const changed=[changeFence('  ~~~','  ~~~ + x'),changeFence('  ~~~ + x','  ~~~'),
+    changeFence('  ~~','  ~~~')]
+  function clippedLine(whole,clip,next) {
+    const physical=new CodeMirror.StringStream(whole)
+    const state=CodeMirror.startState(mode), out=[]
+    physical.string=clip(whole)
+    while(!physical.eol()) {
+      physical.start=physical.pos
+      out.push([mode.token(physical,state),physical.pos])
+    }
+    physical.string=whole
+    out.push(mode.token(new CodeMirror.StringStream(next),state))
+    return out
+  }
+  const clipped=[clippedLine('~~~javascript 😀',s=>s.slice(0,-1),'const x = 1'),
+    clippedLine('<a@😀>',s=>s.slice(0,3)+s.slice(4),'next')]
   const host=document.body.appendChild(document.createElement('div'))
   const editor=CodeMirror(host,{mode:options,value:data.join('\n')})
   try {
     const parsed=data.map((_,i)=>editor.getLineTokens(i,true).map(t=>[t.start,t.end,t.type]))
-    return JSON.stringify([changed,parsed,runModeTranscript(options,data.join('\n')),runModeTranscript('text/x-markdown',demo)])
+    return JSON.stringify([changed,clipped,parsed,runModeTranscript(options,data.join('\n')),runModeTranscript('text/x-markdown',demo)])
   } finally {host.remove()}
 }

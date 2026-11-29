@@ -170,7 +170,7 @@ impl @mode.ModeState for HtmlState with fn token(self, stream) {
       return None
     }
     let style = self.local_state.unwrap().token(stream)
-    stream.pos = close.clip(stream.string, stream.start, stream.pos)
+    stream.pos = close.clip(stream.string[:], stream.start, stream.pos)
     return style
   }
   html(stream, self)

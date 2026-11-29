@@ -12,7 +12,8 @@ test "embedded readers share visual columns across jumps and hidden tabs" {
 ///|
 test "embedded segments share physical tab stops, indentation and virtual origins" {
   let line = @tokenizer.Line::new("\t<h>\t😀</h>", tab_size=4)
-  let code = line.segment(4, 7)
+  let split : (@tokenizer.Line, Int32, Int32) -> @tokenizer.Line = @tokenizer.Line::segment
+  let code = split(line, 4, 7)
   assert_eq(code.text, "\t😀")
   assert_eq(code.start, -4)
   assert_eq(code.column(1), 8)
@@ -28,6 +29,38 @@ test "segment bounds use the same scalar alignment as their text" {
   assert_eq(segment.column(0), 3)
   assert_eq(segment.whitespace_end(), -3)
   assert_eq(line.segment(100, 200).column(0), 4)
+}
+
+///|
+test "signed virtual origins retain visual columns outside the physical line" {
+  let negative = @tokenizer.Line::new("\tx", tab_size=4, start=-2)
+  assert_eq(negative.start, -2)
+  assert_eq(negative.column(1), 6)
+  assert_eq(negative.indentation(), 6)
+  let after = @tokenizer.Line::new("\tx", tab_size=4, start=5)
+  assert_eq(after.start, 5)
+  assert_eq(after.column(0), -8)
+  assert_eq(after.indentation(), -4)
+}
+
+///|
+test "fragments share tab stops across changing visible virtual starts" {
+  let ln = @tokenizer.Line::new("x\t<b>\tq", tab_size=4)
+  assert_eq(ln.column(7), 9)
+  assert_eq(ln.column(1), 1)
+  assert_eq(ln.column(2), 4)
+  assert_eq(ln.column(3), 5)
+  assert_eq(ln.column(6), 8)
+  let prefix = ln.segment_with_start(0, 1, 3)
+  assert_eq(prefix.column(0), -3)
+  let later = ln.segment_with_start(2, 5, 2)
+  assert_eq(later.column(2), 2)
+}
+
+///|
+test "a far negative virtual start still has a representable column at zero" {
+  let line = @tokenizer.Line::new("ab")
+  assert_eq(line.segment_with_start(0, 2, -2147483647).column(0), 2147483647)
 }
 
 ///|
@@ -69,5 +102,31 @@ test "closing searches reuse escaped failures but count slashes from each reques
         }
       }
     }
+  }
+}
+
+///|
+test "lookahead and actual readers can alternate among several distant hits" {
+  let prefix = "<script>async /*x</script>".repeat(256)
+  let source = @tokenizer.Line::new(prefix + "*/ /* a */ /* b */")
+  for start in 0..<256 {
+    assert_eq(source.find_literal("*/", start), Some(prefix.length()))
+    assert_eq(
+      source.find_literal("*/", prefix.length() + 2),
+      Some(prefix.length() + 8),
+    )
+    assert_eq(
+      source.find_literal("*/", prefix.length() + 10),
+      Some(prefix.length() + 16),
+    )
+  }
+  let text = "x" + "\\".repeat(2048)
+  let source = @tokenizer.Line::new(text)
+  for start in 0..<256 {
+    let fragment = source.segment(0, text.length() - start)
+    assert_eq(
+      fragment.closing_delimiter(")", start),
+      (None, (fragment.text.length() - start.max(1)) % 2 == 1),
+    )
   }
 }

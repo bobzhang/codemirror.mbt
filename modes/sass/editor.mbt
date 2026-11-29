@@ -25,20 +25,13 @@ impl @mode.ModeState for State with fn indent(self, _, _) {
 }
 
 ///|
-fn css_table(key : String) -> Map[String, Unit] {
-  let m = Map([])
-  match @mode.mime_spec("text/css") {
-    Some(spec) =>
-      match spec.get(key) {
-        Some(Object(o)) =>
-          for k, _ in o {
-            m[k] = ()
-          }
-        _ => ()
-      }
-    None => ()
+fn css_table(key : String) -> Map[String, Json] {
+  if @mode.mime_spec("text/css") is Some(spec) &&
+    spec.get(key) is Some(Object(entries)) {
+    entries.copy()
+  } else {
+    Map([])
   }
-  m
 }
 
 ///|

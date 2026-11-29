@@ -53,13 +53,25 @@ impl @mode.ModeState for EditorState with fn get(self, key) {
 }
 
 ///|
+// A detached stream resets Markdown's paragraph state, but identical visible
+// text retains its regex projection and other immutable line facts.
+fn EditorState::line_lookahead(self : EditorState, line : String) -> Lookahead {
+  match self.lookahead {
+    Some(saved) if saved.line.length() == line.length() &&
+      physical_equal(saved.line, line) => saved
+    _ => {
+      let saved = Lookahead::new(line)
+      self.lookahead = Some(saved)
+      saved
+    }
+  }
+}
+
+///|
 impl @mode.ModeState for EditorState with fn token(self, stream) {
   let same_line = self.engine.this_line.is_blank is Some(_) &&
     self.previous is Some(last) &&
     physical_equal(last, stream)
-  if !same_line {
-    self.lookahead = None
-  }
   self.previous = Some(stream)
   let cursor : Cursor[EditorChild] = {
     string: stream.string,
@@ -68,20 +80,14 @@ impl @mode.ModeState for EditorState with fn token(self, stream) {
     start: stream.start,
     visual_column: _ => stream.column(),
     next_heading: () => next_heading(stream.look_ahead(1)),
-    lookahead: () => {
-      match self.lookahead {
-        Some(saved) if physical_equal(saved.line, stream.string) => saved
-        _ => {
-          let saved = Lookahead::new(stream.string)
-          self.lookahead = Some(saved)
-          saved
-        }
-      }
-    },
+    lookahead: () => self.line_lookahead(stream.string),
     is_blank: () => {
       @tokenizer.whitespace_end(stream.string, 0) == stream.string.length()
     },
-    has_link_definition: () => link_def_re.execute(stream.string[:]) is Some(_),
+    has_link_definition: () => {
+      link_def_re.execute(self.line_lookahead(stream.string).regex_input(0))
+      is Some(_)
+    },
     delegate: (child, start, pos) => {
       stream.start = start
       stream.pos = pos

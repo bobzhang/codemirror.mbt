@@ -137,9 +137,7 @@ fn[T] Cursor::match_re(
   consume~ : Bool = true,
 ) -> @string.MatchResult? {
   let from = slice_index(self.string, self.pos)
-  let result = re_.execute(
-    self.string.unsafe_view(start=from, end=self.string.length()),
-  )
+  let result = re_.execute((self.lookahead)().regex_input(from))
   if result is Some(m) && m.before().is_empty() {
     if consume {
       self.pos += m.content().length()
@@ -355,6 +353,7 @@ fn horizontal_starts(line : String) -> (Int32, Int32) {
 priv struct Lookahead {
   line : String
   horizontal : @lazy.Lazy[(Int32, Int32)]
+  mut regex_text : (Int32, StringView)?
   mut first_trailing_space : Int32?
   mut parens : FixedArray[Int32]?
   mut brackets : FixedArray[Int32]?
@@ -365,10 +364,52 @@ fn Lookahead::new(line : String) -> Lookahead {
   {
     line,
     horizontal: @lazy.Lazy(() => horizontal_starts(line)),
+    regex_text: None,
     first_trailing_space: None,
     parens: None,
     brackets: None,
   }
+}
+
+///|
+// Markdown's regular expressions distinguish ASCII syntax and whitespace.
+// Their other character classes match one UTF-16 unit in CodeMirror. Map
+// surrogate units to equally wide ordinary characters for those matches,
+// including a half exposed when a raw host truncates its physical line.
+fn Lookahead::regex_input(self : Lookahead, from : Int32) -> StringView {
+  let text = self.line
+  let origin = match self.regex_text {
+    Some((origin, view)) if from >= origin =>
+      return view.unsafe_view(start=from - origin, end=view.length())
+    Some(_) => 0 // The first rewind expands this stable view to the full line.
+    None => from // A host may expose a new, longer prefix after every island.
+  }
+  let mut start = origin
+  let mut output : StringBuilder? = None
+  for i in origin..<text.length() {
+    if text[i] is (0xD800..<=0xDFFF) {
+      let b = match output {
+        Some(b) => b
+        None => {
+          let b = StringBuilder()
+          output = Some(b)
+          b
+        }
+      }
+      b.write_view(text.unsafe_view(start~, end=i))
+      b.write_char('\uFFFD')
+      start = i + 1
+    }
+  }
+  let result = match output {
+    None => text.unsafe_view(start=origin, end=text.length())
+    Some(b) => {
+      b.write_view(text.unsafe_view(start~, end=text.length()))
+      b.to_string()[:]
+    }
+  }
+  self.regex_text = Some((origin, result))
+  result.unsafe_view(start=from - origin, end=result.length())
 }
 
 ///|
