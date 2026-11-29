@@ -90,12 +90,39 @@ extern "js" fn stream_method(call : (JsVal, JsVal) -> JsVal) -> JsVal =
 /// A JS hook sees the caller's actual StringStream with the current child
 /// window. Nested modes may temporarily shorten that window or rewind it.
 /// Restore the caller's fields even if a foreign hook throws.
-extern "js" fn with_stream_window(stream : JsVal, call : () -> Bool) -> Bool =
+extern "js" fn with_stream_window(stream : JsVal, call : () -> JsVal) -> JsVal =
   #|(s, call) => {
   #|  const {string, pos, start, lineStart, tabSize, lastColumnPos, lastColumnValue} = s
   #|  try { return call() }
   #|  finally { Object.assign(s, {string, pos, start, lineStart, tabSize, lastColumnPos, lastColumnValue}) }
   #|}
+
+///|
+fn on_active_stream(
+  stream : @mode.StringStream,
+  call : (JsVal) -> JsVal,
+) -> JsVal {
+  fn invoke(js) {
+    let result = call(js)
+    sync_stream_out(js, stream)
+    result
+  }
+  let source = JsVal::wrap(stream).get("__cmSourceStream")
+  if source.is_nullish() {
+    return invoke(js_stream_for(stream))
+  }
+  with_stream_window(source, () => {
+    sync_stream_in(
+      source,
+      stream.string,
+      stream.pos,
+      stream.start,
+      stream.line_start,
+      stream.tab_size,
+    )
+    invoke(source)
+  })
+}
 
 ///|
 extern "js" fn make_oracle(
@@ -126,10 +153,9 @@ impl @mode.ModeState for JsModeState with fn copy(self) {
 
 ///|
 impl @mode.ModeState for JsModeState with fn token(self, stream) {
-  let js = js_stream_for(stream)
-  let r = call_token(self.js_mode, js, self.state)
-  sync_stream_out(js, stream)
-  opt_str_of(r)
+  opt_str_of(
+    on_active_stream(stream, js => call_token(self.js_mode, js, self.state)),
+  )
 }
 
 ///|
@@ -289,32 +315,14 @@ fn mode_of_js(js_mode : JsVal, fresh~ : Bool = false) -> @mode.Mode {
   )
   if has_method(js_mode, "expressionAllowed") {
     m.stream_funcs["expressionAllowed"] = (stream, state) => {
-      fn invoke(js) {
-        let result = call_method(
-          js_mode,
-          "expressionAllowed",
-          js_array([js, state_to_js(state)]),
-        )
-        sync_stream_out(js, stream)
-        result.truthy()
-      }
-      let source = JsVal::wrap(stream).get("__cmSourceStream")
       Json::boolean(
-        if source.is_nullish() {
-          invoke(js_stream_for(stream))
-        } else {
-          with_stream_window(source, () => {
-            sync_stream_in(
-              source,
-              stream.string,
-              stream.pos,
-              stream.start,
-              stream.line_start,
-              stream.tab_size,
-            )
-            invoke(source)
-          })
-        },
+        on_active_stream(stream, js => {
+          call_method(
+            js_mode,
+            "expressionAllowed",
+            js_array([js, state_to_js(state)]),
+          )
+        }).truthy(),
       )
     }
   }

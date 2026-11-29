@@ -145,6 +145,17 @@ ADDON_CASES.runmode_jsx = async () => {
   beforeState=CodeMirror.startState(before)
   const initial=new CodeMirror.StringStream("<A")
   out.push(["reentrant check",before.token(initial,beforeState),initial.pos])
+  const childStreams=new WeakSet()
+  CodeMirror.defineMode("portable-jsx-observed-child",()=>({
+    token(stream) {childStreams.add(stream);return stream.next()==="<" ? "operator" : "variable"},
+    expressionAllowed(stream) {return !childStreams.has(stream)},
+    skipExpression(){}, indent(){return 0},
+  }))
+  const observed=CodeMirror.getMode({indentUnit:2},{name:"jsx",base:"portable-jsx-observed-child"})
+  out.push(scanAll(observed,CodeMirror.startState(observed),new CodeMirror.StringStream("a<b")))
+  const scripts=CodeMirror.getMode({indentUnit:2},{name:"htmlmixed",tags:{script:[["type",new RegExp("^text/jsx$"),"jsx"]]}})
+  const fragments=scanAll(scripts,CodeMirror.startState(scripts),new CodeMirror.StringStream('<script type="text/jsx"><A/></script>'.repeat(256)))
+  out.push(["JSX siblings",fragments.filter(([t,s])=>t==="A"&&s==="tag").length])
   // Both versions of the MoonBit JS bridge advance a negative position once
   // and clamp a negative token start. Pin its two public results separately
   // from the raw mode callbacks, whose signed positions are tested in MoonBit.

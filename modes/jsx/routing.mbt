@@ -17,7 +17,7 @@ priv struct Frame[T] {
 priv struct Routing[T] {
   mut frame : Frame[T]
   mut tag_end : (String, Int32, Int32)?
-  mut generics : GenericLookahead?
+  mut generics : (String, Int32, Int32, Set[Int32])?
   // Entering a child also advances the parent's parser over its embedded value.
   enter_xml : (T, Bool) -> T
   skip_expression : (T) -> Unit
@@ -33,17 +33,6 @@ priv enum Step {
 }
 
 ///|
-priv struct GenericLookahead {
-  line : String
-  starts : Set[Int32]
-  mut from : Int32
-  mut tail : Bool
-  mut item : Bool
-  mut after_close : Bool
-  mut spaced_close : Bool
-}
-
-///|
 // The generic prefix is a nonempty sequence of ordinary code units or
 // <...> groups followed by comma, optional whitespace and >. Work backwards:
 // tail accepts zero more items, item accepts at least one, and after_close
@@ -53,52 +42,57 @@ fn[T] Routing::generic_arrow(
   line : String,
   pos : Int32,
 ) -> Bool {
-  let cache = match self.generics {
-    Some(c) if c.line.length() == line.length() && physical_equal(c.line, line) =>
-      c
-    _ => {
-      let c : GenericLookahead = {
-        line,
-        starts: Set([]),
-        from: line.length(),
-        tail: false,
-        item: false,
-        after_close: false,
-        spaced_close: false,
-      }
-      self.generics = Some(c)
-      c
-    }
+  if self.generics is Some((cached, first, end, starts)) &&
+    first <= pos &&
+    pos < end &&
+    cached.length() == line.length() &&
+    physical_equal(cached, line) {
+    return starts.contains(pos)
   }
-  // A multiplexing host may expose a longer prefix on each call. Only the
-  // suffix from this candidate can affect its match. A rewind extends that
-  // same reverse scan from its saved state.
-  for i = cache.from - 1; i >= pos; i = i - 1 {
+  // The first > outside a <...> group terminates every candidate within
+  // this region. Independent script elements therefore inspect only their own
+  // tag, while a long comparison list without a closer shares a single scan.
+  let mut group = false
+  let end = for i = pos + 1; i < line.length(); i = i + 1 {
+    match line[i] {
+      '<' => group = true
+      '>' => if group { group = false } else { break i + 1 }
+      _ => ()
+    }
+  } nobreak {
+    line.length()
+  }
+  let starts : Set[Int32] = Set([])
+  let mut tail = false
+  let mut item = false
+  let mut after_close = false
+  let mut spaced_close = false
+  for i = end - 1; i >= pos; i = i - 1 {
     let c = line[i]
     match c {
       '<' => {
-        if cache.item {
-          cache.starts.insert(i)
+        if item {
+          starts.insert(i)
         }
-        cache.item = cache.after_close
-        cache.tail = cache.item
+        item = after_close
+        tail = item
       }
       '>' => {
-        cache.after_close = cache.tail
-        cache.item = false
-        cache.tail = false
+        after_close = tail
+        item = false
+        tail = false
       }
       _ => {
-        cache.item = cache.tail
-        cache.tail = cache.item || (c == ',' && cache.spaced_close)
+        item = tail
+        tail = item || (c == ',' && spaced_close)
       }
     }
     if !@tokenizer.is_space(c) {
-      cache.spaced_close = c == '>'
+      spaced_close = c == '>'
     }
   }
-  cache.from = cache.from.min(pos)
-  cache.starts.contains(pos)
+  self.generics = Some((line, pos, end, starts))
+  starts.contains(pos)
 }
 
 ///|
