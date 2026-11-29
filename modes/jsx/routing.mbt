@@ -17,7 +17,7 @@ priv struct Frame[T] {
 priv struct Routing[T] {
   mut frame : Frame[T]
   mut tag_end : (String, Int32, Int32)?
-  mut generics : (String, Set[Int32])?
+  mut generics : GenericLookahead?
   // Entering a child also advances the parent's parser over its embedded value.
   enter_xml : (T, Bool) -> T
   skip_expression : (T) -> Unit
@@ -33,6 +33,17 @@ priv enum Step {
 }
 
 ///|
+priv struct GenericLookahead {
+  line : String
+  starts : Set[Int32]
+  mut from : Int32
+  mut tail : Bool
+  mut item : Bool
+  mut after_close : Bool
+  mut spaced_close : Bool
+}
+
+///|
 // The generic prefix is a nonempty sequence of ordinary code units or
 // <...> groups followed by comma, optional whitespace and >. Work backwards:
 // tail accepts zero more items, item accepts at least one, and after_close
@@ -42,43 +53,52 @@ fn[T] Routing::generic_arrow(
   line : String,
   pos : Int32,
 ) -> Bool {
-  let starts = match self.generics {
-    Some((cached, starts)) if physical_equal(cached, line) => starts
+  let cache = match self.generics {
+    Some(c) if c.line.length() == line.length() && physical_equal(c.line, line) =>
+      c
     _ => {
-      let starts : Set[Int32] = Set([])
-      let mut tail = false
-      let mut item = false
-      let mut after_close = false
-      let mut spaced_close = false
-      for i = line.length() - 1; i >= 0; i = i - 1 {
-        let c = line[i]
-        match c {
-          '<' => {
-            if item {
-              starts.insert(i)
-            }
-            item = after_close
-            tail = item
-          }
-          '>' => {
-            after_close = tail
-            item = false
-            tail = false
-          }
-          _ => {
-            item = tail
-            tail = item || (c == ',' && spaced_close)
-          }
-        }
-        if !@tokenizer.is_space(c) {
-          spaced_close = c == '>'
-        }
+      let c : GenericLookahead = {
+        line,
+        starts: Set([]),
+        from: line.length(),
+        tail: false,
+        item: false,
+        after_close: false,
+        spaced_close: false,
       }
-      self.generics = Some((line, starts))
-      starts
+      self.generics = Some(c)
+      c
     }
   }
-  starts.contains(pos)
+  // A multiplexing host may expose a longer prefix on each call. Only the
+  // suffix from this candidate can affect its match. A rewind extends that
+  // same reverse scan from its saved state.
+  for i = cache.from - 1; i >= pos; i = i - 1 {
+    let c = line[i]
+    match c {
+      '<' => {
+        if cache.item {
+          cache.starts.insert(i)
+        }
+        cache.item = cache.after_close
+        cache.tail = cache.item
+      }
+      '>' => {
+        cache.after_close = cache.tail
+        cache.item = false
+        cache.tail = false
+      }
+      _ => {
+        cache.item = cache.tail
+        cache.tail = cache.item || (c == ',' && cache.spaced_close)
+      }
+    }
+    if !@tokenizer.is_space(c) {
+      cache.spaced_close = c == '>'
+    }
+  }
+  cache.from = cache.from.min(pos)
+  cache.starts.contains(pos)
 }
 
 ///|
@@ -147,11 +167,11 @@ fn slice_index(line : String, pos : Int32) -> Int32 {
 ///|
 fn[T] Routing::before(
   self : Routing[T],
+  frame : Frame[T],
   line : String,
   pos : Int32,
   allowed : (T) -> Bool,
 ) -> Step {
-  let frame = self.frame
   let ch = line.get(pos)
   match frame.section {
     JavaScript(_) => {
@@ -161,7 +181,7 @@ fn[T] Routing::before(
         self.frame = {
           child: (self.enter_xml)(frame.child, false),
           section: Xml,
-          prev: Some(frame),
+          prev: Some(self.frame),
         }
         (self.skip_expression)(frame.child)
         return Switch
@@ -181,7 +201,7 @@ fn[T] Routing::before(
           self.frame = {
             child,
             section: JavaScript(Some(0)),
-            prev: Some(frame),
+            prev: Some(self.frame),
           }
           return Switch
         }
@@ -189,7 +209,7 @@ fn[T] Routing::before(
           self.frame = {
             child: (self.enter_xml)(frame.child, true),
             section: Xml,
-            prev: Some(frame),
+            prev: Some(self.frame),
           }
           return Switch
         }
@@ -239,11 +259,11 @@ fn style_has_tag(style : String) -> Bool {
 ///|
 fn[T] Routing::after(
   self : Routing[T],
+  frame : Frame[T],
   style : String?,
   current_token : () -> StringView,
   end : Int32,
 ) -> Int32 {
-  let frame = self.frame
   match frame.section {
     JavaScript(Some(depth)) if style is (None | Some("")) => {
       let current = current_token()
@@ -252,7 +272,7 @@ fn[T] Routing::after(
       }
       if current == "}" {
         frame.section = JavaScript(Some(depth - 1))
-        if depth == 1 && frame.prev is Some(p) {
+        if depth == 1 && self.frame.prev is Some(p) {
           self.frame = p
         }
       }
@@ -263,7 +283,7 @@ fn[T] Routing::after(
         if current.has_suffix(">") {
           if (self.xml_open)(frame.child) {
             frame.section = Xml
-          } else if frame.prev is Some(p) {
+          } else if self.frame.prev is Some(p) {
             self.frame = p
           }
         } else if current.has_prefix("<") {

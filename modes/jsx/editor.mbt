@@ -48,8 +48,9 @@ impl @mode.ModeState for Editor with fn copy(self) {
 
 ///|
 impl @mode.ModeState for Editor with fn token(self, stream) {
+  let frame = self.routing.frame
   match
-    self.routing.before(stream.string, stream.pos, child => {
+    self.routing.before(frame, stream.string, stream.pos, child => {
       self.js_mode.stream_funcs.get("expressionAllowed") is Some(f) &&
       f(stream, child) is True
     }) {
@@ -59,8 +60,9 @@ impl @mode.ModeState for Editor with fn token(self, stream) {
       Some("comment")
     }
     Delegate => {
-      let style = self.routing.frame.child.token(stream)
+      let style = frame.child.token(stream)
       stream.pos = self.routing.after(
+        frame,
         style,
         () => stream.current()[:],
         stream.pos,

@@ -82,6 +82,69 @@ ADDON_CASES.runmode_jsx = async () => {
   signed.start = -1; signed.pos = 1
   outer.token(signed,CodeMirror.startState(outer))
   out.push(["signed-host",signed.start,signed.current()])
+  const wrappedStreams = new WeakSet()
+  CodeMirror.defineMode("portable-jsx-wrapped-base", () => ({
+    token(stream) { stream.next(); return null },
+    expressionAllowed(stream) { return wrappedStreams.has(stream) },
+    indent() { return 0 },
+    skipExpression() {},
+  }))
+  const nested = CodeMirror.getMode({indentUnit:2},{name:"jsx",base:"portable-jsx-wrapped-base"})
+  const wrapped = {
+    startState() {return CodeMirror.startState(nested)},
+    token(stream, state) {wrappedStreams.add(stream);return nested.token(stream,state)},
+    indent(state,text,line) {return nested.indent(state,text,line)},
+  }
+  function scanAll(mode,state,raw) {
+    const styles = []
+    let calls = 0
+    while(!raw.eol()) {
+      raw.start=raw.pos
+      const style=mode.token(raw,state)
+      if(raw.pos>raw.start) styles.push([raw.current(),style])
+      if(++calls>4*raw.string.length+8) throw Error("nested JSX failed to advance")
+    }
+    return styles
+  }
+  const wrappedMux=CodeMirror.multiplexingMode(wrapped,{open:"[",close:"]",mode:text})
+  out.push(scanAll(wrappedMux,CodeMirror.startState(wrappedMux),new CodeMirror.StringStream("<A/>[x]")))
+  const tsx=CodeMirror.getMode({indentUnit:2},"text/typescript-jsx")
+  const tsxMux=CodeMirror.multiplexingMode(tsx,{open:"[",close:"]",mode:text})
+  const msx=CodeMirror.startState(tsxMux)
+  const comparisons=scanAll(tsxMux,msx,new CodeMirror.StringStream("a<b;[x]".repeat(512)))
+  out.push(["changing prefix",comparisons.length,comparisons.filter(t=>t[0]==="<"&&t[1]==="operator").length])
+  let reentrant, parent, once=false
+  CodeMirror.defineMode("portable-jsx-reentrant-base", () => ({
+    token(stream) {
+      if(!once && stream.peek()==="{") {
+        once=true
+        reentrant.token(new CodeMirror.StringStream("<B/>"),parent)
+      }
+      stream.next(); return null
+    },
+    expressionAllowed() {return true},
+    skipExpression() {},
+    indent() {return 0},
+  }))
+  reentrant=CodeMirror.getMode({indentUnit:2},{name:"jsx",base:"portable-jsx-reentrant-base"})
+  parent=CodeMirror.startState(reentrant)
+  out.push(scanAll(reentrant,parent,new CodeMirror.StringStream("<A>{")))
+  let before, beforeState, checking=false
+  CodeMirror.defineMode("portable-jsx-reentrant-check", () => ({
+    token(stream) {stream.next();return "outer-js"},
+    expressionAllowed() {
+      if(checking) return true
+      checking=true
+      before.token(new CodeMirror.StringStream("<B/>"),beforeState)
+      return false
+    },
+    skipExpression() {},
+    indent() {return 0},
+  }))
+  before=CodeMirror.getMode({indentUnit:2},{name:"jsx",base:"portable-jsx-reentrant-check"})
+  beforeState=CodeMirror.startState(before)
+  const initial=new CodeMirror.StringStream("<A")
+  out.push(["reentrant check",before.token(initial,beforeState),initial.pos])
   // Both versions of the MoonBit JS bridge advance a negative position once
   // and clamp a negative token start. Pin its two public results separately
   // from the raw mode callbacks, whose signed positions are tested in MoonBit.

@@ -85,14 +85,14 @@ pub fn State::tokenize_line(
   let mut active : (Frame[Child], (Int32) -> (Int32, String?))? = None
   @tokenizer.spans(line, pos => {
     while true {
+      let frame = routing.frame
       match
-        routing.before(line, pos, child => {
+        routing.before(frame, line, pos, child => {
           child is JsChild(j) && j.expression_allowed(line, pos)
         }) {
         Switch => continue
         Comment(next) => break (next, Some("comment"))
         Delegate => {
-          let frame = routing.frame
           let read = match active {
             Some((f, read)) if physical_equal(f, frame) => read
             _ => {
@@ -105,7 +105,7 @@ pub fn State::tokenize_line(
             }
           }
           let (end, style) = read(pos)
-          let next = routing.after(style, () => line[pos:end], end)
+          let next = routing.after(frame, style, () => line[pos:end], end)
           if next > pos {
             break (next, style)
           }

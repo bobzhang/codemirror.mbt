@@ -71,6 +71,22 @@ fn js_stream_for(stream : @mode.StringStream) -> JsVal {
 }
 
 ///|
+/// A nested JS wrapper can call a MoonBit child on a different facade for
+/// the same underlying stream. A forwarded hook must see that active facade.
+extern "js" fn stream_method(call : (JsVal, JsVal) -> JsVal) -> JsVal =
+  #|call => (js, state) => {
+  #|  const holder = js.__mbstream
+  #|  if (!holder || holder.__cmSourceStream === js) return call(js, state)
+  #|  const previous = holder.__cmSourceStream
+  #|  holder.__cmSourceStream = js
+  #|  try { return call(js, state) }
+  #|  finally {
+  #|    if (previous === undefined) delete holder.__cmSourceStream
+  #|    else holder.__cmSourceStream = previous
+  #|  }
+  #|}
+
+///|
 /// A JS hook sees the caller's actual StringStream with the current child
 /// window. Nested modes may temporarily shorten that window or rewind it.
 /// Restore the caller's fields even if a foreign hook throws.
@@ -398,7 +414,7 @@ fn mode_to_js(m : @mode.Mode) -> JsVal {
   }
   facade.set(
     "token",
-    JsVal::wrap(fn(js : JsVal, st : JsVal) -> JsVal {
+    stream_method(fn(js : JsVal, st : JsVal) -> JsVal {
       let state = match mbstate_of(st) {
         Some(s) => s
         None => @mode.start_state(m)
@@ -497,7 +513,7 @@ fn mode_to_js(m : @mode.Mode) -> JsVal {
   for name, f in m.stream_funcs {
     facade.set(
       name,
-      JsVal::wrap(fn(js : JsVal, st : JsVal) -> JsVal {
+      stream_method(fn(js : JsVal, st : JsVal) -> JsVal {
         match mbstate_of(st) {
           Some(s) => {
             let stream = mb_stream_of(js)
