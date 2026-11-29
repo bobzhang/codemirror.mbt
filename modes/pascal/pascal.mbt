@@ -58,41 +58,16 @@ fn State::read_body(
       }
     }
     Quoted(quote) => {
-      let mut escaped = false
-      for i in pos..<line.length() {
-        let c = line[i]
-        if c == quote && !escaped {
-          self.continuation = None
-          return (i + 1, Some("string"))
-        }
-        escaped = !escaped && c == '\\'
-      }
-      self.continuation = if escaped { Some(body) } else { None }
-      (line.length(), Some("string"))
+      let (end, continued) = @lexer.quoted_end(line, pos, quote)
+      self.continuation = if continued { Some(body) } else { None }
+      (end, Some("string"))
     }
-  }
-}
-
-///|
-fn word_unit(c : UInt16) -> Bool {
-  match c {
-    'A'..<='Z' | 'a'..<='z' | '0'..<='9' | '_' => true
-    _ => false
   }
 }
 
 ///|
 fn operator_unit(c : UInt16) -> Bool {
   "+-*&%=<>!?|/".contains_code_unit(c)
-}
-
-///|
-fn take_while(line : String, pos : Int32, accept : (UInt16) -> Bool) -> Int32 {
-  for i = pos; i < line.length(); i = i + 1 {
-    guard accept(line[i]) else { break i }
-  } nobreak {
-    line.length()
-  }
 }
 
 ///|
@@ -109,11 +84,10 @@ fn word_style(lower : String) -> String {
 ///|
 fn State::read_token(
   self : State,
-  line : String,
+  input : @lexer.Input,
   pos : Int32,
-  width : (UInt16) -> Int32,
-  lowercase_word : (Int32) -> String,
 ) -> (Int32, String?) {
+  let line = input.line
   let end = @tokenizer.whitespace_end(line, pos)
   if end > pos {
     return (end, None)
@@ -122,9 +96,9 @@ fn State::read_token(
     return self.read_body(body, line, pos)
   }
   guard line.get(pos) is Some(c) else {
-    return (pos, Some(word_style(lowercase_word(pos))))
+    return (pos, Some(word_style((input.lowercase_word)(pos, pos))))
   }
-  let end = pos + width(c)
+  let end = pos + (input.width)(c)
   match c {
     '"' | '\'' => self.read_body(Quoted(c), line, end)
     '{' => self.read_body(Comment("}"), line, end)
@@ -132,13 +106,18 @@ fn State::read_token(
       self.read_body(Comment("*)"), line, end + 1)
     '[' | ']' | '(' | ')' | ',' | ';' | ':' | '.' => (end, None)
     '0'..<='9' =>
-      (take_while(line, end, u => word_unit(u) || u == '.'), Some("number"))
+      (
+        @lexer.take_while(line, end, u => @lexer.ascii_word(u) || u == '.'),
+        Some("number"),
+      )
     '/' if line.get(end) == Some('/') => (line.length(), Some("comment"))
     _ if operator_unit(c) =>
-      (take_while(line, end, operator_unit), Some("operator"))
+      (@lexer.take_while(line, end, operator_unit), Some("operator"))
     _ => {
-      let end = take_while(line, end, u => word_unit(u) || u == '$')
-      (end, Some(word_style(lowercase_word(end))))
+      let end = @lexer.take_while(line, end, u => {
+        @lexer.ascii_word(u) || u == '$'
+      })
+      (end, Some(word_style((input.lowercase_word)(pos, end))))
     }
   }
 }
@@ -150,11 +129,7 @@ pub fn State::tokenize_line(
   self : State,
   line : String,
 ) -> Array[@tokenizer.Span] {
-  @tokenizer.spans(line, start => {
-    self.read_token(line, start, @tokenizer.scalar_width, end => {
-      line.clamped_view(start~, end~).to_owned().to_lower()
-    })
-  }).collect()
+  @lexer.tokenize_line(line, (input, pos) => self.read_token(input, pos))
 }
 
 ///|

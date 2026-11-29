@@ -1,0 +1,31 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "bobzhang/codemirror/internal/lexer"
+
+import {
+  "bobzhang/codemirror/mode",
+  "bobzhang/codemirror/tokenizer",
+}
+
+// Values
+pub fn ascii_word(UInt16) -> Bool
+
+pub fn editor_token(@mode.StringStream, (Input, Int32) -> (Int32, String?)) -> String?
+
+pub fn quoted_end(String, Int32, UInt16) -> (Int32, Bool)
+
+pub fn take_while(String, Int32, (UInt16) -> Bool) -> Int32
+
+pub fn tokenize_line(String, (Input, Int32) -> (Int32, String?)) -> Array[@tokenizer.Span]
+
+// Errors
+
+// Types and methods
+pub struct Input {
+  line : String
+  width : (UInt16) -> Int32
+  lowercase_word : (Int32, Int32) -> String
+}
+
+// Type aliases
+
+// Traits

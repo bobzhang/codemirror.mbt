@@ -1,119 +1,120 @@
 // Fortran mode (port of mode/fortran/fortran.js).
 
 ///|
-using @js {type RegExp}
-
-///|
-let operator_re : RegExp = RegExp::new("[+\\-*&=<>\\/\\:]")
-
-///|
-let lit_operator : RegExp = RegExp::new(
-  "^\\.(and|or|eq|lt|le|gt|ge|ne|not|eqv|neqv)\\.",
-  flags="i",
-)
-
-///|
-let punc_re : RegExp = RegExp::new("[\\[\\]\\(\\),]")
-
-///|
-let digit_re : RegExp = RegExp::new("\\d")
-
-///|
-let number_re : RegExp = RegExp::new("[\\w\\.]")
-
-///|
-let word_re : RegExp = RegExp::new("[\\w\\$_]")
-
-///|
-priv struct FortranState {
-  mut string_quote : String?
+pub struct State {
+  priv mut quote : UInt16?
 }
 
 ///|
-fn token_base(stream : @mode.StringStream, state : FortranState) -> String? {
-  if stream.matches(lit_operator) {
-    return Some("operator")
-  }
-  let ch = stream.next().unwrap_or("")
-  if ch == "!" {
-    stream.skip_to_end()
-    return Some("comment")
-  }
-  if ch == "\"" || ch == "'" {
-    state.string_quote = Some(ch)
-    return token_string(ch, stream, state)
-  }
-  if punc_re.matches(ch) {
-    return None
-  }
-  if digit_re.matches(ch) {
-    ignore(stream.eat_while_re(number_re))
-    return Some("number")
-  }
-  if operator_re.matches(ch) {
-    ignore(stream.eat_while_re(operator_re))
-    return Some("operator")
-  }
-  ignore(stream.eat_while_re(word_re))
-  let word = @js.to_lower(stream.current())
-  if keywords.contains(word) {
-    return Some("keyword")
-  }
-  if builtins.contains(word) || data_types.contains(word) {
-    return Some("builtin")
-  }
-  Some("variable")
+pub fn State::new() -> State {
+  { quote: None, }
 }
 
 ///|
-fn token_string(
-  quote : String,
-  stream : @mode.StringStream,
-  state : FortranState,
-) -> String? {
-  let mut escaped = false
-  let mut end = false
-  while stream.next() is Some(next) {
-    if next == quote && !escaped {
-      end = true
-      break
+fn State::read_string(
+  self : State,
+  line : String,
+  pos : Int32,
+  quote : UInt16,
+) -> (Int32, String?) {
+  let (end, continued) = @lexer.quoted_end(line, pos, quote)
+  self.quote = if continued { Some(quote) } else { None }
+  (end, Some("string"))
+}
+
+///|
+fn operator_unit(c : UInt16) -> Bool {
+  "+-*&=<>/:".contains_code_unit(c)
+}
+
+///|
+fn dotted_operator_end(line : String, pos : Int32) -> Int32? {
+  // Longest operator is .neqv. Check at most those six code units.
+  for end in (pos + 3)..<(pos + 6).min(line.length()) {
+    if line[end] != '.' {
+      continue
     }
-    escaped = !escaped && next == "\\"
+    return match line.clamped_view(start=pos + 1, end~).to_lower() {
+      "and"
+      | "or"
+      | "eq"
+      | "lt"
+      | "le"
+      | "gt"
+      | "ge"
+      | "ne"
+      | "not"
+      | "eqv"
+      | "neqv" => Some(end + 1)
+      _ => None
+    }
   }
-  if end || !escaped {
-    state.string_quote = None
-  }
-  Some("string")
+  None
 }
 
 ///|
-impl @mode.ModeState for FortranState with fn copy(self) {
-  { ..self, }
-}
-
-///|
-impl @mode.ModeState for FortranState with fn token(self, stream) {
-  if stream.eat_space() {
-    return None
-  }
-  match self.string_quote {
-    Some(q) => token_string(q, stream, self)
-    None => token_base(stream, self)
+fn word_style(lower : String) -> String {
+  if keywords.contains(lower) {
+    "keyword"
+  } else if builtins.contains(lower) || data_types.contains(lower) {
+    "builtin"
+  } else {
+    "variable"
   }
 }
 
 ///|
-pub fn register() -> Unit {
-  @mode.define_mode("fortran", (_, _) => {
-    @mode.Mode::new("fortran", _ => {
-      let st : FortranState = { string_quote: None, }
-      st
-    })
-  })
-  @mode.define_mime("text/x-fortran", @mode.ModeSpec::new("fortran"))
+fn State::read_token(
+  self : State,
+  input : @lexer.Input,
+  pos : Int32,
+) -> (Int32, String?) {
+  let line = input.line
+  let end = @tokenizer.whitespace_end(line, pos)
+  if end > pos {
+    return (end, None)
+  }
+  if self.quote is Some(q) {
+    return self.read_string(line, pos, q)
+  }
+  guard line.get(pos) is Some(c) else {
+    return (pos, Some(word_style((input.lowercase_word)(pos, pos))))
+  }
+  let end = pos + (input.width)(c)
+  match c {
+    '.' if dotted_operator_end(line, pos) is Some(close) =>
+      (close, Some("operator"))
+    '!' => (line.length(), Some("comment"))
+    '"' | '\'' => self.read_string(line, end, c)
+    '[' | ']' | '(' | ')' | ',' => (end, None)
+    '0'..<='9' =>
+      (
+        @lexer.take_while(line, end, u => @lexer.ascii_word(u) || u == '.'),
+        Some("number"),
+      )
+    _ if operator_unit(c) =>
+      (@lexer.take_while(line, end, operator_unit), Some("operator"))
+    _ => {
+      let end = @lexer.take_while(line, end, u => {
+        @lexer.ascii_word(u) || u == '$'
+      })
+      (end, Some(word_style((input.lowercase_word)(pos, end))))
+    }
+  }
 }
 
 ///|
-fn init {
-  register()
+/// Tokenize one source line, keeping the state for strings with a trailing backslash.
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+) -> Array[@tokenizer.Span] {
+  @lexer.tokenize_line(line, (input, pos) => self.read_token(input, pos))
+}
+
+///|
+/// Tokenize a Fortran document. Each span contains a style and half-open UTF-16 offsets.
+pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new()
+  @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }

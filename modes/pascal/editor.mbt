@@ -5,13 +5,7 @@ impl @mode.ModeState for State with fn copy(self) {
 
 ///|
 impl @mode.ModeState for State with fn token(self, stream) {
-  // CodeMirror's current() uses stream.start, including in nested modes.
-  // Its slice may contain half of a scalar, and uses JS case conversion.
-  let (end, style) = self.read_token(stream.string, stream.pos, _ => 1, end => {
-    @js.to_lower(@js.str_slice(stream.string, stream.start, end))
-  })
-  stream.pos = end
-  style
+  @lexer.editor_token(stream, (input, pos) => self.read_token(input, pos))
 }
 
 ///|
