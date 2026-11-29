@@ -104,3 +104,23 @@ test "PHP style siblings keep an unquoted CSS URL open through an island" {
   )
   assert_true(words(s, "<p>after</p>").contains(("p", Some("tag"))))
 }
+
+///|
+test "PHP islands close CSS URLs and JavaScript comments across sibling elements" {
+  for
+    (setup, source) in [
+      (
+        "<?php $end = ')'; ?>", "<style>a{background:url(x\\)<?= $end ?>}</style>",
+      ),
+      ("<?php $end = '*/'; ?>", "<script>/*<?= $end ?></script>"),
+    ] {
+    let s = @php.State::new()
+    ignore(s.tokenize_line(setup))
+    let tokens = words(s, source.repeat(256))
+    assert_eq(
+      tokens.filter(t => t == ("$end", Some("variable-2"))).length(),
+      256,
+    )
+    assert_true(words(s, "<p>after</p>").contains(("p", Some("tag"))))
+  }
+}
