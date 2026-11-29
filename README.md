@@ -151,9 +151,13 @@ and the addon transcripts must match.
 moon add bobzhang/codemirror
 ```
 
-The editor targets JavaScript (`--target js`). The Go, Diff, Properties/INI,
-Pascal, Fortran, CMake, Brainfuck, IDL, troff, Protocol Buffers, N-Triples/N-Quads, TOML, ASCII Armor, HTTP, GNU assembler, and Mathematica tokenizers
-support JavaScript, Native, and Wasm GC.
+The editor targets JavaScript (`--target js`). Portable tokenizers support
+JavaScript, Native, and Wasm GC. To list the packages available on all three
+backends in a checkout, run:
+
+```sh
+git grep -l 'supported_targets = "js+native+wasm-gc"' -- 'modes/*/moon.pkg'
+```
 
 Import `bobzhang/codemirror/modes/go` in your `moon.pkg` to tokenize Go source:
 
@@ -183,8 +187,9 @@ and Mathematica (`bobzhang/codemirror/modes/mathematica`) provide the same `toke
 `State::new()` and `state.tokenize_line(line)` entry points.
 
 IDL (`bobzhang/codemirror/modes/idl`), troff (`bobzhang/codemirror/modes/troff`),
-Protocol Buffers (`bobzhang/codemirror/modes/protobuf`), and N-Triples/N-Quads
-(`bobzhang/codemirror/modes/ntriples`) are stateless.
+Protocol Buffers (`bobzhang/codemirror/modes/protobuf`), N-Triples/N-Quads
+(`bobzhang/codemirror/modes/ntriples`), and MUMPS (`bobzhang/codemirror/modes/mumps`)
+tokenize each line independently.
 Each provides `tokenize(text)` for a document and `tokenize_line(line)` for one line.
 
 GNU assembler (`bobzhang/codemirror/modes/gas`) defaults to x86.

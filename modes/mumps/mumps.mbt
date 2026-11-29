@@ -1,134 +1,186 @@
-// MUMPS mode (port of mode/mumps/mumps.js).
+///|
+let commands : Set[String] = Set::from_array([
+  "break", "close", "do", "else", "for", "goto", "halt", "hang", "if", "job", "kill",
+  "lock", "merge", "new", "open", "quit", "read", "set", "tcommit", "trollback",
+  "tstart", "use", "view", "write", "xecute", "b", "c", "d", "e", "f", "g", "h",
+  "i", "j", "k", "l", "m", "n", "o", "q", "r", "s", "tc", "tro", "ts", "u", "v",
+  "w", "x",
+])
 
 ///|
-let number_re : @js.RegExp = @js.RegExp::new(
-  "^[-+]?\\d+(\\.\\d+)?([eE][-+]?\\d+)?",
-)
+let intrinsics : Set[String] = Set::from_array([
+  "ascii", "char", "data", "ecode", "estack", "etrap", "extract", "find", "fnumber",
+  "get", "horolog", "io", "increment", "job", "justify", "length", "name", "next",
+  "order", "piece", "qlength", "qsubscript", "query", "quit", "random", "reverse",
+  "select", "stack", "test", "text", "translate", "view", "x", "y", "a", "c", "d",
+  "e", "ec", "es", "et", "f", "fn", "g", "h", "i", "j", "l", "n", "na", "o", "p",
+  "q", "ql", "qs", "r", "re", "s", "st", "t", "tr", "v", "z",
+])
 
 ///|
-let word_re : @js.RegExp = @js.RegExp::new("[\\w%]")
+priv enum Context {
+  Argument
+  BeforeCommand
+  Command
+  Postcondition
+}
 
 ///|
-priv struct MumpsState {
+priv struct State {
   mut label : Bool
-  /// >0 => command, 0 => argument, <0 => command post-conditional
-  mut command_mode : Int32
+  mut context : Context
 }
 
 ///|
-fn token_base(stream : @mode.StringStream, state : MumpsState) -> String? {
-  if stream.sol() {
-    state.label = true
-    state.command_mode = 0
+fn State::new() -> State {
+  { label: false, context: Argument, }
+}
+
+///|
+fn alphanumeric(c : UInt16) -> Bool {
+  c is ('a'..<='z' | 'A'..<='Z' | '0'..<='9')
+}
+
+///|
+fn classify(
+  line : String,
+  pos : Int32,
+  command : Bool,
+  width : (UInt16) -> Int32,
+) -> (Int32, String?) {
+  let raw = line.get(pos)
+  if raw == Some(';') {
+    return (line.length(), Some("comment"))
   }
-  let ch = stream.peek()
-  let c = ch.unwrap_or("undefined")
-  if ch == Some(" ") || ch == Some("\t") {
-    // Pre-process <space>
-    state.label = false
-    if state.command_mode == 0 {
-      state.command_mode = 1
-    } else if state.command_mode < 0 || state.command_mode == 2 {
-      state.command_mode = 0
-    }
-  } else if ch != Some(".") && state.command_mode > 0 {
-    if ch == Some(":") {
-      state.command_mode = -1 // SIS - Command post-conditional
-    } else {
-      state.command_mode = 2
-    }
+  // skipTo('"') in this mode matches the current quote.
+  if raw == Some('"') {
+    return (pos + 1, Some("string"))
   }
-  // Do not color parameter list as line tag
-  if ch == Some("(") || ch == Some("\t") {
-    state.label = false
-  }
-  // MUMPS comment starts with ";"
-  if ch == Some(";") {
-    stream.skip_to_end()
-    return Some("comment")
-  }
-  // Number Literals
-  if stream.matches(number_re) {
-    return Some("number")
-  }
-  // Handle Strings
-  if ch == Some("\"") {
-    if stream.skip_to("\"") {
-      ignore(stream.next())
-      return Some("string")
-    } else {
-      stream.skip_to_end()
-      return Some("error")
+  // Regex rules see JS slice(pos), including when an embedded cursor is negative.
+  let start = if pos < 0 { (line.length() + pos).max(0) } else { pos }
+  guard line.get(start) is Some(c) else { return (pos, Some("operator")) }
+  if c is ('0'..<='9' | '+' | '-') {
+    lexmatch line[start:] {
+      (re"^[+\-]?[0-9]+([.][0-9]+)?([eE][+\-]?[0-9]+)?" as n, after=_) =>
+        return (pos + n.length(), Some("number"))
+      _ => ()
     }
   }
-  // Handle operators and Delimiters
-  if stream.matches(double_operators) || stream.matches(single_operators) {
-    return Some("operator")
+  match (c, line.get(start + 1)) {
+    ('\'', Some('=' | '<' | '>'))
+    | ('<' | '>', Some('='))
+    | ('[' | '(' | ')' | '|', Some(']')) => return (pos + 2, Some("operator"))
+    _ => ()
   }
-  // Prevents leading "." in DO block from falling through to error
-  if stream.matches(single_delimiters) {
-    return None
+  match c {
+    '+'
+    | '-'
+    | '*'
+    | '/'
+    | '&'
+    | '#'
+    | '!'
+    | '_'
+    | '?'
+    | '\\'
+    | '<'
+    | '>'
+    | '='
+    | '\''
+    | '['
+    | ']' => return (pos + 1, Some("operator"))
+    '.' | ',' | ':' => return (pos + 1, None)
+    _ => ()
   }
-  if brackets.matches(c) {
-    ignore(stream.next())
-    return Some("bracket")
+  if raw is Some('(' | ')') {
+    return (pos + 1, Some("bracket"))
   }
-  if state.command_mode > 0 && stream.matches(command) {
-    return Some("variable-2")
+  if c is ('A'..<='Z' | 'a'..<='z' | '%' | '$') {
+    let body = if c == '$' { start + 1 } else { start }
+    if command || c == '$' {
+      let end = @lexer.take_while(line, body, @lexer.ascii_word)
+      let word = line[body:end].to_lower().to_owned()
+      if c == '$' && intrinsics.contains(word) {
+        return (pos + (end - start), Some("builtin"))
+      }
+      if c != '$' && commands.contains(word) {
+        return (pos + (end - start), Some("variable-2"))
+      }
+    }
+    if c != '$' {
+      let end = @lexer.take_while(line, start + 1, alphanumeric)
+      return (pos + (end - start), Some("variable"))
+    }
   }
-  if stream.matches(intrinsic_funcs) {
-    return Some("builtin")
-  }
-  if stream.matches(identifiers) {
-    return Some("variable")
-  }
-  // Detect dollar-sign when not a documented intrinsic function
-  // "^" may introduce a GVN or SSVN - Color same as function
-  if ch == Some("$") || ch == Some("^") {
-    ignore(stream.next())
-    return Some("builtin")
-  }
-  // MUMPS Indirection
-  if ch == Some("@") {
-    ignore(stream.next())
-    return Some("string-2")
-  }
-  if word_re.matches(c) {
-    ignore(stream.eat_while_re(word_re))
-    return Some("variable")
-  }
-  // Handle non-detected items
-  ignore(stream.next())
-  Some("error")
-}
-
-///|
-impl @mode.ModeState for MumpsState with fn copy(self) {
-  { ..self, }
-}
-
-///|
-impl @mode.ModeState for MumpsState with fn token(self, stream) {
-  let style = token_base(stream, self)
-  if self.label {
-    Some("tag")
-  } else {
-    style
+  match raw {
+    Some('$' | '^') => (pos + 1, Some("builtin"))
+    Some('@') => (pos + 1, Some("string-2"))
+    Some(c) => (pos + width(c), Some("error"))
+    None => (pos + 1, Some("error"))
   }
 }
 
 ///|
-pub fn register() -> Unit {
-  @mode.define_mode("mumps", (_, _) => {
-    @mode.Mode::new("mumps", _ => {
-      let st : MumpsState = { label: false, command_mode: 0, }
-      st
-    })
-  })
-  @mode.define_mime("text/x-mumps", @mode.ModeSpec::new("mumps"))
+fn State::read_token(
+  self : State,
+  line : String,
+  pos : Int32,
+  sol : Bool,
+  width : (UInt16) -> Int32,
+) -> (Int32, String?) {
+  if sol {
+    self.label = true
+    self.context = Argument
+  }
+  match line.get(pos) {
+    Some(' ' | '\t') => {
+      self.label = false
+      self.context = match self.context {
+        Argument | BeforeCommand => BeforeCommand
+        Command | Postcondition => Argument
+      }
+    }
+    ch => {
+      if ch == Some('(') {
+        self.label = false
+      }
+      if ch != Some('.') && self.context is (BeforeCommand | Command) {
+        self.context = if ch == Some(':') { Postcondition } else { Command }
+      }
+    }
+  }
+  let (end, style) = classify(
+    line,
+    pos,
+    self.context is (BeforeCommand | Command),
+    width,
+  )
+  (end, if self.label { Some("tag") } else { style })
 }
 
 ///|
-fn init {
-  register()
+/// Tokenize one MUMPS source line. Spaces separate command and argument contexts.
+///
+/// ```mbt check
+/// test {
+///   assert_eq(@mumps.tokenize_line(" SET X=1")[1].style, Some("variable-2"))
+/// }
+/// ```
+pub fn tokenize_line(line : String) -> Array[@tokenizer.Span] {
+  let state = State::new()
+  @tokenizer.spans(line, pos => {
+    state.read_token(line, pos, pos == 0, @tokenizer.scalar_width)
+  }).collect()
+}
+
+///|
+/// Tokenize a MUMPS document into line-relative UTF-16 spans.
+///
+/// ```mbt check
+/// test {
+///   assert_eq(@mumps.tokenize("label\r\n").length(), 2)
+/// }
+/// ```
+pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
+  @tokenizer.lines(text).map(tokenize_line).collect()
 }

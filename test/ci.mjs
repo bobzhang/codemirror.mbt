@@ -11,6 +11,7 @@
 //     depend on timers.
 import { chromium } from "playwright"
 import { spawn } from "node:child_process"
+import { readdir } from "node:fs/promises"
 
 const port = 8765
 const base = `http://localhost:${port}/test/`
@@ -51,15 +52,18 @@ for (const name of ["native.html", "index.html"]) {
   if (extra.length) { console.log(`  ${name}: failures not in baseline: ${extra.join(", ")}`); ok = false }
 }
 
+const modeFixtures = (await readdir(new URL("./portable_modes/", import.meta.url)))
+  .filter(file => file.endsWith(".js")).sort().map(file => "portable_modes/" + file)
+
 async function addonTranscript(url, names) {
   // The hash filter keeps the page's own test suite from running.
   const page = await newPage(url + "#__none__")
-  const t = await page.evaluate(async names => {
-    for (const f of ["compare_tokens.js", "addon_cases.js"])
+  const t = await page.evaluate(async ({names, modeFixtures}) => {
+    for (const f of ["compare_tokens.js", "addon_cases.js", ...modeFixtures])
       (0, eval)(await (await fetch("/test/" + f + "?" + Date.now())).text())
     if (location.pathname.endsWith("baseline.html")) await loadUpstream(ADDON_UPSTREAM)
     return runAddonCases(names)
-  }, names)
+  }, {names, modeFixtures})
   await page.close()
   const out = new Map()
   for (const line of t.split("\n")) {
