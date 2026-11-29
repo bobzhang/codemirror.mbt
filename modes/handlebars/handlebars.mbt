@@ -183,6 +183,14 @@ pub fn State::tokenize_line(
     })
   }
   let source = @tokenizer.Line::new(line, tab_size~)
+  if line.is_empty() {
+    // The active base still receives the physical blank line, even though
+    // there is no token to request from its reader.
+    if !self.inside {
+      ignore(base(source))
+    }
+    return []
+  }
   let mut outer : (Int32, (Int32) -> (Int32, String?))? = None
   let mut closing : (Int32, Int32)? = None
   @lexer.spans_from_code_units(line, pos => {

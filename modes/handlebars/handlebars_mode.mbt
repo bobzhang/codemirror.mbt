@@ -34,12 +34,19 @@ fn init {
 }
 
 ///|
-impl @mode.ModeState for Tags with fn copy(self) {
-  { phase: self.phase, }
+priv struct EditorTags {
+  tags : Tags
+  // A known failed run contains only repeated "../" triples.
+  mut failed : (Int32, String)?
 }
 
 ///|
-impl @mode.ModeState for Tags with fn token(self, stream) {
+impl @mode.ModeState for EditorTags with fn copy(self) {
+  { tags: { phase: self.tags.phase, }, failed: None, }
+}
+
+///|
+impl @mode.ModeState for EditorTags with fn token(self, stream) {
   let line = stream.string
   let pos = stream.pos
   let from = if pos < 0 {
@@ -47,21 +54,44 @@ impl @mode.ModeState for Tags with fn token(self, stream) {
   } else {
     pos.min(line.length())
   }
-  let (end, style) = self.read(line[:], from)
-  stream.pos = if end == from && pos < line.length() {
+  if self.tags.phase is Expression &&
+    self.failed is Some((first, pattern)) &&
+    first <= from &&
+    from < first + pattern.length() &&
+    (from - first) % 3 == 0 {
+    let until = first + pattern.length()
+    // An edit or a different multiplex slice can introduce an identifier
+    // anywhere in the run, or extend the run. Recheck the text and its end.
+    if until <= line.length() &&
+      !(line.get(until) is Some(c) && ident(c)) &&
+      !prefix(line[:], until, "../") &&
+      line.unsafe_view(start=from, end=until).to_owned() ==
+      pattern.unsafe_view(start=from - first, end=pattern.length()).to_owned() {
+      stream.pos = pos + 1
+      return None
+    }
+  }
+  let (end, style) = self.tags.read(line[:], from)
+  stream.pos = if style is None && end - from > 1 {
+    self.failed = Some((from, "../".repeat((end - from) / 3)))
+    pos + 1
+  } else if end == from && pos < line.length() {
     pos + 1
   } else {
     pos + (end - from)
+  }
+  if stream.eol() {
+    self.failed = None
   }
   style
 }
 
 ///|
-impl @mode.ModeState for Tags with fn get(self, key) {
+impl @mode.ModeState for EditorTags with fn get(self, key) {
   match key {
     "state" =>
       Json::string(
-        match self.phase {
+        match self.tags.phase {
           Text => "start"
           Expression => "handlebars"
           Raw => "handlebars_raw"
@@ -70,7 +100,13 @@ impl @mode.ModeState for Tags with fn get(self, key) {
         },
       )
     "stack" =>
-      Json::array(if self.phase is Text { [] } else { [Json::string("start")] })
+      Json::array(
+        if self.tags.phase is Text {
+          []
+        } else {
+          [Json::string("start")]
+        },
+      )
     _ => Json::null()
   }
 }
@@ -80,7 +116,7 @@ pub fn register() -> Unit {
   @mode.define_mode("handlebars-tags", (_, _) => {
     @mode.Mode::new(
       "handlebars-tags",
-      _ => ({ phase: Text, } : Tags),
+      _ => ({ tags: { phase: Text, }, failed: None, } : EditorTags),
       has_indent=true,
       has_inner_mode=true,
       block_comment_start="{{--",

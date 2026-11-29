@@ -100,3 +100,35 @@ test "TypeScript return annotation indices match the editor across islands" {
     assert_eq(ys, [("y", Some("variable")), ("y", Some("variable"))])
   }
 }
+
+///|
+test "a Markdown base receives blank lines outside Handlebars tags" {
+  let md = @markdown.State::new()
+  let s = @handlebars.State::new(base=source => {
+    let tokens = md.tokenize_line(source.text)
+    pos => {
+      for span in tokens {
+        if span.start <= pos && pos < span.end {
+          break (span.end, span.style)
+        }
+      } nobreak {
+        (source.text.length(), None)
+      }
+    }
+  })
+  ignore(styled(s, "*one {{x}}"))
+  ignore(styled(s, ""))
+  assert_true(styled(s, "two").iter().all(t => t.1 == None))
+}
+
+///|
+test "standalone HTMLMixed keeps script lookahead inside its closing tag" {
+  let html = @htmlmixed.State::new()
+  let s = @handlebars.State::new(base=source => html.line_reader(source))
+  ignore(styled(s, "<script>"))
+  assert_true(
+    styled(s, "const f=x=>{{t}} y/z;</script> => {{foo}}").contains(
+      ("y", Some("variable")),
+    ),
+  )
+}

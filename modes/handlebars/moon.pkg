@@ -11,6 +11,7 @@ import {
 
 import {
   "bobzhang/codemirror/modes/javascript",
+  "bobzhang/codemirror/modes/markdown",
   "bobzhang/codemirror/modes/htmlmixed",
 } for "test"
 
