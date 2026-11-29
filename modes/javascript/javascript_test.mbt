@@ -67,3 +67,18 @@ test "TypeScript arrow scope and JSON-LD keys use their dialect" {
   let json = tokens(@javascript.State::new(dialect=Json), "{\"@context\":1}")
   assert_eq(json[1], ("\"@context\"", Some("string property")))
 }
+
+///|
+test "a raw start beyond a fragment cannot wrap into arrow lookahead" {
+  fn parameter(start : Int32) -> String? {
+    let state = @javascript.State::new()
+    let source = @tokenizer.Line::new("x (a)=>a", start=1).segment(1, 8)
+    let read = state.raw_line_reader(source)
+    ignore(read(start, 0))
+    ignore(read(1, 1))
+    read(2, 2).1
+  }
+  assert_eq(parameter(0), Some("def"))
+  assert_eq(parameter(20), Some("variable"))
+  assert_eq(parameter(2147483647), Some("variable"))
+}

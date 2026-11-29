@@ -63,7 +63,10 @@ fn expression_allowed(stream : Cursor, st : State, back_up : Int32) -> Bool {
   (st.tokenize == Base && allows_expression(st.last_type)) ||
   (
     st.last_type == "quasi" &&
-    follows_quasi_brace(stream.string, stream.pos - back_up)
+    follows_quasi_brace(
+      stream.physical.data(),
+      stream.physical.start_offset() + stream.pos - back_up,
+    )
   )
 }
 

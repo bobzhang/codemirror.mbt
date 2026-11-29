@@ -1,6 +1,7 @@
 import {
   "bobzhang/codemirror/internal/lexer",
   "bobzhang/codemirror/tokenizer",
+  "moonbitlang/core/int",
 }
 
 #cfg(target="js")
