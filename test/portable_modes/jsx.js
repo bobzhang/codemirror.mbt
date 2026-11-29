@@ -93,6 +93,15 @@ ADDON_CASES.runmode_jsx = async () => {
   const svg='<svg>'+'<path d="M0,0L10,10Z"/>'.repeat(2048)+'</svg>'
   const attrTokens=scanAll(scripts,CodeMirror.startState(scripts),new CodeMirror.StringStream(attrScripts+svg))
   out.push(["attribute comparisons",attrTokens.filter(([text,style])=>text==="A"&&style==="tag").length])
+  const jsx=CodeMirror.getMode(config,"text/jsx"), reused=CodeMirror.startState(jsx)
+  const row='render([<A ok={a<b}/>,'+'<B/>,'.repeat(256)+'<img src="'+ 'x'.repeat(8192)+'"/>]);'
+  scanAll(jsx,reused,new CodeMirror.StringStream(row))
+  const copied=CodeMirror.copyState(jsx,reused)
+  for (const state of [reused,copied]) {
+    const equalRow=Array.from(row).join('')
+    const tokens=scanAll(jsx,state,new CodeMirror.StringStream(equalRow))
+    out.push(["equal row",tokens.filter(([text,style])=>text==="B"&&style==="tag").length])
+  }
   // Both versions of the MoonBit JS bridge advance a negative position once
   // and clamp a negative token start. Pin its two public results separately
   // from the raw mode callbacks, whose signed positions are tested in MoonBit.

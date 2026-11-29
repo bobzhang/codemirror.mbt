@@ -11,3 +11,13 @@ test "a nested opener can end at a different comma than its outer group" {
   assert_true(routing.generic_arrow(without_outer_comma, 1))
   assert_false(routing.generic_arrow(without_outer_comma, 6))
 }
+
+///|
+test "complete generic groups around a lookup window preserve their outer close" {
+  let routing = State::new().routing
+  for width in [1019, 1023, 1024, 1025, 1169] {
+    let groups = ("<" + "x".repeat(width - 2) + ">").repeat(3)
+    assert_true(routing.generic_arrow("<<T>" + groups + ", >", 0))
+    assert_false(routing.generic_arrow("<<T>" + groups + "x>", 0))
+  }
+}

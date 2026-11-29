@@ -60,6 +60,9 @@ fn[T] Routing::generic_arrow(
     first <= pos &&
     pos < end &&
     physical_equal(source, line) {
+    // JS compares strings by value. Retain the current line so an equal
+    // string with different backing is compared only once.
+    self.generics = Some((line, first, end, result))
     // Starts with another opener before the next > consume the same group.
     if first == pos {
       return result
@@ -90,7 +93,9 @@ fn[T] Routing::generic_arrow(
       start=next,
       end=next + (line.length() - next).min(1024),
     )
-    let skipped = lexmatch window with longest {
+    guard window.rev_find_code_unit('>') is Some(last) else { continue next }
+    let skipped = lexmatch
+      window.unsafe_view(start=0, end=last + 1) with longest {
       (re"^(?:[^<>]*<[^>]*>)+" as groups, after=_) => groups.length()
       _ => 0
     }
@@ -111,12 +116,12 @@ fn[T] Routing::closes_tag_at_eol(
   // Every starting position up to the first > has the same answer. Stop
   // as soon as the next nonspace disproves an end-of-line tag, including
   // when another JSX script follows this one on the same physical line.
-  if self.tag_end is Some((cached, first, end, closes)) &&
+  if self.tag_end is Some((source, first, end, result)) &&
     first <= pos &&
     pos <= end &&
-    cached.length() == line.length() &&
-    physical_equal(cached, line) {
-    return closes
+    physical_equal(source, line) {
+    self.tag_end = Some((line, first, end, result))
+    return result
   }
   let mut end = pos
   while end < line.length() && line[end] != '>' {
