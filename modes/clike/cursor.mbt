@@ -7,6 +7,7 @@ priv enum Call {
 
 ///|
 priv struct Cursor {
+  physical : StringView
   line : String
   mut start : Int32
   mut pos : Int32

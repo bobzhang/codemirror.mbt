@@ -63,7 +63,11 @@ pub fn Line::new(
 ///|
 /// The visual width of this line's leading ECMAScript whitespace.
 pub fn Line::indentation(self : Line) -> Int32 {
-  self.columns.indentation
+  if self.offset + self.text.length() < self.columns.whitespace_end {
+    self.column(self.text.length())
+  } else {
+    self.columns.indentation
+  }
 }
 
 ///|
@@ -115,7 +119,7 @@ pub fn Line::physical_view(self : Line) -> StringView {
 /// Offset of the physical line's first non-whitespace code unit, relative to
 /// this segment. A negative value places it before the embedded fragment.
 pub fn Line::whitespace_end(self : Line) -> Int32 {
-  self.columns.whitespace_end - self.offset
+  self.text.length().min(self.columns.whitespace_end - self.offset)
 }
 
 ///|

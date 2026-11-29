@@ -91,7 +91,7 @@ fn find_delimiter(
 ///|
 impl @mode.ModeState for EditorState with fn token(self, stream) {
   let line = stream.string
-  let step = route(self.part, stream.pos, line.length(), mark => {
+  let step = route(self.part, stream.pos, mark => {
     find_delimiter(line, stream.pos, self.marks.get(mark))
   })
   match step {
@@ -109,12 +109,14 @@ impl @mode.ModeState for EditorState with fn token(self, stream) {
       mark.style()
     }
     Read(limit) => {
-      if limit != line.length() {
-        stream.string = @js.str_slice(line, 0, limit)
+      if limit is Some(end) {
+        stream.string = @js.str_slice(line, 0, end)
       }
       let (_, s) = self.local()
       let style = s.token(stream)
-      stream.string = line
+      if limit is Some(_) {
+        stream.string = line
+      }
       style
     }
   }

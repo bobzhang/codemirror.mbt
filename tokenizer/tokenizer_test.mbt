@@ -41,3 +41,12 @@ test "embedded delimiter lookups respect fragment limits, rewinds and overlappin
   assert_eq(line.find_literal("aa", 11), Some(11))
   assert_eq(line.find_literal("aa", 12), None)
 }
+
+///|
+test "a visible fragment can end inside the physical leading indentation" {
+  let line = @tokenizer.Line::new(" \t\ttext", tab_size=4, start=1)
+  assert_eq(line.segment(0, 2).indentation(), 3)
+  assert_eq(line.segment(0, 2).whitespace_end(), 2)
+  assert_eq(line.segment(1, 2).indentation(), 3)
+  assert_eq(line.segment(2, 5).indentation(), 7)
+}

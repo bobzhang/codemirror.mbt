@@ -158,7 +158,11 @@ fn type_before(stream : Cursor, state : State, pos : Int32) -> Bool {
   if state.prev_token == Some("variable") || state.prev_token == Some("type") {
     return true
   }
-  if type_prefix(stream.line, slice_index(stream.line, pos)) {
+  let physical = stream.physical
+  let raw = physical.start_offset() + pos
+  let limit = physical.start_offset() + physical.length()
+  let end = if raw < 0 { (limit + raw).max(0) } else { raw.min(limit) }
+  if type_prefix(physical.data(), end) {
     return true
   }
   if state.type_at_end_of_line && (stream.column)() == (stream.indentation)() {
