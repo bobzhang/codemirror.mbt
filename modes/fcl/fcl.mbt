@@ -1,224 +1,273 @@
-// FCL (fuzzy control language) mode (port of mode/fcl/fcl.js).
+// Fuzzy Control Language highlighting and indentation from CodeMirror 5.
 
 ///|
-using @js {type RegExp}
-
-///|
-let keywords : Array[String] = [
-  "term", "method", "accu", "rule", "then", "is", "and", "or", "if", "default",
-]
-
-///|
-let start_blocks : Array[String] = [
-  "var_input", "var_output", "fuzzify", "defuzzify", "function_block", "ruleblock",
-]
-
-///|
-let end_blocks : Array[String] = [
-  "end_ruleblock", "end_defuzzify", "end_function_block", "end_fuzzify", "end_var",
-]
-
-///|
-let atoms : Array[String] = [
-  "true", "false", "nan", "real", "min", "max", "cog", "cogs",
-]
-
-///|
-let operator_re : RegExp = RegExp::new("[+\\-*&^%:=<>!|\\/]")
-
-///|
-let number_start_re : RegExp = RegExp::new("[\\d\\.]")
-
-///|
-let frac_re : RegExp = RegExp::new("^[0-9]+([eE][\\-+]?[0-9]+)?")
-
-///|
-let hex_re : RegExp = RegExp::new("^[xX][0-9a-fA-F]+")
-
-///|
-let oct_re : RegExp = RegExp::new("^0[0-7]+")
-
-///|
-let dec_re : RegExp = RegExp::new("^[0-9]*\\.?[0-9]*([eE][\\-+]?[0-9]+)?")
-
-///|
-let ident_re : RegExp = RegExp::new("[\\w\\$_\\xa1-\\uffff]")
-
-///|
-/// Contexts are shared between copies of the state, as in the original.
-priv struct Ctx {
+// The upstream mode shallow-copies its block stack. Both copies can resolve
+// the alignment of a block that had no content when the copy was made.
+priv struct Block {
   indented : Int32
   column : Int32
-  type_ : String
   mut align : Bool?
-  prev : Ctx?
+  parent : Block?
 }
 
 ///|
-priv struct FclState {
-  indent_unit : Int32
-  mut in_comment : Bool
-  mut context : Ctx
-  mut indented : Int32
-  mut start_of_line : Bool
+pub struct State {
+  priv indent_unit : Int32
+  priv mut in_comment : Bool
+  priv mut block : Block
+  priv mut indented : Int32
 }
 
 ///|
-fn token_base(stream : @mode.StringStream, state : FclState) -> String? {
-  let ch = stream.next().unwrap_or("")
-  if number_start_re.matches(ch) {
-    if ch == "." {
-      ignore(stream.match_re(frac_re))
-    } else if ch == "0" {
-      if !stream.matches(hex_re) {
-        ignore(stream.match_re(oct_re))
-      }
-    } else {
-      ignore(stream.match_re(dec_re))
-    }
-    return Some("number")
+/// Start an FCL document with the given indentation unit and base column.
+pub fn State::new(indent_unit~ : Int32 = 2, base~ : Int32 = 0) -> State {
+  {
+    indent_unit,
+    in_comment: false,
+    indented: 0,
+    block: {
+      indented: base - indent_unit,
+      column: 0,
+      align: Some(false),
+      parent: None,
+    },
   }
-  if ch == "/" || ch == "(" {
-    if stream.eat("*") is Some(_) {
-      state.in_comment = true
-      return token_comment(stream, state)
-    }
-    if stream.eat("/") is Some(_) {
-      stream.skip_to_end()
-      return Some("comment")
-    }
-  }
-  if operator_re.matches(ch) {
-    ignore(stream.eat_while_re(operator_re))
-    return Some("operator")
-  }
-  ignore(stream.eat_while_re(ident_re))
-  let cur = @js.to_lower(stream.current())
-  if keywords.contains(cur) ||
-    start_blocks.contains(cur) ||
-    end_blocks.contains(cur) {
-    return Some("keyword")
-  }
-  if atoms.contains(cur) {
-    return Some("atom")
-  }
-  Some("variable")
 }
 
 ///|
-fn token_comment(stream : @mode.StringStream, state : FclState) -> String? {
-  let mut maybe_end = false
-  while stream.next() is Some(ch) {
-    if (ch == "/" || ch == ")") && maybe_end {
-      state.in_comment = false
-      break
-    }
-    maybe_end = ch == "*"
+fn opens_block(word : String) -> Bool {
+  match word {
+    "var_input"
+    | "var_output"
+    | "fuzzify"
+    | "defuzzify"
+    | "function_block"
+    | "ruleblock" => true
+    _ => false
   }
-  Some("comment")
 }
 
 ///|
-impl @mode.ModeState for FclState with fn copy(self) {
-  { ..self, }
+fn closes_block(word : String) -> Bool {
+  match word {
+    "end_ruleblock"
+    | "end_defuzzify"
+    | "end_function_block"
+    | "end_fuzzify"
+    | "end_var" => true
+    _ => false
+  }
 }
 
 ///|
-impl @mode.ModeState for FclState with fn token(self, stream) {
-  let state = self
-  let ctx = state.context
-  if stream.sol() {
-    if ctx.align is None {
-      ctx.align = Some(false)
-    }
-    state.indented = stream.indentation()
-    state.start_of_line = true
+fn number_end(line : String, pos : Int32) -> Int32 {
+  lexmatch line[pos:] with longest {
+    (re"^0[xX][a-fA-F0-9]+" as n, after=_) => pos + n.length()
+    (re"^00[0-7]+" as n, after=_) => pos + n.length()
+    (re"^[.][0-9]+([eE][+\-]?[0-9]+)?" as n, after=_) => pos + n.length()
+    (re"^[1-9][0-9]*[.]?[0-9]*([eE][+\-]?[0-9]+)?" as n, after=_) =>
+      pos + n.length()
+    _ => pos + 1
   }
-  if stream.eat_space() {
-    return None
-  }
-  let style = if state.in_comment {
-    token_comment(stream, state)
-  } else {
-    token_base(stream, state)
-  }
-  if style == Some("comment") {
-    return style
-  }
-  if ctx.align is None {
-    ctx.align = Some(true)
-  }
-  let cur = @js.to_lower(stream.current())
-  if start_blocks.contains(cur) {
-    state.context = {
-      indented: state.indented,
-      column: stream.column(),
-      type_: "end_block",
-      align: None,
-      prev: Some(state.context),
-    }
-  } else if end_blocks.contains(cur) {
-    match state.context.prev {
-      Some(prev) => {
-        if state.context.type_ == "end_block" {
-          state.indented = state.context.indented
-        }
-        state.context = prev
-      }
-      None => ()
-    }
-  }
-  state.start_of_line = false
-  style
 }
 
 ///|
-impl @mode.ModeState for FclState with fn indent(self, text_after, _line) {
+fn State::comment(self : State, line : String, pos : Int32) -> (Int32, String?) {
+  // At negative offsets StringStream.next() returns an empty string, which
+  // ends the upstream comment loop after advancing by one.
+  if pos < 0 {
+    return (pos + 1, Some("comment"))
+  }
+  for i in pos..<(line.length() - 1) {
+    if line[i] == '*' && line[i + 1] is ('/' | ')') {
+      self.in_comment = false
+      return (i + 2, Some("comment"))
+    }
+  }
+  (pos.max(line.length()), Some("comment"))
+}
+
+///|
+fn is_operator(c : UInt16) -> Bool {
+  "+-*&^%:=<>!|/".contains_code_unit(c)
+}
+
+///|
+fn State::read_token(
+  self : State,
+  line : String,
+  pos : Int32,
+  sol : Bool,
+  indentation : () -> Int32,
+  column : () -> Int32,
+  lower_word : (Int32) -> String,
+) -> (Int32, String?) {
+  let block = self.block
+  if sol {
+    if block.align is None {
+      block.align = Some(false)
+    }
+    self.indented = indentation()
+  }
+  let first = line.get(pos)
+  if first is Some(c) && @tokenizer.is_space(c) {
+    return (@tokenizer.whitespace_end(line, pos), None)
+  }
   if self.in_comment {
-    return Some(0)
+    return self.comment(line, pos)
   }
-  let ctx = self.context
-  let closing = end_blocks.contains(text_after)
-  if ctx.align == Some(true) {
-    Some(ctx.column + (if closing { 0 } else { 1 }))
+  let next = if pos < line.length() { pos + 1 } else { pos }
+  let (end, style) = match first {
+    Some('0'..<='9' | '.') => (number_end(line, pos), Some("number"))
+    Some('/' | '(') if line.get(next) == Some('*') => {
+      self.in_comment = true
+      return self.comment(line, next + 1)
+    }
+    Some('/' | '(') if line.get(next) == Some('/') =>
+      return (line.length(), Some("comment"))
+    Some(c) if is_operator(c) =>
+      (@lexer.take_while(line, next, is_operator), Some("operator"))
+    _ => {
+      // The first unit can be any character; both halves of a surrogate
+      // pair are in the identifier continuation range (U+00A1..U+FFFF).
+      let end = if next < 0 || next >= line.length() {
+        next
+      } else {
+        @lexer.take_while(line, next, c => {
+          @lexer.ascii_word(c) || c == '$' || c >= 0xa1
+        })
+      }
+      (end, None)
+    }
+  }
+  if block.align is None {
+    block.align = Some(true)
+  }
+  // Context transitions use current() even when an embedding mode started
+  // the token before this scanner's entry offset.
+  let word = lower_word(end)
+  let kind = if opens_block(word) {
+    self.block = {
+      indented: self.indented,
+      column: column(),
+      align: None,
+      parent: Some(block),
+    }
+    "keyword"
+  } else if closes_block(word) {
+    if block.parent is Some(parent) {
+      self.indented = block.indented
+      self.block = parent
+    }
+    "keyword"
   } else {
-    Some(ctx.indented + (if closing { 0 } else { self.indent_unit }))
+    match word {
+      "term"
+      | "method"
+      | "accu"
+      | "rule"
+      | "then"
+      | "is"
+      | "and"
+      | "or"
+      | "if"
+      | "default" => "keyword"
+      "true" | "false" | "nan" | "real" | "min" | "max" | "cog" | "cogs" =>
+        "atom"
+      _ => "variable"
+    }
+  }
+  (end, Some(style.unwrap_or(kind)))
+}
+
+///|
+/// Suggest the indentation in columns. As in CodeMirror, a closing block is
+/// recognized when the entire supplied text matches a lower-case closing word.
+pub fn State::indent(self : State, text_after : String) -> Int32 {
+  if self.in_comment {
+    return 0
+  }
+  let closing = closes_block(text_after)
+  if self.block.align == Some(true) {
+    self.block.column + (if closing { 0 } else { 1 })
+  } else {
+    self.block.indented + (if closing { 0 } else { self.indent_unit })
   }
 }
 
 ///|
-pub fn register() -> Unit {
-  @mode.define_mode("fcl", (config, _) => {
-    @mode.Mode::new(
-      "fcl",
-      basecolumn => {
-        let st : FclState = {
-          indent_unit: config.indent_unit,
-          in_comment: false,
-          context: {
-            indented: basecolumn - config.indent_unit,
-            column: 0,
-            type_: "top",
-            align: Some(false),
-            prev: None,
-          },
-          indented: 0,
-          start_of_line: true,
-        }
-        st
-      },
-      has_indent=true,
-      electric_chars="ryk",
-      block_comment_start="(*",
-      block_comment_end="*)",
-      line_comment="//",
-      props={ "fold": Json::string("brace") },
-    )
-  })
-  @mode.define_mime("text/x-fcl", @mode.ModeSpec::new("fcl"))
+fn count_columns(
+  line : String,
+  start : Int32,
+  end : Int32,
+  initial : Int32,
+  tab : Int32,
+) -> Int32 {
+  let mut col = initial
+  for i in start..<end {
+    col += if line[i] == '\t' { tab - col % tab } else { 1 }
+  }
+  col
 }
 
 ///|
-fn init {
-  register()
+/// Highlight one line, retaining block-comment and indentation state. Tabs
+/// expand to eight columns by default. Span offsets count UTF-16 code units.
+///
+/// ```mbt check
+/// test {
+///   let state = @fcl.State::new()
+///   assert_eq(state.tokenize_line("FUZZIFY")[0].style, Some("keyword"))
+///   assert_eq(state.indent("x"), 2)
+/// }
+/// ```
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+  tab_size~ : Int32 = 8,
+) -> Array[@tokenizer.Span] {
+  let tab = if tab_size == 0 { 8 } else { tab_size }
+  let mut last_pos = 0
+  let mut last_column = 0
+  @tokenizer.spans(line, pos => {
+    self.read_token(
+      line,
+      pos,
+      pos == 0,
+      () => count_columns(line, 0, @tokenizer.whitespace_end(line, 0), 0, tab),
+      () => {
+        last_column = count_columns(line, last_pos, pos, last_column, tab)
+        last_pos = pos
+        last_column
+      },
+      end => {
+        let word = line[pos:end].to_owned()
+        // Only the Kelvin sign folds from a non-ASCII scalar to an ASCII
+        // letter under ECMAScript lowercase and occurs in an FCL block name.
+        if word.contains("K") {
+          word.replace_all(old="K", new="k").to_lower()
+        } else {
+          word.to_lower()
+        }
+      },
+    )
+  }).collect()
+}
+
+///|
+/// Tokenize an FCL document into line-relative, scalar-aligned UTF-16 spans.
+///
+/// ```mbt check
+/// test {
+///   assert_eq(@fcl.tokenize("TERM x\r\n").length(), 2)
+/// }
+/// ```
+pub fn tokenize(
+  text : String,
+  tab_size~ : Int32 = 8,
+) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new()
+  @tokenizer.lines(text)
+  .map(line => state.tokenize_line(line, tab_size~))
+  .collect()
 }
