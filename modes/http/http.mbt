@@ -55,47 +55,56 @@ fn State::read_token(
   sol : Bool,
 ) -> (Int32, String?) {
   let end = line.length()
+  // StringStream.match applies regexps to slice(pos); character reads at a
+  // negative cursor see no input. Nested editor streams can start there.
+  let slice_start = if pos < 0 { (end + pos).max(0) } else { pos }
+  let cursor_delta = pos - slice_start
   match self.phase {
     Body => return (end, None)
     Header => {
       if !sol || line.get(pos) is Some(' ' | '\t') {
         return (end, Some("string"))
       }
-      let rest = line.clamped_view(start=pos)
+      let rest = line.clamped_view(start=slice_start)
       if rest.find_code_unit(':') is Some(colon) {
         let name = rest[:colon]
         if name.find_code_unit('\r') is None &&
           name.find_code_unit('\n') is None &&
           name.find_code_unit('\u{2028}') is None &&
           name.find_code_unit('\u{2029}') is None {
-          return (rest.start_offset() + colon + 1, Some("atom"))
+          return (rest.start_offset() + cursor_delta + colon + 1, Some("atom"))
         }
       }
       return (end, Some("error"))
     }
     _ => ()
   }
-  let space = @tokenizer.whitespace_end(line, pos)
-  if space > pos {
-    return (space, None)
+  if line.get(pos) is Some(c) && @tokenizer.is_space(c) {
+    return (@tokenizer.whitespace_end(line, pos), None)
   }
   match self.phase {
     Start => {
-      if version_end(line, pos) is Some(next) {
+      if version_end(line, slice_start) is Some(next) {
         self.phase = StatusCode
-        return (next, Some("keyword"))
+        return (next + cursor_delta, Some("keyword"))
       }
-      let method_end = @lexer.take_while(line, pos, c => c is ('A'..<='Z'))
-      if method_end > pos && line.get(method_end) is Some(' ' | '\t') {
+      let method_end = @lexer.take_while(line, slice_start, c => {
+        c is ('A'..<='Z')
+      })
+      let next = method_end + cursor_delta
+      if method_end > slice_start && line.get(next) is Some(' ' | '\t') {
         self.phase = Path
-        return (method_end, Some("keyword"))
+        return (next, Some("keyword"))
       }
     }
     StatusCode => {
-      let digits = @lexer.take_while(line, pos, c => c is ('0'..<='9'))
-      if digits > pos {
+      let digits = @lexer.take_while(line, slice_start, c => c is ('0'..<='9'))
+      if digits > slice_start {
         self.phase = StatusText
-        return (digits, Some(status_style(line, pos, digits)))
+        return (
+          digits + cursor_delta,
+          Some(status_style(line, slice_start, digits)),
+        )
       }
     }
     StatusText => {
@@ -104,14 +113,17 @@ fn State::read_token(
     }
     Path => {
       self.phase = Protocol
+      if pos < 0 {
+        return (pos, Some("string-2"))
+      }
       return (
         @lexer.take_while(line, pos, c => !@tokenizer.is_space(c)).max(pos),
         Some("string-2"),
       )
     }
-    Protocol if version_end(line, pos) == Some(end) => {
+    Protocol if version_end(line, slice_start) == Some(end) => {
       self.phase = Header
-      return (end, Some("keyword"))
+      return (end + cursor_delta, Some("keyword"))
     }
     _ => ()
   }
