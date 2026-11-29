@@ -29,6 +29,20 @@ ADDON_CASES.runmode_xquery = async () => {
   const tokens=line(CodeMirror.startState(mode),mixed)
   const counts={}
   for(const [,style] of tokens) counts[style]=(counts[style]||0)+1
-  return JSON.stringify([names,rows,[tokens.length,counts,tokens[tokens.length-1]],runModeTranscript('application/xquery',demo),
+  const grouped=line(CodeMirror.startState(mode), '(' + "'a',".repeat(4096) + '"b")')
+  function editedQuotes(before,after) {
+    const state=CodeMirror.startState(mode), stream=new CodeMirror.StringStream(before)
+    mode.token(stream,state)
+    const fork=CodeMirror.copyState(mode,state)
+    const out=[]
+    for(const [st,text] of [[state,after],[fork,before]]) {
+      stream.string=text
+      stream.start=stream.pos=4
+      out.push([mode.token(stream,st),stream.pos])
+    }
+    return out
+  }
+  const edited=editedQuotes("'a','u' x", "'a','u':x")
+  return JSON.stringify([names,rows,[tokens.length,counts,tokens[tokens.length-1],grouped.length,edited],runModeTranscript('application/xquery',demo),
     runModeTranscript('xquery', 'declare function "namespace":get($x){$x};\n<a x="😀"/>')])
 }

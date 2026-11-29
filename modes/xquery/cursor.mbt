@@ -36,6 +36,34 @@ fn index(line : String, pos : Int32) -> Int32 {
 }
 
 ///|
+priv struct QuoteBoundaries {
+  line : String
+  hits : Map[UInt16, (Int32, Int32?)]
+}
+
+///|
+fn QuoteBoundaries::new(line : String) -> QuoteBoundaries {
+  { line, hits: Map([]), }
+}
+
+///|
+fn QuoteBoundaries::next(
+  self : QuoteBoundaries,
+  quote : UInt16,
+  from : Int32,
+) -> Int32? {
+  match self.hits.get(quote) {
+    Some((lo, hit)) if lo <= from && from <= hit.unwrap_or(self.line.length()) =>
+      hit
+    _ => {
+      let hit = next_quote_boundary(self.line, quote, from)
+      self.hits[quote] = (from, hit)
+      hit
+    }
+  }
+}
+
+///|
 fn next_quote_boundary(line : String, quote : UInt16, from : Int32) -> Int32? {
   if quote == '"' {
     return line
