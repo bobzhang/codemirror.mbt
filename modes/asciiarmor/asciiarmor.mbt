@@ -58,16 +58,20 @@ fn State::read_token(
   width : (UInt16) -> Int32,
 ) -> (Int32, String?) {
   let end = line.length()
+  // CodeMirror matches regexps on slice(pos), but reads body characters with
+  // charAt(pos). An embedded stream can have a cursor before its buffer.
+  let slice_start = if pos < 0 { (end + pos).max(0) } else { pos }
   match self.phase {
-    Before if sol && boundary_label(line, pos, "-----BEGIN ") is Some(label) => {
+    Before if sol &&
+      boundary_label(line, slice_start, "-----BEGIN ") is Some(label) => {
       self.phase = Headers(label)
-      return (end, Some("tag"))
+      return (pos + (end - slice_start), Some("tag"))
     }
     Headers(label) if sol => {
-      let name_end = @lexer.take_while(line, pos, @lexer.ascii_word)
-      if name_end > pos && line.get(name_end) == Some(':') {
+      let name_end = @lexer.take_while(line, slice_start, @lexer.ascii_word)
+      if name_end > slice_start && line.get(name_end) == Some(':') {
         self.phase = HeaderValue(label)
-        return (name_end + 1, Some("atom"))
+        return (pos + (name_end - slice_start) + 1, Some("atom"))
       }
     }
     HeaderValue(label) => {
@@ -75,12 +79,16 @@ fn State::read_token(
       return (end, Some("string"))
     }
     Body(label) => {
-      if sol && boundary_label(line, pos, "-----END ") is Some(closing) {
+      if sol && boundary_label(line, slice_start, "-----END ") is Some(closing) {
+        let next = pos + (end - slice_start)
         if closing != label {
-          return (end, Some("error"))
+          return (next, Some("error"))
         }
         self.phase = After
-        return (end, Some("tag"))
+        return (next, Some("tag"))
+      }
+      if pos < 0 {
+        return (pos + 1, Some("error"))
       }
       let next = @lexer.take_while(line, pos, c => {
         c is ('A'..<='Z' | 'a'..<='z' | '0'..<='9' | '+' | '/' | '=')
@@ -99,7 +107,7 @@ fn State::read_token(
     }
     _ => ()
   }
-  if @tokenizer.whitespace_end(line, pos) < end {
+  if @tokenizer.whitespace_end(line, slice_start) < end {
     if self.phase is Headers(label) {
       self.phase = Body(label)
     }

@@ -559,7 +559,19 @@ ADDON_CASES.runmode_asciiarmor = async () => {
   const response = await fetch("/.repos/codemirror5/mode/asciiarmor/index.html")
   const doc = new DOMParser().parseFromString(await response.text(), "text/html")
   const sample = '-----BEGIN A-----\r\nK: v\r\n\r\nY😀=\n-----END B-----\n-----END A-----'
+  const mode = CodeMirror.getMode({}, "application/pgp")
+  const state = mode.startState()
+  const open = new CodeMirror.StringStream("😀-----BEGIN A-----")
+  open.start = open.pos = 2
+  const visible = mode.token(open, mode.startState())
+  open.start = open.pos = 2
+  const hidden = open.hideFirstChars(2, () => mode.token(open, state))
+  mode.blankLine(state)
+  const copy = CodeMirror.copyState(mode, state)
+  const close = mode.token(new CodeMirror.StringStream("-----END A-----"), copy)
+  const payload = [state, copy].map(s => mode.token(new CodeMirror.StringStream("YQ=="), s))
   return JSON.stringify([
+    [visible, hidden, close, payload],
     runModeTranscript("application/pgp", doc.querySelector("#code").value),
     ...["application/pgp-encrypted", "application/pgp-keys", "application/pgp-signature"]
       .map(mime => runModeTranscript(mime, sample)),
