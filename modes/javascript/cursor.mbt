@@ -4,6 +4,7 @@ priv struct Cursor {
   mut pos : Int32
   mut start : Int32
   line_start : Int32
+  whitespace_end : () -> Int32
   column : () -> Int32
   indentation : () -> Int32
   width : (UInt16) -> Int32

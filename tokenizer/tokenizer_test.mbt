@@ -19,3 +19,13 @@ test "embedded segments share physical tab stops, indentation and virtual origin
   assert_eq(code.indentation(), 4)
   assert_eq(code.segment(1, 3).column(2), line.column(7))
 }
+
+///|
+test "segment bounds use the same scalar alignment as their text" {
+  let line = @tokenizer.Line::new("a😀x")
+  let segment = line.segment(2, 4)
+  assert_eq(segment.text, "x")
+  assert_eq(segment.column(0), 3)
+  assert_eq(segment.whitespace_end(), -3)
+  assert_eq(line.segment(100, 200).column(0), 4)
+}
