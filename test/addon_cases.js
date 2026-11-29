@@ -503,7 +503,15 @@ ADDON_CASES.runmode_fortran = () => {
   })
   return JSON.stringify(tokens)
 }
-ADDON_UPSTREAM.push('mode/diff/diff.js', 'mode/properties/properties.js', 'mode/go/go.js', 'mode/pascal/pascal.js', 'mode/fortran/fortran.js', 'mode/python/python.js', 'addon/wrap/hardwrap.js', 'addon/scroll/scrollpastend.js',
+ADDON_CASES.runmode_cmake = () => {
+  const tokens = []
+  const source = "set (VAR ${HOME})\r\n\"x${A}\\$B\n\n 😀\"\n'a $NO'\n😀foo(𠮷)\n#name(a)"
+  CodeMirror.runMode(source, "text/x-cmake", (text, style, line, start) => {
+    tokens.push([text, style, line, start])
+  })
+  return JSON.stringify(tokens)
+}
+ADDON_UPSTREAM.push('mode/diff/diff.js', 'mode/properties/properties.js', 'mode/go/go.js', 'mode/pascal/pascal.js', 'mode/fortran/fortran.js', 'mode/cmake/cmake.js', 'mode/python/python.js', 'addon/wrap/hardwrap.js', 'addon/scroll/scrollpastend.js',
   'addon/scroll/simplescrollbars.js', 'addon/runmode/runmode.js', 'addon/runmode/colorize.js')
 
 // ---- hint ----

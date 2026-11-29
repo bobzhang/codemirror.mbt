@@ -1,113 +1,107 @@
 // CMake mode (port of mode/cmake/cmake.js).
 
 ///|
-using @js {type RegExp}
-
-///|
-let variable_regex : RegExp = RegExp::new("^({)?[a-zA-Z0-9_]+(})?")
-
-///|
-let def_re : RegExp = RegExp::new("^(\\s+)?\\w+\\(")
-
-///|
-let def_space_re : RegExp = RegExp::new("^(\\s+)?\\w+\\ \\(")
-
-///|
-let digit_re : RegExp = RegExp::new("[0-9]")
-
-///|
-let word_dash_re : RegExp = RegExp::new("[\\w-]")
-
-///|
-priv struct CmakeState {
-  mut continue_string : Bool
-  /// The open quote, if any (false in the original).
-  mut pending : String?
+pub struct State {
+  priv mut quote : UInt16?
 }
 
 ///|
-fn token_string(stream : @mode.StringStream, state : CmakeState) -> String? {
-  let mut current = None
-  let mut prev = None
-  let mut found_var = false
-  while !stream.eol() {
-    current = stream.next()
-    if current == state.pending {
-      break
+pub fn State::new() -> State {
+  { quote: None, }
+}
+
+///|
+fn variable_end(line : String, pos : Int32) -> Int32? {
+  let start = if line.get(pos) == Some('{') { pos + 1 } else { pos }
+  let end = @lexer.take_while(line, start, @lexer.ascii_word)
+  guard end > start else { return None }
+  Some(if line.get(end) == Some('}') { end + 1 } else { end })
+}
+
+///|
+fn definition_end(line : String, pos : Int32) -> Int32? {
+  let start = @tokenizer.whitespace_end(line, pos)
+  let end = @lexer.take_while(line, start, @lexer.ascii_word)
+  guard end > start else { return None }
+  match line.get(end) {
+    Some('(') => Some(end)
+    Some(' ') if line.get(end + 1) == Some('(') => Some(end + 1)
+    _ => None
+  }
+}
+
+///|
+fn State::read_string(
+  self : State,
+  line : String,
+  start : Int32,
+  quote : UInt16,
+) -> (Int32, String?) {
+  self.quote = Some(quote)
+  for i in start..<line.length() {
+    let c = line[i]
+    if c == quote {
+      self.quote = None
+      return (i + 1, Some("string"))
     }
-    if current == Some("$") && prev != Some("\\") && state.pending == Some("\"") {
-      found_var = true
-      break
+    if c == '$' && quote == '"' && (i == start || line[i - 1] != '\\') {
+      return (i, Some("string"))
     }
-    prev = current
   }
-  if found_var {
-    stream.back_up(1)
-  }
-  state.continue_string = !(current is Some(_) && current == state.pending)
-  Some("string")
+  (line.length(), Some("string"))
 }
 
 ///|
-fn tokenize(stream : @mode.StringStream, state : CmakeState) -> String? {
-  let ch = stream.next().unwrap_or("")
-  if ch == "$" {
-    if stream.matches(variable_regex) {
-      return Some("variable-2")
+fn State::read_token(
+  self : State,
+  input : @lexer.Input,
+  pos : Int32,
+) -> (Int32, String?) {
+  let line = input.line
+  let end = @tokenizer.whitespace_end(line, pos)
+  if end > pos {
+    return (end, None)
+  }
+  guard line.get(pos) is Some(c) else { return (pos, None) }
+  let end = pos + (input.width)(c)
+  if c == '$' {
+    return match variable_end(line, end) {
+      Some(close) => (close, Some("variable-2"))
+      None => (end, Some("variable"))
     }
-    return Some("variable")
   }
-  if state.continue_string {
-    stream.back_up(1)
-    return token_string(stream, state)
+  if self.quote is Some(q) {
+    return self.read_string(line, pos, q)
   }
-  if stream.matches(def_re) || stream.matches(def_space_re) {
-    stream.back_up(1)
-    return Some("def")
+  // Upstream tests for a command after consuming its first character.
+  if definition_end(line, end) is Some(close) {
+    return (close, Some("def"))
   }
-  if ch == "#" {
-    stream.skip_to_end()
-    return Some("comment")
+  match c {
+    '#' => (line.length(), Some("comment"))
+    '\'' | '"' => self.read_string(line, end, c)
+    '(' | ')' => (end, Some("bracket"))
+    '0'..<='9' => (end, Some("number"))
+    _ =>
+      (
+        @lexer.take_while(line, end, u => @lexer.ascii_word(u) || u == '-'),
+        None,
+      )
   }
-  if ch == "'" || ch == "\"" {
-    state.pending = Some(ch)
-    return token_string(stream, state)
-  }
-  if ch == "(" || ch == ")" {
-    return Some("bracket")
-  }
-  if digit_re.matches(ch) {
-    return Some("number")
-  }
-  ignore(stream.eat_while_re(word_dash_re))
-  None
 }
 
 ///|
-impl @mode.ModeState for CmakeState with fn copy(self) {
-  { ..self, }
+/// Tokenize one source line. Reuse the state across lines for quoted strings.
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+) -> Array[@tokenizer.Span] {
+  @lexer.tokenize_line(line, (input, pos) => self.read_token(input, pos))
 }
 
 ///|
-impl @mode.ModeState for CmakeState with fn token(self, stream) {
-  if stream.eat_space() {
-    return None
-  }
-  tokenize(stream, self)
-}
-
-///|
-pub fn register() -> Unit {
-  @mode.define_mode("cmake", (_, _) => {
-    @mode.Mode::new("cmake", _ => {
-      let st : CmakeState = { continue_string: false, pending: None, }
-      st
-    })
-  })
-  @mode.define_mime("text/x-cmake", @mode.ModeSpec::new("cmake"))
-}
-
-///|
-fn init {
-  register()
+/// Tokenize a CMake document. Spans use half-open UTF-16 offsets.
+pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new()
+  @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }
