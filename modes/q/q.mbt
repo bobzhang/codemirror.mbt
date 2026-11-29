@@ -1,381 +1,237 @@
-// q (kdb+) mode (port of mode/q/q.js).
+///|
+let keywords : Set[String] = Set::from_array([
+  "abs", "acos", "aj", "aj0", "all", "and", "any", "asc", "asin", "asof", "atan",
+  "attr", "avg", "avgs", "bin", "by", "ceiling", "cols", "cor", "cos", "count", "cov",
+  "cross", "csv", "cut", "delete", "deltas", "desc", "dev", "differ", "distinct",
+  "div", "do", "each", "ej", "enlist", "eval", "except", "exec", "exit", "exp", "fby",
+  "fills", "first", "fkeys", "flip", "floor", "from", "get", "getenv", "group", "gtime",
+  "hclose", "hcount", "hdel", "hopen", "hsym", "iasc", "idesc", "if", "ij", "in",
+  "insert", "inter", "inv", "key", "keys", "last", "like", "list", "lj", "load",
+  "log", "lower", "lsq", "ltime", "ltrim", "mavg", "max", "maxs", "mcount", "md5",
+  "mdev", "med", "meta", "min", "mins", "mmax", "mmin", "mmu", "mod", "msum", "neg",
+  "next", "not", "null", "or", "over", "parse", "peach", "pj", "plist", "prd", "prds",
+  "prev", "prior", "rand", "rank", "ratios", "raze", "read0", "read1", "reciprocal",
+  "reverse", "rload", "rotate", "rsave", "rtrim", "save", "scan", "select", "set",
+  "setenv", "show", "signum", "sin", "sqrt", "ss", "ssr", "string", "sublist", "sum",
+  "sums", "sv", "system", "tables", "tan", "til", "trim", "txf", "type", "uj", "ungroup",
+  "union", "update", "upper", "upsert", "value", "var", "view", "views", "vs", "wavg",
+  "where", "where", "while", "within", "wj", "wj1", "wsum", "xasc", "xbar", "xcol",
+  "xcols", "xdesc", "xexp", "xgroup", "xkey", "xlog", "xprev", "xrank",
+])
 
 ///|
-using @js {type RegExp}
-
-///|
-fn re(s : String) -> RegExp {
-  RegExp::new(s)
-}
-
-///|
-let keywords : RegExp = re(
-  "^(" +
-  [
-    "abs", "acos", "aj", "aj0", "all", "and", "any", "asc", "asin", "asof", "atan",
-    "attr", "avg", "avgs", "bin", "by", "ceiling", "cols", "cor", "cos", "count",
-    "cov", "cross", "csv", "cut", "delete", "deltas", "desc", "dev", "differ", "distinct",
-    "div", "do", "each", "ej", "enlist", "eval", "except", "exec", "exit", "exp",
-    "fby", "fills", "first", "fkeys", "flip", "floor", "from", "get", "getenv", "group",
-    "gtime", "hclose", "hcount", "hdel", "hopen", "hsym", "iasc", "idesc", "if",
-    "ij", "in", "insert", "inter", "inv", "key", "keys", "last", "like", "list",
-    "lj", "load", "log", "lower", "lsq", "ltime", "ltrim", "mavg", "max", "maxs",
-    "mcount", "md5", "mdev", "med", "meta", "min", "mins", "mmax", "mmin", "mmu",
-    "mod", "msum", "neg", "next", "not", "null", "or", "over", "parse", "peach",
-    "pj", "plist", "prd", "prds", "prev", "prior", "rand", "rank", "ratios", "raze",
-    "read0", "read1", "reciprocal", "reverse", "rload", "rotate", "rsave", "rtrim",
-    "save", "scan", "select", "set", "setenv", "show", "signum", "sin", "sqrt", "ss",
-    "ssr", "string", "sublist", "sum", "sums", "sv", "system", "tables", "tan", "til",
-    "trim", "txf", "type", "uj", "ungroup", "union", "update", "upper", "upsert",
-    "value", "var", "view", "views", "vs", "wavg", "where", "where", "while", "within",
-    "wj", "wj1", "wsum", "xasc", "xbar", "xcol", "xcols", "xdesc", "xexp", "xgroup",
-    "xkey", "xlog", "xprev", "xrank",
-  ].join("|") +
-  ")$",
-)
-
-///|
-let e_re : RegExp = re("[|/&^!+:\\\\\\-*%$=~#;@><,?_\\'\\\"\\[\\(\\]\\)\\s{}]")
-
-///|
-let space_re : RegExp = re("\\s")
-
-///|
-let backslash_line_re : RegExp = re("^\\\\\\s*$")
-
-///|
-let symbol_re : RegExp = re("[A-Za-z\\d_:\\/.]")
-
-///|
-let digit_re : RegExp = re("\\d")
-
-///|
-let temporal_res : Array[RegExp] = [
-  re(
-    "^\\d{4}\\.\\d{2}(m|\\.\\d{2}([DT](\\d{2}(:\\d{2}(:\\d{2}(\\.\\d{1,9})?)?)?)?)?)",
-  ),
-  re("^\\d+D(\\d{2}(:\\d{2}(:\\d{2}(\\.\\d{1,9})?)?)?)"),
-  re("^\\d{2}:\\d{2}(:\\d{2}(\\.\\d{1,9})?)?"),
-  re("^\\d+[ptuv]{1}"),
-]
-
-///|
-let number_res : Array[RegExp] = [
-  re("^0[NwW]{1}"),
-  re("^0x[\\da-fA-F]*"),
-  re("^[01]+[b]{1}"),
-  re("^\\d+[chijn]{1}"),
-  re("-?\\d*(\\.\\d*)?(e[+\\-]?\\d+)?(e|f)?"),
-]
-
-///|
-let ident_start_re : RegExp = re("[A-Za-z]|\\.")
-
-///|
-let ident_re : RegExp = re("[A-Za-z._\\d]")
-
-///|
-let operator_re : RegExp = re("[|/&^!+:\\\\\\-*%$=~#;@><\\.,?_\\']")
-
-///|
-let bracket_re : RegExp = re("[{}\\(\\[\\]\\)]")
-
-///|
-let line_comment_end_re : RegExp = re("\\/\\s*$")
-
-///|
-priv enum Tok {
+priv enum Phase {
   Base
-  LineComment
   BlockComment
-  CommentToEOF
-  Str
+  ToEnd
+  Quoted
 }
 
 ///|
-priv struct Ctx {
-  prev : Ctx?
-  indent : Int32
-  mut col : Int32
-  type_ : String
-  mut align : Bool?
+pub struct State {
+  priv mut phase : Phase
 }
 
 ///|
-priv struct QState {
-  indent_unit : Int32
-  cur_punc : Ref[String?]
-  mut tokenize : Tok
-  mut context : Ctx?
-  mut indent : Int32
+/// Start a q/kdb+ source document.
+pub fn State::new() -> State {
+  { phase: Base, }
 }
 
 ///|
-fn token_base(stream : @mode.StringStream, state : QState) -> String? {
-  let sol = stream.sol()
-  let mut c = stream.next().unwrap_or("")
-  state.cur_punc.val = None
-  if sol {
-    if c == "/" {
-      state.tokenize = LineComment
-      return run(LineComment, stream, state)
-    } else if c == "\\" {
-      if stream.eol() || space_re.matches(stream.peek().unwrap_or("undefined")) {
-        stream.skip_to_end()
-        if backslash_line_re.matches(stream.current()) {
-          state.tokenize = CommentToEOF
-          stream.skip_to_end()
-        } else {
-          state.tokenize = Base
-        }
-        return Some("comment")
-      } else {
-        state.tokenize = Base
-        return Some("builtin")
-      }
-    }
+fn slice_index(line : String, pos : Int32) -> Int32 {
+  if pos < 0 {
+    (line.length() + pos).max(0)
+  } else {
+    pos.min(line.length())
   }
-  if space_re.matches(c) {
-    return if stream.peek() == Some("/") {
-      stream.skip_to_end()
-      Some("comment")
-    } else {
-      Some("whitespace")
-    }
-  }
-  if c == "\"" {
-    state.tokenize = Str
-    return run(Str, stream, state)
-  }
-  if c == "`" {
-    ignore(stream.eat_while_re(symbol_re))
-    return Some("symbol")
-  }
-  if (c == "." && digit_re.matches(stream.peek().unwrap_or("undefined"))) ||
-    digit_re.matches(c) {
-    stream.back_up(1)
-    let t = if temporal_res.iter().any(r => stream.matches(r)) {
-      Some("temporal")
-    } else if number_res.iter().any(r => stream.matches(r)) {
-      Some("number")
-    } else {
-      None
-    }
-    match t {
-      Some(_) => {
-        match stream.peek() {
-          None => return t
-          Some(p) => {
-            c = p
-            if e_re.matches(c) {
-              return t
-            }
-          }
-        }
-        ignore(stream.next())
-        return Some("error")
-      }
-      None => {
-        ignore(stream.next())
-        return Some("error")
-      }
-    }
-  }
-  if ident_start_re.matches(c) {
-    ignore(stream.eat_while_re(ident_re))
-    return if keywords.matches(stream.current()) {
-      Some("keyword")
-    } else {
-      Some("variable")
-    }
-  }
-  if operator_re.matches(c) {
-    return None
-  }
-  if bracket_re.matches(c) {
-    return None
-  }
-  Some("error")
 }
 
 ///|
-fn run(tok : Tok, stream : @mode.StringStream, state : QState) -> String? {
-  match tok {
-    Base => token_base(stream, state)
-    LineComment => {
-      stream.skip_to_end()
-      if line_comment_end_re.matches(stream.current()) {
-        state.tokenize = BlockComment
-        ignore(run(BlockComment, stream, state))
-      } else {
-        state.tokenize = Base
-      }
-      Some("comment")
+fn lone_backslash(line : String, start : Int32) -> Bool {
+  line.get(start) == Some('\\') &&
+  @tokenizer.whitespace_end(line, start + 1) == line.length()
+}
+
+///|
+fn operator(c : UInt16) -> Bool {
+  c
+  is ('|'
+  | '/'
+  | '&'
+  | '^'
+  | '!'
+  | '+'
+  | ':'
+  | '\\'
+  | '-'
+  | '*'
+  | '%'
+  | '$'
+  | '='
+  | '~'
+  | '#'
+  | ';'
+  | '@'
+  | '>'
+  | '<'
+  | '.'
+  | ','
+  | '?'
+  | '_'
+  | '\'')
+}
+
+///|
+fn bracket(c : UInt16) -> Bool {
+  c is ('{' | '}' | '(' | ')' | '[' | ']')
+}
+
+///|
+fn numeric(line : String, at : Int32) -> (Int32, String) {
+  // Entry is always an ASCII digit, or a dot followed by one. Temporal
+  // patterns have priority when a decimal shares their prefix.
+  lexmatch line[at:] with longest {
+    (
+      re"^[0-9]{4}[.][0-9]{2}(m|[.][0-9]{2}([DT]([0-9]{2}(:[0-9]{2}(:[0-9]{2}([.][0-9]{1,9})?)?)?)?)?)" as t,
+      after=_,
+    ) => (at + t.length(), "temporal")
+    (
+      re"^[0-9]+D([0-9]{2}(:[0-9]{2}(:[0-9]{2}([.][0-9]{1,9})?)?)?)" as t,
+      after=_,
+    ) => (at + t.length(), "temporal")
+    (re"^[0-9]{2}:[0-9]{2}(:[0-9]{2}([.][0-9]{1,9})?)?" as t, after=_) =>
+      (at + t.length(), "temporal")
+    (re"^[0-9]+[ptuv]" as t, after=_) => (at + t.length(), "temporal")
+    (re"^0[NwW]|^0x[0-9a-fA-F]*|^[01]+b|^[0-9]+[chijn]" as n, after=_) =>
+      (at + n.length(), "number")
+    (re"^[0-9]*([.][0-9]*)?(e[+\-]?[0-9]+)?[ef]?" as n, after=_) =>
+      (at + n.length(), "number")
+  }
+}
+
+///|
+fn State::quoted(self : State, line : String, pos : Int32) -> (Int32, String?) {
+  if pos < 0 {
+    return (pos + 1, Some("string"))
+  }
+  let mut escaped = false
+  for i in pos..<line.length() {
+    let c = line[i]
+    if c == '"' && !escaped {
+      self.phase = Base
+      return (i + 1, Some("string"))
     }
+    escaped = !escaped && c == '\\'
+  }
+  (line.length().max(pos), Some("string"))
+}
+
+///|
+fn State::read(
+  self : State,
+  line : String,
+  pos : Int32,
+  start : Int32,
+  sol : Bool,
+) -> (Int32, String?) {
+  let ch = line.get(pos)
+  let from = slice_index(line, start)
+  match self.phase {
     BlockComment => {
-      let f = stream.sol() && stream.peek() == Some("\\")
-      stream.skip_to_end()
-      if f && backslash_line_re.matches(stream.current()) {
-        state.tokenize = Base
+      if sol && ch == Some('\\') && lone_backslash(line, from) {
+        self.phase = Base
       }
-      Some("comment")
+      return (line.length(), Some("comment"))
     }
-    CommentToEOF => {
-      stream.skip_to_end()
-      Some("comment")
+    ToEnd => return (line.length(), Some("comment"))
+    Quoted => return self.quoted(line, pos)
+    Base => ()
+  }
+  let next = if pos < line.length() { pos + 1 } else { pos }
+  if sol && ch == Some('/') {
+    let mut end = line.length()
+    while end > from && @tokenizer.is_space(line[end - 1]) {
+      end -= 1
     }
-    Str => {
-      let mut escaped = false
-      let mut end = false
-      while stream.next() is Some(next) {
-        if next == "\"" && !escaped {
-          end = true
-          break
-        }
-        escaped = !escaped && next == "\\"
+    if end > from && line[end - 1] == '/' {
+      self.phase = BlockComment
+    }
+    return (line.length(), Some("comment"))
+  }
+  if sol && ch == Some('\\') {
+    if next >= line.length() ||
+      (line.get(next) is Some(c) && @tokenizer.is_space(c)) {
+      if lone_backslash(line, from) {
+        self.phase = ToEnd
       }
-      if end {
-        state.tokenize = Base
-      }
-      Some("string")
+      return (line.length(), Some("comment"))
     }
+    return (next, Some("builtin"))
+  }
+  if ch is Some(c) && @tokenizer.is_space(c) {
+    return if line.get(next) == Some('/') {
+      (line.length(), Some("comment"))
+    } else {
+      (next, Some("whitespace"))
+    }
+  }
+  if ch == Some('"') {
+    self.phase = Quoted
+    return self.quoted(line, next)
+  }
+  if ch == Some('\u0060') {
+    return (
+      @lexer.take_while(line, next, c => {
+        @lexer.ascii_word(c) || c is (':' | '/' | '.')
+      }),
+      Some("symbol"),
+    )
+  }
+  if ch is Some('0'..<='9') ||
+    (ch == Some('.') && line.get(next) is Some('0'..<='9')) {
+    let (end, style) = numeric(line, pos)
+    match line.get(end) {
+      None => return (end, Some(style))
+      Some(c) if @tokenizer.is_space(c) ||
+        (operator(c) && c != '.') ||
+        bracket(c) ||
+        c == '"' => return (end, Some(style))
+      _ => return (end + 1, Some("error"))
+    }
+  }
+  if ch is Some('A'..<='Z' | 'a'..<='z' | '.') {
+    let end = @lexer.take_while(line, next, c => {
+      @lexer.ascii_word(c) || c == '.'
+    })
+    let style = if keywords.contains(
+        line.unsafe_view(start=from, end=end.max(from)).to_owned(),
+      ) {
+      "keyword"
+    } else {
+      "variable"
+    }
+    return (end, Some(style))
+  }
+  if ch is Some(c) && (operator(c) || bracket(c)) {
+    (next, None)
+  } else {
+    (next, Some("error"))
   }
 }
 
 ///|
-fn push_context(state : QState, type_ : String, col : Int32) -> Unit {
-  state.context = Some({
-    prev: state.context,
-    indent: state.indent,
-    col,
-    type_,
-    align: None,
-  })
+/// Highlight one line, carrying multiline strings and both block-comment forms.
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+) -> Array[@tokenizer.Span] {
+  @lexer.spans_from_code_units(line, pos => self.read(line, pos, pos, pos == 0))
 }
 
 ///|
-fn pop_context(state : QState) -> Unit {
-  match state.context {
-    Some(c) => {
-      state.indent = c.indent
-      state.context = c.prev
-    }
-    None => ()
-  }
-}
-
-///|
-let value_style_re : RegExp = re("atom|string|variable")
-
-///|
-impl @mode.ModeState for QState with fn copy(self) {
-  { ..self, }
-}
-
-///|
-impl @mode.ModeState for QState with fn token(self, stream) {
-  let state = self
-  if stream.sol() {
-    match state.context {
-      Some(c) if c.align is None => c.align = Some(false)
-      _ => ()
-    }
-    state.indent = stream.indentation()
-  }
-  let style = run(state.tokenize, stream, state)
-  if style != Some("comment") {
-    match state.context {
-      Some(c) if c.align is None && c.type_ != "pattern" => c.align = Some(true)
-      _ => ()
-    }
-  }
-  let is_pattern = fn() {
-    match state.context {
-      Some(c) => c.type_ == "pattern"
-      None => false
-    }
-  }
-  match state.cur_punc.val {
-    Some("(") => push_context(state, ")", stream.column())
-    Some("[") => push_context(state, "]", stream.column())
-    Some("{") => push_context(state, "}", stream.column())
-    Some("]" | "}" | ")" as p) => {
-      while is_pattern() {
-        pop_context(state)
-      }
-      match state.context {
-        Some(c) if c.type_ == p => pop_context(state)
-        _ => ()
-      }
-    }
-    Some(".") if is_pattern() => pop_context(state)
-    _ =>
-      if value_style_re.matches(style.unwrap_or("null")) {
-        match state.context {
-          Some(c) =>
-            if c.type_ == "}" || c.type_ == "]" {
-              push_context(state, "pattern", stream.column())
-            } else if c.type_ == "pattern" && c.align != Some(true) {
-              c.align = Some(true)
-              c.col = stream.column()
-            }
-          None => ()
-        }
-      }
-  }
-  style
-}
-
-///|
-impl @mode.ModeState for QState with fn indent(self, text_after, _line) {
-  let first_char = @js.str_char_at(text_after, 0)
-  let mut context = self.context
-  if first_char == "]" || first_char == "}" {
-    while context is Some(c) && c.type_ == "pattern" {
-      context = c.prev
-    }
-  }
-  match context {
-    None => Some(0)
-    Some(c) => {
-      let closing = first_char == c.type_
-      if c.type_ == "pattern" {
-        Some(c.col)
-      } else if c.align == Some(true) {
-        Some(c.col + (if closing { 0 } else { 1 }))
-      } else {
-        Some(c.indent + (if closing { 0 } else { self.indent_unit }))
-      }
-    }
-  }
-}
-
-///|
-pub fn q_mode(config : @mode.ModeConfig, _spec : @mode.ModeSpec) -> @mode.Mode {
-  let cur_punc : Ref[String?] = { val: None, }
-  @mode.Mode::new(
-    "q",
-    _ => {
-      let st : QState = {
-        indent_unit: config.indent_unit,
-        cur_punc,
-        tokenize: Base,
-        context: None,
-        indent: 0,
-      }
-      st
-    },
-    has_indent=true,
-  )
-}
-
-///|
-pub fn register() -> Unit {
-  @mode.define_mode("q", q_mode)
-  @mode.define_mime("text/x-q", @mode.ModeSpec::new("q"))
-}
-
-///|
-fn init {
-  register()
+/// Highlight an entire q source file using line-relative UTF-16 offsets.
+pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new()
+  @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }
