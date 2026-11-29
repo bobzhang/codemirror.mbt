@@ -166,6 +166,11 @@ fn State::read_token(
   } else {
     next
   }
+  if self.conf.keywords.is_empty() &&
+    self.conf.builtins.is_empty() &&
+    self.conf.types.is_empty() {
+    return (end, Some("variable"))
+  }
   let mut upper = lookup_key(line, start, end)
   if self.conf.keywords.contains(upper) {
     match line.get(end) {
