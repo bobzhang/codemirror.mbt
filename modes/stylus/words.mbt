@@ -244,6 +244,7 @@ let common_atoms_list : Array[String] = [
 ]
 
 ///|
+#cfg(target="js")
 let hint_words_list : Array[String] = [
   "a", "abbr", "address", "area", "article", "aside", "audio", "b", "base", "bdi",
   "bdo", "bgsound", "blockquote", "body", "br", "button", "canvas", "caption", "cite",
@@ -442,11 +443,3 @@ let hint_words_list : Array[String] = [
   "type", "not-allowed", "readonly", "disabled", "@font-face", "@keyframes", "@media",
   "@viewport", "@page", "@host", "@supports", "@block", "@css",
 ]
-
-///|
-/// The source of `documentTypesRegexp` (after the original's sort).
-let document_types_re_src : String = "^((domain)|(regexp)|(url-prefix)|(url))\\b"
-
-///|
-/// The source of `wordOperatorKeywordsRegexp` (after the original's sort).
-let word_operator_re_src : String = "^((in)|(and)|(or)|(not)|(is not)|(is a)|(is)|(isnt)|(defined)|(if unless))\\b"

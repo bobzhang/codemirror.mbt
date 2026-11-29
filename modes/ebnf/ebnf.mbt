@@ -1,265 +1,281 @@
-// EBNF mode (port of mode/ebnf/ebnf.js).
-
 ///|
-using @js {type RegExp}
-
-///|
-priv enum Frame {
-  Comment
-  Str
+priv enum Phase {
+  Base
+  Quoted(UInt16)
+  Comment(UInt16)
   CharacterClass
 }
 
 ///|
-priv struct EbnfState {
-  braces_mode : @mode.Mode?
-  mut string_type : String?
-  /// true: `/*` comment, false: `(*` comment
-  mut comment_slash : Bool?
+priv struct Grammar {
+  mut phase : Phase
   mut braced : Int32
-  lhs : Bool
-  mut local_state : &@mode.ModeState?
-  stack : Array[Frame]
 }
 
 ///|
-let string_chunk_re : RegExp = RegExp::new("^.[^\\\\\\\"\\']*")
-
-///|
-let comment_chunk_re : RegExp = RegExp::new("^.[^\\*]*")
-
-///|
-let class_chunk_re : RegExp = RegExp::new("^[^\\]\\\\]+")
-
-///|
-let directive_re : RegExp = RegExp::new("[%][A-Za-z]+")
-
-///|
-let directive_close_re : RegExp = RegExp::new("[%][}]")
-
-///|
-let slash_keyword_re : RegExp = RegExp::new("[\\/][A-Za-z]+")
-
-///|
-let escape_re : RegExp = RegExp::new("[\\][a-z]+")
-
-///|
-let dollar_num_re : RegExp = RegExp::new("[$][0-9]+")
-
-///|
-let angle_re : RegExp = RegExp::new("<<[a-zA-Z_]+>>")
-
-///|
-let ident_re : RegExp = RegExp::new("^[a-zA-Z_][a-zA-Z0-9_]*")
-
-///|
-let call_re : RegExp = RegExp::new("(?=[\\(.])")
-
-///|
-let def_re : RegExp = RegExp::new("(?=[\\s\\n]*[:=])")
-
-///|
-impl @mode.ModeState for EbnfState with fn copy(self) {
-  // The local state is shared, as the original copies states shallowly.
-  { ..self, stack: self.stack.copy(), }
+fn Grammar::new() -> Grammar {
+  { phase: Base, braced: 0, }
 }
 
 ///|
-/// The fall-through chain of the original's `switch (peek)`, starting at the
-/// case for `peek`.
-fn switch_chain(stream : @mode.StringStream, peek : String) -> String?? {
-  let start = match peek {
-    "/" => 0
-    "\\" => 1
-    "." => 2
-    "*" | "-" | "+" | "^" => 3
-    "$" => 4
-    "<" => 5
-    _ => return None
+fn slice_index(line : String, pos : Int32) -> Int32 {
+  if pos < 0 {
+    (line.length() + pos).max(0)
+  } else {
+    pos.min(line.length())
   }
-  if start <= 0 && stream.matches(slash_keyword_re) {
-    return Some(Some("keyword"))
-  }
-  if start <= 1 && stream.matches(escape_re) {
-    return Some(Some("string-2"))
-  }
-  if start <= 2 && stream.match_str(".") {
-    return Some(Some("atom"))
-  }
-  if start <= 3 && stream.match_str(peek) {
-    return Some(Some("atom"))
-  }
-  if start <= 4 {
-    if stream.match_str("$$") {
-      return Some(Some("builtin"))
-    } else if stream.matches(dollar_num_re) {
-      return Some(Some("variable-3"))
+}
+
+///|
+fn at(line : String, pos : Int32, text : String) -> Bool {
+  let from = slice_index(line, pos)
+  let end = slice_index(line, pos + text.length())
+  end - from == text.length() &&
+  line.unsafe_range_equal(text, start=from, other_start=0, len=text.length())
+}
+
+///|
+fn alpha(c : UInt16) -> Bool {
+  c is ('a'..<='z' | 'A'..<='Z')
+}
+
+///|
+fn child_text(line : String, start : Int32, end : Int32) -> StringView {
+  let stop = slice_index(line, end)
+  line.unsafe_view(start=slice_index(line, start).min(stop), end=stop)
+}
+
+///|
+fn Grammar::read(
+  self : Grammar,
+  line : String,
+  pos : Int32,
+  nested : ((Int32) -> (Int32, String?, StringView))?,
+) -> (Int32, String?) {
+  let mut i = pos
+  if self.phase is Base {
+    if line.get(i) is Some('"' | '\'' as quote) {
+      i += 1
+      self.phase = Quoted(quote)
+    } else if at(line, i, "/*") {
+      i += 2
+      self.phase = Comment('/')
+    } else if at(line, i, "(*") {
+      i += 2
+      self.phase = Comment(')')
     }
   }
-  if stream.matches(angle_re) {
-    return Some(Some("builtin"))
-  }
-  None
-}
-
-///|
-impl @mode.ModeState for EbnfState with fn token(self, stream) {
-  let state = self
-  if state.stack.length() == 0 {
-    if stream.peek() == Some("\"") || stream.peek() == Some("'") {
-      state.string_type = stream.peek()
-      ignore(stream.next()) // Skip quote
-      state.stack.insert(0, Str)
-    } else if stream.match_str("/*") {
-      state.stack.insert(0, Comment)
-      state.comment_slash = Some(true)
-    } else if stream.match_str("(*") {
-      state.stack.insert(0, Comment)
-      state.comment_slash = Some(false)
-    }
-  }
-  match state.stack.get(0) {
-    Some(Str) => {
-      while state.stack.get(0) is Some(Str) && !stream.eol() {
-        if stream.peek() == state.string_type {
-          ignore(stream.next()) // Skip quote
-          ignore(state.stack.remove(0)) // Clear flag
-        } else if stream.peek() == Some("\\") {
-          ignore(stream.next())
-          ignore(stream.next())
+  match self.phase {
+    Quoted(quote) => {
+      while i < line.length() {
+        if line.get(i) == Some(quote) {
+          self.phase = Base
+          i += 1
+          break
+        } else if line.get(i) == Some('\\') {
+          i = (i + 2).min(line.length())
         } else {
-          ignore(stream.match_re(string_chunk_re))
+          let from = slice_index(line, i)
+          // The source's dot can fail at an initial U+2028/U+2029. Consume
+          // that code unit as ordinary string content to guarantee progress.
+          let end = @lexer.take_while(line, (from + 1).min(line.length()), c => {
+            !(c is ('\\' | '"' | '\''))
+          })
+          i += (end - from).max(1)
         }
       }
-      return Some(if state.lhs { "property string" } else { "string" })
+      return (i, Some("property string"))
     }
-    Some(Comment) => {
-      while state.stack.get(0) is Some(Comment) && !stream.eol() {
-        if state.comment_slash == Some(true) && stream.match_str("*/") {
-          ignore(state.stack.remove(0))
-          state.comment_slash = None
-        } else if state.comment_slash == Some(false) && stream.match_str("*)") {
-          ignore(state.stack.remove(0))
-          state.comment_slash = None
-        } else {
-          ignore(stream.match_re(comment_chunk_re))
+    Comment(closer) => {
+      let term = if closer == '/' { "*/" } else { "*)" }
+      while i < line.length() {
+        if at(line, i, term) {
+          self.phase = Base
+          i += 2
+          break
         }
+        let from = slice_index(line, i)
+        let text = line.unsafe_view(
+          start=(from + 1).min(line.length()),
+          end=line.length(),
+        )
+        let end = text.start_offset() +
+          text.find_code_unit('*').unwrap_or(text.length())
+        i += (end - from).max(1)
       }
-      return Some("comment")
+      return (i, Some("comment"))
     }
-    Some(CharacterClass) => {
-      while state.stack.get(0) is Some(CharacterClass) && !stream.eol() {
-        if !(stream.matches(class_chunk_re) || stream.match_str(".")) {
-          ignore(state.stack.remove(0))
+    CharacterClass => {
+      while i < line.length() {
+        let from = slice_index(line, i)
+        let end = @lexer.take_while(line, from, c => !(c is (']' | '\\')))
+        if from == end {
+          self.phase = Base
+          break
         }
+        i += end - from
       }
-      return Some("operator")
+      return (i, Some("operator"))
     }
-    None => ()
+    Base => ()
   }
-  let peek = stream.peek().unwrap_or("")
-  match state.braces_mode {
-    Some(bm) if state.braced != 0 || peek == "{" => {
-      let ls = match state.local_state {
-        Some(ls) => ls
-        None => {
-          let ls = @mode.start_state(bm)
-          state.local_state = Some(ls)
-          ls
-        }
-      }
-      let mut token = ls.token(stream)
-      let text = stream.current()
-      if token is None || token == Some("") {
-        for c in text {
-          if c == '{' {
-            if state.braced == 0 {
-              token = Some("matchingbracket")
-            }
-            state.braced += 1
-          } else if c == '}' {
-            state.braced -= 1
-            if state.braced == 0 {
-              token = Some("matchingbracket")
-            }
+  let c = line.get(pos)
+  if nested is Some(read) && (self.braced != 0 || c == Some('{')) {
+    let (end, child_style, text) = read(pos)
+    let mut style = child_style
+    if style is (None | Some("")) {
+      for i in 0..<text.length() {
+        let c = text[i]
+        if c == '{' {
+          if self.braced == 0 {
+            style = Some("matchingbracket")
+          }
+          self.braced += 1
+        } else if c == '}' {
+          self.braced -= 1
+          if self.braced == 0 {
+            style = Some("matchingbracket")
           }
         }
       }
-      return token
+    }
+    return (end, style)
+  }
+  let from = slice_index(line, pos)
+  match c {
+    Some('[') => {
+      self.phase = CharacterClass
+      return (pos + 1, Some("bracket"))
+    }
+    Some(':' | '|' | ';') => return (pos + 1, Some("operator"))
+    Some('%') => {
+      if at(line, pos, "%%") {
+        return (pos + 2, Some("header"))
+      }
+      let end = @lexer.take_while(line, pos + 1, alpha)
+      if end > pos + 1 {
+        return (end, Some("keyword"))
+      }
+      if at(line, pos, "%}") {
+        return (pos + 2, Some("matchingbracket"))
+      }
+    }
+    Some('/') => {
+      let end = @lexer.take_while(line, pos + 1, alpha)
+      if end > pos + 1 {
+        return (end, Some("keyword"))
+      }
+      // The source switch falls through to the single-character atom.
+      return (pos + 1, Some("atom"))
+    }
+    Some('\\' | '.' | '*' | '-' | '+' | '^') => return (pos + 1, Some("atom"))
+    Some('$') => {
+      if at(line, pos, "$$") {
+        return (pos + 2, Some("builtin"))
+      }
+      let end = @lexer.take_while(line, pos + 1, c => c is ('0'..<='9'))
+      if end > pos + 1 {
+        return (end, Some("variable-3"))
+      }
+    }
+    Some('<') if at(line, pos, "<<") => {
+      let end = @lexer.take_while(line, pos + 2, c => alpha(c) || c == '_')
+      if end > pos + 2 && at(line, end, ">>") {
+        return (end + 2, Some("builtin"))
+      }
     }
     _ => ()
   }
-  match peek {
-    "[" => {
-      ignore(stream.next())
-      state.stack.insert(0, CharacterClass)
-      return Some("bracket")
-    }
-    ":" | "|" | ";" => {
-      ignore(stream.next())
-      return Some("operator")
-    }
-    "%" =>
-      if stream.match_str("%%") {
-        return Some("header")
-      } else if stream.matches(directive_re) {
-        return Some("keyword")
-      } else if stream.matches(directive_close_re) {
-        return Some("matchingbracket")
-      }
-    _ =>
-      match switch_chain(stream, peek) {
-        Some(style) => return style
-        None => ()
-      }
+  if at(line, pos, "//") {
+    return (line.length(), Some("comment"))
   }
-  if stream.match_str("//") {
-    stream.skip_to_end()
-    Some("comment")
-  } else if stream.match_str("return") {
-    Some("operator")
-  } else if stream.matches(ident_re) {
-    if stream.matches(call_re) {
-      return Some("variable")
-    } else if stream.matches(def_re) {
-      return Some("def")
-    }
-    Some("variable-2")
-  } else if stream.peek() is Some("[" | "]" | "(" | ")") {
-    ignore(stream.next())
-    Some("bracket")
-  } else {
-    if !stream.eat_space() {
-      ignore(stream.next())
-    }
-    None
+  if at(line, pos, "return") {
+    return (pos + 6, Some("operator"))
   }
+  if line.get(from) is Some(first) && (alpha(first) || first == '_') {
+    let stop = @lexer.take_while(line, from + 1, @lexer.ascii_word)
+    let end = pos + (stop - from)
+    let next = slice_index(line, end)
+    let style = if line.get(next) is Some('(' | '.') {
+      "variable"
+    } else if line.get(@tokenizer.whitespace_end(line, next)) is Some(':' | '=') {
+      "def"
+    } else {
+      "variable-2"
+    }
+    return (end, Some(style))
+  }
+  if c is Some(']' | '(' | ')') {
+    return (pos + 1, Some("bracket"))
+  }
+  if c is Some(unit) && @tokenizer.is_space(unit) {
+    return (@tokenizer.whitespace_end(line, pos), None)
+  }
+  (if pos < line.length() { pos + 1 } else { pos }, None)
 }
 
 ///|
-pub fn register() -> Unit {
-  @mode.define_mode("ebnf", (config, _) => {
-    let braces_mode = match config.extra.get("bracesMode") {
-      Some(Null) | None => None
-      Some(j) => Some(@mode.get_mode(config, @mode.ModeSpec::from_json(j)))
-    }
-    @mode.Mode::new("ebnf", _ => {
-      let st : EbnfState = {
-        braces_mode,
-        string_type: None,
-        comment_slash: None,
-        braced: 0,
-        lhs: true,
-        local_state: None,
-        stack: [],
+/// A child language supplies one token reader for an immutable source line
+/// with its visual columns. Retain the child's state across line-reader calls.
+pub type BracesMode = (@tokenizer.Line) -> (Int32) -> (Int32, String?)
+
+///|
+pub struct State {
+  priv grammar : Grammar
+  priv braces_mode : BracesMode?
+}
+
+///|
+/// Start an EBNF grammar, optionally delegating brace actions to a child mode.
+pub fn State::new(braces_mode? : BracesMode) -> State {
+  { grammar: Grammar::new(), braces_mode, }
+}
+
+///|
+/// Tokenize one line into scalar-aligned UTF-16 spans.
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+  tab_size~ : Int32 = 8,
+) -> Array[@tokenizer.Span] {
+  let mut child : ((Int32) -> (Int32, String?))? = None
+  let nested = self.braces_mode.map(factory => {
+    pos => {
+      let read = match child {
+        Some(f) => f
+        None => {
+          let f = factory(@tokenizer.Line::new(line, tab_size~))
+          child = Some(f)
+          f
+        }
       }
-      st
-    })
+      let (end, style) = read(pos)
+      (end, style, child_text(line, pos, end))
+    }
   })
-  @mode.define_mime("text/x-ebnf", @mode.ModeSpec::new("ebnf"))
+  @lexer.spans_from_code_units(line, pos => {
+    // The editor's read_token permits up to ten zero-width state transitions,
+    // including those in an embedded mode, before requiring progress.
+    for _ in 0..<10 {
+      let token = self.grammar.read(line, pos, nested)
+      if token.0 != pos {
+        break token
+      }
+    } nobreak {
+      abort("EBNF mode failed to advance stream")
+    }
+  })
 }
 
 ///|
-fn init {
-  register()
+/// Tokenize a complete EBNF grammar.
+pub fn tokenize(
+  text : String,
+  braces_mode? : BracesMode,
+  tab_size~ : Int32 = 8,
+) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new(braces_mode?)
+  @tokenizer.lines(text)
+  .map(line => state.tokenize_line(line, tab_size~))
+  .collect()
 }
