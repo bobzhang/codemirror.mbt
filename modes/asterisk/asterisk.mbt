@@ -1,205 +1,210 @@
-// Asterisk dialplan mode (port of mode/asterisk/asterisk.js).
+// Asterisk dialplan highlighting, following CodeMirror 5.
 
 ///|
-using @js {type RegExp}
-
-///|
-let atoms : Array[String] = ["exten", "same", "include", "ignorepat", "switch"]
-
-///|
-let dpcmd : Array[String] = ["#include", "#exec"]
-
-///|
-let word_re : RegExp = RegExp::new("\\w")
-
-///|
-let non_space_re : RegExp = RegExp::new("[^\\s]")
-
-///|
-let arrow_re : RegExp = RegExp::new("^=>?$")
-
-///|
-let non_comma_re : RegExp = RegExp::new("[^,]")
-
-///|
-let comma_re : RegExp = RegExp::new(",")
-
-///|
-priv struct AsteriskState {
-  mut block_comment : Bool
-  mut exten_start : Bool
-  mut exten_same : Bool
-  mut exten_include : Bool
-  mut exten_exten : Bool
-  mut exten_priority : Bool
-  mut exten_application : Bool
+priv enum Phase {
+  Basic
+  BlockComment
+  Arrow
+  Extension
+  Priority
+  Application
 }
 
 ///|
-fn basic_token(stream : @mode.StringStream, state : AsteriskState) -> String? {
-  let ch = stream.next().unwrap_or("")
-  // comment
-  if state.block_comment {
-    if ch == "-" && stream.match_str("-;") {
-      state.block_comment = false
-    } else if stream.skip_to("--;") {
-      ignore(stream.next())
-      ignore(stream.next())
-      ignore(stream.next())
-      state.block_comment = false
-    } else {
-      stream.skip_to_end()
-    }
-    return Some("comment")
+pub struct State {
+  priv mut phase : Phase
+  // A malformed assignment leaves the directive flags for the next one.
+  priv mut same : Bool
+  priv mut include_rest : Bool
+}
+
+///|
+/// Start an Asterisk dialplan document.
+pub fn State::new() -> State {
+  { phase: Basic, same: false, include_rest: false, }
+}
+
+///|
+fn find_from(line : String, start : Int32, needle : StringView) -> Int32? {
+  // Every delimiter is ASCII. A trailing surrogate cannot be its start.
+  let view = line.clamped_view(start=start.max(0))
+  view.find(needle).map(i => view.start_offset() + i)
+}
+
+///|
+fn eat_run(line : String, pos : Int32, accept : (UInt16) -> Bool) -> Int32 {
+  if pos < 0 || pos >= line.length() {
+    pos
+  } else {
+    @lexer.take_while(line, pos, accept)
   }
-  if ch == ";" {
-    if stream.match_str("--") {
-      if !stream.match_str("-", consume=false) {
-        // Except ;--- is not a block comment
-        state.block_comment = true
-        return Some("comment")
+}
+
+///|
+fn State::read_token(
+  self : State,
+  line : String,
+  pos : Int32,
+  width : (UInt16) -> Int32,
+  current : (Int32) -> String,
+  lower : (String) -> String,
+) -> (Int32, String?) {
+  let ch = line.get(pos)
+  if ch is Some(c) && @tokenizer.is_space(c) {
+    return (@tokenizer.whitespace_end(line, pos), None)
+  }
+  let next = match ch {
+    Some(c) => pos + width(c)
+    None if pos < 0 => pos + 1
+    None => pos
+  }
+  match self.phase {
+    Arrow => {
+      let end = eat_run(line, pos, c => !@tokenizer.is_space(c))
+      if current(end) is ("=" | "=>") {
+        self.phase = Extension
+        return (end, Some("strong"))
+      }
+      self.phase = Basic
+      return (line.length(), Some("error"))
+    }
+    Extension => {
+      let end = if self.include_rest {
+        line.length()
+      } else {
+        eat_run(line, pos, c => c != ',')
+      }
+      self.phase = if self.same {
+        Application
+      } else if self.include_rest {
+        Basic
+      } else {
+        Priority
+      }
+      self.same = false
+      self.include_rest = false
+      return (end, Some("tag"))
+    }
+    Priority => {
+      self.phase = Application
+      return (eat_run(line, next, c => c != ','), Some("number"))
+    }
+    Application => {
+      let after_commas = eat_run(line, pos, c => c == ',')
+      if current(after_commas) == "," {
+        return (after_commas, None)
+      }
+      let end = eat_run(line, after_commas, @lexer.ascii_word)
+      self.phase = Basic
+      let style = if apps.contains(lower(current(end))) {
+        Some("def strong")
+      } else {
+        None
+      }
+      return (end, style)
+    }
+    BlockComment => {
+      if find_from(line, pos, "--;") is Some(close) {
+        self.phase = Basic
+        return (close + 3, Some("comment"))
+      }
+      return (line.length(), Some("comment"))
+    }
+    Basic => ()
+  }
+  match ch {
+    Some(';') => {
+      if line.get(next) == Some('-') &&
+        line.get(next + 1) == Some('-') &&
+        line.get(next + 2) != Some('-') {
+        self.phase = BlockComment
+        return (next + 2, Some("comment"))
+      }
+      return (line.length(), Some("comment"))
+    }
+    Some('[') => {
+      let end = find_from(line, next, "]").map(i => i + 1).unwrap_or(next)
+      return (end, Some("header"))
+    }
+    Some('"' | '\'' as q) => {
+      // skipTo leaves the closing quote available to the following call.
+      let delim : String = if q == '"' { "\"" } else { "'" }
+      return (
+        find_from(line, next, delim).unwrap_or(next),
+        Some(if q == '"' { "string" } else { "string-2" }),
+      )
+    }
+    Some('$') if line.get(next) == Some('{') => {
+      let end = find_from(line, next, "}").map(i => i + 1).unwrap_or(next)
+      return (end, Some("variable-3"))
+    }
+    _ => ()
+  }
+  let end = eat_run(line, next, @lexer.ascii_word)
+  let word = current(end)
+  if ch == Some('#') && word is ("#include" | "#exec") {
+    return (line.length(), Some("strong"))
+  }
+  match word {
+    "exten" | "same" | "include" | "ignorepat" | "switch" => {
+      self.phase = Arrow
+      if word == "same" {
+        self.same = true
+      }
+      if word is ("include" | "ignorepat" | "switch") {
+        self.include_rest = true
+      }
+      (end, Some("atom"))
+    }
+    _ => (end, None)
+  }
+}
+
+///|
+/// Highlight a line, keeping multiline comments and pending dialplan fields.
+/// Empty intermediate fields can change state without producing a span.
+///
+/// ```mbt check
+/// test {
+///   let s = @asterisk.State::new()
+///   assert_eq(s.tokenize_line("same => n,Answer()")[4].style, Some("tag"))
+/// }
+/// ```
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+) -> Array[@tokenizer.Span] {
+  @tokenizer.spans(line, pos => {
+    let read = () => {
+      self.read_token(
+        line,
+        pos,
+        @tokenizer.scalar_width,
+        end => line[pos:end].to_owned(),
+        word => word.to_lower(),
+      )
+    }
+    // An empty extension advances to Priority or Application. An empty
+    // application advances to Basic. The next nonempty token starts here.
+    for token = read() {
+      if token.0 > pos {
+        break token
+      } else {
+        continue read()
       }
     }
-    stream.skip_to_end()
-    return Some("comment")
-  }
-  // context
-  if ch == "[" {
-    ignore(stream.skip_to("]"))
-    ignore(stream.eat("]"))
-    return Some("header")
-  }
-  // string
-  if ch == "\"" {
-    ignore(stream.skip_to("\""))
-    return Some("string")
-  }
-  if ch == "'" {
-    ignore(stream.skip_to("'"))
-    return Some("string-2")
-  }
-  // dialplan commands
-  if ch == "#" {
-    ignore(stream.eat_while_re(word_re))
-    if dpcmd.contains(stream.current()) {
-      stream.skip_to_end()
-      return Some("strong")
-    }
-  }
-  // application args
-  if ch == "$" {
-    if stream.peek() == Some("{") {
-      ignore(stream.skip_to("}"))
-      ignore(stream.eat("}"))
-      return Some("variable-3")
-    }
-  }
-  // extension
-  ignore(stream.eat_while_re(word_re))
-  let cur = stream.current()
-  if atoms.contains(cur) {
-    state.exten_start = true
-    match cur {
-      "same" => state.exten_same = true
-      "include" | "switch" | "ignorepat" => state.exten_include = true
-      _ => ()
-    }
-    return Some("atom")
-  }
-  None
+  }).collect()
 }
 
 ///|
-impl @mode.ModeState for AsteriskState with fn copy(self) {
-  { ..self, }
-}
-
-///|
-impl @mode.ModeState for AsteriskState with fn token(self, stream) {
-  let state = self
-  if stream.eat_space() {
-    return None
-  }
-  if state.exten_start {
-    // extension started
-    ignore(stream.eat_while_re(non_space_re))
-    if arrow_re.matches(stream.current()) {
-      state.exten_exten = true
-      state.exten_start = false
-      return Some("strong")
-    } else {
-      state.exten_start = false
-      stream.skip_to_end()
-      return Some("error")
-    }
-  } else if state.exten_exten {
-    // set exten and priority
-    state.exten_exten = false
-    state.exten_priority = true
-    ignore(stream.eat_while_re(non_comma_re))
-    if state.exten_include {
-      stream.skip_to_end()
-      state.exten_priority = false
-      state.exten_include = false
-    }
-    if state.exten_same {
-      state.exten_priority = false
-      state.exten_same = false
-      state.exten_application = true
-    }
-    return Some("tag")
-  } else if state.exten_priority {
-    state.exten_priority = false
-    state.exten_application = true
-    ignore(stream.next()) // get comma
-    if state.exten_same {
-      return None
-    }
-    ignore(stream.eat_while_re(non_comma_re))
-    return Some("number")
-  } else if state.exten_application {
-    ignore(stream.eat_while_re(comma_re))
-    if stream.current() == "," {
-      return None
-    }
-    ignore(stream.eat_while_re(word_re))
-    let cur = @js.to_lower(stream.current())
-    state.exten_application = false
-    if apps.contains(cur) {
-      return Some("def strong")
-    }
-  } else {
-    return basic_token(stream, state)
-  }
-  None
-}
-
-///|
-pub fn register() -> Unit {
-  @mode.define_mode("asterisk", (_, _) => {
-    @mode.Mode::new(
-      "asterisk",
-      _ => {
-        let st : AsteriskState = {
-          block_comment: false,
-          exten_start: false,
-          exten_same: false,
-          exten_include: false,
-          exten_exten: false,
-          exten_priority: false,
-          exten_application: false,
-        }
-        st
-      },
-      block_comment_start=";--",
-      block_comment_end="--;",
-      line_comment=";",
-    )
-  })
-  @mode.define_mime("text/x-asterisk", @mode.ModeSpec::new("asterisk"))
-}
-
-///|
-fn init {
-  register()
+/// Highlight a document into line-relative UTF-16 spans ending at scalar boundaries.
+///
+/// ```mbt check
+/// test {
+///   assert_eq(@asterisk.tokenize("[context]\r\n").length(), 2)
+/// }
+/// ```
+pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new()
+  @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }
