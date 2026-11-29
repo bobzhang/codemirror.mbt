@@ -1,0 +1,65 @@
+///|
+fn words(s : @stylus.State, line : String) -> Array[(String, String?)] {
+  s
+  .tokenize_line(line, tab_size=4)
+  .filter_map(t => {
+    let token = line[t.start:t.end].to_owned()
+    if token.trim().is_empty() {
+      None
+    } else {
+      Some((token, t.style))
+    }
+  })
+}
+
+///|
+test "Stylus distinguishes colors from selectors and retains nested property state" {
+  let s = @stylus.State::new()
+  assert_eq(words(s, "body"), [("body", Some("tag"))])
+  assert_eq(words(s, "  background-color #fff"), [
+    ("background-color", Some("property")),
+    ("#fff", Some("atom")),
+  ])
+  assert_eq(words(s, "  &:hover"), [
+    ("&", Some("variable-3")),
+    (":", None),
+    ("hover", Some("variable-3")),
+  ])
+  assert_eq(words(s, "    color red"), [
+    ("color", Some("property")),
+    ("red", Some("keyword")),
+  ])
+  let colors = words(
+    @stylus.State::new(),
+    "color = #01234567 #ffff #abcd-xx #abcd_",
+  )
+  assert_true(colors.contains(("#01234567", Some("atom"))))
+  assert_true(colors.contains(("#abcd-xx", Some("builtin"))))
+  assert_true(colors.contains(("#abcd_", Some("builtin"))))
+}
+
+///|
+test "Stylus mixins, word operators and comments carry their lexical state" {
+  let s = @stylus.State::new()
+  assert_eq(words(s, "+button(foo)"), [
+    ("+button", Some("keyword")),
+    ("(", None),
+    ("foo", Some("variable-2")),
+    (")", None),
+  ])
+  assert_true(
+    words(s, "  if unless abc").contains(("if unless", Some("operator"))),
+  )
+  assert_true(words(s, "x is not y").contains(("is not", Some("operator"))))
+  assert_eq(words(s, "/* open"), [("/* open", Some("comment"))])
+  assert_eq(words(s, "  */"), [("  */", Some("comment"))])
+}
+
+///|
+test "Stylus keeps Unicode scalars intact before ordinary ASCII tokens" {
+  let line = "😀abc"
+  let spans = @stylus.tokenize(line + "\r\n")[0]
+  assert_eq(spans[0].start, 0)
+  assert_eq(spans[0].end, 2)
+  assert_eq(spans[1].end, 5)
+}

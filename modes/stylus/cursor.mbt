@@ -134,16 +134,16 @@ fn test_pattern(pattern : @string.Regex, s : String) -> Bool {
 ///|
 fn Stream::matches(
   self : Stream,
-  pattern : @string.Regex,
+  pattern : Prefix,
   consume~ : Bool = true,
 ) -> Bool {
   let at = index(self.string, self.pos)
   if self.string.get(at) is Some(c) && c.is_trailing_surrogate() {
     return false
   }
-  if pattern.execute(self.string[at:]) is Some(m) && m.before().is_empty() {
+  if pattern.length(self.string[at:]) is Some(n) {
     if consume {
-      self.pos += m.content().length()
+      self.pos += n
     }
     return true
   }
@@ -246,7 +246,12 @@ fn Stream::simple_word(self : Stream) -> String {
 
 ///|
 fn lower(s : String) -> String {
-  @case_mapping.lowercase(s[:])
+  for unit in s.code_units() {
+    if unit > 127 || unit is ('A'..<='Z') {
+      return @case_mapping.lowercase(s[:])
+    }
+  }
+  s
 }
 
 ///|

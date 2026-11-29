@@ -244,6 +244,7 @@ let common_atoms_list : Array[String] = [
 ]
 
 ///|
+#cfg(target="js")
 let hint_words_list : Array[String] = [
   "a", "abbr", "address", "area", "article", "aside", "audio", "b", "base", "bdi",
   "bdo", "bgsound", "blockquote", "body", "br", "button", "canvas", "caption", "cite",

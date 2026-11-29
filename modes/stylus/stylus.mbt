@@ -76,7 +76,7 @@ priv enum Tok {
 priv struct Conf {
   mut recent : Words?
   indent_unit : Int32
-  /// The style override_style, a closure variable of the original.
+  /// The style override is shared by states created from the same editor mode.
   mut override_style : String?
 }
 
@@ -125,16 +125,16 @@ fn token_base(stream : Stream, state : State) -> (String?, String) {
       return (Some("atom"), "atom")
     }
     // ID selector
-    if stream.matches(id_re) {
+    if stream.matches(Id) {
       return (Some("builtin"), "hash")
     }
   }
   // Vendor prefixes
-  if stream.matches(vendor_prefixes_re) {
+  if stream.matches(VendorPrefixes) {
     return (Some("meta"), "vendor-prefixes")
   }
   // Numbers
-  if stream.matches(number_re) {
+  if stream.matches(Number) {
     stream.take_while(c => c is ('a'..<='z' | 'A'..<='Z' | '%'))
     return (Some("number"), "unit")
   }
@@ -142,12 +142,12 @@ fn token_base(stream : Stream, state : State) -> (String?, String) {
   if ch == "!" {
     ignore(stream.next())
     return (
-      Some(if stream.matches(important_re) { "keyword" } else { "operator" }),
+      Some(if stream.matches(Important) { "keyword" } else { "operator" }),
       "important",
     )
   }
   // Class
-  if ch == "." && stream.matches(class_re) {
+  if ch == "." && stream.matches(Class) {
     return (Some("qualifier"), "qualifier")
   }
   // url url-prefix domain regexp
@@ -158,25 +158,25 @@ fn token_base(stream : Stream, state : State) -> (String?, String) {
     return (Some("property"), "word")
   }
   // Mixins / Functions
-  if stream.matches(mixin_re) {
+  if stream.matches(Mixin) {
     stream.back_up(1)
     return (Some("keyword"), "mixin")
   }
   // Block mixins
-  if stream.matches(block_mixin_re) {
+  if stream.matches(BlockMixin) {
     stream.back_up(1)
     return (Some("keyword"), "block-mixin")
   }
   // Parent Reference BEM naming
-  if test_pattern(amp_start_re, stream.string) && stream.matches(bem_re) {
+  if test_pattern(amp_start_re, stream.string) && stream.matches(Bem) {
     return (Some("qualifier"), "qualifier")
   }
   // / Root Reference & Parent Reference
-  if stream.matches(reference_re) {
+  if stream.matches(Reference) {
     stream.back_up(1)
     return (Some("variable-3"), "reference")
   }
-  if stream.matches(lone_amp_re) {
+  if stream.matches(LoneAmp) {
     return (Some("variable-3"), "reference")
   }
   // Word operator
@@ -184,9 +184,9 @@ fn token_base(stream : Stream, state : State) -> (String?, String) {
     return (Some("operator"), "operator")
   }
   // Word
-  if stream.matches(word_re) {
+  if stream.matches(Word) {
     // Variable
-    if stream.matches(member_re, consume=false) {
+    if stream.matches(Member, consume=false) {
       if !word_is_tag(stream.current()) {
         ignore(stream.match_str("."))
         return (Some("variable-2"), "variable-name")
@@ -195,7 +195,7 @@ fn token_base(stream : Stream, state : State) -> (String?, String) {
     return (Some("variable-2"), "word")
   }
   // Operators
-  if stream.matches(operators_re) {
+  if stream.matches(Operators) {
     return (Some("operator"), stream.current())
   }
   // Delimiters
@@ -243,7 +243,7 @@ fn run(tok : Tok, stream : Stream, state : State) -> (String?, String) {
     }
     Parenthesized => {
       ignore(stream.next()) // Must be "("
-      if !stream.matches(paren_quote_re, consume=false) {
+      if !stream.matches(ParenQuote, consume=false) {
         state.tokenize = Some(Str(")"))
       } else {
         state.tokenize = None
@@ -328,11 +328,12 @@ fn word_is_vendor_prefix(word : String) -> Bool {
 ///|
 fn word_as_value(word : String) -> String {
   let word_lc = lower(word)
-  if word_is_tag(word) {
+  if has_in(tag_keywords, word_lc) {
     "tag"
-  } else if word_is_block(word) {
+  } else if has_in(block_keywords, word_lc) {
     "block-keyword"
-  } else if word_is_property(word) {
+  } else if has_in(property_keywords, word_lc) ||
+    has_in(font_properties, word_lc) {
     "property"
   } else if has_in(value_keywords, word_lc) || has_in(common_atoms, word_lc) {
     "atom"
@@ -357,12 +358,12 @@ fn type_is_block(type_ : String, stream : Stream) -> Bool {
 
 ///|
 fn type_is_interpolation(type_ : String, stream : Stream) -> Bool {
-  type_ == "{" && stream.matches(interpolation_re, consume=false)
+  type_ == "{" && stream.matches(Interpolation, consume=false)
 }
 
 ///|
 fn type_is_pseudo(type_ : String, stream : Stream) -> Bool {
-  type_ == ":" && stream.matches(pseudo_re, consume=false)
+  type_ == ":" && stream.matches(Pseudo, consume=false)
 }
 
 ///|
@@ -372,7 +373,7 @@ fn start_of_line(stream : Stream) -> Bool {
 
 ///|
 fn end_of_line(stream : Stream) -> Bool {
-  stream.eol() || stream.matches(blank_rest_re, consume=false)
+  stream.eol() || stream.matches(BlankRest, consume=false)
 }
 
 ///|
@@ -427,7 +428,7 @@ fn block_state(type_ : String, stream : Stream, state : State) -> String {
     return push_context(state, stream, "block")
   }
   if type_ == "*" {
-    if end_of_line(stream) || stream.matches(star_follow_re, consume=false) {
+    if end_of_line(stream) || stream.matches(StarFollow, consume=false) {
       set_override(state, "tag")
       return push_context(state, stream, "block")
     }
@@ -645,7 +646,7 @@ fn call_state(
     }
     "pseudo" => {
       if !word_is_property(stream.simple_word()) {
-        ignore(stream.matches(pseudo_re))
+        ignore(stream.matches(Pseudo))
         set_override(state, "variable-3")
         if end_of_line(stream) {
           return push_context(state, stream, "block")
@@ -748,7 +749,7 @@ fn call_state(
           return push_context(state, stream, "block")
         }
         if !test_pattern(brace_amp_re, stream.string) ||
-          stream.matches(word_follow_re, consume=false) {
+          stream.matches(WordFollow, consume=false) {
           return push_context(state, stream, "block", indent=0)
         }
         return push_context(state, stream, "block")
