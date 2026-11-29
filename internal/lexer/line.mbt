@@ -89,3 +89,31 @@ pub fn spans_from_code_units(
   }
   spans
 }
+
+///|
+/// Embedded readers may start on either code unit. Keep the full token text
+/// for suffix-sensitive word classes, replacing only unmatched boundary units.
+pub fn scalar_slice(line : String, start : Int32, end : Int32) -> String {
+  let index = (i : Int32) => {
+    if i < 0 {
+      (line.length() + i).max(0)
+    } else {
+      i.min(line.length())
+    }
+  }
+  let a = index(start)
+  let b = index(end)
+  if b <= a {
+    return ""
+  }
+  let cut_left = line[a].is_trailing_surrogate()
+  let cut_right = line[b - 1].is_leading_surrogate()
+  if !cut_left && !cut_right {
+    return line[a:b].to_owned()
+  }
+  let first = a + (if cut_left { 1 } else { 0 })
+  let last = b - (if cut_right { 1 } else { 0 })
+  (if cut_left { "�" } else { "" }) +
+  line[first:last].to_owned() +
+  (if cut_right { "�" } else { "" })
+}
