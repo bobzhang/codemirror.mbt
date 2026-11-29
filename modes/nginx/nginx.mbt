@@ -1,242 +1,214 @@
-// nginx configuration mode (port of mode/nginx/nginx.js).
-
 ///|
-using @js {type RegExp}
-
-///|
-fn word_set(s : String) -> Map[String, Unit] {
-  let m = Map([])
-  for w in @js.str_split(s, " ") {
-    m[w] = ()
+let word_styles : Map[String, String] = {
+  let styles = Map([])
+  for
+    (words, style) in [
+      (keywords_important_str, "string-2"),
+      (keywords_block_str, "variable-2"),
+      (keywords_str, "keyword"),
+    ] {
+    for word in words.split(" ") {
+      styles[word.to_owned()] = style
+    }
   }
-  m
+  styles
 }
 
 ///|
-let keywords : Map[String, Unit] = word_set(keywords_str)
+let max_word_length : Int32 = word_styles
+  .keys()
+  .fold(init=0, (n, word) => n.max(word.length()))
 
 ///|
-let keywords_block : Map[String, Unit] = word_set(keywords_block_str)
-
-///|
-let keywords_important : Map[String, Unit] = word_set(keywords_important_str)
-
-///|
-let word_re : RegExp = RegExp::new("[\\w\\$_]")
-
-///|
-let meta_re : RegExp = RegExp::new("[\\w\\\\\\-]")
-
-///|
-let important_re : RegExp = RegExp::new("^\\s*\\w*")
-
-///|
-let digit_re : RegExp = RegExp::new("\\d")
-
-///|
-let unit_re : RegExp = RegExp::new("[\\w.%]")
-
-///|
-let select_op_re : RegExp = RegExp::new("[,.+>*\\/]")
-
-///|
-let punc_re : RegExp = RegExp::new("[;{}:\\[\\]]")
-
-///|
-let brace_semi_re : RegExp = RegExp::new("^[\\{\\};]$")
-
-///|
-priv enum Tok {
+priv enum Phase {
   Base
-  CComment
-  SgmlComment
-  Str(String)
+  Quoted(UInt16)
+  Comment(String)
 }
 
 ///|
-priv struct NginxState {
-  indent_unit : Int32
-  /// The type of the last token (a closure variable of the original).
-  type_ : Ref[String?]
-  mut tokenize : Tok
-  base_indent : Int32
-  stack : Array[String]
+priv enum Context {
+  Block
+  Rule
+  Media
+  MediaBlock
 }
 
 ///|
-fn ret(state : NginxState, style : String?, tp : String?) -> String? {
-  state.type_.val = tp
-  style
+pub struct State {
+  priv mut phase : Phase
+  priv stack : Array[Context]
 }
 
 ///|
-fn token_base(stream : @mode.StringStream, state : NginxState) -> String? {
-  ignore(stream.eat_while_re(word_re))
-  let cur = stream.current()
-  if keywords.contains(cur) {
-    return Some("keyword")
-  } else if keywords_block.contains(cur) {
-    return Some("variable-2")
-  } else if keywords_important.contains(cur) {
-    return Some("string-2")
-  }
-  let ch = stream.next().unwrap_or("")
-  if ch == "@" {
-    ignore(stream.eat_while_re(meta_re))
-    ret(state, Some("meta"), Some(stream.current()))
-  } else if ch == "/" && stream.eat("*") is Some(_) {
-    state.tokenize = CComment
-    run(CComment, stream, state)
-  } else if ch == "<" && stream.eat("!") is Some(_) {
-    state.tokenize = SgmlComment
-    run(SgmlComment, stream, state)
-  } else if ch == "=" {
-    ret(state, None, Some("compare"))
-  } else if (ch == "~" || ch == "|") && stream.eat("=") is Some(_) {
-    ret(state, None, Some("compare"))
-  } else if ch == "\"" || ch == "'" {
-    state.tokenize = Str(ch)
-    run(Str(ch), stream, state)
-  } else if ch == "#" {
-    stream.skip_to_end()
-    ret(state, Some("comment"), Some("comment"))
-  } else if ch == "!" {
-    ignore(stream.match_re(important_re))
-    ret(state, Some("keyword"), Some("important"))
-  } else if digit_re.matches(ch) {
-    ignore(stream.eat_while_re(unit_re))
-    ret(state, Some("number"), Some("unit"))
-  } else if select_op_re.matches(ch) {
-    ret(state, None, Some("select-op"))
-  } else if punc_re.matches(ch) {
-    ret(state, None, Some(ch))
+/// Start highlighting an NGINX configuration.
+pub fn State::new() -> State {
+  { phase: Base, stack: [], }
+}
+
+///|
+fn meta_char(c : UInt16) -> Bool {
+  @lexer.ascii_word(c) || c is ('\\' | '-')
+}
+
+///|
+fn scan(line : String, pos : Int32, accept : (UInt16) -> Bool) -> Int32 {
+  if pos < 0 || pos >= line.length() {
+    pos
   } else {
-    ignore(stream.eat_while_re(meta_re))
-    ret(state, Some("variable"), Some("variable"))
+    @lexer.take_while(line, pos, accept)
   }
 }
 
 ///|
-fn run(tok : Tok, stream : @mode.StringStream, state : NginxState) -> String? {
-  match tok {
-    Base => token_base(stream, state)
-    CComment => {
-      let mut maybe_end = false
-      while stream.next() is Some(ch) {
-        if maybe_end && ch == "/" {
-          state.tokenize = Base
-          break
-        }
-        maybe_end = ch == "*"
-      }
-      ret(state, Some("comment"), Some("comment"))
-    }
-    SgmlComment => {
-      let mut dashes = 0
-      while stream.next() is Some(ch) {
-        if dashes >= 2 && ch == ">" {
-          state.tokenize = Base
-          break
-        }
-        dashes = if ch == "-" { dashes + 1 } else { 0 }
-      }
-      ret(state, Some("comment"), Some("comment"))
-    }
-    Str(quote) => {
-      let mut escaped = false
-      while stream.next() is Some(ch) {
-        if ch == quote && !escaped {
-          break
-        }
-        escaped = !escaped && ch == "\\"
-      }
-      if !escaped {
-        state.tokenize = Base
-      }
-      ret(state, Some("string"), Some("string"))
-    }
-  }
-}
-
-///|
-impl @mode.ModeState for NginxState with fn copy(self) {
-  { ..self, stack: self.stack.copy(), }
-}
-
-///|
-impl @mode.ModeState for NginxState with fn token(self, stream) {
-  let state = self
-  if stream.eat_space() {
-    return None
-  }
-  state.type_.val = None
-  let mut style = run(state.tokenize, stream, state)
-  let type_ = state.type_.val
-  let context = state.stack.last()
-  if type_ == Some("hash") && context == Some("rule") {
-    style = Some("atom")
-  } else if style == Some("variable") {
-    if context == Some("rule") {
-      style = Some("number")
-    } else if context is None || context == Some("@media{") {
-      style = Some("tag")
-    }
-  }
-  if context == Some("rule") && brace_semi_re.matches(type_.unwrap_or("null")) {
-    ignore(state.stack.pop())
-  }
-  if type_ == Some("{") {
-    if context == Some("@media") {
-      state.stack[state.stack.length() - 1] = "@media{"
+fn current(line : String, start : Int32, end : Int32) -> StringView {
+  fn bound(i) {
+    if i < 0 {
+      (line.length() + i).max(0)
     } else {
-      state.stack.push("{")
+      i.min(line.length())
     }
-  } else if type_ == Some("}") {
-    ignore(state.stack.pop())
-  } else if type_ == Some("@media") {
-    state.stack.push("@media")
-  } else if context == Some("{") && type_ != Some("comment") {
-    state.stack.push("rule")
   }
-  style
+  let hi = bound(end)
+  line.unsafe_view(start=bound(start).min(hi), end=hi)
 }
 
 ///|
-let close_re : RegExp = RegExp::new("^\\}")
-
-///|
-impl @mode.ModeState for NginxState with fn indent(self, text_after, _line) {
-  let mut n = self.stack.length()
-  if close_re.matches(text_after) {
-    n -= if self.stack.last() == Some("rule") { 2 } else { 1 }
+fn State::comment(
+  self : State,
+  line : String,
+  pos : Int32,
+  close : String,
+) -> (Int32, String?, StringView) {
+  let text = line.clamped_view(start=pos)
+  if text.find(close) is Some(offset) {
+    self.phase = Base
+    (text.start_offset() + offset + close.length(), Some("comment"), "comment")
+  } else {
+    self.phase = Comment(close)
+    (pos.max(line.length()), Some("comment"), "comment")
   }
-  Some(self.base_indent + n * self.indent_unit)
 }
 
 ///|
-pub fn register() -> Unit {
-  @mode.define_mode("nginx", (config, _) => {
-    let type_ : Ref[String?] = { val: None, }
-    @mode.Mode::new(
-      "nginx",
-      base => {
-        let st : NginxState = {
-          indent_unit: config.indent_unit,
-          type_,
-          tokenize: Base,
-          base_indent: base,
-          stack: [],
-        }
-        st
-      },
-      has_indent=true,
-      electric_chars="}",
-    )
-  })
-  @mode.define_mime("text/x-nginx-conf", @mode.ModeSpec::new("nginx"))
+fn State::quoted(
+  self : State,
+  line : String,
+  pos : Int32,
+  quote : UInt16,
+) -> (Int32, String?, StringView) {
+  let (end, continued) = @lexer.quoted_end(line, pos.max(0), quote)
+  self.phase = if continued { Quoted(quote) } else { Base }
+  (end.max(pos), Some("string"), "")
 }
 
 ///|
-fn init {
-  register()
+fn State::base_token(
+  self : State,
+  line : String,
+  pos : Int32,
+  start : Int32,
+) -> (Int32, String?, StringView) {
+  // The NGINX mode first tries its directive table. For an unknown word it
+  // consumes the following unit in the same token and classifies that unit.
+  let at = scan(line, pos, u => @lexer.ascii_word(u) || u == '$')
+  let word = current(line, start, at)
+  if word.length() <= max_word_length &&
+    word_styles.get(word.to_owned()) is Some(style) {
+    return (at, Some(style), "")
+  }
+  let next = if at < line.length() { at + 1 } else { at }
+  match line.get(at) {
+    Some('@') => {
+      let end = scan(line, next, meta_char)
+      (end, Some("meta"), current(line, start, end))
+    }
+    Some('/') if line.get(next) == Some('*') =>
+      self.comment(line, next + 1, "*/")
+    Some('<') if line.get(next) == Some('!') =>
+      self.comment(line, next + 1, "-->")
+    Some('=') => (next, None, "")
+    Some('~' | '|') if line.get(next) == Some('=') => (next + 1, None, "")
+    Some('"' | '\'' as quote) => self.quoted(line, next, quote)
+    Some('#') => (line.length(), Some("comment"), "comment")
+    Some('!') => {
+      let space = @tokenizer.whitespace_end(line, next)
+      (scan(line, space, @lexer.ascii_word), Some("keyword"), "")
+    }
+    Some('0'..<='9') =>
+      (
+        scan(line, next, u => @lexer.ascii_word(u) || u is ('.' | '%')),
+        Some("number"),
+        "",
+      )
+    Some('{' | '}' | ';') => (next, None, line.unsafe_view(start=at, end=next))
+    Some(',' | '.' | '+' | '>' | '*' | '/' | ':' | '[' | ']') =>
+      (next, None, "")
+    _ => (scan(line, next, meta_char), Some("variable"), "")
+  }
+}
+
+///|
+fn State::read_token(
+  self : State,
+  line : String,
+  pos : Int32,
+  start : Int32,
+) -> (Int32, String?) {
+  if line.get(pos) is Some(c) && @tokenizer.is_space(c) {
+    return (@tokenizer.whitespace_end(line, pos), None)
+  }
+  let (end, raw, kind) = match self.phase {
+    Base => self.base_token(line, pos, start)
+    Quoted(quote) => self.quoted(line, pos, quote)
+    Comment(close) => self.comment(line, pos, close)
+  }
+  let context = self.stack.last()
+  let style = if kind == "hash" && context is Some(Rule) {
+    Some("atom")
+  } else if raw == Some("variable") {
+    match context {
+      Some(Rule) => Some("number")
+      None | Some(MediaBlock) => Some("tag")
+      _ => raw
+    }
+  } else {
+    raw
+  }
+  if context is Some(Rule) && kind is ("{" | "}" | ";") {
+    ignore(self.stack.pop())
+  }
+  match kind {
+    "{" =>
+      if context is Some(Media) {
+        self.stack[self.stack.length() - 1] = MediaBlock
+      } else {
+        self.stack.push(Block)
+      }
+    "}" => ignore(self.stack.pop())
+    "@media" => self.stack.push(Media)
+    _ =>
+      if context is Some(Block) && kind != "comment" {
+        self.stack.push(Rule)
+      }
+  }
+  (end, style)
+}
+
+///|
+/// Highlight one line. A raw token boundary can split a surrogate pair and
+/// advance the rule stack. Run both transitions, assigning the complete scalar
+/// the style of its first code unit.
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+) -> Array[@tokenizer.Span] {
+  @lexer.spans_from_code_units(line, pos => self.read_token(line, pos, pos))
+}
+
+///|
+/// Return line-relative UTF-16 spans for a complete configuration.
+pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new()
+  @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }
