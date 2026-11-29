@@ -526,7 +526,13 @@ ADDON_CASES.runmode_idl_multiplex = () => {
     {open: /@./, close: ";", mode: CodeMirror.getMode(config, "idl")}))
   return runModeTranscript("idl-delimiter-test", "@😀𠮷+;\n@😀IF;")
 }
-ADDON_UPSTREAM.push('mode/brainfuck/brainfuck.js', 'mode/idl/idl.js')
+ADDON_CASES.runmode_troff = async () => {
+  const response = await fetch("/.repos/codemirror5/mode/troff/index.html")
+  const doc = new DOMParser().parseFromString(await response.text(), "text/html")
+  const manual = doc.querySelector("textarea#code").value
+  return runModeTranscript("text/troff", manual + '\n😀name\\m[紫😀]x\r\n.\\\" comment')
+}
+ADDON_UPSTREAM.push('mode/brainfuck/brainfuck.js', 'mode/idl/idl.js', 'mode/troff/troff.js')
 ADDON_UPSTREAM.push('mode/diff/diff.js', 'mode/properties/properties.js', 'mode/go/go.js', 'mode/pascal/pascal.js', 'mode/fortran/fortran.js', 'mode/cmake/cmake.js', 'mode/python/python.js', 'addon/wrap/hardwrap.js', 'addon/scroll/scrollpastend.js',
   'addon/scroll/simplescrollbars.js', 'addon/runmode/runmode.js', 'addon/runmode/colorize.js')
 

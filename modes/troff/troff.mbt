@@ -1,84 +1,88 @@
 // troff mode (port of mode/troff/troff.js).
 
 ///|
-using @js {type RegExp}
-
-///|
-let digit_dash_re : RegExp = RegExp::new("[\\d-]")
-
-///|
-let word_dash_re : RegExp = RegExp::new("[\\w-]")
-
-///|
-let upper_re : RegExp = RegExp::new("[A-Z]")
-
-///|
-let lower_re : RegExp = RegExp::new("[a-z]")
-
-///|
-fn token_base(stream : @mode.StringStream) -> String? {
-  if stream.eat_space() {
-    return None
-  }
-  let sol = stream.sol()
-  let ch = stream.next().unwrap_or("")
-  if ch == "\\" {
-    if ["fB", "fR", "fI", "u", "d", "%", "&"]
-      .iter()
-      .any(s => stream.match_str(s)) {
-      return Some("string")
-    }
-    if stream.match_str("m[") {
-      ignore(stream.skip_to("]"))
-      ignore(stream.next())
-      return Some("string")
-    }
-    if stream.match_str("s+") || stream.match_str("s-") {
-      ignore(stream.eat_while_re(digit_dash_re))
-      return Some("string")
-    }
-    if stream.match_str("(") || stream.match_str("*(") {
-      ignore(stream.eat_while_re(word_dash_re))
-      return Some("string")
-    }
-    return Some("string")
-  }
-  if sol && (ch == "." || ch == "'") {
-    if stream.eat("\\") is Some(_) && stream.eat("\"") is Some(_) {
-      stream.skip_to_end()
-      return Some("comment")
-    }
-  }
-  if sol && ch == "." {
-    if stream.match_str("B ") ||
-      stream.match_str("I ") ||
-      stream.match_str("R ") {
-      return Some("attribute")
-    }
-    if ["TH ", "SH ", "SS ", "HP "].iter().any(s => stream.match_str(s)) {
-      stream.skip_to_end()
-      return Some("quote")
-    }
-    if (stream.matches(upper_re) && stream.matches(upper_re)) ||
-      (stream.matches(lower_re) && stream.matches(lower_re)) {
-      return Some("attribute")
-    }
-  }
-  ignore(stream.eat_while_re(word_dash_re))
-  None
+fn word_end(line : String, start : Int32) -> Int32 {
+  @lexer.take_while(line, start, u => @lexer.ascii_word(u) || u == '-')
 }
 
 ///|
-pub fn register() -> Unit {
-  @mode.define_mode("troff", (_, _) => {
-    @mode.Mode::stateless("troff", token_base)
-  })
-  for mime in ["text/troff", "text/x-troff", "application/x-troff"] {
-    @mode.define_mime(mime, @mode.ModeSpec::new("troff"))
+fn escape_end(line : String, start : Int32) -> Int32 {
+  match line[start:] {
+    ['f', 'B' | 'R' | 'I', ..] => start + 2
+    ['u' | 'd' | '%' | '&', ..] => start + 1
+    ['m', '[', .. name] =>
+      match name.find_code_unit(']') {
+        Some(i) => start + 2 + i + 1
+        None => line.length()
+      }
+    ['s', '+' | '-', ..] =>
+      @lexer.take_while(line, start + 2, u => u is ('0'..<='9' | '-'))
+    ['(', ..] => word_end(line, start + 1)
+    ['*', '(', ..] => word_end(line, start + 2)
+    _ => start
   }
 }
 
 ///|
-fn init {
-  register()
+fn read_token(
+  line : String,
+  pos : Int32,
+  sol : Bool,
+  width : (UInt16) -> Int32,
+) -> (Int32, String?) {
+  let end = @tokenizer.whitespace_end(line, pos)
+  if end > pos || pos >= line.length() {
+    return (end, None)
+  }
+  let c = line[pos]
+  if c == '\\' {
+    return (escape_end(line, pos + 1), Some("string"))
+  }
+  if sol && (c == '.' || c == '\'') {
+    let mut name = pos + 1
+    if line.get(name) == Some('\\') {
+      name += 1
+      if line.get(name) == Some('"') {
+        return (line.length(), Some("comment"))
+      }
+    }
+    if c == '.' {
+      lexmatch line[name:] {
+        (re"^(TH|SH|SS|HP) ", after=_) => return (line.length(), Some("quote"))
+        // Upstream tries a capital pair first, then a lowercase pair from
+        // the cursor reached by that attempt.
+        (re"^([BIR] |[A-Z]{2}|[A-Z]?[a-z]{2})" as request, after=_) =>
+          return (name + request.length(), Some("attribute"))
+        _ => ()
+      }
+    }
+    return (word_end(line, name), None)
+  }
+  (word_end(line, pos + width(c)), None)
+}
+
+///|
+/// Tokenize a troff line into half-open UTF-16 spans on Unicode scalar boundaries.
+///
+/// ```mbt check
+/// test {
+///   assert_eq(@troff.tokenize_line(".PP")[0].style, Some("attribute"))
+/// }
+/// ```
+pub fn tokenize_line(line : String) -> Array[@tokenizer.Span] {
+  @tokenizer.spans(line, pos => {
+    read_token(line, pos, pos == 0, @tokenizer.scalar_width)
+  }).collect()
+}
+
+///|
+/// Tokenize a troff document, returning one span array per source line.
+///
+/// ```mbt check
+/// test {
+///   assert_eq(@troff.tokenize(".PP\r\n").length(), 2)
+/// }
+/// ```
+pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
+  @tokenizer.lines(text).map(tokenize_line).collect()
 }
