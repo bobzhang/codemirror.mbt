@@ -1,46 +1,31 @@
 ///|
-/// Tokenize `text` line by line as "[style text]" runs (unstyled text bare).
 fn tokens(text : String) -> String {
-  let mode = @mode.get_mode(
-    @mode.ModeConfig::new(),
-    @mode.ModeSpec::new("moonbit"),
-  )
-  let state = @mode.start_state(mode)
-  let out = []
-  for line in text.split("\n") {
-    let stream = @mode.StringStream::new(line.to_owned(), tab_size=4)
-    let toks = []
-    while !stream.eol() {
-      let style = state.token(stream)
-      let s = @js.str_slice(stream.string, stream.start, stream.pos)
-      toks.push(
-        match style {
-          Some(st) => "[\{st} \{s}]"
-          None => s
-        },
-      )
-      stream.start = stream.pos
-    }
-    out.push(toks.join(""))
-  }
-  out.join("\n")
+  let state = @moonbit.State::new()
+  text
+  .split("\n")
+  .map(line => {
+    let source = line.to_owned()
+    state
+    .tokenize_line(source, tab_size=4)
+    .map(span => {
+      let body = source[span.start:span.end].to_owned()
+      match span.style {
+        Some(style) => "[\{style} \{body}]"
+        None => body
+      }
+    })
+    .join("")
+  })
+  .join("\n")
 }
 
 ///|
 fn indent_after(text : String) -> Int32 {
-  let mode = @mode.get_mode(
-    @mode.ModeConfig::new(),
-    @mode.ModeSpec::new("moonbit"),
-  )
-  let state = @mode.start_state(mode)
+  let state = @moonbit.State::new()
   for line in text.split("\n") {
-    let stream = @mode.StringStream::new(line.to_owned(), tab_size=4)
-    while !stream.eol() {
-      ignore(state.token(stream))
-      stream.start = stream.pos
-    }
+    ignore(state.tokenize_line(line.to_owned(), tab_size=4))
   }
-  state.indent("", "").unwrap_or(-1)
+  state.indent("").unwrap_or(-1)
 }
 
 ///|
@@ -117,4 +102,34 @@ test "indentation follows brackets" {
   inspect(indent_after("fn f() {\n  g(\n  )\n"), content="2")
   // Inside a string the mode passes (-1): keep the existing indentation.
   inspect(indent_after("let s = \"a {"), content="-1")
+}
+
+///|
+test "UTF-16 callback splits at an escaped supplementary scalar expand to a whole span" {
+  let text = "\"\\😀\""
+  let spans = @moonbit.State::new().tokenize_line(text)
+  assert_eq(spans.map(s => (s.start, s.end, s.style)), [
+    (0, 1, Some("string")),
+    (1, 4, Some("string-2")),
+    (4, 5, Some("string")),
+  ])
+}
+
+///|
+test "character escapes, number bases and labelled argument boundaries" {
+  let text = "'\\u{1F600}' b'\\o123' 0o7U 0b1L 0x_FFUL 42..=7 5.F x?= y~~"
+  let tokens = @moonbit.State::new()
+    .tokenize_line(text)
+    .map(s => (text[s.start:s.end].to_owned(), s.style))
+  for
+    expected in [
+      ("'\\u{1F600}'", Some("string-2")),
+      ("b'\\o123'", Some("string-2")),
+      ("0x_FFUL", Some("number")),
+      ("..=", Some("operator")),
+      ("5.F", Some("number")),
+      ("y~", Some("attribute")),
+    ] {
+    assert_true(tokens.contains(expected))
+  }
 }
