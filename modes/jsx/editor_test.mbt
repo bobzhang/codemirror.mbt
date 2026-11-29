@@ -136,3 +136,83 @@ test "the built-in expression callback still honors a wrapped base state's gette
   ignore(@mode.start_state(editor).token(@mode.StringStream::new("<A/>")))
   assert_true(reads.contains("tokenizeIsBase"))
 }
+
+///|
+priv struct XmlCallbackState {
+  advance_during_indent : Bool
+  mut stream : @mode.StringStream?
+}
+
+///|
+impl @mode.ModeState for XmlCallbackState with fn copy(self) {
+  { ..self, stream: None, }
+}
+
+///|
+impl @mode.ModeState for XmlCallbackState with fn token(self, stream) {
+  self.stream = Some(stream)
+  ignore(stream.next())
+  Some("tag bracket")
+}
+
+///|
+impl @mode.ModeState for XmlCallbackState with fn get(self, key) {
+  if key == "context" {
+    if self.advance_during_indent {
+      return { "startOfLine": true }
+    }
+    if self.stream is Some(stream) {
+      stream.skip_to_end()
+    }
+  }
+  Json::null()
+}
+
+///|
+impl @mode.ModeState for XmlCallbackState with fn indent(self, _, _) {
+  if self.advance_during_indent && self.stream is Some(stream) {
+    stream.skip_to_end()
+  }
+  Some(10)
+}
+
+///|
+test "JSX preserves the live cursor when XML context or indent advances it" {
+  defer @mode.define_mode("xml", @xml.xml_mode)
+  for during_indent in [false, true] {
+    @mode.define_mode("xml", (_, _) => {
+      @mode.Mode::new(
+        "xml",
+        _ => XmlCallbackState::{
+          advance_during_indent: during_indent,
+          stream: None,
+        },
+        has_indent=true,
+      )
+    })
+    let editor = @jsx.jsx_mode(
+      @mode.ModeConfig::new(indent_unit=2),
+      @mode.ModeSpec::new("jsx"),
+    )
+    let state = @mode.start_state(editor)
+    let stream = @mode.StringStream::new(
+      if during_indent {
+        "<A>{x}>"
+      } else {
+        "<>tail"
+      },
+    )
+    assert_eq(state.token(stream), None)
+    assert_eq(state.token(stream), Some("tag bracket"))
+    stream.start = stream.pos
+    assert_eq(state.token(stream), Some("tag bracket"))
+    if during_indent {
+      stream.start = stream.pos
+      assert_eq(state.token(stream), Some("tag bracket"))
+      stream.start = stream.pos
+      assert_eq(state.token(stream), None)
+      assert_eq(state.indent("", ""), Some(10))
+    }
+    assert_eq(stream.pos, stream.string.length())
+  }
+}

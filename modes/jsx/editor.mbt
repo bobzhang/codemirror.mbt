@@ -50,11 +50,17 @@ impl @mode.ModeState for Editor with fn copy(self) {
 impl @mode.ModeState for Editor with fn token(self, stream) {
   let frame = self.routing.frame
   match
-    self.routing.before(frame, stream.string, stream.pos, (child, is_tag) => {
-      self.js_mode.stream_funcs.get("expressionAllowed") is Some(f) &&
-      is_tag() &&
-      f(stream, child) is True
-    }) {
+    self.routing.before(
+      frame,
+      stream.string,
+      stream.pos,
+      (child, is_tag) => {
+        self.js_mode.stream_funcs.get("expressionAllowed") is Some(f) &&
+        is_tag() &&
+        f(stream, child) is True
+      },
+      ends_tag=() => self.routing.closes_tag_at_eol(stream.string, stream.pos),
+    ) {
     Switch => None
     Comment(next) => {
       stream.pos = next
@@ -62,12 +68,12 @@ impl @mode.ModeState for Editor with fn token(self, stream) {
     }
     Delegate => {
       let style = frame.child.token(stream)
-      stream.pos = self.routing.after(
-        frame,
-        style,
-        () => stream.current()[:],
-        stream.pos,
-      )
+      let backup = self.routing.backup_after(frame, style, () => {
+        stream.current()[:]
+      })
+      if backup != 0 {
+        stream.back_up(backup)
+      }
       style
     }
   }

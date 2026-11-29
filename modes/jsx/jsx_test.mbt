@@ -101,3 +101,14 @@ test "a braced JSX expression releases function parameter scope in JSX and TSX" 
     ])
   }
 }
+
+///|
+test "a tag comment closer after a JavaScript line terminator stays in the comment" {
+  for stop in ["\r", "\n", "\u2028", "\u2029"] {
+    let state = @jsx.State::new()
+    ignore(state.tokenize_line("<A /* start"))
+    let line = "text" + stop + "*/ after"
+    assert_eq(styled(state, line), [(line, Some("comment"))])
+    assert_eq(styled(state, "end */ />")[0], ("end */", Some("comment")))
+  }
+}

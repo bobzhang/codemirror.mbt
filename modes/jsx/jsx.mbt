@@ -84,9 +84,15 @@ pub fn State::tokenize_line(
     while true {
       let frame = routing.frame
       match
-        routing.before(frame, line, pos, (child, is_tag) => {
-          child is JsChild(j) && j.expression_allowed(line, pos) && is_tag()
-        }) {
+        routing.before(
+          frame,
+          line,
+          pos,
+          (child, is_tag) => {
+            child is JsChild(j) && j.expression_allowed(line, pos) && is_tag()
+          },
+          ends_tag=() => routing.closes_tag_at_eol(line, pos),
+        ) {
         Switch => continue
         Comment(next) => break (next, Some("comment"))
         Delegate => {
@@ -102,7 +108,8 @@ pub fn State::tokenize_line(
             }
           }
           let (end, style) = read(pos)
-          let next = routing.after(frame, style, () => line[pos:end], end)
+          let next = end -
+            routing.backup_after(frame, style, () => line[pos:end])
           if next > pos {
             break (next, style)
           }

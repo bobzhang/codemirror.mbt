@@ -58,19 +58,22 @@ fn[T] Routing::generic_arrow(
 ) -> Bool {
   if self.generics is Some((source, first, end, result)) &&
     first <= pos &&
-    pos < end &&
-    physical_equal(source, line) {
-    // JS compares strings by value. Retain the current line so an equal
-    // string with different backing is compared only once.
-    self.generics = Some((line, first, end, result))
-    // Starts with another opener before the next > consume the same group.
-    if first == pos {
-      return result
-    }
-    let tail = line.unsafe_view(start=pos + 1, end~)
-    lexmatch tail with longest {
-      (re"^[^<>]*<", after=_) => return result
-      _ => ()
+    pos < end {
+    if physical_equal(source, line) {
+      // On JS an equal string may have different backing. Remember this row.
+      self.generics = Some((line, first, end, result))
+      // Starts with another opener before the next > consume the same group.
+      if first == pos {
+        return result
+      }
+      let tail = line.unsafe_view(start=pos + 1, end~)
+      lexmatch tail with longest {
+        (re"^[^<>]*<", after=_) => return result
+        _ => ()
+      }
+    } else {
+      // A simple tag may return before computing a new group. Drop the old row.
+      self.generics = None
     }
   }
   let (end, result) = for from = pos + 1; from < line.length(); {
@@ -116,6 +119,7 @@ fn[T] Routing::closes_tag_at_eol(
   // Every starting position up to the first > has the same answer. Stop
   // as soon as the next nonspace disproves an end-of-line tag, including
   // when another JSX script follows this one on the same physical line.
+  let pos = slice_index(line, pos)
   if self.tag_end is Some((source, first, end, result)) &&
     first <= pos &&
     pos <= end &&
@@ -123,15 +127,10 @@ fn[T] Routing::closes_tag_at_eol(
     self.tag_end = Some((line, first, end, result))
     return result
   }
-  let mut end = pos
-  while end < line.length() && line[end] != '>' {
-    end += 1
-  }
-  let mut after = end + 1
-  while after < line.length() && @tokenizer.is_space(line[after]) {
-    after += 1
-  }
-  let closes = end < line.length() && after == line.length()
+  let tail = line.unsafe_view(start=pos, end=line.length())
+  let end = tail.find_code_unit('>').map(n => pos + n).unwrap_or(line.length())
+  let closes = end < line.length() &&
+    @lexer.take_while(line, end + 1, @tokenizer.is_space) == line.length()
   self.tag_end = Some((line, pos, end, closes))
   closes
 }
@@ -176,6 +175,7 @@ fn[T] Routing::before(
   line : String,
   pos : Int32,
   allows_tag : (T, () -> Bool) -> Bool,
+  ends_tag~ : () -> Bool,
 ) -> Step {
   let ch = line.get(pos)
   match frame.section {
@@ -200,7 +200,7 @@ fn[T] Routing::before(
             frame.child,
             frame.prev.map(p => p.child),
             tag,
-            () => self.closes_tag_at_eol(line, pos),
+            ends_tag,
           )
           self.frame = {
             child,
@@ -230,15 +230,17 @@ fn[T] Routing::before(
         }
       }
       let cursor = if tag { pos + 2 } else { pos }
-      let mut i = slice_index(line, cursor)
-      let from = i
-      while i < line.length() &&
-            !(line[i] is ('\r' | '\n' | '\u2028' | '\u2029')) {
-        if line[i] == '*' && line.get(i + 1) == Some('/') {
+      let from = slice_index(line, cursor)
+      let text = line.unsafe_view(start=from, end=line.length())
+      if text.find("*/") is Some(close) {
+        let before = text.unsafe_view(start=0, end=close)
+        if before.find_code_unit('\r') is None &&
+          before.find_code_unit('\n') is None &&
+          before.find_code_unit('\u2028') is None &&
+          before.find_code_unit('\u2029') is None {
           frame.section = Tag
-          return Comment(cursor + (i - from) + 2)
+          return Comment(cursor + close + 2)
         }
-        i += 1
       }
       Comment(line.length())
     }
@@ -263,12 +265,12 @@ fn style_has_tag(style : String) -> Bool {
 }
 
 ///|
-fn[T] Routing::after(
+// XML text can consume an opening expression brace in its last token.
+fn[T] Routing::backup_after(
   self : Routing[T],
   frame : Frame[T],
   style : String?,
   current_token : () -> StringView,
-  end : Int32,
 ) -> Int32 {
   match frame.section {
     JavaScript(Some(depth)) if style is (None | Some("")) => {
@@ -298,10 +300,10 @@ fn[T] Routing::after(
       } else if style is (None | Some("")) {
         let current = current_token()
         if current.find_code_unit('{') is Some(stop) {
-          return end - (current.length() - stop)
+          return current.length() - stop
         }
       }
     _ => ()
   }
-  end
+  0
 }
