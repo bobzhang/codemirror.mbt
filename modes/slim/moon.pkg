@@ -5,6 +5,8 @@ import {
   "bobzhang/codemirror/modes/htmlmixed",
   "bobzhang/codemirror/modes/css",
   "bobzhang/codemirror/modes/coffeescript",
+  "bobzhang/codemirror/modes/stylus",
+  "bobzhang/codemirror/modes/textile",
   "bobzhang/codemirror/modes/javascript",
   "bobzhang/codemirror/modes/markdown",
 }
@@ -19,6 +21,9 @@ import {
 import {
   "bobzhang/codemirror/modes/pug",
   "bobzhang/codemirror/modes/go",
+} for "test"
+
+import {
   "bobzhang/codemirror/modes/cmake",
 } for "test"
 

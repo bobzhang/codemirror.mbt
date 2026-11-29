@@ -14,7 +14,7 @@ impl @mode.ModeState for Editor with fn copy(self) {
   fn copy(c : Child) -> Child {
     { ..c, state: @mode.copy_state(c.state), }
   }
-  {
+  Editor::{
     model: {
       ..self.model,
       html_state: copy(self.model.html_state),
@@ -54,8 +54,10 @@ impl @mode.ModeState for Editor with fn token(self, s) {
     child: (c, stream, offset) => {
       match offset {
         None => {
+          s.start = stream.start
           s.pos = stream.pos
           let t = c.state.token(s)
+          stream.start = s.start
           stream.pos = s.pos
           t
         }

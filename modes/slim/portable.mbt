@@ -1,0 +1,188 @@
+///|
+/// An embedded filter reads one raw callback from its current physical line.
+/// A reader returns an end offset and a style. It can yield an empty token
+/// while changing its own state.
+pub struct Filter {
+  priv reader : (@tokenizer.Line) -> (Int32, Int32) -> (Int32, String?)
+  priv blank : () -> Unit
+}
+
+///|
+pub fn Filter::new(
+  reader : (@tokenizer.Line) -> (Int32, Int32) -> (Int32, String?),
+  blank~ : () -> Unit = () => (),
+) -> Filter {
+  { reader, blank, }
+}
+
+///|
+priv enum Embedded {
+  Ruby(@ruby.State)
+  Other(Filter)
+}
+
+///|
+fn Embedded::reader(
+  self : Embedded,
+  line : @tokenizer.Line,
+) -> (Int32, Int32) -> (Int32, String?) {
+  match self {
+    Ruby(s) => s.raw_line_reader(line)
+    Other(filter) => (filter.reader)(line)
+  }
+}
+
+///|
+pub struct State {
+  priv model : SlimState[Embedded]
+}
+
+///|
+pub fn State::new(
+  indent_unit~ : Int32 = 2,
+  resolve_filter? : (String) -> Filter?,
+) -> State {
+  fn fresh(name : String) -> Embedded {
+    if name == "ruby" {
+      return Ruby(@ruby.State::new(indent_unit~))
+    }
+    if resolve_filter is Some(resolve) && resolve(name) is Some(filter) {
+      return Other(filter)
+    }
+    let filter = match name {
+      "html" => {
+        let s = @htmlmixed.State::new(indent_unit~)
+        Filter::new(line => s.raw_line_reader(line))
+      }
+      "javascript" => {
+        let s = @javascript.State::new(indent_unit~)
+        Filter::new(line => s.raw_line_reader(line))
+      }
+      "css" | "less" | "scss" => {
+        let dialect : @css.Dialect = match name {
+          "less" => Less
+          "scss" => Scss
+          _ => Css
+        }
+        let s = @css.State::new(dialect~, indent_unit~)
+        Filter::new(line => s.raw_line_reader(line))
+      }
+      "coffee" => {
+        let s = @coffeescript.State::new(indent_unit~)
+        Filter::new(line => s.raw_line_reader(line))
+      }
+      "styl" => {
+        let s = @stylus.State::new(indent_unit~)
+        Filter::new(line => s.raw_line_reader(line))
+      }
+      "textile" => {
+        let s = @textile.State::new()
+        Filter::new(line => s.raw_line_reader(line), blank=() => {
+          ignore(s.tokenize_line(""))
+        })
+      }
+      "markdown" => {
+        let s = @markdown.State::new(indent_unit~)
+        // Slim hands Markdown a fresh StringStream for every callback, even on
+        // the same line. Markdown uses that identity to reset its block state.
+        Filter::new(
+          line => (start, pos) => s.raw_line_reader(line)(start, pos),
+          blank=() => ignore(s.tokenize_line("")),
+        )
+      }
+      _ => Filter::new(line => (_, _) => (line.text.length(), None))
+    }
+    Other(filter)
+  }
+  {
+    model: SlimState::new({
+      fresh,
+      at_base: c => c is Ruby(s) && s.at_base(),
+      has_parent: c => c is Ruby(s) && s.has_parent_context(),
+    }),
+  }
+}
+
+///|
+/// Token spans have UTF-16 offsets and never split a supplementary character.
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+  tab_size~ : Int32 = 8,
+) -> Array[@tokenizer.Span] {
+  if line.is_empty() {
+    if self.model.sub_state is Some(Other(s)) {
+      (s.blank)()
+    }
+    return []
+  }
+  let source = @tokenizer.Line::new(line, tab_size~)
+  let mut active : (Embedded, Int32?, (Int32, Int32) -> (Int32, String?))? = None
+  @lexer.spans_from_code_units(line, start => {
+    let stream : Stream[Embedded] = {
+      string: line,
+      start,
+      pos: start,
+      line_start: 0,
+      slice: (a, b) => line.clamped_view(start=a, end=b).to_owned(),
+      column_at: at => source.column(at),
+      find_column: (end, goal) => {
+        let mut col = 0
+        let mut i = 0
+        while i < end && col < goal {
+          col += if line[i] == '\t' {
+            source.tab_size() - col % source.tab_size()
+          } else {
+            1
+          }
+          i += 1
+        }
+        i
+      },
+      child: (child, s, offset) => {
+        let origin = offset.unwrap_or(0)
+        let read = match active {
+          Some((prev, at, read)) if physical_equal(prev, child) && at == offset =>
+            read
+          _ => {
+            let visible = if origin == 0 {
+              source
+            } else {
+              @tokenizer.Line::new(
+                line.clamped_view(start=origin).to_owned(),
+                tab_size~,
+              )
+            }
+            let read = child.reader(visible)
+            active = Some((child, offset, read))
+            read
+          }
+        }
+        let (end, style) = read(s.start - origin, s.pos - origin)
+        s.pos = end + origin
+        style
+      },
+    }
+    for _ in 0..<10 {
+      let style = self.model.token(stream)
+      if stream.pos > start {
+        break (stream.pos, style)
+      }
+    } nobreak {
+      abort("Slim mode did not advance")
+    }
+  })
+}
+
+///|
+pub fn tokenize(
+  text : String,
+  indent_unit~ : Int32 = 2,
+  tab_size~ : Int32 = 8,
+  resolve_filter? : (String) -> Filter?,
+) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new(indent_unit~, resolve_filter?)
+  @tokenizer.lines(text)
+  .map(line => state.tokenize_line(line, tab_size~))
+  .collect()
+}

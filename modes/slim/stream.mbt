@@ -1,7 +1,7 @@
 ///|
 priv struct Stream[T] {
   string : String
-  start : Int32
+  mut start : Int32
   mut pos : Int32
   line_start : Int32
   slice : (Int32, Int32) -> String

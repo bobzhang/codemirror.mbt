@@ -444,6 +444,19 @@ pub fn State::tokenize_line(
 }
 
 ///|
+/// A single Textile callback. Its tokenizer can hand off at the same position.
+pub fn State::raw_line_reader(
+  self : State,
+  source : @tokenizer.Line,
+) -> (Int32, Int32) -> (Int32, String?) {
+  (_, pos) => {
+    let cur : Cursor = { line: source.text, pos, }
+    let style = self.read(cur, pos == source.start)
+    (cur.pos, style)
+  }
+}
+
+///|
 /// Highlight a Textile document with line-relative UTF-16 offsets.
 pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
   let state = State::new()

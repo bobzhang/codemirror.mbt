@@ -24,36 +24,50 @@ pub fn State::tokenize_line(
   line : String,
   tab_size~ : Int32 = 8,
 ) -> Array[@tokenizer.Span] {
-  let source = @tokenizer.Line::new(line, tab_size~)
-  let words = self.conf.words(line)
+  let read = self.raw_line_reader(@tokenizer.Line::new(line, tab_size~))
   @lexer.spans_from_code_units(line, pos => {
+    let (end, style) = read(pos, pos)
+    if end == pos {
+      read(pos, pos)
+    } else {
+      (end, style)
+    }
+  })
+}
+
+///|
+/// Read one Stylus transition, including zero-width callbacks.
+pub fn State::raw_line_reader(
+  self : State,
+  source : @tokenizer.Line,
+) -> (Int32, Int32) -> (Int32, String?) {
+  let line = source.text
+  let words = self.conf.words(line)
+  (start, pos) => {
     let stream : Stream = {
       string: line,
       words,
-      start: pos,
+      start,
       pos,
-      line_start: 0,
+      line_start: source.start,
       indent: () => source.indentation(),
       slice: (a, b) => {
-        if a < b &&
+        if a >= 0 &&
+          b <= line.length() &&
+          a < b &&
           (
             line[a].is_trailing_surrogate() ||
             line[b - 1].is_leading_surrogate()
           ) {
           "\uFFFD"
         } else {
-          line[a:b].to_owned()
+          line.clamped_view(start=a, end=b).to_owned()
         }
       },
     }
     let style = self.read(stream)
-    if stream.pos == pos {
-      let next = self.read(stream)
-      (stream.pos, next)
-    } else {
-      (stream.pos, style)
-    }
-  })
+    (stream.pos, style)
+  }
 }
 
 ///|
