@@ -137,7 +137,7 @@ fn Routing::observe(
   self : Routing,
   style : String?,
   current : String,
-  tag_name : String?,
+  tag_name : () -> String?,
   at_eol : Bool,
   known : (String) -> Bool,
   select : (String, String) -> String,
@@ -146,13 +146,13 @@ fn Routing::observe(
   // its tagName from the full token, including in a closing tag.
   let tag = tag_style(style)
   if tag &&
-    tag_name is Some(name) &&
-    !name.is_empty() &&
-    known(name) &&
+    !current.is_empty() &&
     !current
     .code_units()
     .iter()
-    .any(c => @tokenizer.is_space(c) || c is ('<' | '>' | '/')) {
+    .any(c => @tokenizer.is_space(c) || c is ('<' | '>' | '/')) &&
+    tag_name() is Some(name) &&
+    known(name) {
     self.in_tag = Some({ name, reversed: @list.List([]), })
   } else if self.in_tag is Some(it) {
     if tag && current.has_suffix(">") {
