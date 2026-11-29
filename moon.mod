@@ -13,3 +13,7 @@ keywords = [ "editor", "codemirror" ]
 description = "A MoonBit port of CodeMirror 5, targeting the JavaScript backend"
 
 preferred_target = "js"
+
+import {
+  "moonbit-community/unicode-data@0.8.1",
+}
