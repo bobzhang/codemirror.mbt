@@ -17,7 +17,7 @@ priv struct Columns {
   indentation : Int32
   whitespace_end : Int32
   mut searches : Map[(String, Bool), DelimiterHits]?
-  mut backslashes : Array[(Int32, Int32)]?
+  mut backslashes : @sorted_map.SortedMap[Int32, Int32]?
   mut last_offset : Int32
   mut last_column : Int32
 }
@@ -133,11 +133,9 @@ pub fn Line::find_literal(
 }
 
 ///|
-priv struct DelimiterHits {
-  mut offsets : Array[Int32]
-  mut origin : Int32
-  mut finished : Bool
-}
+// Each key is a known hit (or the physical line length for a miss).
+// Its value is the earliest checked offset whose search has that result.
+type DelimiterHits = @sorted_map.SortedMap[Int32, Int32]
 
 ///|
 fn Line::cached_find(
@@ -160,60 +158,31 @@ fn Line::cached_find(
   }
   let start = self.offset + from
   let key = (needle, unescaped)
-  let index = match searches.get(key) {
-    Some(found) => found
-    None => {
-      let fresh = { offsets: [], origin: start, finished: false, }
-      searches[key] = fresh
-      fresh
+  let ranges = searches.get_or_init(key, () => @sorted_map.SortedMap([]))
+  let length = physical.text.length()
+  let hit = match ranges.first_ge(start) {
+    Some((hit, first)) if first <= start => hit
+    next => {
+      // A needle can overlap the start of the next checked interval. Search
+      // far enough to include every occurrence starting in this unknown gap.
+      let (next_hit, first) = next.unwrap_or((length, length))
+      let limit = first + (needle.length() - 1).min(length - first)
+      let hit = next_occurrence(
+        physical.text,
+        needle,
+        start,
+        limit,
+        0,
+        unescaped,
+      ).unwrap_or(next_hit)
+      ranges[hit] = start
+      hit
     }
   }
-  // Start where the first caller reads. Only a rewind across that origin
-  // needs the earlier part; fill it once without disturbing later offsets.
-  if start < index.origin {
-    let earlier = []
-    for cursor = 0; cursor < index.origin; {
-      guard next_occurrence(physical.text, needle, cursor, 0, unescaped)
-        is Some(i) &&
-        i < index.origin else {
-        break
-      }
-      earlier.push(i)
-      continue i + 1
-    }
-    earlier.append(index.offsets)
-    index.offsets = earlier
-    index.origin = 0
-  }
-  let hit = if index.offsets.last() is Some(last) && start <= last {
-    let i = match index.offsets.binary_search(start) {
-      Ok(i) | Err(i) => i
-    }
-    Some(index.offsets[i])
+  if hit < length && hit - self.offset <= self.text.length() - needle.length() {
+    Some(hit - self.offset)
   } else {
-    let mut cursor = index.offsets
-      .last()
-      .map(i => i + 1)
-      .unwrap_or(index.origin)
-    while !index.finished {
-      match next_occurrence(physical.text, needle, cursor, 0, unescaped) {
-        Some(i) => {
-          index.offsets.push(i)
-          if i >= start {
-            break Some(i)
-          }
-          cursor = i + 1
-        }
-        None => index.finished = true
-      }
-    } nobreak {
-      None
-    }
-  }
-  match hit {
-    Some(i) if i - self.offset <= self.text.length() - needle.length() =>
-      Some(i - self.offset)
-    _ => None
+    None
   }
 }
 
@@ -225,30 +194,24 @@ fn Columns::backslash_run(self : Columns, pos : Int32) -> (Int32, Int32) {
   let runs = match self.backslashes {
     Some(known) => known
     None => {
-      let runs = []
-      for i = 0; i < self.text.length(); {
-        guard self.text
-          .unsafe_view(start=i, end=self.text.length())
-          .find_code_unit('\\')
-          is Some(delta) else {
-          break
-        }
-        let start = i + delta
-        let mut end = start + 1
-        while end < self.text.length() && self.text[end] == '\\' {
-          end += 1
-        }
-        runs.push((start, end))
-        continue end
-      }
+      let runs = @sorted_map.SortedMap([])
       self.backslashes = Some(runs)
       runs
     }
   }
-  let i = match runs.binary_search_by(run => run.1.compare(pos)) {
-    Ok(i) | Err(i) => i
+  if runs.first_ge(pos) is Some((end, start)) && start < pos {
+    return (start, end)
   }
-  runs[i]
+  let mut start = pos - 1
+  while start > 0 && self.text[start - 1] == '\\' {
+    start -= 1
+  }
+  let mut end = pos
+  while end < self.text.length() && self.text[end] == '\\' {
+    end += 1
+  }
+  runs[end] = start
+  (start, end)
 }
 
 ///|
@@ -265,12 +228,12 @@ fn next_occurrence(
   line : String,
   needle : String,
   pos : Int32,
+  limit : Int32,
   origin : Int32,
   unescaped : Bool,
 ) -> Int32? {
-  for i = pos; i <= line.length(); {
-    guard line.unsafe_view(start=i, end=line.length()).find(needle[:])
-      is Some(delta) else {
+  for i = pos; i < limit; {
+    guard line.unsafe_view(start=i, end=limit).find(needle[:]) is Some(delta) else {
       return None
     }
     let hit = i + delta
@@ -293,7 +256,7 @@ pub fn closing_delimiter(
   guard !needle.is_empty() && from >= 0 && from <= line.length() else {
     return (None, false)
   }
-  let hit = next_occurrence(line, needle, from, from, true)
+  let hit = next_occurrence(line, needle, from, line.length(), from, true)
   (hit, hit is None && escaped_at(line, from, line.length()))
 }
 

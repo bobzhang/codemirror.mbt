@@ -93,6 +93,16 @@ identical output.
 every push): the port's pages may only fail tests that upstream also fails,
 and the addon transcripts must match.
 
+### Markdown tokenization
+
+The editor resolves fenced languages synchronously from the registered modes
+when it reads an opening fence. Standalone Markdown includes JavaScript,
+TypeScript, JSON, JSON-LD, CSS dialects and HTML. Pass `resolve_fence` to
+`@markdown.State::new` to supply a stateful tokenizer for another language.
+An unknown language receives Markdown’s code style. Emphasis uses the
+punctuation ranges from the pinned CodeMirror 5.65.21 Markdown mode, which
+examines a single UTF-16 code unit on either side of the delimiter.
+
 ### Known differences
 
 - **Unicode line separators in TOML strings.** The tokenizer consumes U+2028

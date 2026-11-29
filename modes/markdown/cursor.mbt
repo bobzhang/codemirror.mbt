@@ -351,7 +351,7 @@ fn first_of(
 
 ///|
 fn[T] Cursor::continued_title(self : Cursor[T], closing : String) -> Bool {
-  guard closing.get(0) is Some(marker) else { return false }
+  let marker = closing.get(0)
   let line = self.string
   let from = slice_index(line, self.pos)
   let first = @tokenizer.whitespace_end(line, from)
@@ -360,7 +360,13 @@ fn[T] Cursor::continued_title(self : Cursor[T], closing : String) -> Bool {
     dot(c) {
     first + 2
   } else {
-    @lexer.take_while(line, first, c => c != marker && c != '\\')
+    @lexer.take_while(line, first, c => Some(c) != marker && c != '\\')
+  }
+  // A raw callback before offset zero exposes an empty opening delimiter.
+  // Its title ends with the body itself, just as an empty closing literal does.
+  guard marker is Some(marker) else {
+    self.pos += end - from
+    return end > from
   }
   if end > first && line.get(end) == Some(marker) {
     self.pos += end + 1 - from

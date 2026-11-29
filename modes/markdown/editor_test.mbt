@@ -106,3 +106,46 @@ test "shortening the visible input behind a link cursor keeps its raw position" 
   assert_eq(state.token(line), Some("error"))
   assert_eq(line.pos, 3)
 }
+
+///|
+test "negative raw starts use slice semantics for an HTML markdown attribute" {
+  let state = @mode.start_state(
+    @mode.get_mode(@mode.ModeConfig::new(), @mode.ModeSpec::new("markdown")),
+  )
+  let line = @mode.StringStream::new("<div markdown=1>")
+  line.start = -1
+  while !line.eol() {
+    ignore(state.token(line))
+    line.start = line.pos
+  }
+  assert_eq(state.token(@mode.StringStream::new("*text*")), None)
+}
+
+///|
+test "a continued link title can begin in a parent's virtual prefix" {
+  let state = @mode.start_state(
+    @mode.get_mode(@mode.ModeConfig::new(), @mode.ModeSpec::new("markdown")),
+  )
+  let definition = @mode.StringStream::new("[r]: u")
+  while !definition.eol() {
+    definition.start = definition.pos
+    ignore(state.token(definition))
+  }
+  let line = @mode.StringStream::new("**")
+  line.pos = -2
+  assert_eq(state.token(line), Some("string"))
+  assert_eq(line.pos, 0)
+}
+
+///|
+test "a closing fence consumes its suffix relative to a signed stream position" {
+  let state = @mode.start_state(
+    @mode.get_mode(@mode.ModeConfig::new(), @mode.ModeSpec::new("markdown")),
+  )
+  ignore(state.token(@mode.StringStream::new("~~~")))
+  let closer = @mode.StringStream::new("~~~")
+  closer.pos = -3
+  assert_eq(state.token(closer), Some("comment"))
+  assert_eq(closer.pos, 0)
+  assert_eq(state.token(@mode.StringStream::new("*after*")), Some("em"))
+}

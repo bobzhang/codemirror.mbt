@@ -365,3 +365,14 @@ test "plain fences use the opener's whitespace and a delegated mode retains its 
     assert_true(styles(js.tokenize_line("*after*")).contains(Some("em")))
   }
 }
+
+///|
+test "JavaScript fences skip comment closers inside a string" {
+  let s = @markdown.State::new()
+  ignore(s.tokenize_line("~~~javascript"))
+  let text = "/*a*/'" + "*/".repeat(1024) + "'/*b*/"
+  let spans = s.tokenize_line(text)
+  assert_eq(styles(spans), [Some("comment"), Some("string"), Some("comment")])
+  assert_eq(spans[1].start, 5)
+  assert_eq(spans[1].end, text.length() - 5)
+}

@@ -676,7 +676,7 @@ fn[T] inline_normal(stream : Cursor[T], st : MdState[T]) -> String? {
   if conf.xml && ch == "<" && stream.html_open() {
     let end = stream.find_gt()
     if end != -1 {
-      let from = stream.start.max(0).min(end)
+      let from = slice_index(stream.string, stream.start).min(end)
       if markdown_attribute(stream.string, from, end) {
         st.md_inside = true
       }
@@ -990,7 +990,7 @@ fn[T] MdState::read(
       stream.pos += end - from
       return None
     }
-    stream.skip_to_end()
+    stream.pos += stream.string.length() - from
     if self.conf.highlight_formatting {
       self.formatting = Some(["code-block"])
     }

@@ -7,3 +7,22 @@ test "local delimiter searches leave the physical line unindexed" {
   assert_true(line.columns.searches is None)
   assert_true(line.columns.backslashes is None)
 }
+
+///|
+test "sparse lookups index only requested delimiter and backslash ranges" {
+  let unqueried = "*/a\\b".repeat(1024)
+  let text = "*/" + unqueried + "*/" + "\\".repeat(512) + "'"
+  let line = Line::new(text)
+  let end = 2 + unqueried.length()
+  assert_eq(line.find_literal("*/", 0), Some(0))
+  assert_eq(line.find_literal("*/", end), Some(end))
+  assert_eq(line.columns.searches.unwrap()[("*/", false)].length(), 2)
+  assert_eq(line.segment(1, end + 1).find_literal("*/", end - 1), None)
+  assert_eq(line.find_literal("*/", 3), Some(7))
+  assert_eq(line.columns.searches.unwrap()[("*/", false)].length(), 3)
+  let slashes = end + 2
+  let close = slashes + 512
+  assert_eq(line.closing_delimiter("'", slashes + 2), (Some(close), false))
+  assert_eq(line.closing_delimiter("'", slashes + 1), (None, false))
+  assert_eq(line.columns.backslashes.unwrap().length(), 1)
+}
