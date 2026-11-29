@@ -545,6 +545,7 @@ fn State::reader(
     start: 0,
     pos: 0,
     width,
+    closing_delimiter: (needle, from) => source.closing_delimiter(needle, from),
     find_literal: (needle, from) => source.find_literal(needle, from),
     slice: (start, end) => @lexer.scalar_slice(line, start, end),
     // A host may consume a prefix of the word before calling CSS. U+212A

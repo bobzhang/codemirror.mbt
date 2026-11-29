@@ -1,49 +1,34 @@
-// reStructuredText mode (port of mode/rst/rst.js).
-
 ///|
-fn re(s : String) -> @js.RegExp {
-  @js.RegExp::new(s)
-}
-
-// The `rst` overlay: inline markup on top of `rst-base`.
-
-///|
-let non_word_or_end_re : @js.RegExp = re("\\W+|$")
-
-///|
-fn overlay_token(stream : @mode.StringStream) -> String? {
-  if stream.matches(rx_strong) &&
-    stream.matches(non_word_or_end_re, consume=false) {
+fn overlay_token(stream : Cursor) -> String? {
+  if stream.matches(Strong) && stream.matches(NonWordOrEnd, consume=false) {
     return Some("strong")
   }
-  if stream.matches(rx_emphasis) &&
-    stream.matches(non_word_or_end_re, consume=false) {
+  if stream.matches(Emphasis) && stream.matches(NonWordOrEnd, consume=false) {
     return Some("em")
   }
-  if stream.matches(rx_literal) &&
-    stream.matches(non_word_or_end_re, consume=false) {
+  if stream.matches(Literal) && stream.matches(NonWordOrEnd, consume=false) {
     return Some("string-2")
   }
-  if stream.matches(rx_number) {
+  if stream.matches(Number) {
     return Some("number")
   }
-  if stream.matches(rx_positive) {
+  if stream.matches(Positive) {
     return Some("positive")
   }
-  if stream.matches(rx_negative) {
+  if stream.matches(Negative) {
     return Some("negative")
   }
-  if stream.matches(rx_uri) {
+  if stream.matches(Uri) {
     return Some("link")
   }
   while stream.next() is Some(_) {
-    if stream.matches(rx_strong, consume=false) ||
-      stream.matches(rx_emphasis, consume=false) ||
-      stream.matches(rx_literal, consume=false) ||
-      stream.matches(rx_number, consume=false) ||
-      stream.matches(rx_positive, consume=false) ||
-      stream.matches(rx_negative, consume=false) ||
-      stream.matches(rx_uri, consume=false) {
+    if stream.matches(Strong, consume=false) ||
+      stream.matches(Emphasis, consume=false) ||
+      stream.matches(Literal, consume=false) ||
+      stream.matches(Number, consume=false) ||
+      stream.matches(Positive, consume=false) ||
+      stream.matches(Negative, consume=false) ||
+      stream.matches(Uri, consume=false) {
       break
     }
   }
@@ -67,7 +52,6 @@ priv enum Phase {
 }
 
 ///|
-#derive(Eq)
 priv enum Tok {
   Normal
   Explicit
@@ -77,285 +61,254 @@ priv enum Tok {
 }
 
 ///|
-priv struct Local {
-  mode : @mode.Mode
-  local : &@mode.ModeState
+priv enum Language {
+  Python
+  Tex
 }
 
 ///|
-priv struct Ctx {
+priv struct Ctx[L] {
   phase : Phase?
   stage : Int32
-  inner : Local?
+  inner : L?
 }
 
 ///|
-priv struct Conf {
-  python : @mode.Mode
-  stex : @mode.Mode
-}
-
-///|
-priv struct RstState {
-  conf : Conf
+priv struct Base[L] {
+  start_inner : (Language) -> L
   mut tok : Tok
-  mut ctx : Ctx
-  mut tmp : Local?
+  mut ctx : Ctx[L]
+  mut tmp : L?
   mut tmp_stex : Bool
   mut tmp_py : Bool
 }
 
 ///|
-fn context(phase : Phase, stage : Int32) -> Ctx {
+fn[L] Base::new(start_inner : (Language) -> L) -> Base[L] {
+  {
+    start_inner,
+    tok: Normal,
+    ctx: { phase: None, stage: 0, inner: None, },
+    tmp: None,
+    tmp_stex: false,
+    tmp_py: false,
+  }
+}
+
+///|
+fn[L] context(phase : Phase, stage : Int32) -> Ctx[L] {
   { phase: Some(phase), stage, inner: None, }
 }
 
 ///|
-let empty_ctx : Ctx = { phase: None, stage: 0, inner: None, }
-
-///|
-fn change(state : RstState, tok : Tok, ctx? : Ctx) -> Unit {
+fn[L] change(state : Base[L], tok : Tok, ctx? : Ctx[L]) -> Unit {
   state.tok = tok
-  state.ctx = ctx.unwrap_or(empty_ctx)
+  state.ctx = ctx.unwrap_or({ phase: None, stage: 0, inner: None, })
 }
 
 ///|
-fn change_mode(state : RstState, mode : @mode.Mode) -> Unit {
+fn[L] change_mode(state : Base[L], lang : Language) -> Unit {
   change(state, ToMode, ctx={
     phase: None,
     stage: 0,
-    inner: Some({ mode, local: @mode.start_state(mode), }),
+    inner: Some((state.start_inner)(lang)),
   })
 }
 
 ///|
-fn stage(state : RstState) -> Int32 {
+fn[L] stage(state : Base[L]) -> Int32 {
   state.ctx.stage
 }
 
 ///|
-fn in_phase(
-  state : RstState,
-  stream : @mode.StringStream,
+fn[L] in_phase(
+  state : Base[L],
+  stream : Cursor,
   p : Phase,
-  r : @js.RegExp,
+  r : Pattern,
 ) -> Bool {
   state.ctx.phase == Some(p) || stream.matches(r, consume=false)
 }
 
 ///|
-let colon_re : @js.RegExp = re("^:")
-
-///|
-let math_re : @js.RegExp = re("^(?:math|latex)")
-
-///|
-let colon_tick_re : @js.RegExp = re("^:`")
-
-///|
-let tick_re : @js.RegExp = re("^`")
-
-///|
-let tick_colon_re : @js.RegExp = re("^`:")
-
-///|
-let underscores_re : @js.RegExp = re("^_?_?")
-
-///|
-let non_word_re : @js.RegExp = re("^\\W$")
-
-///|
-let tick_underscore_re : @js.RegExp = re("^`_")
-
-///|
-let python_re : @js.RegExp = re("^python")
-
-///|
-let latex_line_re : @js.RegExp = re("^latex\\s*$")
-
-///|
-let python_line_re : @js.RegExp = re("^python\\s*$")
-
-///|
-fn peek_non_word(stream : @mode.StringStream) -> Bool {
-  match stream.peek() {
-    None => true
-    Some(c) => non_word_re.matches(c)
-  }
+fn peek_non_word(stream : Cursor) -> Bool {
+  stream.pos >= stream.line.length() ||
+  (stream.line.get(stream.pos) is Some(c) && !@lexer.ascii_word(c))
 }
 
 ///|
-fn to_normal(stream : @mode.StringStream, state : RstState) -> String? {
+fn[L] to_normal(
+  stream : Cursor,
+  state : Base[L],
+  read_inner : (L, Cursor) -> String?,
+) -> String? {
   let mut token = None
-  if stream.sol() && stream.matches(rx_examples, consume=false) {
-    change_mode(state, state.conf.python)
-  } else if stream.sol() && stream.matches(rx_explicit) {
+  if stream.sol() && stream.matches(Examples, consume=false) {
+    change_mode(state, Python)
+  } else if stream.sol() && stream.matches(Explicit) {
     change(state, Explicit)
     token = Some("meta")
-  } else if stream.sol() && stream.matches(rx_section) {
+  } else if stream.sol() && stream.matches(Section) {
     change(state, Normal)
     token = Some("header")
-  } else if in_phase(state, stream, RolePre, rx_role_pre) {
+  } else if in_phase(state, stream, RolePre, RolePre) {
     match stage(state) {
       0 => {
         change(state, Normal, ctx=context(RolePre, 1))
-        ignore(stream.matches(colon_re))
+        ignore(stream.matches(Colon))
         token = Some("meta")
       }
       1 => {
         change(state, Normal, ctx=context(RolePre, 2))
-        ignore(stream.matches(rx_name))
+        ignore(stream.matches(Name))
         token = Some("keyword")
-        if math_re.matches(stream.current()) {
+        if stream.current_starts("math") || stream.current_starts("latex") {
           state.tmp_stex = true
         }
       }
       2 => {
         change(state, Normal, ctx=context(RolePre, 3))
-        ignore(stream.matches(colon_tick_re))
+        ignore(stream.matches(ColonTick))
         token = Some("meta")
       }
       3 => {
         if state.tmp_stex {
           state.tmp_stex = false
-          state.tmp = Some({
-            mode: state.conf.stex,
-            local: @mode.start_state(state.conf.stex),
-          })
+          state.tmp = Some((state.start_inner)(Tex))
         }
         match state.tmp {
           Some(tmp) =>
-            if stream.peek() == Some("`") {
+            if stream.line.get(stream.pos) == Some('`') {
               change(state, Normal, ctx=context(RolePre, 4))
               state.tmp = None
             } else {
-              token = tmp.local.token(stream)
+              token = read_inner(tmp, stream)
             }
           None => {
             change(state, Normal, ctx=context(RolePre, 4))
-            ignore(stream.matches(rx_text2))
+            ignore(stream.matches(Text2))
             token = Some("string")
           }
         }
       }
       4 => {
         change(state, Normal, ctx=context(RolePre, 5))
-        ignore(stream.matches(tick_re))
+        ignore(stream.matches(Tick))
         token = Some("meta")
       }
       5 => {
         change(state, Normal, ctx=context(RolePre, 6))
-        ignore(stream.matches(rx_tail))
+        ignore(stream.matches(Tail))
       }
       _ => change(state, Normal)
     }
-  } else if in_phase(state, stream, RoleSuf, rx_role_suf) {
+  } else if in_phase(state, stream, RoleSuf, RoleSuf) {
     match stage(state) {
       0 => {
         change(state, Normal, ctx=context(RoleSuf, 1))
-        ignore(stream.matches(tick_re))
+        ignore(stream.matches(Tick))
         token = Some("meta")
       }
       1 => {
         change(state, Normal, ctx=context(RoleSuf, 2))
-        ignore(stream.matches(rx_text2))
+        ignore(stream.matches(Text2))
         token = Some("string")
       }
       2 => {
         change(state, Normal, ctx=context(RoleSuf, 3))
-        ignore(stream.matches(tick_colon_re))
+        ignore(stream.matches(TickColon))
         token = Some("meta")
       }
       3 => {
         change(state, Normal, ctx=context(RoleSuf, 4))
-        ignore(stream.matches(rx_name))
+        ignore(stream.matches(Name))
         token = Some("keyword")
       }
       4 => {
         change(state, Normal, ctx=context(RoleSuf, 5))
-        ignore(stream.matches(colon_re))
+        ignore(stream.matches(Colon))
         token = Some("meta")
       }
       5 => {
         change(state, Normal, ctx=context(RoleSuf, 6))
-        ignore(stream.matches(rx_tail))
+        ignore(stream.matches(Tail))
       }
       _ => change(state, Normal)
     }
-  } else if in_phase(state, stream, Role, rx_role) {
+  } else if in_phase(state, stream, Role, Role) {
     match stage(state) {
       0 => {
         change(state, Normal, ctx=context(Role, 1))
-        ignore(stream.matches(colon_re))
+        ignore(stream.matches(Colon))
         token = Some("meta")
       }
       1 => {
         change(state, Normal, ctx=context(Role, 2))
-        ignore(stream.matches(rx_name))
+        ignore(stream.matches(Name))
         token = Some("keyword")
       }
       2 => {
         change(state, Normal, ctx=context(Role, 3))
-        ignore(stream.matches(colon_re))
+        ignore(stream.matches(Colon))
         token = Some("meta")
       }
       3 => {
         change(state, Normal, ctx=context(Role, 4))
-        ignore(stream.matches(rx_tail))
+        ignore(stream.matches(Tail))
       }
       _ => change(state, Normal)
     }
-  } else if in_phase(state, stream, SubstitutionRef, rx_substitution_ref) {
+  } else if in_phase(state, stream, SubstitutionRef, SubstitutionRef) {
     match stage(state) {
       0 => {
         change(state, Normal, ctx=context(SubstitutionRef, 1))
-        ignore(stream.matches(rx_substitution_text))
+        ignore(stream.matches(SubstitutionText))
         token = Some("variable-2")
       }
       1 => {
         change(state, Normal, ctx=context(SubstitutionRef, 2))
-        if stream.matches(underscores_re) {
+        if stream.matches(Underscores) {
           token = Some("link")
         }
       }
       _ => change(state, Normal)
     }
-  } else if stream.matches(rx_footnote_ref) {
+  } else if stream.matches(FootnoteRef) {
     change(state, Normal)
     token = Some("quote")
-  } else if stream.matches(rx_citation_ref) {
+  } else if stream.matches(CitationRef) {
     change(state, Normal)
     token = Some("quote")
-  } else if stream.matches(rx_link_ref1) {
+  } else if stream.match_reference() {
     change(state, Normal)
     if peek_non_word(stream) {
       token = Some("link")
     }
-  } else if in_phase(state, stream, LinkRef2, rx_link_ref2) {
+  } else if in_phase(state, stream, LinkRef2, LinkRef2) {
     match stage(state) {
       0 =>
         if peek_non_word(stream) {
           change(state, Normal, ctx=context(LinkRef2, 1))
         } else {
-          ignore(stream.matches(rx_link_ref2))
+          ignore(stream.matches(LinkRef2))
         }
       1 => {
         change(state, Normal, ctx=context(LinkRef2, 2))
-        ignore(stream.matches(tick_re))
+        ignore(stream.matches(Tick))
         token = Some("link")
       }
       2 => {
         change(state, Normal, ctx=context(LinkRef2, 3))
-        ignore(stream.matches(rx_text2))
+        ignore(stream.matches(Text2))
       }
       3 => {
         change(state, Normal, ctx=context(LinkRef2, 4))
-        ignore(stream.matches(tick_underscore_re))
+        ignore(stream.matches(TickUnderscore))
         token = Some("link")
       }
       _ => change(state, Normal)
     }
-  } else if stream.matches(rx_verbatim) {
+  } else if stream.matches(Verbatim) {
     change(state, Verbatim)
   } else if stream.next() is Some(_) {
     change(state, Normal)
@@ -364,80 +317,80 @@ fn to_normal(stream : @mode.StringStream, state : RstState) -> String? {
 }
 
 ///|
-fn to_explicit(stream : @mode.StringStream, state : RstState) -> String? {
+fn[L] to_explicit(stream : Cursor, state : Base[L]) -> String? {
   let mut token = None
-  if in_phase(state, stream, Substitution, rx_substitution) {
+  if in_phase(state, stream, Substitution, Substitution) {
     match stage(state) {
       0 => {
         change(state, Explicit, ctx=context(Substitution, 1))
-        ignore(stream.matches(rx_substitution_text))
+        ignore(stream.matches(SubstitutionText))
         token = Some("variable-2")
       }
       1 => {
         change(state, Explicit, ctx=context(Substitution, 2))
-        ignore(stream.matches(rx_substitution_sepa))
+        ignore(stream.matches(SubstitutionSepa))
       }
       2 => {
         change(state, Explicit, ctx=context(Substitution, 3))
-        ignore(stream.matches(rx_substitution_name))
+        ignore(stream.matches(SubstitutionName))
         token = Some("keyword")
       }
       3 => {
         change(state, Explicit, ctx=context(Substitution, 4))
-        ignore(stream.matches(rx_substitution_tail))
+        ignore(stream.matches(SubstitutionTail))
         token = Some("meta")
       }
       _ => change(state, Normal)
     }
-  } else if in_phase(state, stream, Directive, rx_directive) {
+  } else if in_phase(state, stream, Directive, Directive) {
     match stage(state) {
       0 => {
         change(state, Explicit, ctx=context(Directive, 1))
-        ignore(stream.matches(rx_directive_name))
+        ignore(stream.matches(DirectiveName))
         token = Some("keyword")
-        if math_re.matches(stream.current()) {
+        if stream.current_starts("math") || stream.current_starts("latex") {
           state.tmp_stex = true
-        } else if python_re.matches(stream.current()) {
+        } else if stream.current_starts("python") {
           state.tmp_py = true
         }
       }
       1 => {
         change(state, Explicit, ctx=context(Directive, 2))
-        ignore(stream.matches(rx_directive_tail))
+        ignore(stream.matches(DirectiveTail))
         token = Some("meta")
-        if stream.matches(latex_line_re) || state.tmp_stex {
+        if stream.matches(LatexLine) || state.tmp_stex {
           state.tmp_stex = false
-          change_mode(state, state.conf.stex)
+          change_mode(state, Tex)
         }
       }
       2 => {
         change(state, Explicit, ctx=context(Directive, 3))
-        if stream.matches(python_line_re) || state.tmp_py {
+        if stream.matches(PythonLine) || state.tmp_py {
           state.tmp_py = false
-          change_mode(state, state.conf.python)
+          change_mode(state, Python)
         }
       }
       _ => change(state, Normal)
     }
-  } else if in_phase(state, stream, Link, rx_link) {
+  } else if in_phase(state, stream, Link, Link) {
     match stage(state) {
       0 => {
         change(state, Explicit, ctx=context(Link, 1))
-        ignore(stream.matches(rx_link_head))
-        ignore(stream.matches(rx_link_name))
+        ignore(stream.matches(LinkHead))
+        ignore(stream.matches(LinkName))
         token = Some("link")
       }
       1 => {
         change(state, Explicit, ctx=context(Link, 2))
-        ignore(stream.matches(rx_link_tail))
+        ignore(stream.matches(LinkTail))
         token = Some("meta")
       }
       _ => change(state, Normal)
     }
-  } else if stream.matches(rx_footnote) {
+  } else if stream.matches(Footnote) {
     change(state, Normal)
     token = Some("quote")
-  } else if stream.matches(rx_citation) {
+  } else if stream.matches(Citation) {
     change(state, Normal)
     token = Some("quote")
   } else {
@@ -454,11 +407,7 @@ fn to_explicit(stream : @mode.StringStream, state : RstState) -> String? {
 }
 
 ///|
-fn as_block(
-  stream : @mode.StringStream,
-  state : RstState,
-  token : String,
-) -> String? {
+fn[L] as_block(stream : Cursor, state : Base[L], token : String) -> String? {
   if stream.eol() || stream.eat_space() {
     stream.skip_to_end()
     Some(token)
@@ -469,7 +418,11 @@ fn as_block(
 }
 
 ///|
-fn to_mode(stream : @mode.StringStream, state : RstState) -> String? {
+fn[L] to_mode(
+  stream : Cursor,
+  state : Base[L],
+  read_inner : (L, Cursor) -> String?,
+) -> String? {
   match state.ctx.inner {
     Some(inner) => {
       if stream.sol() {
@@ -478,7 +431,7 @@ fn to_mode(stream : @mode.StringStream, state : RstState) -> String? {
         }
         return None
       }
-      inner.local.token(stream)
+      read_inner(inner, stream)
     }
     None => {
       change(state, Normal)
@@ -488,83 +441,16 @@ fn to_mode(stream : @mode.StringStream, state : RstState) -> String? {
 }
 
 ///|
-impl @mode.ModeState for RstState with fn copy(self) {
-  let ctx = match self.ctx.inner {
-    Some(inner) =>
-      {
-        phase: None,
-        stage: 0,
-        inner: Some({ mode: inner.mode, local: @mode.copy_state(inner.local), }),
-      }
-    None => self.ctx
-  }
-  let tmp = match self.tmp {
-    Some(t) => Some({ mode: t.mode, local: @mode.copy_state(t.local), })
-    None => None
-  }
-  // The original's copy keeps only `tok`, `ctx` and `tmp`.
-  { ..self, ctx, tmp, tmp_stex: false, tmp_py: false, }
-}
-
-///|
-impl @mode.ModeState for RstState with fn token(self, stream) {
+fn[L] Base::read(
+  self : Base[L],
+  stream : Cursor,
+  read_inner : (L, Cursor) -> String?,
+) -> String? {
   match self.tok {
-    Normal => to_normal(stream, self)
+    Normal => to_normal(stream, self, read_inner)
     Explicit => to_explicit(stream, self)
     Comment => as_block(stream, self, "comment")
     Verbatim => as_block(stream, self, "meta")
-    ToMode => to_mode(stream, self)
+    ToMode => to_mode(stream, self, read_inner)
   }
-}
-
-///|
-impl @mode.ModeState for RstState with fn inner_mode(self) {
-  match (self.tmp, self.ctx.inner) {
-    (Some(t), _) => Some((t.mode, t.local))
-    (None, Some(i)) => Some((i.mode, i.local))
-    _ => None
-  }
-}
-
-///|
-pub fn register() -> Unit {
-  @mode.define_mode("rst", (config, spec) => {
-    let backdrop = match spec.get("backdrop") {
-      Some(String(b)) if b != "" => @mode.ModeSpec::new(b)
-      Some(Object(_) as j) => @mode.ModeSpec::from_json(j)
-      _ => @mode.ModeSpec::new("rst-base")
-    }
-    @mode.overlay_mode(
-      @mode.get_mode(config, backdrop),
-      @mode.Mode::stateless("rst-overlay", overlay_token),
-      combine=true,
-    )
-  })
-  @mode.define_mode("rst-base", (config, _) => {
-    let conf : Conf = {
-      python: @mode.get_mode(config, @mode.ModeSpec::new("python")),
-      stex: @mode.get_mode(config, @mode.ModeSpec::new("stex")),
-    }
-    @mode.Mode::new(
-      "rst-base",
-      _ => {
-        let st : RstState = {
-          conf,
-          tok: Normal,
-          ctx: empty_ctx,
-          tmp: None,
-          tmp_stex: false,
-          tmp_py: false,
-        }
-        st
-      },
-      has_inner_mode=true,
-    )
-  })
-  @mode.define_mime("text/x-rst", @mode.ModeSpec::new("rst"))
-}
-
-///|
-fn init {
-  register()
 }

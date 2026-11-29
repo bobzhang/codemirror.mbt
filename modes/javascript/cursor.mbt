@@ -4,6 +4,8 @@ priv struct Cursor {
   mut pos : Int32
   mut start : Int32
   line_start : Int32
+  closing_delimiter : (String, Int32) -> (Int32?, Bool)
+  find_literal : (String, Int32) -> Int32?
   whitespace_end : () -> Int32
   column : () -> Int32
   indentation : () -> Int32

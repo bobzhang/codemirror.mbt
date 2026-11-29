@@ -1,243 +1,290 @@
-// Jinja2 templates mode (port of mode/jinja2/jinja2.js).
+///|
+let keywords : Set[String] = Set::from_array([
+  "and", "as", "block", "endblock", "by", "cycle", "debug", "else", "elif", "extends",
+  "filter", "endfilter", "firstof", "do", "for", "endfor", "if", "endif", "ifchanged",
+  "endifchanged", "ifequal", "endifequal", "ifnotequal", "set", "raw", "endraw",
+  "endifnotequal", "in", "include", "load", "not", "now", "or", "parsed", "regroup",
+  "reversed", "spaceless", "call", "endcall", "macro", "endmacro", "endspaceless",
+  "ssi", "templatetag", "openblock", "closeblock", "openvariable", "closevariable",
+  "without", "context", "openbrace", "closebrace", "opencomment", "closecomment",
+  "widthratio", "url", "with", "endwith", "get_current_language", "trans", "endtrans",
+  "noop", "blocktrans", "endblocktrans", "get_available_languages", "get_current_language_bidi",
+  "pluralize", "autoescape", "endautoescape",
+])
 
 ///|
-using @js {type RegExp}
-
-///|
-let keywords : RegExp = RegExp::new(
-  "((" +
-  [
-    "and", "as", "block", "endblock", "by", "cycle", "debug", "else", "elif", "extends",
-    "filter", "endfilter", "firstof", "do", "for", "endfor", "if", "endif", "ifchanged",
-    "endifchanged", "ifequal", "endifequal", "ifnotequal", "set", "raw", "endraw",
-    "endifnotequal", "in", "include", "load", "not", "now", "or", "parsed", "regroup",
-    "reversed", "spaceless", "call", "endcall", "macro", "endmacro", "endspaceless",
-    "ssi", "templatetag", "openblock", "closeblock", "openvariable", "closevariable",
-    "without", "context", "openbrace", "closebrace", "opencomment", "closecomment",
-    "widthratio", "url", "with", "endwith", "get_current_language", "trans", "endtrans",
-    "noop", "blocktrans", "endblocktrans", "get_available_languages", "get_current_language_bidi",
-    "pluralize", "autoescape", "endautoescape",
-  ].join(")|(") +
-  "))\\b",
-)
-
-///|
-let operator : RegExp = RegExp::new("^[+\\-*&%=<>!?|~^]")
-
-///|
-let sign : RegExp = RegExp::new("^[:\\[\\(\\{]")
-
-///|
-let atom : RegExp = RegExp::new("((true)|(false))\\b")
-
-///|
-let number : RegExp = RegExp::new("^(\\d[+\\-\\*\\/])?\\d+(\\.\\d+)?")
-
-///|
-let comment_close_re : RegExp = RegExp::new("\\#|}")
-
-///|
-let tag_open_re : RegExp = RegExp::new("\\{|%")
-
-///|
-priv struct JinjaState {
-  mut incomment : Bool
-  /// The closing character of the current tag ("true" for line statements).
-  mut intag : String?
-  mut line_tag : Bool
-  mut operator : Bool
-  mut sign : Bool
-  mut instring : String?
-  mut inbraces : Int32
-  mut inbrackets : Int32
+priv enum Tag {
+  Statement
+  Expression
+  Line
 }
 
 ///|
-fn skip_comment(stream : @mode.StringStream, state : JinjaState) -> Unit {
-  if !stream.skip_to("#}") {
-    stream.skip_to_end()
+pub struct State {
+  priv mut comment : Bool
+  priv mut tag : Tag?
+  priv mut value_after : Bool
+  priv mut quote : UInt16?
+  priv mut parens : Int32
+  priv mut brackets : Int32
+}
+
+///|
+pub fn State::new() -> State {
+  {
+    comment: false,
+    tag: None,
+    value_after: false,
+    quote: None,
+    parens: 0,
+    brackets: 0,
+  }
+}
+
+///|
+fn raw_next(line : String, pos : Int32) -> Int32 {
+  if pos < line.length() {
+    pos + 1
   } else {
-    ignore(stream.eat_while_re(comment_close_re))
-    state.incomment = false
+    pos
   }
 }
 
 ///|
-fn token_base(stream : @mode.StringStream, state : JinjaState) -> String? {
-  let ch = stream.peek()
-  if state.incomment {
-    skip_comment(stream, state)
-    return Some("comment")
+fn slice_from(line : String, pos : Int32) -> Int32 {
+  if pos < 0 {
+    (line.length() + pos).max(0)
+  } else {
+    pos.min(line.length())
   }
-  match state.intag {
-    Some(intag) => {
-      // After operator
-      if state.operator {
-        state.operator = false
-        if stream.matches(atom) {
-          return Some("atom")
-        }
-        if stream.matches(number) {
-          return Some("number")
-        }
-      }
-      // After sign
-      if state.sign {
-        state.sign = false
-        if stream.matches(atom) {
-          return Some("atom")
-        }
-        if stream.matches(number) {
-          return Some("number")
-        }
-      }
-      match state.instring {
-        Some(q) => {
-          if ch == Some(q) {
-            state.instring = None
-          }
-          ignore(stream.next())
-          return Some("string")
-        }
-        None => ()
-      }
-      if ch == Some("'") || ch == Some("\"") {
-        state.instring = ch
-        ignore(stream.next())
-        return Some("string")
-      } else if state.inbraces > 0 && ch == Some(")") {
-        ignore(stream.next())
-        state.inbraces -= 1
-      } else if ch == Some("(") {
-        ignore(stream.next())
-        state.inbraces += 1
-      } else if state.inbrackets > 0 && ch == Some("]") {
-        ignore(stream.next())
-        state.inbrackets -= 1
-      } else if ch == Some("[") {
-        ignore(stream.next())
-        state.inbrackets += 1
-      } else if !state.line_tag &&
-        (
-          stream.match_str(intag + "}") ||
-          (stream.eat("-") is Some(_) && stream.match_str(intag + "}"))
-        ) {
-        state.intag = None
-        return Some("tag")
-      } else if stream.matches(operator) {
-        state.operator = true
-        return Some("operator")
-      } else if stream.matches(sign) {
-        state.sign = true
-      } else {
-        if stream.column() == 1 && state.line_tag && stream.matches(keywords) {
-          // allow nospace after tag before the keyword
-          return Some("keyword")
-        }
-        if stream.eat(" ") is Some(_) || stream.sol() {
-          if stream.matches(keywords) {
-            return Some("keyword")
-          }
-          if stream.matches(atom) {
-            return Some("atom")
-          }
-          if stream.matches(number) {
-            return Some("number")
-          }
-          if stream.sol() {
-            ignore(stream.next())
-          }
-        } else {
-          ignore(stream.next())
-        }
-      }
-      return Some("variable")
-    }
-    None => ()
-  }
-  if stream.eat("{") is Some(_) {
-    if stream.eat("#") is Some(_) {
-      state.incomment = true
-      skip_comment(stream, state)
-      return Some("comment")
+}
+
+///|
+fn value(line : String, pos : Int32, keyword~ : Bool) -> (Int32, String)? {
+  let from = slice_from(line, pos)
+  guard line.get(from) is Some(c) else { return None }
+  if c is ('0'..<='9') {
+    let first = if line.get(from + 1) is Some('+' | '-' | '*' | '/') &&
+      line.get(from + 2) is Some('0'..<='9') {
+      from + 2
     } else {
-      match stream.eat_re(tag_open_re) {
-        Some(c) => {
-          // Cache close tag
-          state.intag = Some(if c == "{" { "}" } else { c })
-          state.inbraces = 0
-          state.inbrackets = 0
-          ignore(stream.eat("-"))
-          return Some("tag")
-        }
-        None => ()
+      from
+    }
+    let digits = @lexer.take_while(line, first + 1, c => c is ('0'..<='9'))
+    let end = if line.get(digits) == Some('.') &&
+      line.get(digits + 1) is Some('0'..<='9') {
+      @lexer.take_while(line, digits + 2, c => c is ('0'..<='9'))
+    } else {
+      digits
+    }
+    return Some((pos + (end - from), "number"))
+  }
+  guard c is ('a'..<='z') && (keyword || c is ('t' | 'f')) else { return None }
+  let end = @lexer.take_while(line, from + 1, @lexer.ascii_word)
+  let word = line.unsafe_view(start=from, end~).to_owned()
+  if keyword && keywords.contains(word) {
+    Some((pos + (end - from), "keyword"))
+  } else if word is ("true" | "false") {
+    Some((pos + (end - from), "atom"))
+  } else {
+    None
+  }
+}
+
+///|
+fn State::comment_end(self : State, line : String, pos : Int32) -> Int32 {
+  let from = pos.max(0).min(line.length())
+  if line.unsafe_view(start=from, end=line.length()).find("#}") is Some(offset) {
+    self.comment = false
+    @lexer.take_while(line, from + offset + 2, c => c is ('#' | '}'))
+  } else {
+    line.length()
+  }
+}
+
+///|
+fn State::inside(
+  self : State,
+  line : String,
+  pos : Int32,
+  tag : Tag,
+  origin : Int32,
+  column : () -> Int32,
+) -> (Int32, String?) {
+  if self.value_after {
+    self.value_after = false
+    if value(line, pos, keyword=false) is Some((end, style)) {
+      return (end, Some(style))
+    }
+  }
+  let c = line.get(pos)
+  if self.quote is Some(q) {
+    if c == Some(q) {
+      self.quote = None
+    }
+    return (raw_next(line, pos), Some("string"))
+  }
+  if c is Some('\'' | '"') {
+    self.quote = c
+    return (pos + 1, Some("string"))
+  }
+  match c {
+    Some(')') if self.parens > 0 => {
+      self.parens -= 1
+      return (pos + 1, Some("variable"))
+    }
+    Some('(') => {
+      self.parens += 1
+      return (pos + 1, Some("variable"))
+    }
+    Some(']') if self.brackets > 0 => {
+      self.brackets -= 1
+      return (pos + 1, Some("variable"))
+    }
+    Some('[') => {
+      self.brackets += 1
+      return (pos + 1, Some("variable"))
+    }
+    _ => ()
+  }
+  let mut i = pos
+  if !(tag is Line) {
+    if c == Some('-') {
+      i += 1
+    }
+    let closing : UInt16 = if tag is Expression { '}' } else { '%' }
+    let at = slice_from(line, i)
+    if line.get(at) == Some(closing) &&
+      line.get(at + 1) == Some('}') &&
+      slice_from(line, i + 2) - at == 2 {
+      self.tag = None
+      return (i + 2, Some("tag"))
+    }
+  }
+  match line.get(slice_from(line, i)) {
+    Some(
+      '+'
+      | '-'
+      | '*'
+      | '&'
+      | '%'
+      | '='
+      | '<'
+      | '>'
+      | '!'
+      | '?'
+      | '|'
+      | '~'
+      | '^',
+    ) => {
+      self.value_after = true
+      return (i + 1, Some("operator"))
+    }
+    Some(':' | '[' | '(' | '{') => {
+      self.value_after = true
+      return (i + 1, Some("variable"))
+    }
+    _ => ()
+  }
+  // The editor column query updates its stream cache even in expression tags.
+  if column() == 1 &&
+    tag is Line &&
+    value(line, i, keyword=true) is Some((end, "keyword")) {
+    return (end, Some("keyword"))
+  }
+  let space = line.get(i) == Some(' ')
+  if space || i == origin {
+    if space {
+      i += 1
+    }
+    if value(line, i, keyword=true) is Some((end, style)) {
+      return (end, Some(style))
+    }
+    if i == origin {
+      i = raw_next(line, i)
+    }
+  } else {
+    i = raw_next(line, i)
+  }
+  (i, Some("variable"))
+}
+
+///|
+fn State::read(
+  self : State,
+  line : String,
+  pos : Int32,
+  origin : Int32,
+  column : () -> Int32,
+) -> (Int32, String?) {
+  let (end, style) = if self.comment {
+    (self.comment_end(line, pos), Some("comment"))
+  } else if self.tag is Some(t) {
+    self.inside(line, pos, t, origin, column)
+  } else if line.get(pos) == Some('{') {
+    match line.get(pos + 1) {
+      Some('#') => {
+        self.comment = true
+        (self.comment_end(line, pos + 2), Some("comment"))
       }
+      Some('{' | '%' as t) => {
+        self.tag = Some(if t == '{' { Expression } else { Statement })
+        self.parens = 0
+        self.brackets = 0
+        (
+          if line.get(pos + 2) == Some('-') {
+            pos + 3
+          } else {
+            pos + 2
+          },
+          Some("tag"),
+        )
+      }
+      _ => (raw_next(line, pos + 1), None)
     }
-  } else if stream.eat("#") is Some(_) {
-    // Line statements
-    if stream.peek() == Some("#") {
-      stream.skip_to_end()
-      return Some("comment")
-    } else if !stream.eol() {
-      state.intag = Some("true")
-      state.line_tag = true
-      state.inbraces = 0
-      state.inbrackets = 0
-      return Some("tag")
+  } else if line.get(pos) == Some('#') {
+    if line.get(pos + 1) == Some('#') {
+      (line.length(), Some("comment"))
+    } else if pos + 1 < line.length() {
+      self.tag = Some(Line)
+      self.parens = 0
+      self.brackets = 0
+      (pos + 1, Some("tag"))
+    } else {
+      (pos + 1, None)
     }
+  } else {
+    (raw_next(line, pos), None)
   }
-  ignore(stream.next())
-  None
-}
-
-///|
-impl @mode.ModeState for JinjaState with fn copy(self) {
-  { ..self, }
-}
-
-///|
-impl @mode.ModeState for JinjaState with fn token(self, stream) {
-  let state = self
-  let style = token_base(stream, state)
-  if stream.eol() &&
-    state.line_tag &&
-    state.instring is None &&
-    state.inbraces == 0 &&
-    state.inbrackets == 0 {
-    // Close line statement at the EOL
-    state.intag = None
-    state.line_tag = false
+  if end >= line.length() &&
+    self.tag is Some(Line) &&
+    self.quote is None &&
+    self.parens == 0 &&
+    self.brackets == 0 {
+    self.tag = None
   }
-  style
+  (end, style)
 }
 
 ///|
-pub fn register() -> Unit {
-  @mode.define_mode("jinja2", (_, _) => {
-    @mode.Mode::new(
-      "jinja2",
-      _ => {
-        let st : JinjaState = {
-          incomment: false,
-          intag: None,
-          line_tag: false,
-          operator: false,
-          sign: false,
-          instring: None,
-          inbraces: 0,
-          inbrackets: 0,
-        }
-        st
-      },
-      block_comment_start="{#",
-      block_comment_end="#}",
-      line_comment="##",
-    )
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+  tab_size~ : Int32 = 8,
+) -> Array[@tokenizer.Span] {
+  let source = @tokenizer.Line::new(line, tab_size~)
+  @lexer.spans_from_code_units(line, pos => {
+    self.read(line, pos, 0, () => source.column(pos))
   })
-  @mode.define_mime("text/jinja2", @mode.ModeSpec::new("jinja2"))
 }
 
 ///|
-fn init {
-  register()
+pub fn tokenize(
+  text : String,
+  tab_size~ : Int32 = 8,
+) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new()
+  @tokenizer.lines(text)
+  .map(line => state.tokenize_line(line, tab_size~))
+  .collect()
 }

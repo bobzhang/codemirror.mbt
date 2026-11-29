@@ -1,252 +1,120 @@
-// Turtle (RDF) mode (port of mode/turtle/turtle.js).
-
 ///|
-using @js {type RegExp}
-
-///|
-let keywords : RegExp = RegExp::new("^(?:@prefix|@base|a)$", flags="i")
-
-///|
-let operator_chars : RegExp = RegExp::new("[*+\\-<>=&|]")
-
-///|
-let iri_guard_re : RegExp = RegExp::new("^[\\s\\u00a0=]")
-
-///|
-let iri_re : RegExp = RegExp::new("^[^\\s\\u00a0>]*>?")
-
-///|
-let punc_re : RegExp = RegExp::new("[{}\\(\\),\\.;\\[\\]]")
-
-///|
-let word_re : RegExp = RegExp::new("[_\\w\\d]")
-
-///|
-/// Contexts are shared between copies of the state, as in the original.
-priv struct Ctx {
-  prev : Ctx?
-  indent : Int32
-  mut col : Int32
-  type_ : String
-  mut align : Bool?
+pub struct State {
+  priv mut quote : UInt16?
 }
 
 ///|
-priv enum Tok {
-  Base
-  Literal(String)
+/// Start a Turtle RDF document.
+pub fn State::new() -> State {
+  { quote: None, }
 }
 
 ///|
-priv struct TurtleState {
-  indent_unit : Int32
-  /// A closure variable of the original, shared by all states.
-  cur_punc : Ref[String?]
-  mut tokenize : Tok
-  mut context : Ctx?
-  mut indent : Int32
+fn State::read_literal(
+  self : State,
+  line : String,
+  pos : Int32,
+  q : UInt16,
+) -> (Int32, String?) {
+  let (end, closed) = @rdf.literal(line, pos, q)
+  self.quote = if closed { None } else { Some(q) }
+  (end, Some("string"))
 }
 
 ///|
-fn token_base(stream : @mode.StringStream, state : TurtleState) -> String? {
-  let ch = stream.next().unwrap_or("")
-  state.cur_punc.val = None
-  if ch == "<" && !stream.matches(iri_guard_re, consume=false) {
-    ignore(stream.match_re(iri_re))
-    Some("atom")
-  } else if ch == "\"" || ch == "'" {
-    state.tokenize = Literal(ch)
-    token_literal(ch, stream, state)
-  } else if punc_re.matches(ch) {
-    state.cur_punc.val = Some(ch)
-    None
-  } else if ch == "#" {
-    stream.skip_to_end()
-    Some("comment")
-  } else if operator_chars.matches(ch) {
-    ignore(stream.eat_while_re(operator_chars))
-    None
-  } else if ch == ":" {
-    Some("operator")
-  } else {
-    ignore(stream.eat_while_re(word_re))
-    if stream.peek() == Some(":") {
-      Some("variable-3")
-    } else {
-      let word = stream.current()
-      if keywords.matches(word) {
-        return Some("meta")
-      }
-      if ch >= "A" && ch <= "Z" {
-        Some("comment")
-      } else {
-        Some("keyword")
-      }
+fn operator(c : UInt16) -> Bool {
+  c is ('*' | '+' | '-' | '<' | '>' | '=' | '&' | '|')
+}
+
+///|
+fn directive(line : String, start : Int32, end : Int32) -> Bool {
+  let from = @rdf.slice_index(start, line.length())
+  let length = @rdf.slice_index(end, line.length()) - from
+  let word = match length {
+    1 => "a"
+    5 => "@base"
+    7 => "@prefix"
+    _ => return false
+  }
+  for i in 0..<length {
+    let c = line[from + i]
+    if c != word[i] && !(c is ('A'..<='Z') && c + 32 == word[i]) {
+      return false
     }
   }
+  true
 }
 
 ///|
-fn token_literal(
-  quote : String,
-  stream : @mode.StringStream,
-  state : TurtleState,
-) -> String? {
-  let mut escaped = false
-  while stream.next() is Some(ch) {
-    if ch == quote && !escaped {
-      state.tokenize = Base
-      break
-    }
-    escaped = !escaped && ch == "\\"
+fn State::read(
+  self : State,
+  line : String,
+  pos : Int32,
+  token_start : Int32,
+) -> (Int32, String?) {
+  let ch = line.get(pos)
+  if ch is Some(c) && @tokenizer.is_space(c) {
+    return (@tokenizer.whitespace_end(line, pos), None)
   }
-  Some("string")
-}
-
-///|
-fn push_context(state : TurtleState, type_ : String, col : Int32) -> Unit {
-  state.context = Some({
-    prev: state.context,
-    indent: state.indent,
-    col,
-    type_,
-    align: None,
-  })
-}
-
-///|
-fn pop_context(state : TurtleState) -> Unit {
-  match state.context {
-    Some(c) => {
-      state.indent = c.indent
-      state.context = c.prev
-    }
-    None => ()
+  if self.quote is Some(q) {
+    return self.read_literal(line, pos, q)
   }
-}
-
-///|
-let value_style_re : RegExp = RegExp::new("atom|string|variable")
-
-///|
-impl @mode.ModeState for TurtleState with fn copy(self) {
-  { ..self, }
-}
-
-///|
-impl @mode.ModeState for TurtleState with fn token(self, stream) {
-  let state = self
-  if stream.sol() {
-    match state.context {
-      Some(c) if c.align is None => c.align = Some(false)
-      _ => ()
-    }
-    state.indent = stream.indentation()
-  }
-  if stream.eat_space() {
-    return None
-  }
-  let style = match state.tokenize {
-    Base => token_base(stream, state)
-    Literal(q) => token_literal(q, stream, state)
-  }
-  if style != Some("comment") {
-    match state.context {
-      Some(c) if c.align is None && c.type_ != "pattern" => c.align = Some(true)
-      _ => ()
-    }
-  }
-  let is_pattern = fn() {
-    match state.context {
-      Some(c) => c.type_ == "pattern"
-      None => false
-    }
-  }
-  match state.cur_punc.val {
-    Some("(") => push_context(state, ")", stream.column())
-    Some("[") => push_context(state, "]", stream.column())
-    Some("{") => push_context(state, "}", stream.column())
-    Some("]" | "}" | ")" as p) => {
-      while is_pattern() {
-        pop_context(state)
-      }
-      match state.context {
-        Some(c) if c.type_ == p => pop_context(state)
-        _ => ()
-      }
-    }
-    Some(".") if is_pattern() => pop_context(state)
-    _ =>
-      if value_style_re.matches(style.unwrap_or("null")) {
-        match state.context {
-          Some(c) =>
-            if c.type_ == "}" || c.type_ == "]" {
-              push_context(state, "pattern", stream.column())
-            } else if c.type_ == "pattern" && c.align != Some(true) {
-              c.align = Some(true)
-              c.col = stream.column()
-            }
-          None => ()
-        }
-      }
-  }
-  style
-}
-
-///|
-impl @mode.ModeState for TurtleState with fn indent(self, text_after, _line) {
-  let first_char = @js.str_char_at(text_after, 0)
-  let mut context = self.context
-  if first_char == "]" || first_char == "}" {
-    while context is Some(c) && c.type_ == "pattern" {
-      context = c.prev
-    }
-  }
-  match context {
-    None => Some(0)
-    Some(c) => {
-      let closing = first_char == c.type_
-      if c.type_ == "pattern" {
-        Some(c.col)
-      } else if c.align == Some(true) {
-        Some(c.col + (if closing { 0 } else { 1 }))
-      } else {
-        Some(c.indent + (if closing { 0 } else { self.indent_unit }))
-      }
-    }
-  }
-}
-
-///|
-pub fn turtle_mode(
-  config : @mode.ModeConfig,
-  _spec : @mode.ModeSpec,
-) -> @mode.Mode {
-  let cur_punc : Ref[String?] = { val: None, }
-  @mode.Mode::new(
-    "turtle",
+  let next = if pos < line.length() { pos + 1 } else { pos }
+  match ch {
+    Some('<') if @rdf.iri(line, next) is Some(end) => (end, Some("atom"))
+    Some('"' | '\'' as q) => self.read_literal(line, next, q)
+    Some(c) if @rdf.punctuation(c) => (next, None)
+    Some('#') => (line.length(), Some("comment"))
+    Some(c) if operator(c) => (@lexer.take_while(line, next, operator), None)
+    Some(':') => (next, Some("operator"))
     _ => {
-      let st : TurtleState = {
-        indent_unit: config.indent_unit,
-        cur_punc,
-        tokenize: Base,
-        context: None,
-        indent: 0,
+      let end = if next >= 0 && next < line.length() {
+        @lexer.take_while(line, next, @lexer.ascii_word)
+      } else {
+        next
       }
-      st
-    },
-    has_indent=true,
-    line_comment="#",
-  )
+      let style = if line.get(end) == Some(':') {
+        "variable-3"
+      } else if directive(line, token_start, end) {
+        "meta"
+      } else if ch is Some('A'..<='Z') {
+        "comment"
+      } else {
+        "keyword"
+      }
+      (end, Some(style))
+    }
+  }
 }
 
 ///|
-pub fn register() -> Unit {
-  @mode.define_mode("turtle", turtle_mode)
-  @mode.define_mime("text/turtle", @mode.ModeSpec::new("turtle"))
+/// Read one source line, retaining open literals across line breaks. The
+/// half-open UTF-16 offsets enclose complete Unicode scalars.
+///
+/// ```mbt check
+/// test {
+///   assert_eq(
+///     @turtle.State::new().tokenize_line("@prefix")[0].style,
+///     Some("meta"),
+///   )
+/// }
+/// ```
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+) -> Array[@tokenizer.Span] {
+  @lexer.spans_from_code_units(line, pos => self.read(line, pos, pos))
 }
 
 ///|
-fn init {
-  register()
+/// Highlight all lines of a Turtle document, including blank lines.
+///
+/// ```mbt check
+/// test {
+///   assert_eq(@turtle.tokenize("<x>\r\n")[1], [])
+/// }
+/// ```
+pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new()
+  @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }
