@@ -1,218 +1,252 @@
-// Tcl mode (port of mode/tcl/tcl.js).
+///|
+let keywords : Set[String] = Set([
+  "Tcl", "safe", "after", "append", "array", "auto_execok", "auto_import", "auto_load",
+  "auto_mkindex", "auto_mkindex_old", "auto_qualify", "auto_reset", "bgerror", "binary",
+  "break", "catch", "cd", "close", "concat", "continue", "dde", "eof", "encoding",
+  "error", "eval", "exec", "exit", "expr", "fblocked", "fconfigure", "fcopy", "file",
+  "fileevent", "filename", "flush", "for", "foreach", "format", "gets", "glob", "global",
+  "history", "http", "if", "incr", "info", "interp", "join", "lappend", "lindex",
+  "linsert", "list", "llength", "load", "lrange", "lreplace", "lsearch", "lset",
+  "lsort", "memory", "msgcat", "namespace", "open", "package", "parray", "pid", "pkg::create",
+  "pkg_mkIndex", "proc", "puts", "pwd", "re_syntax", "read", "regex", "regexp", "registry",
+  "regsub", "rename", "resource", "return", "scan", "seek", "set", "socket", "source",
+  "split", "string", "subst", "switch", "tcl_endOfWord", "tcl_findLibrary", "tcl_startOfNextWord",
+  "tcl_wordBreakAfter", "tcl_startOfPreviousWord", "tcl_wordBreakBefore", "tcltest",
+  "tclvars", "tell", "time", "trace", "unknown", "unset", "update", "uplevel", "upvar",
+  "variable", "vwait",
+])
 
 ///|
-using @js {type RegExp}
+let functions : Set[String] = Set([
+  "if", "elseif", "else", "and", "not", "or", "eq", "ne", "in", "ni", "for", "foreach",
+  "while", "switch",
+])
 
 ///|
-fn parse_words(s : String) -> Map[String, Unit] {
-  let m = Map([])
-  for w in @js.str_split(s, " ") {
-    m[w] = ()
-  }
-  m
-}
+let max_word_length : Int32 = keywords
+  .iter()
+  .concat(functions.iter())
+  .fold(init=0, (n, w) => n.max(w.length()))
 
 ///|
-let keywords : Map[String, Unit] = parse_words(
-  "Tcl safe after append array auto_execok auto_import auto_load " +
-  "auto_mkindex auto_mkindex_old auto_qualify auto_reset bgerror " +
-  "binary break catch cd close concat continue dde eof encoding error " +
-  "eval exec exit expr fblocked fconfigure fcopy file fileevent filename " +
-  "filename flush for foreach format gets glob global history http if " +
-  "incr info interp join lappend lindex linsert list llength load lrange " +
-  "lreplace lsearch lset lsort memory msgcat namespace open package parray " +
-  "pid pkg::create pkg_mkIndex proc puts pwd re_syntax read regex regexp " +
-  "registry regsub rename resource return scan seek set socket source split " +
-  "string subst switch tcl_endOfWord tcl_findLibrary tcl_startOfNextWord " +
-  "tcl_wordBreakAfter tcl_startOfPreviousWord tcl_wordBreakBefore tcltest " +
-  "tclvars tell time trace unknown unset update uplevel upvar variable " +
-  "vwait",
-)
-
-///|
-let functions : Map[String, Unit] = parse_words(
-  "if elseif else and not or eq ne in ni for foreach while switch",
-)
-
-///|
-let operator_re : RegExp = RegExp::new("[+\\-*&%=<>!?^\\/\\|]")
-
-///|
-let punc_re : RegExp = RegExp::new("[\\[\\]{}\\(\\),;\\.]")
-
-///|
-let digit_re : RegExp = RegExp::new("\\d")
-
-///|
-let number_re : RegExp = RegExp::new("[\\w\\.]")
-
-///|
-let unparsed_re : RegExp = RegExp::new(" *\\[ *\\[")
-
-///|
-let var_re : RegExp = RegExp::new("[$_a-z0-9A-Z\\.{:]")
-
-///|
-let close_brace_re : RegExp = RegExp::new("}")
-
-///|
-let word_re : RegExp = RegExp::new("[\\w\\$_{}\\xa1-\\uffff]")
-
-///|
-priv enum Tok {
-  Base
-  Str(String)
-  Comment
+priv enum Continuation {
+  Quoted(UInt16)
+  BlockComment
   Unparsed
 }
 
 ///|
-priv struct TclState {
-  mut tokenize : Tok
-  mut before_params : Bool
-  mut in_params : Bool
+pub struct State {
+  priv mut phase : Continuation?
+  priv mut before_params : Bool
+  priv mut in_params : Bool
+  priv mut missing_quote : (String, Int32)?
 }
 
 ///|
-fn chain(stream : @mode.StringStream, state : TclState, f : Tok) -> String? {
-  state.tokenize = f
-  run(f, stream, state)
+/// Start a Tcl document outside a command's parameter list.
+pub fn State::new() -> State {
+  { phase: None, before_params: false, in_params: false, missing_quote: None, }
 }
 
 ///|
-fn token_base(stream : @mode.StringStream, state : TclState) -> String? {
-  let before_params = state.before_params
-  state.before_params = false
-  let ch = stream.next().unwrap_or("")
-  if (ch == "\"" || ch == "'") && state.in_params {
-    chain(stream, state, Str(ch))
-  } else if punc_re.matches(ch) {
-    if ch == "(" && before_params {
-      state.in_params = true
-    } else if ch == ")" {
-      state.in_params = false
-    }
-    None
-  } else if digit_re.matches(ch) {
-    ignore(stream.eat_while_re(number_re))
-    Some("number")
-  } else if ch == "#" {
-    if stream.eat("*") is Some(_) {
-      return chain(stream, state, Comment)
-    }
-    if stream.matches(unparsed_re) {
-      return chain(stream, state, Unparsed)
-    }
-    stream.skip_to_end()
-    Some("comment")
-  } else if ch == "\"" {
-    // The original passes a regexp to skipTo, which then searches for its
-    // source text.
-    ignore(stream.skip_to("/\"/"))
-    Some("comment")
-  } else if ch == "$" {
-    ignore(stream.eat_while_re(var_re))
-    ignore(stream.eat_while_re(close_brace_re))
-    state.before_params = true
-    Some("builtin")
-  } else if operator_re.matches(ch) {
-    ignore(stream.eat_while_re(operator_re))
-    Some("comment")
+fn operator(c : UInt16) -> Bool {
+  c
+  is ('+'
+  | '-'
+  | '*'
+  | '&'
+  | '%'
+  | '='
+  | '<'
+  | '>'
+  | '!'
+  | '?'
+  | '^'
+  | '/'
+  | '|')
+}
+
+///|
+fn word_unit(c : UInt16) -> Bool {
+  @lexer.ascii_word(c) || c is ('$' | '{' | '}') || c.to_int() >= 0xa1
+}
+
+///|
+fn slice_index(i : Int32, length : Int32) -> Int32 {
+  if i < 0 {
+    (length + i).max(0)
   } else {
-    ignore(stream.eat_while_re(word_re))
-    let word = @js.to_lower(stream.current())
-    if keywords.contains(word) {
-      return Some("keyword")
-    }
-    if functions.contains(word) {
-      state.before_params = true
-      return Some("keyword")
-    }
+    i.min(length)
+  }
+}
+
+///|
+fn State::word_style(
+  self : State,
+  line : String,
+  start : Int32,
+  end : Int32,
+) -> String? {
+  let from = slice_index(start, line.length())
+  let to = slice_index(end, line.length())
+  guard to > from && to - from <= max_word_length else { return None }
+  let word = line.unsafe_view(start=from, end=to)
+  let key = @case_mapping.lowercase(word)
+  if keywords.contains(key) {
+    Some("keyword")
+  } else if functions.contains(key) {
+    self.before_params = true
+    Some("keyword")
+  } else {
     None
   }
 }
 
 ///|
-fn run(tok : Tok, stream : @mode.StringStream, state : TclState) -> String? {
-  match tok {
-    Base => token_base(stream, state)
-    Str(quote) => {
-      let mut escaped = false
-      let mut end = false
-      while stream.next() is Some(next) {
-        if next == quote && !escaped {
-          end = true
-          break
-        }
-        escaped = !escaped && next == "\\"
-      }
-      if end {
-        state.tokenize = Base
-      }
-      Some("string")
+/// Upstream passes /"/ to skipTo, which searches for the three literal units.
+fn State::skip_quote(self : State, line : String, next : Int32) -> Int32 {
+  if self.missing_quote is Some((previous, from)) &&
+    next >= from &&
+    physical_equal(previous, line) {
+    return next
+  }
+  match line[next:].find("/\"/") {
+    Some(i) => next + i
+    None => {
+      self.missing_quote = Some((line, next))
+      next
     }
-    Comment => {
-      let mut maybe_end = false
-      while stream.next() is Some(ch) {
-        if ch == "#" && maybe_end {
-          state.tokenize = Base
-          break
+  }
+}
+
+///|
+fn State::continuation(
+  self : State,
+  phase : Continuation,
+  line : String,
+  pos : Int32,
+) -> (Int32, String?) {
+  let from = pos.max(0).min(line.length())
+  self.phase = Some(phase)
+  match phase {
+    Quoted(quote) => {
+      let mut escaped = false
+      for i in from..<line.length() {
+        let c = line[i]
+        if c == quote && !escaped {
+          self.phase = None
+          return (i + 1, Some("string"))
         }
-        maybe_end = ch == "*"
+        escaped = c == '\\' && !escaped
       }
-      Some("comment")
+      (pos.max(line.length()), Some("string"))
+    }
+    BlockComment => {
+      if line.unsafe_view(start=from, end=line.length()).find("*#") is Some(i) {
+        self.phase = None
+        return (from + i + 2, Some("comment"))
+      }
+      (pos.max(line.length()), Some("comment"))
     }
     Unparsed => {
-      let mut maybe_end = 0
-      while stream.next() is Some(ch) {
-        if ch == "#" && maybe_end == 2 {
-          state.tokenize = Base
-          break
-        }
-        if ch == "]" {
-          maybe_end += 1
-        } else if ch != " " {
-          maybe_end = 0
+      let mut brackets = 0
+      for i in from..<line.length() {
+        match line[i] {
+          '#' if brackets == 2 => {
+            self.phase = None
+            return (i + 1, Some("meta"))
+          }
+          ']' => brackets += 1
+          ' ' => ()
+          _ => brackets = 0
         }
       }
-      Some("meta")
+      (pos.max(line.length()), Some("meta"))
     }
   }
 }
 
 ///|
-impl @mode.ModeState for TclState with fn copy(self) {
-  { ..self, }
-}
-
-///|
-impl @mode.ModeState for TclState with fn token(self, stream) {
-  if stream.eat_space() {
-    return None
+fn State::read_token(
+  self : State,
+  line : String,
+  pos : Int32,
+  start : Int32,
+) -> (Int32, String?) {
+  let unit = line.get(pos)
+  if unit is Some(c) && @tokenizer.is_space(c) {
+    return (@tokenizer.whitespace_end(line, pos), None)
   }
-  run(self.tokenize, stream, self)
-}
-
-///|
-pub fn register() -> Unit {
-  @mode.define_mode("tcl", (_, _) => {
-    @mode.Mode::new(
-      "tcl",
-      _ => {
-        let st : TclState = {
-          tokenize: Base,
-          before_params: false,
-          in_params: false,
+  if self.phase is Some(phase) {
+    return self.continuation(phase, line, pos)
+  }
+  let before = self.before_params
+  self.before_params = false
+  let next = if pos < line.length() { pos + 1 } else { pos }
+  match unit {
+    Some('"' | '\'' as q) if self.in_params =>
+      self.continuation(Quoted(q), line, next)
+    Some('[' | ']' | '{' | '}' | '(' | ')' | ',' | ';' | '.' as c) => {
+      if c == '(' && before {
+        self.in_params = true
+      }
+      if c == ')' {
+        self.in_params = false
+      }
+      (next, None)
+    }
+    Some('0'..<='9') =>
+      (
+        @lexer.take_while(line, next, c => @lexer.ascii_word(c) || c == '.'),
+        Some("number"),
+      )
+    Some('#') => {
+      if line.get(next) == Some('*') {
+        return self.continuation(BlockComment, line, next + 1)
+      }
+      let first = @lexer.take_while(line, next, c => c == ' ')
+      if line.get(first) == Some('[') {
+        let second = @lexer.take_while(line, first + 1, c => c == ' ')
+        if line.get(second) == Some('[') {
+          return self.continuation(Unparsed, line, second + 1)
         }
-        st
-      },
-      line_comment="#",
-    )
-  })
-  @mode.define_mime("text/x-tcl", @mode.ModeSpec::new("tcl"))
+      }
+      (line.length(), Some("comment"))
+    }
+    Some('"') => (self.skip_quote(line, next), Some("comment"))
+    Some('$') => {
+      let to = @lexer.take_while(line, next, c => {
+        @lexer.ascii_word(c) || c is ('$' | '.' | '{' | ':')
+      })
+      self.before_params = true
+      (@lexer.take_while(line, to, c => c == '}'), Some("builtin"))
+    }
+    Some(c) if operator(c) =>
+      (@lexer.take_while(line, next, operator), Some("comment"))
+    _ => {
+      let end = if next >= 0 && next < line.length() {
+        @lexer.take_while(line, next, word_unit)
+      } else {
+        next
+      }
+      (end, self.word_style(line, start, end))
+    }
+  }
 }
 
 ///|
-fn init {
-  register()
+/// Highlight one line, carrying comments, strings, and parameter state forward.
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+) -> Array[@tokenizer.Span] {
+  @tokenizer.spans(line, pos => self.read_token(line, pos, pos)).collect()
+}
+
+///|
+/// Highlight a Tcl document with scalar-aligned line-relative UTF-16 offsets.
+pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new()
+  @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }
