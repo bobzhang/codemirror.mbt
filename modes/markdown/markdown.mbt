@@ -1,14 +1,8 @@
-// Markdown mode (port of mode/markdown/markdown.js).
-
 ///|
-fn re(s : String, flags~ : String = "") -> @js.RegExp {
-  @js.RegExp::new(s, flags~)
-}
-
-///|
-priv struct Conf {
-  config : @mode.ModeConfig
-  html_mode : @mode.Mode
+priv struct Conf[T] {
+  start_html : () -> T
+  start_fence : (String) -> T?
+  html_ended : (T) -> Bool
   html_mode_missing : Bool
   highlight_formatting : Bool
   max_blockquote_depth : Int32
@@ -19,12 +13,11 @@ priv struct Conf {
   fenced_code_block_default_mode : String
   xml : Bool
   token_types : Map[String, String]
-  atx_header_re : @js.RegExp
-  mut self_mode : @mode.Mode?
+  allow_atx_without_space : Bool
 }
 
 ///|
-fn Conf::tt(self : Conf, name : String) -> String {
+fn[T] Conf::tt(self : Conf[T], name : String) -> String {
   self.token_types.get(name).unwrap_or(name)
 }
 
@@ -53,33 +46,23 @@ priv enum ListFlag {
 }
 
 ///|
-/// The JS `state.indentationDiff`: null, undefined (after copying) or a
-/// number.
-priv enum IDiff {
-  Null
-  Undef
-  V(Int32)
-}
-
-///|
 priv struct LineInfo {
-  stream : @mode.StringStream?
+  text : (() -> String)?
   mut header : Bool
   mut hr : Bool
   mut fenced_code_end : Bool
 }
 
 ///|
-priv struct MdState {
-  conf : Conf
+priv struct MdState[T] {
+  conf : Conf[T]
   mut f : Fn
   mut prev_line : LineInfo
   mut this_line : LineInfo
   mut block : Fn
-  mut html_state : &@mode.ModeState?
+  mut html_state : T?
   mut indentation : Int32
-  mut local_mode : @mode.Mode?
-  mut local_state : &@mode.ModeState?
+  mut local_state : T?
   mut inline : Fn
   mut formatting : Array[String]?
   mut link_text : Bool
@@ -106,85 +89,42 @@ priv struct MdState {
   mut image_alt_text : Bool
   mut image_marker : Bool
   mut md_inside : Bool
-  mut fenced_end_re : @js.RegExp?
-  mut indentation_diff : IDiff
-}
-
-///|
-let hr_re : @js.RegExp = re("^([*\\-_])(?:\\s*\\1){2,}\\s*$")
-
-///|
-let list_re : @js.RegExp = re("^(?:[*\\-+]|^[0-9]+([.)]))\\s+")
-
-///|
-let task_list_re : @js.RegExp = re("^\\[(x| )\\](?=\\s)", flags="i")
-
-///|
-let setext_header_re : @js.RegExp = re("^ {0,3}(?:\\={1,}|-{2,})\\s*$")
-
-///|
-let text_re : @js.RegExp = re("^[^#!\\[\\]*_\\\\<>` \"'(~:]+")
-
-///|
-let fenced_code_re : @js.RegExp = re(
-  "^(~~~+|```+)[ \\t]*([\\w\\/+#-]*)[^\\n`]*$",
-)
-
-///|
-let link_def_re : @js.RegExp = re("^\\s*\\[[^\\]]+?\\]:.*$")
-
-///|
-let punctuation : @js.RegExp = re(punctuation_source)
-
-///|
-let non_space_re : @js.RegExp = re("\\S")
-
-///|
-let space_re : @js.RegExp = re("\\s")
-
-///|
-fn get_mode(conf : Conf, name : String) -> @mode.Mode? {
-  let name = match @mode.find_mode_by_name(name) {
-    Some(n) => n
-    None => name
-  }
-  let m = @mode.get_mode(conf.config, @mode.ModeSpec::new(name))
-  if m.name == "null" {
-    None
-  } else {
-    Some(m)
-  }
+  mut fence : String?
+  mut indentation_diff : Int32?
 }
 
 ///|
 fn line_is_empty(line : LineInfo) -> Bool {
-  match line.stream {
+  match line.text {
     None => true
-    Some(s) => !non_space_re.matches(s.string)
+    Some(get) => {
+      let text = get()
+      @tokenizer.whitespace_end(text, 0) == text.length()
+    }
   }
 }
 
 ///|
-fn new_line_info(stream : @mode.StringStream?) -> LineInfo {
-  { stream, header: false, hr: false, fenced_code_end: false, }
+fn new_line_info(text : (() -> String)?) -> LineInfo {
+  { text, header: false, hr: false, fenced_code_end: false, }
 }
 
 ///|
-fn switch_inline(stream : @mode.StringStream, st : MdState, f : Fn) -> String? {
+fn[T] switch_inline(stream : Cursor[T], st : MdState[T], f : Fn) -> String? {
   st.f = f
   st.inline = f
   run_fn(f, stream, st)
 }
 
 ///|
-fn switch_block(stream : @mode.StringStream, st : MdState, f : Fn) -> String? {
+fn[T] switch_block(stream : Cursor[T], st : MdState[T], f : Fn) -> String? {
   st.f = f
   st.block = f
   run_fn(f, stream, st)
 }
 
 ///|
-fn run_fn(f : Fn, stream : @mode.StringStream, st : MdState) -> String? {
+fn[T] run_fn(f : Fn, stream : Cursor[T], st : MdState[T]) -> String? {
   match f {
     BlockNormal => block_normal(stream, st)
     HtmlBlock => html_block(stream, st)
@@ -200,20 +140,7 @@ fn run_fn(f : Fn, stream : @mode.StringStream, st : MdState) -> String? {
 }
 
 ///|
-/// Whether the inner XML state is at a point where an HTML block ends.
-fn html_block_ended(conf : Conf, html_state : &@mode.ModeState) -> Bool {
-  let (inner_mode, inner_state) = @mode.inner_mode(conf.html_mode, html_state)
-  inner_mode.name == "xml" &&
-  inner_state.get("tagStart") is Null &&
-  inner_state.get("context") is Null &&
-  (match inner_state.get("tokenize") {
-    Object(o) => o.get("isInText") is Some(True)
-    _ => false
-  })
-}
-
-///|
-fn blank_line(st : MdState) -> String? {
+fn[T] blank_line(st : MdState[T]) -> String? {
   // Reset linkTitle state
   st.link_title = false
   st.link_href = false
@@ -231,7 +158,7 @@ fn blank_line(st : MdState) -> String? {
   if st.f == HtmlBlock {
     let exit = st.conf.html_mode_missing ||
       (match st.html_state {
-        Some(h) => html_block_ended(st.conf, h)
+        Some(h) => (st.conf.html_ended)(h)
         None => false
       })
     if exit {
@@ -250,7 +177,7 @@ fn blank_line(st : MdState) -> String? {
 }
 
 ///|
-fn block_normal(stream : @mode.StringStream, st : MdState) -> String? {
+fn[T] block_normal(stream : Cursor[T], st : MdState[T]) -> String? {
   let conf = st.conf
   let first_token_on_line = stream.column() == st.indentation
   let prev_line_is_empty = line_is_empty(st.prev_line)
@@ -261,8 +188,8 @@ fn block_normal(stream : @mode.StringStream, st : MdState) -> String? {
   st.indented_code = false
   let line_indentation = st.indentation
   // compute once per line (on first token)
-  if st.indentation_diff is Null {
-    st.indentation_diff = V(st.indentation)
+  if st.indentation_diff is None {
+    st.indentation_diff = Some(st.indentation)
     if prev_line_is_list {
       st.list = Nul
       // While this list item's marker's indentation is less than the deepest
@@ -278,7 +205,7 @@ fn block_normal(stream : @mode.StringStream, st : MdState) -> String? {
         }
       }
       if st.list != No {
-        st.indentation_diff = V(
+        st.indentation_diff = Some(
           line_indentation - st.list_stack.last().unwrap_or(0),
         )
       }
@@ -292,11 +219,8 @@ fn block_normal(stream : @mode.StringStream, st : MdState) -> String? {
     !st.prev_line.fenced_code_end
   let is_hr = (st.list == No || prev_line_is_hr || prev_line_is_empty) &&
     st.indentation <= max_non_code_indentation &&
-    stream.matches(hr_re)
-  let idiff = match st.indentation_diff {
-    V(n) => n
-    _ => -1
-  }
+    stream.horizontal_rule()
+  let idiff = st.indentation_diff.unwrap_or(-1)
   if idiff >= 4 &&
     (
       prev_line_is_indented_code ||
@@ -311,21 +235,16 @@ fn block_normal(stream : @mode.StringStream, st : MdState) -> String? {
     return None
   }
   if first_token_on_line && st.indentation <= max_non_code_indentation {
-    match stream.match_re(conf.atx_header_re) {
-      Some(m) if m.group(1).unwrap_or("").length() <= 6 => {
-        st.quote = 0
-        st.header = m.group(1).unwrap_or("").length()
-        st.this_line.header = true
-        if conf.highlight_formatting {
-          st.formatting = Some(["header"])
-        }
-        st.f = st.inline
-        return get_type(st)
+    // The original consumes the marker even when its level exceeds six.
+    if stream.heading(conf.allow_atx_without_space) is Some(level) && level <= 6 {
+      st.quote = 0
+      st.header = level
+      st.this_line.header = true
+      if conf.highlight_formatting {
+        st.formatting = Some(["header"])
       }
-      Some(_) =>
-        // The original consumed the match even when rejecting it.
-        ()
-      None => ()
+      st.f = st.inline
+      return get_type(st)
     }
   }
   if st.indentation <= max_non_code_indentation && stream.eat(">") is Some(_) {
@@ -340,9 +259,8 @@ fn block_normal(stream : @mode.StringStream, st : MdState) -> String? {
     st.setext == 0 &&
     first_token_on_line &&
     st.indentation <= max_non_code_indentation {
-    match stream.match_re(list_re) {
-      Some(m) => {
-        let list_type = if m.group(1) is Some(_) { "ol" } else { "ul" }
+    match stream.list_marker() {
+      Some(list_type) => {
         st.indentation = line_indentation + stream.current().length()
         st.list = Yes
         st.quote = 0
@@ -353,7 +271,7 @@ fn block_normal(stream : @mode.StringStream, st : MdState) -> String? {
         st.strong = None
         st.code = 0
         st.strikethrough = false
-        if conf.task_lists && stream.matches(task_list_re, consume=false) {
+        if conf.task_lists && stream.task(false) is Some(_) {
           st.task_list = true
         }
         st.f = st.inline
@@ -366,15 +284,13 @@ fn block_normal(stream : @mode.StringStream, st : MdState) -> String? {
     }
   }
   if first_token_on_line && st.indentation <= max_non_code_indentation {
-    match stream.match_re(fenced_code_re) {
-      Some(m) => {
+    match stream.open_fence() {
+      Some((marker, lang)) => {
         st.quote = 0
-        st.fenced_end_re = Some(re(m.group(1).unwrap_or("") + "+ *$"))
+        st.fence = Some(marker)
         // try switching mode
-        st.local_mode = if conf.fenced_code_block_highlighting {
-          let lang = m.group(2).unwrap_or("")
-          get_mode(
-            conf,
+        st.local_state = if conf.fenced_code_block_highlighting {
+          (conf.start_fence)(
             if lang == "" {
               conf.fenced_code_block_default_mode
             } else {
@@ -383,10 +299,6 @@ fn block_normal(stream : @mode.StringStream, st : MdState) -> String? {
           )
         } else {
           None
-        }
-        match st.local_mode {
-          Some(lm) => st.local_state = Some(@mode.start_state(lm))
-          None => ()
         }
         st.f = Local
         st.block = Local
@@ -408,9 +320,9 @@ fn block_normal(stream : @mode.StringStream, st : MdState) -> String? {
     st.list == No &&
     st.code == 0 &&
     !is_hr &&
-    !link_def_re.matches(stream.string) {
-    match stream.look_ahead(1) {
-      Some(next) => setext_header_re.match_str(next)
+    !link_definition(stream.string) {
+    match (stream.next_line)() {
+      Some(next) => setext_header_re.execute(next[:])
       None => None
     }
   } else {
@@ -418,11 +330,7 @@ fn block_normal(stream : @mode.StringStream, st : MdState) -> String? {
   }
   if st.setext != 0 || setext_match is Some(_) {
     if st.setext == 0 {
-      st.header = if @js.str_char_at(setext_match.unwrap().text(), 0) == "=" {
-        1
-      } else {
-        2
-      }
+      st.header = if setext_match.unwrap().content()[0] == '=' { 1 } else { 2 }
       st.setext = st.header
     } else {
       st.header = st.setext
@@ -453,13 +361,13 @@ fn lst(a : Array[Int32]) -> Int32 {
 }
 
 ///|
-fn html_block(stream : @mode.StringStream, st : MdState) -> String? {
+fn[T] html_block(stream : Cursor[T], st : MdState[T]) -> String? {
   let conf = st.conf
   let html_state = st.html_state.unwrap()
-  let style = html_state.token(stream)
+  let style = stream.read_child(html_state)
   if !conf.html_mode_missing {
-    if html_block_ended(conf, html_state) ||
-      (st.md_inside && @js.str_index_of(stream.current(), ">", 0) > -1) {
+    if (conf.html_ended)(html_state) ||
+      (st.md_inside && stream.current().contains(">")) {
       st.f = InlineNormal
       st.block = BlockNormal
       st.html_state = None
@@ -469,45 +377,36 @@ fn html_block(stream : @mode.StringStream, st : MdState) -> String? {
 }
 
 ///|
-fn local_block(stream : @mode.StringStream, st : MdState) -> String? {
-  let conf = st.conf
-  let curr_list_ind = st.list_stack.last().unwrap_or(0)
-  let has_exited_list = st.indentation < curr_list_ind
-  let max_fenced_end_ind = curr_list_ind + 3
-  match st.fenced_end_re {
-    Some(end_re) =>
-      if st.indentation <= max_fenced_end_ind &&
-        (has_exited_list || stream.matches(end_re)) {
-        if conf.highlight_formatting {
-          st.formatting = Some(["code-block"])
-        }
-        let return_type = if !has_exited_list { get_type(st) } else { None }
-        st.local_mode = None
-        st.local_state = None
-        st.block = BlockNormal
-        st.f = InlineNormal
-        st.fenced_end_re = None
-        st.code = 0
-        st.this_line.fenced_code_end = true
-        if has_exited_list {
-          return switch_block(stream, st, st.block)
-        }
-        return return_type
-      }
-    None => ()
+fn[T] MdState::leave_fence(self : MdState[T]) -> Unit {
+  self.local_state = None
+  self.block = BlockNormal
+  self.f = InlineNormal
+  self.fence = None
+  self.code = 0
+  self.this_line.fenced_code_end = true
+}
+
+///|
+fn[T] local_block(stream : Cursor[T], st : MdState[T]) -> String? {
+  if st.indentation < st.list_stack.last().unwrap_or(0) {
+    if st.conf.highlight_formatting {
+      st.formatting = Some(["code-block"])
+    }
+    st.leave_fence()
+    return switch_block(stream, st, BlockNormal)
   }
   match st.local_state {
-    Some(ls) if st.local_mode is Some(_) => ls.token(stream)
+    Some(ls) => stream.read_child(ls)
     _ => {
       stream.skip_to_end()
-      Some(conf.tt("code"))
+      Some(st.conf.tt("code"))
     }
   }
 }
 
 ///|
 /// Compute the style for the current inline state.
-fn get_type(st : MdState) -> String? {
+fn[T] get_type(st : MdState[T]) -> String? {
   let conf = st.conf
   let styles : Array[String] = []
   match st.formatting {
@@ -626,8 +525,8 @@ fn get_type(st : MdState) -> String? {
 }
 
 ///|
-fn handle_text(stream : @mode.StringStream, st : MdState) -> String?? {
-  if stream.matches(text_re) {
+fn[T] handle_text(stream : Cursor[T], st : MdState[T]) -> String?? {
+  if stream.eat_text() {
     Some(get_type(st))
   } else {
     None
@@ -635,54 +534,7 @@ fn handle_text(stream : @mode.StringStream, st : MdState) -> String?? {
 }
 
 ///|
-let only_hashes_re : @js.RegExp = re("^#+$")
-
-///|
-let regexp_special_re : @js.RegExp = re("([.?*+^\\[\\]\\\\(){}|-])", flags="g")
-
-///|
-let image_re : @js.RegExp = re("\\[[^\\]]*\\] ?(?:\\(|\\[)")
-
-///|
-let image_alt_re : @js.RegExp = re("[^\\]]*\\](\\(.*?\\)| ?\\[.*?\\])")
-
-///|
-let link_text_end_re : @js.RegExp = re("^.*?\\]")
-
-///|
-let link_after_re : @js.RegExp = re("\\(.*?\\)| ?\\[.*?\\]")
-
-///|
-let url_re : @js.RegExp = re("^(https?|ftps?):\\/\\/(?:[^\\\\>]|\\\\.)+>")
-
-///|
-let email_re : @js.RegExp = re("^[^> \\\\]+@(?:[^\\\\>]|\\\\.)+>")
-
-///|
-let html_open_re : @js.RegExp = re(
-  "^(!--|\\?|!\\[CDATA\\[|[a-z][a-z0-9-]*(?:\\s+[a-z_:.\\-]+(?:\\s*=\\s*[^>]+)?)*\\s*(?:>|$))",
-  flags="i",
-)
-
-///|
-let md_attr_re : @js.RegExp = re("markdown\\s*=\\s*('|\"){0,1}1('|\"){0,1}")
-
-///|
-let html_close_re : @js.RegExp = re("^\\/\\w*?>")
-
-///|
-let non_ws_start_re : @js.RegExp = re("^[^\\s]")
-
-///|
-let emoji_re : @js.RegExp = re(
-  "^(?:[a-z_\\d+][a-z_\\d+-]*|\\-[a-z_\\d+][a-z_\\d+-]*):",
-)
-
-///|
-let trailing_spaces_re : @js.RegExp = re("^ +$")
-
-///|
-fn set_formatting(st : MdState, f : String) -> Unit {
+fn[T] set_formatting(st : MdState[T], f : String) -> Unit {
   if st.conf.highlight_formatting {
     st.formatting = Some([f])
   }
@@ -697,7 +549,7 @@ fn with_space(t : String?) -> String {
 }
 
 ///|
-fn inline_normal(stream : @mode.StringStream, st : MdState) -> String? {
+fn[T] inline_normal(stream : Cursor[T], st : MdState[T]) -> String? {
   let conf = st.conf
   match handle_text(stream, st) {
     Some(style) => return style
@@ -709,8 +561,8 @@ fn inline_normal(stream : @mode.StringStream, st : MdState) -> String? {
     return get_type(st)
   }
   if st.task_list {
-    let task_open = match stream.match_re(task_list_re) {
-      Some(m) => m.group(1) == Some(" ")
+    let task_open = match stream.task(true) {
+      Some(open) => open
       None => false
     }
     if task_open {
@@ -732,16 +584,7 @@ fn inline_normal(stream : @mode.StringStream, st : MdState) -> String? {
   // Matches link titles present on next line
   if st.link_title {
     st.link_title = false
-    let match_ch = regexp_special_re.replace(
-      if ch == "(" {
-        ")"
-      } else {
-        ch
-      },
-      "\\$1",
-    )
-    let regex = "^\\s*(?:[^" + match_ch + "\\\\]+|\\\\\\\\|\\\\.)" + match_ch
-    if stream.matches(re(regex)) {
+    if stream.continued_title(if ch == "(" { ")" } else { ch }) {
       return Some(conf.tt("linkHref"))
     }
   }
@@ -779,13 +622,13 @@ fn inline_normal(stream : @mode.StringStream, st : MdState) -> String? {
       )
     }
   }
-  if ch == "!" && stream.matches(image_re, consume=false) {
+  if ch == "!" && stream.image_label(false) {
     st.image_marker = true
     st.image = true
     set_formatting(st, "image")
     return get_type(st)
   }
-  if ch == "[" && st.image_marker && stream.matches(image_alt_re, consume=false) {
+  if ch == "[" && st.image_marker && stream.image_label(true) {
     st.image_marker = false
     st.image_alt_text = true
     set_formatting(st, "image")
@@ -801,7 +644,7 @@ fn inline_normal(stream : @mode.StringStream, st : MdState) -> String? {
     return ty
   }
   if ch == "[" && !st.image {
-    if st.link_text && stream.matches(link_text_end_re) {
+    if st.link_text && stream.finish_link_label() {
       return get_type(st)
     }
     st.link_text = true
@@ -812,7 +655,10 @@ fn inline_normal(stream : @mode.StringStream, st : MdState) -> String? {
     set_formatting(st, "link")
     let ty = get_type(st)
     st.link_text = false
-    let next = if stream.matches(link_after_re, consume=false) {
+    let next = if link_argument(
+        stream.string,
+        slice_index(stream.string, stream.pos),
+      ) {
       LinkHref
     } else {
       InlineNormal
@@ -821,28 +667,22 @@ fn inline_normal(stream : @mode.StringStream, st : MdState) -> String? {
     st.f = next
     return ty
   }
-  if ch == "<" && stream.matches(url_re, consume=false) {
+  if ch == "<" && stream.angle_link() is Some(kind) {
     st.f = LinkInline
     st.inline = LinkInline
     set_formatting(st, "link")
-    return Some(with_space(get_type(st)) + conf.tt("linkInline"))
+    return Some(with_space(get_type(st)) + conf.tt(kind))
   }
-  if ch == "<" && stream.matches(email_re, consume=false) {
-    st.f = LinkInline
-    st.inline = LinkInline
-    set_formatting(st, "link")
-    return Some(with_space(get_type(st)) + conf.tt("linkEmail"))
-  }
-  if conf.xml && ch == "<" && stream.matches(html_open_re, consume=false) {
-    let end = @js.str_index_of(stream.string, ">", stream.pos)
+  if conf.xml && ch == "<" && stream.html_open() {
+    let end = stream.find_gt()
     if end != -1 {
-      let atts = @js.str_slice(stream.string, stream.start, end)
-      if md_attr_re.matches(atts) {
+      let from = slice_index(stream.string, stream.start).min(end)
+      if markdown_attribute(stream.string, from, end) {
         st.md_inside = true
       }
     }
     stream.back_up(1)
-    st.html_state = Some(@mode.start_state(conf.html_mode))
+    st.html_state = Some((conf.start_html)())
     return switch_block(stream, st, HtmlBlock)
   }
   if conf.xml && ch == "<" && stream.matches(html_close_re) {
@@ -853,36 +693,28 @@ fn inline_normal(stream : @mode.StringStream, st : MdState) -> String? {
     let before = if stream.pos == 1 {
       " "
     } else {
-      @js.str_char_at(stream.string, stream.pos - 2)
+      stream.char_at(stream.pos - 2)
     }
     while len < 3 && stream.eat(ch) is Some(_) {
       len += 1
     }
     let after = stream.peek().unwrap_or(" ")
     // See http://spec.commonmark.org/0.27/#emphasis-and-strong-emphasis
-    let left_flanking = !space_re.matches(after) &&
-      (
-        !punctuation.matches(after) ||
-        space_re.matches(before) ||
-        punctuation.matches(before)
-      )
-    let right_flanking = !space_re.matches(before) &&
-      (
-        !punctuation.matches(before) ||
-        space_re.matches(after) ||
-        punctuation.matches(after)
-      )
+    let left_flanking = !is_space(after) &&
+      (!is_punctuation(after) || is_space(before) || is_punctuation(before))
+    let right_flanking = !is_space(before) &&
+      (!is_punctuation(before) || is_space(after) || is_punctuation(after))
     let mut set_em : Bool? = None
     let mut set_strong : Bool? = None
     if len % 2 != 0 {
       // Em
       if st.em is None &&
         left_flanking &&
-        (ch == "*" || !right_flanking || punctuation.matches(before)) {
+        (ch == "*" || !right_flanking || is_punctuation(before)) {
         set_em = Some(true)
       } else if st.em == Some(ch) &&
         right_flanking &&
-        (ch == "*" || !left_flanking || punctuation.matches(after)) {
+        (ch == "*" || !left_flanking || is_punctuation(after)) {
         set_em = Some(false)
       }
     }
@@ -890,11 +722,11 @@ fn inline_normal(stream : @mode.StringStream, st : MdState) -> String? {
       // Strong
       if st.strong is None &&
         left_flanking &&
-        (ch == "*" || !right_flanking || punctuation.matches(before)) {
+        (ch == "*" || !right_flanking || is_punctuation(before)) {
         set_strong = Some(true)
       } else if st.strong == Some(ch) &&
         right_flanking &&
-        (ch == "*" || !left_flanking || punctuation.matches(after)) {
+        (ch == "*" || !left_flanking || is_punctuation(after)) {
         set_strong = Some(false)
       }
     }
@@ -945,7 +777,9 @@ fn inline_normal(stream : @mode.StringStream, st : MdState) -> String? {
         let t = get_type(st)
         st.strikethrough = false
         return t
-      } else if stream.matches(non_ws_start_re, consume=false) {
+      } else if stream.string.get(slice_index(stream.string, stream.pos))
+        is Some(unit) &&
+        !@tokenizer.is_space(unit) {
         // Add strikethrough
         st.strikethrough = true
         set_formatting(st, "strikethrough")
@@ -972,7 +806,7 @@ fn inline_normal(stream : @mode.StringStream, st : MdState) -> String? {
     return ret_type
   }
   if ch == " " {
-    if stream.matches(trailing_spaces_re, consume=false) {
+    if stream.remaining_spaces() {
       st.trailing_space += 1
     } else if st.trailing_space != 0 {
       st.trailing_space_new_line = true
@@ -982,10 +816,7 @@ fn inline_normal(stream : @mode.StringStream, st : MdState) -> String? {
 }
 
 ///|
-let not_gt_re : @js.RegExp = re("^[^>]+")
-
-///|
-fn link_inline(stream : @mode.StringStream, st : MdState) -> String? {
+fn[T] link_inline(stream : Cursor[T], st : MdState[T]) -> String? {
   let ch = stream.next()
   if ch == Some(">") {
     st.f = InlineNormal
@@ -993,12 +824,13 @@ fn link_inline(stream : @mode.StringStream, st : MdState) -> String? {
     set_formatting(st, "link")
     return Some(with_space(get_type(st)) + st.conf.tt("linkInline"))
   }
-  ignore(stream.match_re(not_gt_re))
+  let from = slice_index(stream.string, stream.pos)
+  stream.pos += @lexer.take_while(stream.string, from, c => c != '>') - from
   Some(st.conf.tt("linkInline"))
 }
 
 ///|
-fn link_href(stream : @mode.StringStream, st : MdState) -> String? {
+fn[T] link_href(stream : Cursor[T], st : MdState[T]) -> String? {
   // Check if space, and return NULL if so (to avoid marking the space)
   if stream.eat_space() {
     return None
@@ -1016,20 +848,10 @@ fn link_href(stream : @mode.StringStream, st : MdState) -> String? {
 }
 
 ///|
-let link_paren_re : @js.RegExp = re(
-  "^(?:[^\\\\\\(\\)]|\\\\.|\\((?:[^\\\\\\(\\)]|\\\\.)*\\))*?(?=\\))",
-)
-
-///|
-let link_bracket_re : @js.RegExp = re(
-  "^(?:[^\\\\\\[\\]]|\\\\.|\\[(?:[^\\\\\\[\\]]|\\\\.)*\\])*?(?=\\])",
-)
-
-///|
-fn link_href_inside(
+fn[T] link_href_inside(
   end_char : String,
-  stream : @mode.StringStream,
-  st : MdState,
+  stream : Cursor[T],
+  st : MdState[T],
 ) -> String? {
   let ch = stream.next()
   if ch == Some(end_char) {
@@ -1040,25 +862,14 @@ fn link_href_inside(
     st.link_href = false
     return return_state
   }
-  ignore(
-    stream.match_re(
-      if end_char == ")" {
-        link_paren_re
-      } else {
-        link_bracket_re
-      },
-    ),
-  )
+  stream.link_body(end_char)
   st.link_href = true
   get_type(st)
 }
 
 ///|
-let footnote_re : @js.RegExp = re("^([^\\]\\\\]|\\\\.)*\\]:")
-
-///|
-fn footnote_link(stream : @mode.StringStream, st : MdState) -> String? {
-  if stream.matches(footnote_re, consume=false) {
+fn[T] footnote_link(stream : Cursor[T], st : MdState[T]) -> String? {
+  if stream.footnote_body(true) {
     st.f = FootnoteLinkInside
     ignore(stream.next()) // Consume [
     set_formatting(st, "link")
@@ -1069,10 +880,7 @@ fn footnote_link(stream : @mode.StringStream, st : MdState) -> String? {
 }
 
 ///|
-let footnote_body_re : @js.RegExp = re("^([^\\]\\\\]|\\\\.)+")
-
-///|
-fn footnote_link_inside(stream : @mode.StringStream, st : MdState) -> String? {
+fn[T] footnote_link_inside(stream : Cursor[T], st : MdState[T]) -> String? {
   if stream.match_str("]:") {
     st.f = FootnoteUrl
     st.inline = FootnoteUrl
@@ -1081,33 +889,29 @@ fn footnote_link_inside(stream : @mode.StringStream, st : MdState) -> String? {
     st.link_text = false
     return return_type
   }
-  ignore(stream.match_re(footnote_body_re))
+  ignore(stream.footnote_body(false))
   Some(st.conf.tt("linkText"))
 }
 
 ///|
-let non_ws_run_re : @js.RegExp = re("^[^\\s]+")
-
-///|
-let link_title_re : @js.RegExp = re(
-  "^(?:\\s+(?:\"(?:[^\"\\\\]|\\\\.)+\"|'(?:[^'\\\\]|\\\\.)+'|\\((?:[^)\\\\]|\\\\.)+\\)))?",
-)
-
-///|
-fn footnote_url(stream : @mode.StringStream, st : MdState) -> String? {
+fn[T] footnote_url(stream : Cursor[T], st : MdState[T]) -> String? {
   // Check if space, and return NULL if so (to avoid marking the space)
   if stream.eat_space() {
     return None
   }
   // Match URL
-  ignore(stream.match_re(non_ws_run_re))
+  let from = slice_index(stream.string, stream.pos)
+  stream.pos += @lexer.take_while(stream.string, from, c => {
+      !@tokenizer.is_space(c)
+    }) -
+    from
   // Check for link title
   if stream.peek() is None {
     // End of line, set flag to check next line
     st.link_title = true
   } else {
     // More content on line, check if link title
-    ignore(stream.match_re(link_title_re))
+    stream.link_title()
   }
   st.f = InlineNormal
   st.inline = InlineNormal
@@ -1115,64 +919,96 @@ fn footnote_url(stream : @mode.StringStream, st : MdState) -> String? {
 }
 
 ///|
-impl @mode.ModeState for MdState with fn copy(self) {
-  {
-    ..self,
-    html_state: self.html_state.map(h => h.copy()),
-    local_state: match self.local_mode {
-      Some(_) => self.local_state.map(l => l.copy())
-      None => None
-    },
-    formatting: None,
-    list_stack: self.list_stack.copy(),
-    // Not copied by the original (undefined in the copy).
-    task_open: false,
-    task_closed: false,
-    image: false,
-    image_alt_text: false,
-    image_marker: false,
-    indentation_diff: Undef,
+fn[T] MdState::closing_indent(
+  self : MdState[T],
+  stream : Cursor[T],
+) -> (Int32, Int32, Int32)? {
+  guard self.block == Local && self.fence is Some(opening) else { return None }
+  let from = slice_index(stream.string, stream.pos)
+  let origin = stream.line_start.max(0).min(stream.string.length())
+  let list_indent = self.list_stack.last().unwrap_or(0)
+  if from - origin > list_indent + 3 {
+    return None
+  }
+  let line = stream.string
+  if from > origin && !@tokenizer.is_space(line[from - 1]) {
+    return None
+  }
+  guard line.get(from) is Some(c) && (@tokenizer.is_space(c) || c == opening[0]) else {
+    return None
+  }
+  if (stream.lookahead)().fence_indent(
+      opening,
+      origin,
+      from,
+      child=self.local_state is Some(_),
+    )
+    is Some((end, width)) &&
+    width <= list_indent + 3 &&
+    (width >= list_indent || self.local_state is Some(_)) {
+    Some((from, end, width))
+  } else {
+    None
   }
 }
 
 ///|
-let blank_re : @js.RegExp = re("^\\s*$")
-
-///|
-let leading_ws_re : @js.RegExp = re("^\\s*")
-
-///|
-let tab_re : @js.RegExp = re("\\t", flags="g")
-
-///|
-impl @mode.ModeState for MdState with fn token(self, stream) {
-  // Reset state.formatting
+fn[T] MdState::read(
+  self : MdState[T],
+  stream : Cursor[T],
+  same_line : Bool,
+) -> String? {
   self.formatting = None
-  let same_line = match self.this_line.stream {
-    Some(s) => physical_equal(s, stream)
-    None => false
-  }
+  let mut leading = 0
   if !same_line {
     self.header = 0
     self.hr = false
-    if stream.matches(blank_re) {
+    let from = slice_index(stream.string, stream.pos)
+    let end = @tokenizer.whitespace_end(stream.string, from)
+    leading = end - from
+    if end == stream.string.length() {
+      stream.pos += leading
       ignore(blank_line(self))
       return None
     }
     self.prev_line = self.this_line
-    self.this_line = new_line_info(Some(stream))
+    self.this_line = new_line_info(Some(stream.line_text))
     // Reset state.taskList
     self.task_list = false
     // Reset state.trailingSpace
     self.trailing_space = 0
     self.trailing_space_new_line = false
+  }
+  // The host can change the visible stream between the indent and delimiter.
+  // Decide on the current text before handing an eligible token to the child.
+  if self.closing_indent(stream) is Some((from, end, width)) {
+    if self.local_state is None {
+      self.indentation = width
+      self.indentation_diff = None
+    }
+    if end > from {
+      stream.pos += end - from
+      return None
+    }
+    stream.pos += stream.string.length() - from
+    if self.conf.highlight_formatting {
+      self.formatting = Some(["code-block"])
+    }
+    let style = get_type(self)
+    self.leave_fence()
+    return style
+  }
+  if !same_line {
     if self.local_state is None {
       self.f = self.block
       if self.f != HtmlBlock {
-        let m = stream.match_re(leading_ws_re).unwrap()
-        let indentation = tab_re.replace(m.text(), "    ").length()
+        let from = slice_index(stream.string, stream.pos)
+        let indentation = indentation_width(
+          stream.string.unsafe_view(start=from, end=from + leading),
+        )
+        stream.pos += leading
         self.indentation = indentation
-        self.indentation_diff = Null
+        self.indentation_diff = None
         if indentation > 0 {
           return None
         }
@@ -1183,84 +1019,23 @@ impl @mode.ModeState for MdState with fn token(self, stream) {
 }
 
 ///|
-impl @mode.ModeState for MdState with fn blank_line(self) {
-  blank_line(self)
-}
-
-///|
-impl @mode.ModeState for MdState with fn inner_mode(self) {
-  if self.block == HtmlBlock {
-    match self.html_state {
-      Some(h) => return Some((self.conf.html_mode, h))
-      None => ()
+fn[T] Conf::new(
+  options : Map[String, Json],
+  start_html : () -> T,
+  start_fence : (String) -> T?,
+  html_ended : (T) -> Bool,
+  html_mode_missing : Bool,
+) -> Conf[T] {
+  fn get_bool(k : String, fallback : Bool) -> Bool {
+    match options.get(k) {
+      Some(True) => true
+      Some(False | Null) => false
+      Some(Number(n, ..)) => n != 0.0
+      Some(String(s)) => !s.is_empty()
+      Some(_) => true
+      None => fallback
     }
   }
-  match (self.local_state, self.local_mode) {
-    (Some(ls), Some(lm)) => Some((lm, ls))
-    _ => Some((self.conf.self_mode.unwrap(), self))
-  }
-}
-
-///|
-impl @mode.ModeState for MdState with fn indent(self, text_after, line) {
-  if self.block == HtmlBlock && self.conf.html_mode.has_indent {
-    match self.html_state {
-      Some(h) => return h.indent(text_after, line)
-      None => ()
-    }
-  }
-  match (self.local_state, self.local_mode) {
-    (Some(ls), Some(lm)) if lm.has_indent => ls.indent(text_after, line)
-    _ => None
-  }
-}
-
-///|
-impl @mode.ModeState for MdState with fn get(self, key) {
-  let b = x => Json::boolean(x)
-  match key {
-    "code" => Json::number(self.code.to_double())
-    "header" => Json::number(self.header.to_double())
-    "quote" => Json::number(self.quote.to_double())
-    "em" =>
-      match self.em {
-        Some(c) => Json::string(c)
-        None => b(false)
-      }
-    "strong" =>
-      match self.strong {
-        Some(c) => Json::string(c)
-        None => b(false)
-      }
-    "linkText" => b(self.link_text)
-    "linkHref" => b(self.link_href)
-    "strikethrough" => b(self.strikethrough)
-    "list" =>
-      match self.list {
-        No => b(false)
-        Nul => Json::null()
-        Yes => b(true)
-      }
-    "listStack" =>
-      Json::array(self.list_stack.map(n => Json::number(n.to_double())))
-    "indentation" => Json::number(self.indentation.to_double())
-    "taskList" => b(self.task_list)
-    "hr" => b(self.hr)
-    _ => Json::null()
-  }
-}
-
-///|
-/// Create a Markdown mode. Options (all as in the original):
-/// `highlightFormatting`, `maxBlockquoteDepth`, `taskLists`,
-/// `strikethrough`, `emoji`, `fencedCodeBlockHighlighting`,
-/// `fencedCodeBlockDefaultMode`, `xml`, `tokenTypeOverrides`,
-/// `allowAtxHeaderWithoutSpace`.
-pub fn markdown_mode(
-  config : @mode.ModeConfig,
-  spec : @mode.ModeSpec,
-) -> @mode.Mode {
-  let html_mode = @mode.get_mode(config, @mode.ModeSpec::new("text/html"))
   let token_types : Map[String, String] = {
     "header": "header",
     "code": "comment",
@@ -1282,7 +1057,7 @@ pub fn markdown_mode(
     "strikethrough": "strikethrough",
     "emoji": "builtin",
   }
-  match spec.get("tokenTypeOverrides") {
+  match options.get("tokenTypeOverrides") {
     Some(Object(o)) =>
       for k, v in o {
         if v is String(s) && s != "" && token_types.contains(k) {
@@ -1291,96 +1066,80 @@ pub fn markdown_mode(
       }
     _ => ()
   }
-  let conf : Conf = {
-    config,
-    html_mode,
-    html_mode_missing: html_mode.name == "null",
-    highlight_formatting: spec.get_bool("highlightFormatting"),
-    max_blockquote_depth: spec.get_int("maxBlockquoteDepth").unwrap_or(0),
-    task_lists: spec.get_bool("taskLists"),
-    strikethrough: spec.get_bool("strikethrough"),
-    emoji: spec.get_bool("emoji"),
-    fenced_code_block_highlighting: spec.get_bool(
-      "fencedCodeBlockHighlighting",
-      default=true,
+  {
+    start_html,
+    start_fence,
+    html_ended,
+    html_mode_missing,
+    highlight_formatting: get_bool("highlightFormatting", false),
+    max_blockquote_depth: match options.get("maxBlockquoteDepth") {
+      Some(Number(n, ..)) => n.to_int()
+      _ => 0
+    },
+    task_lists: get_bool("taskLists", false),
+    strikethrough: get_bool("strikethrough", false),
+    emoji: get_bool("emoji", false),
+    fenced_code_block_highlighting: get_bool(
+      "fencedCodeBlockHighlighting", true,
     ),
-    fenced_code_block_default_mode: spec
-    .get_string("fencedCodeBlockDefaultMode")
-    .unwrap_or("text/plain"),
-    xml: spec.get_bool("xml", default=true),
+    fenced_code_block_default_mode: (match
+      options.get("fencedCodeBlockDefaultMode") {
+      Some(String(s)) => Some(s)
+      _ => None
+    }).unwrap_or("text/plain"),
+    xml: get_bool("xml", true),
     token_types,
-    atx_header_re: if spec.get_bool("allowAtxHeaderWithoutSpace") {
-      re("^(#+)")
-    } else {
-      re("^(#+)(?: |$)")
-    },
-    self_mode: None,
+    allow_atx_without_space: get_bool("allowAtxHeaderWithoutSpace", false),
   }
-  let m = @mode.Mode::new(
-    "markdown",
-    _ => {
-      let st : MdState = {
-        conf,
-        f: BlockNormal,
-        prev_line: new_line_info(None),
-        this_line: new_line_info(None),
-        block: BlockNormal,
-        html_state: None,
-        indentation: 0,
-        local_mode: None,
-        local_state: None,
-        inline: InlineNormal,
-        formatting: None,
-        link_text: false,
-        link_href: false,
-        link_title: false,
-        code: 0,
-        em: None,
-        strong: None,
-        header: 0,
-        setext: 0,
-        hr: false,
-        task_list: false,
-        task_open: false,
-        task_closed: false,
-        list: No,
-        list_stack: [],
-        quote: 0,
-        indented_code: false,
-        trailing_space: 0,
-        trailing_space_new_line: false,
-        strikethrough: false,
-        emoji: false,
-        image: false,
-        image_alt_text: false,
-        image_marker: false,
-        md_inside: false,
-        fenced_end_re: None,
-        indentation_diff: Null,
-      }
-      st
-    },
-    has_inner_mode=true,
-    has_indent=true,
-    block_comment_start="<!--",
-    block_comment_end="-->",
-    props={
-      "closeBrackets": Json::string("()[]{}''\"\"``"),
-      "fold": Json::string("markdown"),
-    },
-  )
-  conf.self_mode = Some(m)
-  m
 }
 
 ///|
-pub fn register() -> Unit {
-  @mode.define_mode("markdown", markdown_mode)
-  @mode.define_mime("text/markdown", @mode.ModeSpec::new("markdown"))
-  @mode.define_mime("text/x-markdown", @mode.ModeSpec::new("markdown"))
+fn[T] MdState::new(conf : Conf[T]) -> MdState[T] {
+  {
+    conf,
+    f: BlockNormal,
+    prev_line: new_line_info(None),
+    this_line: new_line_info(None),
+    block: BlockNormal,
+    html_state: None,
+    indentation: 0,
+    local_state: None,
+    inline: InlineNormal,
+    formatting: None,
+    link_text: false,
+    link_href: false,
+    link_title: false,
+    code: 0,
+    em: None,
+    strong: None,
+    header: 0,
+    setext: 0,
+    hr: false,
+    task_list: false,
+    task_open: false,
+    task_closed: false,
+    list: No,
+    list_stack: [],
+    quote: 0,
+    indented_code: false,
+    trailing_space: 0,
+    trailing_space_new_line: false,
+    strikethrough: false,
+    emoji: false,
+    image: false,
+    image_alt_text: false,
+    image_marker: false,
+    md_inside: false,
+    fence: None,
+    indentation_diff: None,
+  }
 }
 
 ///|
-fn init {
-  register()
+fn[T] MdState::active_child(self : MdState[T]) -> T? {
+  if self.block == HtmlBlock {
+    self.html_state
+  } else {
+    self.local_state
+  }
 }

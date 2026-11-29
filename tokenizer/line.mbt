@@ -16,6 +16,8 @@ priv struct Columns {
   tab_size : Int32
   indentation : Int32
   whitespace_end : Int32
+  mut searches : Map[(String, Bool), DelimiterHits]?
+  mut backslashes : @sorted_map.SortedMap[Int32, Int32]?
   mut last_offset : Int32
   mut last_column : Int32
 }
@@ -52,6 +54,8 @@ pub fn Line::new(
       tab_size: size,
       indentation: indent - origin,
       whitespace_end: prefix,
+      searches: None,
+      backslashes: None,
       last_offset: 0,
       last_column: 0,
     },
@@ -104,4 +108,264 @@ pub fn Line::segment(self : Line, from : Int32, to : Int32) -> Line {
 /// this segment. A negative value places it before the embedded fragment.
 pub fn Line::whitespace_end(self : Line) -> Int32 {
   self.columns.whitespace_end - self.offset
+}
+
+///|
+/// Find a nonempty literal at or after a UTF-16 offset, within this fragment.
+/// Embedded readers of one physical line share forward delimiter searches.
+/// Set shared=false for a progressive reader restricted to its current segment.
+pub fn Line::find_literal(
+  self : Line,
+  needle : String,
+  from : Int32,
+  shared~ : Bool = true,
+) -> Int32? {
+  if shared {
+    return self.cached_find(needle, from, false)
+  }
+  guard !needle.is_empty() && from >= 0 && from <= self.text.length() else {
+    return None
+  }
+  self.text
+  .unsafe_view(start=from, end=self.text.length())
+  .find(needle[:])
+  .map(i => from + i)
+}
+
+///|
+// An entry covers candidate starts [first, end). Its last candidate can be
+// a hit; all earlier candidates in the interval are known misses.
+priv struct CheckedStarts {
+  first : Int32
+  last_matches : Bool
+}
+
+///|
+type DelimiterHits = @sorted_map.SortedMap[Int32, CheckedStarts]
+
+///|
+fn Line::cached_find(
+  self : Line,
+  needle : String,
+  from : Int32,
+  unescaped : Bool,
+) -> Int32? {
+  let width = needle.length()
+  guard width > 0 && from >= 0 && from <= self.text.length() - width else {
+    return None
+  }
+  let physical = self.columns
+  let searches = match physical.searches {
+    Some(cached) => cached
+    None => {
+      let table = Map([])
+      physical.searches = Some(table)
+      table
+    }
+  }
+  let start = self.offset + from
+  let limit = self.offset + (self.text.length() - width + 1)
+  let ranges = searches.get_or_init((needle, unescaped), () => {
+    @sorted_map.SortedMap([])
+  })
+  // Adjacent fragments can each test just one new start. Extend the previous
+  // miss immediately so these sequential calls retain a single interval.
+  let mut first = match ranges.get(start) {
+    Some(previous) if !previous.last_matches => {
+      ranges.remove(start)
+      previous.first
+    }
+    _ => start
+  }
+  for pos = start {
+    let next = ranges.first_gt(pos)
+    let stop = next.map(entry => entry.1.first).unwrap_or(limit).min(limit)
+    if pos < stop {
+      // Include the tail of a needle starting at stop - 1. Its last unit is
+      // inside this fragment, even when a different view established 'next'.
+      let hit = next_occurrence(
+        physical.text,
+        needle,
+        pos,
+        stop + (width - 1),
+        i => unescaped && escaped_at(physical.text, start, i),
+      )
+      if hit is Some(i) {
+        ranges[i + 1] = { first, last_matches: true, }
+        return Some(i - self.offset)
+      }
+    }
+    match next {
+      Some((end, checked)) if checked.first <= limit => {
+        first = first.min(checked.first)
+        if checked.last_matches || end >= limit {
+          if first < checked.first {
+            ranges[end] = { ..checked, first, }
+          }
+          return if checked.last_matches && end <= limit {
+            Some(end - 1 - self.offset)
+          } else {
+            None
+          }
+        }
+        // Join this known miss to the new interval as we continue forward.
+        ranges.remove(end)
+        continue end
+      }
+      _ => {
+        ranges[limit] = { first, last_matches: false, }
+        return None
+      }
+    }
+  }
+}
+
+///|
+// Find the contiguous backslashes touching a cursor within [lo, hi). A
+// forward query needs only the part after its origin, and a trailing-parity
+// query needs only the part before the visible end. Join observed intervals
+// when a later lookup reaches them from either direction.
+fn Columns::backslash_run(
+  self : Columns,
+  lo : Int32,
+  pos : Int32,
+  hi : Int32,
+) -> (Int32, Int32) {
+  guard (pos > lo && self.text[pos - 1] == '\\') ||
+    (pos < hi && self.text[pos] == '\\') else {
+    return (pos, pos)
+  }
+  let runs = match self.backslashes {
+    Some(known) => known
+    None => {
+      let runs = @sorted_map.SortedMap([])
+      self.backslashes = Some(runs)
+      runs
+    }
+  }
+  let known = match runs.first_ge(pos) {
+    Some((end, start)) if start <= pos => (start, end)
+    _ => (pos, pos)
+  }
+  let mut start = known.0
+  let mut end = known.1
+  if start <= lo && end >= hi {
+    return (lo, hi)
+  }
+  while start > lo {
+    let prev = runs.last_le(start)
+    let bound = prev.map(r => r.0).unwrap_or(lo).max(lo)
+    while start > bound && self.text[start - 1] == '\\' {
+      start -= 1
+    }
+    guard prev is Some((right, left)) && start == right else { break }
+    runs.remove(right)
+    start = left
+  }
+  while end < hi {
+    let next = runs.first_gt(end)
+    let bound = next.map(r => r.1).unwrap_or(hi).min(hi)
+    while end < bound && self.text[end] == '\\' {
+      end += 1
+    }
+    guard next is Some((right, left)) && end == left else { break }
+    runs.remove(right)
+    end = right
+  }
+  if end != known.1 {
+    runs.remove(known.1)
+  }
+  runs[end] = start
+  (start.max(lo), end.min(hi))
+}
+
+///|
+fn escaped_at(line : String, from : Int32, pos : Int32) -> Bool {
+  let mut i = pos
+  while i > from && line[i - 1] == '\\' {
+    i -= 1
+  }
+  (pos - i) % 2 == 1
+}
+
+///|
+fn next_occurrence(
+  line : String,
+  needle : String,
+  pos : Int32,
+  limit : Int32,
+  escaped : (Int32) -> Bool,
+) -> Int32? {
+  for i = pos; i < limit; {
+    guard line.unsafe_view(start=i, end=limit).find(needle[:]) is Some(delta) else {
+      return None
+    }
+    let hit = i + delta
+    if !escaped(hit) {
+      return Some(hit)
+    }
+    continue hit + 1
+  }
+  None
+}
+
+///|
+/// Find the first literal closer that follows an even number of backslashes.
+/// When there is no closer, the boolean reports an unmatched final backslash.
+pub fn closing_delimiter(
+  line : String,
+  needle : String,
+  from : Int32,
+) -> (Int32?, Bool) {
+  guard !needle.is_empty() && from >= 0 && from <= line.length() else {
+    return (None, false)
+  }
+  let hit = next_occurrence(line, needle, from, line.length(), i => {
+    escaped_at(line, from, i)
+  })
+  (hit, hit is None && escaped_at(line, from, line.length()))
+}
+
+///|
+/// Share closing-delimiter searches across embedded readers on an immutable
+/// line. Escape parity starts at the caller's offset, including inside a run.
+pub fn Line::closing_delimiter(
+  self : Line,
+  needle : String,
+  from : Int32,
+  shared~ : Bool = true,
+) -> (Int32?, Bool) {
+  let text = self.text
+  guard !needle.is_empty() && from >= 0 && from <= text.length() else {
+    return (None, false)
+  }
+  if !shared || needle[0] == '\\' {
+    return closing_delimiter(text, needle, from)
+  }
+  let start = self.offset + from
+  let end = self.offset + text.length()
+  if from <= text.length() - needle.length() {
+    // Only the first non-backslash can have different local and physical
+    // escape parity. Inspect it from this query’s origin, then share the rest.
+    let (_, after) = self.columns.backslash_run(start, start, end)
+    if after == end {
+      return (None, (end - start) % 2 == 1)
+    }
+    let at = after - self.offset
+    if (after - start) % 2 == 0 &&
+      at <= text.length() - needle.length() &&
+      text.unsafe_range_equal(
+        start=at,
+        needle,
+        other_start=0,
+        len=needle.length(),
+      ) {
+      return (Some(at), false)
+    }
+    if self.cached_find(needle, at + 1, true) is Some(hit) {
+      return (Some(hit), false)
+    }
+  }
+  let (run_start, _) = self.columns.backslash_run(start, end, end)
+  (None, (end - run_start) % 2 == 1)
 }

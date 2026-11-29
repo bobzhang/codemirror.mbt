@@ -33,11 +33,24 @@ pub fn State::new(
 fn Child::reader(
   self : Child,
   source : @tokenizer.Line,
-) -> (Int32) -> (Int32, String?) {
+  raw : Bool,
+) -> (Int32, Int32) -> (Int32, String?) {
   match self {
-    JavaScript(s) => s.line_reader(source)
-    Css(s) => s.line_reader(source)
-    Plain => _ => (source.text.length(), None)
+    JavaScript(s) =>
+      if raw {
+        s.raw_line_reader(source)
+      } else {
+        let read = s.line_reader(source)
+        (_, pos) => read(pos)
+      }
+    Css(s) =>
+      if raw {
+        s.raw_line_reader(source)
+      } else {
+        let read = s.line_reader(source)
+        (_, pos) => read(pos)
+      }
+    Plain => (_, _) => (source.text.length(), None)
   }
 }
 
@@ -49,10 +62,10 @@ fn Child::bounded_reader(
   closing : Closing,
   source : @tokenizer.Line,
   from : Int32,
-) -> (Int32, (Int32) -> (Int32, String?)) {
+) -> (Int32, (Int32, Int32) -> (Int32, String?)) {
   let line = source.text
   guard (closing.find)(line, from, line.length()) is Some(close) else {
-    return (line.length(), self.reader(source))
+    return (line.length(), self.reader(source, false))
   }
   let end = close +
     line
@@ -60,12 +73,19 @@ fn Child::bounded_reader(
     .find_code_unit('>')
     .unwrap() +
     1
-  let read = self.reader(source.segment(from, end))
+  let origin = if from > 0 &&
+    line.get(from) is Some(c) &&
+    c.is_trailing_surrogate() {
+    from - 1
+  } else {
+    from
+  }
+  let read = self.reader(source.segment(origin, end), false)
   (
     close,
-    pos => {
-      let (next, style) = read(pos - from)
-      (from + next, style)
+    (start, pos) => {
+      let (next, style) = read(start - origin, pos - origin)
+      (origin + next, style)
     },
   )
 }
@@ -77,35 +97,109 @@ pub fn State::tokenize_line(
   line : String,
   tab_size~ : Int32 = 8,
 ) -> Array[@tokenizer.Span] {
-  let source = @tokenizer.Line::new(line, tab_size~)
-  let html = self.html.line_reader(source)
-  let mut active_reader : (Int32, (Int32) -> (Int32, String?))? = None
-  @tokenizer.spans(line, pos => {
+  @tokenizer.spans(
+    line,
+    self.line_reader(@tokenizer.Line::new(line, tab_size~)),
+  ).collect()
+}
+
+///|
+/// Read one mixed HTML token at a scalar boundary, preserving embedded state.
+pub fn State::line_reader(
+  self : State,
+  source : @tokenizer.Line,
+) -> (Int32) -> (Int32, String?) {
+  let read = self.reader(source, false)
+  pos => {
+    while true {
+      let (end, style) = read(pos, pos)
+      if end != pos || pos >= source.text.length() {
+        break (end, style)
+      }
+    } nobreak {
+      abort("unreachable")
+    }
+  }
+}
+
+///|
+/// Read one HTMLMixed transition. Hosts can preserve a non-empty token prefix
+/// and observe zero-width child callbacks before they retry.
+pub fn State::raw_line_reader(
+  self : State,
+  source : @tokenizer.Line,
+) -> (Int32, Int32) -> (Int32, String?) {
+  self.reader(source, true)
+}
+
+///|
+fn State::reader(
+  self : State,
+  source : @tokenizer.Line,
+  raw : Bool,
+) -> (Int32, Int32) -> (Int32, String?) {
+  let line = source.text
+  let html = self.html.raw_line_reader(source)
+  let mut owner : Closing? = None
+  let mut bounded_from = 0
+  let mut active_reader : (Int32, (Int32, Int32) -> (Int32, String?))? = None
+  (start, pos) => {
     if self.embedded is Some((closing, child)) {
+      if !(owner is Some(last) && physical_equal(last, closing)) {
+        active_reader = None
+        owner = Some(closing)
+      }
+      // Raw hosts observe one physical child callback, including lookahead
+      // beyond a candidate closing tag, then clip the returned token like
+      // the editor. A progressive consumer can bound its entire scan instead.
+      if raw {
+        let from = if pos < 0 {
+          (line.length() + pos).max(0)
+        } else {
+          pos.min(line.length())
+        }
+        if (closing.at)(line, from, line.length()) {
+          self.embedded = None
+          active_reader = None
+          return (pos, None)
+        }
+        let read = match active_reader {
+          Some((_, cached)) => cached
+          None => {
+            let reader = child.reader(source, true)
+            active_reader = Some((line.length(), reader))
+            reader
+          }
+        }
+        let (end, style) = read(start, pos)
+        return (closing.clip(line, start, end), style)
+      }
       let (close, read) = match active_reader {
-        Some(pair) if pos <= pair.0 => pair
+        Some(pair) if bounded_from <= pos && pos <= pair.0 => pair
         _ => {
+          bounded_from = pos
           let pair = child.bounded_reader(closing, source, pos)
           active_reader = Some(pair)
           pair
         }
       }
-      if close == pos {
+      if close == pos && pos < line.length() {
         self.embedded = None
         active_reader = None
+        return (pos, None)
       } else {
-        let (end, style) = read(pos)
-        return (closing.clip(line, pos, end), style)
+        let (end, style) = read(start, pos)
+        return (closing.clip(line, start, end), style)
       }
     }
-    let (end, style) = html(pos)
-    let current = line[pos:end].to_owned()
+    let (end, style) = html(start, pos)
+    let current = @lexer.scalar_slice(line, start, end)
     let tag = () => self.html.tag_name().map(n => n.to_lower())
     if self.routing.observe(
         style,
         current,
         tag,
-        end == line.length(),
+        end >= line.length(),
         default_tag,
         default_mode,
       )
@@ -123,7 +217,13 @@ pub fn State::tokenize_line(
       active_reader = None
     }
     (end, style)
-  }).collect()
+  }
+}
+
+///|
+/// Whether embedded HTML has finished a root element, comment or declaration.
+pub fn State::at_document_level(self : State) -> Bool {
+  self.embedded is None && self.html.at_document_level()
 }
 
 ///|

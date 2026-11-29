@@ -194,14 +194,17 @@ fn closing_at(
   limit : Int32,
   name : String,
 ) -> Bool {
-  guard start + 2 <= limit && line[start] == '<' && line[start + 1] == '/' else {
+  guard start >= 0 &&
+    start <= limit - 2 &&
+    line[start] == '<' &&
+    line[start + 1] == '/' else {
     return false
   }
   let mut i = start + 2
   while i < limit && @tokenizer.is_space(line[i]) {
     i += 1
   }
-  guard i + name.length() <= limit else { return false }
+  guard name.length() <= limit - i else { return false }
   for j in 0..<name.length() {
     let c = line[i + j]
     if c != name[j] && !(c is ('A'..<='Z') && c + 32 == name[j]) {

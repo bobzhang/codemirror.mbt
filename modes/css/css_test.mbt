@@ -88,3 +88,12 @@ test "contexts use indentation columns, multiline comments and aligned UTF-16 sp
   ])
   assert_eq(spans[3], [])
 }
+
+///|
+test "progressive blank-line read completes a continued CSS string transition" {
+  let state = @css.State::new()
+  ignore(tokens(state, "a {"))
+  ignore(tokens(state, "\"foo\\"))
+  ignore(state.line_reader(@tokenizer.Line::new(""))(0))
+  assert_eq(tokens(state, ": red;")[2], ("red", Some("keyword")))
+}
