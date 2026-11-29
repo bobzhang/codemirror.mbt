@@ -471,13 +471,17 @@ pub fn State::tokenize_line(
 
 ///|
 /// Read one token at a scalar-aligned UTF-16 offset in an immutable line.
-/// An enclosing language can end plain XML text at an additional delimiter.
+/// An enclosing language can end plain XML text at a single-unit delimiter.
+/// Surrogate units are ignored so this reader always ends on scalar boundaries.
 pub fn State::line_reader(
   self : State,
   source : @tokenizer.Line,
   text_stop? : UInt16,
 ) -> (Int32) -> (Int32, String?) {
-  let read = self.raw_line_reader(source, text_stop?)
+  let safe = text_stop.filter(c => {
+    !c.is_leading_surrogate() && !c.is_trailing_surrogate()
+  })
+  let read = self.raw_line_reader(source, text_stop?=safe)
   pos => read(pos, pos)
 }
 

@@ -17,6 +17,7 @@ priv struct Frame[T] {
 priv struct Routing[T] {
   mut frame : Frame[T]
   mut tag_end : (String, Int32, Int32)?
+  mut generics : (String, Set[Int32])?
   // Entering a child also advances the parent's parser over its embedded value.
   enter_xml : (T, Bool) -> T
   enter_js : (T, T?, Bool, () -> Bool) -> T
@@ -31,32 +32,52 @@ priv enum Step {
 }
 
 ///|
-// A TSX generic arrow needs at least one item before its trailing comma.
-// An inner '<...>' is a single item, including any '<' before its first '>'.
-fn generic_arrow(line : String, pos : Int32) -> Bool {
-  let mut i = pos + 1
-  let mut has_item = false
-  while i < line.length() {
-    match line[i] {
-      '>' => return false
-      '<' => {
-        while i < line.length() && line[i] != '>' {
-          i += 1
+// The generic prefix is a nonempty sequence of ordinary code units or
+// <...> groups followed by comma, optional whitespace and >. Work backwards:
+// tail accepts zero more items, item accepts at least one, and after_close
+// resumes at the position following the nearest >.
+fn[T] Routing::generic_arrow(
+  self : Routing[T],
+  line : String,
+  pos : Int32,
+) -> Bool {
+  let starts = match self.generics {
+    Some((cached, starts)) if physical_equal(cached, line) => starts
+    _ => {
+      let starts : Set[Int32] = Set([])
+      let mut tail = false
+      let mut item = false
+      let mut after_close = false
+      let mut spaced_close = false
+      for i = line.length() - 1; i >= 0; i = i - 1 {
+        let c = line[i]
+        match c {
+          '<' => {
+            if item {
+              starts.add(i)
+            }
+            item = after_close
+            tail = item
+          }
+          '>' => {
+            after_close = tail
+            item = false
+            tail = false
+          }
+          _ => {
+            item = tail
+            tail = item || (c == ',' && spaced_close)
+          }
         }
-        guard i < line.length() else { return false }
-      }
-      ',' if has_item => {
-        let end = @tokenizer.whitespace_end(line, i + 1)
-        if line.get(end) == Some('>') {
-          return true
+        if !@tokenizer.is_space(c) {
+          spaced_close = c == '>'
         }
       }
-      _ => ()
+      self.generics = Some((line, starts))
+      starts
     }
-    i += 1
-    has_item = true
   }
-  false
+  starts.contains(pos)
 }
 
 ///|
@@ -133,7 +154,9 @@ fn[T] Routing::before(
   let ch = line.get(pos)
   match frame.section {
     JavaScript(_) => {
-      if ch == Some('<') && !generic_arrow(line, pos) && allowed(frame.child) {
+      if ch == Some('<') &&
+        !self.generic_arrow(line, pos) &&
+        allowed(frame.child) {
         self.frame = {
           child: (self.enter_xml)(frame.child, false),
           section: Xml,
