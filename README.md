@@ -121,8 +121,8 @@ and the addon transcripts must match.
 moon add bobzhang/codemirror
 ```
 
-The editor targets JavaScript (`--target js`). The standalone Go tokenizer
-(`bobzhang/codemirror/modes/go`) supports JavaScript, Native and Wasm GC.
+The editor targets JavaScript (`--target js`). The Go, Diff, and Properties/INI
+tokenizers support JavaScript, Native, and Wasm GC.
 
 Import `bobzhang/codemirror/modes/go` in your `moon.pkg` to tokenize Go source:
 
@@ -134,6 +134,16 @@ let token = lines[1][0] // text "变量😀x", style Some("variable"), offsets 0
 Token offsets are UTF-16 code units relative to each line. For incremental
 input, keep a `@go.State::new()` across lines. Call `state.indent(line)`
 before `state.tokenize_line(line)` to compute indentation from the preceding lines.
+
+Import `bobzhang/codemirror/modes/diff` or `bobzhang/codemirror/modes/properties`
+for `@diff.tokenize(text)` or `@properties.tokenize(text)`. Both return one array
+of spans per line. For incremental input, call `@diff.tokenize_line(line)` or
+reuse a `@properties.State::new()` across calls to `state.tokenize_line(line)`.
+
+Each standalone span has a style and half-open UTF-16 offsets into the original
+line. Its endpoints are Unicode scalar boundaries. In `k=😀x`, Properties
+returns one span from 2 to 4 for the emoji. The JS editor preserves CodeMirror
+5’s two one-code-unit callbacks for that same input.
 
 ## Building
 
