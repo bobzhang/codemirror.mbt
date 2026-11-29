@@ -13,7 +13,12 @@ impl @mode.ModeState for State with fn token(self, stream) {
 
 ///|
 impl @mode.ModeState for State with fn indent(self, text_after, _line) {
-  self.indent_after(text_after, consume_case=true)
+  let indentation = self.indent_after(text_after)
+  // CodeMirror 5 consumes the pending case when the editor indents a sibling label.
+  if indentation is SwitchLabel(_) {
+    self.context.type_ = "}"
+  }
+  indentation.columns()
 }
 
 ///|

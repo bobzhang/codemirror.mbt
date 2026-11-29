@@ -226,29 +226,37 @@ fn starts_label(text : StringView, keyword : String) -> Bool {
 }
 
 ///|
-fn State::indent_after(
-  self : State,
-  text_after : StringView,
-  consume_case~ : Bool,
-) -> Int32? {
+priv enum Indentation {
+  Pass
+  Column(Int32)
+  SwitchLabel(Int32)
+}
+
+///|
+fn Indentation::columns(self : Indentation) -> Int32? {
+  match self {
+    Pass => None
+    Column(n) | SwitchLabel(n) => Some(n)
+  }
+}
+
+///|
+fn State::indent_after(self : State, text_after : StringView) -> Indentation {
   if self.tokenize is Some(_) {
-    return None
+    return Pass
   }
   let ctx = self.context
   if ctx.type_ == "case" &&
     (starts_label(text_after, "case") || starts_label(text_after, "default")) {
-    if consume_case {
-      self.context.type_ = "}"
-    }
-    return Some(ctx.indented)
+    return SwitchLabel(ctx.indented)
   }
   let closing = ctx.type_.length() == 1 &&
     text_after.length() > 0 &&
     text_after[0] == ctx.type_[0]
   if ctx.align == Some(true) {
-    Some(ctx.column + (if closing { 0 } else { 1 }))
+    Column(ctx.column + (if closing { 0 } else { 1 }))
   } else {
-    Some(ctx.indented + (if closing { 0 } else { self.indent_unit }))
+    Column(ctx.indented + (if closing { 0 } else { self.indent_unit }))
   }
 }
 

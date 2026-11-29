@@ -34,3 +34,17 @@ fn check_line(
   }
   assert_eq(actual, tokens, msg=line)
 }
+
+///|
+test "editor indentation consumes a pending switch label as in CodeMirror 5" {
+  let state = go_state()
+  for line in ["switch x {", "case 1:"] {
+    let stream = @mode.StringStream::new(line)
+    while !stream.eol() {
+      ignore(state.token(stream))
+      stream.start = stream.pos
+    }
+  }
+  assert_eq(state.indent("default:", "default:"), Some(0))
+  assert_eq(state.indent("default:", "default:"), Some(2))
+}

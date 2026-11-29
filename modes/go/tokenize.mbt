@@ -91,11 +91,8 @@ fn whitespace_end(text : String, start : Int32) -> Int32 {
 }
 
 ///|
-/// Compute indentation for a full line before tokenizing it. None means that
+/// Preview indentation for a full line without advancing the state. None means that
 /// CodeMirror would keep the current indentation inside a string or comment.
 pub fn State::indent(self : State, line : String) -> Int32? {
-  self.indent_after(
-    line.clamped_view(start=whitespace_end(line, 0)),
-    consume_case=false,
-  )
+  self.indent_after(line.clamped_view(start=whitespace_end(line, 0))).columns()
 }
