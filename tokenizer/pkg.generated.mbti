@@ -22,6 +22,7 @@ pub fn whitespace_end(String, Int32) -> Int32
 pub struct Line {
   text : String
   start : Int32
+  offset : Int32
   // private fields
 }
 pub fn Line::column(Self, Int32) -> Int32

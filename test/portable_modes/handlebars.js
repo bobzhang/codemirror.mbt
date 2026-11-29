@@ -12,7 +12,11 @@ ADDON_CASES.runmode_handlebars=async()=>{
       stream.start=stream.pos
       const style=mode.token(stream,state)
       if(stream.pos<=stream.start)throw Error('Handlebars stalled')
-      out.push([stream.pos,style,state.state,(state.stack||[]).slice(),state.indent||null])
+      // An incomplete ../ run is one unstyled callback in the port.
+      const record=end=>out.push([end,style,state.state,(state.stack||[]).slice(),state.indent||null])
+      if(style==null && /^[./]+$/.test(stream.current())) {
+        for(let i=stream.start+1;i<=stream.pos;i++)record(i)
+      } else record(stream.pos)
     }
     return out
   }
@@ -23,5 +27,5 @@ ADDON_CASES.runmode_handlebars=async()=>{
   const copy=CodeMirror.copyState(mode,st)
   rows.push(line(st,'{{!x'),line(copy,'{{else}}'))
   return JSON.stringify([rows,runModeTranscript('text/x-handlebars-template','{{href value=\'url\'}}'),
-    runModeTranscript(spec,demo),runModeTranscript(spec,"<b title='{{foo}}'>{{#if ok}}😀</b><script>const x={{n}}</script>")])
+    runModeTranscript(spec,demo),runModeTranscript(spec,'<script>\nconst result =\n/* x => */{{!a}}   y;{{!b}}\n</script>'),runModeTranscript(spec,"<b title='{{foo}}'>{{#if ok}}😀</b><script>const x={{n}}</script>")])
 }

@@ -100,7 +100,8 @@ fn expression(line : StringView, pos : Int32) -> (Int32, String?) {
       Some("variable-2"),
     )
   }
-  (pos + 1, None)
+  // Every suffix of an incomplete parent path reaches the same missing name.
+  (name.max(pos + 1), None)
 }
 
 ///|

@@ -54,3 +54,28 @@ test "HTML base resumes around embedded tags on the same line and across lines" 
   ignore(styled(s, "<div>{{! open"))
   assert_true(styled(s, "comment}}<i>x</i></div>").contains(("i", Some("tag"))))
 }
+
+///|
+test "JavaScript arrow lookahead positions stay physical across template fragments" {
+  let html = @htmlmixed.State::new()
+  let s = @handlebars.State::new(base=source => html.line_reader(source))
+  ignore(styled(s, "<script>"))
+  ignore(styled(s, "const result ="))
+  assert_true(
+    styled(s, "/* x => */{{!a}}   y;{{!b}}").contains(("y", Some("variable"))),
+  )
+}
+
+///|
+test "incomplete parent paths are one unstyled span" {
+  let s = @handlebars.State::new()
+  let path = "../".repeat(4000)
+  assert_eq(styled(s, "{{" + path + "}}"), [
+    ("{{", Some("tag")),
+    (path, None),
+    ("}}", Some("tag")),
+  ])
+  assert_true(
+    styled(s, "{{../../..//each}}").contains(("/each", Some("keyword"))),
+  )
+}

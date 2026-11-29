@@ -5,7 +5,8 @@
 pub struct Line {
   text : String
   start : Int32
-  priv offset : Int32
+  // Physical UTF-16 offset of this fragment's first code unit.
+  offset : Int32
   priv columns : Columns
 }
 

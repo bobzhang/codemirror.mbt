@@ -110,6 +110,7 @@ pub fn State::line_reader(
     string: line,
     pos: 0,
     start: 0,
+    origin: source.offset,
     line_start: source.start,
     whitespace_end: () => source.whitespace_end(),
     width: @tokenizer.scalar_width,

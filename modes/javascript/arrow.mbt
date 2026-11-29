@@ -121,6 +121,6 @@ fn find_fat_arrow(stream : Cursor, st : State) -> Unit {
     pos -= 1
   }
   if saw && depth == 0 {
-    st.fat_arrow_at = Some(pos.max(0))
+    st.fat_arrow_at = Some(stream.origin + pos.max(0))
   }
 }
