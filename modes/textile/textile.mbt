@@ -62,6 +62,7 @@ priv enum M {
 
 ///|
 pub struct State {
+  priv mut phrase_search : PhraseSearch?
   priv mut mode : M
   priv mut layout_type : String?
   priv mut header : Int32?
@@ -168,7 +169,7 @@ fn toggle_phrase_modifier(
   } else if !(before is Some(c) && @lexer.ascii_word(c)) &&
     after is Some(c) &&
     !@tokenizer.is_space(c) &&
-    has_close(stream.line, stream.offset(), close_source, modifier == "image") {
+    state.has_close(stream.line, stream.offset(), close_source) {
     set_flag(state, modifier, true)
     state.mode = Attributes
   }
@@ -401,6 +402,7 @@ fn State::blank(self : State) -> Unit {
   let spanning = flag(self, "spanningLayout")
   let type_ = self.layout_type
   self.flags.clear()
+  self.phrase_search = None
   self.layout_type = None
   self.header = None
   self.mode = NewLayout
@@ -412,7 +414,13 @@ fn State::blank(self : State) -> Unit {
 
 ///|
 pub fn State::new() -> State {
-  { mode: NewLayout, layout_type: None, header: None, flags: Map([]), }
+  {
+    mode: NewLayout,
+    layout_type: None,
+    header: None,
+    flags: Map([]),
+    phrase_search: None,
+  }
 }
 
 ///|

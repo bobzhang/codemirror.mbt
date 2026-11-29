@@ -72,6 +72,25 @@ fn name_end(line : String, at : Int32) -> Int32 {
 }
 
 ///|
+// Padding matches one or two greedy runs. The last '(' in a run can instead
+// begin a selector if a layout or cell suffix requires backtracking.
+fn padding_end(
+  line : String,
+  at : Int32,
+  alternatives : (Array[Int32], Set[Int32])?,
+) -> Int32 {
+  let mut end = at
+  for _ in 0..<2 {
+    guard line.get(end) is Some('(' | ')' as ch) else { break }
+    end = @lexer.take_while(line, end + 1, c => c == ch)
+    if ch == '(' && end - 1 > at && alternatives is Some((pending, _)) {
+      pending.push(end - 1)
+    }
+  }
+  end
+}
+
+///|
 fn attrs_end(
   line : String,
   at : Int32,
@@ -95,19 +114,15 @@ fn attrs_end(
           let close = seek(line, i + 3, ')')
           if close < line.length() {
             if alternatives is Some((pending, _)) {
-              pending.push(i + 1)
+              pending.push(padding_end(line, i, alternatives))
             }
             i = close + 1
             continue
           }
         }
-        let end = @lexer.take_while(line, i + 1, c => c == '(')
-        if end > i + 1 && alternatives is Some((pending, _)) {
-          pending.push(end - 1)
-        }
-        i = end
+        i = padding_end(line, i, alternatives)
       }
-      ')' => i = @lexer.take_while(line, i + 1, c => c == ')')
+      ')' => i = padding_end(line, i, alternatives)
       '{' => {
         let end = seek(line, i + 1, '}')
         if end == i + 1 || end == line.length() {
@@ -466,26 +481,55 @@ fn Cursor::take(self : Cursor, p : Pattern) -> String? {
 }
 
 ///|
-fn has_close(line : String, at : Int32, close : String, image : Bool) -> Bool {
-  for i in at..<line.length() {
-    if js_break(line[i]) {
-      break
-    }
-    if i == at || @tokenizer.is_space(line[i - 1]) {
-      continue
-    }
-    let mut end = i
-    if image && line[i] == '(' {
-      let stop = seek(line, i + 1, ')')
-      if stop == i + 1 || stop == line.length() {
-        continue
-      }
-      end = stop + 1
-    }
-    if literal(line, end, close) &&
-      !(line.get(end + close.length()) is Some(c) && @lexer.ascii_word(c)) {
-      return true
+priv struct PhraseSearch {
+  line : String
+  // All query offsets in the inclusive range have the same result.
+  ranges : Map[String, (Int32, Int32, Bool)]
+}
+
+///|
+fn State::has_close(
+  self : State,
+  line : String,
+  at : Int32,
+  close : String,
+) -> Bool {
+  let search = match self.phrase_search {
+    Some(cached) if physical_equal(cached.line, line) => cached
+    _ => {
+      let fresh : PhraseSearch = { line, ranges: Map([]), }
+      self.phrase_search = Some(fresh)
+      fresh
     }
   }
+  if search.ranges.get(close) is Some((first, last, found)) &&
+    first <= at &&
+    at <= last {
+    return found
+  }
+  let mut right_paren = -1
+  let mut i = at
+  while i < line.length() && !js_break(line[i]) {
+    if i > at && !@tokenizer.is_space(line[i - 1]) {
+      let mut end = i
+      if close == "!" && line[i] == '(' {
+        // Nested '(' before this ')' share the same image title end.
+        if right_paren < i {
+          right_paren = seek(line, i + 1, ')')
+        }
+        if right_paren > i + 1 && right_paren < line.length() {
+          end = right_paren + 1
+        }
+      }
+      if line.get(end) == Some(close[0]) &&
+        (close.length() == 1 || line.get(end + 1) == Some(close[1])) &&
+        !(line.get(end + close.length()) is Some(c) && @lexer.ascii_word(c)) {
+        search.ranges[close] = (at, i - 1, true)
+        return true
+      }
+    }
+    i += 1
+  }
+  search.ranges[close] = (at, i, false)
   false
 }

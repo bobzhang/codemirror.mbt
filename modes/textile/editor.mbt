@@ -1,6 +1,6 @@
 ///|
 impl @mode.ModeState for State with fn copy(self) {
-  { ..self, flags: self.flags.copy(), }
+  { ..self, flags: self.flags.copy(), phrase_search: None, }
 }
 
 ///|

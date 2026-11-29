@@ -8,6 +8,10 @@ import {
   "bobzhang/codemirror/mode",
 }
 
+import {
+  "moonbitlang/core/bench",
+} for "test"
+
 supported_targets = "js+native+wasm-gc"
 
 options(

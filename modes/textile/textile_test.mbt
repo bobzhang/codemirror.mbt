@@ -62,3 +62,21 @@ test "Textile link ranges and the HTML line's first-tag backreference" {
   ])
   assert_eq(@textile.tokenize("x\r\n").length(), 2)
 }
+
+///|
+test "Textile consumes both runs of padding before a following selector" {
+  let s = @textile.State::new()
+  assert_eq(tokens(s, "h2)(class).. Chapter"), [
+    ("h2", Some("header header-2")),
+    (")(", Some("header header-2 attribute")),
+    ("class).. Chapter", Some("header header-2")),
+  ])
+  assert_eq(tokens(s, ""), [])
+  assert_eq(tokens(s, "continued"), [("continued", None)])
+  assert_eq(tokens(s, "|)(.red). body|"), [
+    ("|", Some("variable-3")),
+    (")(.", Some("variable-3 attribute")),
+    ("red). body", Some("variable-3")),
+    ("|", Some("variable-3")),
+  ])
+}
