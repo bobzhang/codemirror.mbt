@@ -33,11 +33,10 @@ jobs:
       - name: Unit tests
         run: moon test --target js
 
-      - name: Portable modes on Native and Wasm GC
+      - name: Test supported packages on Native and Wasm GC
         run: |
-          modes=(modes/go modes/diff modes/properties modes/pascal modes/fortran modes/cmake modes/brainfuck modes/idl modes/troff modes/protobuf modes/ntriples modes/toml modes/asciiarmor modes/http modes/gas modes/mathematica)
-          moon test "${modes[@]}" --target native
-          moon test "${modes[@]}" --target wasm-gc
+          moon test --target native
+          moon test --target wasm-gc
 
       - name: Build
         run: moon build --target js

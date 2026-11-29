@@ -11,6 +11,7 @@
 //     depend on timers.
 import { chromium } from "playwright"
 import { spawn } from "node:child_process"
+import { readdir } from "node:fs/promises"
 
 const port = 8765
 const base = `http://localhost:${port}/test/`
@@ -51,29 +52,33 @@ for (const name of ["native.html", "index.html"]) {
   if (extra.length) { console.log(`  ${name}: failures not in baseline: ${extra.join(", ")}`); ok = false }
 }
 
+const modeFixtures = (await readdir(new URL("./portable_modes/", import.meta.url)))
+  .filter(file => file.endsWith(".js")).sort().map(file => "portable_modes/" + file)
+
 async function addonTranscript(url, names) {
   // The hash filter keeps the page's own test suite from running.
   const page = await newPage(url + "#__none__")
-  const t = await page.evaluate(async names => {
-    for (const f of ["compare_tokens.js", "addon_cases.js"])
+  const results = await page.evaluate(async ({names, modeFixtures}) => {
+    for (const f of ["compare_tokens.js", "addon_cases.js", ...modeFixtures])
       (0, eval)(await (await fetch("/test/" + f + "?" + Date.now())).text())
     if (location.pathname.endsWith("baseline.html")) await loadUpstream(ADDON_UPSTREAM)
-    return runAddonCases(names)
-  }, names)
+    return runAddonCaseResults(names)
+  }, {names, modeFixtures})
   await page.close()
-  const out = new Map()
-  for (const line of t.split("\n")) {
-    const m = /^(\w+): /.exec(line)
-    if (m) out.set(m[1], line)
-  }
-  return out
+  return new Map(results.map(row => [row.name, row]))
 }
 
 let native = await addonTranscript("native.html")
 let upstream = await addonTranscript("baseline.html")
-// A fixture exception on both pages is still a failed test.
-const differs = k => native.get(k) !== upstream.get(k) || /^\w+: ERROR /.test(upstream.get(k))
-let diff = [...upstream.keys()].filter(differs)
+function differs(name) {
+  const a = native.get(name), b = upstream.get(name)
+  return !a || !b || a.error !== undefined || b.error !== undefined || a.output !== b.output
+}
+function describe(row) {
+  if (!row) return "(missing)"
+  return (row.error === undefined ? row.output : "ERROR " + row.error).slice(0, 2000)
+}
+let diff = [...new Set([...upstream.keys(), ...native.keys()])].filter(differs)
 console.log(`addon cases: ${upstream.size} on baseline, ${native.size} native, ${diff.length} differing`)
 if (diff.length) {
   console.log(`  retrying: ${diff.join(", ")}`)
@@ -81,8 +86,8 @@ if (diff.length) {
   upstream = await addonTranscript("baseline.html", diff)
   diff = diff.filter(differs)
   for (const k of diff) {
-    console.log(`  native  : ${(native.get(k) || "(missing)").slice(0, 2000)}`)
-    console.log(`  upstream: ${(upstream.get(k) || "(missing)").slice(0, 2000)}`)
+    console.log(`  native  : ${describe(native.get(k))}`)
+    console.log(`  upstream: ${describe(upstream.get(k))}`)
     ok = false
   }
 }
