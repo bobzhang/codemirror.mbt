@@ -22,18 +22,25 @@ pub fn State::tokenize_line(
   tab_size~ : Int32 = 8,
 ) -> Array[@tokenizer.Span] {
   let source = @tokenizer.Line::new(line, tab_size~)
-  let html = self.html.line_reader(source)
+  let html = self.html.raw_line_reader(source)
   let ruby = self.ruby.code_unit_reader(source)
   @lexer.spans_from_code_units(line, pos => {
-    self.routing.read(
-      line,
-      pos,
-      pos == 0,
-      () => source.indentation(),
-      html,
-      ruby,
-      () => self.ruby.at_base(),
-    )
+    while true {
+      let (end, style) = self.routing.read(
+        line,
+        pos,
+        pos == 0,
+        () => source.indentation(),
+        at => html(pos, at),
+        ruby,
+        () => self.ruby.at_base(),
+      )
+      if end != pos {
+        break (end, style)
+      }
+    } nobreak {
+      abort("unreachable")
+    }
   })
 }
 

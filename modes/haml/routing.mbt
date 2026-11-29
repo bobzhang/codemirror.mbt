@@ -92,11 +92,20 @@ fn Routing::read(
     self.previous_style = style
     self.previous_indent = self.indented
   }
-  if self.region is Ruby &&
-    end >= line.length() &&
-    line.get(end - 1) is Some(c) &&
-    c != ',' {
-    self.region = Html
+  let end = if self.region is Ruby && end >= line.length() {
+    // CodeMirror backs up one unit, peeks, and calls next even if the
+    // embedding host has supplied a cursor beyond the buffer.
+    let last = end - 1
+    if line.get(last) is Some(c) && c != ',' {
+      self.region = Html
+    }
+    if last < line.length() {
+      end
+    } else {
+      last
+    }
+  } else {
+    end
   }
   let style = match style {
     Some("hamlTag") => Some("tag")
