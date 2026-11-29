@@ -9,7 +9,7 @@ priv struct Config {
 ///|
 fn Config::for_architecture(name : String) -> Config {
   match name.to_lower() {
-    "x86" =>
+    "" | "x86" =>
       {
         directives: x86_directives,
         registers: x86_registers,
@@ -53,7 +53,7 @@ fn State::read_comment(
 ) -> (Int32, String?) {
   // An editor may start on the low surrogate of an embedded delimiter.
   // Scan code units; the closing delimiter is always ASCII.
-  for i in pos..<(line.length() - 1) {
+  for i in pos.max(0)..<(line.length() - 1) {
     if line[i] == '*' && line[i + 1] == '/' {
       self.in_comment = false
       return (i + 2, Some("comment"))
@@ -72,11 +72,22 @@ fn State::read_token(
   if self.in_comment {
     return self.read_comment(line, pos)
   }
+  if pos < 0 {
+    // StringStream.next returns the empty string in the virtual prefix.
+    return if self.config.line_comment.is_empty() {
+      (line.length(), Some("comment"))
+    } else {
+      (pos + 1, None)
+    }
+  }
   let space = @tokenizer.whitespace_end(line, pos)
   if space > pos {
     return (space, None)
   }
-  guard line.get(pos) is Some(c) else { return (pos, None) }
+  guard line.get(pos) is Some(c) else {
+    // A parent mode may already have consumed the word at stream.start.
+    return (pos, self.config.registers.get((input.lowercase_word)(pos, pos)))
+  }
   let next = pos + (input.width)(c)
   let config = self.config
   match c {
