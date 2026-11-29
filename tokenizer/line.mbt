@@ -119,7 +119,7 @@ pub fn Line::find_literal(self : Line, needle : String, from : Int32) -> Int32? 
   let searches = match physical.searches {
     Some(cached) => cached
     None => {
-      let table = {}
+      let table = Map([])
       physical.searches = Some(table)
       table
     }
