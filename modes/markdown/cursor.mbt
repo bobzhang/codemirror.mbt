@@ -6,8 +6,9 @@ priv struct Cursor[T] {
   mut start : Int32
   visual_column : (Int32) -> Int32
   lookahead : () -> Lookahead
-  line_text : () -> String
-  next_line : () -> String?
+  is_blank : () -> Bool
+  has_link_definition : () -> Bool
+  next_heading : () -> Int32?
   delegate : (T, Int32, Int32) -> (Int32, Int32, String?)
 }
 

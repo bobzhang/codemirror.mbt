@@ -134,3 +134,30 @@ test "a zero tab-size option uses physical eight-column tab stops in repeated fi
     )
   }
 }
+
+///|
+test "a raw CMake fence accepts a signed parent token position" {
+  let cmake = @cmake.State::new()
+  let source = @tokenizer.Line::new("x")
+  assert_eq(cmake.raw_line_reader(source)(-1, -1), (1, None))
+  assert_eq(
+    cmake.raw_line_reader(@tokenizer.Line::new("xy ("))(-1, -1),
+    (3, Some("def")),
+  )
+  let md = @markdown.State::new(resolve_fence=_ => {
+    Some(@markdown.FencedMode::from_reader(line => cmake.raw_line_reader(line)))
+  })
+  ignore(md.tokenize_line("```cmake"))
+  assert_eq(md.raw_line_reader(source)(-1, -1), (1, None))
+}
+
+///|
+test "detached Markdown paragraphs retain every emphasis after a long prefix" {
+  let slim = @slim.State::new()
+  ignore(words(slim, "markdown:"))
+  ignore(words(slim, "  hello"))
+  let line = "  " + " ".repeat(256) + "*x*".repeat(256)
+  let spans = slim.tokenize_line(line)
+  assert_eq(spans.last().unwrap().end, line.length())
+  assert_true(spans.length() >= 512)
+}

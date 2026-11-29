@@ -228,6 +228,13 @@ pub fn State::raw_line_reader(
   let text = source.text
   let mut raw : (Builtin, (Int32, Int32) -> (Int32, String?))? = None
   let mut fenced : ((Int32) -> (Int32, String?))? = None
+  // Detached streams share the immutable line but reset the Markdown paragraph
+  // on each callback. Keep the three whole-line predicates with this reader.
+  let blank = @lazy.Lazy(() => {
+    @tokenizer.whitespace_end(text, 0) == text.length()
+  })
+  let definition = @lazy.Lazy(() => link_def_re.execute(text[:]) is Some(_))
+  let heading = @lazy.Lazy(() => next_heading(next_line))
   let ahead = Lookahead::new(text)
   let mut same_line = false
   let cursor : Cursor[Child] = {
@@ -236,8 +243,9 @@ pub fn State::raw_line_reader(
     pos: 0,
     start: 0,
     lookahead: () => ahead,
-    line_text: () => text,
-    next_line: () => next_line,
+    is_blank: () => blank.force(),
+    has_link_definition: () => definition.force(),
+    next_heading: () => heading.force(),
     visual_column: offset => source.column(offset),
     delegate: (child, start, pos) => {
       match child {

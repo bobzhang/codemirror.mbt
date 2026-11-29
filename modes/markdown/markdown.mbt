@@ -48,7 +48,7 @@ priv enum ListFlag {
 
 ///|
 priv struct LineInfo {
-  text : (() -> String)?
+  is_blank : (() -> Bool)?
   mut header : Bool
   mut hr : Bool
   mut fenced_code_end : Bool
@@ -96,18 +96,15 @@ priv struct MdState[T] {
 
 ///|
 fn line_is_empty(line : LineInfo) -> Bool {
-  match line.text {
+  match line.is_blank {
     None => true
-    Some(get) => {
-      let text = get()
-      @tokenizer.whitespace_end(text, 0) == text.length()
-    }
+    Some(check) => check()
   }
 }
 
 ///|
-fn new_line_info(text : (() -> String)?) -> LineInfo {
-  { text, header: false, hr: false, fenced_code_end: false, }
+fn new_line_info(is_blank : (() -> Bool)?) -> LineInfo {
+  { is_blank, header: false, hr: false, fenced_code_end: false, }
 }
 
 ///|
@@ -348,17 +345,14 @@ fn[T] block_normal(stream : Cursor[T], st : MdState[T]) -> String? {
     st.list == No &&
     st.code == 0 &&
     !is_hr &&
-    link_def_re.execute(stream.string[:]) is None {
-    match (stream.next_line)() {
-      Some(next) => setext_header_re.execute(next[:])
-      None => None
-    }
+    !(stream.has_link_definition)() {
+    (stream.next_heading)()
   } else {
     None
   }
   if st.setext != 0 || setext_match is Some(_) {
     if st.setext == 0 {
-      st.header = if setext_match.unwrap().content()[0] == '=' { 1 } else { 2 }
+      st.header = setext_match.unwrap()
       st.setext = st.header
     } else {
       st.header = st.setext
@@ -993,7 +987,7 @@ fn[T] MdState::read(
       return None
     }
     self.prev_line = self.this_line
-    self.this_line = new_line_info(Some(stream.line_text))
+    self.this_line = new_line_info(Some(stream.is_blank))
     // Reset state.taskList
     self.task_list = false
     // Reset state.trailingSpace
