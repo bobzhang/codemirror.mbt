@@ -52,7 +52,7 @@ fn stop_listening(st : AutoRefresh) -> Unit {
 
 ///|
 fn start_listening(cm : Editor, st : AutoRefresh) -> Unit {
-  let check = Ref::new(fn() {  })
+  let check = Ref::Ref(fn() {  })
   check.val = () => {
     let wrapper = cm.display().wrapper
     if wrapper.offset_height() != 0.0 {

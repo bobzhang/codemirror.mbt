@@ -616,10 +616,10 @@ fn replace(cm : Editor, all : Bool) -> Unit {
         replace_all(cm, query, text)
       } else {
         clear_search(cm)
-        let cursor = Ref::new(
+        let cursor = Ref::Ref(
           query_cursor(cm, query, pos=cm.get_doc().get_cursor(which="from")),
         )
-        let advance = Ref::new(fn() {  })
+        let advance = Ref::Ref(fn() {  })
         let do_replace = () => {
           cursor.val.replace(replacement_for(cm, query, text, cursor.val))
           (advance.val)()

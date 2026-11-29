@@ -247,7 +247,7 @@ fn maybe_drop_post(s : Array[Tok]) -> Array[Tok] {
     return []
   }
   if last > 1 && s[last].type_ == Some("fun") && s[last - 1].token == "fun" {
-    return s[0:last - 1].to_array()
+    return s[0:last - 1].to_owned()
   }
   match s[last].token {
     "}" => d(s, [("g", ["{"])])
@@ -277,7 +277,7 @@ fn d(stack : Array[Tok], tt : Array[(String, Array[String])]) -> Array[Tok] {
     let len = stack.length() - 1
     for i = len - 1; -1 < i; i = i - 1 {
       if is_member(stack[i].token, tokens) {
-        let ss = stack[0:i].to_array()
+        let ss = stack[0:i].to_owned()
         match type_ {
           "m" => {
             ss.push(stack[i])
@@ -574,7 +574,7 @@ fn get_token(state : ErlState, tokens : Array[String]) -> Tok? {
 ///|
 fn postcomma_token(state : ErlState) -> Tok? {
   let n = state.token_stack.length()
-  let objs = state.token_stack[0:if n > 0 { n - 1 } else { 0 }].to_array()
+  let objs = state.token_stack[0:if n > 0 { n - 1 } else { 0 }].to_owned()
   match get_token_index(objs, true, ["open_paren"]) {
     Some(i) => Some(objs[i])
     None => None
