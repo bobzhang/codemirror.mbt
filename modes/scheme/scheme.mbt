@@ -1,63 +1,17 @@
-// Scheme mode (port of mode/scheme/scheme.js).
+///|
+let keywords : Set[String] = Set::from_array(
+  keywords_str.split(" ").map(s => s.to_owned()).collect(),
+)
 
 ///|
-using @js {type RegExp}
-
-///|
-fn make_keywords(s : String) -> Map[String, Unit] {
-  let m = Map([])
-  for w in @js.str_split(s, " ") {
-    m[w] = ()
-  }
-  m
-}
-
-///|
-let keywords : Map[String, Unit] = make_keywords(keywords_str)
-
-///|
-let indent_keys : Map[String, Unit] = make_keywords(indent_keys_str)
-
-///|
-let indent_word_skip : Int32 = 2
-
-///|
-let symbol_atom_re : RegExp = RegExp::new("[^\\s\\(\\)\\[\\]]")
-
-///|
-let word_re : RegExp = RegExp::new("[\\w_\\-!$%&*+\\.\\/:<=>?@\\^~]")
-
-///|
-let tf_re : RegExp = RegExp::new("[tf]", flags="i")
-
-///|
-let ei_re : RegExp = RegExp::new("[ei]", flags="i")
-
-///|
-let radix_b_re : RegExp = RegExp::new("^#b", flags="i")
-
-///|
-let radix_o_re : RegExp = RegExp::new("^#o", flags="i")
-
-///|
-let radix_x_re : RegExp = RegExp::new("^#x", flags="i")
-
-///|
-let radix_d_re : RegExp = RegExp::new("^#d", flags="i")
-
-///|
-let number_start_re : RegExp = RegExp::new("^[-+0-9.]")
-
-///|
-let exactness_re : RegExp = RegExp::new("^#[ei]", flags="i")
-
-///|
-let keyword_char_re : RegExp = RegExp::new("[^\\s\\(\\[\\;\\)\\]]")
+let indent_keys : Set[String] = Set::from_array(
+  indent_keys_str.split(" ").map(s => s.to_owned()).collect(),
+)
 
 ///|
 priv struct Stack {
   indent : Int32
-  type_ : String
+  type_ : UInt16
   prev : Stack?
 }
 
@@ -71,288 +25,364 @@ priv enum Mode {
 }
 
 ///|
-priv struct SchemeState {
-  mut indent_stack : Stack?
-  mut indentation : Int32
-  mut mode : Mode
-  mut s_expr_comment : Int32?
-  mut s_expr_quote : Int32?
+pub struct State {
+  priv mut indent_stack : Stack?
+  priv mut indentation : Int32
+  priv mut mode : Mode
+  priv mut s_expr_comment : Int32?
+  priv mut s_expr_quote : Int32?
 }
 
 ///|
-fn process_escaped_sequence(
-  stream : @mode.StringStream,
-  state : SchemeState,
-  token : String,
-) -> Unit {
-  let mut escaped = false
-  while stream.next() is Some(next) {
-    if next == token && !escaped {
-      state.mode = Default
-      break
-    }
-    escaped = !escaped && next == "\\"
-  }
-}
-
-///|
-fn default_token(stream : @mode.StringStream, state : SchemeState) -> String? {
-  let ch = stream.next().unwrap_or("")
-  if ch == "\"" {
-    state.mode = Str
-    Some("string")
-  } else if ch == "'" {
-    if stream.peek() == Some("(") || stream.peek() == Some("[") {
-      if state.s_expr_quote is None {
-        state.s_expr_quote = Some(0)
-      } // else already in a quoted expression
-      Some("atom")
-    } else {
-      ignore(stream.eat_while_re(word_re))
-      Some("atom")
-    }
-  } else if ch == "|" {
-    state.mode = Symbol
-    Some("symbol")
-  } else if ch == "#" {
-    if stream.eat("|") is Some(_) {
-      // Multi-line comment
-      state.mode = Comment
-      Some("comment")
-    } else if stream.eat_re(tf_re) is Some(_) {
-      // #t/#f (atom)
-      Some("atom")
-    } else if stream.eat(";") is Some(_) {
-      // S-Expr comment
-      state.mode = SExprComment
-      Some("comment")
-    } else {
-      let mut num_test : RegExp? = None
-      let mut has_exactness = false
-      let mut has_radix = true
-      if stream.eat_re(ei_re) is Some(_) {
-        has_exactness = true
-      } else {
-        stream.back_up(1) // must be radix specifier
-      }
-      if stream.matches(radix_b_re) {
-        num_test = Some(binary_matcher)
-      } else if stream.matches(radix_o_re) {
-        num_test = Some(octal_matcher)
-      } else if stream.matches(radix_x_re) {
-        num_test = Some(hex_matcher)
-      } else if stream.matches(radix_d_re) {
-        num_test = Some(decimal_matcher)
-      } else if stream.matches(number_start_re, consume=false) {
-        has_radix = false
-        num_test = Some(decimal_matcher)
-      } else if !has_exactness {
-        // re-consume the initial # if all matches failed
-        ignore(stream.eat("#"))
-      }
-      match num_test {
-        Some(num_re) => {
-          if has_radix && !has_exactness {
-            // consume optional exactness after radix
-            ignore(stream.match_re(exactness_re))
-          }
-          if stream.matches(num_re) {
-            Some("number")
-          } else {
-            None
-          }
-        }
-        None => None
-      }
-    }
-  } else if number_start_re.matches(ch) && backed_up_decimal(stream) {
-    // match non-prefixed number, must be decimal
-    Some("number")
-  } else if ch == ";" {
-    // comment
-    stream.skip_to_end() // rest of the line is a comment
-    Some("comment")
-  } else if ch == "(" || ch == "[" {
-    let mut key_word = ""
-    let indent_temp = stream.column()
-    while stream.eat_re(keyword_char_re) is Some(letter) {
-      key_word += letter
-    }
-    if key_word.length() > 0 && indent_keys.contains(key_word) {
-      // indent-word
-      state.indent_stack = Some({
-        indent: indent_temp + indent_word_skip,
-        type_: ch,
-        prev: state.indent_stack,
-      })
-    } else {
-      // non-indent word: we continue eating the spaces
-      ignore(stream.eat_space())
-      if stream.eol() || stream.peek() == Some(";") {
-        // nothing significant after; we restart indentation 1 space after
-        state.indent_stack = Some({
-          indent: indent_temp + 1,
-          type_: ch,
-          prev: state.indent_stack,
-        })
-      } else {
-        // else we match
-        state.indent_stack = Some({
-          indent: indent_temp + stream.current().length(),
-          type_: ch,
-          prev: state.indent_stack,
-        })
-      }
-    }
-    stream.back_up(stream.current().length() - 1) // undo all the eating
-    match state.s_expr_comment {
-      Some(n) => state.s_expr_comment = Some(n + 1)
-      None => ()
-    }
-    match state.s_expr_quote {
-      Some(n) => state.s_expr_quote = Some(n + 1)
-      None => ()
-    }
-    Some("bracket")
-  } else if ch == ")" || ch == "]" {
-    let mut return_type = Some("bracket")
-    match state.indent_stack {
-      Some(s) if s.type_ == (if ch == ")" { "(" } else { "[" }) => {
-        state.indent_stack = s.prev
-        match state.s_expr_comment {
-          Some(n) =>
-            if n - 1 == 0 {
-              return_type = Some("comment") // final closing bracket
-              state.s_expr_comment = None // turn off s-expr commenting mode
-            } else {
-              state.s_expr_comment = Some(n - 1)
-            }
-          None => ()
-        }
-        match state.s_expr_quote {
-          Some(n) =>
-            if n - 1 == 0 {
-              return_type = Some("atom") // final closing bracket
-              state.s_expr_quote = None // turn off s-expr quote mode
-            } else {
-              state.s_expr_quote = Some(n - 1)
-            }
-          None => ()
-        }
-      }
-      _ => ()
-    }
-    return_type
+fn slice_index(line : String, pos : Int32) -> Int32 {
+  if pos < 0 {
+    (line.length() + pos).max(0)
   } else {
-    ignore(stream.eat_while_re(word_re))
-    if keywords.contains(stream.current()) {
-      Some("builtin")
-    } else {
-      Some("variable")
-    }
+    pos.min(line.length())
   }
 }
 
 ///|
-impl @mode.ModeState for SchemeState with fn copy(self) {
-  { ..self, }
+fn symbol_char(c : UInt16) -> Bool {
+  !@tokenizer.is_space(c) && !(c is ('(' | ')' | '[' | ']'))
 }
 
 ///|
-impl @mode.ModeState for SchemeState with fn token(self, stream) {
-  let state = self
-  if state.indent_stack is None && stream.sol() {
-    // update indentation, but only if indentStack is empty
-    state.indentation = stream.indentation()
-  }
-  // skip spaces
-  if stream.eat_space() {
-    return None
-  }
-  let return_type = match state.mode {
-    Str => {
-      process_escaped_sequence(stream, state, "\"")
-      Some("string")
+fn word_char(c : UInt16) -> Bool {
+  @lexer.ascii_word(c) ||
+  c
+  is ('-'
+  | '!'
+  | '$'
+  | '%'
+  | '&'
+  | '*'
+  | '+'
+  | '.'
+  | '/'
+  | ':'
+  | '<'
+  | '='
+  | '>'
+  | '?'
+  | '@'
+  | '^'
+  | '~')
+}
+
+///|
+fn current(line : String, start : Int32, end : Int32) -> StringView {
+  let from = slice_index(line, start)
+  line.unsafe_view(start=from, end=slice_index(line, end).max(from))
+}
+
+///|
+fn State::prefixed(
+  self : State,
+  line : String,
+  pos : Int32,
+) -> (Int32, String?) {
+  let mut at = pos + 1
+  match line.get(at) {
+    Some('|') => {
+      self.mode = Comment
+      return (at + 1, Some("comment"))
     }
-    Symbol => {
-      process_escaped_sequence(stream, state, "|")
-      Some("symbol")
+    Some('t' | 'f' | 'T' | 'F') => return (at + 1, Some("atom"))
+    Some(';') => {
+      self.mode = SExprComment
+      return (at + 1, Some("comment"))
     }
-    Comment => {
-      let mut maybe_end = false
-      while stream.next() is Some(next) {
-        if next == "#" && maybe_end {
-          state.mode = Default
+    _ => ()
+  }
+  let exact = line.get(at) is Some('e' | 'i' | 'E' | 'I')
+  if exact {
+    at += 1
+  } else {
+    at -= 1
+  }
+  let mut radix = 10
+  if line.get(at) == Some('#') &&
+    line.get(at + 1) is Some('b' | 'B' | 'o' | 'O' | 'x' | 'X' | 'd' | 'D' as c) {
+    radix = match c {
+      'b' | 'B' => 2
+      'o' | 'O' => 8
+      'x' | 'X' => 16
+      _ => 10
+    }
+    at += 2
+    if !exact &&
+      line.get(at) == Some('#') &&
+      line.get(at + 1) is Some('e' | 'i' | 'E' | 'I') {
+      at += 2
+    }
+  } else if !(line.get(at) is Some('+' | '-' | '0'..<='9' | '.')) {
+    return (if !exact && line.get(at) == Some('#') { at + 1 } else { at }, None)
+  }
+  match number_end(line, at, radix) {
+    Some(end) => (end, Some("number"))
+    None => (at, None)
+  }
+}
+
+///|
+fn State::base(
+  self : State,
+  line : String,
+  pos : Int32,
+  start : Int32,
+  col : () -> Int32,
+  width : (UInt16) -> Int32,
+) -> (Int32, String?) {
+  let c = line.get(pos)
+  let next = match c {
+    Some(c) => pos + width(c)
+    None if pos < line.length() => pos + 1
+    None => pos
+  }
+  match c {
+    Some('"') => {
+      self.mode = Str
+      return (next, Some("string"))
+    }
+    Some('|') => {
+      self.mode = Symbol
+      return (next, Some("symbol"))
+    }
+    Some('\'') => {
+      if line.get(next) is Some('(' | '[') {
+        if self.s_expr_quote is None {
+          self.s_expr_quote = Some(0)
+        }
+        return (next, Some("atom"))
+      }
+      return (@lexer.take_while(line, next, word_char), Some("atom"))
+    }
+    Some('#') => return self.prefixed(line, pos)
+    Some(';') => return (line.length(), Some("comment"))
+    Some('(' | '[' as opener) => {
+      let after = @lexer.take_while(line, next, c => symbol_char(c) && c != ';')
+      let indent = col()
+      let key = line[next:after].to_owned()
+      let (looked, delta) = if indent_keys.contains(key) {
+        (after, 2)
+      } else {
+        let end = @tokenizer.whitespace_end(line, after)
+        let len = current(line, start, end).length()
+        (end, if end == line.length() || line[end] == ';' { 1 } else { len })
+      }
+      self.indent_stack = Some({
+        indent: indent + delta,
+        type_: opener,
+        prev: self.indent_stack,
+      })
+      if self.s_expr_comment is Some(n) {
+        self.s_expr_comment = Some(n + 1)
+      }
+      if self.s_expr_quote is Some(n) {
+        self.s_expr_quote = Some(n + 1)
+      }
+      return (
+        looked - (current(line, start, looked).length() - 1),
+        Some("bracket"),
+      )
+    }
+    Some(')' | ']' as close) => {
+      let mut style = Some("bracket")
+      if self.indent_stack is Some(top) &&
+        top.type_ == (if close == ')' { '(' } else { '[' }) {
+        self.indent_stack = top.prev
+        if self.s_expr_comment is Some(n) {
+          if n == 1 {
+            self.s_expr_comment = None
+            style = Some("comment")
+          } else {
+            self.s_expr_comment = Some(n - 1)
+          }
+        }
+        if self.s_expr_quote is Some(n) {
+          if n == 1 {
+            self.s_expr_quote = None
+            style = Some("atom")
+          } else {
+            self.s_expr_quote = Some(n - 1)
+          }
+        }
+      }
+      return (next, style)
+    }
+    _ => ()
+  }
+  let at = if c is Some('0'..<='9' | '+' | '-' | '.') {
+    if number_end(line, pos, 10) is Some(end) {
+      return (end, Some("number"))
+    }
+    pos
+  } else {
+    next
+  }
+  let end = if at >= 0 && at < line.length() {
+    @lexer.take_while(line, at, word_char)
+  } else {
+    at
+  }
+  let word = current(line, start, end).to_owned()
+  (end, Some(if keywords.contains(word) { "builtin" } else { "variable" }))
+}
+
+///|
+fn State::read(
+  self : State,
+  line : String,
+  pos : Int32,
+  start : Int32,
+  sol : Bool,
+  col : () -> Int32,
+  indentation : () -> Int32,
+  width : (UInt16) -> Int32,
+) -> (Int32, String?) {
+  if self.indent_stack is None && sol {
+    self.indentation = indentation()
+  }
+  let ch = line.get(pos)
+  if ch is Some(c) && @tokenizer.is_space(c) {
+    return (@tokenizer.whitespace_end(line, pos), None)
+  }
+  let (end, style) = match self.mode {
+    Str | Symbol => {
+      let q : UInt16 = if self.mode is Str { '"' } else { '|' }
+      let name = if self.mode is Str { "string" } else { "symbol" }
+      let mut end = pos.max(0)
+      let mut escaped = false
+      while end < line.length() {
+        let c = line[end]
+        end += 1
+        if c == q && !escaped {
+          self.mode = Default
           break
         }
-        maybe_end = next == "|"
+        escaped = !escaped && c == '\\'
       }
-      Some("comment")
+      (end, Some(name))
+    }
+    Comment => {
+      let mut end = pos.max(0)
+      while end < line.length() {
+        let c = line[end]
+        end += 1
+        if c == '|' && line.get(end) == Some('#') {
+          end += 1
+          self.mode = Default
+          break
+        }
+      }
+      (end, Some("comment"))
     }
     SExprComment => {
-      state.mode = Default
-      if stream.peek() == Some("(") || stream.peek() == Some("[") {
-        // actually start scheme s-expr commenting mode
-        state.s_expr_comment = Some(0)
-        default_token(stream, state)
+      self.mode = Default
+      if ch is Some('(' | '[') {
+        self.s_expr_comment = Some(0)
+        self.base(line, pos, start, col, width)
       } else {
-        // if not we just comment the entire of the next token
-        ignore(stream.eat_while_re(symbol_atom_re)) // eat symbol atom
-        Some("comment")
+        (
+          if pos >= 0 && pos < line.length() {
+            @lexer.take_while(line, pos, symbol_char)
+          } else {
+            pos
+          },
+          Some("comment"),
+        )
       }
     }
-    Default => default_token(stream, state)
+    Default => self.base(line, pos, start, col, width)
   }
-  if state.s_expr_comment is Some(_) {
-    Some("comment")
-  } else if state.s_expr_quote is Some(_) {
-    Some("atom")
-  } else {
-    return_type
+  (
+    end,
+    if self.s_expr_comment is Some(_) {
+      Some("comment")
+    } else if self.s_expr_quote is Some(_) {
+      Some("atom")
+    } else {
+      style
+    },
+  )
+}
+
+///|
+/// Start a Scheme document, retaining comments, quotes and indentation across lines.
+pub fn State::new() -> State {
+  {
+    indent_stack: None,
+    indentation: 0,
+    mode: Default,
+    s_expr_comment: None,
+    s_expr_quote: None,
   }
 }
 
 ///|
-impl @mode.ModeState for SchemeState with fn indent(self, _text_after, _line) {
+/// Display column for the next line.
+pub fn State::indentation(self : State) -> Int32 {
   match self.indent_stack {
-    None => Some(self.indentation)
-    Some(s) => Some(s.indent)
+    None => self.indentation
+    Some(stack) => stack.indent
   }
 }
 
 ///|
-pub fn register() -> Unit {
-  @mode.define_mode("scheme", (_, _) => {
-    @mode.Mode::new(
-      "scheme",
-      _ => {
-        let st : SchemeState = {
-          indent_stack: None,
-          indentation: 0,
-          mode: Default,
-          s_expr_comment: None,
-          s_expr_quote: None,
-        }
-        st
-      },
-      has_indent=true,
-      line_comment=";;",
-      props={
-        "fold": Json::string("brace-paren"),
-        "closeBrackets": { "pairs": "()[]{}\"\"" },
-      },
-    )
-  })
-  @mode.define_mime("text/x-scheme", @mode.ModeSpec::new("scheme"))
+fn columns(
+  line : String,
+  from : Int32,
+  end : Int32,
+  start : Int32,
+  tab : Int32,
+) -> Int32 {
+  let mut col = start
+  for i in from..<end {
+    col += if line[i] == '\t' { tab - col % tab } else { 1 }
+  }
+  col
 }
 
 ///|
-fn init {
-  register()
+/// Highlight one line and record its indentation and lexical state.
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+  tab_size~ : Int32 = 8,
+) -> Array[@tokenizer.Span] {
+  let tab = if tab_size == 0 { 8 } else { tab_size }
+  let mut col = 0
+  let indent = () => {
+    columns(line, 0, @tokenizer.whitespace_end(line, 0), 0, tab)
+  }
+  @tokenizer.spans(line, pos => {
+    let read = () => {
+      self.read(
+        line,
+        pos,
+        pos,
+        pos == 0,
+        () => col,
+        indent,
+        @tokenizer.scalar_width,
+      )
+    }
+    let (end, style) = read()
+    let (end, style) = if end == pos { read() } else { (end, style) }
+    col = columns(line, pos, end, col, tab)
+    (end, style)
+  }).collect()
 }
 
 ///|
-fn backed_up_decimal(stream : @mode.StringStream) -> Bool {
-  stream.back_up(1)
-  stream.matches(decimal_matcher)
+/// Highlight a Scheme file. Returned spans are relative to each source line.
+pub fn tokenize(
+  text : String,
+  tab_size~ : Int32 = 8,
+) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new()
+  @tokenizer.lines(text)
+  .map(line => state.tokenize_line(line, tab_size~))
+  .collect()
 }
