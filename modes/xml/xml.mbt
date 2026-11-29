@@ -127,6 +127,8 @@ priv struct Context {
   tag_name : String
   indent : Int32
   start_of_line : Bool
+  // Cached indentation of the enclosing line so inline siblings share it.
+  enclosing_indent : Int32
   no_indent : Bool
 }
 
@@ -155,11 +157,24 @@ fn new_context(st : State, tag_name : String, start_of_line : Bool) -> Context {
     tag_name,
     indent: st.indented,
     start_of_line,
+    enclosing_indent: match st.context {
+      Some(parent) => parent.line_indent()
+      None => st.indented
+    },
     no_indent: st.conf.do_not_indent.contains(tag_name) ||
     (match st.context {
       Some(c) => c.no_indent
       None => false
     }),
+  }
+}
+
+///|
+fn Context::line_indent(self : Context) -> Int32 {
+  if self.start_of_line {
+    self.indent
+  } else {
+    self.enclosing_indent
   }
 }
 
@@ -405,11 +420,8 @@ pub fn State::indent(
       }
     }
   }
-  while context is Some(c) && c.prev is Some(p) && !c.start_of_line {
-    context = Some(p)
-  }
   match context {
-    Some(c) => Some(c.indent + conf.indent_unit)
+    Some(c) => Some(c.line_indent() + conf.indent_unit)
     None => Some(self.base_indent.unwrap_or(0))
   }
 }

@@ -15,6 +15,7 @@ priv struct Columns {
   origin_column : Int32
   tab_size : Int32
   indentation : Int32
+  whitespace_end : Int32
   mut last_offset : Int32
   mut last_column : Int32
 }
@@ -50,6 +51,7 @@ pub fn Line::new(
       origin_column: origin,
       tab_size: size,
       indentation: indent - origin,
+      whitespace_end: prefix,
       last_offset: 0,
       last_column: 0,
     },
@@ -87,10 +89,19 @@ pub fn Line::column(self : Line, offset : Int32) -> Int32 {
 /// Read an embedded fragment using local offsets while keeping its physical
 /// indentation, tab stops and start-of-line tests. Only the fragment is copied.
 pub fn Line::segment(self : Line, from : Int32, to : Int32) -> Line {
+  let view = self.text.clamped_view(start=from, end=to)
+  let from = view.start_offset()
   {
-    text: self.text[from:to].to_owned(),
+    text: view.to_owned(),
     start: self.start - from,
     offset: self.offset + from,
     columns: self.columns,
   }
+}
+
+///|
+/// Offset of the physical line's first non-whitespace code unit, relative to
+/// this segment. A negative value places it before the embedded fragment.
+pub fn Line::whitespace_end(self : Line) -> Int32 {
+  self.columns.whitespace_end - self.offset
 }

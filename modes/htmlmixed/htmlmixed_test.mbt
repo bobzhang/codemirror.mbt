@@ -71,3 +71,30 @@ test "unterminated comments are confined to each embedded CSS fragment" {
   assert_eq(spans.filter(t => t.style == Some("comment")).length(), 1000)
   assert_eq(spans.last().unwrap().end, line.length())
 }
+
+///|
+test "embedded JavaScript sees the physical prefix, but lookahead ends at its closing element" {
+  let s = @htmlmixed.State::new()
+  let close_comment = styled(s, "<script>-->x()</script>")
+  assert_true(close_comment.contains(("-->", Some("operator"))))
+  assert_true(close_comment.contains(("x", Some("variable"))))
+  // The editor lets async look past </script> to find */ f in outer HTML.
+  // A standalone script ends at its delimiter, so this async is an identifier.
+  assert_true(
+    styled(s, "<script>async /*</script>*/ f").contains(
+      ("async", Some("variable")),
+    ),
+  )
+}
+
+///|
+test "sibling scripts reuse indentation within deeply nested inline tags" {
+  let n = 1000
+  let line = "<div>".repeat(n) +
+    "<script>x</script>".repeat(n) +
+    "</div>".repeat(n)
+  let s = @htmlmixed.State::new(indent_unit=3)
+  let spans = s.tokenize_line(line)
+  assert_eq(spans.filter(t => t.style == Some("variable")).length(), n)
+  assert_eq(s.indent(""), Some(0))
+}
