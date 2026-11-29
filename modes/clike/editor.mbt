@@ -43,6 +43,7 @@ impl @mode.ModeState for Editor with fn get(self, key) {
         None => Json::null()
         Some(_) => Json::string("tokenize")
       }
+    "__cmClikeAtTop" => Json::boolean(self.state.at_top())
     "context" => self.state.context.to_json()
     "indented" => Json::number(self.state.indented.to_double())
     "startOfLine" => Json::boolean(self.state.start_of_line)
