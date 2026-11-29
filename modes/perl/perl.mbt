@@ -1,122 +1,19 @@
-// Perl mode (port of mode/perl/perl.js).
-
-///|
-using @js {type RegExp}
-
-///|
-let rx_style : String = "string-2"
-
-///|
-let rx_modifiers : RegExp = RegExp::new("[goseximacplud]")
-
-///|
-let number_re : RegExp = RegExp::new(
-  "^(\\-?((\\d[\\d_]*)?\\.\\d+(e[+-]?\\d+)?|\\d+\\.\\d*)|0x[\\da-fA-F_]+|0b[01_]+|\\d[\\d_]*(e[+-]?\\d+)?)",
-)
-
-///|
-let heredoc_re : RegExp = RegExp::new("^<<(?=[_a-zA-Z])")
-
-///|
-let item_re : RegExp = RegExp::new("^\\=item(?!\\w)")
-
-///|
-let word_re : RegExp = RegExp::new("\\w")
-
-///|
-let delim_re : RegExp = RegExp::new("[\\^'\"!~\\/]")
-
-///|
-let q_delim_re : RegExp = RegExp::new("[\\^'\"!~\\/(\\[{<]")
-
-///|
-let open_delim_re : RegExp = RegExp::new("[(\\[{<\\^'\"!~\\/]")
-
-///|
-let after_term_re : RegExp = RegExp::new("[\\/>\\]})\\w]")
-
-///|
-let match_op_re : RegExp = RegExp::new("~\\s*$")
-
-///|
-let digit_re : RegExp = RegExp::new("\\d")
-
-///|
-let sigil_re : RegExp = RegExp::new("[$@%]")
-
-///|
-let sigil_amp_re : RegExp = RegExp::new("[$@%&]")
-
-///|
-let upper_re : RegExp = RegExp::new("[A-Z]")
-
-///|
-let special_var_re : RegExp = RegExp::new(
-  "[=|\\\\\\-#?@;:&`~\\^!\\[\\]*'\"$+.,\\/<>()]",
-)
-
-///|
-let var_word_re : RegExp = RegExp::new("[\\w$]")
-
-///|
-let op_char_re : RegExp = RegExp::new("[:+\\-\\^*$&%@=<>!?|\\/~\\.]")
-
-///|
-let upper_word_re : RegExp = RegExp::new("[A-Z_]")
-
-///|
-let digit_lower_re : RegExp = RegExp::new("[\\da-z]")
-
-///|
-let ident_start_re : RegExp = RegExp::new("[a-zA-Z_]")
-
 ///|
 priv enum Tok {
   Perl
-  Chain(Array[String?], String, RegExp?)
-  Something(String)
+  Delimited(UInt16?, String, Bool, Bool)
+  NextPart(UInt16, String, Bool)
+  UntilLine(StringView)
 }
 
 ///|
-priv struct PerlState {
-  mut tokenize : Tok
-  mut chain : String?
-  mut style : String?
-  mut tail : RegExp?
+pub struct State {
+  priv mut tokenize : Tok
 }
 
 ///|
-/// It's like "peek", but need for look-ahead or look-behind if index < 0.
-fn look(stream : @mode.StringStream, c : Int32) -> String {
-  @js.str_char_at(stream.string, stream.pos + c)
-}
-
-///|
-extern "js" fn js_substr(s : String, start : Int32, len : Int32) -> String = "(s, a, n) => s.substr(a, n)"
-
-///|
-/// Return a part of prefix of current stream from current position.
-fn prefix(stream : @mode.StringStream, c? : Int32) -> String {
-  match c {
-    Some(c) if c != 0 => {
-      let x = stream.pos - c
-      js_substr(stream.string, if x >= 0 { x } else { 0 }, c)
-    }
-    _ => js_substr(stream.string, 0, stream.pos - 1)
-  }
-}
-
-///|
-/// Return a part of suffix of current stream from current position.
-fn suffix(stream : @mode.StringStream, c : Int32) -> String {
-  let y = stream.string.length()
-  let x = y - stream.pos + 1
-  js_substr(stream.string, stream.pos, if c != 0 && c < y { c } else { x })
-}
-
-///|
-/// Eating and vomiting a part of stream from current position.
-fn eat_suffix(stream : @mode.StringStream, c : Int32) -> Unit {
+/// Quote-like lookahead leaves the last code unit available to the delimiter scanner.
+fn eat_suffix(stream : Cursor, c : Int32) -> Unit {
   let x = stream.pos + c
   let y = stream.string.length() - 1
   if x <= 0 {
@@ -129,39 +26,44 @@ fn eat_suffix(stream : @mode.StringStream, c : Int32) -> Unit {
 }
 
 ///|
-fn run(tok : Tok, stream : @mode.StringStream, state : PerlState) -> String? {
+fn run(tok : Tok, stream : Cursor, state : State) -> String? {
   match tok {
     Perl => token_perl(stream, state)
-    Chain(chain, style, tail) => {
-      let mut e = false
-      let mut i = 0
+    Delimited(close, style, twice, tail) => {
+      let mut escaped = false
       while stream.next() is Some(c) {
-        if chain.get(i) == Some(Some(c)) && !e {
-          i += 1
-          match chain.get(i) {
-            Some(next) => {
-              state.chain = next
-              state.style = Some(style)
-              state.tail = tail
+        if close == Some(c) && !escaped {
+          if twice {
+            state.tokenize = NextPart(c, style, tail)
+          } else {
+            if tail {
+              ignore(stream.skip(rx_modifier))
             }
-            None =>
-              match tail {
-                Some(t) => ignore(stream.eat_while_re(t))
-                None => ()
-              }
+            state.tokenize = Perl
           }
-          state.tokenize = Perl
-          return Some(style)
+          break
         }
-        e = !e && c == "\\"
+        escaped = !escaped && c == '\\'
       }
       Some(style)
     }
-    Something(string) => {
-      if stream.string == string {
+    NextPart(close, style, tail) =>
+      if stream.eat_space() {
+        None
+      } else {
+        token_chain(stream, state, Some(close), style, tail~)
+      }
+    UntilLine(string) => {
+      if stream.string.length() == string.length() &&
+        stream.string[:].range_equal(
+          start=0,
+          string,
+          other_start=0,
+          len=string.length(),
+        ) {
         state.tokenize = Perl
       }
-      stream.skip_to_end()
+      stream.pos = stream.string.length()
       Some("string")
     }
   }
@@ -169,47 +71,30 @@ fn run(tok : Tok, stream : @mode.StringStream, state : PerlState) -> String? {
 
 ///|
 fn token_chain(
-  stream : @mode.StringStream,
-  state : PerlState,
-  chain : Array[String?],
+  stream : Cursor,
+  state : State,
+  close : UInt16?,
   style : String,
-  tail? : RegExp,
+  twice~ : Bool = false,
+  tail~ : Bool = false,
 ) -> String? {
-  // NOTE: chain.length > 2 is not working now (it's for s[...][...]geos;)
-  state.chain = None
-  state.style = None
-  state.tail = None
-  state.tokenize = Chain(chain, style, tail)
+  state.tokenize = Delimited(close, style, twice, tail)
   run(state.tokenize, stream, state)
 }
 
 ///|
-fn token_something(
-  stream : @mode.StringStream,
-  state : PerlState,
-  string : String,
-) -> String? {
-  state.tokenize = Something(string)
+fn until_line(stream : Cursor, state : State, string : StringView) -> String? {
+  state.tokenize = UntilLine(string)
   run(state.tokenize, stream, state)
 }
 
 ///|
-fn one(s : String) -> Array[String?] {
-  [Some(s)]
-}
-
-///|
-fn two(s : String) -> Array[String?] {
-  [Some(s), Some(s)]
-}
-
-///|
-fn closer(c : String) -> String? {
+fn closer(c : UInt16) -> UInt16? {
   match c {
-    "(" => Some(")")
-    "[" => Some("]")
-    "{" => Some("}")
-    "<" => Some(">")
+    '(' => Some(')')
+    '[' => Some(']')
+    '{' => Some('}')
+    '<' => Some('>')
     _ => None
   }
 }
@@ -218,47 +103,48 @@ fn closer(c : String) -> String? {
 /// The `qx`, `qq`, `qw` and `qr` forms: the delimiter is the character
 /// after the second letter.
 fn quote_like(
-  stream : @mode.StringStream,
-  state : PerlState,
+  stream : Cursor,
+  state : State,
   style : String,
-  tail : RegExp?,
+  tail : Bool,
 ) -> String?? {
-  let c = look(stream, 1)
+  let c = stream.look(1)
   match closer(c) {
     Some(close) => {
       eat_suffix(stream, 2)
-      return Some(token_chain(stream, state, one(close), style, tail?))
+      return Some(token_chain(stream, state, Some(close), style, tail~))
     }
     None => ()
   }
-  if delim_re.matches(c) {
+  if delim(c) {
     eat_suffix(stream, 1)
-    return Some(token_chain(stream, state, [stream.eat(c)], style, tail?))
+    return Some(token_chain(stream, state, stream.eat(c), style, tail~))
   }
   None
 }
 
 ///|
 /// The `s`, `y` and `tr` forms, which take two delimited parts.
-fn substitution_like(
-  stream : @mode.StringStream,
-  state : PerlState,
-) -> String?? {
-  match stream.eat_re(open_delim_re) {
-    Some(c) => {
-      let chain = match closer(c) {
-        Some(close) => two(close)
-        None => two(c)
-      }
-      Some(token_chain(stream, state, chain, rx_style, tail=rx_modifiers))
-    }
+fn substitution_like(stream : Cursor, state : State) -> String?? {
+  match stream.eat_if(q_delim) {
+    Some(c) =>
+      Some(
+        token_chain(
+          stream,
+          state,
+          Some(closer(c).unwrap_or(c)),
+          "string-2",
+          twice=true,
+          tail=true,
+        ),
+      )
     None => None
   }
 }
 
 ///|
-fn word_style(c : Int32, l : String) -> String {
-  if l != ":" {
+fn word_style(c : Int32, l : UInt16) -> String {
+  if l != ':' {
     match c {
       1 => "keyword"
       2 => "def"
@@ -273,109 +159,100 @@ fn word_style(c : Int32, l : String) -> String {
 }
 
 ///|
-fn token_perl(stream : @mode.StringStream, state : PerlState) -> String? {
+fn token_perl(stream : Cursor, state : State) -> String? {
   if stream.eat_space() {
     return None
   }
-  match state.chain {
-    Some(chain) =>
-      return token_chain(
-        stream,
-        state,
-        one(chain),
-        state.style.unwrap_or("null"),
-        tail?=state.tail,
-      )
-    None => ()
-  }
-  if stream.matches(number_re) {
+  let from = stream.slice_pos()
+  if number_end(stream.string, from) is Some(end) {
+    stream.pos += end - from
     return Some("number")
   }
-  if stream.matches(heredoc_re) {
+  if literal_at(stream.string, from, "<<") &&
+    stream.string.get(from + 2) is Some(c) &&
+    ident_start(c) {
+    stream.pos += 2
     // NOTE: <<SOMETHING\n...\nSOMETHING\n
-    ignore(stream.eat_while_re(word_re))
-    let cur = stream.current()
-    return token_something(stream, state, js_substr(cur, 2, cur.length()))
+    ignore(stream.skip(word))
+    return until_line(stream, state, stream.after_prefix(2))
   }
-  if stream.sol() && stream.matches(item_re) {
+  if stream.pos == stream.origin &&
+    literal_at(stream.string, from, "=item") &&
+    !(stream.string.get(from + 5) is Some(c) && word(c)) {
+    stream.pos += 5
     // NOTE: \n=item...\n=cut\n
-    return token_something(stream, state, "=cut")
+    return until_line(stream, state, "=cut")
   }
-  let ch = stream.next().unwrap_or("")
-  if ch == "\"" || ch == "'" {
+  let ch = stream.next().unwrap_or(0xFFFF)
+  if ch == '"' || ch == '\'' {
     // NOTE: ' or " or <<'SOMETHING'\n...\nSOMETHING\n or <<"SOMETHING"\n...\nSOMETHING\n
-    if prefix(stream, c=3) == "<<" + ch {
+    let prefix = (stream.pos - 3).max(0)
+    if literal_at(stream.string, prefix, "<<") &&
+      stream.string.get(prefix + 2) == Some(ch) {
       let p = stream.pos
-      ignore(stream.eat_while_re(word_re))
-      let cur = stream.current()
-      let n = js_substr(cur, 1, cur.length())
-      if n != "" && stream.eat(ch) is Some(_) {
-        return token_something(stream, state, n)
+      ignore(stream.skip(word))
+      let n = stream.after_prefix(1)
+      if !n.is_empty() && stream.eat(ch) is Some(_) {
+        return until_line(stream, state, n)
       }
       stream.pos = p
     }
-    return token_chain(stream, state, one(ch), "string")
+    return token_chain(stream, state, Some(ch), "string")
   }
-  if ch == "q" {
-    let c = look(stream, -2)
-    if !(c != "" && word_re.matches(c)) {
-      let c = look(stream, 0)
-      if c == "x" {
-        match quote_like(stream, state, rx_style, Some(rx_modifiers)) {
+  if ch == 'q' {
+    let c = stream.look(-2)
+    if !word(c) {
+      let c = stream.look(0)
+      if c == 'x' {
+        match quote_like(stream, state, "string-2", true) {
           Some(r) => return r
           None => ()
         }
-      } else if c == "q" {
-        match quote_like(stream, state, "string", None) {
+      } else if c == 'q' {
+        match quote_like(stream, state, "string", false) {
           Some(r) => return r
           None => ()
         }
-      } else if c == "w" {
-        match quote_like(stream, state, "bracket", None) {
+      } else if c == 'w' {
+        match quote_like(stream, state, "bracket", false) {
           Some(r) => return r
           None => ()
         }
-      } else if c == "r" {
-        match quote_like(stream, state, rx_style, Some(rx_modifiers)) {
+      } else if c == 'r' {
+        match quote_like(stream, state, "string-2", true) {
           Some(r) => return r
           None => ()
         }
-      } else if q_delim_re.matches(c) {
+      } else if q_delim(c) {
         match closer(c) {
           Some(close) => {
             eat_suffix(stream, 1)
-            return token_chain(stream, state, one(close), "string")
+            return token_chain(stream, state, Some(close), "string")
           }
           None => ()
         }
-        if delim_re.matches(c) {
-          return token_chain(stream, state, [stream.eat(c)], "string")
+        if delim(c) {
+          return token_chain(stream, state, stream.eat(c), "string")
         }
       }
     }
   }
-  if ch == "m" {
-    let c = look(stream, -2)
-    if !(c != "" && word_re.matches(c)) {
-      match stream.eat_re(open_delim_re) {
+  if ch == 'm' {
+    let c = stream.look(-2)
+    if !word(c) {
+      match stream.eat_if(q_delim) {
         Some(c) => {
-          if delim_re.matches(c) {
-            return token_chain(
-              stream,
-              state,
-              one(c),
-              rx_style,
-              tail=rx_modifiers,
-            )
+          if delim(c) {
+            return token_chain(stream, state, Some(c), "string-2", tail=true)
           }
           match closer(c) {
             Some(close) =>
               return token_chain(
                 stream,
                 state,
-                one(close),
-                rx_style,
-                tail=rx_modifiers,
+                Some(close),
+                "string-2",
+                tail=true,
               )
             None => ()
           }
@@ -384,17 +261,17 @@ fn token_perl(stream : @mode.StringStream, state : PerlState) -> String? {
       }
     }
   }
-  if ch == "s" || ch == "y" {
-    if !after_term_re.matches(look(stream, -2)) {
+  if ch == 's' || ch == 'y' {
+    if !after_term(stream.look(-2)) {
       match substitution_like(stream, state) {
         Some(r) => return r
         None => ()
       }
     }
   }
-  if ch == "t" {
-    if !after_term_re.matches(look(stream, -2)) {
-      if stream.eat("r") is Some(_) {
+  if ch == 't' {
+    if !after_term(stream.look(-2)) {
+      if stream.eat('r') is Some(_) {
         match substitution_like(stream, state) {
           Some(r) => return r
           None => ()
@@ -402,113 +279,114 @@ fn token_perl(stream : @mode.StringStream, state : PerlState) -> String? {
       }
     }
   }
-  if ch == "`" {
-    return token_chain(stream, state, one(ch), "variable-2")
+  if ch == '`' {
+    return token_chain(stream, state, Some(ch), "variable-2")
   }
-  if ch == "/" {
-    if !match_op_re.matches(prefix(stream)) {
+  if ch == '/' {
+    if !stream.after_match_operator() {
       return Some("operator")
     } else {
-      return token_chain(stream, state, one(ch), rx_style, tail=rx_modifiers)
+      return token_chain(stream, state, Some(ch), "string-2", tail=true)
     }
   }
-  if ch == "$" {
+  if ch == '$' {
     let p = stream.pos
-    if stream.eat_while_re(digit_re) ||
+    if stream.skip(digit) ||
       (
-        stream.eat("{") is Some(_) &&
-        stream.eat_while_re(digit_re) &&
-        stream.eat("}") is Some(_)
+        stream.eat('{') is Some(_) &&
+        stream.skip(digit) &&
+        stream.eat('}') is Some(_)
       ) {
       return Some("variable-2")
     } else {
       stream.pos = p
     }
   }
-  if sigil_re.matches(ch) {
+  if sigil(ch) {
     let p = stream.pos
-    if (stream.eat("^") is Some(_) && stream.eat_re(upper_re) is Some(_)) ||
-      (
-        !sigil_amp_re.matches(look(stream, -2)) &&
-        stream.eat_re(special_var_re) is Some(_)
-      ) {
-      let c = stream.current()
-      if perl_words.contains(c) {
+    if (stream.eat('^') is Some(_) && stream.eat_if(upper) is Some(_)) ||
+      (!sigil_amp(stream.look(-2)) && stream.eat_if(special_var) is Some(_)) {
+      if stream.word_code() is Some(_) {
         return Some("variable-2")
       }
     }
     stream.pos = p
   }
-  if sigil_amp_re.matches(ch) {
-    if stream.eat_while_re(var_word_re) ||
+  if sigil_amp(ch) {
+    if stream.skip(var_word) ||
       (
-        stream.eat("{") is Some(_) &&
-        stream.eat_while_re(var_word_re) &&
-        stream.eat("}") is Some(_)
+        stream.eat('{') is Some(_) &&
+        stream.skip(var_word) &&
+        stream.eat('}') is Some(_)
       ) {
-      let c = stream.current()
-      if perl_words.contains(c) {
+      if stream.word_code() is Some(_) {
         return Some("variable-2")
       } else {
         return Some("variable")
       }
     }
   }
-  if ch == "#" {
-    if look(stream, -2) != "$" {
-      stream.skip_to_end()
+  if ch == '#' {
+    if stream.look(-2) != '$' {
+      stream.pos = stream.string.length()
       return Some("comment")
     }
   }
-  if op_char_re.matches(ch) {
+  if op_char(ch) {
     let p = stream.pos
-    ignore(stream.eat_while_re(op_char_re))
-    if perl_words.contains(stream.current()) {
+    // No operator in the Perl table exceeds three code units. A longer
+    // run falls back to this single character. A host may have already
+    // consumed a prefix of the enclosing token.
+    if stream.start >= 0 && stream.start <= p {
+      while stream.pos - stream.start <= 3 && stream.eat_if(op_char) is Some(_) {
+
+      }
+    } else {
+      ignore(stream.skip(op_char))
+    }
+    if stream.word_code() is Some(_) {
       return Some("operator")
     } else {
       stream.pos = p
     }
   }
-  if ch == "_" {
+  if ch == '_' {
     if stream.pos == 1 {
-      if suffix(stream, 6) == "_END__" {
-        return token_chain(stream, state, one("\u{0}"), "comment")
-      } else if suffix(stream, 7) == "_DATA__" {
-        return token_chain(stream, state, one("\u{0}"), "variable-2")
-      } else if suffix(stream, 7) == "_C__" {
-        return token_chain(stream, state, one("\u{0}"), "string")
+      if stream.suffix(6) == "_END__" {
+        return token_chain(stream, state, Some('\u{0}'), "comment")
+      } else if stream.suffix(7) == "_DATA__" {
+        return token_chain(stream, state, Some('\u{0}'), "variable-2")
+      } else if stream.suffix(7) == "_C__" {
+        return token_chain(stream, state, Some('\u{0}'), "string")
       }
     }
   }
-  if word_re.matches(ch) {
+  if word(ch) {
     let p = stream.pos
-    if look(stream, -2) == "{" &&
-      (
-        look(stream, 0) == "}" ||
-        (stream.eat_while_re(word_re) && look(stream, 0) == "}")
-      ) {
+    if stream.look(-2) == '{' &&
+      (stream.look(0) == '}' || (stream.skip(word) && stream.look(0) == '}')) {
       return Some("string")
     } else {
       stream.pos = p
     }
   }
-  if upper_re.matches(ch) {
-    let l = look(stream, -2)
+  if upper(ch) {
+    let l = stream.look(-2)
     let p = stream.pos
-    ignore(stream.eat_while_re(upper_word_re))
-    if digit_lower_re.matches(look(stream, 0)) {
+    ignore(stream.skip(upper_word))
+    if digit_lower(stream.look(0)) {
       stream.pos = p
     } else {
-      match perl_words.get(stream.current()) {
+      match stream.word_code() {
         None => return Some("meta")
         Some(c) => return Some(word_style(c, l))
       }
     }
   }
-  if ident_start_re.matches(ch) {
-    let l = look(stream, -2)
-    ignore(stream.eat_while_re(word_re))
-    match perl_words.get(stream.current()) {
+  if ident_start(ch) {
+    let l = stream.look(-2)
+    ignore(stream.skip(word))
+    match stream.word_code() {
       None => return Some("meta")
       Some(c) => return Some(word_style(c, l))
     }
@@ -517,37 +395,26 @@ fn token_perl(stream : @mode.StringStream, state : PerlState) -> String? {
 }
 
 ///|
-impl @mode.ModeState for PerlState with fn copy(self) {
-  { ..self, }
+pub fn State::new() -> State {
+  { tokenize: Perl, }
 }
 
 ///|
-impl @mode.ModeState for PerlState with fn token(self, stream) {
-  run(self.tokenize, stream, self)
-}
-
-///|
-pub fn register() -> Unit {
-  @mode.define_mode("perl", (_, _) => {
-    @mode.Mode::new(
-      "perl",
-      _ => {
-        let st : PerlState = {
-          tokenize: Perl,
-          chain: None,
-          style: None,
-          tail: None,
-        }
-        st
-      },
-      line_comment="#",
-    )
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+) -> Array[@tokenizer.Span] {
+  let cursor : Cursor = { string: line, start: 0, pos: 0, origin: 0, }
+  @lexer.spans_from_code_units(line, pos => {
+    cursor.start = pos
+    cursor.pos = pos
+    let style = run(self.tokenize, cursor, self)
+    (cursor.pos, style)
   })
-  @mode.register_helper("wordChars", "perl", var_word_re.to_jsval())
-  @mode.define_mime("text/x-perl", @mode.ModeSpec::new("perl"))
 }
 
 ///|
-fn init {
-  register()
+pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
+  let s = State::new()
+  @tokenizer.lines(text).map(line => s.tokenize_line(line)).collect()
 }
