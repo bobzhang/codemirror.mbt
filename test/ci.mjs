@@ -107,6 +107,19 @@ await mixedPage.evaluate(() => {
 })
 await mixedPage.close()
 
+// A JS caller can leave start behind the buffer after advancing pos to zero.
+// The native overlay rewinds to start before invoking Brainfuck.
+const overlayPage = await newPage("native.html#__none__")
+await overlayPage.evaluate(() => {
+  const mode = CodeMirror.overlayMode(CodeMirror.getMode({}, "text/plain"),
+    CodeMirror.getMode({}, "brainfuck"))
+  const stream = new CodeMirror.StringStream("+", 4)
+  stream.start = -1
+  const style = mode.token(stream, CodeMirror.startState(mode))
+  if (style !== "keyword" || stream.pos !== 1) throw new Error("Invalid overlay span")
+})
+await overlayPage.close()
+
 await browser.close()
 server.kill()
 console.log(ok ? "OK" : "FAILED")
