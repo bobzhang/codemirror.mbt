@@ -6,7 +6,7 @@ priv struct OverlayConf {
 
 ///|
 priv struct GfmOverlay {
-  mut host_start : Int32
+  mut host_next : Int32
   mut host_end : Int32
   conf : OverlayConf
   mut code : Bool
@@ -99,6 +99,9 @@ fn GfmOverlay::read(
   immutable~ : Bool = false,
 ) -> (Int32, String?) {
   self.combine_tokens = false
+  if sol || pos != self.host_next {
+    self.host_end = 0
+  }
   let from = slice_at(line, pos)
   let ticks = if line.get(from) == Some('`') {
     @lexer.take_while(line, from + 1, c => c == '`') - from
@@ -209,7 +212,7 @@ pub fn State::new(
       code: false,
       code_block: false,
       ate_space: false,
-      host_start: 0,
+      host_next: -1,
       host_end: 0,
       combine_tokens: false,
     },

@@ -7,6 +7,13 @@ ADDON_CASES.runmode_gfm=async()=>{
     ':smile: ~~x~~ `#5` #6 WWW123.site/a! [name](https://value/a)',
     'a.test/a_(b) z39.50r:abc http:/a http://z http:/// afs:/xyz',
     'A headline','====','','```js','/* open','#33','```','😀 https://example.com/😀']
-  return JSON.stringify([runModeTranscript('text/x-gfm',demo),runModeTranscript('text/x-gfm',data.join('\n')),
+  const row=('a'.repeat(47)+' ').repeat(128)
+  const first='x-www.'+'b'.repeat(row.length-6)
+  let words=0, links=0
+  CodeMirror.runMode(first+'\n'+row, 'text/x-gfm', (text,style)=>{
+    words+=text.length
+    if(style==='link') links++
+  })
+  return JSON.stringify([[words,links],runModeTranscript('text/x-gfm',demo),runModeTranscript('text/x-gfm',data.join('\n')),
     runModeTranscript({name:'gfm',gitHubSpice:false},data.join('\n'))])
 }

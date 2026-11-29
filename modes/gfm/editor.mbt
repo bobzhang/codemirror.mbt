@@ -51,7 +51,7 @@ pub fn gfm_mode(config : @mode.ModeConfig, spec : @mode.ModeSpec) -> @mode.Mode 
       code: false,
       code_block: false,
       ate_space: false,
-      host_start: 0,
+      host_next: -1,
       host_end: 0,
       combine_tokens: false,
     }
