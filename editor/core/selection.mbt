@@ -113,13 +113,26 @@ pub fn normalize_selection(
     Some(cm) => cm.options.selections_may_touch
     None => false
   }
-  let prim = ranges[prim_index]
+  normalize_ranges_in_place(ranges, prim_index, may_touch)
+}
+
+///|
+fn normalize_ranges_in_place(
+  ranges : Array[Range],
+  primary_index : Int32,
+  may_touch : Bool,
+) -> Selection {
+  let prim = ranges[primary_index]
+  if ranges.length() == 1 {
+    return Selection::new(ranges, 0)
+  }
   ranges.sort_by((a, b) => cmp(a.from(), b.from()))
-  let mut prim_index = index_of_phys(ranges, prim)
-  let mut i = 1
-  while i < ranges.length() {
+  // The normalized prefix ends at last. Each unread range is visited once.
+  let mut last = 0
+  let mut prim_index = if physical_equal(ranges[0], prim) { 0 } else { -1 }
+  for i in 1..<ranges.length() {
     let cur = ranges[i]
-    let prev = ranges[i - 1]
+    let prev = ranges[last]
     let diff = cmp(prev.to(), cur.from())
     if (if may_touch && !cur.empty() { diff > 0 } else { diff >= 0 }) {
       let from = min_pos(prev.from(), cur.from())
@@ -129,12 +142,7 @@ pub fn normalize_selection(
       } else {
         physical_equal(prev.from(), prev.head)
       }
-      if i <= prim_index {
-        prim_index -= 1
-      }
-      i -= 1
-      ranges.remove(i) |> ignore
-      ranges[i] = Range::new(
+      ranges[last] = Range::new(
         if inv {
           to
         } else {
@@ -146,9 +154,17 @@ pub fn normalize_selection(
           to
         },
       )
+    } else {
+      last += 1
+      if last != i {
+        ranges[last] = cur
+      }
     }
-    i += 1
+    if prim_index < 0 && physical_equal(cur, prim) {
+      prim_index = last
+    }
   }
+  ranges.truncate(last + 1)
   Selection::new(ranges, prim_index)
 }
 
