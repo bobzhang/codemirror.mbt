@@ -19,7 +19,9 @@ pub fn State::read_raw(
     pos,
     start,
     width: _ => 1,
-    slice: (a, b) => @lexer.token_view(line[:], a, b).to_owned(),
+    // Embedded token starts can split a scalar. Keep callback strings valid, as
+    // in raw_line_reader, while returning the original UTF-16 cursor positions.
+    slice: (a, b) => @lexer.token_text(line[:], a, b),
     closing_delimiter: (needle, from) => {
       @tokenizer.closing_delimiter(line, needle, from)
     },
