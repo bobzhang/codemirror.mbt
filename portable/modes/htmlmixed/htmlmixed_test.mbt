@@ -214,3 +214,18 @@ test "the closing-tag matcher accepts only ranges within its text" {
     assert_false(close.matches("</i>", start, limit))
   }
 }
+
+///|
+test "embedded language selection and closing tags accept the original HTML casing" {
+  for tag in ["SCRIPT", "sCrIpT"] {
+    assert_true(@htmlmixed.default_tag(tag))
+    assert_eq(@htmlmixed.default_mode(tag, ""), "javascript")
+    let closing = @htmlmixed.Closing::named(tag)
+    assert_true(closing.matches("</script>", 0, 9))
+    assert_eq(closing.clip("x</ScRiPt>y"[:], 0, 11), 1)
+  }
+  assert_true(@htmlmixed.default_tag("StYlE"))
+  assert_eq(@htmlmixed.default_mode("STYLE", ""), "css")
+  assert_false(@htmlmixed.default_tag("ſcript"))
+  assert_eq(@htmlmixed.default_mode("data", ""), "text/plain")
+}

@@ -18,8 +18,20 @@ pub struct Routing {
 }
 
 ///|
+fn name_is(name : String, expected : String) -> Bool {
+  guard name.length() == expected.length() else { return false }
+  for i in 0..<name.length() {
+    if !tag_unit_equal(name[i], expected[i]) {
+      return false
+    }
+  }
+  true
+}
+
+///|
+/// Whether an HTML tag uses a built-in embedded language.
 pub fn default_tag(name : String) -> Bool {
-  name is ("script" | "style")
+  name_is(name, "script") || name_is(name, "style")
 }
 
 ///|
@@ -71,9 +83,12 @@ fn attr_value(text : String, attr : String) -> String {
 }
 
 ///|
+/// Select the embedded language of a script or style tag from its attributes.
 pub fn default_mode(name : String, attrs : String) -> String {
+  let script = name_is(name, "script")
+  guard script || name_is(name, "style") else { return "text/plain" }
   let lang = attr_value(attrs, "lang").to_lower()
-  if name == "script" {
+  if script {
     if lang.contains("javascript") || lang.contains("babel") {
       return "javascript"
     }
@@ -205,14 +220,15 @@ fn canonical_unit(c : UInt16) -> UInt16 {
 }
 
 ///|
-fn tag_unit_equal(c : UInt16, lower : UInt16) -> Bool {
-  if c == lower {
+fn tag_unit_equal(c : UInt16, other : UInt16) -> Bool {
+  if c == other {
     return true
   }
-  if c < 128 || lower < 128 {
-    return c is ('A'..<='Z') && c + 32 == lower
+  if c < 128 || other < 128 {
+    return (c is ('A'..<='Z') && c + 32 == other) ||
+      (other is ('A'..<='Z') && other + 32 == c)
   }
-  canonical_unit(c) == canonical_unit(lower)
+  canonical_unit(c) == canonical_unit(other)
 }
 
 ///|
