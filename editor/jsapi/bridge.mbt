@@ -151,6 +151,9 @@ fn hist_events_to(evs : Array[@core.HistEvent]) -> JsVal {
                 x.set("from", pos_to(ch.from()))
                 x.set("to", pos_to(ch.to()))
                 x.set("text", js_str_array(ch.text()))
+                if ch.inverse_text is Some(text) {
+                  x.set("inverseText", js_str_array(text))
+                }
                 if ch.full {
                   x.set("full", js_bool(true))
                 }
@@ -192,6 +195,11 @@ fn hist_events_of(v : JsVal) -> Array[@core.HistEvent] {
               pos_of(c.get("to")),
               str_array_of(c.get("text")),
               full=c.get("full").truthy(),
+              inverse_text?=if c.get("inverseText").is_array() {
+                Some(str_array_of(c.get("inverseText")))
+              } else {
+                None
+              },
             )
           }),
         ),

@@ -27,3 +27,21 @@ test "JavaScript history round-trips full replacements and accepts older range e
   }
   assert_false(event.changes()[0].full)
 }
+
+///|
+test "JavaScript history preserves inverse edits across divergent linked views" {
+  ignore(install_global())
+  let p = (l, c) => @core.Pos::new(l, c)
+  let parent = @core.Doc::new("aaa\nbbb")
+  let slice = parent.linked_doc(from=1, to=2, shared_hist=true)
+  parent.replace_range("XY", p(0, 2), to=p(1, 1))
+  let (d, u) = slice.get_history()
+  slice.set_history(
+    hist_events_of(hist_events_to(d)),
+    hist_events_of(hist_events_to(u)),
+  )
+  slice.undo()
+  assert_eq(parent.get_value(), "aaa\nbbb")
+  slice.redo()
+  assert_eq(parent.get_value(), "aaXYbb")
+}

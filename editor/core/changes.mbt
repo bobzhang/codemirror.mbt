@@ -238,9 +238,7 @@ fn make_change_from_history(
       source.clear()
       return
     }
-    anti_changes.push(
-      history_change_from_change(doc, change, text_owner?=hchange.text_owner),
-    )
+    anti_changes.push(history_change_from_change(doc, change, replay=hchange))
     let after = if i != 0 {
       Some(compute_sel_after_change(doc, change))
     } else {
@@ -343,8 +341,7 @@ fn make_change_single_doc(
   }
   // A full change in the sender can cover only a range in the recipient.
   let is_insert = cmp(change.from, change.to) == 0
-  let mut change = if change.full &&
-    (doc.first_line() < change.from.line || doc.last_line() > change.to.line) {
+  let mut change = if change.full && !change.covers_doc(doc) {
     { ..change, full: false, }
   } else {
     change

@@ -738,11 +738,11 @@ pub struct HistChange {
   text : Array[String]
   mut origin : String?
   full : Bool
+  inverse_text : Array[String]?
   spans : Map[Int32, Map[Int32, Array[MarkedSpan]]]
-  // private fields
 }
 pub fn HistChange::from(Self) -> @selection.Pos
-pub fn HistChange::new(@selection.Pos, @selection.Pos, Array[String], full? : Bool) -> Self
+pub fn HistChange::new(@selection.Pos, @selection.Pos, Array[String], full? : Bool, inverse_text? : Array[String]) -> Self
 pub fn HistChange::text(Self) -> Array[String]
 pub fn HistChange::to(Self) -> @selection.Pos
 

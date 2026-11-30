@@ -104,6 +104,12 @@ fn Doc::link_root(self : Doc) -> Doc {
 }
 
 ///|
+fn ChangeObj::covers_doc(self : ChangeObj, doc : Doc) -> Bool {
+  cmp(self.from, Pos::new(doc.first, 0)) <= 0 &&
+  cmp(self.to, line_end_pos(doc, doc.last_line())) >= 0
+}
+
+///|
 /// Call f for all linked documents.
 fn linked_docs(
   doc : Doc,

@@ -180,9 +180,7 @@ fn shared_marker_edges(
     return None
   }
   let root = doc.link_root()
-  if change.full &&
-    root.first_line() == change.from.line &&
-    root.last_line() == change.to.line {
+  if change.full && change.covers_doc(root) {
     return None
   }
   let ends : Map[Int32, (TextMarker, MarkedSpan?, MarkedSpan?)] = Map([])

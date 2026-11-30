@@ -332,6 +332,34 @@ fn TextMarker::detach_line(self : TextMarker, line : Line) -> Unit {
 }
 
 ///|
+fn new_local_marker(
+  doc : Doc,
+  type_ : String,
+  options : MarkOptions,
+) -> TextMarker {
+  let marker = TextMarker::new(doc, type_, options)
+  match options.replaced_with {
+    Some(w) => {
+      // Showing up as a widget implies collapsed (widget replaces text)
+      options.collapsed = true
+      let wn = elt_p("span", children=[w], class_name="CodeMirror-widget")
+      if !options.handle_mouse_events {
+        wn.set_attribute("cm-ignore-events", "true")
+      }
+      if options.insert_left {
+        wn.set_bool_prop("insertLeft", true)
+      }
+      options.widget_node = Some(wn)
+    }
+    None => ()
+  }
+  if options.clear_on_enter {
+    marker.emitter.on("beforeCursorEnter", _ => marker.clear())
+  }
+  marker
+}
+
+///|
 /// The height of a replacing widget.
 fn marker_widget_height(m : TextMarker) -> Double {
   match m.widget_height {
@@ -383,26 +411,11 @@ fn mark_text(
       }
     None => ()
   }
-  let marker = TextMarker::new(doc, type_, options)
+  let marker = new_local_marker(doc, type_, options)
   let diff = cmp(from, to)
   // Don't connect empty markers unless clearWhenEmpty is false
   if diff > 0 || (diff == 0 && options.clear_when_empty) {
     return marker
-  }
-  match options.replaced_with {
-    Some(w) => {
-      // Showing up as a widget implies collapsed (widget replaces text)
-      options.collapsed = true
-      let wn = elt_p("span", children=[w], class_name="CodeMirror-widget")
-      if !options.handle_mouse_events {
-        wn.set_attribute("cm-ignore-events", "true")
-      }
-      if options.insert_left {
-        wn.set_bool_prop("insertLeft", true)
-      }
-      options.widget_node = Some(wn)
-    }
-    None => ()
   }
   if options.collapsed {
     if conflicting_collapsed_range(doc, from.line, from, to, marker) ||
@@ -466,9 +479,6 @@ fn mark_text(
       }
       false
     })
-  }
-  if options.clear_on_enter {
-    marker.emitter.on("beforeCursorEnter", _ => marker.clear())
   }
   if options.read_only {
     saw_read_only_spans.val = true
@@ -560,15 +570,12 @@ fn TextMarker::copy_to(
   to : Pos,
   record_history~ : Bool = true,
 ) -> TextMarker {
-  let opts = self.opts.copy()
+  let opts = self.copy_options()
   // A disjoint range has no local extent yet. Preserve its identity for
   // shared history without installing a point marker into this view.
   if self.type_ != "bookmark" &&
     (to.line < doc.first || from.line > doc.last_line()) {
-    return TextMarker::new(doc, self.type_, opts)
-  }
-  if opts.replaced_with is Some(widget) {
-    opts.replaced_with = Some(clone_node(widget))
+    return new_local_marker(doc, self.type_, opts)
   }
   mark_text(
     doc,
@@ -578,6 +585,33 @@ fn TextMarker::copy_to(
     self.type_,
     record_history~,
   )
+}
+
+///|
+fn TextMarker::copy_options(self : TextMarker) -> MarkOptions {
+  let opts = self.opts.copy()
+  if opts.replaced_with is Some(widget) {
+    opts.replaced_with = Some(clone_node(widget))
+  }
+  opts
+}
+
+///|
+// A nested view or one linked after a mark disappeared may have no handle
+// yet. Restore its local instance without adding a new logical marker.
+fn TextMarker::history_copy(self : TextMarker, doc : Doc) -> TextMarker? {
+  guard !self.explicitly_cleared &&
+    self.shared_markers is Some(copies) &&
+    self.primary is Some(primary) else {
+    return None
+  }
+  if copies.iter().find_first(m => physical_equal(m.doc, doc)) is Some(copy) {
+    return Some(copy)
+  }
+  let copy = new_local_marker(doc, primary.type_, primary.copy_options())
+  copy.parent = Some(self)
+  copies.push(copy)
+  Some(copy)
 }
 
 ///|

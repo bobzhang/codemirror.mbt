@@ -31,34 +31,45 @@ fn History::new(prev : History?) -> History {
 fn history_change_from_change(
   doc : Doc,
   change : ChangeObj,
-  text_owner? : Int32,
+  replay? : HistChange,
 ) -> HistChange {
-  // A linked view may start halfway through the original boundary line.
-  // Read the inverse from the document that supplied the forward edit.
-  let mut source = if change.from.line < doc.first ||
-    change.to.line > doc.last_line() {
-    doc.link_root()
-  } else {
-    doc
-  }
-  if text_owner is Some(id) && id != source.id {
-    linked_docs(
-      doc,
-      (d, _) => if d.id == id { source = d },
-      shared_hist_only=true,
-    )
+  // Linked views can disagree on the prefix of the same numbered line.
+  // Keep both replacements in shared history so replay is independent of
+  // the view that asks to undo, including after a JSON round-trip.
+  let shared = doc.linked.any(link => link.shared_hist)
+  let removed = match replay.bind(event => event.inverse_text) {
+    Some(text) => text
+    None => {
+      let source = if replay is Some(_) && shared {
+        doc.link_root()
+      } else {
+        doc
+      }
+      get_between(
+        source,
+        clip_pos(source, change.from),
+        clip_pos(source, change.to),
+      )
+    }
   }
   let hist_change : HistChange = {
     from: copy_pos(change.from),
     to: change_end(change),
-    text: get_between(
-      source,
-      clip_pos(source, change.from),
-      clip_pos(source, change.to),
-    ),
+    text: removed,
     origin: None,
     full: change.full,
-    text_owner: Some(source.id),
+    inverse_text: if shared {
+      // Marker-only events leave the document text in place.
+      Some(
+        if change.text.is_empty() {
+          removed.copy()
+        } else {
+          change.text.copy()
+        },
+      )
+    } else {
+      None
+    },
     spans: Map([]),
   }
   attach_local_spans(doc, hist_change, change.from.line, change.to.line + 1)
@@ -69,6 +80,16 @@ fn history_change_from_change(
     },
     shared_hist_only=true,
   )
+  let root = doc.link_root()
+  if !physical_equal(root.history, doc.history) {
+    attach_local_spans(
+      root,
+      hist_change,
+      change.from.line,
+      change.to.line + 1,
+      shared_only=true,
+    )
+  }
   hist_change
 }
 
@@ -158,10 +179,23 @@ fn add_change_to_history(
       // Merge this change into the last event
       let last = lst(cur.changes)
       merged = true
-      if cmp(change.from, change.to) == 0 && cmp(change.from, last.to) == 0 {
+      if cmp(change.from, change.to) == 0 &&
+        cmp(change.from, last.to) == 0 &&
+        (
+          last.inverse_text is Some(_) ||
+          !doc.linked.any(link => link.shared_hist)
+        ) {
         // Optimized case for simple insertion -- don't want to add new
         // changesets for every character typed
         last.to = change_end(change)
+        if last.inverse_text is Some(text) &&
+          !text.is_empty() &&
+          !change.text.is_empty() {
+          text[text.length() - 1] += change.text[0]
+          for i in 1..<change.text.length() {
+            text.push(change.text[i])
+          }
+        }
       } else {
         // Add new sub-event
         cur.changes.push(history_change_from_change(doc, change))
@@ -275,20 +309,28 @@ fn attach_local_spans(
   change : HistChange,
   from : Int32,
   to : Int32,
+  shared_only~ : Bool = false,
 ) -> Unit {
   let mut n = imax(doc.first, from) - from
   doc.iter_range(imax(doc.first, from), imin(doc.first + doc.size(), to), line => {
     match line.marked_spans {
       Some(spans) => {
-        let existing = match change.spans.get(doc.id) {
-          Some(e) => e
-          None => {
-            let e = Map([])
-            change.spans[doc.id] = e
-            e
-          }
+        let spans = if shared_only {
+          spans.filter(s => s.marker.parent is Some(_))
+        } else {
+          spans
         }
-        existing[n] = spans
+        if !spans.is_empty() {
+          let existing = match change.spans.get(doc.id) {
+            Some(e) => e
+            None => {
+              let e = Map([])
+              change.spans[doc.id] = e
+              e
+            }
+          }
+          existing[n] = spans
+        }
       }
       None => ()
     }
@@ -350,42 +392,54 @@ fn get_old_spans(
       (if i == edit.text.length() - 1 { suffix } else { 0 })
     let own_line = own.bind(lines => lines.get(index))
     let root_line = primary.bind(lines => lines.get(index))
+    if own_line is None && root_line is None {
+      return None
+    }
     let result : Array[MarkedSpan] = []
-    let projected : Set[Int32] = Set([])
+    let primary_spans : Map[Int32, MarkedSpan] = Map([])
     if root_line is Some(items) {
       for span in items {
-        guard span.marker.parent is Some(shared) &&
-          !shared.explicitly_cleared &&
-          shared.shared_markers is Some(copies) else {
-          continue
-        }
-        guard copies.iter().find_first(m => physical_equal(m.doc, doc))
-          is Some(copy) &&
-          !copy.explicitly_cleared else {
-          continue
-        }
-        projected.insert(copy.id)
-        let shift = if clip_left && index == 0 { saved.from.ch } else { 0 }
-        if project_saved_span(
-            { ..span, marker: copy, },
-            line == doc.first,
-            line == last,
-            size,
-            shift,
-          )
-          is Some(s) {
-          result.push(s)
+        if span.marker.parent is Some(shared) && !shared.explicitly_cleared {
+          primary_spans[shared.id] = span
         }
       }
     }
     if own_line is Some(items) {
       for span in items {
-        if !span.marker.explicitly_cleared &&
-          !projected.contains(span.marker.id) &&
-          project_saved_span(span, line == doc.first, line == last, size, 0)
+        guard !span.marker.explicitly_cleared else { continue }
+        // Keep actual local columns on a divergent boundary line. A
+        // continuation in the parent can extend into a newly gained row.
+        let shape = if span.marker.parent is Some(shared) &&
+          primary_spans.remove_and_get(shared.id) is Some(primary) {
+          {
+            ..span,
+            from: primary.from.bind(_ => span.from),
+            to: primary.to.bind(_ => span.to),
+          }
+        } else {
+          span
+        }
+        if project_saved_span(shape, line == doc.first, line == last, size, 0)
           is Some(s) {
           result.push(s)
         }
+      }
+    }
+    for _, span in primary_spans {
+      guard span.marker.parent is Some(shared) &&
+        shared.history_copy(doc) is Some(copy) else {
+        continue
+      }
+      let shift = if clip_left && index == 0 { saved.from.ch } else { 0 }
+      if project_saved_span(
+          { ..span, marker: copy, },
+          line == doc.first,
+          line == last,
+          size,
+          shift,
+        )
+        is Some(s) {
+        result.push(s)
       }
     }
     if result.is_empty() {
@@ -490,7 +544,7 @@ fn copy_history_array(
             text: change.text,
             origin: None,
             full: change.full,
-            text_owner: change.text_owner,
+            inverse_text: change.inverse_text.map(text => text.copy()),
             spans: Map([]),
           }
           match new_group {

@@ -246,7 +246,8 @@ pub struct HistChange {
   text : Array[String]
   mut origin : String?
   full : Bool
-  priv text_owner : Int32?
+  /// The opposite replacement when a linked view may not contain the text.
+  inverse_text : Array[String]?
   /// Marked spans by document id, then by line offset.
   spans : Map[Int32, Map[Int32, Array[MarkedSpan]]]
 }
