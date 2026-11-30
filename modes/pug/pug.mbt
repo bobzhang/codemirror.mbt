@@ -1,12 +1,4 @@
-// Pug (formerly Jade) mode (port of mode/pug/pug.js).
-
-///|
-using @js {type RegExp}
-
-///|
-fn re(s : String) -> RegExp {
-  RegExp::new(s)
-}
+// Shared Pug token rules, in CodeMirror callback order.
 
 ///|
 /// Stands for the original's `true` token result ("consumed, no style").
@@ -17,48 +9,48 @@ let truthy : String = "\u{0}true"
 let infinity : Int32 = 1000000000
 
 ///|
-fn attrs_nest(c : String?) -> String? {
+fn attrs_nest(c : UInt16?) -> UInt16? {
   match c {
-    Some("{") => Some("}")
-    Some("(") => Some(")")
-    Some("[") => Some("]")
+    Some('{') => Some('}')
+    Some('(') => Some(')')
+    Some('[') => Some(']')
     _ => None
   }
 }
 
 ///|
-priv struct PugState {
-  js_mode : @mode.Mode
-  config : @mode.ModeConfig
+priv struct PugState[T] {
+  fresh_js : () -> T
+  resolve : (String) -> ((Int32) -> T)?
+  steps : Array[(Stream[T], PugState[T]) -> String?]
   mut java_script_line : Bool
   mut java_script_line_excludes_colon : Bool
   mut java_script_arguments : Bool
   mut java_script_arguments_depth : Int32
   mut is_interpolating : Bool
   mut interpolation_nesting : Int32
-  mut js_state : &@mode.ModeState
+  mut js_state : T
   mut rest_of_line : String
-  mut is_include_filtered : Bool
   mut is_each : Bool
   mut last_tag : String
   mut script_type : String
   mut is_attrs : Bool
-  mut attrs_nest : Array[String]
+  mut attrs_nest : Array[UInt16]
   mut in_attribute_name : Bool
   mut attribute_is_type : Bool
-  mut attr_value : String
+  mut boundary : @javascript.ExpressionBoundary
   mut indent_of : Int32
   mut indent_token : String?
-  mut inner_mode : @mode.Mode?
-  mut inner_state : &@mode.ModeState?
+  mut inner_mode : ((Int32) -> T)?
+  mut inner_state : T?
   mut inner_mode_for_line : Bool
   /// Not part of the original's State (so not copied).
   mut mixin_call_after : Bool
 }
 
 ///|
-fn js_token(stream : @mode.StringStream, state : PugState) -> String? {
-  state.js_state.token(stream)
+fn[T] js_token(stream : Stream[T], state : PugState[T]) -> String? {
+  (stream.child)(state.js_state, stream, None)
 }
 
 ///|
@@ -70,14 +62,14 @@ fn or_true(s : String?) -> String? {
 }
 
 ///|
-fn java_script(stream : @mode.StringStream, state : PugState) -> String? {
+fn[T] java_script(stream : Stream[T], state : PugState[T]) -> String? {
   if stream.sol() {
     // if javaScriptLine was set at end of line, ignore it
     state.java_script_line = false
     state.java_script_line_excludes_colon = false
   }
   if state.java_script_line {
-    if state.java_script_line_excludes_colon && stream.peek() == Some(":") {
+    if state.java_script_line_excludes_colon && stream.peek() == Some(':') {
       state.java_script_line = false
       state.java_script_line_excludes_colon = false
       return None
@@ -92,18 +84,15 @@ fn java_script(stream : @mode.StringStream, state : PugState) -> String? {
 }
 
 ///|
-fn java_script_arguments(
-  stream : @mode.StringStream,
-  state : PugState,
-) -> String? {
+fn[T] java_script_arguments(stream : Stream[T], state : PugState[T]) -> String? {
   if state.java_script_arguments {
-    if state.java_script_arguments_depth == 0 && stream.peek() != Some("(") {
+    if state.java_script_arguments_depth == 0 && stream.peek() != Some('(') {
       state.java_script_arguments = false
       return None
     }
-    if stream.peek() == Some("(") {
+    if stream.peek() == Some('(') {
       state.java_script_arguments_depth += 1
-    } else if stream.peek() == Some(")") {
+    } else if stream.peek() == Some(')') {
       state.java_script_arguments_depth -= 1
     }
     if state.java_script_arguments_depth == 0 {
@@ -116,22 +105,7 @@ fn java_script_arguments(
 }
 
 ///|
-fn match_kw(stream : @mode.StringStream, r : RegExp) -> String? {
-  if stream.matches(r) {
-    Some("keyword")
-  } else {
-    None
-  }
-}
-
-///|
-let yield_re : RegExp = re("^yield\\b")
-
-///|
-let doctype_re : RegExp = re("^(?:doctype) *([^\\n]+)?")
-
-///|
-fn interpolation(stream : @mode.StringStream, state : PugState) -> String? {
+fn[T] interpolation(stream : Stream[T], state : PugState[T]) -> String? {
   if stream.match_str("#{") {
     state.is_interpolating = true
     state.interpolation_nesting = 0
@@ -141,19 +115,19 @@ fn interpolation(stream : @mode.StringStream, state : PugState) -> String? {
 }
 
 ///|
-fn interpolation_continued(
-  stream : @mode.StringStream,
-  state : PugState,
+fn[T] interpolation_continued(
+  stream : Stream[T],
+  state : PugState[T],
 ) -> String? {
   if state.is_interpolating {
-    if stream.peek() == Some("}") {
+    if stream.peek() == Some('}') {
       state.interpolation_nesting -= 1
       if state.interpolation_nesting < 0 {
-        ignore(stream.next())
+        ignore(stream.advance())
         state.is_interpolating = false
         return Some("punctuation")
       }
-    } else if stream.peek() == Some("{") {
+    } else if stream.peek() == Some('{') {
       state.interpolation_nesting += 1
     }
     return or_true(js_token(stream, state))
@@ -162,126 +136,16 @@ fn interpolation_continued(
 }
 
 ///|
-let case_re : RegExp = re("^case\\b")
-
-///|
-let when_re : RegExp = re("^when\\b")
-
-///|
-let default_re : RegExp = re("^default\\b")
-
-///|
-let extends_re : RegExp = re("^extends?\\b")
-
-///|
-let append_re : RegExp = re("^append\\b")
-
-///|
-let prepend_re : RegExp = re("^prepend\\b")
-
-///|
-let block_re : RegExp = re("^block\\b *(?:(prepend|append)\\b)?")
-
-///|
-let include_re : RegExp = re("^include\\b")
-
-///|
-let include_filtered_re : RegExp = re("^include:([a-zA-Z0-9\\-]+)")
-
-///|
-let mixin_re : RegExp = re("^mixin\\b")
-
-///|
-let call_re : RegExp = re("^\\+([-\\w]+)")
-
-///|
-let named_args_re : RegExp = re("^\\( *[-\\w]+ *=")
-
-///|
-let conditional_re : RegExp = re("^(if|unless|else if|else)\\b")
-
-///|
-let each_re : RegExp = re("^(- *)?(each|for)\\b")
-
-///|
-let in_re : RegExp = re("^ in\\b")
-
-///|
-let while_re : RegExp = re("^while\\b")
-
-///|
-let tag_re : RegExp = re("^(\\w(?:[-:\\w]*\\w)?)\\/?")
-
-///|
-let filter_re : RegExp = re("^:([\\w\\-]+)")
-
-///|
-let code_re : RegExp = re("^(!?=|-)")
-
-///|
-let id_re : RegExp = re("^#([\\w-]+)")
-
-///|
-let class_re : RegExp = re("^\\.([\\w-]+)")
-
-///|
-let attr_name_re : RegExp = re("^[^=,\\)!]+")
-
-///|
-let attributes_re : RegExp = re("^&attributes\\b")
-
-///|
-let comment_re : RegExp = re("^ *\\/\\/(-)?([^\\n]*)")
-
-///|
-let colon_re : RegExp = re("^: *")
-
-///|
-let text_re : RegExp = re("^(?:\\| ?| )([^\\n]+)")
-
-///|
-let html_re : RegExp = re("^(<[^\\n]*)")
-
-///|
-let trailing_comma_re : RegExp = re(",\\s*$")
-
-///|
-let bang_re : RegExp = re("^!")
-
-///|
-let quotes_re : RegExp = RegExp::new("\"|'", flags="g")
-
-///|
-fn set_rest(state : PugState, r : String) -> String? {
-  state.rest_of_line = r
-  Some("keyword")
-}
-
-///|
-fn include_filtered_continued(
-  stream : @mode.StringStream,
-  state : PugState,
-) -> String? {
-  if state.is_include_filtered {
-    let tok = filter(stream, state)
-    state.is_include_filtered = false
-    state.rest_of_line = "string"
-    return tok
-  }
-  None
-}
-
-///|
-fn call(stream : @mode.StringStream, state : PugState) -> String? {
-  if stream.matches(call_re) {
-    if !stream.matches(named_args_re, consume=false) {
+fn[T] call(stream : Stream[T], state : PugState[T]) -> String? {
+  if stream.matches(Call) {
+    if !stream.matches(NamedArgs, consume=false) {
       state.java_script_arguments = true
       state.java_script_arguments_depth = 0
     }
     return Some("variable")
   }
   if stream.match_str("+#{", consume=false) {
-    ignore(stream.next())
+    ignore(stream.advance())
     state.mixin_call_after = true
     return interpolation(stream, state)
   }
@@ -289,10 +153,10 @@ fn call(stream : @mode.StringStream, state : PugState) -> String? {
 }
 
 ///|
-fn call_arguments(stream : @mode.StringStream, state : PugState) -> String? {
+fn[T] call_arguments(stream : Stream[T], state : PugState[T]) -> String? {
   if state.mixin_call_after {
     state.mixin_call_after = false
-    if !stream.matches(named_args_re, consume=false) {
+    if !stream.matches(NamedArgs, consume=false) {
       state.java_script_arguments = true
       state.java_script_arguments_depth = 0
     }
@@ -302,16 +166,16 @@ fn call_arguments(stream : @mode.StringStream, state : PugState) -> String? {
 }
 
 ///|
-fn each_continued(stream : @mode.StringStream, state : PugState) -> String? {
+fn[T] each_continued(stream : Stream[T], state : PugState[T]) -> String? {
   if state.is_each {
-    if stream.matches(in_re) {
+    if stream.matches(In) {
       state.java_script_line = true
       state.is_each = false
       return Some("keyword")
     } else if stream.sol() || stream.eol() {
       state.is_each = false
-    } else if stream.next() is Some(_) {
-      while !stream.matches(in_re, consume=false) && stream.next() is Some(_) {
+    } else if stream.advance() {
+      while !stream.matches(In, consume=false) && stream.advance() {
 
       }
       return Some("variable")
@@ -321,37 +185,91 @@ fn each_continued(stream : @mode.StringStream, state : PugState) -> String? {
 }
 
 ///|
-fn tag(stream : @mode.StringStream, state : PugState) -> String? {
-  match stream.match_re(tag_re) {
-    Some(m) => {
-      state.last_tag = @js.to_lower(m.group(1).unwrap_or(""))
-      if state.last_tag == "script" {
-        state.script_type = "application/javascript"
-      }
-      Some("tag")
-    }
-    None => None
+fn[T] word_or_tag(stream : Stream[T], state : PugState[T]) -> String? {
+  let text = (stream.text)()
+  let first = slice_offset(text, stream.pos)
+  if at(text, first, "doctype") {
+    stream.pos += line_end(text, first + 7) - first
+    return Some("meta")
   }
+  // The first word ends at a hyphen or colon, the same boundaries used by
+  // the directive patterns. Ordinary tags can continue across either.
+  let word_end = @lexer.take_while(text, first, @lexer.ascii_word)
+  if word_end == first {
+    guard unit(text, first) == Some('-') else { return None }
+    let start = spaces(text, first + 1)
+    let end = keyword_end(text, start, "each").max(
+      keyword_end(text, start, "for"),
+    )
+    guard end > start else { return None }
+    stream.pos += end - first
+    state.is_each = true
+    return Some("keyword")
+  }
+  let word = text[first:word_end]
+  let mut end = word_end
+  match word {
+    "yield" | "default" => ()
+    "case" | "mixin" | "if" | "unless" | "while" =>
+      state.java_script_line = true
+    "else" => {
+      end = keyword_end(text, word_end, " if")
+      state.java_script_line = true
+    }
+    "when" => {
+      state.java_script_line = true
+      state.java_script_line_excludes_colon = true
+    }
+    "extend" | "extends" | "include" => state.rest_of_line = "string"
+    "append" | "prepend" => state.rest_of_line = "variable"
+    "block" => {
+      let next = spaces(text, word_end)
+      end = keyword_end(text, next, "prepend").max(
+        keyword_end(text, next, "append"),
+      )
+      state.rest_of_line = "variable"
+    }
+    "each" | "for" => state.is_each = true
+    _ => {
+      end = tag_end(text, word_end)
+      let name = text[first:end]
+      state.last_tag = if name.equal_ignore_ascii_case("script") {
+        state.script_type = "application/javascript"
+        "script"
+      } else if name.equal_ignore_ascii_case("style") {
+        "style"
+      } else {
+        ""
+      }
+      if unit(text, end) == Some('/') {
+        end += 1
+      }
+      stream.pos += end - first
+      return Some("tag")
+    }
+  }
+  stream.pos += end - first
+  Some("keyword")
 }
 
 ///|
-fn filter(stream : @mode.StringStream, state : PugState) -> String? {
-  if stream.matches(filter_re) {
+fn[T] filter(stream : Stream[T], state : PugState[T]) -> String? {
+  if stream.matches(FilterName) {
     let cur = stream.current()
-    set_inner_mode(stream, state, Some(@js.str_slice(cur, 1, cur.length())))
+    set_inner_mode(stream, state, Some(cur.clamped_view(start=1).to_owned()))
     return Some("atom")
   }
   None
 }
 
 ///|
-fn attrs(stream : @mode.StringStream, state : PugState) -> String? {
-  if stream.peek() == Some("(") {
-    ignore(stream.next())
+fn[T] attrs(stream : Stream[T], state : PugState[T]) -> String? {
+  if stream.peek() == Some('(') {
+    ignore(stream.advance())
     state.is_attrs = true
     state.attrs_nest = []
     state.in_attribute_name = true
-    state.attr_value = ""
+    state.boundary = @javascript.ExpressionBoundary::new()
     state.attribute_is_type = false
     return Some("punctuation")
   }
@@ -359,11 +277,18 @@ fn attrs(stream : @mode.StringStream, state : PugState) -> String? {
 }
 
 ///|
-extern "js" fn is_var_decl(src : String) -> Bool =
-  #|(s) => { try { Function('', 'var x ' + s); return true } catch (e) { return false } }
+fn is_script_type_name(name : StringView) -> Bool {
+  let start = @lexer.take_while_view(name, 0, @tokenizer.is_space)
+  guard name.length() - start >= 4 else { return false }
+  name[start] is ('t' | 'T') &&
+  name[start + 1] is ('y' | 'Y') &&
+  name[start + 2] is ('p' | 'P') &&
+  name[start + 3] is ('e' | 'E') &&
+  @lexer.take_while_view(name, start + 4, @tokenizer.is_space) == name.length()
+}
 
 ///|
-fn attrs_continued(stream : @mode.StringStream, state : PugState) -> String? {
+fn[T] attrs_continued(stream : Stream[T], state : PugState[T]) -> String? {
   if state.is_attrs {
     match attrs_nest(stream.peek()) {
       Some(n) => state.attrs_nest.push(n)
@@ -371,50 +296,41 @@ fn attrs_continued(stream : @mode.StringStream, state : PugState) -> String? {
     }
     if state.attrs_nest.last() is Some(l) && stream.peek() == Some(l) {
       ignore(state.attrs_nest.pop())
-    } else if stream.eat(")") is Some(_) {
+    } else if stream.eat(')') {
       state.is_attrs = false
       return Some("punctuation")
     }
-    if state.in_attribute_name && stream.matches(attr_name_re) {
-      if stream.peek() == Some("=") || stream.peek() == Some("!") {
+    if state.in_attribute_name && stream.matches(AttrName) {
+      if stream.peek() == Some('=') || stream.peek() == Some('!') {
         state.in_attribute_name = false
-        state.js_state = @mode.start_state(state.js_mode)
+        state.js_state = (state.fresh_js)()
         state.attribute_is_type = state.last_tag == "script" &&
-          @js.to_lower(@js.str_trim(stream.current())) == "type"
+          is_script_type_name(stream.current_view())
       }
       return Some("attribute")
     }
+    let can_end = state.boundary.can_end()
     let tok = js_token(stream, state)
     if state.attribute_is_type && tok == Some("string") {
       state.script_type = stream.current()
     }
-    if state.attrs_nest.length() == 0 &&
-      (
-        tok == Some("string") ||
-        tok == Some("variable") ||
-        tok == Some("keyword")
-      ) {
-      let src = bang_re.replace(
-        trailing_comma_re.replace(state.attr_value, ""),
-        "",
-      )
-      if is_var_decl(src) {
-        state.in_attribute_name = true
-        state.attr_value = ""
-        stream.back_up(stream.current().length())
-        return attrs_continued(stream, state)
-      }
-      // not the end of an attribute
+    if state.attrs_nest.is_empty() &&
+      can_end &&
+      tok is Some("string" | "variable" | "keyword") {
+      state.in_attribute_name = true
+      state.boundary = @javascript.ExpressionBoundary::new()
+      stream.pos -= stream.current_width()
+      return attrs_continued(stream, state)
     }
-    state.attr_value += stream.current()
+    state.boundary.push(stream.current_view(), tok)
     return or_true(tok)
   }
   None
 }
 
 ///|
-fn attributes_block(stream : @mode.StringStream, state : PugState) -> String? {
-  if stream.matches(attributes_re) {
+fn[T] attributes_block(stream : Stream[T], state : PugState[T]) -> String? {
+  if stream.matches(Attributes) {
     state.java_script_arguments = true
     state.java_script_arguments_depth = 0
     return Some("keyword")
@@ -423,9 +339,9 @@ fn attributes_block(stream : @mode.StringStream, state : PugState) -> String? {
 }
 
 ///|
-fn comment(stream : @mode.StringStream, state : PugState) -> String? {
-  if stream.matches(comment_re) {
-    state.indent_of = stream.indentation()
+fn[T] comment(stream : Stream[T], state : PugState[T]) -> String? {
+  if stream.matches(Comment) {
+    state.indent_of = (stream.indentation)()
     state.indent_token = Some("comment")
     return Some("comment")
   }
@@ -433,11 +349,11 @@ fn comment(stream : @mode.StringStream, state : PugState) -> String? {
 }
 
 ///|
-fn text(stream : @mode.StringStream, state : PugState) -> String? {
-  if stream.matches(text_re) {
+fn[T] text(stream : Stream[T], state : PugState[T]) -> String? {
+  if stream.matches(Text) {
     return Some("string")
   }
-  if stream.matches(html_re, consume=false) {
+  if stream.matches(Html, consume=false) {
     // html string
     set_inner_mode(stream, state, Some("htmlmixed"))
     state.inner_mode_for_line = true
@@ -447,13 +363,14 @@ fn text(stream : @mode.StringStream, state : PugState) -> String? {
 }
 
 ///|
-fn dot(stream : @mode.StringStream, state : PugState) -> String? {
-  if stream.eat(".") is Some(_) {
+fn[T] dot(stream : Stream[T], state : PugState[T]) -> String? {
+  if stream.eat('.') {
     let mut inner = None
-    let script_type = @js.to_lower(state.script_type)
-    if state.last_tag == "script" &&
-      @js.str_index_of(script_type, "javascript", 0) != -1 {
-      inner = Some(quotes_re.replace(script_type, ""))
+    let script_type = state.script_type.to_lower()
+    if state.last_tag == "script" && script_type.contains("javascript") {
+      inner = Some(
+        script_type.replace_all(old="\"", new="").replace_all(old="'", new=""),
+      )
     } else if state.last_tag == "style" {
       inner = Some("css")
     }
@@ -464,32 +381,30 @@ fn dot(stream : @mode.StringStream, state : PugState) -> String? {
 }
 
 ///|
-fn set_inner_mode(
-  stream : @mode.StringStream,
-  state : PugState,
+fn[T] set_inner_mode(
+  stream : Stream[T],
+  state : PugState[T],
   mode : String?,
 ) -> Unit {
-  // (The original also consults a `config.innerModes` function, which mode
-  // configurations here cannot carry.)
-  let mode = match mode {
-    Some(m) => @mode.get_mode(state.config, @mode.ModeSpec::new(m))
-    None => @mode.null_mode()
+  let inner = match mode {
+    Some(name) => (state.resolve)(name)
+    None => None
   }
-  state.indent_of = stream.indentation()
-  if mode.name != "null" {
-    state.inner_mode = Some(mode)
+  state.indent_of = (stream.indentation)()
+  if inner is Some(_) {
+    state.inner_mode = inner
   } else {
     state.indent_token = Some("string")
   }
 }
 
 ///|
-fn inner_mode(
-  stream : @mode.StringStream,
-  state : PugState,
+fn[T] inner_mode(
+  stream : Stream[T],
+  state : PugState[T],
   force : Bool,
 ) -> String? {
-  let indentation = stream.indentation()
+  let indentation = (stream.indentation)()
   if indentation > state.indent_of ||
     (state.inner_mode_for_line && !stream.sol()) ||
     force {
@@ -498,7 +413,7 @@ fn inner_mode(
         let inner_state = match state.inner_state {
           Some(s) => s
           None => {
-            let s = @mode.start_state(m, base=indentation)
+            let s = m(indentation)
             state.inner_state = Some(s)
             s
           }
@@ -506,13 +421,8 @@ fn inner_mode(
         // A parent may have consumed the indentation before delegating. The
         // hidden offset depends only on this line's prefix and tab stops.
         let columns = (state.indent_of + 2).min(indentation).max(0)
-        let start = stream.line_start
-        let prefix = stream.string.clamped_view(end=start + columns).to_owned()
-        let base = @mode.count_column(prefix, end=start, stream.tab_size)
-        let offset = @mode.find_column(prefix, base + columns, stream.tab_size)
-        return stream.hide_first_chars(offset - start, () => {
-          or_true(inner_state.token(stream))
-        })
+        let origin = (stream.hidden)(columns)
+        return or_true((stream.child)(inner_state, stream, Some(origin)))
       }
       None => {
         stream.skip_to_end()
@@ -532,7 +442,7 @@ fn inner_mode(
 }
 
 ///|
-fn rest_of_line(stream : @mode.StringStream, state : PugState) -> String? {
+fn[T] rest_of_line(stream : Stream[T], state : PugState[T]) -> String? {
   if stream.sol() {
     // if restOfLine was set at end of line, ignore it
     state.rest_of_line = ""
@@ -547,163 +457,81 @@ fn rest_of_line(stream : @mode.StringStream, state : PugState) -> String? {
 }
 
 ///|
-let steps : Array[(@mode.StringStream, PugState) -> String?] = [
-  (s, st) => inner_mode(s, st, false),
-  rest_of_line,
-  interpolation_continued,
-  include_filtered_continued,
-  each_continued,
-  attrs_continued,
-  java_script,
-  java_script_arguments,
-  call_arguments,
-  (s, _) => match_kw(s, yield_re),
-  (s, _) => if s.matches(doctype_re) { Some("meta") } else { None },
-  interpolation,
-  (s, st) => {
-    if s.matches(case_re) {
-      st.java_script_line = true
-      return Some("keyword")
-    }
-    None
-  },
-  (s, st) => {
-    if s.matches(when_re) {
-      st.java_script_line = true
-      st.java_script_line_excludes_colon = true
-      return Some("keyword")
-    }
-    None
-  },
-  (s, _) => match_kw(s, default_re),
-  (s, st) => if s.matches(extends_re) { set_rest(st, "string") } else { None },
-  (s, st) => if s.matches(append_re) { set_rest(st, "variable") } else { None },
-  (s, st) => if s.matches(prepend_re) { set_rest(st, "variable") } else { None },
-  (s, st) => if s.matches(block_re) { set_rest(st, "variable") } else { None },
-  (s, st) => if s.matches(include_re) { set_rest(st, "string") } else { None },
-  (s, st) => {
-    if s.matches(include_filtered_re, consume=false) && s.match_str("include") {
-      st.is_include_filtered = true
-      return Some("keyword")
-    }
-    None
-  },
-  (s, st) => {
-    if s.matches(mixin_re) {
-      st.java_script_line = true
-      return Some("keyword")
-    }
-    None
-  },
-  call,
-  (s, st) => {
-    if s.matches(conditional_re) {
-      st.java_script_line = true
-      return Some("keyword")
-    }
-    None
-  },
-  (s, st) => {
-    if s.matches(each_re) {
-      st.is_each = true
-      return Some("keyword")
-    }
-    None
-  },
-  (s, st) => {
-    if s.matches(while_re) {
-      st.java_script_line = true
-      return Some("keyword")
-    }
-    None
-  },
-  tag,
-  filter,
-  (s, st) => {
-    if s.matches(code_re) {
-      st.java_script_line = true
-      return Some("punctuation")
-    }
-    None
-  },
-  (s, _) => if s.matches(id_re) { Some("builtin") } else { None },
-  (s, _) => if s.matches(class_re) { Some("qualifier") } else { None },
-  attrs,
-  attributes_block,
-  (s, _) => if s.sol() && s.eat_space() { Some("indent") } else { None },
-  text,
-  comment,
-  (s, _) => if s.matches(colon_re) { Some("colon") } else { None },
-  dot,
-]
+fn[T] token_steps() -> Array[(Stream[T], PugState[T]) -> String?] {
+  [
+    (s, st) => inner_mode(s, st, false),
+    rest_of_line,
+    interpolation_continued,
+    each_continued,
+    attrs_continued,
+    java_script,
+    java_script_arguments,
+    call_arguments,
+    interpolation,
+    call,
+    word_or_tag,
+    filter,
+    (s, st) => {
+      if s.matches(Code) {
+        st.java_script_line = true
+        return Some("punctuation")
+      }
+      None
+    },
+    (s, _) => if s.matches(Id) { Some("builtin") } else { None },
+    (s, _) => if s.matches(ClassName) { Some("qualifier") } else { None },
+    attrs,
+    attributes_block,
+    (s, _) => if s.sol() && s.eat_space() { Some("indent") } else { None },
+    text,
+    comment,
+    (s, _) => if s.matches(Colon) { Some("colon") } else { None },
+    dot,
+  ]
+}
 
 ///|
-impl @mode.ModeState for PugState with fn copy(self) {
+fn[T] PugState::new(
+  fresh_js : () -> T,
+  resolve : (String) -> ((Int32) -> T)?,
+) -> PugState[T] {
   {
-    ..self,
-    js_state: @mode.copy_state(self.js_state),
-    inner_state: match (self.inner_mode, self.inner_state) {
-      (Some(_), Some(s)) => Some(@mode.copy_state(s))
-      _ => None
-    },
-    attrs_nest: self.attrs_nest.copy(),
+    fresh_js,
+    resolve,
+    steps: token_steps(),
+    java_script_line: false,
+    java_script_line_excludes_colon: false,
+    java_script_arguments: false,
+    java_script_arguments_depth: 0,
+    is_interpolating: false,
+    interpolation_nesting: 0,
+    js_state: fresh_js(),
+    rest_of_line: "",
+    is_each: false,
+    last_tag: "",
+    script_type: "",
+    is_attrs: false,
+    attrs_nest: [],
+    in_attribute_name: true,
+    attribute_is_type: false,
+    boundary: @javascript.ExpressionBoundary::new(),
+    indent_of: infinity,
+    indent_token: Some(""),
+    inner_mode: None,
+    inner_state: None,
+    inner_mode_for_line: false,
     mixin_call_after: false,
   }
 }
 
 ///|
-impl @mode.ModeState for PugState with fn token(self, stream) {
-  for step in steps {
+fn[T] PugState::token(self : PugState[T], stream : Stream[T]) -> String? {
+  for step in self.steps {
     match step(stream, self) {
       Some(t) if t != "" => return if t == truthy { None } else { Some(t) }
       _ => ()
     }
   }
-  // fail
-  ignore(stream.next())
+  ignore(stream.advance())
   None
-}
-
-///|
-pub fn register() -> Unit {
-  @mode.define_mode("pug", (config, _) => {
-    let js_mode = @mode.get_mode(config, @mode.ModeSpec::new("javascript"))
-    @mode.Mode::new("pug", _ => {
-      let st : PugState = {
-        js_mode,
-        config,
-        java_script_line: false,
-        java_script_line_excludes_colon: false,
-        java_script_arguments: false,
-        java_script_arguments_depth: 0,
-        is_interpolating: false,
-        interpolation_nesting: 0,
-        js_state: @mode.start_state(js_mode),
-        rest_of_line: "",
-        is_include_filtered: false,
-        is_each: false,
-        last_tag: "",
-        script_type: "",
-        is_attrs: false,
-        attrs_nest: [],
-        in_attribute_name: true,
-        attribute_is_type: false,
-        attr_value: "",
-        indent_of: infinity,
-        indent_token: Some(""),
-        inner_mode: None,
-        inner_state: None,
-        inner_mode_for_line: false,
-        mixin_call_after: false,
-      }
-      st
-    })
-  })
-  @mode.define_mime("text/x-pug", @mode.ModeSpec::new("pug"))
-  @mode.define_mime("text/x-jade", @mode.ModeSpec::new("pug"))
-}
-
-///|
-fn init {
-  register()
 }

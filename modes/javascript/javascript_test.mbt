@@ -82,3 +82,50 @@ test "a raw start beyond a fragment cannot wrap into arrow lookahead" {
   assert_eq(parameter(20), Some("variable"))
   assert_eq(parameter(2147483647), Some("variable"))
 }
+
+///|
+test "embedded assignment boundaries preserve JavaScript syntax across token callbacks" {
+  let end_of = (source : String) => {
+    let s = @javascript.State::new()
+    let boundary = @javascript.ExpressionBoundary::new()
+    let read = s.raw_line_reader(@tokenizer.Line::new(source))
+    let mut pos = 0
+    while pos < source.length() {
+      let (end, style) = read(pos, pos)
+      boundary.push(source.unsafe_view(start=pos, end~), style)
+      pos = end
+    }
+    boundary.can_end()
+  }
+  for
+    value in [
+      "=class X { static { this.a=1 } }", "=new class { foo() {} }", "=`hi ${name}/tail`",
+      "=foo", "!=title", "=() => { return 1 }", "=async x => await x", "=a?.b", "=import('pkg')",
+      "=ok ? one : [two]", "='\"'", "=\"escaped\\\"\"", "=/\\p{Letter}+/u", "=`hi ${user}`",
+      "=`hi ${fn(`nested ${x}`)} tail`", "=(x => x + 1)", "=({ a: [2] })", "=x,  ",
+      "=x /* closed */",
+    ] {
+    assert_true(end_of(value), msg=value)
+  }
+  for
+    value in [
+      "=", "=()", "=(x +)", "=x +", "=a?.", "=import", "=ok ? one", "=ok ? one :",
+      "='incomplete", "='\"\\'", "=/[a/", "=`", "=`incomplete", "=`hi ${user}", "=(x",
+      "=f(", "=x /* open", "=x,,", "= (x =>",
+    ] {
+    assert_false(end_of(value), msg=value)
+  }
+}
+
+///|
+test "copied expression boundaries can diverge in a template substitution" {
+  let b = @javascript.ExpressionBoundary::new()
+  b.push("="[:], Some("operator"))
+  b.push("`hello ${"[:], Some("string-2"))
+  let other = b.copy()
+  b.push("name"[:], Some("variable"))
+  b.push("}"[:], Some("string-2"))
+  b.push("`"[:], Some("string-2"))
+  assert_true(b.can_end())
+  assert_false(other.can_end())
+}
