@@ -222,6 +222,30 @@ fn Chunk::maybe_spill(self : Chunk) -> Unit {
 }
 
 ///|
+fn Chunk::any_line_length(
+  self : Chunk,
+  first : Int32,
+  visit : (Int32, Int32) -> Bool,
+) -> Bool {
+  if self.is_leaf {
+    for i, line in self.lines {
+      if visit(first + i, line.text.length()) {
+        return true
+      }
+    }
+  } else {
+    let mut n = first
+    for child in self.children {
+      if child.any_line_length(n, visit) {
+        return true
+      }
+      n += child.chunk_size()
+    }
+  }
+  false
+}
+
+///|
 /// Iterate over `n` lines starting at offset `at`. Stops (returning true)
 /// when `op` returns true.
 fn Chunk::iter_n(

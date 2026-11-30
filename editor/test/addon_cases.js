@@ -28,6 +28,27 @@ function snapshot(cm) {
 }
 window.addonSnapshot = snapshot
 
+ADDON_CASES.document_utf16_offsets = () => {
+  const out = []
+  for (const sep of ["\n", "\r\n", "😀!"]) {
+    const doc = CodeMirror.Doc(["a😀", "", "中", ""].join(sep), null, 0, sep)
+    function record() {
+      for (let i = -1; i <= doc.getValue().length + 1; i++) {
+        const p = doc.posFromIndex(i)
+        out.push([p.line, p.ch, doc.indexFromPos(p)])
+      }
+      for (const [line, ch] of [[-1, 20], [0, -1], [1, 20], [8, -1]])
+        out.push(doc.indexFromPos(CodeMirror.Pos(line, ch)))
+    }
+    record()
+    doc.replaceRange("😀" + sep + "bc", CodeMirror.Pos(0, 1), CodeMirror.Pos(2, 1))
+    record()
+    doc.undo()
+    record()
+  }
+  return JSON.stringify(out)
+}
+
 ADDON_CASES.selection_range_vertical_movement = place => {
   const out = []
   for (const importHistory of [false, true]) {

@@ -932,42 +932,28 @@ pub fn Doc::get_all_marks(self : Doc) -> Array[TextMarker] {
 }
 
 ///|
+impl @selection.TextLines for Doc with fn any_line_length(self, visit) {
+  self.root.any_line_length(0, visit)
+}
+
+///|
 pub fn Doc::pos_from_index(self : Doc, off : Int32) -> Pos {
-  let mut ch = 0
-  let mut off = off
-  let mut line_no = self.first
-  let sep_size = self.line_separator().length()
-  let mut found = false
-  self.iter_all(line => {
-    let sz = line.text.length() + sep_size
-    if sz > off {
-      ch = off
-      found = true
-      return true
-    }
-    off -= sz
-    line_no += 1
-    false
-  })
-  if !found {
-    ch = 0
-  }
-  clip_pos(self, Pos::new(line_no, ch))
+  @selection.pos_from_index(
+    self,
+    off,
+    first_line=self.first,
+    line_separator=self.line_separator(),
+  )
 }
 
 ///|
 pub fn Doc::index_from_pos(self : Doc, coords : Pos) -> Int32 {
-  let coords = clip_pos(self, coords)
-  let mut index = coords.ch
-  if coords.line < self.first || coords.ch < 0 {
-    return 0
-  }
-  let sep_size = self.line_separator().length()
-  self.iter_range(self.first, coords.line, line => {
-    index += line.text.length() + sep_size
-    false
-  })
-  index
+  @selection.index_from_pos(
+    self,
+    coords,
+    first_line=self.first,
+    line_separator=self.line_separator(),
+  )
 }
 
 ///|
