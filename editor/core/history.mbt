@@ -138,7 +138,11 @@ fn add_change_to_history(
     }
     None => {
       // Can not be merged, start a new event.
-      push_selection_to_history(doc.sel, hist.done, keep_previous=true)
+      match hist.done.last() {
+        Some(Sel(_)) => ()
+        _ => hist.done.push(Sel(doc.sel))
+      }
+      freeze_pending_selection(hist.done)
       hist.done.push(
         Changes({
           changes: [history_change_from_change(doc, change)],
@@ -153,7 +157,7 @@ fn add_change_to_history(
       }
     }
   }
-  hist.done.push(Sel(snapshot_selection(sel_after)))
+  hist.done.push(Sel(sel_after))
   hist.max_generation += 1
   hist.generation = hist.max_generation
   hist.last_mod_time = time
@@ -214,7 +218,7 @@ fn add_selection_to_history(
       _ => false
     })
   if merge && hist.done.length() > 0 {
-    hist.done[hist.done.length() - 1] = Sel(snapshot_selection(sel))
+    hist.done[hist.done.length() - 1] = Sel(sel)
   } else {
     push_selection_to_history(sel, hist.done)
   }
@@ -233,27 +237,21 @@ fn snapshot_selection(sel : Selection) -> Selection {
 }
 
 ///|
-fn push_selection_to_history(
-  sel : Selection,
-  dest : Array[HistEvent],
-  keep_previous~ : Bool = false,
-) -> Unit {
-  if dest.last() is Some(Sel(top)) {
-    if top.equals(sel) {
-      for i, range in sel.ranges {
-        if range.goal_column != top.ranges[i].goal_column {
-          dest[dest.length() - 1] = Sel(snapshot_selection(sel))
-          break
-        }
-      }
-      return
-    }
-    // Before a text change, preserve a distinct selection already in history.
-    if keep_previous {
-      return
-    }
+/// Only a trailing selection can follow a live range. Capture that exact
+/// selection before appending an event or rebasing a linked document.
+fn freeze_pending_selection(stack : Array[HistEvent]) -> Unit {
+  if stack.last() is Some(Sel(sel)) {
+    stack[stack.length() - 1] = Sel(snapshot_selection(sel))
   }
-  dest.push(Sel(snapshot_selection(sel)))
+}
+
+///|
+fn push_selection_to_history(sel : Selection, dest : Array[HistEvent]) -> Unit {
+  if dest.last() is Some(Sel(top)) && top.equals(sel) {
+    return
+  }
+  freeze_pending_selection(dest)
+  dest.push(Sel(sel))
 }
 
 ///|

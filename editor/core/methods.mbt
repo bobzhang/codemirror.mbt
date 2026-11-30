@@ -686,27 +686,28 @@ pub fn Editor::move_v(self : Editor, dir : Int32, unit : String) -> Unit {
     let collapse = !self.display.shift &&
       !doc.extending &&
       doc.sel.something_selected()
-    let heads = doc.sel.ranges.map(range => {
-      if collapse {
-        return if dir < 0 { range.from() } else { range.to() }
-      }
-      let head_pos = cursor_coords(self, range.head, "div")
-      match range.goal_column {
-        Some(g) => head_pos.left = g
-        None => ()
-      }
-      goals.push(head_pos.left)
-      let pos = find_pos_v(self, head_pos, dir, unit)
-      if unit == "page" && physical_equal(range, doc.sel.primary()) {
-        add_to_scroll_top(
-          self,
-          char_coords(self, pos, "div").top - head_pos.top,
-        )
-      }
-      pos
-    })
-    let selection = extended_selection(doc, clip_pos_array(doc, heads))
-    set_selection_no_undo(doc, selection, origin="+move")
+    doc.extend_selections_by(
+      range => {
+        if collapse {
+          return if dir < 0 { range.from() } else { range.to() }
+        }
+        let head_pos = cursor_coords(self, range.head, "div")
+        match range.goal_column {
+          Some(g) => head_pos.left = g
+          None => ()
+        }
+        goals.push(head_pos.left)
+        let pos = find_pos_v(self, head_pos, dir, unit)
+        if unit == "page" && physical_equal(range, doc.sel.primary()) {
+          add_to_scroll_top(
+            self,
+            char_coords(self, pos, "div").top - head_pos.top,
+          )
+        }
+        pos
+      },
+      origin="+move",
+    )
     if goals.length() > 0 {
       for i, r in doc.sel.ranges {
         if i < goals.length() {
@@ -714,7 +715,6 @@ pub fn Editor::move_v(self : Editor, dir : Int32, unit : String) -> Unit {
         }
       }
     }
-    record_current_selection(doc, Some("+move"))
   })
 }
 

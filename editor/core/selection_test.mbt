@@ -128,6 +128,48 @@ test "undo restores a vertical goal set on the live range before editing" {
 }
 
 ///|
+test "undo and redo restore different vertical goals at the same cursor" {
+  let doc = @core.Doc::new("abcdef")
+  doc.set_cursor(@core.Pos::new(0, 2))
+  doc.selection().primary().set_goal_column(45)
+  doc.replace_range("Q", @core.Pos::new(0, 6))
+  doc.selection().primary().set_goal_column(60)
+  doc.undo()
+  assert_eq(doc.get_cursor().ch, 2)
+  assert_eq(doc.selection().primary().goal_column, Some(45))
+  doc.redo()
+  assert_eq(doc.selection().primary().goal_column, Some(60))
+}
+
+///|
+test "selection-only undo restores the outgoing goal" {
+  let doc = @core.Doc::new("abcdef")
+  doc.set_cursor(@core.Pos::new(0, 2))
+  doc.selection().primary().set_goal_column(45)
+  doc.set_cursor(@core.Pos::new(0, 4))
+  doc.undo_selection()
+  assert_eq(doc.get_cursor().ch, 2)
+  assert_eq(doc.selection().primary().goal_column, Some(45))
+}
+
+///|
+test "shared history captures the originating document's goal at equal coordinates" {
+  let doc = @core.Doc::new("abcdef\nx\nabcdef")
+  let child = doc.linked_doc(shared_hist=true)
+  child.set_cursor(@core.Pos::new(1, 1))
+  doc.set_cursor(@core.Pos::new(0, 0))
+  let pos = @core.Pos::new(1, 1)
+  let range = @core.Range::new(pos, pos)
+  range.set_goal_column(45)
+  @core.set_selection(doc, @core.Selection::new([range], 0))
+  assert_eq(child.selection().primary().goal_column, None)
+  child.replace_range("\n", @core.Pos::new(0, 0))
+  doc.undo()
+  assert_eq(doc.get_cursor().line, 1)
+  assert_eq(doc.selection().primary().goal_column, Some(45))
+}
+
+///|
 test "empty change-object text retains the supplied end position" {
   let from = @core.Pos::new(1, 2)
   let to = @core.Pos::new(4, 3, sticky=After)

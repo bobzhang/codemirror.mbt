@@ -70,17 +70,13 @@ pub fn extend_selections(
   origin? : String,
   bias? : Int32,
 ) -> Unit {
-  set_selection(doc, extended_selection(doc, heads), scroll~, origin?, bias?)
-}
-
-///|
-fn extended_selection(doc : Doc, heads : Array[Pos]) -> Selection {
   let extend_ = doc_extend_flag(doc)
   let out = []
   for i, r in doc.sel.ranges {
     out.push(extend_range(r, heads[i], None, extend_))
   }
-  normalize_selection(doc.cm, out, doc.sel.prim_index)
+  let new_sel = normalize_selection(doc.cm, out, doc.sel.prim_index)
+  set_selection(doc, new_sel, scroll~, origin?, bias?)
 }
 
 ///|
@@ -157,7 +153,7 @@ fn set_selection_replace_history(
   let done = doc.history.done
   match done.last() {
     Some(Sel(_)) => {
-      done[done.length() - 1] = Sel(snapshot_selection(sel))
+      done[done.length() - 1] = Sel(sel)
       set_selection_no_undo(doc, sel, scroll~, origin?)
     }
     _ => set_selection(doc, sel, scroll~, origin?)
@@ -175,15 +171,6 @@ pub fn set_selection(
   clear_redo~ : Bool = true,
 ) -> Unit {
   set_selection_no_undo(doc, sel, scroll~, origin?, bias?)
-  record_current_selection(doc, origin, clear_redo~)
-}
-
-///|
-fn record_current_selection(
-  doc : Doc,
-  origin : String?,
-  clear_redo~ : Bool = true,
-) -> Unit {
   add_selection_to_history(
     doc,
     doc.sel,
@@ -203,6 +190,7 @@ fn set_selection_no_undo(
   scroll~ : Bool = true,
   origin? : String,
   bias? : Int32,
+  restore_selection~ : Bool = false,
 ) -> Unit {
   let mut sel = sel
   if doc.emitter.has_handler("beforeSelectionChange") ||
@@ -221,7 +209,11 @@ fn set_selection_no_undo(
         1
       }
   }
-  set_selection_inner(doc, skip_atomic_in_selection(doc, sel, bias, true))
+  set_selection_inner(
+    doc,
+    skip_atomic_in_selection(doc, sel, bias, true),
+    restore_selection~,
+  )
   if scroll {
     match doc.cm {
       Some(cm) =>
@@ -234,8 +226,15 @@ fn set_selection_no_undo(
 }
 
 ///|
-fn set_selection_inner(doc : Doc, sel : Selection) -> Unit {
+fn set_selection_inner(
+  doc : Doc,
+  sel : Selection,
+  restore_selection~ : Bool = false,
+) -> Unit {
   if sel.equals(doc.sel) {
+    if restore_selection {
+      doc.sel = sel
+    }
     return
   }
   doc.sel = sel

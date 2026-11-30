@@ -131,7 +131,8 @@ fn make_change_inner(doc : Doc, change : ChangeObj) -> Unit {
     cmp(change.from, change.to) == 0 {
     return
   }
-  let sel_after = compute_sel_after_change(doc, change)
+  let mapped = compute_sel_after_change(doc, change)
+  let sel_after = if mapped.equals(doc.sel) { doc.sel } else { mapped }
   add_change_to_history(
     doc,
     change,
@@ -197,9 +198,6 @@ fn make_change_from_history(
   if i == source.length() {
     return
   }
-  if source.last() is Some(Sel(_)) {
-    push_selection_to_history(doc.sel, source, keep_previous=true)
-  }
   hist.last_origin = None
   hist.last_sel_origin = None
   let mut event : ChangeEvent? = None
@@ -230,6 +228,7 @@ fn make_change_from_history(
   // (redo when undoing, and vice versa).
   let anti_changes = []
   push_selection_to_history(sel_after, dest)
+  freeze_pending_selection(dest)
   dest.push(Changes({ changes: anti_changes, generation: hist.generation, }))
   hist.generation = if event.generation != 0 {
     event.generation
@@ -251,11 +250,17 @@ fn make_change_from_history(
       Some(compute_sel_after_change(doc, change))
     } else {
       match source.last() {
-        Some(Sel(s)) => Some(snapshot_selection(s))
+        Some(Sel(s)) => Some(s)
         _ => None
       }
     }
-    make_change_single_doc(doc, change, after, merge_old_spans(doc, hchange))
+    make_change_single_doc(
+      doc,
+      change,
+      after,
+      merge_old_spans(doc, hchange),
+      restore_selection=i == 0 && after is Some(_),
+    )
     if i == 0 {
       match doc.cm {
         Some(cm) => cm.scroll_range_into_view(change.from, change_end(change))
@@ -312,12 +317,19 @@ fn make_change_single_doc(
   change : ChangeObj,
   sel_after : Selection?,
   spans : Array[Array[MarkedSpan]?]?,
+  restore_selection~ : Bool = false,
 ) -> Unit {
   match doc.cm {
     Some(cm) =>
       if cm.cur_op is None {
         return run_in_op(cm, () => {
-          make_change_single_doc(doc, change, sel_after, spans)
+          make_change_single_doc(
+            doc,
+            change,
+            sel_after,
+            spans,
+            restore_selection~,
+          )
         })
       }
     None => ()
@@ -362,7 +374,7 @@ fn make_change_single_doc(
     Some(cm) => make_change_single_doc_in_editor(cm, change, spans)
     None => update_doc(doc, change, spans, None)
   }
-  set_selection_no_undo(doc, sel_after, scroll=false)
+  set_selection_no_undo(doc, sel_after, scroll=false, restore_selection~)
   if doc.cant_edit &&
     skip_atomic(doc, Pos::new(doc.first_line(), 0), None, 0, false) is Some(_) {
     doc.cant_edit = false
@@ -532,6 +544,7 @@ fn rebase_hist_array(
   to : Int32,
   diff : Int32,
 ) -> Unit {
+  freeze_pending_selection(array)
   let mut i = 0
   while i < array.length() {
     match array[i] {
