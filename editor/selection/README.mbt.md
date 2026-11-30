@@ -12,3 +12,16 @@ test {
   assert_eq((pos.line(), pos.ch()), (2, 3))
 }
 ```
+
+A `Replacement` maps positions through a single edit. Its endpoints are in the
+original document. Supply the inserted text as lines, including empty lines.
+
+```mbt check
+///|
+test {
+  let from = @selection.Pos::new(0, 1)
+  let edit = @selection.Replacement::new(from, from, ["", "😀"])
+  let caret = edit.map_pos(from)
+  assert_eq((caret.line, caret.ch), (1, 2))
+}
+```

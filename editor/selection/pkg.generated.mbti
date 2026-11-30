@@ -27,6 +27,7 @@ pub struct Pos {
   outside : Int32
   hit_side : Bool
 }
+pub fn Pos::after_insert(Self, ArrayView[String]) -> Self
 pub fn Pos::ch(Self) -> Int32
 pub fn Pos::hit_side(Self) -> Bool
 pub fn Pos::line(Self) -> Int32
@@ -39,6 +40,14 @@ pub fn Pos::with_hit_side(Self) -> Self
 pub fn Pos::x_rel(Self) -> Double
 pub impl Eq for Pos
 pub impl Show for Pos
+
+pub struct Replacement {
+  from : Pos
+  to : Pos
+  end : Pos
+}
+pub fn Replacement::map_pos(Self, Pos) -> Pos
+pub fn Replacement::new(Pos, Pos, ArrayView[String]) -> Self
 
 #derive(Eq, @debug.Debug)
 pub(all) enum Sticky {
