@@ -19,8 +19,22 @@ pub fn is_space(c : UInt16) -> Bool {
 
 ///|
 pub fn whitespace_end(text : String, start : Int32) -> Int32 {
-  for i = start; i < text.length(); i = i + 1 {
-    guard is_space(text[i]) else { break i }
+  guard start < text.length() else { return text.length() }
+  let first = text[start]
+  guard is_space(first) else { return start }
+  let units = text[:]
+  let mut pos = start + 1
+  // Indentation and trailing padding often repeat one code unit. Check four
+  // at a time, then classify the mixed suffix and any remaining units.
+  while units.length() - pos >= 4 &&
+        units.unsafe_get(pos) == first &&
+        units.unsafe_get(pos + 1) == first &&
+        units.unsafe_get(pos + 2) == first &&
+        units.unsafe_get(pos + 3) == first {
+    pos += 4
+  }
+  for i = pos; i < units.length(); i = i + 1 {
+    guard is_space(units.unsafe_get(i)) else { break i }
   } nobreak {
     text.length()
   }
