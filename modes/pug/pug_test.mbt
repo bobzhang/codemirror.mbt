@@ -17,6 +17,8 @@ test "a complete JavaScript value lets Pug read the next attribute" {
       "{1234: name}", "{get title() {return 1}}", "{set title(x) {this.value=x}}",
       "{async load() {return 1}}", "{async: 1, get: x, set: y}", "{async(){return 1}}",
       "obj.async", "obj?.get", "obj.set", "{async [name](){return 1}}", "{async *items(){yield 1}}",
+      "{*items(){}}", "{get [name]() {return 1}}", "{set [name](x) {}}", "{async(){}, get name(){return 1}}",
+      "{get 'some-key'(){return 1}}",
     ] {
     let before = "div(a=" + value + " "
     let line = before + "next=done)"

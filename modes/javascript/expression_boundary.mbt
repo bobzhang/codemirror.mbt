@@ -135,6 +135,13 @@ pub fn ExpressionBoundary::push(
   // Parse the highlighter's actual token, keeping only distinctions used by
   // its expression combinators. Scope tracking and copied identifier text are
   // unnecessary for a boundary query.
+  // A generator's star is highlighted as a keyword after the lexer emits it
+  // as an operator. Feed the expression parser its lexical category.
+  let style = if token == "*" && style == Some("keyword") {
+    Some("operator")
+  } else {
+    style
+  }
   let (ty, content) = match style {
     Some("string" | "string property") => {
       if c is ('\'' | '"') && !closes_quote(token, c, true) {
@@ -163,14 +170,13 @@ pub fn ExpressionBoundary::push(
       }
       (ty, word)
     }
-    Some("property") =>
+    Some("property" | "variable" | "variable-2" | "def") =>
       match token {
         "async" => ("variable", "async")
         "get" => ("variable", "get")
         "set" => ("variable", "set")
         _ => ("variable", "")
       }
-    Some("variable" | "variable-2" | "def") => ("variable", "")
     _ if token.length() <= 3 => {
       let word = token.to_owned()
       if word == "?." {
@@ -198,10 +204,12 @@ pub fn ExpressionBoundary::push(
     st.tokenize = if closed_template || content == "${" { Base } else { Quasi }
   }
   let cc = st.cc
-  // In an object, `async()` names the method itself. A following name or
-  // computed key instead makes `async` the modifier of that method.
-  if st.last_type == "async" &&
-    cc.last() is Some(AfterProp) &&
+  // In an object, async/get/set can name the property themselves. A following
+  // name, literal or computed key instead belongs to the modified method.
+  if (
+      (st.last_type == "async" && cc.last() is Some(AfterProp)) ||
+      cc.last() is Some(GetterSetter)
+    ) &&
     !(ty is (":" | "(" | "," | "}")) {
     cc[cc.length() - 1] = ObjProp
   }
