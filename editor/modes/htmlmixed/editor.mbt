@@ -128,7 +128,7 @@ fn html(stream : @mode.StringStream, st : HtmlState) -> String? {
         return mode
       }
       if @shared.default_tag(name) {
-        @shared.default_mode(name, attrs)
+        @shared.mode_for_tag_fragment(name, attrs)
       } else {
         "null"
       }

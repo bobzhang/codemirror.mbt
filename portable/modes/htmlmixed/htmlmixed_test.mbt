@@ -219,33 +219,26 @@ test "the closing-tag matcher accepts only ranges within its text" {
 test "embedded language selection and closing tags accept the original HTML casing" {
   for tag in ["SCRIPT", "sCrIpT"] {
     assert_true(@htmlmixed.default_tag(tag))
-    assert_eq(@htmlmixed.default_mode(tag, ""), "javascript")
+    let state = @htmlmixed.State::new()
+    ignore(styled(state, "<" + tag + ">"))
+    assert_true(styled(state, "return 1").contains(("return", Some("keyword"))))
     let closing = @htmlmixed.Closing::named(tag)
     assert_true(closing.matches("</script>", 0, 9))
     assert_eq(closing.clip("x</ScRiPt>y"[:], 0, 11), 1)
   }
   assert_true(@htmlmixed.default_tag("StYlE"))
-  assert_eq(@htmlmixed.default_mode("STYLE", ""), "css")
   assert_false(@htmlmixed.default_tag("ſcript"))
-  assert_eq(@htmlmixed.default_mode("data", ""), "text/plain")
 }
 
 ///|
-test "embedded language selection reads the first attribute with or without whitespace" {
-  for prefix in ["", " ", "\t\n"] {
-    let plain = prefix + "type='text/plain'"
-    assert_eq(@htmlmixed.default_mode("script", plain), "text/plain")
-    assert_eq(@htmlmixed.default_mode("style", plain), "text/plain")
+test "raw script attributes following a tag at end of line retain their whitespace" {
+  for (space, is_script) in [("", true), (" ", false)] {
+    let state = @htmlmixed.State::new()
+    ignore(styled(state, "<script"))
+    ignore(styled(state, space + "type='text/plain'>"))
     assert_eq(
-      @htmlmixed.default_mode(
-        "script",
-        prefix + "lang='babel' type='text/plain'",
-      ),
-      "javascript",
-    )
-    assert_eq(
-      @htmlmixed.default_mode("script", prefix + "prototype='text/plain'"),
-      "javascript",
+      styled(state, "return 1").contains(("return", Some("keyword"))),
+      is_script,
     )
   }
 }

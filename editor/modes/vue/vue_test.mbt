@@ -18,6 +18,19 @@ test "Vue uses HTML with a mustache overlay, then resumes JavaScript and CSS" {
 }
 
 ///|
+test "a multiline style tag keeps the attribute boundary used by the editor" {
+  for (space, is_scss) in [("", false), (" ", true)] {
+    let state = @vue.State::new()
+    ignore(words(state, "<style"))
+    ignore(words(state, space + "lang='scss'>"))
+    assert_eq(
+      words(state, "$value: red;").contains(("$value", Some("variable-2"))),
+      is_scss,
+    )
+  }
+}
+
+///|
 test "Vue tag rules preserve MIME priority, recursive templates and CoffeeScript" {
   let s = @vue.State::new()
   ignore(

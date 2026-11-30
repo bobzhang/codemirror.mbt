@@ -28,6 +28,10 @@ ADDON_CASES.runmode_vue = async () => {
   const copy=CodeMirror.copyState(mode,state)
   scan(copy,"{{fork}}</template></template>")
   scan(state,"{{original}}</template></template>")
+  for(const prefix of [""," "]) {
+    const multiline=CodeMirror.startState(mode)
+    for(const line of ["<style",prefix+"lang='scss'>","$value: red;","</style>"]) scan(multiline,line)
+  }
   out.push(runModeTranscript({name:"vue-template",backdrop:"javascript"},"const x = {{ test }};"))
   const template=CodeMirror.getMode({}, "vue-template")
   const mixed=CodeMirror.multiplexingMode(CodeMirror.getMode({},"text/plain"),
