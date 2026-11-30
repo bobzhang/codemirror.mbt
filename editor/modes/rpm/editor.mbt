@@ -9,8 +9,8 @@ impl @mode.ModeState for Editor with fn copy(self) {
 }
 
 ///|
-fn read(state : State, stream : @mode.StringStream) -> String? {
-  let (end, style) = state.read_for_editor(
+impl @mode.ModeState for Editor with fn token(self, stream) {
+  let (end, style) = self.state.read_spec_for_editor(
     stream.string,
     stream.pos,
     stream.sol(),
@@ -20,15 +20,14 @@ fn read(state : State, stream : @mode.StringStream) -> String? {
 }
 
 ///|
-impl @mode.ModeState for Editor with fn token(self, stream) {
-  read(self.state, stream)
-}
-
-///|
 pub fn register() -> Unit {
   @mode.define_mode("rpm-changes", (_, _) => {
-    let state = State::new(format=Changes)
-    @mode.Mode::stateless("rpm-changes", stream => read(state, stream))
+    let read = @shared.changelog_reader_for_editor()
+    @mode.Mode::stateless("rpm-changes", stream => {
+      let (end, style) = read(stream.string, stream.pos, stream.sol())
+      stream.pos = end
+      style
+    })
   })
   @mode.define_mime("text/x-rpm-changes", @mode.ModeSpec::new("rpm-changes"))
   @mode.define_mode("rpm-spec", (_, _) => {

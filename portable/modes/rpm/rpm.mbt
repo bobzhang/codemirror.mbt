@@ -7,8 +7,6 @@ pub(all) enum Format {
 ///|
 pub struct State {
   priv format : Format
-  priv mut failed_from : Int32
-  priv mut failed_end : Int32
   priv mut control_flow : Bool
   priv mut macro_parameters : Bool
 }
@@ -16,13 +14,7 @@ pub struct State {
 ///|
 /// Start highlighting an RPM spec file or a package change log.
 pub fn State::new(format~ : Format = Spec) -> State {
-  {
-    format,
-    control_flow: false,
-    macro_parameters: false,
-    failed_from: 0,
-    failed_end: 0,
-  }
+  { format, control_flow: false, macro_parameters: false, }
 }
 
 ///|
@@ -256,52 +248,58 @@ pub fn tokenize(
 }
 
 ///|
-/// Copy the spec state and the last failed changelog email range.
+/// Copy the current RPM lexical state.
 pub fn State::copy(self : State) -> State {
   { ..self, }
 }
 
 ///|
-/// Read a browser editor transition. Its mutable stream may resume at any
-/// offset or replace the physical text between calls.
+/// Read one RPM spec token from the browser editor's UTF-16 stream.
 #cfg(target="js")
-pub fn State::read_for_editor(
+pub fn State::read_spec_for_editor(
   self : State,
   line : String,
   pos : Int32,
   sol : Bool,
 ) -> (Int32, String?) {
-  if self.format is Spec {
-    return self.spec_token(line, pos, sol, _ => 1)
-  }
-  if !sol &&
-    pos >= 0 &&
-    pos >= self.failed_from &&
-    pos < self.failed_end &&
-    self.failed_end <= line.length() {
-    // Revalidate the current text: multiplexing and edits can replace
-    // it, even at the same length. No @ before a nonlocal boundary
-    // proves a miss regardless of what else changed in the interval.
-    let edge = line.get(self.failed_end)
-    if !(edge is Some(c) &&
-      (
-        email_local(c) ||
+  self.spec_token(line, pos, sol, _ => 1)
+}
+
+///|
+/// Bind the failed-email lookahead to this browser changelog reader. Its
+/// stream may resume at any offset or replace the text between calls.
+#cfg(target="js")
+pub fn changelog_reader_for_editor() -> (String, Int32, Bool) -> (
+  Int32,
+  String?,
+) {
+  let mut failed_from = 0
+  let mut failed_end = 0
+  (line, pos, sol) => {
+    if !sol &&
+      pos >= 0 &&
+      pos >= failed_from &&
+      pos < failed_end &&
+      failed_end <= line.length() {
+      // Revalidate the current text: multiplexing and edits can replace
+      // it, even at the same length. No @ before a nonlocal boundary
+      // proves a miss regardless of what else changed in the interval.
+      let edge = line.get(failed_end)
+      if !(edge is Some(c) &&
         (
-          c == '@' &&
-          line.get(self.failed_end + 1) is Some(d) &&
-          email_domain(d)
-        )
-      )) &&
-      line.unsafe_view(start=pos, end=self.failed_end).find_code_unit('@')
-      is None {
-      return (pos + 1, None)
+          email_local(c) ||
+          (c == '@' && line.get(failed_end + 1) is Some(d) && email_domain(d))
+        )) &&
+        line.unsafe_view(start=pos, end=failed_end).find_code_unit('@') is None {
+        return (pos + 1, None)
+      }
     }
+    let (end, style) = changes_token(line, pos, sol, _ => 1)
+    // A multiplexed parent may recognize an anchored delimiter, or a
+    // logical SOL, at any callback. Preserve the changelog's editor boundary.
+    failed_from = pos
+    failed_end = if style is None { end } else { pos }
+    let next = if style is None { advance(line, pos, _ => 1) } else { end }
+    (next, style)
   }
-  let (end, style) = changes_token(line, pos, sol, _ => 1)
-  // A multiplexed parent may recognize an anchored delimiter, or a
-  // logical SOL, at any callback. Preserve the changelog's editor boundary.
-  self.failed_from = pos
-  self.failed_end = if style is None { end } else { pos }
-  let next = if style is None { advance(line, pos, _ => 1) } else { end }
-  (next, style)
 }
