@@ -3,48 +3,19 @@
 
 ///|
 pub fn change_end(change : ChangeObj) -> Pos {
-  change_end_of(change.from, change.to, change.text)
-}
-
-///|
-fn change_end_of(from : Pos, to : Pos, text : Array[String]) -> Pos {
-  if text.length() == 0 {
-    return to
+  // Marker-only history events have an explicit end and no text lines.
+  if change.text.is_empty() {
+    change.to
+  } else {
+    change.from.after_insert(change.text)
   }
-  Pos::new(
-    from.line + text.length() - 1,
-    lst(text).length() + (if text.length() == 1 { from.ch } else { 0 }),
-  )
-}
-
-///|
-/// Adjust a position to refer to the post-change position of the same text,
-/// or the end of the change if the change covers it.
-fn adjust_for_change(pos : Pos, change : ChangeObj) -> Pos {
-  if cmp(pos, change.from) < 0 {
-    return pos
-  }
-  if cmp(pos, change.to) <= 0 {
-    return change_end(change)
-  }
-  let line = pos.line +
-    change.text.length() -
-    (change.to.line - change.from.line) -
-    1
-  let mut ch = pos.ch
-  if pos.line == change.to.line {
-    ch += change_end(change).ch - change.to.ch
-  }
-  Pos::new(line, ch)
 }
 
 ///|
 fn compute_sel_after_change(doc : Doc, change : ChangeObj) -> Selection {
+  let edit = @selection.Replacement::new(change.from, change.to, change.text)
   let out = doc.sel.ranges.map(range => {
-    Range::new(
-      adjust_for_change(range.anchor, change),
-      adjust_for_change(range.head, change),
-    )
+    Range::new(edit.map_pos(range.anchor), edit.map_pos(range.head))
   })
   normalize_selection(doc.cm, out, doc.sel.prim_index)
 }
