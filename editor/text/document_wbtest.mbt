@@ -27,13 +27,13 @@ test "history can delete and restore more text than fits in one JS string" {
   // without allocating half a GiB to construct the input.
   let last = doc.lines[0]
   doc.lines[0] = line
-  doc.backing[0] = LineBacking::owned(line.length())
+  doc.backing[0] = None
   for _ in 1..<512 {
     doc.lines.push(line)
-    doc.backing.push(LineBacking::owned(line.length()))
+    doc.backing.push(None)
   }
   doc.lines.push(last)
-  doc.backing.push(LineBacking::owned(0))
+  doc.backing.push(None)
   doc.replace_range(
     "",
     @selection.Pos::new(0, 0),
@@ -98,7 +98,7 @@ test "a newline reuses a whole input line and a large paste owns its short edge"
   let original = Document::new(large)
   original.replace_selection("\n")
   assert_eq(original.get_line(1), Some(large))
-  assert_true(original.backing[1].external)
+  assert_true(original.backing[1] is Some({ external: true, .. }))
   original.undo()
   assert_eq(original.get_value(), large)
   let pasted = Document::new("a")
@@ -107,4 +107,24 @@ test "a newline reuses a whole input line and a large paste owns its short edge"
   assert_true(pasted.line_is_compact(0))
   pasted.undo()
   assert_eq(pasted.get_value(), "a")
+}
+
+///|
+test "splitting and joining a long line shares its source until a fragment is discarded" {
+  let line = "a".repeat(3 * 8192)
+  let doc = Document::new(line)
+  let p = (l, ch) => @selection.Pos::new(l, ch)
+  for _ in 0..<4 {
+    doc.replace_range("\n", p(0, 8192))
+    assert_true(
+      physical_equal(doc.backing[0].unwrap(), doc.backing[1].unwrap()),
+    )
+    doc.replace_range("", p(0, 8192), to=p(1, 0))
+    assert_eq(doc.get_value(), line)
+    assert_eq(doc.backing[0].unwrap().units, line.length().to_int64())
+  }
+  doc.replace_range("\n", p(0, 8192))
+  doc.replace_range("", p(0, 8192), to=p(1, 16384))
+  assert_eq(doc.get_value(), "a".repeat(8192))
+  assert_true(doc.line_is_compact(0))
 }

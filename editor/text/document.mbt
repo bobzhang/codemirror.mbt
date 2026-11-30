@@ -2,7 +2,8 @@
 /// A standalone, zero-based line document. Columns count UTF-16 code units.
 pub struct Document {
   priv lines : Array[String]
-  priv backing : Array[LineBacking]
+  // Only borrowed or oversized lines carry metadata. A detached line uses None.
+  priv backing : Array[LineBacking?]
   priv mut selection : @selection.Range
   priv history : @deque.Deque[HistoryEntry?]
   priv mut applied_edits : Int32
@@ -17,45 +18,40 @@ priv struct LineBacking {
 }
 
 ///|
-fn LineBacking::owned(length : Int32) -> LineBacking {
-  { units: length.to_int64(), external: false, }
-}
-
-///|
 fn Document::line_is_compact(self : Document, index : Int32) -> Bool {
-  let backing = self.backing[index]
-  !backing.external && backing.units == self.lines[index].length().to_int64()
+  self.backing[index] is None
 }
 
 ///|
-// If keeping a small part would pin more than twice its size, detach that
-// part before appending any inserted text. A new paste is already detached.
-fn Document::retained_source(
-  self : Document,
-  index : Int32,
-  kept : Int32,
+fn Document::line_source(self : Document, index : Int32) -> LineBacking {
+  if self.undo_depth > 0 && self.backing[index] is Some(source) {
+    return source
+  }
+  { units: self.lines[index].length().to_int64(), external: false, }
+}
+
+///|
+fn LineBacking::retain(
+  self : LineBacking,
+  kept : Int64,
   inserted : Int32,
 ) -> LineBacking? {
-  if kept == 0 || self.undo_depth <= 0 {
-    return Some(LineBacking::owned(0))
-  }
-  let source = self.backing[index]
-  // A smaller borrowed edge can be detached within the cost of the insertion.
-  if source.units > 2L * kept.to_int64() || (source.external && kept < inserted) {
+  if self.units > 2L * kept || (self.external && kept < inserted.to_int64()) {
     None
   } else {
-    Some(source)
+    Some(self)
   }
 }
 
 ///|
-fn retained_slice(
+fn Document::retained_slice(
+  self : Document,
   line : String,
   start : Int32,
   end : Int32,
   source : LineBacking?,
 ) -> String {
-  if source is None {
+  if self.undo_depth > 0 && source is None {
     history_slice(line, start, end)
   } else {
     line.unsafe_view(start~, end~).to_owned()
@@ -88,10 +84,10 @@ pub fn Document::with_undo_depth(text : String, undo_depth : Int32) -> Document 
   {
     lines,
     backing: if undo_depth > 0 {
-      Array::make(lines.length(), {
-        units: text.length().to_int64(),
-        external: true,
-      })
+      Array::make(
+        lines.length(),
+        Some({ units: text.length().to_int64(), external: true, }),
+      )
     } else {
       []
     },
@@ -268,22 +264,29 @@ fn Document::splice_lines(
   let history = self.undo_depth > 0
   let right = self.lines[to.line]
   let suffix_length = right.length() - to.ch
-  // When both fragments stay on one line they share one source allocation.
-  let shared = from.line == to.line && inserted.length() == 1
-  let kept = if shared { from.ch + suffix_length } else { from.ch }
-  let prefix = self.retained_source(from.line, kept, inserted[0].length())
-  let suffix = if shared {
-    prefix
+  let (prefix, suffix) = if history {
+    let a = self.line_source(from.line)
+    let b = if from.line == to.line { a } else { self.line_source(to.line) }
+    let first_length = inserted[0].length()
+    let last_length = inserted[inserted.length() - 1].length()
+    // Splitting and subsequently rejoining a line can keep both fragments
+    // of one allocation. Decide whether to detach using their total length.
+    if physical_equal(a, b) {
+      let kept = from.ch.to_int64() + suffix_length.to_int64()
+      let source = a.retain(kept, first_length.max(last_length))
+      (source, source)
+    } else {
+      (
+        a.retain(from.ch.to_int64(), first_length),
+        b.retain(suffix_length.to_int64(), last_length),
+      )
+    }
   } else {
-    self.retained_source(
-      to.line,
-      suffix_length,
-      inserted[inserted.length() - 1].length(),
-    )
+    (None, None)
   }
   let (first, last) = @line_text.replacement_edges(
-    retained_slice(self.lines[from.line], 0, from.ch, prefix),
-    retained_slice(right, to.ch, right.length(), suffix),
+    self.retained_slice(self.lines[from.line], 0, from.ch, prefix),
+    self.retained_slice(right, to.ch, right.length(), suffix),
     inserted,
   )
   let old_end = to.line + 1
@@ -291,36 +294,73 @@ fn Document::splice_lines(
   if old_end != new_end {
     shift_tail(self.lines, old_end, new_end, "")
     if history {
-      shift_tail(self.backing, old_end, new_end, LineBacking::owned(0))
+      shift_tail(self.backing, old_end, new_end, None)
     }
   }
   inserted.blit_to(self.lines, dst_offset=from.line)
   self.lines[from.line] = first
   self.lines[new_end - 1] = last
   if history {
-    for i in 0..<inserted.length() {
-      self.backing[from.line + i] = LineBacking::owned(inserted[i].length())
-    }
-    self.add_backing(from.line, prefix.unwrap_or(LineBacking::owned(kept)))
-    if !shared {
-      self.add_backing(
-        new_end - 1,
-        suffix.unwrap_or(LineBacking::owned(suffix_length)),
+    let left = if from.ch == 0 { None } else { prefix }
+    let right = if suffix_length == 0 { None } else { suffix }
+    if inserted.length() == 1 {
+      self.backing[from.line] = composed_backing(
+        first.length(),
+        left,
+        from.ch,
+        right,
+        suffix_length,
+      )
+    } else {
+      self.backing[from.line] = composed_backing(
+        first.length(),
+        left,
+        from.ch,
+        None,
+        0,
+      )
+      for i in (from.line + 1)..<(new_end - 1) {
+        self.backing[i] = None
+      }
+      self.backing[new_end - 1] = composed_backing(
+        last.length(),
+        None,
+        0,
+        right,
+        suffix_length,
       )
     }
   }
 }
 
 ///|
-fn Document::add_backing(
-  self : Document,
-  index : Int32,
-  source : LineBacking,
-) -> Unit {
-  let line = self.backing[index]
-  self.backing[index] = {
-    units: line.units + source.units,
-    external: line.external || source.external,
+fn composed_backing(
+  length : Int32,
+  left : LineBacking?,
+  prefix : Int32,
+  right : LineBacking?,
+  suffix : Int32,
+) -> LineBacking? {
+  let (source, additional) = match (left, right) {
+    (None, None) => return None
+    (Some(a), None) => (a, length - prefix)
+    (None, Some(b)) => (b, length - suffix)
+    (Some(a), Some(b)) => {
+      let source = if physical_equal(a, b) {
+        a
+      } else {
+        { units: a.units + b.units, external: a.external || b.external, }
+      }
+      (source, length - prefix - suffix)
+    }
+  }
+  let units = source.units + additional.to_int64()
+  if !source.external && units == length.to_int64() {
+    None
+  } else if additional == 0 {
+    Some(source)
+  } else {
+    Some({ units, external: source.external, })
   }
 }
 
