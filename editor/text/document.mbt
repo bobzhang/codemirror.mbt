@@ -34,6 +34,42 @@ pub fn Document::set_selection(
 }
 
 ///|
+/// Read the selected text in document order. A cursor selects an empty string.
+///
+/// ```mbt check
+/// test {
+///   let doc = @text.Document::new("ab\ncd")
+///   doc.set_selection(@selection.Pos::new(1, 1), head=@selection.Pos::new(0, 1))
+///   assert_eq(doc.get_selection(line_sep="|"), "b|c")
+/// }
+/// ```
+pub fn Document::get_selection(
+  self : Document,
+  line_sep~ : String = "\n",
+) -> String {
+  let range = self.selection
+  self.get_range(range.from(), range.to(), line_sep~)
+}
+
+///|
+/// Replace the selection and leave the cursor at the end of the inserted text.
+/// At a cursor, this inserts text. An empty string deletes the selected text.
+///
+/// ```mbt check
+/// test {
+///   let doc = @text.Document::new("abc")
+///   doc.set_selection(@selection.Pos::new(0, 1), head=@selection.Pos::new(0, 2))
+///   doc.replace_selection("😀")
+///   assert_eq(doc.get_value(), "a😀c")
+///   assert_eq(doc.selection().head.ch, 3)
+/// }
+/// ```
+pub fn Document::replace_selection(self : Document, text : String) -> Unit {
+  let range = self.selection
+  self.replace_range(text, range.anchor, to=range.head)
+}
+
+///|
 pub fn Document::line_count(self : Document) -> Int32 {
   self.lines.length()
 }
