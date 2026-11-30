@@ -41,6 +41,12 @@ jobs:
           moon test --target native
           moon test --target wasm-gc
 
+      - name: Check the standalone language module outside the workspace
+        run: |
+          cp -R portable "$RUNNER_TEMP/codemirror-lang"
+          cd "$RUNNER_TEMP/codemirror-lang"
+          moon package
+
       - name: Build
         run: moon build --target js
 

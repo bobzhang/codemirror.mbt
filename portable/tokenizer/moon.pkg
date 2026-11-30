@@ -1,0 +1,6 @@
+import {
+  "moonbitlang/core/sorted_map",
+  "moonbitlang/core/int",
+}
+
+supported_targets = "js+native+wasm-gc"

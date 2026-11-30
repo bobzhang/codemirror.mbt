@@ -2,7 +2,7 @@
 package "bobzhang/codemirror/modes/nginx"
 
 import {
-  "bobzhang/codemirror/tokenizer",
+  "bobzhang/codemirror-lang/tokenizer",
 }
 
 // Values

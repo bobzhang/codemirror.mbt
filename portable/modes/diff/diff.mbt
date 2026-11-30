@@ -11,7 +11,9 @@ fn token_name(unit : UInt16?) -> String? {
 }
 
 ///|
-fn read_token(line : String, pos : Int32, sol : Bool) -> (Int32, String?) {
+/// Read one token at a UTF-16 offset and return its exclusive end and style.
+/// Embedded editors can supply a logical start of line at a nonzero offset.
+pub fn read_token(line : String, pos : Int32, sol~ : Bool) -> (Int32, String?) {
   let length = line.length()
   if sol {
     let mut end = length
@@ -31,7 +33,7 @@ fn read_token(line : String, pos : Int32, sol : Bool) -> (Int32, String?) {
 
 ///|
 pub fn tokenize_line(line : String) -> Array[@tokenizer.Span] {
-  @tokenizer.spans(line, pos => read_token(line, pos, pos == 0)).collect()
+  @tokenizer.spans(line, pos => read_token(line, pos, sol=pos == 0)).collect()
 }
 
 ///|

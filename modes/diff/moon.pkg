@@ -1,5 +1,5 @@
 import {
-  "bobzhang/codemirror/tokenizer",
+  "bobzhang/codemirror-lang/modes/diff" @shared,
 }
 
 #cfg(target="js")
@@ -12,3 +12,8 @@ supported_targets = "js+native+wasm-gc"
 options(
   targets: { "editor.mbt": [ "js" ] },
 )
+
+import {
+  "bobzhang/codemirror/tokenizer",
+  "bobzhang/codemirror-lang/tokenizer" @shared_tokenizer,
+} for "test"

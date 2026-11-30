@@ -2,7 +2,7 @@
 package "bobzhang/codemirror/modes/tcl"
 
 import {
-  "bobzhang/codemirror/tokenizer",
+  "bobzhang/codemirror-lang/tokenizer",
 }
 
 // Values

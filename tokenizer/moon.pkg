@@ -1,6 +1,5 @@
 import {
-  "moonbitlang/core/sorted_map",
-  "moonbitlang/core/int",
+  "bobzhang/codemirror-lang/tokenizer" @shared,
 }
 
 supported_targets = "js+native+wasm-gc"

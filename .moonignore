@@ -1,0 +1,10 @@
+.repos/
+_build/
+target/
+.mooncakes/
+node_modules/
+*.log
+.claude/
+_site/
+/moon.work
+/portable/

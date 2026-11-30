@@ -2,8 +2,8 @@
 package "bobzhang/codemirror/modes/lua"
 
 import {
+  "bobzhang/codemirror-lang/tokenizer",
   "bobzhang/codemirror/mode",
-  "bobzhang/codemirror/tokenizer",
 }
 
 // Values

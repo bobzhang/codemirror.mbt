@@ -2,9 +2,9 @@
 package "bobzhang/codemirror/modes/gfm"
 
 import {
+  "bobzhang/codemirror-lang/tokenizer",
   "bobzhang/codemirror/mode",
   "bobzhang/codemirror/modes/markdown",
-  "bobzhang/codemirror/tokenizer",
   "moonbitlang/core/json",
 }
 

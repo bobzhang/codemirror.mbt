@@ -7,7 +7,7 @@ rm -rf "$out"
 mkdir -p "$out/css/theme"
 moon build --target js --release
 cp site/index.html site/unicode-data-LICENSE.txt "$out/"
-cp _build/js/release/build/bundle/bundle.js "$out/codemirror.js"
+cp _build/js/release/build/bobzhang/codemirror/bundle/bundle.js "$out/codemirror.js"
 cp css/codemirror.css "$out/css/"
 cp css/theme/*.css "$out/css/theme/"
 for f in fold/foldgutter.css hint/show-hint.css dialog/dialog.css \

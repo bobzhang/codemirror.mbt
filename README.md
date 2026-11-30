@@ -174,7 +174,10 @@ moon add bobzhang/codemirror
 ```
 
 The editor targets JavaScript (`--target js`). Portable tokenizers support
-JavaScript, Native, and Wasm GC. To list the packages available on all three
+JavaScript, Native, and Wasm GC. The repository's `moon.work` connects
+the editor to the standalone [language module](portable/README.md).
+The existing `bobzhang/codemirror/tokenizer` and `bobzhang/codemirror/modes/diff`
+imports re-export their portable APIs. To list the packages available on all three
 backends in a checkout, run:
 
 ```sh
@@ -230,8 +233,8 @@ returns one span from 2 to 4 for the emoji. The JS editor preserves CodeMirror
 moon build --target js
 ```
 
-This produces `_build/js/debug/build/bundle/bundle.js` (the
-`window.CodeMirror` replacement) and `_build/js/debug/build/demo/demo.js`.
+This produces `_build/js/debug/build/bobzhang/codemirror/bundle/bundle.js` (the
+`window.CodeMirror` replacement) and `_build/js/debug/build/bobzhang/codemirror/demo/demo.js`.
 Serve the repository root (e.g. `python3 -m http.server`) and open
 `demo/index.html` or `test/index.html`. The test pages load upstream
 sources from `.repos/codemirror5` (a checkout of the upstream repository).

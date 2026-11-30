@@ -2,8 +2,8 @@
 package "bobzhang/codemirror/modes/markdown"
 
 import {
+  "bobzhang/codemirror-lang/tokenizer",
   "bobzhang/codemirror/mode",
-  "bobzhang/codemirror/tokenizer",
   "moonbitlang/core/json",
 }
 
