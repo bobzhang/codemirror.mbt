@@ -320,8 +320,8 @@ pub fn tokenize(
 }
 
 ///|
-/// Copy the current lexical state.
-pub fn State::copy(self : State) -> State {
-  // CodeMirror copies the stack but shares the command plugins' argument counters.
+/// Copy the editor's frame stack. Existing command and group frames share
+/// their command plugin's current argument counter.
+pub fn State::copy_for_editor(self : State) -> State {
   { stack: self.stack.copy(), phase: self.phase, }
 }

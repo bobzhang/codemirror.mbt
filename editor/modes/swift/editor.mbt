@@ -46,7 +46,7 @@ fn pop_context(state : Editor) -> Unit {
 
 ///|
 impl @mode.ModeState for Editor with fn copy(self) {
-  { ..self, lex: self.lex.copy(), }
+  { ..self, lex: self.lex.copy_for_editor(), }
 }
 
 ///|

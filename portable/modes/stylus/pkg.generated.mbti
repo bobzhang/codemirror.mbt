@@ -6,7 +6,7 @@ import {
 }
 
 // Values
-pub fn state_factory(Int32) -> (Int32) -> State
+pub fn editor_state_factory(Int32) -> (Int32) -> State
 
 pub fn tokenize(String, tab_size? : Int32) -> Array[Array[@tokenizer.Span]]
 
@@ -16,7 +16,7 @@ pub fn tokenize(String, tab_size? : Int32) -> Array[Array[@tokenizer.Span]]
 pub struct State {
   // private fields
 }
-pub fn State::copy(Self) -> Self
+pub fn State::copy_for_editor(Self) -> Self
 pub fn State::indent(Self, String, line? : String) -> Int32?
 pub fn State::new(indent_unit? : Int32, base? : Int32) -> Self
 pub fn State::raw_line_reader(Self, @tokenizer.Line) -> (Int32, Int32) -> (Int32, String?)

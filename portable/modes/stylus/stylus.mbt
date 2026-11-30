@@ -936,14 +936,16 @@ pub fn State::read_code_unit(
 }
 
 ///|
-/// Create documents sharing the mode's compiled word lookups.
-pub fn state_factory(indent_unit : Int32) -> (Int32) -> State {
+/// Documents created by one editor mode share its word cache and style override.
+pub fn editor_state_factory(indent_unit : Int32) -> (Int32) -> State {
   let conf : Conf = { indent_unit, override_style: None, recent: None, }
   base => new_state(conf, base)
 }
 
 ///|
-/// Copy the current lexical state.
-pub fn State::copy(self : State) -> State {
+/// Copy the editor state while sharing its context chain, including the
+/// current line's first word and indentation. The mode's word cache and
+/// temporary style override are shared as well.
+pub fn State::copy_for_editor(self : State) -> State {
   { ..self, }
 }

@@ -5,7 +5,7 @@ priv struct Editor {
 
 ///|
 impl @mode.ModeState for Editor with fn copy(self) {
-  { state: self.state.copy(), }
+  { state: self.state.copy_for_editor(), }
 }
 
 ///|
@@ -30,7 +30,7 @@ impl @mode.ModeState for Editor with fn indent(self, after, line) {
 ///|
 pub fn register() -> Unit {
   @mode.define_mode("stylus", (config, _) => {
-    let new_state = @shared.state_factory(config.indent_unit)
+    let new_state = @shared.editor_state_factory(config.indent_unit)
     @mode.Mode::new(
       "stylus",
       base => Editor::{ state: new_state(base), },

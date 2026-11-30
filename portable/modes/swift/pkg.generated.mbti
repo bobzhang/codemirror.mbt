@@ -14,7 +14,7 @@ pub fn tokenize(String) -> Array[Array[@tokenizer.Span]]
 pub struct State {
   // private fields
 }
-pub fn State::copy(Self) -> Self
+pub fn State::copy_for_editor(Self) -> Self
 pub fn State::in_literal(Self) -> Bool
 pub fn State::new() -> Self
 pub fn State::previous(Self) -> String?

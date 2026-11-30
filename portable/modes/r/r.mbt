@@ -226,14 +226,16 @@ pub fn hint_words() -> Iter[String] {
 }
 
 ///|
-/// Start documents sharing a single mode's punctuation configuration.
-pub fn state_factory(indent_unit : Int32) -> () -> State {
+/// Documents created by one editor mode share the current punctuation marker.
+pub fn editor_state_factory(indent_unit : Int32) -> () -> State {
   let punctuation : Ref[String?] = { val: None, }
   () => State::start(punctuation, -indent_unit)
 }
 
 ///|
-/// Copy the current lexical state.
-pub fn State::copy(self : State) -> State {
+/// Duplicate the editor state while sharing the current context chain and
+/// the mode's last punctuation marker. Alignment and argument-list flags in
+/// existing context frames remain visible to both editor states.
+pub fn State::copy_for_editor(self : State) -> State {
   { ..self, }
 }

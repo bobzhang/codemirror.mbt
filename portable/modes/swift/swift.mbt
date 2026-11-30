@@ -329,7 +329,8 @@ pub fn State::previous(self : State) -> String? {
 }
 
 ///|
-/// Copy the current lexical state.
-pub fn State::copy(self : State) -> State {
+/// Copy the editor's tokenizer stack. An active string interpolation keeps
+/// its shared parenthesis-depth counter until the closing parenthesis.
+pub fn State::copy_for_editor(self : State) -> State {
   { ..self, stack: self.stack.copy(), }
 }
