@@ -54,3 +54,11 @@ test "opening quotes precede the start-of-line reset, strings always advance" {
   ])
   assert_eq(@toml.tokenize("x\r\n\r").length(), 3)
 }
+
+///|
+test "negative editor cursor while continuing a quote" {
+  let state = @toml.State::new()
+  ignore(state.read_code_unit("'", 0, 0))
+  assert_eq(state.read_code_unit("x'", -1, 0), (2, Some("property string")))
+  assert_eq(state.read_code_unit("a", 0, 0), (1, Some("property")))
+}

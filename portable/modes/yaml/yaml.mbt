@@ -41,7 +41,8 @@ priv struct KeySearch {
 ///|
 fn key_end(cache : Ref[KeySearch?], line : StringView, start : Int32) -> Int32? {
   let scan = match cache.val {
-    Some(scan) if scan.line.length() == line.length() &&
+    Some(scan) if scan.line.start_offset() == line.start_offset() &&
+      scan.line.length() == line.length() &&
       physical_equal(scan.line.data(), line.data()) => scan
     _ => {
       let scan = {
