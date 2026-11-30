@@ -19,6 +19,9 @@ pub fn Selection::after_replace(
   text : ArrayView[String],
   allow_touching~ : Bool = false,
 ) -> Selection {
+  if from == to && (text is [] || text is [""]) {
+    return self
+  }
   let end = replacement_end(from, text)
   fn map_pos(pos : Pos) -> Pos {
     if cmp(pos, from) < 0 {
@@ -43,35 +46,4 @@ pub fn Selection::after_replace(
     primary_index=self.prim_index,
     allow_touching~,
   )
-}
-
-///|
-/// Rebase a saved selection after an edit in a linked document. Copy it on
-/// first use so the live selection and other history entries stay intact.
-pub fn Selection::rebase_history_lines(
-  self : Selection,
-  from : Int32,
-  to : Int32,
-  diff : Int32,
-) -> Selection {
-  fn rebase(pos : Pos) {
-    if to < pos.line {
-      pos.line += diff
-    } else if from < pos.line {
-      pos.line = from
-      pos.ch = 0
-    }
-  }
-  let result = if self.copied {
-    self
-  } else {
-    let copy = self.deep_copy()
-    copy.copied = true
-    copy
-  }
-  for range in result.ranges {
-    rebase(range.anchor)
-    rebase(range.head)
-  }
-  result
 }

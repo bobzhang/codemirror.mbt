@@ -56,7 +56,31 @@ test "undo in a linked document restores the saved multi-selection after two ext
   )
   linked.replace_range("X", @core.Pos::new(3, 1))
   doc.replace_range("prefix\n", @core.Pos::new(0, 0))
+  let (snapshot, _) = linked.get_history()
+  fn saved_heads() -> Array[(Int32, Int32)] {
+    snapshot.filter_map(event => {
+      match event {
+        Sel(selection) => {
+          let head = selection.primary().head
+          Some((head.line, head.ch))
+        }
+        Changes(_) => None
+      }
+    })
+  }
+  let before = saved_heads()
+  assert_true(!before.is_empty())
   doc.replace_range("one more\n", @core.Pos::new(0, 0))
+  assert_eq(saved_heads(), before)
+  let (exported, _) = linked.get_history()
+  for event in exported {
+    if event is Sel(selection) {
+      let beyond_end = @core.Pos::new(100, 0)
+      selection.ranges[selection.prim_index] = @core.Range::new(
+        beyond_end, beyond_end,
+      )
+    }
+  }
   linked.undo()
   assert_eq(linked.get_value(), "one more\nprefix\naa\nbb\ncc\ndd")
   assert_eq(selection_snapshot(linked), (0, [(4, 1, 4, 0), (5, 2, 5, 2)]))

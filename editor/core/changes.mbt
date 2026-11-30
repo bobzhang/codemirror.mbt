@@ -466,6 +466,31 @@ fn replace_range_inner(
 // Rebasing/resetting history to deal with externally-sourced changes
 
 ///|
+fn rebase_saved_selection(
+  selection : Selection,
+  from : Int32,
+  to : Int32,
+  diff : Int32,
+) -> Selection {
+  fn rebase(pos : Pos) -> Pos {
+    if to < pos.line {
+      Pos::new(pos.line + diff, pos.ch)
+    } else if from < pos.line {
+      Pos::new(from, 0)
+    } else {
+      copy_pos(pos)
+    }
+  }
+  // History snapshots may share this selection. Rebase into a new value.
+  Selection::new(
+    selection.ranges.map(range => {
+      Range::new(rebase(range.anchor), rebase(range.head))
+    }),
+    selection.prim_index,
+  )
+}
+
+///|
 /// Tries to rebase an array of history events given a change in the
 /// document. If the change touches the same lines as the event, the event,
 /// and everything 'behind' it, is discarded.
@@ -479,10 +504,7 @@ fn rebase_hist_array(
   while i < array.length() {
     match array[i] {
       Sel(sub) => {
-        let rebased = sub.rebase_history_lines(from, to, diff)
-        if !physical_equal(sub, rebased) {
-          array[i] = Sel(rebased)
-        }
+        array[i] = Sel(rebase_saved_selection(sub, from, to, diff))
         i += 1
       }
       Changes(sub) => {

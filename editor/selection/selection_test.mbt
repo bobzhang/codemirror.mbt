@@ -80,22 +80,22 @@ test "positions before an edit keep cursor affinity, positions covered by it lan
 }
 
 ///|
-test "rebasing saved selections leaves the original intact and updates subsequent history edits" {
+test "no-op edits preserve affinity and touching ranges for both empty-text representations" {
+  let p = @selection.Pos::new(0, 2, sticky=Before)
+  let other = @selection.Pos::new(0, 2, sticky=After)
   let initial = @selection.Selection::new(
-    [r(3, 0, 1), r(5, 4, 2), r(8, 0, 0)],
-    2,
+    [
+      @selection.Range::new(@selection.Pos::new(0, 0), p),
+      @selection.Range::new(other, @selection.Pos::new(0, 4)),
+    ],
+    1,
   )
-  let saved = initial.rebase_history_lines(3, 5, -1)
-  assert_eq(saved.ranges.map(r => (r.anchor.line, r.anchor.ch, r.head.ch)), [
-    (3, 0, 1),
-    (3, 0, 0),
-    (7, 0, 0),
-  ])
-  let again = saved.rebase_history_lines(3, 3, 2)
-  assert_true(physical_equal(again, saved))
-  assert_eq(again.primary().head.line, 9)
-  assert_eq(initial.primary().head.line, 8)
-  assert_eq(initial.ranges[1].anchor.ch, 4)
+  for text in [[], [""]] {
+    let unchanged = initial.after_replace(p, other, text)
+    assert_true(physical_equal(unchanged, initial))
+    assert_eq(unchanged.ranges[0].head.sticky, Some(Before))
+    assert_eq(unchanged.primary().anchor.sticky, Some(After))
+  }
 }
 
 ///|

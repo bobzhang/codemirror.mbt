@@ -342,7 +342,15 @@ fn copy_history_array(
   let copy = []
   for event in events {
     match event {
-      Sel(s) => copy.push(Sel(if instantiate_sel { s.deep_copy() } else { s }))
+      Sel(s) => {
+        let selection = if instantiate_sel {
+          s.deep_copy()
+        } else {
+          // Positions and ranges are immutable; callers may edit the exported array.
+          Selection::new(s.ranges.copy(), s.prim_index)
+        }
+        copy.push(Sel(selection))
+      }
       Changes(ev) => {
         let new_changes = []
         for change in ev.changes {

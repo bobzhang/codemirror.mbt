@@ -9,12 +9,12 @@ pub(all) enum Sticky {
 /// A position in the document. `x_rel`, `outside` and `hit_side` are only
 /// meaningful for positions returned by coordinate lookups.
 pub struct Pos {
-  mut line : Int32
-  mut ch : Int32
+  line : Int32
+  ch : Int32
   sticky : Sticky?
   x_rel : Double
   outside : Int32
-  mut hit_side : Bool
+  hit_side : Bool
 }
 
 ///|
@@ -34,8 +34,8 @@ pub fn Pos::measured(
 }
 
 ///|
-pub fn Pos::mark_hit_side(self : Pos) -> Unit {
-  self.hit_side = true
+pub fn Pos::with_hit_side(self : Pos) -> Pos {
+  { ..self, hit_side: true, }
 }
 
 ///|

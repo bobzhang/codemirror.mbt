@@ -2,19 +2,18 @@
 pub struct Range {
   anchor : Pos
   head : Pos
-  mut goal_column : Double?
+  goal_column : Double?
 }
 
 ///|
 pub struct Selection {
   ranges : Array[Range]
   prim_index : Int32
-  mut copied : Bool
 }
 
 ///|
 pub fn Selection::new(ranges : Array[Range], prim_index : Int32) -> Selection {
-  { ranges, prim_index, copied: false, }
+  { ranges, prim_index, }
 }
 
 ///|
@@ -87,8 +86,8 @@ pub fn Range::new(anchor : Pos, head : Pos) -> Range {
 }
 
 ///|
-pub fn Range::set_goal_column(self : Range, column : Double) -> Unit {
-  self.goal_column = Some(column)
+pub fn Range::with_goal_column(self : Range, column : Double) -> Range {
+  { ..self, goal_column: Some(column), }
 }
 
 ///|
