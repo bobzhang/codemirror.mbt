@@ -54,6 +54,18 @@ test "tab columns govern continuation comments and hidden string phases survive 
 }
 
 ///|
+test "raw Sass comment ends are relative to the supplied view" {
+  let text = "😀/*x*/next"
+  for line in [text[2:], "/*x*/next"[:]] {
+    let state = @sass.State::new()
+    let result = state.read_token(line, 0, 0, 0, () => 0, (a, b) => {
+      line[a:b].to_owned().to_lower()
+    })
+    assert_eq(result, (5, Some("comment")))
+  }
+}
+
+///|
 test "unquoted URL zero-width transition and trailing whitespace" {
   let st = @sass.State::new()
   assert_eq(words(st, "url( abc)"), [

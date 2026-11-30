@@ -6,7 +6,15 @@ import {
 import {
   "bobzhang/codemirror/mode",
   "bobzhang/codemirror/js",
+  "bobzhang/codemirror/modes/clike",
+  "bobzhang/codemirror/modes/htmlmixed",
+  "bobzhang/codemirror/modes/javascript",
+  "bobzhang/codemirror/modes/ruby",
 }
+
+// The embedded editor modes register themselves in fn init.
+
+warnings = "-unused_package"
 
 supported_targets = "js+native+wasm-gc"
 

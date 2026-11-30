@@ -106,7 +106,7 @@ fn Cursor::skip_to(s : Cursor, text : String) -> Bool {
   let a = s.pos.clamp(min=0, max=s.line.length())
   let tail = s.line[a:]
   if tail.find(text) is Some(n) {
-    s.pos = tail.start_offset() + n
+    s.pos = tail.start_offset() - s.line.start_offset() + n
     true
   } else {
     false

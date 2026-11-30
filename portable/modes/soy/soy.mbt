@@ -884,15 +884,21 @@ pub fn[T] Model::active_child(self : Model[T]) -> T? {
 /// and virtual indentation origin chosen by the Soy grammar.
 pub fn[T] Model::read_token(
   self : Model[T],
-  string : String,
+  lookahead : Lookahead,
   start : Int32,
   pos : Int32,
   line_start : Int32,
-  lookahead : Lookahead,
   slice : (Int32, Int32) -> String,
   child : (T, Int32, Int32, Int32) -> (Int32, String?),
 ) -> (Int32, String?) {
-  let cursor : Stream = { string, start, pos, line_start, lookahead, slice, }
+  let cursor : Stream = {
+    string: lookahead.line,
+    start,
+    pos,
+    line_start,
+    lookahead,
+    slice,
+  }
   let style = token(cursor, self, (item, limit, hidden) => {
     child(item, cursor.pos, limit, hidden)
   })

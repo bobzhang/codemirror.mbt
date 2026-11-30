@@ -221,3 +221,27 @@ test "JavaScript blocks share lexical history only within their Soy document" {
   ignore(other.tokenize_line(two))
   assert_true(styled(other, source).contains(("u0061", Some("variable"))))
 }
+
+///|
+test "Soy lookahead reuses only identical input and honors new delimiters" {
+  let model = @soy.Model::new({
+    indent_unit: 2,
+    child: kind => kind,
+    indent: (_, _, _) => None,
+  })
+  fn read(line : String, lookahead : @soy.Lookahead) {
+    model.read_token(lookahead, 0, 0, 0, (a, b) => line[a:b].to_owned(), (
+      _,
+      _,
+      end,
+      _,
+    ) => (end, Some("child")))
+  }
+  let first = @soy.Lookahead::new("abcdef")
+  assert_eq(read("abcdef", first), (6, Some("child")))
+  let equal = @soy.Lookahead::new("abc" + "def", reuse=first)
+  assert_true(physical_equal(first, equal))
+  let changed = @soy.Lookahead::new("a{nil}", reuse=equal)
+  assert_eq(read("a{nil}", changed), (1, Some("child")))
+  assert_eq(read("abcdef", first), (6, Some("child")))
+}
