@@ -367,3 +367,30 @@ pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
   let state = State::new()
   @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }
+
+///|
+pub fn State::copy(self : State) -> State {
+  { ..self, stack: self.stack.copy(), }
+}
+
+///|
+pub fn State::expects_expression(self : State) -> Bool {
+  expect_expression(self.last_token, true)
+}
+
+///|
+pub fn State::at_base(self : State) -> Bool {
+  self.top() is (Base | BaseUntilBrace(_))
+}
+
+///|
+pub fn State::read_token(
+  self : State,
+  line : String,
+  pos : Int32,
+  start : Int32,
+) -> (Int32, String?, String?) {
+  let cursor : Cursor = { line, pos, start, }
+  let style = self.read(cursor)
+  (cursor.pos, style, self.punctuation)
+}

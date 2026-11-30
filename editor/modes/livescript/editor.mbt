@@ -15,8 +15,8 @@ priv struct Editor {
 // A getTokenAt result retains lexical state. Temporary class lookahead
 // instead belongs to the raw stream and expires when that input is collected.
 extern "js" fn class_cache_by_stream(
-  make : () -> Classes,
-) -> (@mode.StringStream) -> Classes =
+  make : () -> @shared.TokenReader,
+) -> (@mode.StringStream) -> @shared.TokenReader =
   #|make => {
   #|  const entries = new WeakMap()
   #|  return stream => {
@@ -27,44 +27,25 @@ extern "js" fn class_cache_by_stream(
   #|}
 
 ///|
-let classes_for : (@mode.StringStream) -> Classes = class_cache_by_stream(
-  Classes::new,
+let classes_for : (@mode.StringStream) -> @shared.TokenReader = class_cache_by_stream(
+  @shared.TokenReader::new,
 )
 
 ///|
 impl @mode.ModeState for Editor with fn copy(self) {
-  { ..self, lex: { ..self.lex, }, }
+  { ..self, lex: self.lex.copy(), }
 }
 
 ///|
 impl @mode.ModeState for Editor with fn token(self, stream) {
   let classes = classes_for(stream)
-  if classes.range is Some(r) && !physical_equal(r.line, stream.string) {
-    classes.range = None
-  }
-  let k = if stream.pos != stream.start {
-    ""
-  } else {
-    let raw = stream.pos
-    let line = stream.string
-    let i = if raw < 0 {
-      (line.length() + raw).max(0)
-    } else {
-      raw.min(line.length())
-    }
-    let (end, k) = self.lex.read(line, i, None, classes)
-    stream.pos = if end > i {
-      raw + (end - i)
-    } else if raw < line.length() {
-      raw + 1
-    } else {
-      raw
-    }
-    k
-  }
-  if classes.range is Some(r) && stream.pos >= r.end {
-    classes.range = None
-  }
+  let (end, k) = classes.read_token(
+    self.lex,
+    stream.string,
+    stream.pos,
+    stream.start,
+  )
+  stream.pos = end
   self.indent = stream.indentation()
   self.content = stream.current()
   Some(k)

@@ -89,18 +89,18 @@ priv struct SymbolRun {
 }
 
 ///|
-priv struct SymbolCache {
-  mut run : SymbolRun?
+pub struct TokenReader {
+  priv mut run : SymbolRun?
 }
 
 ///|
-fn SymbolCache::new() -> SymbolCache {
+pub fn TokenReader::new() -> TokenReader {
   { run: None, }
 }
 
 ///|
 fn symbol_run(
-  symbols : SymbolCache,
+  symbols : TokenReader,
   line : String,
   from : Int32,
   line_scoped : Bool,
@@ -190,7 +190,7 @@ fn State::read(
   line : String,
   pos : Int32,
   start : Int32,
-  symbols : SymbolCache,
+  symbols : TokenReader,
   line_scoped : Bool,
 ) -> (Int32, String?) {
   let len = line.length()
@@ -338,7 +338,7 @@ pub fn State::tokenize_line(
   self : State,
   line : String,
 ) -> Array[@tokenizer.Span] {
-  let symbols = SymbolCache::new()
+  let symbols = TokenReader::new()
   @lexer.spans_from_code_units(line, pos => {
     self.read(line, pos, pos, symbols, true)
   })
@@ -355,4 +355,31 @@ pub fn State::tokenize_line(
 pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
   let st = State::new()
   @tokenizer.lines(text).map(line => st.tokenize_line(line)).collect()
+}
+
+///|
+pub fn State::copy(self : State) -> State {
+  { ..self, }
+}
+
+///|
+/// Read one raw token, keeping lookahead local to its input stream.
+pub fn TokenReader::read_token(
+  self : TokenReader,
+  state : State,
+  line : String,
+  pos : Int32,
+  start : Int32,
+  whitespace~ : Bool,
+) -> (Int32, String?) {
+  if whitespace {
+    self.run = None
+    return (pos, None)
+  }
+  let (end, style) = state.read(line, pos, start, self, false)
+  if self.run is Some(run) &&
+    (end >= run.end || end < run.start || line.length() != run.line.length()) {
+    self.run = None
+  }
+  (end, style)
 }

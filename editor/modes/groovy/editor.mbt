@@ -1,9 +1,4 @@
 ///|
-fn Tok::is_base(self : Tok) -> Bool {
-  self is (Base | BaseUntilBrace(_))
-}
-
-///|
 priv struct Ctx {
   indented : Int32
   column : Int32
@@ -47,7 +42,7 @@ fn pop_context(state : Editor) -> Ctx {
 
 ///|
 impl @mode.ModeState for Editor with fn copy(self) {
-  { ..self, lex: { ..self.lex, stack: self.lex.stack.copy(), }, }
+  { ..self, lex: self.lex.copy(), }
 }
 
 ///|
@@ -60,8 +55,7 @@ impl @mode.ModeState for Editor with fn token(self, stream) {
     }
     state.indented = stream.indentation()
     // Automatic semicolon insertion
-    if ctx.type_ == "statement" &&
-      !expect_expression(state.lex.last_token, true) {
+    if ctx.type_ == "statement" && !state.lex.expects_expression() {
       ignore(pop_context(state))
       ctx = state.context
     }
@@ -69,20 +63,18 @@ impl @mode.ModeState for Editor with fn token(self, stream) {
   if stream.eat_space() {
     return None
   }
-  let cursor : Cursor = {
-    line: stream.string,
-    pos: stream.pos,
-    start: stream.start,
-  }
-  let style = state.lex.read(cursor)
-  stream.pos = cursor.pos
+  let (end, style, cur_punc) = state.lex.read_token(
+    stream.string,
+    stream.pos,
+    stream.start,
+  )
+  stream.pos = end
   if style == Some("comment") {
     return style
   }
   if ctx.align is None {
     ctx.align = Some(true)
   }
-  let cur_punc = state.lex.punctuation
   if (cur_punc == Some(";") || cur_punc == Some(":")) &&
     ctx.type_ == "statement" {
     ignore(pop_context(state))
@@ -123,12 +115,12 @@ impl @mode.ModeState for Editor with fn token(self, stream) {
 
 ///|
 impl @mode.ModeState for Editor with fn indent(self, text_after, _line) {
-  if !self.lex.top().is_base() {
+  if !self.lex.at_base() {
     return None
   }
   let first_char = text_after.get(0)
   let mut ctx = self.context
-  if ctx.type_ == "statement" && !expect_expression(self.lex.last_token, true) {
+  if ctx.type_ == "statement" && !self.lex.expects_expression() {
     ctx = ctx.prev.unwrap_or(ctx)
   }
   let closing = ctx.type_.length() == 1 && first_char == Some(ctx.type_[0])

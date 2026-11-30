@@ -55,7 +55,7 @@ fn pop_context(state : Editor) -> Ctx {
 
 ///|
 impl @mode.ModeState for Editor with fn copy(self) {
-  { ..self, lex: { ..self.lex, }, }
+  { ..self, lex: self.lex.copy(), }
 }
 
 ///|
@@ -113,7 +113,7 @@ impl @mode.ModeState for Editor with fn token(self, stream) {
 
 ///|
 impl @mode.ModeState for Editor with fn indent(self, text_after, _line) {
-  if self.lex.phase is Some(_) {
+  if !self.lex.at_base() {
     return None
   }
   let conf = self.conf
@@ -141,7 +141,7 @@ impl @mode.ModeState for Editor with fn get(self, key) {
     "indented" => Json::number(self.indented.to_double())
     "startOfLine" => Json::boolean(self.start_of_line)
     "tokenize" =>
-      if self.lex.phase is None {
+      if self.lex.at_base() {
         Json::null()
       } else {
         Json::string("tokenize")
@@ -152,7 +152,7 @@ impl @mode.ModeState for Editor with fn get(self, key) {
 
 ///|
 fn Editor::read(self : Editor, stream : @mode.StringStream) -> String? {
-  let (end, style, punctuation) = if self.lex.phase is None &&
+  let (end, style, punctuation) = if self.lex.at_base() &&
     !self.conf.hooks.is_empty() &&
     self.conf.hooks.get(@js.str_char_at(stream.string, stream.pos))
     is Some(hook) {
@@ -160,7 +160,7 @@ fn Editor::read(self : Editor, stream : @mode.StringStream) -> String? {
     match hook(stream, self) {
       Some(style) => return style
       None =>
-        self.lex.base(
+        self.lex.read_after_char(
           stream.string,
           first,
           stream.pos,
@@ -169,7 +169,7 @@ fn Editor::read(self : Editor, stream : @mode.StringStream) -> String? {
         )
     }
   } else {
-    self.lex.read(stream.string, stream.pos, stream.start, @js.str_slice)
+    self.lex.read_token(stream.string, stream.pos, stream.start, @js.str_slice)
   }
   if punctuation is Some(_) {
     self.conf.cur_punc = punctuation
@@ -227,29 +227,16 @@ fn foreign_hooks(
 ///|
 pub fn d_mode(config : @mode.ModeConfig, spec : @mode.ModeSpec) -> @mode.Mode {
   let is_d = spec.get_string("dialect") == Some("d")
-  let never = (_ : String) => false
-  let defaults = if is_d {
-    d_rules
-  } else {
-    {
-      ..d_rules,
-      keywords: never,
-      builtin: never,
-      block_keywords: never,
-      atoms: never,
-    }
-  }
   let hooks = foreign_hooks(spec)
-  let rules : Rules = {
-    keywords: spec_words(spec, "keywords").unwrap_or(defaults.keywords),
-    builtin: spec_words(spec, "builtin").unwrap_or(defaults.builtin),
-    block_keywords: spec_words(spec, "blockKeywords").unwrap_or(
-      defaults.block_keywords,
-    ),
-    atoms: spec_words(spec, "atoms").unwrap_or(defaults.atoms),
-    multi_line_strings: spec.get_bool("multiLineStrings"),
-    metadata: is_d && hooks is None,
-  }
+  let template = State::configured(
+    standard=is_d,
+    keywords?=spec_words(spec, "keywords"),
+    builtin?=spec_words(spec, "builtin"),
+    block_keywords?=spec_words(spec, "blockKeywords"),
+    atoms?=spec_words(spec, "atoms"),
+    multi_line_strings=spec.get_bool("multiLineStrings"),
+    metadata=is_d && hooks is None,
+  )
   let indent_unit = config.indent_unit
   let conf : Conf = {
     indent_unit,
@@ -265,7 +252,7 @@ pub fn d_mode(config : @mode.ModeConfig, spec : @mode.ModeSpec) -> @mode.Mode {
     basecolumn => {
       let st : Editor = {
         conf,
-        lex: { rules, phase: None, },
+        lex: template.copy(),
         context: {
           indented: basecolumn - indent_unit,
           column: 0,

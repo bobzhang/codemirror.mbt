@@ -38,7 +38,6 @@ test "class lookahead follows changed editor input and expires at EOF" {
   s.string = old[:old.length() - 2].to_owned() + "]/"
   assert_eq(st.token(s), Some("string regex"))
   assert_eq(s.pos, old.length())
-  assert_true(classes_for(s).range is None)
   // A replaced token containing many classes compares its input once.
   let common = "/[ /" + "[a]".repeat(4096)
   let changed = @mode.StringStream::new(common + "[")
@@ -48,5 +47,4 @@ test "class lookahead follows changed editor input and expires at EOF" {
   changed.string = common + "/"
   assert_eq(st.token(changed), Some("string regex"))
   assert_eq(changed.pos, common.length() + 1)
-  assert_true(classes_for(changed).range is None)
 }

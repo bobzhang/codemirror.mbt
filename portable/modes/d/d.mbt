@@ -75,7 +75,7 @@ fn State::continuation(
 }
 
 ///|
-fn State::base(
+pub fn State::read_after_char(
   self : State,
   line : String,
   first : UInt16?,
@@ -132,7 +132,7 @@ fn State::base(
 }
 
 ///|
-fn State::read(
+pub fn State::read_token(
   self : State,
   line : String,
   pos : Int32,
@@ -142,7 +142,7 @@ fn State::read(
   match self.phase {
     Some(phase) => self.continuation(line, pos, phase)
     None =>
-      self.base(
+      self.read_after_char(
         line,
         line.get(pos),
         if pos < line.length() {
@@ -173,7 +173,7 @@ pub fn State::tokenize_line(
     if line.get(pos) is Some(c) && @tokenizer.is_space(c) {
       return (@tokenizer.whitespace_end(line, pos), None)
     }
-    let (end, style, _) = self.read(line, pos, pos, (s, a, b) => {
+    let (end, style, _) = self.read_token(line, pos, pos, (s, a, b) => {
       s[a:b].to_owned()
     })
     (end, style)
@@ -191,4 +191,49 @@ pub fn State::tokenize_line(
 pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
   let st = State::new()
   @tokenizer.lines(text).map(line => st.tokenize_line(line)).collect()
+}
+
+///|
+pub fn State::at_base(self : State) -> Bool {
+  self.phase is None
+}
+
+///|
+pub fn State::copy(self : State) -> State {
+  { ..self, }
+}
+
+///|
+pub fn State::configured(
+  standard~ : Bool,
+  keywords? : (String) -> Bool,
+  builtin? : (String) -> Bool,
+  block_keywords? : (String) -> Bool,
+  atoms? : (String) -> Bool,
+  multi_line_strings~ : Bool,
+  metadata~ : Bool,
+) -> State {
+  let never = (_ : String) => false
+  let defaults = if standard {
+    d_rules
+  } else {
+    {
+      ..d_rules,
+      keywords: never,
+      builtin: never,
+      block_keywords: never,
+      atoms: never,
+    }
+  }
+  {
+    phase: None,
+    rules: {
+      keywords: keywords.unwrap_or(defaults.keywords),
+      builtin: builtin.unwrap_or(defaults.builtin),
+      block_keywords: block_keywords.unwrap_or(defaults.block_keywords),
+      atoms: atoms.unwrap_or(defaults.atoms),
+      multi_line_strings,
+      metadata,
+    },
+  }
 }

@@ -171,12 +171,12 @@ priv struct FailedRegexp {
 }
 
 ///|
-priv struct Classes {
-  mut range : FailedRegexp?
+pub struct TokenReader {
+  priv mut range : FailedRegexp?
 }
 
 ///|
-fn Classes::new() -> Classes {
+pub fn TokenReader::new() -> TokenReader {
   { range: None, }
 }
 
@@ -228,12 +228,12 @@ fn raw_delimited_end(
 // also fail. It ignores slashes until the next unescaped ']', where both
 // scans resume outside a class. Newlines and invalid escapes fail in both
 // states. This also covers many separate short classes in a division chain.
-fn Classes::failed(self : Classes, first : Int32) -> Bool {
+fn TokenReader::failed(self : TokenReader, first : Int32) -> Bool {
   self.range is Some(r) && first > r.first && first < r.end
 }
 
 ///|
-fn regexp_end(line : String, i : Int32, classes : Classes) -> Int32? {
+fn regexp_end(line : String, i : Int32, classes : TokenReader) -> Int32? {
   let end = for j = i + 1; j < line.length(); {
     match line[j] {
       '\n' => break j + 1
@@ -270,7 +270,7 @@ fn State::start(
   self : State,
   line : String,
   i : Int32,
-  classes : Classes,
+  classes : TokenReader,
 ) -> (Int32, String) {
   if at(line, i, "/*") {
     self.phase = Doc("*/", true)
@@ -480,7 +480,7 @@ fn State::read(
   line : String,
   i : Int32,
   search : LineSearch?,
-  classes : Classes,
+  classes : TokenReader,
 ) -> (Int32, String) {
   match self.phase {
     Start => self.start(line, i, classes)
@@ -567,7 +567,7 @@ pub fn State::tokenize_line(
   line : String,
 ) -> Array[@tokenizer.Span] {
   let missing : LineSearch = { no_quote_before: 0, no_heregex_before: 0, }
-  let classes = Classes::new()
+  let classes = TokenReader::new()
   @lexer.spans_from_code_units(line, pos => {
     let (end, style) = self.read(line, pos, Some(missing), classes)
     (end, Some(style))
@@ -585,4 +585,47 @@ pub fn State::tokenize_line(
 pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
   let state = State::new()
   @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
+}
+
+///|
+pub fn State::copy(self : State) -> State {
+  { ..self, }
+}
+
+///|
+/// Read one raw token, keeping regexp lookahead local to its input stream.
+pub fn TokenReader::read_token(
+  self : TokenReader,
+  state : State,
+  line : String,
+  pos : Int32,
+  start : Int32,
+) -> (Int32, String) {
+  if self.range is Some(r) && !physical_equal(r.line, line) {
+    self.range = None
+  }
+  let (next, style) = if pos != start {
+    (pos, "")
+  } else {
+    let i = if pos < 0 {
+      (line.length() + pos).max(0)
+    } else {
+      pos.min(line.length())
+    }
+    let (end, style) = state.read(line, i, None, self)
+    (
+      if end > i {
+        pos + (end - i)
+      } else if pos < line.length() {
+        pos + 1
+      } else {
+        pos
+      },
+      style,
+    )
+  }
+  if self.range is Some(r) && next >= r.end {
+    self.range = None
+  }
+  (next, style)
 }
