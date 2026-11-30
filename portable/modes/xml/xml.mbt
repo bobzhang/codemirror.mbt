@@ -526,8 +526,9 @@ fn State::reader(
 ) -> (Int32, Int32) -> (Int32, String?) {
   let line = source.text
   let mut pos = 0
+  let physical = source.physical_view()
   let stream : Cursor = {
-    physical: source.physical_view(),
+    token_text: (start, end) => @lexer.token_text(physical, start, end),
     line,
     trailing_slashes_end: 0,
     text_stop,

@@ -25,7 +25,7 @@ pub fn State::line_reader(Self, @tokenizer.Line) -> (Int32) -> (Int32, String?)
 pub fn State::line_reader_until(Self, @tokenizer.Line, UInt16) -> (Int32) -> (Int32, String?)
 pub fn State::new(options? : Map[String, @json.Json], indent_unit? : Int32, base_indent? : Int32) -> Self
 pub fn State::raw_line_reader(Self, @tokenizer.Line) -> (Int32, Int32) -> (Int32, String?)
-pub fn State::read_raw(Self, String, Int32, Int32, sol~ : Bool, indentation~ : () -> Int32, column~ : () -> Int32) -> (Int32, String?)
+pub fn State::read_raw(Self, String, Int32, Int32, sol~ : Bool, indentation~ : () -> Int32, column~ : () -> Int32, slice? : (String, Int32, Int32) -> String) -> (Int32, String?)
 pub fn State::set_property(Self, String, @json.Json) -> Unit
 pub fn State::skip_attribute(Self) -> Unit
 pub fn State::start_for_editor(Self, base_indent? : Int32) -> Self

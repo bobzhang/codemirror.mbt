@@ -15,6 +15,7 @@ impl @mode.ModeState for EditorState with fn token(self, stream) {
     sol=stream.sol(),
     indentation=() => stream.indentation(),
     column=() => stream.column(),
+    slice=@js.str_slice,
   )
   stream.pos = end
   style

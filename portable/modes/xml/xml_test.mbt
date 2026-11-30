@@ -187,3 +187,23 @@ test "XML editor states share the mode token type, independent documents start e
   assert_eq(fresh.get_property("type"), Json::string("endTag"))
   assert_eq(@xml.State::new().get_property("type"), Json::null())
 }
+
+///|
+test "tag names remain valid when the host starts inside a surrogate pair" {
+  let state = @xml.State::new()
+  let read = (start, pos) => {
+    state.read_raw("<😀x>", start, pos, sol=pos == 0, indentation=() => 0, column=() =>
+      start)
+  }
+  ignore(read(0, 0))
+  assert_eq(read(2, 3), (4, Some("tag")))
+  assert_eq(state.tag_name(), Some("�x"))
+  assert_eq(state.get_property("tagName"), Json::string("�x"))
+  ignore(read(4, 4))
+  assert_eq(state.get_property("contextTags"), [Json::string("�x")])
+  let read = @xml.State::new()
+  let tokenize = read.raw_line_reader(@tokenizer.Line::new("<😀x>"))
+  ignore(tokenize(0, 0))
+  ignore(tokenize(2, 3))
+  assert_eq(read.tag_name(), Some("�x"))
+}
