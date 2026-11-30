@@ -19,6 +19,8 @@ pub fn Document::get_value(Self, line_sep? : String) -> String
 pub fn Document::line_count(Self) -> Int32
 pub fn Document::new(String) -> Self
 pub fn Document::replace_range(Self, String, @selection.Pos, to? : @selection.Pos) -> Unit
+pub fn Document::selection(Self) -> @selection.Range
+pub fn Document::set_selection(Self, @selection.Pos, head? : @selection.Pos) -> Unit
 
 // Type aliases
 

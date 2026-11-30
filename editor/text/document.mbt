@@ -2,11 +2,35 @@
 /// A standalone, zero-based line document. Columns count UTF-16 code units.
 pub struct Document {
   priv lines : Array[String]
+  priv mut selection : @selection.Range
 }
 
 ///|
 pub fn Document::new(text : String) -> Document {
-  { lines: split_lines(text), }
+  let start = @selection.Pos::new(0, 0)
+  { lines: split_lines(text), selection: @selection.Range::new(start, start), }
+}
+
+///|
+/// The current selection, initially a cursor at the start of the document.
+pub fn Document::selection(self : Document) -> @selection.Range {
+  self.selection
+}
+
+///|
+/// Set the selection in anchor-to-head order. Omit the head to set a cursor.
+/// Endpoints use the same scalar boundaries as text edits.
+pub fn Document::set_selection(
+  self : Document,
+  anchor : @selection.Pos,
+  head? : @selection.Pos,
+) -> Unit {
+  let anchor = self.boundary(anchor)
+  let head = match head {
+    Some(pos) => self.boundary(pos)
+    None => anchor
+  }
+  self.selection = @selection.Range::new(anchor, head)
 }
 
 ///|
@@ -79,8 +103,9 @@ pub fn Document::replace_range(
   if text.is_empty() && a == b {
     return
   }
-  let (from, to) = if @selection.cmp(a, b) <= 0 { (a, b) } else { (b, a) }
   let inserted = split_lines(text)
+  let edit = @selection.Replacement::new(a, b, inserted)
+  let { from, to, .. } = edit
   let (first, last) = @line_text.replacement_edges(
     self.lines[from.line],
     from.ch,
@@ -107,4 +132,8 @@ pub fn Document::replace_range(
     self.lines.truncate(new_size)
   }
   inserted[:].blit_to(self.lines, dst_offset=from.line)
+  self.set_selection(
+    edit.map_pos(self.selection.anchor),
+    head=edit.map_pos(self.selection.head),
+  )
 }
