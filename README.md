@@ -188,7 +188,12 @@ backends in a checkout, run:
 git grep -l 'supported_targets = "js+native+wasm-gc"' -- 'editor/modes/*/moon.pkg'
 ```
 
-Import `bobzhang/codemirror/modes/go` in your `moon.pkg` to tokenize Go source:
+With the editor installed, import `bobzhang/codemirror/modes/go` in your
+`moon.pkg` to tokenize Go source. For a standalone client, add
+`bobzhang/codemirror-lang` as a direct module dependency and import
+`bobzhang/codemirror-lang/modes/go`. While the language module is developed
+in this workspace, include `portable/` in the client workspace. Once the
+module is published, install it with `moon add bobzhang/codemirror-lang`.
 
 ```moonbit
 let lines = @go.tokenize("package main\r\n变量😀x++")

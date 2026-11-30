@@ -1,0 +1,37 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "bobzhang/codemirror-lang/modes/go"
+
+import {
+  "bobzhang/codemirror-lang/tokenizer",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn tokenize(String, tab_size? : Int32) -> Array[Array[Token]]
+
+pub fn tokenize_spans(String, tab_size? : Int32) -> Array[Array[@tokenizer.Span]]
+
+// Errors
+
+// Types and methods
+pub struct State {
+  // private fields
+}
+pub fn State::copy(Self) -> Self
+pub fn State::indent(Self, String) -> Int32?
+pub fn State::indent_after(Self, StringView, consume_switch_label? : Bool) -> Int32?
+pub fn State::new(indent_unit? : Int32, base? : Int32) -> Self
+pub fn State::read_token(Self, String, Int32, Int32, sol~ : Bool, indentation~ : () -> Int32, column~ : () -> Int32) -> (Int32, String?)
+pub fn State::tokenize_line(Self, String, tab_size? : Int32) -> Array[Token]
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Token {
+  start : Int32
+  end : Int32
+  text : String
+  style : String?
+}
+
+// Type aliases
+
+// Traits

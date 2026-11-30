@@ -16,12 +16,8 @@ pub fn State::tokenize_line(
   line : String,
   tab_size~ : Int32 = 8,
 ) -> Array[Token] {
-  let stream = StringStream::new(line, tab_size~)
-  @tokenizer.spans(line, start => {
-    stream.start = start
-    let style = self.read_token(stream)
-    (stream.pos, style)
-  })
+  self
+  .line_spans(line, tab_size)
   .map(span => Token::{
     start: span.start,
     end: span.end,
@@ -29,6 +25,25 @@ pub fn State::tokenize_line(
     style: span.style,
   })
   .collect()
+}
+
+///|
+fn State::line_spans(
+  self : State,
+  line : String,
+  tab_size : Int32,
+) -> Iter[@tokenizer.Span] {
+  let source = @tokenizer.Line::new(line, tab_size~)
+  @tokenizer.spans(line, pos => {
+    self.read_token(
+      line,
+      pos,
+      pos,
+      sol=pos == 0,
+      indentation=() => source.indentation(),
+      column=() => source.column(pos),
+    )
+  })
 }
 
 ///|
@@ -43,10 +58,27 @@ pub fn tokenize(text : String, tab_size~ : Int32 = 8) -> Array[Array[Token]] {
 }
 
 ///|
+/// Highlight a document as per-line spans without copying the token text.
+///
+/// ```mbt check
+/// test {
+///   let lines = @go.tokenize_spans("go fn()")
+///   assert_eq(lines[0][0], { start: 0, end: 2, style: Some("keyword"), })
+/// }
+/// ```
+pub fn tokenize_spans(
+  text : String,
+  tab_size~ : Int32 = 8,
+) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new()
+  @tokenizer.lines(text)
+  .map(line => state.line_spans(line, tab_size).collect())
+  .collect()
+}
+
+///|
 /// Preview indentation for a full line without advancing the state. None means that
 /// CodeMirror would keep the current indentation inside a string or comment.
 pub fn State::indent(self : State, line : String) -> Int32? {
-  self
-  .indent_after(line.clamped_view(start=@tokenizer.whitespace_end(line, 0)))
-  .columns()
+  self.indent_after(line.clamped_view(start=@tokenizer.whitespace_end(line, 0)))
 }

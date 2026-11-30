@@ -48,3 +48,30 @@ test "editor indentation consumes a pending switch label as in CodeMirror 5" {
   assert_eq(state.indent("default:", "default:"), Some(0))
   assert_eq(state.indent("default:", "default:"), Some(2))
 }
+
+///|
+test "Go uses the host's token start and its cached hidden-prefix column" {
+  let state = go_state()
+  let word = @mode.StringStream::new("😀case")
+  word.start = 1
+  word.pos = 2
+  assert_eq(state.token(word), Some("variable"))
+  assert_eq(word.pos, 6)
+  word.start = -4
+  word.pos = 2
+  assert_eq(state.token(word), Some("keyword"))
+
+  let state = go_state()
+  let stream = @mode.StringStream::new("H\tf(x..", tab_size=4)
+  stream.line_start = 2
+  stream.start = 6
+  assert_eq(stream.column(), 4)
+  stream.pos = 2
+  stream.start = 2
+  assert_eq(state.token(stream), Some("variable"))
+  stream.start = stream.pos
+  assert_eq(state.token(stream), None)
+  stream.start = stream.pos
+  assert_eq(state.token(stream), Some("variable"))
+  assert_eq(state.indent("next", "next"), Some(5))
+}

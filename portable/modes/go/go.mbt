@@ -1,7 +1,7 @@
 // Go mode (port of mode/go/go.js).
 
 ///|
-let keywords : Array[String] = [
+let keywords : Array[StringView] = [
   "break", "case", "chan", "const", "continue", "default", "defer", "else", "fallthrough",
   "for", "func", "go", "goto", "if", "import", "interface", "map", "package", "range",
   "return", "select", "struct", "switch", "type", "var", "bool", "byte", "complex64",
@@ -11,7 +11,7 @@ let keywords : Array[String] = [
 ]
 
 ///|
-let atoms : Array[String] = [
+let atoms : Array[StringView] = [
   "true", "false", "iota", "nil", "append", "cap", "close", "complex", "copy", "delete",
   "imag", "len", "make", "new", "panic", "print", "println", "real", "recover",
 ]
@@ -65,7 +65,33 @@ pub struct State {
 }
 
 ///|
-fn token_base(stream : StringStream, state : State) -> String? {
+priv struct Cursor {
+  string : String
+  start : Int32
+  mut pos : Int32
+}
+
+///|
+fn Cursor::eol(self : Cursor) -> Bool {
+  self.pos >= self.string.length()
+}
+
+///|
+fn Cursor::current(self : Cursor) -> StringView {
+  // The host's token may start before the Go reader begins (String.slice).
+  // This raw view is only compared code-unit-for-code-unit with ASCII words.
+  let length = self.string.length()
+  let start = if self.start < 0 {
+    (length + self.start).max(0)
+  } else {
+    self.start
+  }
+  let end = self.pos.clamp(min=0, max=length)
+  self.string.unsafe_view(start=start.min(end), end~)
+}
+
+///|
+fn token_base(stream : Cursor, state : State) -> String? {
   guard !stream.eol() else { return None }
   let unit = stream.string[stream.pos]
   stream.pos += 1
@@ -120,7 +146,7 @@ fn token_base(stream : StringStream, state : State) -> String? {
 }
 
 ///|
-fn run(tok : Tok, stream : StringStream, state : State) -> String? {
+fn run(tok : Tok, stream : Cursor, state : State) -> String? {
   match tok {
     Str(quote) => {
       let mut escaped = false
@@ -177,38 +203,51 @@ fn pop_context(state : State) -> Unit {
 }
 
 ///|
-fn State::read_token(state : State, stream : StringStream) -> String? {
+/// Read one CodeMirror token at a UTF-16 position. The host supplies its
+/// token start, logical start-of-line flag, and the visual columns of its
+/// current stream. Columns are requested only when an indentation context
+/// needs them.
+pub fn State::read_token(
+  state : State,
+  line : String,
+  start : Int32,
+  pos : Int32,
+  sol~ : Bool,
+  indentation~ : () -> Int32,
+  column~ : () -> Int32,
+) -> (Int32, String?) {
   let ctx = state.context
-  if stream.sol() {
+  if sol {
     if ctx.align is None {
       ctx.align = Some(false)
     }
-    state.indented = stream.indentation()
+    state.indented = indentation()
     if ctx.type_ == "case" {
       ctx.type_ = "}"
     }
   }
-  if stream.eat_space() {
-    return None
+  if pos >= 0 && pos < line.length() && @tokenizer.is_space(line[pos]) {
+    return (@tokenizer.whitespace_end(line, pos + 1), None)
   }
+  let stream = Cursor::{ string: line, start, pos, }
   state.cur_punc = None
   let style = match state.tokenize {
     Some(t) => run(t, stream, state)
     None => token_base(stream, state)
   }
   if style == Some("comment") {
-    return style
+    return (stream.pos, style)
   }
   if ctx.align is None {
     ctx.align = Some(true)
   }
   let cur_punc = state.cur_punc
   if cur_punc == Some("{") {
-    push_context(state, stream.column(), "}")
+    push_context(state, column(), "}")
   } else if cur_punc == Some("[") {
-    push_context(state, stream.column(), "]")
+    push_context(state, column(), "]")
   } else if cur_punc == Some("(") {
-    push_context(state, stream.column(), ")")
+    push_context(state, column(), ")")
   } else if cur_punc == Some("case") {
     ctx.type_ = "case"
   } else if cur_punc == Some("}") && ctx.type_ == "}" {
@@ -216,7 +255,7 @@ fn State::read_token(state : State, stream : StringStream) -> String? {
   } else if cur_punc == Some(ctx.type_) {
     pop_context(state)
   }
-  style
+  (stream.pos, style)
 }
 
 ///|
@@ -226,38 +265,39 @@ fn starts_label(text : StringView, keyword : String) -> Bool {
 }
 
 ///|
-priv enum Indentation {
-  Pass
-  Column(Int32)
-  SwitchLabel(Int32)
-}
-
-///|
-fn Indentation::columns(self : Indentation) -> Int32? {
-  match self {
-    Pass => None
-    Column(n) | SwitchLabel(n) => Some(n)
-  }
-}
-
-///|
-fn State::indent_after(self : State, text_after : StringView) -> Indentation {
+/// Indent text with the leading whitespace already removed. An editor can
+/// consume a pending switch label when applying indentation. A preview keeps
+/// the label for subsequent queries.
+pub fn State::indent_after(
+  self : State,
+  text_after : StringView,
+  consume_switch_label~ : Bool = false,
+) -> Int32? {
   if self.tokenize is Some(_) {
-    return Pass
+    return None
   }
   let ctx = self.context
   if ctx.type_ == "case" &&
     (starts_label(text_after, "case") || starts_label(text_after, "default")) {
-    return SwitchLabel(ctx.indented)
+    if consume_switch_label {
+      ctx.type_ = "}"
+    }
+    return Some(ctx.indented)
   }
   let closing = ctx.type_.length() == 1 &&
     text_after.length() > 0 &&
     text_after[0] == ctx.type_[0]
   if ctx.align == Some(true) {
-    Column(ctx.column + (if closing { 0 } else { 1 }))
+    Some(ctx.column + (if closing { 0 } else { 1 }))
   } else {
-    Column(ctx.indented + (if closing { 0 } else { self.indent_unit }))
+    Some(ctx.indented + (if closing { 0 } else { self.indent_unit }))
   }
+}
+
+///|
+/// Copy a checkpoint with CodeMirror's shared delimiter contexts.
+pub fn State::copy(self : State) -> State {
+  { ..self, }
 }
 
 ///|

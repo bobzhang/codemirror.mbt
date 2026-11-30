@@ -1,31 +1,37 @@
 ///|
-using @mode {type StringStream}
+priv struct EditorState(@shared.State)
 
 ///|
-impl @mode.ModeState for State with fn copy(self) {
-  { ..self, }
+impl @mode.ModeState for EditorState with fn copy(self) {
+  EditorState(self.0.copy())
 }
 
 ///|
-impl @mode.ModeState for State with fn token(self, stream) {
-  self.read_token(stream)
+impl @mode.ModeState for EditorState with fn token(self, stream) {
+  let (end, style) = self.0.read_token(
+    stream.string,
+    stream.start,
+    stream.pos,
+    sol=stream.sol(),
+    indentation=() => stream.indentation(),
+    column=() => stream.column(),
+  )
+  stream.pos = end
+  style
 }
 
 ///|
-impl @mode.ModeState for State with fn indent(self, text_after, _line) {
-  let indentation = self.indent_after(text_after)
-  // CodeMirror 5 consumes the pending case when the editor indents a sibling label.
-  if indentation is SwitchLabel(_) {
-    self.context.type_ = "}"
-  }
-  indentation.columns()
+impl @mode.ModeState for EditorState with fn indent(self, text_after, _line) {
+  self.0.indent_after(text_after[:], consume_switch_label=true)
 }
 
 ///|
 pub fn go_mode(config : @mode.ModeConfig, _spec : @mode.ModeSpec) -> @mode.Mode {
   @mode.Mode::new(
     "go",
-    base => State::new(indent_unit=config.indent_unit, base~),
+    base => {
+      EditorState(@shared.State::new(indent_unit=config.indent_unit, base~))
+    },
     has_indent=true,
     electric_chars="{}):",
     block_comment_start="/*",

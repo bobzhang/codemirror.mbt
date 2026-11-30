@@ -9,3 +9,7 @@ half-open UTF-16 offsets into the original line.
 let lines = @diff.tokenize("+hello\r\n")
 let first = lines[0][0] // offsets 0..6, style Some("positive")
 ```
+
+The [Go mode](modes/go/README.mbt.md) provides incremental highlighting and
+indentation through `bobzhang/codemirror-lang/modes/go`. Its `tokenize_spans`
+function returns the same span type as the diff mode.

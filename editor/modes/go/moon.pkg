@@ -1,5 +1,5 @@
 import {
-  "bobzhang/codemirror/tokenizer",
+  "bobzhang/codemirror-lang/modes/go" @shared,
 }
 
 #cfg(target="js")
@@ -12,8 +12,12 @@ supported_targets = "js+native+wasm-gc"
 options(
   targets: {
     "editor.mbt": [ "js" ],
-    "stream.mbt": [ "native", "wasm-gc" ],
     "editor_test.mbt": [ "js" ],
     "portable_test.mbt": [ "native", "wasm-gc" ],
   },
 )
+
+import {
+  "bobzhang/codemirror-lang/modes/go" @shared,
+  "bobzhang/codemirror/tokenizer",
+} for "test"
