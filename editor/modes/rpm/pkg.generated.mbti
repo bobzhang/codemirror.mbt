@@ -8,22 +8,15 @@ import {
 // Values
 pub fn register() -> Unit
 
-pub fn tokenize(String, format? : Format) -> Array[Array[@tokenizer.Span]]
+pub fn tokenize(String, format? : @bobzhang/codemirror-lang/modes/rpm.Format) -> Array[Array[@tokenizer.Span]]
 
 // Errors
 
 // Types and methods
-pub(all) enum Format {
-  Spec
-  Changes
-}
-
-pub struct State {
-  // private fields
-}
-pub fn State::new(format? : Format) -> Self
-pub fn State::tokenize_line(Self, String) -> Array[@tokenizer.Span]
 
 // Type aliases
+pub using @bobzhang/codemirror-lang/modes/rpm {type Format}
+
+pub using @bobzhang/codemirror-lang/modes/rpm {type State}
 
 // Traits

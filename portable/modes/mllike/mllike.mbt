@@ -37,7 +37,7 @@ fn Config::new(extra : Json?, slash_comments : Bool) -> Config {
 }
 
 ///|
-fn standard_specs() -> Array[(String, Json)] {
+pub fn standard_specs() -> Array[(String, Json)] {
   mime_specs.map(entry => {
     let (mime, source) = entry
     (mime, @json.parse(source) catch { _ => Json::null() })
@@ -185,7 +185,7 @@ fn State::comment(
 }
 
 ///|
-fn State::read_token(
+pub fn State::read_token(
   self : State,
   line : String,
   pos : Int32,
@@ -265,4 +265,20 @@ pub fn tokenize(
 ) -> Array[Array[@tokenizer.Span]] {
   let state = State::new(dialect~)
   @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
+}
+
+///|
+/// Create a fresh scanner for the vocabulary supplied by a mode registration.
+pub fn State::from_options(extra_words : Json?, slash_comments : Bool) -> State {
+  { config: Config::new(extra_words, slash_comments), context: Base, }
+}
+
+///|
+pub fn State::hint_words(self : State) -> Iter[String] {
+  self.config.words.keys()
+}
+
+///|
+pub fn State::copy(self : State) -> State {
+  { ..self, }
 }

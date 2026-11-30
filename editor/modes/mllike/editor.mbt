@@ -1,11 +1,16 @@
 ///|
-impl @mode.ModeState for State with fn copy(self) {
-  { ..self, }
+priv struct Editor {
+  state : State
 }
 
 ///|
-impl @mode.ModeState for State with fn token(self, stream) {
-  let (end, style) = self.read_token(stream.string, stream.pos, end => {
+impl @mode.ModeState for Editor with fn copy(self) {
+  { state: self.state.copy(), }
+}
+
+///|
+impl @mode.ModeState for Editor with fn token(self, stream) {
+  let (end, style) = self.state.read_token(stream.string, stream.pos, end => {
     @js.str_slice(stream.string, stream.start, end)
   })
   stream.pos = end
@@ -15,27 +20,22 @@ impl @mode.ModeState for State with fn token(self, stream) {
 ///|
 pub fn register() -> Unit {
   @mode.define_mode("mllike", (_, spec) => {
-    let config = Config::new(
-      spec.get("extraWords"),
-      spec.get_bool("slashComments"),
-    )
+    let slash_comments = spec.get_bool("slashComments")
+    let template = State::from_options(spec.get("extraWords"), slash_comments)
     let hint = @js.JsVal::array()
-    for k, _ in config.words {
+    for k in template.hint_words() {
       hint.push(@js.JsVal::from_string(k))
     }
     @mode.register_helper("hintWords", "mllike", hint)
     @mode.Mode::new(
       "mllike",
-      _ => {
-        let state : State = { config, context: Base, }
-        state
-      },
+      _ => Editor::{ state: template.copy(), },
       block_comment_start="(*",
       block_comment_end="*)",
-      line_comment?=if config.slash_comments { Some("//") } else { None },
+      line_comment?=if slash_comments { Some("//") } else { None },
     )
   })
-  for (mime, spec) in standard_specs() {
+  for (mime, spec) in @shared.standard_specs() {
     @mode.define_mime(mime, @mode.ModeSpec::from_json(spec))
   }
 }

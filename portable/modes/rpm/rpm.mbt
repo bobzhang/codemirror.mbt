@@ -246,3 +246,60 @@ pub fn tokenize(
   let state = State::new(format~)
   @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }
+
+///|
+/// Copy the current RPM lexical state.
+pub fn State::copy(self : State) -> State {
+  { ..self, }
+}
+
+///|
+/// Read one RPM spec token from the browser editor's UTF-16 stream.
+#cfg(target="js")
+pub fn State::read_spec_for_editor(
+  self : State,
+  line : String,
+  pos : Int32,
+  sol : Bool,
+) -> (Int32, String?) {
+  self.spec_token(line, pos, sol, _ => 1)
+}
+
+///|
+/// Bind the failed-email lookahead to this browser changelog reader. Its
+/// stream may resume at any offset or replace the text between calls.
+#cfg(target="js")
+pub fn changelog_reader_for_editor() -> (String, Int32, Bool) -> (
+  Int32,
+  String?,
+) {
+  let mut failed_from = 0
+  let mut failed_end = 0
+  (line, pos, sol) => {
+    if !sol &&
+      pos >= 0 &&
+      pos >= failed_from &&
+      pos < failed_end &&
+      failed_end <= line.length() {
+      // Revalidate the current text: multiplexing and edits can replace
+      // it, even at the same length. No @ before a nonlocal boundary
+      // proves a miss regardless of what else changed in the interval.
+      let edge = line.get(failed_end)
+      if !(edge is Some(c) &&
+        (
+          email_local(c) ||
+          (c == '@' && line.get(failed_end + 1) is Some(d) && email_domain(d))
+        )) &&
+        line.unsafe_view(start=pos, end=failed_end).find_code_unit('@') is None {
+        return (pos + 1, None)
+      }
+    }
+    let (end, style) = changes_token(line, pos, sol, _ => 1)
+    // A multiplexed parent may recognize an anchored delimiter, or a
+    // logical SOL, at any callback. Preserve the changelog's editor boundary.
+    failed_from = pos
+    failed_end = if style is None { end } else { pos }
+    let next = if style is None { advance(line, pos, _ => 1) } else { end }
+    (next, style)
+  }
+}

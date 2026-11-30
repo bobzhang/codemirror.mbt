@@ -1,23 +1,28 @@
+///|
+priv struct Editor {
+  state : State
+}
+
 // The upstream browser mode shares attribute-list membership across editors of
 // the same dialect. A standalone document owns its list state.
 
 ///|
-let mscgen_list : Ref[Bool] = { val: false, }
+let mscgen_template : State = State::new(dialect=Dialect::Mscgen)
 
 ///|
-let xu_list : Ref[Bool] = { val: false, }
+let xu_template : State = State::new(dialect=Dialect::Xu)
 
 ///|
-let msgenny_list : Ref[Bool] = { val: false, }
+let msgenny_template : State = State::new(dialect=Dialect::Msgenny)
 
 ///|
-impl @mode.ModeState for State with fn copy(self) {
-  { ..self, }
+impl @mode.ModeState for Editor with fn copy(self) {
+  { state: self.state.copy_for_editor(), }
 }
 
 ///|
-impl @mode.ModeState for State with fn token(self, stream) {
-  let (end, style) = self.read(stream.string, stream.pos, _ => 1)
+impl @mode.ModeState for Editor with fn token(self, stream) {
+  let (end, style) = self.state.read_token(stream.string, stream.pos)
   stream.pos = end
   Some(style)
 }
@@ -27,14 +32,14 @@ pub fn mscgen_mode(
   _config : @mode.ModeConfig,
   spec : @mode.ModeSpec,
 ) -> @mode.Mode {
-  let (dialect, attributes) = match spec.get_string("language") {
-    Some("xu") => (Xu, xu_list)
-    Some("msgenny") => (Msgenny, msgenny_list)
-    _ => (Mscgen, mscgen_list)
+  let template = match spec.get_string("language") {
+    Some("xu") => xu_template
+    Some("msgenny") => msgenny_template
+    _ => mscgen_template
   }
   @mode.Mode::new(
     "mscgen",
-    _ => State::{ dialect, attributes, in_comment: false, in_string: false, },
+    _ => Editor::{ state: template.copy_for_editor(), },
     line_comment="#",
     block_comment_start="/*",
     block_comment_end="*/",

@@ -1,0 +1,31 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "bobzhang/codemirror-lang/modes/mscgen"
+
+import {
+  "bobzhang/codemirror-lang/tokenizer",
+}
+
+// Values
+pub fn tokenize(String, dialect? : Dialect) -> Array[Array[@tokenizer.Span]]
+
+// Errors
+
+// Types and methods
+#derive(Eq)
+pub(all) enum Dialect {
+  Mscgen
+  Xu
+  Msgenny
+}
+
+pub struct State {
+  // private fields
+}
+pub fn State::copy_for_editor(Self) -> Self
+pub fn State::new(dialect? : Dialect) -> Self
+pub fn State::read_token(Self, String, Int32) -> (Int32, String)
+pub fn State::tokenize_line(Self, String) -> Array[@tokenizer.Span]
+
+// Type aliases
+
+// Traits
