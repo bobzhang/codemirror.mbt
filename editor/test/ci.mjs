@@ -132,7 +132,7 @@ await overlayPage.evaluate(() => {
 await overlayPage.close()
 
 try {
-  const demo = await newPage(existsSync("editor/moon.mod") ? "../editor/demo/index.html" : "../demo/index.html")
+  const demo = await newPage(existsSync("editor/moon.mod") ? "../editor/demo/index.html?workspace" : "../demo/index.html")
   await demo.locator("#editor .CodeMirror").waitFor()
   await demo.close()
   await checkPagesDemo(browser, new URL("../_site/", base).href)
