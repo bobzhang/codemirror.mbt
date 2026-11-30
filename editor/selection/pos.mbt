@@ -121,3 +121,38 @@ pub fn Pos::outside(self : Pos) -> Int32 {
 pub fn Pos::hit_side(self : Pos) -> Bool {
   self.hit_side
 }
+
+///|
+/// Clip a document position to columns `0..=length` of one line. Supply the
+/// line's nonnegative UTF-16 length.
+/// A position before the line lands at its start, and one after it lands at
+/// its end. Valid positions keep their identity, affinity and measurements.
+pub fn Pos::clip_to_line(self : Pos, line : Int32, length : Int32) -> Pos {
+  if self.line != line {
+    Pos::new(line, if self.line < line { 0 } else { length })
+  } else if self.ch > length {
+    Pos::new(line, length)
+  } else if self.ch < 0 {
+    Pos::new(line, 0)
+  } else {
+    self
+  }
+}
+
+///|
+/// Clip to a document stored as lines. An empty array represents a single
+/// empty line at `first_line`.
+pub fn Pos::clip(
+  self : Pos,
+  lines : ArrayView[String],
+  first_line~ : Int32 = 0,
+) -> Pos {
+  if lines.is_empty() || self.line < first_line {
+    return self.clip_to_line(first_line, 0)
+  }
+  let last = lines.length() - 1
+  let index = self.line - first_line
+  // A negative difference here means the distance exceeds Int.MAX_VALUE.
+  let i = if index < 0 { last } else { index.min(last) }
+  self.clip_to_line(first_line + i, lines[i].length())
+}

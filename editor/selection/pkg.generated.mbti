@@ -35,6 +35,8 @@ pub struct Pos {
 }
 pub fn Pos::after_insert(Self, ArrayView[String]) -> Self
 pub fn Pos::ch(Self) -> Int32
+pub fn Pos::clip(Self, ArrayView[String], first_line? : Int32) -> Self
+pub fn Pos::clip_to_line(Self, Int32, Int32) -> Self
 pub fn Pos::hit_side(Self) -> Bool
 pub fn Pos::line(Self) -> Int32
 pub fn Pos::measured(Int32, Int32, Sticky?, Int32, Double) -> Self

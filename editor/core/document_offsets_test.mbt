@@ -32,3 +32,27 @@ test "offsets traverse multiple leaves of the document tree" {
     start += line.length() + 1
   }
 }
+
+///|
+test "tree-backed clipping agrees with standalone lines after an edit" {
+  let lines = Array::makei(180, i => if i % 3 == 0 { "a😀" } else { "" })
+  let doc = @core.Doc::from_lines(lines, first_line=7)
+  doc.replace_range(
+    "尾😀\n中",
+    @core.Pos::new(7, 1),
+    to=@core.Pos::new(7, 3),
+  )
+  let after = doc.get_value_lines()
+  for line in 6..<=(7 + after.length()) {
+    for ch in [-1, 0, 1, 2, 30] {
+      let pos = @core.Pos::new(line, ch, sticky=After)
+      let actual = doc.clip_pos(pos)
+      let expected = pos.clip(after, first_line=7)
+      assert_eq((actual.line, actual.ch), (expected.line, expected.ch))
+      assert_eq(physical_equal(actual, pos), physical_equal(expected, pos))
+    }
+  }
+  doc.replace_range("", @core.Pos::new(7, 0), to=@core.Pos::new(1000, 0))
+  let end = doc.clip_pos(@core.Pos::new(100, -1))
+  assert_eq((end.line, end.ch), (7, 0))
+}
