@@ -102,3 +102,11 @@ test "Textile sees a word before the fragment and honors its right edge" {
   )
   assert_eq(bounded(0, 0), (1, None))
 }
+
+///|
+test "raw Textile phrase searches distinguish equal-length views" {
+  let source = "*ab\n*a*"
+  let state = @textile.State::new()
+  assert_eq(state.read_code_unit(source[:3], 0, true), (1, None))
+  assert_eq(state.read_code_unit(source[4:], 0, true), (1, Some("strong")))
+}

@@ -178,8 +178,9 @@ pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
 }
 
 ///|
-/// Compute indentation from the active R expression context.
-pub fn State::indent(
+/// Compute the editor's indentation hint. The editor creates this state with
+/// `editor_state_factory` and supplies line and token columns to `read_code_unit`.
+pub fn State::indent_for_editor(
   self : State,
   text_after : String,
   indent_unit : Int32,

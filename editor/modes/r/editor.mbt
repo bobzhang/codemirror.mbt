@@ -25,7 +25,7 @@ impl @mode.ModeState for Editor with fn token(self, stream) {
 
 ///|
 impl @mode.ModeState for Editor with fn indent(self, text_after, _) {
-  self.state.indent(text_after, self.indent_unit)
+  self.state.indent_for_editor(text_after, self.indent_unit)
 }
 
 ///|
