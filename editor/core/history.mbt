@@ -1,6 +1,22 @@
 // Undo history.
 
 ///|
+fn HistoryEntry::to_event(self : HistoryEntry) -> HistEvent {
+  match self {
+    Saved(s, ..) => Sel(s)
+    Edit(c) => Changes(c)
+  }
+}
+
+///|
+fn HistoryEntry::from_event(event : HistEvent) -> HistoryEntry {
+  match event {
+    Sel(s) => Saved(s, rebased=false)
+    Changes(c) => Edit(c)
+  }
+}
+
+///|
 fn History::new(prev : History?) -> History {
   {
     done: [],
@@ -55,9 +71,9 @@ fn HistChange::to_change(self : HistChange) -> ChangeObj {
 
 ///|
 /// Pop all selection events off the end of a history array.
-fn clear_selection_events(array : Array[HistEvent]) -> Unit {
+fn clear_selection_events(array : Array[HistoryEntry]) -> Unit {
   while array.length() > 0 {
-    if lst(array) is Sel(_) {
+    if lst(array) is Saved(_, ..) {
       array.pop() |> ignore
     } else {
       break
@@ -72,13 +88,13 @@ fn last_change_event(hist : History, force : Bool) -> ChangeEvent? {
   if force {
     clear_selection_events(hist.done)
     match hist.done.last() {
-      Some(Changes(c)) => Some(c)
+      Some(Edit(c)) => Some(c)
       _ => None
     }
-  } else if hist.done.length() > 0 && lst(hist.done) is Changes(c) {
+  } else if hist.done.length() > 0 && lst(hist.done) is Edit(c) {
     Some(c)
   } else if hist.done.length() > 1 &&
-    hist.done[hist.done.length() - 2] is Changes(c) {
+    hist.done[hist.done.length() - 2] is Edit(c) {
     hist.done.pop() |> ignore
     Some(c)
   } else {
@@ -140,25 +156,25 @@ fn add_change_to_history(
     None => {
       // Can not be merged, start a new event.
       match hist.done.last() {
-        Some(Sel(_)) => ()
-        _ => hist.done.push(Sel(doc.sel))
+        Some(Saved(_, ..)) => ()
+        _ => hist.done.push(Saved(doc.sel, rebased=false))
       }
       freeze_pending_selection(hist.done)
       hist.done.push(
-        Changes({
+        Edit({
           changes: [history_change_from_change(doc, change)],
           generation: hist.generation,
         }),
       )
       while hist.done.length() > hist.undo_depth {
         hist.done.remove(0) |> ignore
-        if hist.done[0] is Changes(_) {
+        if hist.done[0] is Edit(_) {
           hist.done.remove(0) |> ignore
         }
       }
     }
   }
-  hist.done.push(Sel(sel_after))
+  hist.done.push(Saved(sel_after, rebased=false))
   hist.pending_owner = Some(doc.id)
   hist.max_generation += 1
   hist.generation = hist.max_generation
@@ -177,7 +193,7 @@ fn add_change_to_history(
 fn selection_event_can_be_merged(
   doc : Doc,
   origin : String,
-  prev : HistEvent?,
+  prev : HistoryEntry?,
   sel : Selection,
 ) -> Bool {
   let ch = char_at(origin, 0)
@@ -185,7 +201,7 @@ fn selection_event_can_be_merged(
   (
     ch == "+" &&
     (match prev {
-      Some(Sel(prev)) =>
+      Some(Saved(prev, ..)) =>
         prev.ranges.length() == sel.ranges.length() &&
         prev.something_selected() == sel.something_selected() &&
         @js.now() - doc.history.last_sel_time <= history_event_delay(doc)
@@ -220,11 +236,11 @@ fn add_selection_to_history(
       _ => false
     })
   if merge && hist.done.length() > 0 {
-    hist.done[hist.done.length() - 1] = Sel(sel)
+    hist.done[hist.done.length() - 1] = Saved(sel, rebased=false)
   } else {
     push_selection_to_history(sel, hist.done)
   }
-  if hist.done.last() is Some(Sel(last)) && physical_equal(last, sel) {
+  if hist.done.last() is Some(Saved(last, ..)) && physical_equal(last, sel) {
     hist.pending_owner = Some(doc.id)
   }
   hist.last_sel_time = @js.now()
@@ -261,9 +277,9 @@ fn same_saved_selection(a : Selection, b : Selection) -> Bool {
 ///|
 /// Only a trailing selection can follow a live range. Capture that exact
 /// selection before appending another event.
-fn freeze_pending_selection(stack : Array[HistEvent]) -> Unit {
-  if stack.last() is Some(Sel(sel)) {
-    stack[stack.length() - 1] = Sel(snapshot_selection(sel))
+fn freeze_pending_selection(stack : Array[HistoryEntry]) -> Unit {
+  if stack.last() is Some(Saved(sel, ..)) {
+    stack[stack.length() - 1] = Saved(snapshot_selection(sel), rebased=false)
   }
 }
 
@@ -271,19 +287,30 @@ fn freeze_pending_selection(stack : Array[HistEvent]) -> Unit {
 fn Doc::update_pending_selection(self : Doc) -> Unit {
   let hist = self.history
   if hist.pending_owner == Some(self.id) &&
-    hist.done.last() is Some(Sel(last)) &&
+    hist.done.last() is Some(Saved(last, ..)) &&
     !physical_equal(last, self.sel) {
-    hist.done[hist.done.length() - 1] = Sel(self.sel)
+    hist.done[hist.done.length() - 1] = Saved(self.sel, rebased=false)
   }
 }
 
 ///|
-fn push_selection_to_history(sel : Selection, dest : Array[HistEvent]) -> Unit {
-  if dest.last() is Some(Sel(top)) && top.equals(sel) {
+fn Doc::release_pending_selection(self : Doc) -> Unit {
+  if self.history.pending_owner == Some(self.id) {
+    freeze_pending_selection(self.history.done)
+    self.history.pending_owner = None
+  }
+}
+
+///|
+fn push_selection_to_history(
+  sel : Selection,
+  dest : Array[HistoryEntry],
+) -> Unit {
+  if dest.last() is Some(Saved(top, ..)) && top.equals(sel) {
     return
   }
   freeze_pending_selection(dest)
-  dest.push(Sel(sel))
+  dest.push(Saved(sel, rebased=false))
 }
 
 ///|

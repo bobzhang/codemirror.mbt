@@ -283,3 +283,4 @@ new package paths refer to the same `Dialect` type.
 
 The editor core likewise re-exports the [cross-platform selection types](editor/selection/README.mbt.md).
 Use `@core.Sticky::Before` and `@core.Sticky::After` when qualifying cursor affinity.
+Use `history.done()` and `history.undone()` to read the undo and redo event lists.

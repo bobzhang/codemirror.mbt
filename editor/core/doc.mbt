@@ -528,12 +528,12 @@ pub fn Doc::history_size(self : Doc) -> (Int32, Int32) {
   let mut done = 0
   let mut undone = 0
   for e in hist.done {
-    if e is Changes(_) {
+    if e is Edit(_) {
       done += 1
     }
   }
   for e in hist.undone {
-    if e is Changes(_) {
+    if e is Edit(_) {
       undone += 1
     }
   }
@@ -542,8 +542,16 @@ pub fn Doc::history_size(self : Doc) -> (Int32, Int32) {
 
 ///|
 pub fn Doc::clear_history(self : Doc) -> Unit {
+  self.release_pending_selection()
   self.history = History::new(Some(self.history))
-  linked_docs(self, (d, _) => d.history = self.history, shared_hist_only=true)
+  linked_docs(
+    self,
+    (d, _) => {
+      d.release_pending_selection()
+      d.history = self.history
+    },
+    shared_hist_only=true,
+  )
 }
 
 ///|
@@ -570,8 +578,8 @@ pub fn Doc::is_clean(self : Doc, gen? : Int32) -> Bool {
 /// A copy of the history: (done, undone).
 pub fn Doc::get_history(self : Doc) -> (Array[HistEvent], Array[HistEvent]) {
   (
-    copy_history_array(self.history.done),
-    copy_history_array(self.history.undone),
+    copy_history_array(self.history.done()),
+    copy_history_array(self.history.undone()),
   )
 }
 
@@ -581,11 +589,13 @@ pub fn Doc::set_history(
   done : Array[HistEvent],
   undone : Array[HistEvent],
 ) -> Unit {
+  self.release_pending_selection()
   let hist = History::new(Some(self.history))
   self.history = hist
-  hist.done = copy_history_array(done)
-  hist.undone = copy_history_array(undone)
-  if hist.done.last() is Some(Sel(last)) && same_saved_selection(last, self.sel) {
+  hist.done = copy_history_array(done).map(HistoryEntry::from_event)
+  hist.undone = copy_history_array(undone).map(HistoryEntry::from_event)
+  if hist.done.last() is Some(Saved(last, ..)) &&
+    same_saved_selection(last, self.sel) {
     hist.pending_owner = Some(self.id)
     self.update_pending_selection()
   }
@@ -1042,27 +1052,29 @@ pub fn Doc::unlink_doc(self : Doc, other : Doc) -> Unit {
   }
   // If the histories were shared, split them again
   if physical_equal(other.history, self.history) {
-    let split_ids = [other.id]
-    linked_docs(other, (d, _) => split_ids.push(d.id), shared_hist_only=true)
-    other.history = History::new(None)
-    other.history.done = copy_history_array(
-      self.history.done,
-      new_group=split_ids,
+    let group = [other]
+    linked_docs(
+      other,
+      (d, _) => if physical_equal(d.history, self.history) { group.push(d) },
+      shared_hist_only=true,
     )
-    other.history.undone = copy_history_array(
-      self.history.undone,
-      new_group=split_ids,
+    let split_ids = group.map(d => d.id)
+    let split = History::new(None)
+    split.done = copy_history_array(self.history.done(), new_group=split_ids).map(
+      HistoryEntry::from_event,
     )
+    split.undone = copy_history_array(
+      self.history.undone(),
+      new_group=split_ids,
+    ).map(HistoryEntry::from_event)
     if self.history.pending_owner is Some(owner) && split_ids.contains(owner) {
       freeze_pending_selection(self.history.done)
       self.history.pending_owner = None
-      other.history.pending_owner = Some(owner)
-      other.update_pending_selection()
-      linked_docs(
-        other,
-        (d, _) => d.update_pending_selection(),
-        shared_hist_only=true,
-      )
+      split.pending_owner = Some(owner)
+    }
+    for d in group {
+      d.history = split
+      d.update_pending_selection()
     }
   }
 }

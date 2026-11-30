@@ -149,12 +149,12 @@ pub fn Doc::history(self : Doc) -> History {
 
 ///|
 pub fn History::done(self : History) -> Array[HistEvent] {
-  self.done
+  self.done.map(HistoryEntry::to_event)
 }
 
 ///|
 pub fn History::undone(self : History) -> Array[HistEvent] {
-  self.undone
+  self.undone.map(HistoryEntry::to_event)
 }
 
 ///|

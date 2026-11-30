@@ -255,9 +255,15 @@ pub(all) enum HistEvent {
 }
 
 ///|
+priv enum HistoryEntry {
+  Saved(Selection, rebased~ : Bool)
+  Edit(ChangeEvent)
+}
+
+///|
 pub struct History {
-  mut done : Array[HistEvent]
-  mut undone : Array[HistEvent]
+  priv mut done : Array[HistoryEntry]
+  priv mut undone : Array[HistoryEntry]
   /// Document whose live selection supplies the trailing event on the done stack.
   priv mut pending_owner : Int32?
   mut undo_depth : Int32

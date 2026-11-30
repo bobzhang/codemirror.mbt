@@ -235,6 +235,68 @@ test "linked edits leave a pending goal live until its owner's next edit or move
 }
 
 ///|
+test "replacing an owner's shared history keeps the remaining cursor in bounds" {
+  let doc = @core.Doc::new("aaa\nbbb\nccc\nddd")
+  let owner = doc.linked_doc(shared_hist=true)
+  let external = doc.linked_doc()
+  owner.set_cursor(@core.Pos::new(3, 1))
+  let (done, undone) = owner.get_history()
+  owner.set_history(done, undone)
+  external.replace_range("", @core.Pos::new(0, 0), to=@core.Pos::new(1, 0))
+  doc.replace_range("X", @core.Pos::new(0, 0))
+  doc.undo()
+  assert_eq((doc.get_cursor().line, doc.get_cursor().ch), (2, 1))
+}
+
+///|
+test "undo outside a linked view preserves the parent cursor" {
+  let doc = @core.Doc::new("first\nsecond\nthird")
+  let first_line = doc.linked_doc(to=1, shared_hist=true)
+  doc.set_cursor(@core.Pos::new(2, 2))
+  doc.replace_range("Q", @core.Pos::new(2, 0))
+  first_line.undo()
+  doc.replace_range("Z", @core.Pos::new(2, 0))
+  doc.undo()
+  assert_eq((doc.get_cursor().line, doc.get_cursor().ch), (2, 2))
+}
+
+///|
+test "selection redo and repeated text redo capture the current goal" {
+  let doc = @core.Doc::new("abcdef")
+  doc.set_cursor(@core.Pos::new(0, 2))
+  doc.set_cursor(@core.Pos::new(0, 4))
+  doc.undo_selection()
+  doc.redo_selection()
+  doc.selection().primary().set_goal_column(15)
+  doc.replace_range("Q", @core.Pos::new(0, 0))
+  doc.selection().primary().set_goal_column(30)
+  doc.undo()
+  assert_eq(doc.selection().primary().goal_column, Some(15))
+  doc.redo()
+  assert_eq(doc.selection().primary().goal_column, Some(30))
+  doc.selection().primary().set_goal_column(45)
+  doc.undo()
+  doc.redo()
+  assert_eq(doc.selection().primary().goal_column, Some(45))
+}
+
+///|
+test "splitting shared history moves all descendants with the owner" {
+  let root = @core.Doc::new("abcdef")
+  let child = root.linked_doc(shared_hist=true)
+  let grandchild = child.linked_doc(shared_hist=true)
+  grandchild.set_cursor(@core.Pos::new(0, 2))
+  grandchild.selection().primary().set_goal_column(30)
+  root.unlink_doc(child)
+  grandchild.selection().primary().set_goal_column(45)
+  child.replace_range("Q", @core.Pos::new(0, 0))
+  grandchild.undo()
+  assert_eq(grandchild.get_value(), "abcdef")
+  assert_eq(grandchild.selection().primary().goal_column, Some(45))
+  assert_eq(root.get_value(), "abcdef")
+}
+
+///|
 test "empty change-object text retains the supplied end position" {
   let from = @core.Pos::new(1, 2)
   let to = @core.Pos::new(4, 3, sticky=After)

@@ -750,8 +750,6 @@ pub(all) enum HistEvent {
 }
 
 pub struct History {
-  mut done : Array[HistEvent]
-  mut undone : Array[HistEvent]
   mut undo_depth : Int32
   mut last_mod_time : Double
   mut last_sel_time : Double
