@@ -5,6 +5,7 @@ import {
   "bobzhang/codemirror/core",
   "bobzhang/codemirror/js",
   "bobzhang/codemirror/mode",
+  "bobzhang/codemirror/selection",
   "moonbitlang/core/json",
 }
 
@@ -69,11 +70,11 @@ pub fn mode_of_js_value(@js.JsVal) -> @mode.Mode
 
 pub fn mode_to_js_value(@mode.Mode) -> @js.JsVal
 
-pub fn pos_of_js(@js.JsVal) -> @core.Pos
+pub fn pos_of_js(@js.JsVal) -> @selection.Pos
 
-pub fn pos_to_js(@core.Pos) -> @js.JsVal
+pub fn pos_to_js(@selection.Pos) -> @js.JsVal
 
-pub fn range_to_js(@core.Range) -> @js.JsVal
+pub fn range_to_js(@selection.Range) -> @js.JsVal
 
 pub fn register_installer((@js.JsVal) -> Unit) -> Unit
 

@@ -4,6 +4,7 @@ package "bobzhang/codemirror/addon/hint"
 import {
   "bobzhang/codemirror/core",
   "bobzhang/codemirror/js",
+  "bobzhang/codemirror/selection",
 }
 
 // Values
@@ -36,7 +37,7 @@ pub struct Completion {
   mut widget : Widget?
   mut debounce : Int32
   mut tick : Int32?
-  start_pos : @core.Pos
+  start_pos : @selection.Pos
   start_len : Int32
   mut activity_func : ((Array[@core.EvArg]) -> Unit)?
   mut data : @js.JsVal

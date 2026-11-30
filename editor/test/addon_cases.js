@@ -28,6 +28,26 @@ function snapshot(cm) {
 }
 window.addonSnapshot = snapshot
 
+ADDON_CASES.selection_cross_line_replace = place => {
+  const out = []
+  for (const selectionsMayTouch of [false, true]) {
+    const cm = CodeMirror(place, {value: "a😀bc\nsecond\n尾😀end\nlast", selectionsMayTouch})
+    const range = (line, anchor, head) => ({
+      anchor: CodeMirror.Pos(line, anchor), head: CodeMirror.Pos(line, head)
+    })
+    const record = () => out.push([snapshot(cm), cm.getCursor().line, cm.getCursor().ch])
+    cm.setSelections([range(3, 2, 1), range(0, 3, 1), range(0, 3, 4), range(1, 1, 4)], 0)
+    record()
+    cm.replaceRange("甲\n😀", CodeMirror.Pos(0, 3), CodeMirror.Pos(2, 3))
+    record()
+    cm.undo()
+    record()
+    cm.redo()
+    record()
+  }
+  return JSON.stringify(out)
+}
+
 window.runAddonCaseResults = async function(names) {
   const out = []
   for (const name of names || Object.keys(ADDON_CASES)) {

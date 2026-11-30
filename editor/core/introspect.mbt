@@ -297,36 +297,6 @@ pub fn Coords::other(self : Coords) -> Coords? {
 }
 
 ///|
-pub fn Pos::line(self : Pos) -> Int32 {
-  self.line
-}
-
-///|
-pub fn Pos::ch(self : Pos) -> Int32 {
-  self.ch
-}
-
-///|
-pub fn Pos::sticky(self : Pos) -> Sticky? {
-  self.sticky
-}
-
-///|
-pub fn Pos::x_rel(self : Pos) -> Double {
-  self.x_rel
-}
-
-///|
-pub fn Pos::outside(self : Pos) -> Int32 {
-  self.outside
-}
-
-///|
-pub fn Pos::hit_side(self : Pos) -> Bool {
-  self.hit_side
-}
-
-///|
 pub fn Display::view_from(self : Display) -> Int32 {
   self.view_from
 }
@@ -511,14 +481,6 @@ pub fn EditorState::ext(self : EditorState) -> Map[String, @js.JsVal] {
 ///|
 pub fn EditorState::key_maps(self : EditorState) -> Array[KeyMap] {
   self.key_maps
-}
-
-///|
-pub fn Selection::from_ranges(
-  ranges : Array[Range],
-  prim_index : Int32,
-) -> Selection {
-  Selection::new(ranges, prim_index)
 }
 
 ///|

@@ -711,7 +711,7 @@ pub fn Editor::move_v(self : Editor, dir : Int32, unit : String) -> Unit {
     if goals.length() > 0 {
       for i, r in doc.sel.ranges {
         if i < goals.length() {
-          r.goal_column = Some(goals[i])
+          r.set_goal_column(goals[i])
         }
       }
     }
@@ -1115,7 +1115,7 @@ fn find_pos_h(
   let result = skip_atomic_or_start(doc, pos, Some(old_pos), orig_dir, true)
   if equal_cursor_pos(old_pos, result) {
     let r = Pos::new(result.line, result.ch, sticky?=result.sticky)
-    r.hit_side = true
+    r.mark_hit_side()
     return r
   }
   result
@@ -1151,7 +1151,7 @@ fn find_pos_v(cm : Editor, pos : Coords, dir : Int32, unit : String) -> Pos {
       return target
     }
     if (if dir < 0 { y <= 0.0 } else { y >= doc.height() }) {
-      target.hit_side = true
+      target.mark_hit_side()
       return target
     }
     y += dir.to_double() * 5.0

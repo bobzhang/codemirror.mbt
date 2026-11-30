@@ -275,3 +275,6 @@ Existing mode packages re-export the language library’s enum types. Use the
 fully qualified constructor name, such as `@javascript.Dialect::TypeScript`, in
 expressions and patterns. This replaces `@javascript.TypeScript`. The old and
 new package paths refer to the same `Dialect` type.
+
+The editor core likewise re-exports the [cross-platform selection types](editor/selection/README.mbt.md).
+Use `@core.Sticky::Before` and `@core.Sticky::After` when qualifying cursor affinity.

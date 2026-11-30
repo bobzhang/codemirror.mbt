@@ -4,16 +4,17 @@ package "bobzhang/codemirror/addon/wrap"
 import {
   "bobzhang/codemirror/core",
   "bobzhang/codemirror/js",
+  "bobzhang/codemirror/selection",
 }
 
 // Values
 pub fn wrap_lines(@core.Editor) -> Unit
 
-pub fn wrap_paragraph(@core.Editor, pos? : @core.Pos, WrapOptions) -> (@core.Pos, @core.Pos)?
+pub fn wrap_paragraph(@core.Editor, pos? : @selection.Pos, WrapOptions) -> (@selection.Pos, @selection.Pos)?
 
-pub fn wrap_paragraphs_in_range(@core.Editor, @core.Pos, @core.Pos, WrapOptions) -> (@core.Pos, @core.Pos)?
+pub fn wrap_paragraphs_in_range(@core.Editor, @selection.Pos, @selection.Pos, WrapOptions) -> (@selection.Pos, @selection.Pos)?
 
-pub fn wrap_range(@core.Editor, @core.Pos, @core.Pos, WrapOptions) -> (@core.Pos, @core.Pos)?
+pub fn wrap_range(@core.Editor, @selection.Pos, @selection.Pos, WrapOptions) -> (@selection.Pos, @selection.Pos)?
 
 // Errors
 

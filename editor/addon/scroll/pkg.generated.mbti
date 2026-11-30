@@ -4,6 +4,7 @@ package "bobzhang/codemirror/addon/scroll"
 import {
   "bobzhang/codemirror/core",
   "bobzhang/codemirror/js",
+  "bobzhang/codemirror/selection",
 }
 
 // Values
@@ -38,8 +39,8 @@ pub struct AnnotationOptions {
 pub fn AnnotationOptions::new(class_name? : String, scroll_button_height? : Int32, listen_for_changes? : Bool) -> Self
 
 pub(all) struct ScrollAnnotation {
-  from : @core.Pos
-  to : @core.Pos
+  from : @selection.Pos
+  to : @selection.Pos
   id : String?
 }
 

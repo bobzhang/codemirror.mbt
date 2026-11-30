@@ -466,21 +466,6 @@ fn replace_range_inner(
 // Rebasing/resetting history to deal with externally-sourced changes
 
 ///|
-fn rebase_hist_sel_single(
-  pos : Pos,
-  from : Int32,
-  to : Int32,
-  diff : Int32,
-) -> Unit {
-  if to < pos.line {
-    pos.line += diff
-  } else if from < pos.line {
-    pos.line = from
-    pos.ch = 0
-  }
-}
-
-///|
 /// Tries to rebase an array of history events given a change in the
 /// document. If the change touches the same lines as the event, the event,
 /// and everything 'behind' it, is discarded.
@@ -494,17 +479,9 @@ fn rebase_hist_array(
   while i < array.length() {
     match array[i] {
       Sel(sub) => {
-        let sub = if !sub.copied {
-          let c = sub.deep_copy()
-          c.copied = true
-          array[i] = Sel(c)
-          c
-        } else {
-          sub
-        }
-        for r in sub.ranges {
-          rebase_hist_sel_single(r.anchor, from, to, diff)
-          rebase_hist_sel_single(r.head, from, to, diff)
+        let rebased = sub.rebase_history_lines(from, to, diff)
+        if !physical_equal(sub, rebased) {
+          array[i] = Sel(rebased)
         }
         i += 1
       }
