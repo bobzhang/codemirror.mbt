@@ -94,3 +94,48 @@ test "a raw fenced child can rewind without replaying GFM issue lookahead" {
     result.filter(t => t.start >= 1).every(t => t.style == Some("s link")),
   )
 }
+
+///|
+test "a clipped GFM overlay uses the same visible physical prefix as Markdown" {
+  fn token(line : String, from : Int32, end : Int32) -> (Int32, String?) {
+    let source = @tokenizer.Line::new(line).segment(from, end)
+    @gfm.State::new().raw_line_reader(source)(0, 0)
+  }
+  assert_eq(token("ahttps://e.co/p", 1, 15), (5, None))
+  assert_eq(token("](https://e.co/p", 2, 16), (5, None))
+  let url = "😀https://e.co/p"
+  assert_eq(token(url, 2, url.length()), (5, Some("link")))
+  for
+    (line, from, end, origin) in [
+      ("ahttps://e.co/p", 1, 12, 0),
+      ("\tx𠮷https://e.co/p", 4, 14, 1),
+      ("#42 and https://e.co/p", 2, 18, 2),
+      ("**a** https://e.co/p", 4, 15, 0),
+    ] {
+    let full = @gfm.State::new().raw_line_reader(
+      @tokenizer.Line::new(line[:end].to_owned(), start=origin),
+    )
+    let clipped = @gfm.State::new().raw_line_reader(
+      @tokenizer.Line::new(line, start=origin).segment(from, end),
+    )
+    // A host can retain a token start and retry, or rewind into the prefix.
+    for (start, pos) in [(0, 0), (0, 1), (-1, -1), (1, 1), (0, 2)] {
+      let (next, style) = full(from + start, from + pos)
+      assert_eq(clipped(start, pos), (next - from, style))
+    }
+  }
+}
+
+///|
+test "retained GFM readers keep failed hostname runs with their own fragment" {
+  let text = " " + "a".repeat(48) + ".org/path"
+  let line = @tokenizer.Line::new(text).segment(1, text.length())
+  let s = @gfm.State::new()
+  let clipped = s.raw_line_reader(line)
+  let other = s.raw_line_reader(@tokenizer.Line::new("z".repeat(160)))
+  ignore(other(0, 0))
+  let (end, style) = clipped(0, 0)
+  let expected = @gfm.State::new().raw_line_reader(line)(0, 0)
+  assert_eq((end, style), expected)
+  assert_eq(style, Some("link"))
+}

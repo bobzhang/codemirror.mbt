@@ -6,7 +6,7 @@ impl @mode.ModeState for State with fn copy(self) {
 ///|
 impl @mode.ModeState for State with fn token(self, stream) {
   let (end, style) = self.read_token(
-    stream.string,
+    stream.string[:],
     stream.pos,
     stream.sol(),
     () => stream.indentation(),

@@ -28,5 +28,21 @@ ADDON_CASES["runmode_yaml-frontmatter"] = async () => {
     scan(state,"https://example.com")
     scan(fork,"# title")
   }
+  // An embedding keeps the physical prefix and hides everything past its cutoff.
+  for (const [name, text, from, to] of [
+    ["gfm", "ahttps://e.co/p", 1, 15],
+    ["gfm", "](https://e.co/p", 2, 16],
+    ["gfm", "😀https://e.co/p trailing", 2, 16],
+    ["yaml", "a#tag", 1, 5],
+    ["yaml", "😀#tag", 2, 6],
+    ["yaml", "😀 #tag hidden", 3, 7],
+  ]) {
+    const mode = CodeMirror.getMode({indentUnit: 2}, name)
+    const state = CodeMirror.startState(mode)
+    const stream = new CodeMirror.StringStream(text.slice(0, to), 4)
+    stream.start = stream.pos = from
+    const style = mode.token(stream, state)
+    out.push([name, stream.pos - from, style])
+  }
   return JSON.stringify(out)
 }

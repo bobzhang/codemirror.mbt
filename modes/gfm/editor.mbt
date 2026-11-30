@@ -1,11 +1,11 @@
 ///|
 impl @mode.ModeState for GfmOverlay with fn copy(self) {
-  { ..self, hostname: None, combine_tokens: false, }
+  { ..self, hostname: { val: None, }, combine_tokens: false, }
 }
 
 ///|
 impl @mode.ModeState for GfmOverlay with fn blank_line(self) {
-  self.hostname = None
+  self.hostname.val = None
   self.code = false
   None
 }
@@ -29,7 +29,7 @@ impl @mode.ModeState for GfmOverlay with fn get(self, key) {
 ///|
 impl @mode.ModeState for GfmOverlay with fn token(self, stream) {
   let (end, style) = self.read(
-    stream.string,
+    stream.string[:],
     stream.pos,
     stream.start,
     stream.sol(),
@@ -53,7 +53,7 @@ pub fn gfm_mode(config : @mode.ModeConfig, spec : @mode.ModeSpec) -> @mode.Mode 
         code: false,
         code_block: false,
         ate_space: false,
-        hostname: None,
+        hostname: { val: None, },
         combine_tokens: false,
       } : GfmOverlay)
   })

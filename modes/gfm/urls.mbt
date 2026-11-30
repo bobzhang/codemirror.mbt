@@ -80,12 +80,12 @@ fn terminal(c : UInt16) -> Bool {
 /// URL body atoms are either single code units or a balanced parenthesized
 /// group. Return its match and the exclusive end of the examined text.
 /// At least one body atom must precede a valid final atom.
-fn url_body(line : String, start : Int32) -> (Int32?, Int32) {
+fn url_body(line : StringView, start : Int32) -> (Int32?, Int32) {
   let mut last = None
   for i = start; i < line.length(); {
     let c = line[i]
     if c == '(' {
-      let close = @lexer.take_while(line, i + 1, body_unit)
+      let close = @lexer.take_while_view(line, i + 1, body_unit)
       if line.get(close) != Some(')') {
         return (last, (close + 1).min(line.length()))
       }
@@ -107,7 +107,7 @@ fn url_body(line : String, start : Int32) -> (Int32?, Int32) {
 
 ///|
 priv struct Hostname {
-  text : String
+  text : StringView
   next : Int32
   end : Int32
   // When a URL body also failed, this includes all units that ruled it out.
@@ -115,7 +115,7 @@ priv struct Hostname {
 }
 
 ///|
-fn Hostname::matches(self : Hostname, line : String, from : Int32) -> Bool {
+fn Hostname::matches(self : Hostname, line : StringView, from : Int32) -> Bool {
   if self.checked > line.length() ||
     (line.get(self.end) is Some(c) && domain_unit(c)) {
     return false
@@ -131,12 +131,12 @@ fn Hostname::matches(self : Hostname, line : String, from : Int32) -> Bool {
 }
 
 ///|
-fn GfmOverlay::url_end(
-  self : GfmOverlay,
-  line : String,
+fn url_end(
+  line : StringView,
   pos : Int32,
   hint : Hostname?,
   immutable : Bool,
+  hostname : Ref[Hostname?],
 ) -> Int32? {
   guard line.get(pos) is Some(first) && domain_unit(first) else { return None }
   if first is ('W' | 'w') &&
@@ -164,19 +164,14 @@ fn GfmOverlay::url_end(
       stop < saved.end &&
       (immutable || saved.matches(line, stop)) {
       if saved.checked > saved.end {
-        self.hostname = Some({ ..saved, text: line, next: pos + 1, })
+        hostname.val = Some({ ..saved, text: line, next: pos + 1, })
         return None
       }
       stop = saved.end
     } else {
-      stop = @lexer.take_while(line, stop + 1, domain_unit)
+      stop = @lexer.take_while_view(line, stop + 1, domain_unit)
     }
-    self.hostname = Some({
-      text: line,
-      next: pos + 1,
-      end: stop,
-      checked: stop,
-    })
+    hostname.val = Some({ text: line, next: pos + 1, end: stop, checked: stop, })
   }
   match line.get(stop) {
     Some(':') if stop - pos <= max_scheme_length &&
@@ -199,8 +194,8 @@ fn GfmOverlay::url_end(
       }
       if stop - i >= 2 && i > pos + 1 && line[i - 1] == '.' {
         let (found, checked) = url_body(line, stop + 1)
-        if found is None && self.hostname is Some(saved) {
-          self.hostname = Some({ ..saved, checked, })
+        if found is None && hostname.val is Some(saved) {
+          hostname.val = Some({ ..saved, checked, })
         }
         found
       } else {
