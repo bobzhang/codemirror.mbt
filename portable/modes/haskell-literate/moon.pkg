@@ -1,0 +1,10 @@
+import {
+  "bobzhang/codemirror-lang/modes/haskell",
+  "bobzhang/codemirror-lang/tokenizer",
+}
+
+import {
+  "bobzhang/codemirror-lang/modes/haskell-literate" @lhs,
+} for "test"
+
+supported_targets = "js+native+wasm-gc"

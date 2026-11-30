@@ -1,16 +1,20 @@
 import {
-  "bobzhang/codemirror/modes/haskell",
-  "bobzhang/codemirror/tokenizer",
+  "bobzhang/codemirror-lang/modes/haskell-literate" @shared,
 }
 
 #cfg(target="js")
 import {
   "bobzhang/codemirror/mode",
+  "bobzhang/codemirror/modes/haskell",
 }
 
 import {
   "bobzhang/codemirror/modes/haskell-literate" @lhs,
 } for "test"
+
+// The Haskell editor import registers the default base mode in fn init.
+
+warnings = "-unused_package"
 
 supported_targets = "js+native+wasm-gc"
 

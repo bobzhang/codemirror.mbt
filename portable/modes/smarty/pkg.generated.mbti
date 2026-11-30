@@ -1,0 +1,26 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "bobzhang/codemirror-lang/modes/smarty"
+
+import {
+  "bobzhang/codemirror-lang/tokenizer",
+}
+
+// Values
+pub fn tokenize(String, left_delimiter? : String, right_delimiter? : String, version? : Int32) -> Array[Array[@tokenizer.Span]]
+
+// Errors
+
+// Types and methods
+pub struct State {
+  // private fields
+}
+pub fn State::comment_delimiters(Self) -> (String, String)
+pub fn State::copy_for_editor(Self) -> Self
+pub fn State::in_base(Self) -> Bool
+pub fn State::new(left_delimiter? : String, right_delimiter? : String, version? : Int32) -> Self
+pub fn State::read_token(Self, String, Int32, (Int32) -> (Int32, String?)) -> (Int32, String?)
+pub fn State::tokenize_line(Self, String) -> Array[@tokenizer.Span]
+
+// Type aliases
+
+// Traits
