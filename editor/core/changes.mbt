@@ -471,12 +471,17 @@ fn rebase_hist_sel_single(
   from : Int32,
   to : Int32,
   diff : Int32,
-) -> Unit {
+) -> Pos {
   if to < pos.line {
-    pos.line += diff
+    if diff == 0 {
+      pos
+    } else {
+      Pos::new(pos.line + diff, pos.ch)
+    }
   } else if from < pos.line {
-    pos.line = from
-    pos.ch = 0
+    Pos::new(from, 0)
+  } else {
+    pos
   }
 }
 
@@ -494,17 +499,29 @@ fn rebase_hist_array(
   while i < array.length() {
     match array[i] {
       Sel(sub) => {
-        let sub = if !sub.copied {
+        let mut saved = if !sub.copied {
           let c = sub.deep_copy()
           c.copied = true
-          array[i] = Sel(c)
           c
         } else {
           sub
         }
-        for r in sub.ranges {
-          rebase_hist_sel_single(r.anchor, from, to, diff)
-          rebase_hist_sel_single(r.head, from, to, diff)
+        if from != to || diff != 0 {
+          for k, range in saved.ranges {
+            let anchor = rebase_hist_sel_single(range.anchor, from, to, diff)
+            let head = rebase_hist_sel_single(range.head, from, to, diff)
+            if !physical_equal(anchor, range.anchor) ||
+              !physical_equal(head, range.head) {
+              if physical_equal(saved, sub) {
+                saved = Selection::new(sub.ranges.copy(), sub.prim_index)
+                saved.copied = true
+              }
+              saved.ranges[k] = { ..range, anchor, head, }
+            }
+          }
+        }
+        if !physical_equal(saved, sub) {
+          array[i] = Sel(saved)
         }
         i += 1
       }

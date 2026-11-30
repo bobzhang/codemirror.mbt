@@ -1114,9 +1114,7 @@ fn find_pos_h(
   }
   let result = skip_atomic_or_start(doc, pos, Some(old_pos), orig_dir, true)
   if equal_cursor_pos(old_pos, result) {
-    let r = Pos::new(result.line, result.ch, sticky?=result.sticky)
-    r.hit_side = true
-    return r
+    return Pos::new(result.line, result.ch, sticky?=result.sticky).with_hit_side()
   }
   result
 }
@@ -1151,8 +1149,7 @@ fn find_pos_v(cm : Editor, pos : Coords, dir : Int32, unit : String) -> Pos {
       return target
     }
     if (if dir < 0 { y <= 0.0 } else { y >= doc.height() }) {
-      target.hit_side = true
-      return target
+      return target.with_hit_side()
     }
     y += dir.to_double() * 5.0
   }

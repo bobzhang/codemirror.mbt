@@ -38,7 +38,7 @@ fn end_of_line(
       Parts(order) => {
         let part = if dir < 0 { lst(order) } else { order[0] }
         let move_in_storage_order = (dir < 0) == (part.level == 1)
-        let sticky = if move_in_storage_order { After } else { Before }
+        let sticky : Sticky = if move_in_storage_order { After } else { Before }
         let mut ch = 0
         // With a wrapped rtl chunk (possibly spanning multiple bidi parts),
         // it could be that the last bidi part is not on the last visual

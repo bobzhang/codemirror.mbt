@@ -1,45 +1,6 @@
 // Core data types of the editor. Mirrors the object graph of CodeMirror 5.
 
 ///|
-#derive(Eq, Debug)
-pub(all) enum Sticky {
-  Before
-  After
-}
-
-///|
-/// A position in the document. `x_rel`, `outside` and `hit_side` are only
-/// meaningful for positions returned by coordinate lookups.
-pub struct Pos {
-  mut line : Int32
-  mut ch : Int32
-  sticky : Sticky?
-  mut x_rel : Double
-  mut outside : Int32
-  mut hit_side : Bool
-}
-
-///|
-pub fn Pos::new(line : Int32, ch : Int32, sticky? : Sticky) -> Pos {
-  { line, ch, sticky, x_rel: 0.0, outside: 0, hit_side: false, }
-}
-
-///|
-pub fn Pos::to_string(self : Pos) -> String {
-  "Pos(\{self.line}, \{self.ch})"
-}
-
-///|
-pub impl Show for Pos with fn output(self, logger) {
-  logger.write_string(self.to_string())
-}
-
-///|
-pub impl Eq for Pos with fn equal(a, b) {
-  a.line == b.line && a.ch == b.ch
-}
-
-///|
 /// A line of text, plus highlighting/marker state attached to it.
 pub struct Line {
   mut text : String
