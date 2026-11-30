@@ -45,6 +45,18 @@ ADDON_CASES.document_position_clipping = () => {
   return JSON.stringify(out)
 }
 
+ADDON_CASES.linked_readonly_after_undo = place => {
+  const parent = CodeMirror(place, {value: "aaa\nbbb\nccc"})
+  const slice = parent.getDoc().linkedDoc({from: 1, to: 2, sharedHist: true})
+  const child = CodeMirror(place, {value: slice})
+  const pos = CodeMirror.Pos
+  parent.markText(pos(0, 0), pos(2, 3), {shared: true, readOnly: true})
+  parent.setValue("X\nY")
+  parent.undo()
+  child.replaceRange("!", pos(2, 1))
+  return JSON.stringify([parent.getValue(), child.firstLine(), child.getValue()])
+}
+
 ADDON_CASES.document_utf16_offsets = () => {
   const out = []
   for (const sep of ["\n", "\r\n", "😀!"]) {

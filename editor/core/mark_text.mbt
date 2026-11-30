@@ -367,6 +367,7 @@ fn mark_text(
   to : Pos,
   options : MarkOptions,
   type_ : String,
+  record_history~ : Bool = true,
 ) -> TextMarker {
   // Shared markers (across linked documents) are handled separately.
   if options.shared {
@@ -376,7 +377,9 @@ fn mark_text(
   match doc.cm {
     Some(cm) =>
       if cm.cur_op is None {
-        return run_in_op(cm, () => mark_text(doc, from, to, options, type_))
+        return run_in_op(cm, () => {
+          mark_text(doc, from, to, options, type_, record_history~)
+        })
       }
     None => ()
   }
@@ -411,7 +414,7 @@ fn mark_text(
     }
     saw_collapsed_spans.val = true
   }
-  if options.add_to_history {
+  if record_history && options.add_to_history {
     add_change_to_history(
       doc,
       ChangeObj::new(from, to, [], origin="markText"),
@@ -469,7 +472,8 @@ fn mark_text(
   }
   if options.read_only {
     saw_read_only_spans.val = true
-    if doc.history.done.length() > 0 || doc.history.undone.length() > 0 {
+    if record_history &&
+      (doc.history.done.length() > 0 || doc.history.undone.length() > 0) {
       doc.clear_history()
     }
   }
@@ -554,19 +558,35 @@ fn TextMarker::copy_to(
   doc : Doc,
   from : Pos,
   to : Pos,
+  record_history~ : Bool = true,
 ) -> TextMarker {
   let opts = self.opts.copy()
+  // A disjoint range has no local extent yet. Preserve its identity for
+  // shared history without installing a point marker into this view.
+  if self.type_ != "bookmark" &&
+    (to.line < doc.first || from.line > doc.last_line()) {
+    return TextMarker::new(doc, self.type_, opts)
+  }
   if opts.replaced_with is Some(widget) {
     opts.replaced_with = Some(clone_node(widget))
   }
-  mark_text(doc, clip_pos(doc, from), clip_pos(doc, to), opts, self.type_)
+  mark_text(
+    doc,
+    clip_pos(doc, from),
+    clip_pos(doc, to),
+    opts,
+    self.type_,
+    record_history~,
+  )
 }
 
 ///|
 fn copy_shared_markers(doc : Doc, markers : Array[TextMarker]) -> Unit {
   for marker in markers {
     guard marker.find_range() is Some((from, to)) else { continue }
-    let sub = marker.primary.unwrap().copy_to(doc, from, to)
+    let sub = marker.primary
+      .unwrap()
+      .copy_to(doc, from, to, record_history=false)
     marker.shared_markers.unwrap().push(sub)
     sub.parent = Some(marker)
   }

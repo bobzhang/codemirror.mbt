@@ -177,7 +177,8 @@ fn make_change_from_history(
   let mut i = 0
   while i < source.length() {
     let ok = match source[i] {
-      Sel(s) => allow_selection_only && !s.equals(doc.sel)
+      Sel(s) =>
+        allow_selection_only && !clip_history_selection(doc, s).equals(doc.sel)
       Changes(_) => !allow_selection_only
     }
     if ok {
@@ -195,17 +196,12 @@ fn make_change_from_history(
     match source.pop() {
       Some(Sel(s)) => {
         push_selection_to_history(s, dest)
-        if allow_selection_only && !s.equals(doc.sel) {
-          set_selection(
-            doc,
-            if doc.linked.is_empty() {
-              s
-            } else {
-              clip_history_selection(doc, s)
-            },
-            clear_redo=false,
-          )
-          return
+        if allow_selection_only {
+          let selection = clip_history_selection(doc, s)
+          if !selection.equals(doc.sel) {
+            set_selection(doc, selection, clear_redo=false)
+            return
+          }
         }
         sel_after = s
       }
@@ -242,7 +238,9 @@ fn make_change_from_history(
       source.clear()
       return
     }
-    anti_changes.push(history_change_from_change(doc, change))
+    anti_changes.push(
+      history_change_from_change(doc, change, text_owner?=hchange.text_owner),
+    )
     let after = if i != 0 {
       Some(compute_sel_after_change(doc, change))
     } else {
@@ -385,15 +383,7 @@ fn make_change_single_doc(
     shared_edges?,
   )
   let spans = match history {
-    Some(event) =>
-      merge_old_spans(
-        doc,
-        event,
-        stretched,
-        change.from.ch,
-        clip_left~,
-        clip_right~,
-      )
+    Some(event) => merge_old_spans(doc, event, stretched, change, clip_left~)
     None => stretched
   }
   // History replays ranges in place to retain line handles. The full-edit

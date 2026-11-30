@@ -185,6 +185,9 @@ pub fn set_selection(
 
 ///|
 fn clip_history_selection(doc : Doc, selection : Selection) -> Selection {
+  if doc.linked.is_empty() {
+    return selection
+  }
   let mut clipped = false
   let ranges = selection.ranges.map(range => {
     let anchor = clip_pos(doc, range.anchor)

@@ -185,7 +185,7 @@ fn shared_marker_edges(
     root.last_line() == change.to.line {
     return None
   }
-  let ends : Map[Int32, (TextMarker, MarkedSpan?, MarkedSpan?)] = {}
+  let ends : Map[Int32, (TextMarker, MarkedSpan?, MarkedSpan?)] = Map([])
   fn collect(pos : Pos, left : Bool) {
     guard is_line(root, pos.line) &&
       get_line(root, pos.line).marked_spans is Some(spans) else {

@@ -28,14 +28,25 @@ fn History::new(prev : History?) -> History {
 
 ///|
 /// Create a history change event from an updateDoc-style change object.
-fn history_change_from_change(doc : Doc, change : ChangeObj) -> HistChange {
-  // A shared event can be replayed from a view containing only part of its
-  // range. Read the inverse text from an ancestor covering the whole edit.
-  let source = if change.from.line < doc.first ||
+fn history_change_from_change(
+  doc : Doc,
+  change : ChangeObj,
+  text_owner? : Int32,
+) -> HistChange {
+  // A linked view may start halfway through the original boundary line.
+  // Read the inverse from the document that supplied the forward edit.
+  let mut source = if change.from.line < doc.first ||
     change.to.line > doc.last_line() {
     doc.link_root()
   } else {
     doc
+  }
+  if text_owner is Some(id) && id != source.id {
+    linked_docs(
+      doc,
+      (d, _) => if d.id == id { source = d },
+      shared_hist_only=true,
+    )
   }
   let hist_change : HistChange = {
     from: copy_pos(change.from),
@@ -47,6 +58,7 @@ fn history_change_from_change(doc : Doc, change : ChangeObj) -> HistChange {
     ),
     origin: None,
     full: change.full,
+    text_owner: Some(source.id),
     spans: Map([]),
   }
   attach_local_spans(doc, hist_change, change.from.line, change.to.line + 1)
@@ -304,32 +316,46 @@ fn remove_cleared_spans(spans : Array[MarkedSpan]?) -> Array[MarkedSpan]? {
 /// Retrieve and filter the old marked spans stored in a change event.
 fn get_old_spans(
   doc : Doc,
-  change : HistChange,
-  from_ch : Int32,
+  saved : HistChange,
+  edit : ChangeObj,
   clip_left~ : Bool,
-  clip_right~ : Bool,
 ) -> Array[Array[MarkedSpan]?]? {
-  let found = change.spans.get(doc.id)
-  if clip_left || clip_right {
-    let i = if clip_left { change.text.length() - 1 } else { 0 }
-    let saved = remove_cleared_spans(found.bind(lines => lines.get(i)))
-    let spans = saved.map(items => items.copy()).unwrap_or([])
-    // The restored line can have belonged only to the parent at the time of
-    // the edit. Reuse the recipient's marker handle with the saved primary
-    // span on that line. Local-only markers stay in their own document.
-    let root = doc.link_root()
-    if !physical_equal(root, doc) &&
-      change.spans.get(root.id).bind(lines => lines.get(i)) is Some(items) {
-      let present : Set[Int32] = Set([])
-      for span in spans {
-        if span.marker.parent is Some(shared) {
-          present.insert(shared.id)
-        }
-      }
+  let own = saved.spans.get(doc.id)
+  let root = doc.link_root()
+  let primary = if physical_equal(doc, root) {
+    None
+  } else {
+    saved.spans.get(root.id)
+  }
+  if own is None && primary is None {
+    return None
+  }
+  let offset = if clip_left { saved.text.length() - 1 } else { 0 }
+  if physical_equal(doc, root) && edit.text.length() == saved.text.length() {
+    return own.map(lines => {
+      Array::makei(edit.text.length(), i => remove_cleared_spans(lines.get(i)))
+    })
+  }
+  let last = doc.last_line() +
+    edit.text.length() -
+    1 -
+    (edit.to.line - edit.from.line)
+  let prefix = imin(edit.from.ch, get_line(doc, edit.from.line).text.length())
+  let suffix = imax(0, get_line(doc, edit.to.line).text.length() - edit.to.ch)
+  Array::makei(edit.text.length(), i => {
+    let index = offset + i
+    let line = edit.from.line + i
+    let size = edit.text[i].length() +
+      (if i == 0 { prefix } else { 0 }) +
+      (if i == edit.text.length() - 1 { suffix } else { 0 })
+    let own_line = own.bind(lines => lines.get(index))
+    let root_line = primary.bind(lines => lines.get(index))
+    let result : Array[MarkedSpan] = []
+    let projected : Set[Int32] = Set([])
+    if root_line is Some(items) {
       for span in items {
         guard span.marker.parent is Some(shared) &&
           !shared.explicitly_cleared &&
-          !present.contains(shared.id) &&
           shared.shared_markers is Some(copies) else {
           continue
         }
@@ -338,32 +364,70 @@ fn get_old_spans(
           !copy.explicitly_cleared else {
           continue
         }
-        spans.push({ ..span, marker: copy, })
+        projected.insert(copy.id)
+        let shift = if clip_left && index == 0 { saved.from.ch } else { 0 }
+        if project_saved_span(
+            { ..span, marker: copy, },
+            line == doc.first,
+            line == last,
+            size,
+            shift,
+          )
+          is Some(s) {
+          result.push(s)
+        }
       }
     }
-    // Only this boundary line is restored in the slice. Close any span
-    // whose original endpoint was on a line outside the recipient.
-    let clipped = spans.map(span => {
-      ..span,
-      from: if clip_left && span.from is None {
-        Some(0)
-      } else {
-        span.from
-      },
-      to: if clip_right && span.to is None {
-        Some(from_ch + change.text[i].length())
-      } else {
-        span.to
-      },
-    })
-    return Some([clear_empty_spans(clipped, None)])
+    if own_line is Some(items) {
+      for span in items {
+        if !span.marker.explicitly_cleared &&
+          !projected.contains(span.marker.id) &&
+          project_saved_span(span, line == doc.first, line == last, size, 0)
+          is Some(s) {
+          result.push(s)
+        }
+      }
+    }
+    if result.is_empty() {
+      None
+    } else {
+      Some(result)
+    }
+  })
+  |> Some
+}
+
+///|
+// A view's first and last lines need real endpoints, even when the parent
+// span continues past them. These are the view's bounds after the replay.
+fn project_saved_span(
+  span : MarkedSpan,
+  first : Bool,
+  last : Bool,
+  length : Int32,
+  shift : Int32,
+) -> MarkedSpan? {
+  let from = match span.from {
+    Some(ch) => Some((ch - shift).clamp(min=0, max=length))
+    None if first => Some(0)
+    None => None
   }
-  guard found is Some(found) else { return None }
-  let nw = []
-  for i in 0..<change.text.length() {
-    nw.push(remove_cleared_spans(found.get(i)))
+  let to = match span.to {
+    Some(ch) => Some((ch - shift).clamp(min=0, max=length))
+    None if last => Some(length)
+    None => None
   }
-  Some(nw)
+  if span.marker.opts.clear_when_empty &&
+    from is Some(ch) &&
+    to == Some(ch) &&
+    !(length == 0 &&
+    span.marker.parent is Some(_) &&
+    span.from is None &&
+    span.to is None) {
+    None
+  } else {
+    Some({ ..span, from, to, })
+  }
 }
 
 ///|
@@ -374,11 +438,10 @@ fn merge_old_spans(
   doc : Doc,
   change : HistChange,
   stretched : Array[Array[MarkedSpan]?]?,
-  from_ch : Int32,
+  edit : ChangeObj,
   clip_left~ : Bool,
-  clip_right~ : Bool,
 ) -> Array[Array[MarkedSpan]?]? {
-  let old = get_old_spans(doc, change, from_ch, clip_left~, clip_right~)
+  let old = get_old_spans(doc, change, edit, clip_left~)
   guard old is Some(old) else { return stretched }
   guard stretched is Some(stretched) else { return Some(old) }
   // A saved marker's endpoints may be on different lines after undo. Its
@@ -427,6 +490,7 @@ fn copy_history_array(
             text: change.text,
             origin: None,
             full: change.full,
+            text_owner: change.text_owner,
             spans: Map([]),
           }
           match new_group {

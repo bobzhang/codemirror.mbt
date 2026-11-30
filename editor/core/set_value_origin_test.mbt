@@ -456,3 +456,94 @@ test "a link created after a shared mark can regain the mark when its slice move
   slice.replace_range("!", p(2, 1))
   assert_eq(parent.get_value(), "aaa\nbbb\nccc")
 }
+
+///|
+test "shared folds close on the restored slice's last line" {
+  let p = (l, c) => @core.Pos::new(l, c)
+  let parent = @core.Doc::new("aaa\nbbb\nccc\nddd")
+  let slice = parent.linked_doc(from=1, to=2, shared_hist=true)
+  let _ = parent.mark_text(
+    p(2, 0),
+    p(3, 1),
+    options=@core.MarkOptions::new(
+      shared=true,
+      collapsed=true,
+      inclusive_left=true,
+    ),
+  )
+  parent.replace_range("X\nY", p(0, 0), to=p(2, 3))
+  parent.undo()
+  assert_eq(slice.get_value(), "ccc")
+  let copy = slice.get_all_marks()[0]
+  assert_true(copy.find_side(-1) == Some(p(2, 0)))
+  assert_true(copy.find_side(1) == Some(p(2, 3)))
+}
+
+///|
+test "a growing slice projects the entire saved shared mark" {
+  let p = (l, c) => @core.Pos::new(l, c)
+  let parent = @core.Doc::new("aa\nbb\ncc")
+  let slice = parent.linked_doc(from=1, to=2, shared_hist=true)
+  let _ = parent.mark_text(
+    p(0, 0),
+    p(1, 2),
+    options=@core.MarkOptions::new(
+      shared=true,
+      inclusive_left=true,
+      inclusive_right=true,
+    ),
+  )
+  parent.replace_range("", p(0, 0), to=p(1, 1))
+  parent.undo()
+  assert_eq(slice.get_value(), "aa\nbb")
+  let copy = slice.get_all_marks()[0]
+  assert_true(copy.find_side(-1) == Some(p(0, 0)))
+  assert_true(copy.find_side(1) == Some(p(1, 2)))
+}
+
+///|
+test "copying a disjoint shared read-only range preserves the undo stack" {
+  let p = (l, c) => @core.Pos::new(l, c)
+  let parent = @core.Doc::new("aa\nbb\ncc")
+  let _ = parent.mark_text(
+    p(2, 0),
+    p(2, 2),
+    options=@core.MarkOptions::new(
+      shared=true,
+      read_only=true,
+      clear_when_empty=false,
+    ),
+  )
+  parent.replace_range("X", p(0, 0))
+  let slice = parent.linked_doc(from=1, to=2, shared_hist=true)
+  assert_true(slice.get_all_marks().is_empty())
+  let containing = parent.linked_doc(from=2, to=3, shared_hist=true)
+  assert_eq(containing.get_all_marks().length(), 1)
+  parent.undo()
+  assert_eq(parent.get_value(), "aa\nbb\ncc")
+}
+
+///|
+test "selection undo skips entries clipping to the current cursor" {
+  let p = (l, c) => @core.Pos::new(l, c)
+  let parent = @core.Doc::new("aa\nbb\ncc")
+  let slice = parent.linked_doc(from=1, to=2, shared_hist=true)
+  slice.set_cursor(p(1, 1))
+  slice.set_cursor(p(1, 0))
+  parent.set_cursor(p(0, 1))
+  slice.undo_selection()
+  assert_true(slice.get_cursor() == p(1, 1))
+}
+
+///|
+test "redo reads the original source when linked boundary lines have different prefixes" {
+  let p = (l, c) => @core.Pos::new(l, c)
+  let parent = @core.Doc::new("aaa\nbbb")
+  let slice = parent.linked_doc(from=1, to=2, shared_hist=true)
+  parent.replace_range("XY", p(0, 2), to=p(1, 1))
+  assert_eq(slice.get_value(), "XYbb")
+  slice.undo()
+  assert_eq(parent.get_value(), "aaa\nbbb")
+  parent.redo()
+  assert_eq(parent.get_value(), "aaXYbb")
+}
