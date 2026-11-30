@@ -256,3 +256,74 @@ pub fn tag_reader() -> (@tokenizer.Line) -> (Int32, Int32) -> (Int32, String?) {
     }
   }
 }
+
+///|
+/// Preserve single-code-unit failed matches for hosts that interleave delimiters.
+pub struct RawTags {
+  priv tags : Tags
+  // A known failed run contains only repeated "../" triples.
+  priv mut failed : (Int32, String)?
+}
+
+///|
+pub fn RawTags::new() -> RawTags {
+  { tags: { phase: Text, }, failed: None, }
+}
+
+///|
+pub fn RawTags::copy(self : RawTags) -> RawTags {
+  { tags: { phase: self.tags.phase, }, failed: None, }
+}
+
+///|
+pub fn RawTags::state_name(self : RawTags) -> String {
+  match self.tags.phase {
+    Text => "start"
+    Expression => "handlebars"
+    Raw => "handlebars_raw"
+    DashComment => "dash_comment"
+    Comment => "comment"
+  }
+}
+
+///|
+pub fn RawTags::read(
+  self : RawTags,
+  line : String,
+  pos : Int32,
+) -> (Int32, String?) {
+  let from = if pos < 0 {
+    (line.length() + pos).max(0)
+  } else {
+    pos.min(line.length())
+  }
+  if self.tags.phase is Expression &&
+    self.failed is Some((first, pattern)) &&
+    first <= from &&
+    from < first + pattern.length() &&
+    (from - first) % 3 == 0 {
+    let until = first + pattern.length()
+    // An edit or a different multiplex slice can introduce an identifier
+    // anywhere in the run, or extend the run. Recheck the text and its end.
+    if until <= line.length() &&
+      !(line.get(until) is Some(c) && ident(c)) &&
+      !prefix(line[:], until, "../") &&
+      line.unsafe_view(start=from, end=until).to_owned() ==
+      pattern.unsafe_view(start=from - first, end=pattern.length()).to_owned() {
+      return (pos + 1, None)
+    }
+  }
+  let (end, style) = self.tags.read(line[:], from)
+  let next = if style is None && end - from > 1 {
+    self.failed = Some((from, "../".repeat((end - from) / 3)))
+    pos + 1
+  } else if end == from && pos < line.length() {
+    pos + 1
+  } else {
+    pos + (end - from)
+  }
+  if next >= line.length() {
+    self.failed = None
+  }
+  (next, style)
+}

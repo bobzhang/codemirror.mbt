@@ -15,12 +15,8 @@ pub fn tokenize(String, base? : (@tokenizer.Line) -> (Int32) -> (Int32, String?)
 // Errors
 
 // Types and methods
-pub struct State {
-  // private fields
-}
-pub fn State::new(base? : (@tokenizer.Line) -> (Int32) -> (Int32, String?)) -> Self
-pub fn State::tokenize_line(Self, String, tab_size? : Int32) -> Array[@tokenizer.Span]
 
 // Type aliases
+pub using @bobzhang/codemirror-lang/modes/handlebars {type State}
 
 // Traits

@@ -34,74 +34,27 @@ fn init {
 }
 
 ///|
-priv struct EditorTags {
-  tags : Tags
-  // A known failed run contains only repeated "../" triples.
-  mut failed : (Int32, String)?
-}
+priv struct EditorTags(@shared.RawTags)
 
 ///|
 impl @mode.ModeState for EditorTags with fn copy(self) {
-  { tags: { phase: self.tags.phase, }, failed: None, }
+  EditorTags(self.0.copy())
 }
 
 ///|
 impl @mode.ModeState for EditorTags with fn token(self, stream) {
-  let line = stream.string
-  let pos = stream.pos
-  let from = if pos < 0 {
-    (line.length() + pos).max(0)
-  } else {
-    pos.min(line.length())
-  }
-  if self.tags.phase is Expression &&
-    self.failed is Some((first, pattern)) &&
-    first <= from &&
-    from < first + pattern.length() &&
-    (from - first) % 3 == 0 {
-    let until = first + pattern.length()
-    // An edit or a different multiplex slice can introduce an identifier
-    // anywhere in the run, or extend the run. Recheck the text and its end.
-    if until <= line.length() &&
-      !(line.get(until) is Some(c) && ident(c)) &&
-      !prefix(line[:], until, "../") &&
-      line.unsafe_view(start=from, end=until).to_owned() ==
-      pattern.unsafe_view(start=from - first, end=pattern.length()).to_owned() {
-      stream.pos = pos + 1
-      return None
-    }
-  }
-  let (end, style) = self.tags.read(line[:], from)
-  stream.pos = if style is None && end - from > 1 {
-    self.failed = Some((from, "../".repeat((end - from) / 3)))
-    pos + 1
-  } else if end == from && pos < line.length() {
-    pos + 1
-  } else {
-    pos + (end - from)
-  }
-  if stream.eol() {
-    self.failed = None
-  }
+  let (end, style) = self.0.read(stream.string, stream.pos)
+  stream.pos = end
   style
 }
 
 ///|
 impl @mode.ModeState for EditorTags with fn get(self, key) {
   match key {
-    "state" =>
-      Json::string(
-        match self.tags.phase {
-          Text => "start"
-          Expression => "handlebars"
-          Raw => "handlebars_raw"
-          DashComment => "dash_comment"
-          Comment => "comment"
-        },
-      )
+    "state" => Json::string(self.0.state_name())
     "stack" =>
       Json::array(
-        if self.tags.phase is Text {
+        if self.0.state_name() == "start" {
           []
         } else {
           [Json::string("start")]
@@ -116,7 +69,7 @@ pub fn register() -> Unit {
   @mode.define_mode("handlebars-tags", (_, _) => {
     @mode.Mode::new(
       "handlebars-tags",
-      _ => ({ tags: { phase: Text, }, failed: None, } : EditorTags),
+      _ => EditorTags(@shared.RawTags::new()),
       has_indent=true,
       has_inner_mode=true,
       block_comment_start="{{--",
