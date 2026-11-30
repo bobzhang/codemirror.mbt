@@ -1,47 +1,33 @@
 ///|
-impl @mode.ModeState for State with fn copy(self) {
-  { ..self, tokenize: self.tokenize.copy(), }
+priv struct EditorState(@shared.State)
+
+///|
+impl @mode.ModeState for EditorState with fn copy(self) {
+  EditorState(self.0.copy_for_editor())
 }
 
 ///|
-impl @mode.ModeState for State with fn token(self, stream) {
-  let input : Input = {
-    physical: stream.string[:],
-    line: stream.string,
-    pos: stream.pos,
-    start: stream.start,
-    line_start: stream.line_start,
-    punc: None,
-  }
-  let style = self.read_token(input, () => stream.indentation(), () => {
-    stream.column()
-  })
-  stream.pos = input.pos
+impl @mode.ModeState for EditorState with fn token(self, stream) {
+  let (end, style) = self.0.read_raw(
+    stream.string,
+    stream.start,
+    stream.pos,
+    line_start=stream.line_start,
+    indentation=() => stream.indentation(),
+    column=() => stream.column(),
+  )
+  stream.pos = end
   style
 }
 
 ///|
-impl @mode.ModeState for State with fn indent(self, text_after, _line) {
-  self.indent(text_after)
+impl @mode.ModeState for EditorState with fn indent(self, text_after, _line) {
+  self.0.indent(text_after)
 }
 
 ///|
-impl @mode.ModeState for State with fn get(self, key) {
-  match key {
-    // Only the depth of the tokenizer stack is observable from outside.
-    "tokenize" => Json::array(self.tokenize.map(_ => Json::string("tokenize")))
-    "indented" => Json::number(self.indented.to_double())
-    "continuedLine" => Json::boolean(self.continued_line)
-    "varList" => Json::boolean(self.var_list)
-    // Whether `context.prev` is set (read by the slim mode).
-    "context.prev" => Json::boolean(self.context.prev is Some(_))
-    "lastTok" =>
-      match self.last_tok {
-        Some(s) => Json::string(s)
-        None => Json::null()
-      }
-    _ => Json::null()
-  }
+impl @mode.ModeState for EditorState with fn get(self, key) {
+  self.0.get_property(key)
 }
 
 ///|
@@ -51,7 +37,7 @@ pub fn ruby_mode(
 ) -> @mode.Mode {
   @mode.Mode::new(
     "ruby",
-    _ => State::new(indent_unit=config.indent_unit),
+    _ => EditorState(@shared.State::new(indent_unit=config.indent_unit)),
     has_indent=true,
     electric_input=@js.RegExp::new("^\\s*(?:end|rescue|elsif|else|\\})$"),
     line_comment="#",
@@ -64,7 +50,7 @@ pub fn register() -> Unit {
   @mode.define_mode("ruby", ruby_mode)
   @mode.define_mime("text/x-ruby", @mode.ModeSpec::new("ruby"))
   let hint = @js.JsVal::array()
-  for w in keyword_list {
+  for w in @shared.hint_words() {
     hint.push(@js.JsVal::from_string(w))
   }
   @mode.register_helper("hintWords", "ruby", hint)

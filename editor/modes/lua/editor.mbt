@@ -1,20 +1,34 @@
 ///|
-impl @mode.ModeState for State with fn copy(self) {
-  { ..self, }
+priv struct EditorState {
+  state : @shared.State
+  is_special : (String) -> Bool
 }
 
 ///|
-impl @mode.ModeState for State with fn token(self, stream) {
-  let (end, style) = self.read_token(stream.string, stream.pos, _ => 1, end => {
-    @js.str_slice(stream.string, stream.start, end)
-  })
+impl @mode.ModeState for EditorState with fn copy(self) {
+  { ..self, state: self.state.copy(), }
+}
+
+///|
+impl @mode.ModeState for EditorState with fn token(self, stream) {
+  let (end, style) = self.state.read_raw(
+    stream.string,
+    stream.start,
+    stream.pos,
+  )
   stream.pos = end
-  style
+  // A host can start the token in the middle of a surrogate pair. The editor
+  // regexp must see the exact JS slice, including any unmatched UTF-16 unit.
+  if style == Some("variable") && (self.is_special)(stream.current()) {
+    Some("variable-2")
+  } else {
+    style
+  }
 }
 
 ///|
-impl @mode.ModeState for State with fn indent(self, text_after, _line) {
-  Some(self.indent(text_after))
+impl @mode.ModeState for EditorState with fn indent(self, text_after, _line) {
+  Some(self.state.indent(text_after))
 }
 
 ///|
@@ -35,7 +49,13 @@ pub fn lua_mode(config : @mode.ModeConfig, spec : @mode.ModeSpec) -> @mode.Mode 
   }
   @mode.Mode::new(
     "lua",
-    base => State::new(indent_unit=config.indent_unit, base~, is_special~),
+    base => {
+      let editor : EditorState = {
+        state: @shared.State::new(indent_unit=config.indent_unit, base~),
+        is_special,
+      }
+      editor
+    },
     has_indent=true,
     electric_input=@js.RegExp::new("^\\s*(?:end|until|else|\\)|\\})$"),
     line_comment="--",
