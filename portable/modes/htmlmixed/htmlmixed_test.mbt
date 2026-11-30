@@ -229,3 +229,23 @@ test "embedded language selection and closing tags accept the original HTML casi
   assert_false(@htmlmixed.default_tag("ſcript"))
   assert_eq(@htmlmixed.default_mode("data", ""), "text/plain")
 }
+
+///|
+test "embedded language selection reads the first attribute with or without whitespace" {
+  for prefix in ["", " ", "\t\n"] {
+    let plain = prefix + "type='text/plain'"
+    assert_eq(@htmlmixed.default_mode("script", plain), "text/plain")
+    assert_eq(@htmlmixed.default_mode("style", plain), "text/plain")
+    assert_eq(
+      @htmlmixed.default_mode(
+        "script",
+        prefix + "lang='babel' type='text/plain'",
+      ),
+      "javascript",
+    )
+    assert_eq(
+      @htmlmixed.default_mode("script", prefix + "prototype='text/plain'"),
+      "javascript",
+    )
+  }
+}

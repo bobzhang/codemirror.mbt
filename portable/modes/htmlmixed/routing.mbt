@@ -43,16 +43,17 @@ fn js_line_break(c : UInt16) -> Bool {
 fn attr_value(text : String, attr : String) -> String {
   let n = text.length()
   for i = 0; i < n; {
-    if !@tokenizer.is_space(text[i]) {
+    if i > 0 && !@tokenizer.is_space(text[i]) {
       continue i + 1
     }
     let name = @tokenizer.whitespace_end(text, i)
+    guard name < n else { return "" }
     if !text.unsafe_view(start=name, end=n).has_prefix(attr) {
-      continue name
+      continue name + 1
     }
     let equal = @tokenizer.whitespace_end(text, name + attr.length())
     if text.get(equal) != Some('=') {
-      continue name
+      continue name + 1
     }
     let value = @tokenizer.whitespace_end(text, equal + 1)
     let start = if text.get(value) is Some('\'' | '"') {
@@ -70,7 +71,7 @@ fn attr_value(text : String, attr : String) -> String {
       if value > equal + 1 {
         return ""
       }
-      continue name
+      continue name + 1
     }
     let first = @tokenizer.whitespace_end(text, start).min(end)
     while end > first && @tokenizer.is_space(text[end - 1]) {
@@ -84,6 +85,8 @@ fn attr_value(text : String, attr : String) -> String {
 
 ///|
 /// Select the embedded language of a script or style tag from its attributes.
+/// The attribute list may start at the first name or include leading whitespace.
+/// Attribute names use CodeMirror's case-sensitive `lang` and `type` rules.
 pub fn default_mode(name : String, attrs : String) -> String {
   let script = name_is(name, "script")
   guard script || name_is(name, "style") else { return "text/plain" }
