@@ -1,24 +1,43 @@
 ///|
 priv struct Words {
-  line : String
+  mut line : StringView
   mut first : String?
   mut simple : String?
-  // Unchecked, bracket-free, or a table keyed by the exact tag spelling.
-  mut bracket_matches : Map[String, Bool]??
+  physical : LineWords
   leading : Int32
 }
 
 ///|
-fn Conf::words(self : Conf, line : String) -> Words {
-  if self.recent is Some(w) && physical_equal(w.line, line) {
-    return w
+priv struct LineWords {
+  mut first : (Int32, String)?
+  mut simple : (Int32, String)?
+  mut checked : Int32
+  mut present : Bool
+  // Each spelling records the scanned prefix and the earliest matching end.
+  ends : Map[String, (Int32, Int32?)]
+}
+
+///|
+fn Conf::words(self : Conf, line : StringView, leading? : Int32) -> Words {
+  let physical = match self.recent {
+    Some(w) if physical_equal(w.line.data(), line.data()) => {
+      if w.line.length() == line.length() {
+        w.line = line
+        return w
+      }
+      w.physical
+    }
+    _ =>
+      { first: None, simple: None, checked: 0, present: false, ends: Map([]), }
   }
   let w = {
     line,
     first: None,
     simple: None,
-    bracket_matches: None,
-    leading: @tokenizer.whitespace_end(line, 0),
+    physical,
+    leading: leading.unwrap_or_else(() => {
+      @lexer.take_while_view(line, 0, @tokenizer.is_space)
+    }),
   }
   self.recent = Some(w)
   w
@@ -26,7 +45,7 @@ fn Conf::words(self : Conf, line : String) -> Words {
 
 ///|
 priv struct Stream {
-  string : String
+  string : StringView
   words : Words
   start : Int32
   mut pos : Int32
@@ -36,7 +55,7 @@ priv struct Stream {
 }
 
 ///|
-fn index(line : String, i : Int32) -> Int32 {
+fn index(line : StringView, i : Int32) -> Int32 {
   if i < 0 {
     (line.length() + i).max(0)
   } else {
@@ -107,7 +126,7 @@ fn Stream::back_up(self : Stream, n : Int32) -> Unit {
 fn Stream::eat_space(self : Stream) -> Bool {
   let at = self.pos
   if self.string.get(at) is Some(c) && @tokenizer.is_space(c) {
-    self.pos = @tokenizer.whitespace_end(self.string, at)
+    self.pos = @lexer.take_while_view(self.string, at, @tokenizer.is_space)
   }
   self.pos > at
 }
@@ -115,7 +134,7 @@ fn Stream::eat_space(self : Stream) -> Bool {
 ///|
 fn Stream::take_while(self : Stream, accepts : (UInt16) -> Bool) -> Unit {
   if self.pos >= 0 {
-    self.pos = @lexer.take_while(self.string, self.pos, accepts)
+    self.pos = @lexer.take_while_view(self.string, self.pos, accepts)
   }
 }
 
@@ -123,12 +142,7 @@ fn Stream::take_while(self : Stream, accepts : (UInt16) -> Bool) -> Unit {
 fn Stream::match_str(self : Stream, word : String) -> Bool {
   let at = index(self.string, self.pos)
   if at <= self.string.length() - word.length() &&
-    self.string.unsafe_range_equal(
-      start=at,
-      word,
-      other_start=0,
-      len=word.length(),
-    ) {
+    self.string.range_equal(start=at, word, other_start=0, len=word.length()) {
     self.pos += word.length()
     return true
   }
@@ -136,8 +150,8 @@ fn Stream::match_str(self : Stream, word : String) -> Bool {
 }
 
 ///|
-fn test_pattern(pattern : @string.Regex, s : String) -> Bool {
-  pattern.execute(s[:]) is Some(_)
+fn test_pattern(pattern : @string.Regex, s : StringView) -> Bool {
+  pattern.execute(s) is Some(_)
 }
 
 ///|
@@ -170,7 +184,7 @@ fn Stream::keyword(self : Stream, words : Array[String]) -> Bool {
   for w in words {
     let n = w.length()
     if n <= self.string.length() - at &&
-      self.string.unsafe_range_equal(start=at, w, other_start=0, len=n) &&
+      self.string.range_equal(start=at, w, other_start=0, len=n) &&
       !(self.string.get(at + n) is Some(c) && @lexer.ascii_word(c)) {
       self.pos += n
       return true
@@ -182,7 +196,7 @@ fn Stream::keyword(self : Stream, words : Array[String]) -> Bool {
 ///|
 fn Stream::hex(self : Stream) -> Bool {
   let at = index(self.string, self.pos)
-  let stop = @lexer.take_while(self.string, at, c => {
+  let stop = @lexer.take_while_view(self.string, at, c => {
     c is ('0'..<='9' | 'a'..<='f' | 'A'..<='F')
   })
   let n = stop - at
@@ -201,7 +215,7 @@ fn Stream::matches_leading_token(self : Stream) -> Bool {
     return true
   }
   let word = self.current()
-  let spaces = @tokenizer.whitespace_end(word, 0)
+  let spaces = @lexer.take_while_view(word, 0, @tokenizer.is_space)
   if spaces == word.length() {
     return self.string[:leading].find(word) is Some(_)
   }
@@ -209,17 +223,14 @@ fn Stream::matches_leading_token(self : Stream) -> Bool {
   let at = leading - spaces
   at >= 0 &&
   word.length() <= self.string.length() - at &&
-  self.string.unsafe_range_equal(
-    start=at,
-    word,
-    other_start=0,
-    len=word.length(),
-  )
+  self.string.range_equal(start=at, word, other_start=0, len=word.length())
 }
 
 ///|
-fn first_word(line : String, simple~ : Bool) -> String {
-  let from = @tokenizer.whitespace_end(line, 0)
+fn first_word(line : StringView, simple~ : Bool, leading? : Int32) -> String {
+  let from = leading.unwrap_or_else(() => {
+    @lexer.take_while_view(line, 0, @tokenizer.is_space)
+  })
   let tail = line[from:]
   if !simple && from == 0 && first_assignment_re.execute(tail) is Some(m) {
     return m.content().to_owned()
@@ -235,23 +246,94 @@ fn first_word(line : String, simple~ : Bool) -> String {
 }
 
 ///|
-fn Stream::line_word(self : Stream) -> String {
-  if self.words.first is Some(w) {
-    return w
+fn first_word_bound(line : StringView, from : Int32, simple~ : Bool) -> Int32? {
+  fn name(c) {
+    @lexer.ascii_word(c) || c == '-'
   }
-  let w = first_word(self.string, simple=false)
-  self.words.first = Some(w)
-  w
+  let end = line.length()
+  let name_end = @lexer.take_while_view(line, from, name)
+  if simple {
+    return if name_end < end { Some(name_end + 1) } else { None }
+  }
+  // The head pattern accepts one selector prefix, whitespace, a name, and at
+  // most three trailing code units (/* followed by an opening paren or comma).
+  let prefix = match line.get(from) {
+    Some(':') if line.get(from + 1) == Some(':') => 2
+    Some(
+      '.'
+      | '#'
+      | '@'
+      | '$'
+      | '['
+      | '0'..<='9'
+      | '+'
+      | ':'
+      | '{'
+      | '>'
+      | '~'
+      | '/'
+      | '&',
+    ) => 1
+    _ => 0
+  }
+  let head = if prefix == 0 {
+    name_end
+  } else {
+    let after = @lexer.take_while_view(line, from + prefix, @tokenizer.is_space)
+    @lexer.take_while_view(line, after, name)
+  }
+  guard end - head >= 3 else { return None }
+  guard name_end > from else { return Some(head + 3) }
+  // A name can become a different first word when "= value" comes into view.
+  let equal = @lexer.take_while_view(line, name_end, @tokenizer.is_space)
+  guard equal < end else { return None }
+  let after = if line[equal] == '=' {
+    @lexer.take_while_view(line, equal + 1, @tokenizer.is_space)
+  } else {
+    equal
+  }
+  if after < end {
+    Some((head + 3).max(after + 1))
+  } else {
+    None
+  }
+}
+
+///|
+fn Words::word(self : Words, simple~ : Bool) -> String {
+  let cached = if simple { self.simple } else { self.first }
+  if cached is Some(value) {
+    return value
+  }
+  let saved = if simple { self.physical.simple } else { self.physical.first }
+  if saved is Some((bound, value)) && self.line.length() >= bound {
+    return value
+  }
+  let value = first_word(self.line, simple~, leading=self.leading)
+  if self.line.length() < self.line.data().length() &&
+    first_word_bound(self.line, self.leading, simple~) is Some(bound) {
+    if simple {
+      self.physical.simple = Some((bound, value))
+    } else {
+      self.physical.first = Some((bound, value))
+    }
+  }
+  if simple {
+    self.simple = Some(value)
+  } else {
+    self.first = Some(value)
+  }
+  value
+}
+
+///|
+fn Stream::line_word(self : Stream) -> String {
+  self.words.word(simple=false)
 }
 
 ///|
 fn Stream::simple_word(self : Stream) -> String {
-  if self.words.simple is Some(w) {
-    return w
-  }
-  let w = first_word(self.string, simple=true)
-  self.words.simple = Some(w)
-  w
+  self.words.word(simple=true)
 }
 
 ///|
@@ -267,51 +349,52 @@ fn lower(s : String) -> String {
 ///|
 fn Stream::bracket_word(self : Stream, word : String) -> Bool {
   let line = self.string
-  let matches = match self.words.bracket_matches {
-    Some(m) => m
-    None => {
-      let m = if line[:].find_code_unit('[') is Some(_) ||
-        line[:].find_code_unit(']') is Some(_) {
-        Some(Map([]))
-      } else {
-        None
-      }
-      self.words.bracket_matches = Some(m)
-      m
-    }
+  let end = line.length()
+  let brackets = self.words.physical
+  if !brackets.present && end > brackets.checked {
+    let tail = line.unsafe_view(start=brackets.checked, end~)
+    brackets.present = tail.find_code_unit('[') is Some(_) ||
+      tail.find_code_unit(']') is Some(_)
+    brackets.checked = end
   }
-  guard matches is Some(cache) else { return false }
-  if cache.get(word) is Some(answer) {
-    return answer
+  guard brackets.present else { return false }
+  let checked = match brackets.ends.get(word) {
+    Some((_, Some(hit))) => return hit <= end
+    Some((checked, None)) if checked >= end => return false
+    Some((checked, None)) => checked
+    None => 0
   }
-  let found = bracket_contains(line, word)
-  cache[word] = found
-  found
+  let text = line.data()
+  let limit = end.max(checked + checked.min(text.length() - checked))
+  let hit = bracket_end(text.unsafe_view(start=0, end=limit), word)
+  brackets.ends[word] = (limit, hit)
+  hit is Some(at) && at <= end
 }
 
 ///|
-fn bracket_contains(line : String, word : String) -> Bool {
+fn bracket_end(line : StringView, word : String) -> Int32? {
   // This branch only runs for a known HTML tag, whose spelling is literal.
   let mut i = 0
   while i < line.length() {
     if line[i] == '[' {
-      let at = @tokenizer.whitespace_end(line, i + 1)
+      let at = @lexer.take_while_view(line, i + 1, @tokenizer.is_space)
       if at <= line.length() - word.length() &&
-        line.unsafe_range_equal(
-          start=at,
-          word,
-          other_start=0,
-          len=word.length(),
-        ) {
-        return true
+        line.range_equal(start=at, word, other_start=0, len=word.length()) {
+        return Some(at + word.length())
       }
     }
     if i <= line.length() - word.length() &&
-      line.unsafe_range_equal(start=i, word, other_start=0, len=word.length()) &&
-      line.get(@tokenizer.whitespace_end(line, i + word.length())) == Some(']') {
-      return true
+      line.range_equal(start=i, word, other_start=0, len=word.length()) {
+      let close = @lexer.take_while_view(
+        line,
+        i + word.length(),
+        @tokenizer.is_space,
+      )
+      if line.get(close) == Some(']') {
+        return Some(close + 1)
+      }
     }
     i += 1
   }
-  false
+  None
 }

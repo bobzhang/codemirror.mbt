@@ -2,18 +2,40 @@
 /// A fresh stateful highlighter for a fenced block. Its tokens use UTF-16
 /// offsets relative to the line, including any leading indentation. Markdown
 /// preserves the styles and scalar-aligned spans supplied by the resolver.
-/// The tokenizer receives each physical content line, including blank lines.
 pub struct FencedMode {
   tokenize_line : (String, Int32) -> Array[@tokenizer.Span]
+  priv raw : ((@tokenizer.Line) -> (Int32, Int32) -> (Int32, String?))?
   indent : (String, String?) -> Int32?
 }
 
 ///|
+/// A whole-line tokenizer receives each physical content line, including blank lines.
 pub fn FencedMode::new(
   tokenize_line : (String, Int32) -> Array[@tokenizer.Span],
   indent~ : (String, String?) -> Int32? = (_, _) => None,
 ) -> FencedMode {
-  { tokenize_line, indent, }
+  { tokenize_line, indent, raw: None, }
+}
+
+///|
+/// Supply an incremental reader when a surrounding language may consume
+/// parts of the same line (such as a Ruby interpolation in a Slim filter).
+/// The callback receives signed UTF-16 offsets relative to the same input
+/// fragment on every retry. A custom scanner that rewinds before zero can read
+/// its physical prefix with Line::physical_view and translate offsets when
+/// delegating to a reader of that prefix. Markdown handles blank lines itself.
+pub fn FencedMode::from_reader(
+  read : (@tokenizer.Line) -> (Int32, Int32) -> (Int32, String?),
+  indent~ : (String, String?) -> Int32? = (_, _) => None,
+) -> FencedMode {
+  {
+    raw: Some(read),
+    indent,
+    tokenize_line: (text, tab_size) => {
+      let token = read(@tokenizer.Line::new(text, tab_size~))
+      @lexer.spans_from_raw_tokens(text, token)
+    },
+  }
 }
 
 ///|
@@ -25,6 +47,12 @@ fn FencedMode::line_reader(
   let spans = (self.tokenize_line)(line, tab_size)
   let mut index = 0
   pos => {
+    if index > 0 && spans[index - 1].end > pos {
+      index = match spans.binary_search_by(span => span.end.compare(pos)) {
+        Ok(i) => i + 1
+        Err(i) => i
+      }
+    }
     while index < spans.length() && spans[index].end <= pos {
       index += 1
     }
@@ -64,6 +92,49 @@ fn html_child(indent_unit : Int32) -> Child {
 ///|
 pub struct State {
   priv markdown : MdState[Child]
+  priv mut heading : (String, Int32?)?
+  priv mut definition : (String, Int32, (Int32, Int32)?)?
+}
+
+///|
+/// A prefix is a link definition after the colon and through the first line
+/// separator. Sibling windows share these bounds and only grow the search.
+fn State::has_definition(
+  self : State,
+  line : StringView,
+  leading : Int32,
+) -> Bool {
+  guard line.get(leading) == Some('[') else { return false }
+  let physical = line.data()
+  let end = line.length()
+  let checked = match self.definition {
+    Some((last, checked, range)) if physical_equal(last, physical) => {
+      if checked >= end {
+        self.definition = Some((physical, checked, range))
+        return range is Some((lo, hi)) && end >= lo && end <= hi
+      }
+      checked
+    }
+    _ => 0
+  }
+  let limit = end.max(checked + checked.min(physical.length() - checked))
+  let range = definition_bounds(
+    physical.unsafe_view(start=0, end=limit),
+    leading,
+  )
+  self.definition = Some((physical, limit, range))
+  range is Some((lo, hi)) && end >= lo && end <= hi
+}
+
+///|
+fn State::heading_after(self : State, next : String?) -> Int32? {
+  guard next is Some(text) else { return None }
+  let level = match self.heading {
+    Some((previous, level)) if physical_equal(previous, text) => level
+    _ => next_heading(Some(text))
+  }
+  self.heading = Some((text, level))
+  level
 }
 
 ///|
@@ -148,6 +219,8 @@ pub fn State::new(
     }
   }
   {
+    heading: None,
+    definition: None,
     markdown: MdState::new(
       Conf::new(
         options,
@@ -174,71 +247,128 @@ pub fn State::tokenize_line(
   next_line? : String,
   tab_size~ : Int32 = 8,
 ) -> Array[@tokenizer.Span] {
-  if self.markdown.local_state is Some(Custom(child)) &&
-    @tokenizer.whitespace_end(text, 0) == text.length() {
-    // Markdown resets its paragraph state on a blank line. A stateful
-    // line-oriented fence also observes that physical content line once.
-    ignore(blank_line(self.markdown))
-    return @tokenizer.spans(text, child.line_reader(text, tab_size)).collect()
-  }
+  let read = self.raw_line_reader(
+    @tokenizer.Line::new(text, tab_size~),
+    next_line?,
+  )
   if text.is_empty() {
-    ignore(blank_line(self.markdown))
+    ignore(read(0, 0))
     return []
   }
-  let source = @tokenizer.Line::new(text, tab_size~)
-  let mut raw : (Builtin, (Int32, Int32) -> (Int32, String?))? = None
-  let mut fenced : ((Int32) -> (Int32, String?))? = None
-  let ahead = Lookahead::new(text)
-  let mut same_line = false
-  let cursor : Cursor[Child] = {
-    string: text,
-    line_start: 0,
-    pos: 0,
-    start: 0,
-    lookahead: () => ahead,
-    line_text: () => text,
-    next_line: () => next_line,
-    visual_column: offset => source.column(offset),
-    delegate: (child, start, pos) => {
-      match child {
-        Raw(s) => {
-          let read = match raw {
-            Some((state, read)) if physical_equal(state, s) => read
-            _ => {
-              let fn_ = (s.read)(source)
-              raw = Some((s, fn_))
-              fn_
+  @lexer.spans_from_raw_tokens(text, read)
+}
+
+///|
+/// Read one Markdown transition on a physical line. A host can retain its
+/// original token start and handle zero-width transitions. Set `detached_stream`
+/// when the host constructs a distinct stream for each token of the same line.
+pub fn State::raw_line_reader(
+  self : State,
+  source : @tokenizer.Line,
+  next_line? : String,
+  detached_stream~ : Bool = false,
+) -> (Int32, Int32) -> (Int32, String?) {
+  @lexer.absolute_line_reader(source, (text, offset) => {
+    let mut raw : (Builtin, (Int32, Int32) -> (Int32, String?))? = None
+    let mut expanded : @tokenizer.Line? = None
+    let mut fenced : ((Int32, Int32) -> (Int32, String?))? = None
+    // Detached streams share the immutable line but reset the Markdown paragraph
+    // on each callback. Keep the three whole-line predicates with this reader.
+    let leading = source.whitespace_end() + offset
+    let blank = leading == text.length()
+    if self.markdown.local_state is Some(Custom(child)) &&
+      child.raw is None &&
+      blank {
+      // The line-oriented child owns white space too. A host can create a
+      // reader before delegating; advance state only when it actually calls us.
+      let reader = @lazy.Lazy(() => {
+        ignore(blank_line(self.markdown))
+        child.line_reader(text.to_owned(), source.tab_size())
+      })
+      return (_, pos) => reader.force()(pos)
+    }
+    let ahead = Lookahead::new(text)
+    let definition = @lazy.Lazy(() => self.has_definition(text, leading))
+    let heading = @lazy.Lazy(() => self.heading_after(next_line))
+    let mut same_line = false
+    let cursor : Cursor[Child] = {
+      string: text,
+      line_start: source.start + offset,
+      pos: 0,
+      start: 0,
+      lookahead: () => ahead,
+      is_blank: () => blank,
+      has_link_definition: () => definition.force(),
+      next_heading: () => heading.force(),
+      visual_column: at => source.column(at - offset),
+      delegate: (child, start, pos) => {
+        match child {
+          Raw(s) => {
+            // A child sees positions relative to its own input. A rewind across
+            // the left edge makes the formerly hidden prefix part of that input.
+            if offset > 0 && pos < offset && expanded is None {
+              expanded = Some(
+                @tokenizer.Line::new(
+                  text.to_owned(),
+                  tab_size=source.tab_size(),
+                  start=source.start + offset,
+                ),
+              )
+              raw = None
             }
-          }
-          let (end, style) = read(start, pos)
-          (start, end, style)
-        }
-        Custom(mode) => {
-          let read = match fenced {
-            Some(cached) => cached
-            None => {
-              let reader = mode.line_reader(text, tab_size)
-              fenced = Some(reader)
-              reader
+            let (input, first) = match expanded {
+              Some(full) => (full, 0)
+              None => (source, offset)
             }
+            let read = match raw {
+              Some((state, read)) if physical_equal(state, s) => read
+              _ => {
+                let fn_ = (s.read)(input)
+                raw = Some((s, fn_))
+                fn_
+              }
+            }
+            let (end, style) = read(start - first, pos - first)
+            (start, end + first, style)
           }
-          let (end, style) = read(pos)
-          (start, end, style)
+          Custom(mode) => {
+            let read = match fenced {
+              Some(cached) => cached
+              None => {
+                let reader = match mode.raw {
+                  Some(open_) => {
+                    // Retain this exact callback even if a retry rewinds to a
+                    // negative local position. A child may keep pending state in it.
+                    let read = open_(source)
+                    (start, pos) => {
+                      let (end, style) = read(start - offset, pos - offset)
+                      (end + offset, style)
+                    }
+                  }
+                  None => {
+                    let read = mode.line_reader(
+                      text.to_owned(),
+                      source.tab_size(),
+                    )
+                    (_, pos) => read(pos)
+                  }
+                }
+                fenced = Some(reader)
+                reader
+              }
+            }
+            let (end, style) = read(start, pos)
+            (start, end, style)
+          }
         }
-      }
-    },
-  }
-  @lexer.spans_from_code_units(text, pos => {
-    cursor.start = pos
-    cursor.pos = pos
-    for _ in 0..<10 {
+      },
+    }
+    (start, pos) => {
+      cursor.start = start
+      cursor.pos = pos
       let style = self.markdown.read(cursor, same_line)
-      same_line = true
-      if cursor.pos > pos {
-        break (cursor.pos, style)
-      }
-    } nobreak {
-      abort("Markdown mode did not advance")
+      same_line = !detached_stream
+      (cursor.pos, style)
     }
   })
 }

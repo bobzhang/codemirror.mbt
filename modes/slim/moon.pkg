@@ -1,13 +1,36 @@
 import {
+  "bobzhang/codemirror/tokenizer",
+  "bobzhang/codemirror/internal/lexer",
+  "bobzhang/codemirror/modes/ruby",
+  "bobzhang/codemirror/modes/htmlmixed",
+  "bobzhang/codemirror/modes/css",
+  "bobzhang/codemirror/modes/coffeescript",
+  "bobzhang/codemirror/modes/stylus",
+  "bobzhang/codemirror/modes/sass",
+  "bobzhang/codemirror/modes/htmlembedded",
+  "bobzhang/codemirror/modes/textile",
+  "bobzhang/codemirror/modes/javascript",
+  "bobzhang/codemirror/modes/markdown",
+}
+
+#cfg(target="js")
+import {
   "bobzhang/codemirror/js",
   "bobzhang/codemirror/mode",
 }
 
-supported_targets = "js"
-
+#cfg(target="js")
 import {
   "bobzhang/codemirror/modes/pug",
-  "bobzhang/codemirror/modes/markdown",
   "bobzhang/codemirror/modes/go",
+} for "test"
+
+import {
   "bobzhang/codemirror/modes/cmake",
 } for "test"
+
+supported_targets = "js+native+wasm-gc"
+
+options(
+  targets: { "editor.mbt": [ "js" ], "slim_test.mbt": [ "js" ] },
+)

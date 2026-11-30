@@ -21,6 +21,7 @@ pub struct State {
 }
 pub fn State::at_base(Self) -> Bool
 pub fn State::code_unit_reader(Self, @tokenizer.Line) -> (Int32) -> (Int32, String?)
+pub fn State::has_parent_context(Self) -> Bool
 pub fn State::indent(Self, String) -> Int32?
 pub fn State::new(indent_unit? : Int32) -> Self
 pub fn State::raw_line_reader(Self, @tokenizer.Line) -> (Int32, Int32) -> (Int32, String?)

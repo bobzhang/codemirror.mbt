@@ -5,6 +5,7 @@ import {
   "bobzhang/codemirror/modes/javascript",
   "bobzhang/codemirror/modes/css",
   "moonbitlang/core/string",
+  "moonbitlang/core/lazy",
 }
 
 #cfg(target="js")

@@ -3,7 +3,7 @@
 
 ///|
 priv struct Cursor {
-  line : String
+  line : StringView
   mut start : Int32
   line_start : Int32
   mut pos : Int32
@@ -53,7 +53,7 @@ fn Cursor::eat_space(self : Cursor) -> Bool {
   if pos < 0 || pos >= self.line.length() {
     return false
   }
-  self.pos = @tokenizer.whitespace_end(self.line, pos)
+  self.pos = @lexer.take_while_view(self.line, pos, @tokenizer.is_space)
   self.pos > pos
 }
 
@@ -80,7 +80,7 @@ fn Cursor::match_str(
   } else {
     let start = self.pos.min(self.line.length())
     len <= self.line.length() - start &&
-    self.line.unsafe_range_equal(start~, text, other_start=0, len~)
+    self.line.range_equal(start~, text[:], other_start=0, len~)
   }
   if matches {
     if consume {
@@ -90,19 +90,4 @@ fn Cursor::match_str(
   } else {
     false
   }
-}
-
-///|
-fn count_columns(
-  line : String,
-  start : Int32,
-  end : Int32,
-  col : Int32,
-  tab : Int32,
-) -> Int32 {
-  let mut column = col
-  for i in start..<end {
-    column += if line[i] == '\t' { tab - column % tab } else { 1 }
-  }
-  column
 }

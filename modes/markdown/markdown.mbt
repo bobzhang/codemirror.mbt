@@ -47,7 +47,7 @@ priv enum ListFlag {
 
 ///|
 priv struct LineInfo {
-  text : (() -> String)?
+  is_blank : (() -> Bool)?
   mut header : Bool
   mut hr : Bool
   mut fenced_code_end : Bool
@@ -95,18 +95,15 @@ priv struct MdState[T] {
 
 ///|
 fn line_is_empty(line : LineInfo) -> Bool {
-  match line.text {
+  match line.is_blank {
     None => true
-    Some(get) => {
-      let text = get()
-      @tokenizer.whitespace_end(text, 0) == text.length()
-    }
+    Some(check) => check()
   }
 }
 
 ///|
-fn new_line_info(text : (() -> String)?) -> LineInfo {
-  { text, header: false, hr: false, fenced_code_end: false, }
+fn new_line_info(is_blank : (() -> Bool)?) -> LineInfo {
+  { is_blank, header: false, hr: false, fenced_code_end: false, }
 }
 
 ///|
@@ -320,17 +317,14 @@ fn[T] block_normal(stream : Cursor[T], st : MdState[T]) -> String? {
     st.list == No &&
     st.code == 0 &&
     !is_hr &&
-    !link_definition(stream.string) {
-    match (stream.next_line)() {
-      Some(next) => setext_header_re.execute(next[:])
-      None => None
-    }
+    !(stream.has_link_definition)() {
+    (stream.next_heading)()
   } else {
     None
   }
   if st.setext != 0 || setext_match is Some(_) {
     if st.setext == 0 {
-      st.header = if setext_match.unwrap().content()[0] == '=' { 1 } else { 2 }
+      st.header = setext_match.unwrap()
       st.setext = st.header
     } else {
       st.header = st.setext
@@ -825,7 +819,8 @@ fn[T] link_inline(stream : Cursor[T], st : MdState[T]) -> String? {
     return Some(with_space(get_type(st)) + st.conf.tt("linkInline"))
   }
   let from = slice_index(stream.string, stream.pos)
-  stream.pos += @lexer.take_while(stream.string, from, c => c != '>') - from
+  stream.pos += @lexer.take_while_view(stream.string, from, c => c != '>') -
+    from
   Some(st.conf.tt("linkInline"))
 }
 
@@ -901,7 +896,7 @@ fn[T] footnote_url(stream : Cursor[T], st : MdState[T]) -> String? {
   }
   // Match URL
   let from = slice_index(stream.string, stream.pos)
-  stream.pos += @lexer.take_while(stream.string, from, c => {
+  stream.pos += @lexer.take_while_view(stream.string, from, c => {
       !@tokenizer.is_space(c)
     }) -
     from
@@ -925,7 +920,8 @@ fn[T] MdState::closing_indent(
 ) -> (Int32, Int32, Int32)? {
   guard self.block == Local && self.fence is Some(opening) else { return None }
   let from = slice_index(stream.string, stream.pos)
-  let origin = stream.line_start.max(0).min(stream.string.length())
+  let ahead = (stream.lookahead)()
+  let origin = stream.line_start.clamp(min=0, max=stream.string.length())
   let list_indent = self.list_stack.last().unwrap_or(0)
   if from - origin > list_indent + 3 {
     return None
@@ -937,7 +933,7 @@ fn[T] MdState::closing_indent(
   guard line.get(from) is Some(c) && (@tokenizer.is_space(c) || c == opening[0]) else {
     return None
   }
-  if (stream.lookahead)().fence_indent(
+  if ahead.fence_indent(
       opening,
       origin,
       from,
@@ -964,7 +960,7 @@ fn[T] MdState::read(
     self.header = 0
     self.hr = false
     let from = slice_index(stream.string, stream.pos)
-    let end = @tokenizer.whitespace_end(stream.string, from)
+    let end = @lexer.take_while_view(stream.string, from, @tokenizer.is_space)
     leading = end - from
     if end == stream.string.length() {
       stream.pos += leading
@@ -972,7 +968,7 @@ fn[T] MdState::read(
       return None
     }
     self.prev_line = self.this_line
-    self.this_line = new_line_info(Some(stream.line_text))
+    self.this_line = new_line_info(Some(stream.is_blank))
     // Reset state.taskList
     self.task_list = false
     // Reset state.trailingSpace

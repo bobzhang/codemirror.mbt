@@ -136,3 +136,20 @@ test "Pug resolves its offset when Markdown has already consumed indentation" {
     assert_true(tokens.contains((6, 11, text, None)))
   }
 }
+
+///|
+test "an embedded signed start keeps the stream's cached column during dedentation" {
+  let mode = @mode.get_mode(
+    @mode.ModeConfig::new(),
+    @mode.ModeSpec::new("slim"),
+  )
+  let st = @mode.start_state(mode)
+  let s = @mode.StringStream::new("|")
+  s.start = -1
+  ignore(st.token(s))
+  while !s.eol() {
+    s.start = s.pos
+    ignore(st.token(s))
+  }
+  assert_eq(st.token(@mode.StringStream::new("p")), Some("tag"))
+}

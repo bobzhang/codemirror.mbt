@@ -15,3 +15,11 @@ let html_close_re : @string.Regex = re"^/[A-Za-z0-9_]*?>"
 
 ///|
 let emoji_re : @string.Regex = re"^(?:[a-z_0-9+][a-z_0-9+\-]*|-[a-z_0-9+][a-z_0-9+\-]*):"
+
+///|
+fn next_heading(line : String?) -> Int32? {
+  guard line is Some(text) && setext_header_re.execute(text[:]) is Some(mark) else {
+    return None
+  }
+  Some(if mark.content()[0] == '=' { 1 } else { 2 })
+}

@@ -4,7 +4,7 @@ fn ident_start(c : UInt16) -> Bool {
 }
 
 ///|
-fn word(line : String, pos : Int32) -> String {
+fn word(line : StringView, pos : Int32) -> String {
   // All reserved words fit in ten units. A longer ASCII word cannot match.
   guard line.get(pos) is Some('a'..<='z' | 'A'..<='Z') else { return "" }
   let mut end = pos + 1
@@ -32,7 +32,7 @@ fn is_indent_word(w : String) -> Bool {
 }
 
 ///|
-fn indent_keyword(line : String, pos : Int32) -> Int32 {
+fn indent_keyword(line : StringView, pos : Int32) -> Int32 {
   let w = word(line, pos)
   if is_indent_word(w) {
     w.length()
@@ -212,7 +212,7 @@ fn token_base(stream : Cursor, state : State) -> String? {
     let closing_slash = regex &&
       delimiter == "/" &&
       line.get(
-        @lexer.take_while(line, body, x => {
+        @lexer.take_while_view(line, body, x => {
           !(x is ('/' | '\n' | '\r' | '\u{2028}' | '\u{2029}'))
         }),
       ) ==
@@ -276,7 +276,9 @@ fn token_base(stream : Cursor, state : State) -> String? {
   }
   let start = if c == '@' { pos + 1 } else { pos }
   let ident = if line.get(start) is Some(first) && ident_start(first) {
-    @lexer.take_while(line, start + 1, u => @lexer.ascii_word(u) || u == '$') -
+    @lexer.take_while_view(line, start + 1, u => {
+      @lexer.ascii_word(u) || u == '$'
+    }) -
     pos
   } else {
     0
@@ -325,7 +327,7 @@ fn run(tok : Tok, stream : Cursor, state : State) -> String? {
     Str(delimiter, singleline, outclass) => {
       while !stream.eol() {
         if stream.pos >= 0 {
-          stream.pos = @lexer.take_while(line, stream.pos, c => {
+          stream.pos = @lexer.take_while_view(line, stream.pos, c => {
             !(c is ('\'' | '"' | '/' | '\\'))
           })
         }
@@ -355,7 +357,7 @@ fn run(tok : Tok, stream : Cursor, state : State) -> String? {
     LongComment => {
       while !stream.eol() {
         if stream.pos >= 0 {
-          stream.pos = @lexer.take_while(line, stream.pos, c => c != '#')
+          stream.pos = @lexer.take_while_view(line, stream.pos, c => c != '#')
         }
         if stream.match_str("###") {
           state.tokenize = Base
@@ -364,7 +366,7 @@ fn run(tok : Tok, stream : Cursor, state : State) -> String? {
         if stream.pos < 0 {
           stream.advance()
         } else {
-          stream.pos = @lexer.take_while(line, stream.pos, c => c == '#')
+          stream.pos = @lexer.take_while_view(line, stream.pos, c => c == '#')
         }
       }
       Some("comment")

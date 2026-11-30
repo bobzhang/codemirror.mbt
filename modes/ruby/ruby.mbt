@@ -252,6 +252,12 @@ pub fn State::at_base(self : State) -> Bool {
 }
 
 ///|
+/// Whether a delimiter is nested in a Ruby context.
+pub fn State::has_parent_context(self : State) -> Bool {
+  self.context.prev is Some(_)
+}
+
+///|
 /// Tokenize a Ruby document into line-relative UTF-16 spans.
 pub fn tokenize(
   text : String,

@@ -1,16 +1,16 @@
 ///|
 priv struct Cursor {
-  line : String
+  line : StringView
   start : Int32
   mut pos : Int32
   line_start : Int32
   trailing_start : Int32?
   indentation : () -> Int32
-  lower : (String, Int32, Int32) -> String
+  lower : (Int32, Int32) -> String
 }
 
 ///|
-fn index_at(line : String, i : Int32) -> Int32 {
+fn index_at(line : StringView, i : Int32) -> Int32 {
   if i < 0 {
     (line.length() + i).max(0)
   } else {
@@ -25,17 +25,6 @@ fn Cursor::next(s : Cursor) -> UInt16? {
     s.pos += 1
   }
   c
-}
-
-///|
-fn trailing_space_start(line : String) -> Int32 {
-  for i = line.length(); i > 0; i = i - 1 {
-    if !@tokenizer.is_space(line[i - 1]) {
-      break i
-    }
-  } nobreak {
-    0
-  }
 }
 
 ///|
@@ -63,10 +52,10 @@ fn Cursor::sol(s : Cursor) -> Bool {
 }
 
 ///|
-fn at(line : String, i : Int32, text : String) -> Bool {
+fn at(line : StringView, i : Int32, text : String) -> Bool {
   i >= 0 &&
   text.length() <= line.length() - i &&
-  line.unsafe_range_equal(start=i, text, other_start=0, len=text.length())
+  line.range_equal(start=i, text[:], other_start=0, len=text.length())
 }
 
 ///|
@@ -83,13 +72,12 @@ fn Cursor::match_str(s : Cursor, text : String) -> Bool {
 
 ///|
 fn Cursor::current_is(s : Cursor, text : String) -> Bool {
-  let a = index_at(s.line, s.start)
-  index_at(s.line, s.pos) - a == text.length() && at(s.line, a, text)
+  @lexer.token_view(s.line, s.start, s.pos) == text[:]
 }
 
 ///|
 fn Cursor::word(s : Cursor) -> String {
-  (s.lower)(s.line, s.start, s.pos)
+  (s.lower)(s.start, s.pos)
 }
 
 ///|
@@ -101,7 +89,7 @@ fn word(c : UInt16) -> Bool {
 fn Cursor::eat_word(s : Cursor) -> Bool {
   let old = s.pos
   if old >= 0 && old < s.line.length() {
-    s.pos = @lexer.take_while(s.line, old, word)
+    s.pos = @lexer.take_while_view(s.line, old, word)
   }
   s.pos > old
 }
@@ -109,7 +97,7 @@ fn Cursor::eat_word(s : Cursor) -> Bool {
 ///|
 fn Cursor::eat_space(s : Cursor) -> Unit {
   if s.pos >= 0 && s.pos < s.line.length() {
-    s.pos = @tokenizer.whitespace_end(s.line, s.pos)
+    s.pos = @lexer.take_while_view(s.line, s.pos, @tokenizer.is_space)
   }
 }
 
@@ -147,24 +135,24 @@ priv enum Pattern {
 }
 
 ///|
-fn Pattern::end(p : Pattern, line : String, i : Int32) -> Int32 {
+fn Pattern::end(p : Pattern, line : StringView, i : Int32) -> Int32 {
   let c = line.get(i)
   match p {
     Vendor => {
       if c != Some('-') {
         return i
       }
-      let j = @lexer.take_while(line, i + 1, @lexer.ascii_word)
+      let j = @lexer.take_while_view(line, i + 1, @lexer.ascii_word)
       if j > i + 1 && line.get(j) == Some('-') {
         j + 1
       } else {
         i
       }
     }
-    Name => @lexer.take_while(line, i, word)
+    Name => @lexer.take_while_view(line, i, word)
     Number => {
       let start = if c == Some('-') { i + 1 } else { i }
-      let j = @lexer.take_while(line, start, c => c is ('0'..<='9' | '.'))
+      let j = @lexer.take_while_view(line, start, c => c is ('0'..<='9' | '.'))
       if j > start {
         j
       } else {
@@ -190,13 +178,13 @@ fn Pattern::end(p : Pattern, line : String, i : Int32) -> Int32 {
     MixinDef | MixinUse => {
       let first : UInt16 = if p is MixinDef { '=' } else { '+' }
       if c == Some(first) && line.get(i + 1) is Some(n) && word(n) {
-        @lexer.take_while(line, i + 2, word)
+        @lexer.take_while_view(line, i + 2, word)
       } else {
         i
       }
     }
     ExtendArg => {
-      let j = @tokenizer.whitespace_end(line, i)
+      let j = @lexer.take_while_view(line, i, @tokenizer.is_space)
       if line.get(j) is Some(n) && @lexer.ascii_word(n) {
         j + 1
       } else {
@@ -215,7 +203,7 @@ fn Pattern::end(p : Pattern, line : String, i : Int32) -> Int32 {
       i
     }
     PropertyValue | Colon | Comma => {
-      let j = @lexer.take_while(line, i, c => c == ' ')
+      let j = @lexer.take_while_view(line, i, c => c == ' ')
       if p is Comma {
         return if line.get(j) == Some(',') { j + 1 } else { i }
       }
@@ -225,7 +213,7 @@ fn Pattern::end(p : Pattern, line : String, i : Int32) -> Int32 {
       if p is Colon {
         return j + 1
       }
-      let k = @lexer.take_while(line, j + 1, c => c == ' ')
+      let k = @lexer.take_while_view(line, j + 1, c => c == ' ')
       if line.get(k) is Some(n) &&
         (word(n) || n is ('+' | '$' | '#' | '!' | '(' | '"' | '\'')) {
         k + 1
@@ -239,7 +227,7 @@ fn Pattern::end(p : Pattern, line : String, i : Int32) -> Int32 {
       }
       let start = if line.get(i + 1) == Some(':') { i + 2 } else { i + 1 }
       if line.get(start) is Some('A'..<='Z' | 'a'..<='z' | '_') {
-        @lexer.take_while(line, start + 1, word)
+        @lexer.take_while_view(line, start + 1, word)
       } else {
         i
       }
@@ -286,7 +274,7 @@ fn Pattern::end(p : Pattern, line : String, i : Int32) -> Int32 {
             i
           }
       }
-    BangWord => @lexer.take_while(line, i, @lexer.ascii_word)
+    BangWord => @lexer.take_while_view(line, i, @lexer.ascii_word)
   }
 }
 

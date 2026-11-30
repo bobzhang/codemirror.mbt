@@ -223,36 +223,46 @@ pub fn State::tokenize_line(
   line : String,
   tab_size~ : Int32 = 8,
 ) -> Array[@tokenizer.Span] {
-  let tab = if tab_size == 0 { 8 } else { tab_size }
-  let indent = count_columns(
-    line,
-    0,
-    @tokenizer.whitespace_end(line, 0),
-    0,
-    tab,
+  let read = self.reader(
+    @tokenizer.Line::new(line, tab_size~),
+    @tokenizer.scalar_width,
   )
-  let mut measured = 0
-  let mut column = 0
-  let stream : Cursor = {
-    line,
-    pos: 0,
-    start: 0,
-    line_start: 0,
-    width: @tokenizer.scalar_width,
-    slice: (a, b) => line[a:b].to_owned(),
-    indentation: () => indent,
-    column: pos => {
-      column = count_columns(line, measured, pos, column, tab)
-      measured = pos
-      column
-    },
-  }
-  @tokenizer.spans(line, pos => {
-    stream.start = pos
-    stream.pos = pos
-    let style = self.read(stream)
-    (stream.pos, style)
-  }).collect()
+  @tokenizer.spans(line, pos => read(pos, pos)).collect()
+}
+
+///|
+/// Read one editor token on a physical line, with raw UTF-16 cursor positions.
+pub fn State::raw_line_reader(
+  self : State,
+  source : @tokenizer.Line,
+) -> (Int32, Int32) -> (Int32, String?) {
+  self.reader(source, _ => 1)
+}
+
+///|
+fn State::reader(
+  self : State,
+  source : @tokenizer.Line,
+  width : (UInt16) -> Int32,
+) -> (Int32, Int32) -> (Int32, String?) {
+  @lexer.absolute_line_reader(source, (line, offset) => {
+    let stream : Cursor = {
+      line,
+      pos: 0,
+      start: 0,
+      line_start: source.start + offset,
+      width,
+      slice: (a, b) => @lexer.token_text(line, a, b),
+      indentation: () => source.indentation(),
+      column: at => source.column(at - offset),
+    }
+    (start, pos) => {
+      stream.start = start
+      stream.pos = pos
+      let style = self.read(stream)
+      (stream.pos, style)
+    }
+  })
 }
 
 ///|

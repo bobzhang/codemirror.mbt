@@ -89,3 +89,16 @@ test "closing image titles may cross a Unicode line separator" {
   assert_eq(s.tokenize_line("@ab@c")[0].style, None)
   assert_eq(s.tokenize_line("@ab@")[0].style, Some("atom"))
 }
+
+///|
+test "Textile sees a word before the fragment and honors its right edge" {
+  let text = "a*b*"
+  let r = @textile.State::new().raw_line_reader(
+    @tokenizer.Line::new(text).segment(1, 4),
+  )
+  assert_eq(r(0, 0), (1, None))
+  let bounded = @textile.State::new().raw_line_reader(
+    @tokenizer.Line::new(" *b*").segment(1, 3),
+  )
+  assert_eq(bounded(0, 0), (1, None))
+}
