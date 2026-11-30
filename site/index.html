@@ -122,8 +122,9 @@
 </main>
 <script src="codemirror.js"></script>
 <script>
+// Each mode has one label and one editable sample.
 const samples = {
-  "text/x-moonbit": `///|
+  "text/x-moonbit": { label: "MoonBit", source: `///|
 /// A tiny expression evaluator.
 enum Expr {
   Num(Int)
@@ -158,8 +159,8 @@ test "eval" {
     #|keep "quotes" as is
   println(@json.stringify(doc))
 }
-`,
-  "javascript": `// Fibonacci, with a twist
+` },
+  "javascript": { label: "JavaScript", source: `// Fibonacci, with a twist
 function fib(n) {
   let [a, b] = [0, 1];
   for (let i = 0; i < n; i++) [a, b] = [b, a + b];
@@ -168,8 +169,8 @@ function fib(n) {
 
 const nums = Array.from({length: 10}, (_, i) => fib(i));
 console.log(\`fib: \${nums.join(", ")}\`, /\\d+/g.test("42"));
-`,
-  "text/x-python": `import math
+` },
+  "text/x-python": { label: "Python", source: `import math
 
 class Circle:
     """A circle with a radius."""
@@ -181,8 +182,8 @@ class Circle:
         return math.pi * self.r ** 2
 
 print([Circle(r).area for r in range(1, 4)])
-`,
-  "text/x-rustsrc": `use std::collections::HashMap;
+` },
+  "text/x-rustsrc": { label: "Rust", source: `use std::collections::HashMap;
 
 fn word_counts(text: &str) -> HashMap<&str, usize> {
     let mut counts = HashMap::new();
@@ -191,8 +192,8 @@ fn word_counts(text: &str) -> HashMap<&str, usize> {
     }
     counts
 }
-`,
-  "text/x-go": `package main
+` },
+  "text/x-go": { label: "Go", source: `package main
 
 import "fmt"
 
@@ -201,22 +202,22 @@ func main() {
 \tgo func() { ch <- 42 }()
 \tfmt.Println("answer:", <-ch)
 }
-`,
-  "text/x-haskell": `module Main where
+` },
+  "text/x-haskell": { label: "Haskell", source: `module Main where
 
 quicksort :: Ord a => [a] -> [a]
 quicksort [] = []
 quicksort (p:xs) = quicksort [x | x <- xs, x < p] ++ [p] ++ quicksort [x | x <- xs, x >= p]
 
 main = print (quicksort [3, 1, 4, 1, 5, 9, 2, 6])
-`,
-  "text/x-ocaml": `let rec fold_left f acc = function
+` },
+  "text/x-ocaml": { label: "OCaml", source: `let rec fold_left f acc = function
   | [] -> acc
   | x :: xs -> fold_left f (f acc x) xs
 
 let () = Printf.printf "%d\\n" (fold_left ( + ) 0 [1; 2; 3])
-`,
-  "text/x-csrc": `#include <stdio.h>
+` },
+  "text/x-csrc": { label: "C", source: `#include <stdio.h>
 
 /* Print the first few squares. */
 int main(void) {
@@ -224,8 +225,8 @@ int main(void) {
         printf("%d\\n", i * i);
     return 0;
 }
-`,
-  "css": `/* A tiny stylesheet */
+` },
+  "css": { label: "CSS", source: `/* A tiny stylesheet */
 @media screen and (max-width: 600px) {
   body { margin: 0; }
 }
@@ -235,8 +236,8 @@ int main(void) {
   font-family: monospace;
   color: #333 !important;
 }
-`,
-  "htmlmixed": `<!doctype html>
+` },
+  "htmlmixed": { label: "HTML", source: `<!doctype html>
 <html>
   <head>
     <style>
@@ -250,8 +251,8 @@ int main(void) {
     <\/script>
   </body>
 </html>
-`,
-  "text/x-markdown": `# Markdown
+` },
+  "text/x-markdown": { label: "Markdown", source: `# Markdown
 
 Some *emphasis*, **strong** text and \`code\`.
 
@@ -261,8 +262,8 @@ Some *emphasis*, **strong** text and \`code\`.
 \`\`\`js
 console.log("fenced code")
 \`\`\`
-`,
-  "text/x-sql": `-- Top customers
+` },
+  "text/x-sql": { label: "SQL", source: `-- Top customers
 SELECT c.name, SUM(o.total) AS spent
 FROM customers c
 JOIN orders o ON o.customer_id = c.id
@@ -270,36 +271,115 @@ WHERE o.created_at >= DATE '2024-01-01'
 GROUP BY c.name
 ORDER BY spent DESC
 LIMIT 10;
-`,
-  "text/x-yaml": `# Service config
+` },
+  "text/x-yaml": { label: "YAML", source: `# Service config
 name: demo
 replicas: 3
 env:
   - name: LOG_LEVEL
     value: debug
 ports: [80, 443]
-`,
-  "text/x-sh": `#!/bin/sh
+` },
+  "text/x-sh": { label: "Shell", source: `#!/bin/sh
 for f in *.txt; do
   echo "processing $f"
   wc -l "$f" | awk '{ print $1 }'
 done
-`,
+` },
+  "text/typescript": { label: "TypeScript", source: `type Point = { x: number; y: number };
+
+function midpoint(a: Point, b: Point): Point {
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
 }
-const names = {"text/x-moonbit": "MoonBit", "javascript": "JavaScript", "text/x-python": "Python", "text/x-rustsrc": "Rust",
-  "text/x-go": "Go", "text/x-haskell": "Haskell", "text/x-ocaml": "OCaml", "text/x-csrc": "C", "css": "CSS",
-  "htmlmixed": "HTML", "text/x-markdown": "Markdown", "text/x-sql": "SQL", "text/x-yaml": "YAML", "text/x-sh": "Shell"}
+
+const center = midpoint({ x: 0, y: 0 }, { x: 4, y: 6 });
+` },
+  "text/jsx": { label: "JSX", source: `export function ReadingList({ books }) {
+  return (
+    <ul>
+      {books.map(book => (
+        <li key={book.id}>{book.title}</li>
+      ))}
+    </ul>
+  );
+}
+` },
+  "text/x-vue": { label: "Vue", source: `<template>
+  <button @click="count++">Count: {{ count }}</button>
+</template>
+
+<script setup>
+import { ref } from 'vue'
+const count = ref(0)
+<\/script>
+
+<style scoped>
+button { cursor: pointer; }
+</style>
+` },
+  "text/x-pug": { label: "Pug", source: `mixin profile(user)
+  article(class={'is-active': user.active} title=user.name)
+    h2= user.name
+    if user.bio
+      p #{user.bio}
+
+each user in users
+  +profile(user)
+` },
+  "text/x-slim": { label: "Slim", source: `article.profile
+  h2 = user.name
+  - if user.bio
+    p = user.bio
+
+  css:
+    .profile { color: teal; }
+` },
+  "yaml-frontmatter": { label: "Markdown with YAML front matter", source: `---
+title: Field notes
+tags: [hiking, maps]
+---
+
+# On the trail
+
+We followed the **blue markers** to the lake.
+` },
+  "text/x-toml": { label: "TOML", source: `[project]
+name = "field-notes"
+version = "1.2.0"
+
+[server]
+ports = [8080, 8081]
+enabled = true
+` },
+  "text/x-dockerfile": { label: "Dockerfile", source: `FROM httpd:2.4-alpine
+
+# Serve the project's index page with Apache.
+COPY index.html /usr/local/apache2/htdocs/
+` },
+  "application/dart": { label: "Dart", source: `class Trail {
+  final String name;
+  const Trail(this.name);
+
+  String describe() => 'Trail: $name';
+}
+
+void main() {
+  print(const Trail('Lake loop').describe());
+}
+` },
+}
 
 const modeSel = document.getElementById("mode")
-for (const m of Object.keys(samples)) modeSel.add(new Option(names[m], m))
+for (const [mode, sample] of Object.entries(samples)) modeSel.add(new Option(sample.label, mode))
 
 const params = new URLSearchParams(location.search)
-const startMode = samples[params.get("mode")] ? params.get("mode") : "text/x-moonbit"
+const requestedMode = params.get("mode")
+const startMode = Object.keys(samples).includes(requestedMode) ? requestedMode : "text/x-moonbit"
 const startTheme = params.get("theme") || "default"
 modeSel.value = startMode
 
 const cm = CodeMirror(document.getElementById("editor"), {
-  value: samples[startMode],
+  value: samples[startMode].source,
   mode: startMode,
   lineNumbers: true,
   indentUnit: 2,
@@ -337,7 +417,7 @@ function updateUrl() {
 }
 modeSel.onchange = () => {
   cm.setOption("mode", modeSel.value)
-  cm.setValue(samples[modeSel.value])
+  cm.setValue(samples[modeSel.value].source)
   cm.clearHistory()
   updateUrl()
   cm.focus()
