@@ -64,3 +64,46 @@ test "language packages with multiple formats select their individual tokenizers
     Some(@z80.tokenize("lea", ez80=true)),
   )
 }
+
+///|
+test "embedded HTML presets and Verilog dialects retain their tokenizers" {
+  let doc = "<p><%= value %></p>"
+  for
+    (name, script) in [
+      ("ejs", @htmlembedded.JavaScript),
+      ("erb", Ruby),
+      ("jsp", Java),
+      ("aspx", CSharp),
+    ] {
+    assert_eq(
+      @highlight.tokenize(name, doc),
+      Some(@htmlembedded.tokenize(doc, script~)),
+    )
+  }
+  let hw = "\\TLV\n|pipe\n    $signal = 1;"
+  for name in ["tlv", "tl-verilog"] {
+    assert_eq(
+      @highlight.tokenize(name, hw),
+      Some(@verilog.tokenize(hw, tlv=true)),
+    )
+  }
+  assert_eq(
+    @highlight.tokenize("SystemVerilog", hw),
+    Some(@verilog.tokenize(hw)),
+  )
+}
+
+///|
+test "standalone language labels agree with the built-in Markdown fence aliases" {
+  for
+    (alias, name) in [
+      ("ecmascript", "javascript"),
+      ("node", "js"),
+      ("json5", "json"),
+      ("xhtml", "html"),
+      ("closure stylesheets (gss)", "gss"),
+    ] {
+    let expected = @highlight.tokenize(name, "<x>{a: 1}</x>").unwrap()
+    assert_eq(@highlight.tokenize(alias, "<x>{a: 1}</x>"), Some(expected))
+  }
+}

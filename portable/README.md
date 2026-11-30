@@ -14,7 +14,10 @@ let lines = @highlight.tokenize("Go", "package main\r\n").unwrap()
 let first = lines[0][0] // offsets 0..7, style Some("keyword")
 ```
 
-Names are ASCII case-insensitive. An unknown name returns `None`.
+Use any directory name under `modes/` or one of the language aliases in
+the [lookup table](highlight.mbt). For example, `ts` selects TypeScript,
+`erb` selects HTML with Ruby, and `rpm-changes` selects the RPM changelog
+format. Names are ASCII case-insensitive. An unknown name returns `None`.
 Each line has an array of spans with a style and half-open UTF-16 offsets.
 A trailing line break produces a final empty array.
 
