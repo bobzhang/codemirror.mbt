@@ -1,11 +1,13 @@
 ///|
-/// Copy the current parser state.
-pub fn State::copy(self : State) -> State {
+/// Copy an editor state. The mode and its copies share the last token type.
+pub fn State::copy_for_editor(self : State) -> State {
   { ..self, }
 }
 
 ///|
 /// Read one raw UTF-16 token with host layout measurements.
+/// Tag names replace unmatched boundary units with U+FFFD. An editor can
+/// supply its own slice operation to retain its native string semantics.
 pub fn State::read_raw(
   self : State,
   line : String,
@@ -14,12 +16,15 @@ pub fn State::read_raw(
   sol~ : Bool,
   indentation~ : () -> Int32,
   column~ : () -> Int32,
+  slice~ : (String, Int32, Int32) -> String = (text, from, to) => {
+    @lexer.token_text(text[:], from, to)
+  },
 ) -> (Int32, String?) {
   if self.tag_name is None && sol {
     self.indented = indentation()
   }
   let input : Cursor = {
-    physical: line[:],
+    token_text: (from, to) => slice(line, from, to),
     line,
     trailing_slashes_end: 0,
     text_stop: None,
@@ -122,7 +127,8 @@ pub fn State::set_property(self : State, key : String, v : Json) -> Unit {
 }
 
 ///|
-/// Start a new document with this state's XML mode configuration.
-pub fn State::fresh(self : State, base_indent~ : Int32 = 0) -> State {
+/// Start an editor state sharing this mode’s configuration and last token type.
+/// Use State::new for an independent XML document.
+pub fn State::start_for_editor(self : State, base_indent~ : Int32 = 0) -> State {
   start_state(self.conf, base_indent)
 }

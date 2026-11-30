@@ -19,3 +19,18 @@ test "word classification uses an embedded stream's token start" {
     assert_eq(s.pos, end)
   }
 }
+
+///|
+test "Lua editor keyword overrides can match a raw trailing surrogate" {
+  let mode = lua_mode(
+    @mode.ModeConfig::new(),
+    @mode.ModeSpec::new("lua", options={
+      "specials": [Json::string("\\uDE00abc")],
+    }),
+  )
+  let stream = @mode.StringStream::new("😀abc")
+  stream.start = 1
+  stream.pos = 2
+  assert_eq((mode.start_state)(0).token(stream), Some("variable-2"))
+  assert_eq(stream.pos, 5)
+}

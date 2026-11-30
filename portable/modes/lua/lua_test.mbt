@@ -81,3 +81,9 @@ test "indentation uses base column, case-insensitive delimiters and prefix deden
   ignore(s.tokenize_line("end end"))
   assert_eq(s.indent("x"), 4)
 }
+
+///|
+test "a host token starting inside a surrogate pair supplies valid callback text" {
+  let state = @lua.State::new(is_special=word => word == "�abc")
+  assert_eq(state.read_raw("😀abc", 1, 2), (5, Some("variable-2")))
+}
