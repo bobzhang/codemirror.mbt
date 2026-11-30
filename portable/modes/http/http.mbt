@@ -48,7 +48,8 @@ fn status_style(line : String, start : Int32, end : Int32) -> String {
 }
 
 ///|
-fn State::read_token(
+/// Read one token, preserving the host's logical start of line.
+pub fn State::read_token(
   self : State,
   line : String,
   pos : Int32,
@@ -145,7 +146,7 @@ pub fn State::tokenize_line(
   line : String,
 ) -> Array[@tokenizer.Span] {
   if line.is_empty() {
-    self.phase = Body
+    self.blank_line()
   }
   @tokenizer.spans(line, pos => self.read_token(line, pos, pos == 0)).collect()
 }
@@ -161,4 +162,16 @@ pub fn State::tokenize_line(
 pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
   let state = State::new()
   @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
+}
+
+///|
+/// Copy the current lexical state.
+pub fn State::copy(self : State) -> State {
+  { ..self, }
+}
+
+///|
+/// An empty line separates the HTTP headers from the body.
+pub fn State::blank_line(self : State) -> Unit {
+  self.phase = Body
 }

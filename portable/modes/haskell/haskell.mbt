@@ -282,3 +282,26 @@ pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
   let state = State::new()
   @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }
+
+///|
+/// Copy the current lexical state.
+pub fn State::copy(self : State) -> State {
+  { ..self, }
+}
+
+///|
+/// Read one UTF-16 token and resolve keywords against the host's token start.
+pub fn State::read_token(
+  self : State,
+  line : String,
+  start : Int32,
+  pos : Int32,
+) -> (Int32, String?) {
+  let (end, style) = self.read(line, pos, _ => 1)
+  let token = @lexer.token_view(line[:], start, end)
+  if token.length() <= self.max_word {
+    (end, self.style(token.to_owned(), style))
+  } else {
+    (end, style)
+  }
+}

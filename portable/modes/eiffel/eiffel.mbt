@@ -143,3 +143,20 @@ pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
   let state = State::new()
   @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }
+
+///|
+/// Copy the current lexical state.
+pub fn State::copy(self : State) -> State {
+  { ..self, }
+}
+
+///|
+/// Read one raw UTF-16 token at the host cursor.
+pub fn State::read_code_unit_token(
+  self : State,
+  line : String,
+  start : Int32,
+  pos : Int32,
+) -> (Int32, String?) {
+  self.read_token(line, pos, start, _ => 1)
+}

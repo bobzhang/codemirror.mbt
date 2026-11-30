@@ -1,13 +1,16 @@
 ///|
-impl @mode.ModeState for State with fn copy(self) {
-  { ..self, }
+priv struct EditorState(@shared.State)
+
+///|
+impl @mode.ModeState for EditorState with fn copy(self) {
+  EditorState(self.0.copy())
 }
 
 ///|
-impl @mode.ModeState for State with fn token(self, stream) {
-  let (end, style) = self.read(stream.string, stream.pos, _ => 1)
+impl @mode.ModeState for EditorState with fn token(self, stream) {
+  let (end, style) = self.0.read_token(stream.string, stream.start, stream.pos)
   stream.pos = end
-  self.style(stream.current(), style)
+  style
 }
 
 ///|
@@ -21,10 +24,10 @@ pub fn register() -> Unit {
         }
       }
     }
-    let template = State::new(override_keywords=extra)
+    let template = @shared.State::new(override_keywords=extra)
     @mode.Mode::new(
       "haskell",
-      _ => { ..template, },
+      _ => EditorState(template.copy()),
       block_comment_start="{-",
       block_comment_end="-}",
       line_comment="--",

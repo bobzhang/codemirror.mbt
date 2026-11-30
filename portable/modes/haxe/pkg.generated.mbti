@@ -1,0 +1,37 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "bobzhang/codemirror-lang/modes/haxe"
+
+import {
+  "bobzhang/codemirror-lang/tokenizer",
+}
+
+// Values
+pub fn state_factory(indent_unit~ : Int32, local_vars~ : Array[String], global_vars~ : Array[String]) -> (Int32) -> State
+
+pub fn tokenize(String, tab_size? : Int32) -> Array[Array[@tokenizer.Span]]
+
+pub fn tokenize_hxml(String) -> Array[Array[@tokenizer.Span]]
+
+// Errors
+
+// Types and methods
+pub struct HxmlState {
+  // private fields
+}
+pub fn HxmlState::copy(Self) -> Self
+pub fn HxmlState::new() -> Self
+pub fn HxmlState::read_token(Self, String, Int32, Int32, sol~ : Bool) -> (Int32, String?)
+pub fn HxmlState::tokenize_line(Self, String) -> Array[@tokenizer.Span]
+
+pub struct State {
+  // private fields
+}
+pub fn State::copy(Self) -> Self
+pub fn State::indent(Self, String) -> Int32
+pub fn State::new(base_column? : Int32, indent_unit? : Int32) -> Self
+pub fn State::read_token(Self, String, Int32, Int32, sol~ : Bool, indentation~ : () -> Int32, column~ : () -> Int32) -> (Int32, String?)
+pub fn State::tokenize_line(Self, String, tab_size? : Int32) -> Array[@tokenizer.Span]
+
+// Type aliases
+
+// Traits

@@ -73,3 +73,23 @@ pub fn tokenize_hxml(text : String) -> Array[Array[@tokenizer.Span]] {
   let state = HxmlState::new()
   @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }
+
+///|
+/// Copy the state of a compiler options file.
+pub fn HxmlState::copy(self : HxmlState) -> HxmlState {
+  { ..self, }
+}
+
+///|
+/// Read one raw HXML token at the host cursor.
+pub fn HxmlState::read_token(
+  self : HxmlState,
+  line : String,
+  start : Int32,
+  pos : Int32,
+  sol~ : Bool,
+) -> (Int32, String?) {
+  let cursor : Cursor = { line, start, pos, }
+  let style = self.read(cursor, sol)
+  (cursor.pos, style)
+}

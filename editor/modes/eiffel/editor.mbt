@@ -1,13 +1,18 @@
 ///|
-impl @mode.ModeState for State with fn copy(self) {
-  { ..self, }
+priv struct EditorState(@shared.State)
+
+///|
+impl @mode.ModeState for EditorState with fn copy(self) {
+  EditorState(self.0.copy())
 }
 
 ///|
-impl @mode.ModeState for State with fn token(self, stream) {
-  let (end, style) = self.read_token(stream.string, stream.pos, stream.start, _ => {
-    1
-  })
+impl @mode.ModeState for EditorState with fn token(self, stream) {
+  let (end, style) = self.0.read_code_unit_token(
+    stream.string,
+    stream.start,
+    stream.pos,
+  )
   stream.pos = end
   style
 }
@@ -15,7 +20,11 @@ impl @mode.ModeState for State with fn token(self, stream) {
 ///|
 pub fn register() -> Unit {
   @mode.define_mode("eiffel", (_, _) => {
-    @mode.Mode::new("eiffel", _ => State::new(), line_comment="--")
+    @mode.Mode::new(
+      "eiffel",
+      _ => EditorState(@shared.State::new()),
+      line_comment="--",
+    )
   })
   @mode.define_mime("text/x-eiffel", @mode.ModeSpec::new("eiffel"))
 }
