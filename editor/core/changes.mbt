@@ -473,21 +473,41 @@ fn rebase_saved_selection(
   diff : Int32,
 ) -> Selection {
   fn rebase(pos : Pos) -> Pos {
-    if to < pos.line {
-      Pos::new(pos.line + diff, pos.ch)
-    } else if from < pos.line {
-      Pos::new(from, 0)
-    } else {
-      copy_pos(pos)
+    if pos.line > to && diff != 0 {
+      return Pos::new(pos.line + diff, pos.ch)
+    }
+    if from < pos.line && pos.line <= to {
+      return Pos::new(from, 0)
+    }
+    // Saved positions discard cursor affinity and coordinate measurements.
+    if pos.sticky is Some(_) ||
+      pos.outside != 0 ||
+      pos.x_rel != 0.0 ||
+      pos.hit_side {
+      return copy_pos(pos)
+    }
+    pos
+  }
+  // Copy the array on the first changed range. Exported history snapshots
+  // have their own range objects and can keep their original coordinates.
+  let mut ranges = selection.ranges
+  for i, range in selection.ranges {
+    let anchor = rebase(range.anchor)
+    let head = rebase(range.head)
+    if !physical_equal(anchor, range.anchor) ||
+      !physical_equal(head, range.head) ||
+      range.goal_column is Some(_) {
+      if physical_equal(ranges, selection.ranges) {
+        ranges = ranges.copy()
+      }
+      ranges[i] = Range::new(anchor, head)
     }
   }
-  // History snapshots may share this selection. Rebase into a new value.
-  Selection::new(
-    selection.ranges.map(range => {
-      Range::new(rebase(range.anchor), rebase(range.head))
-    }),
-    selection.prim_index,
-  )
+  if physical_equal(ranges, selection.ranges) {
+    selection
+  } else {
+    Selection::new(ranges, selection.prim_index)
+  }
 }
 
 ///|
@@ -504,7 +524,10 @@ fn rebase_hist_array(
   while i < array.length() {
     match array[i] {
       Sel(sub) => {
-        array[i] = Sel(rebase_saved_selection(sub, from, to, diff))
+        let rebased = rebase_saved_selection(sub, from, to, diff)
+        if !physical_equal(rebased, sub) {
+          array[i] = Sel(rebased)
+        }
         i += 1
       }
       Changes(sub) => {

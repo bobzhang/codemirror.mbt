@@ -28,6 +28,18 @@ function snapshot(cm) {
 }
 window.addonSnapshot = snapshot
 
+ADDON_CASES.selection_vertical_goal = place => {
+  const cm = CodeMirror(place, {value: "one line"})
+  cm.setCursor(0, 0)
+  // Cache the selection before moving up at the document boundary.
+  cm.doc.sel.primary()
+  cm.execCommand("goLineUp")
+  const listed = cm.listSelections()[0]
+  const primary = cm.doc.sel.primary()
+  return JSON.stringify([listed === primary, typeof listed.goalColumn,
+    listed.goalColumn === primary.goalColumn, cm.getCursor().line, cm.getCursor().ch])
+}
+
 ADDON_CASES.selection_cross_line_replace = place => {
   const out = []
   for (const selectionsMayTouch of [false, true]) {

@@ -75,10 +75,17 @@ test "undo in a linked document restores the saved multi-selection after two ext
   let (exported, _) = linked.get_history()
   for event in exported {
     if event is Sel(selection) {
+      selection.primary().set_goal_column(12345)
       let beyond_end = @core.Pos::new(100, 0)
       selection.ranges[selection.prim_index] = @core.Range::new(
         beyond_end, beyond_end,
       )
+    }
+  }
+  let (live, _) = linked.get_history()
+  for event in live {
+    if event is Sel(selection) {
+      assert_true(selection.primary().goal_column != Some(12345))
     }
   }
   linked.undo()

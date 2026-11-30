@@ -40,6 +40,10 @@ test "insert, delete and replace at every scalar boundary agree with flat UTF-16
           let head = mapped.primary().head
           let want = pos_at(changed, expected)
           assert_eq((head.line, head.ch), (want.line, want.ch))
+          let backward = @selection.simple_selection(pos_at(source, offset)).after_replace(
+            to, from, lines,
+          )
+          assert_true(backward.equals(mapped))
           assert_true(mapped.primary().empty())
         }
       }

@@ -2,7 +2,7 @@
 pub struct Range {
   anchor : Pos
   head : Pos
-  goal_column : Double?
+  mut goal_column : Double?
 }
 
 ///|
@@ -86,8 +86,14 @@ pub fn Range::new(anchor : Pos, head : Pos) -> Range {
 }
 
 ///|
-pub fn Range::with_goal_column(self : Range, column : Double) -> Range {
-  { ..self, goal_column: Some(column), }
+pub fn Range::set_goal_column(self : Range, column : Double) -> Unit {
+  self.goal_column = Some(column)
+}
+
+///|
+/// Copy the range and its vertical movement goal. Positions are immutable.
+pub fn Range::copy(self : Range) -> Range {
+  { anchor: self.anchor, head: self.head, goal_column: self.goal_column, }
 }
 
 ///|

@@ -19,6 +19,7 @@ pub fn Selection::after_replace(
   text : ArrayView[String],
   allow_touching~ : Bool = false,
 ) -> Selection {
+  let (from, to) = if cmp(from, to) > 0 { (to, from) } else { (from, to) }
   if from == to && (text is [] || text is [""]) {
     return self
   }

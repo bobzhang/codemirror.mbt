@@ -49,15 +49,16 @@ pub impl Show for Pos
 pub struct Range {
   anchor : Pos
   head : Pos
-  goal_column : Double?
+  mut goal_column : Double?
 }
 pub fn Range::anchor(Self) -> Pos
+pub fn Range::copy(Self) -> Self
 pub fn Range::empty(Self) -> Bool
 pub fn Range::from(Self) -> Pos
 pub fn Range::head(Self) -> Pos
 pub fn Range::new(Pos, Pos) -> Self
+pub fn Range::set_goal_column(Self, Double) -> Unit
 pub fn Range::to(Self) -> Pos
-pub fn Range::with_goal_column(Self, Double) -> Self
 
 pub struct Selection {
   ranges : Array[Range]

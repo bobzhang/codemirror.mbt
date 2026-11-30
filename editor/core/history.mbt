@@ -346,8 +346,7 @@ fn copy_history_array(
         let selection = if instantiate_sel {
           s.deep_copy()
         } else {
-          // Positions and ranges are immutable; callers may edit the exported array.
-          Selection::new(s.ranges.copy(), s.prim_index)
+          Selection::new(s.ranges.map(r => r.copy()), s.prim_index)
         }
         copy.push(Sel(selection))
       }
