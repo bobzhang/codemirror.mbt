@@ -9,10 +9,13 @@
 //     baseline.html (with upstream's addon scripts); the transcripts must
 //     match. Mismatching cases are retried once on fresh pages, since a few
 //     depend on timers.
+//  3. Build the release Pages demo and exercise its editable examples.
 import { chromium } from "playwright"
-import { spawn } from "node:child_process"
+import { execFileSync, spawn } from "node:child_process"
 import { readdir } from "node:fs/promises"
+import { checkPagesDemo } from "./pages.test.mjs"
 
+execFileSync("./site/build.sh", { stdio: "inherit" })
 const port = 8765
 const base = `http://localhost:${port}/test/`
 const server = spawn("python3", ["-m", "http.server", String(port)], { stdio: "ignore" })
@@ -126,6 +129,14 @@ await overlayPage.evaluate(() => {
   if (style !== "keyword" || stream.pos !== 1) throw new Error("Invalid overlay span")
 })
 await overlayPage.close()
+
+try {
+  await checkPagesDemo(browser, new URL("../_site/", base).href)
+  console.log("GitHub Pages demo: OK")
+} catch (error) {
+  console.error(error)
+  ok = false
+}
 
 await browser.close()
 server.kill()
