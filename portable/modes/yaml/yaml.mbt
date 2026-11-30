@@ -41,7 +41,8 @@ priv struct KeySearch {
 ///|
 fn key_end(cache : Ref[KeySearch?], line : StringView, start : Int32) -> Int32? {
   let scan = match cache.val {
-    Some(scan) if scan.line.length() == line.length() &&
+    Some(scan) if scan.line.start_offset() == line.start_offset() &&
+      scan.line.length() == line.length() &&
       physical_equal(scan.line.data(), line.data()) => scan
     _ => {
       let scan = {
@@ -165,6 +166,28 @@ fn keyword(line : StringView, pos : Int32) -> Bool {
   ["true", "false", "yes", "no", "on", "off"].any(k => {
     word.equal_ignore_ascii_case(k)
   })
+}
+
+///|
+/// Read an editor token with its current virtual line start and indentation.
+pub fn State::read_code_unit(
+  self : State,
+  line : StringView,
+  pos : Int32,
+  sol : Bool,
+  indentation : () -> Int32,
+) -> (Int32, String?) {
+  let token = self.read_token(line, pos, sol, indentation, _ => 1)
+  if token.0 >= line.length() {
+    self.editor_key_search.val = None
+  }
+  token
+}
+
+///|
+/// Copy the current lexical state.
+pub fn State::copy(self : State) -> State {
+  { ..self, editor_key_search: { val: None, }, }
 }
 
 ///|

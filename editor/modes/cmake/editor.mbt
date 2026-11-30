@@ -1,19 +1,24 @@
 ///|
-impl @mode.ModeState for State with fn copy(self) {
-  { ..self, }
+priv struct Editor {
+  state : State
 }
 
 ///|
-impl @mode.ModeState for State with fn token(self, stream) {
-  @lexer.editor_token(stream, (input, pos) => {
-    self.read_token(input.line, input.width, pos)
-  })
+impl @mode.ModeState for Editor with fn copy(self) {
+  { state: self.state.copy(), }
+}
+
+///|
+impl @mode.ModeState for Editor with fn token(self, stream) {
+  let (end, style) = self.state.read_code_unit(stream.string[:], stream.pos)
+  stream.pos = end
+  style
 }
 
 ///|
 pub fn register() -> Unit {
   @mode.define_mode("cmake", (_, _) => {
-    @mode.Mode::new("cmake", _ => State::new())
+    @mode.Mode::new("cmake", _ => Editor::{ state: State::new(), })
   })
   @mode.define_mime("text/x-cmake", @mode.ModeSpec::new("cmake"))
 }

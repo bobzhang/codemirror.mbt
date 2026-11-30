@@ -102,7 +102,7 @@ fn word_style(line : String, start : Int32, end : Int32) -> String? {
 }
 
 ///|
-fn State::read_token(
+pub fn State::read_code_unit(
   self : State,
   line : String,
   start : Int32,
@@ -279,11 +279,11 @@ pub fn State::tokenize_line(
   line : String,
 ) -> Array[@tokenizer.Span] {
   @lexer.spans_from_code_units(line, pos => {
-    let (end, style) = self.read_token(line, pos, pos, pos == 0)
+    let (end, style) = self.read_code_unit(line, pos, pos, pos == 0)
     // An empty string token hands a substitution or nested quote to its
     // new top frame, which advances at the same position.
     if end == pos {
-      self.read_token(line, pos, pos, pos == 0)
+      self.read_code_unit(line, pos, pos, pos == 0)
     } else {
       (end, style)
     }
@@ -301,4 +301,25 @@ pub fn State::tokenize_line(
 pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
   let s = State::new()
   @tokenizer.lines(text).map(line => s.tokenize_line(line)).collect()
+}
+
+///|
+/// Return the shell completion vocabulary in registration order.
+pub fn hint_words() -> Iter[String] {
+  common_atoms
+  .iter()
+  .concat(common_keywords.iter())
+  .concat(common_commands.iter())
+}
+
+///|
+/// Number of active quoting and substitution frames.
+pub fn State::depth(self : State) -> Int32 {
+  self.tokens.length()
+}
+
+///|
+/// Copy the current lexical state.
+pub fn State::copy(self : State) -> State {
+  { tokens: self.tokens.copy(), }
 }

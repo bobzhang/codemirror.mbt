@@ -148,3 +148,19 @@ pub fn State::raw_line_reader(
     (_, pos) => self.read_token(text, _ => 1, pos)
   })
 }
+
+///|
+/// Advance one token from a raw UTF-16 offset.
+pub fn State::read_code_unit(
+  self : State,
+  line : StringView,
+  pos : Int32,
+) -> (Int32, String?) {
+  self.read_token(line, _ => 1, pos)
+}
+
+///|
+/// Copy the current lexical state.
+pub fn State::copy(self : State) -> State {
+  { ..self, }
+}
