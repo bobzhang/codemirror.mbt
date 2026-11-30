@@ -141,8 +141,20 @@ fn range_to(r : @core.Range) -> JsVal {
     }
     return cached
   }
-  let v = j("Range").call2(pos_to(r.anchor()), pos_to(r.head()))
+  let v = make_js_range(r, pos_to)
   holder.set_hidden("__js", v)
+  v
+}
+
+///|
+fn make_js_range(r : @core.Range, convert_pos : (@core.Pos) -> JsVal) -> JsVal {
+  let anchor = convert_pos(r.anchor)
+  let head = if physical_equal(r.anchor, r.head) {
+    anchor
+  } else {
+    convert_pos(r.head)
+  }
+  let v = j("Range").call2(anchor, head)
   match r.goal_column {
     Some(g) => v.set("goalColumn", js_num(g))
     None => ()

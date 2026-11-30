@@ -135,7 +135,10 @@ fn hist_events_to(evs : Array[@core.HistEvent]) -> JsVal {
       match e {
         Sel(s) => {
           let o = JsVal::object()
-          o.set("ranges", js_array(s.ranges().map(range_to)))
+          o.set(
+            "ranges",
+            js_array(s.ranges().map(r => make_js_range(r, pos_to_fresh))),
+          )
           o.set("primIndex", js_int(s.prim_index()))
           o
         }
@@ -148,8 +151,8 @@ fn hist_events_to(evs : Array[@core.HistEvent]) -> JsVal {
               .changes()
               .map(ch => {
                 let x = JsVal::object()
-                x.set("from", pos_to(ch.from()))
-                x.set("to", pos_to(ch.to()))
+                x.set("from", pos_to_fresh(ch.from()))
+                x.set("to", pos_to_fresh(ch.to()))
                 x.set("text", js_str_array(ch.text()))
                 x
               }),

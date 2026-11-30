@@ -70,13 +70,17 @@ pub fn extend_selections(
   origin? : String,
   bias? : Int32,
 ) -> Unit {
+  set_selection(doc, extended_selection(doc, heads), scroll~, origin?, bias?)
+}
+
+///|
+fn extended_selection(doc : Doc, heads : Array[Pos]) -> Selection {
   let extend_ = doc_extend_flag(doc)
   let out = []
   for i, r in doc.sel.ranges {
     out.push(extend_range(r, heads[i], None, extend_))
   }
-  let new_sel = normalize_selection(doc.cm, out, doc.sel.prim_index)
-  set_selection(doc, new_sel, scroll~, origin?, bias?)
+  normalize_selection(doc.cm, out, doc.sel.prim_index)
 }
 
 ///|
@@ -153,7 +157,7 @@ fn set_selection_replace_history(
   let done = doc.history.done
   match done.last() {
     Some(Sel(_)) => {
-      done[done.length() - 1] = Sel(sel)
+      done[done.length() - 1] = Sel(snapshot_selection(sel))
       set_selection_no_undo(doc, sel, scroll~, origin?)
     }
     _ => set_selection(doc, sel, scroll~, origin?)
@@ -171,6 +175,15 @@ pub fn set_selection(
   clear_redo~ : Bool = true,
 ) -> Unit {
   set_selection_no_undo(doc, sel, scroll~, origin?, bias?)
+  record_current_selection(doc, origin, clear_redo~)
+}
+
+///|
+fn record_current_selection(
+  doc : Doc,
+  origin : String?,
+  clear_redo~ : Bool = true,
+) -> Unit {
   add_selection_to_history(
     doc,
     doc.sel,

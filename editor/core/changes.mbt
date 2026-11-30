@@ -248,7 +248,7 @@ fn make_change_from_history(
       Some(compute_sel_after_change(doc, change))
     } else {
       match source.last() {
-        Some(Sel(s)) => Some(s)
+        Some(Sel(s)) => Some(snapshot_selection(s))
         _ => None
       }
     }

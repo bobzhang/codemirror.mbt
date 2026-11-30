@@ -28,6 +28,20 @@ function snapshot(cm) {
 }
 window.addonSnapshot = snapshot
 
+ADDON_CASES.linked_history_cursor = () => {
+  const parent = new CodeMirror.Doc("abcdef\n123\nxyz")
+  const child = parent.linkedDoc()
+  child.setCursor(0, 2)
+  child.replaceRange("Q", CodeMirror.Pos(0, 0))
+  parent.replaceRange("Z", CodeMirror.Pos(2, 2))
+  const saved = child.getHistory().done.at(-1).ranges[0].head
+  const shared = saved === child.getCursor()
+  saved.sticky = "before"
+  const current = child.getCursor()
+  child.undo()
+  return JSON.stringify([shared, current.ch, current.sticky, child.getCursor().ch])
+}
+
 ADDON_CASES.selection_vertical_goal = place => {
   const cm = CodeMirror(place, {value: "one line"})
   cm.setCursor(0, 0)
@@ -38,6 +52,21 @@ ADDON_CASES.selection_vertical_goal = place => {
   const primary = cm.doc.sel.primary()
   return JSON.stringify([listed === primary, typeof listed.goalColumn,
     listed.goalColumn === primary.goalColumn, cm.getCursor().line, cm.getCursor().ch])
+}
+
+ADDON_CASES.selection_vertical_goal_after_undo = place => {
+  const cm = CodeMirror(place, {value: "abcdef\nx\nabcdef"})
+  cm.setCursor(0, 5)
+  cm.execCommand("goLineDown")
+  const onShortLine = cm.getCursor().ch
+  const goal = cm.listSelections()[0].goalColumn
+  const saved = cm.getHistory().done.at(-1).ranges[0].goalColumn
+  cm.replaceRange("!", CodeMirror.Pos(2, 6))
+  cm.undo()
+  const restored = cm.listSelections()[0].goalColumn
+  cm.execCommand("goLineDown")
+  return JSON.stringify([onShortLine, typeof goal, saved === goal, restored === goal,
+    cm.getCursor().line, cm.getCursor().ch])
 }
 
 ADDON_CASES.selection_cross_line_replace = place => {

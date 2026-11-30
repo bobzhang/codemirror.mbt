@@ -94,6 +94,24 @@ test "undo in a linked document restores the saved multi-selection after two ext
 }
 
 ///|
+test "mutating a retained selection array cannot change linked undo or redo" {
+  let parent = @core.Doc::new("abcdef\n123\nxyz")
+  let child = parent.linked_doc()
+  child.set_cursor(@core.Pos::new(0, 2))
+  let previous = child.list_selections()
+  child.replace_range("Q", @core.Pos::new(0, 0))
+  let current = child.list_selections()
+  parent.replace_range("Z", @core.Pos::new(2, 2))
+  let other = @core.Pos::new(0, 5)
+  previous[0] = @core.Range::new(other, other)
+  child.undo()
+  assert_eq(child.get_cursor().ch, 2)
+  current[0] = @core.Range::new(other, other)
+  child.redo()
+  assert_eq(child.get_cursor().ch, 3)
+}
+
+///|
 test "empty change-object text retains the supplied end position" {
   let from = @core.Pos::new(1, 2)
   let to = @core.Pos::new(4, 3, sticky=After)

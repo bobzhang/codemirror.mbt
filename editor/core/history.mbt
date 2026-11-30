@@ -156,7 +156,7 @@ fn add_change_to_history(
       }
     }
   }
-  hist.done.push(Sel(sel_after))
+  hist.done.push(Sel(snapshot_selection(sel_after)))
   hist.max_generation += 1
   hist.generation = hist.max_generation
   hist.last_mod_time = time
@@ -217,7 +217,7 @@ fn add_selection_to_history(
       _ => false
     })
   if merge && hist.done.length() > 0 {
-    hist.done[hist.done.length() - 1] = Sel(sel)
+    hist.done[hist.done.length() - 1] = Sel(snapshot_selection(sel))
   } else {
     push_selection_to_history(sel, hist.done)
   }
@@ -230,11 +230,17 @@ fn add_selection_to_history(
 }
 
 ///|
+/// History owns its range array and vertical goals. Cursor positions are immutable.
+fn snapshot_selection(sel : Selection) -> Selection {
+  Selection::new(sel.ranges.map(r => r.copy()), sel.prim_index)
+}
+
+///|
 fn push_selection_to_history(sel : Selection, dest : Array[HistEvent]) -> Unit {
-  match dest.last() {
-    Some(Sel(top)) => if !top.equals(sel) { dest.push(Sel(sel)) }
-    _ => dest.push(Sel(sel))
+  if dest.last() is Some(Sel(top)) && top.equals(sel) {
+    return
   }
+  dest.push(Sel(snapshot_selection(sel)))
 }
 
 ///|
@@ -346,7 +352,7 @@ fn copy_history_array(
         let selection = if instantiate_sel {
           s.deep_copy()
         } else {
-          Selection::new(s.ranges.map(r => r.copy()), s.prim_index)
+          snapshot_selection(s)
         }
         copy.push(Sel(selection))
       }
