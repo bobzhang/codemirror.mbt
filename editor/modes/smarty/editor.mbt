@@ -8,7 +8,7 @@ priv struct Editor {
 
 ///|
 impl @mode.ModeState for Editor with fn copy(self) {
-  { ..self, state: self.state.copy(), base: self.base.copy(), }
+  { ..self, state: self.state.copy_for_editor(), base: self.base.copy(), }
 }
 
 ///|
@@ -74,7 +74,7 @@ pub fn register() -> Unit {
       _ => {
         let st : Editor = {
           visible_prefix,
-          state: template.copy(),
+          state: template.copy_for_editor(),
           base_mode,
           base: @mode.start_state(base_mode),
         }
