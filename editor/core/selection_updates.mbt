@@ -154,7 +154,9 @@ fn set_selection_replace_history(
   match done.last() {
     Some(Sel(_)) => {
       done[done.length() - 1] = Sel(sel)
+      doc.history.pending_owner = Some(doc.id)
       set_selection_no_undo(doc, sel, scroll~, origin?)
+      doc.update_pending_selection()
     }
     _ => set_selection(doc, sel, scroll~, origin?)
   }

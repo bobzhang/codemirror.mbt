@@ -5,6 +5,7 @@ fn History::new(prev : History?) -> History {
   {
     done: [],
     undone: [],
+    pending_owner: None,
     undo_depth: match prev {
       Some(p) => p.undo_depth
       None => 1 << 30
@@ -158,6 +159,7 @@ fn add_change_to_history(
     }
   }
   hist.done.push(Sel(sel_after))
+  hist.pending_owner = Some(doc.id)
   hist.max_generation += 1
   hist.generation = hist.max_generation
   hist.last_mod_time = time
@@ -222,6 +224,9 @@ fn add_selection_to_history(
   } else {
     push_selection_to_history(sel, hist.done)
   }
+  if hist.done.last() is Some(Sel(last)) && physical_equal(last, sel) {
+    hist.pending_owner = Some(doc.id)
+  }
   hist.last_sel_time = @js.now()
   hist.last_sel_origin = origin
   hist.last_sel_op = op_id
@@ -237,11 +242,38 @@ fn snapshot_selection(sel : Selection) -> Selection {
 }
 
 ///|
+fn same_saved_selection(a : Selection, b : Selection) -> Bool {
+  guard a.equals(b) else { return false }
+  fn same_measurement(p : Pos, q : Pos) {
+    p.x_rel == q.x_rel && p.outside == q.outside && p.hit_side == q.hit_side
+  }
+  for i, r in a.ranges {
+    let other = b.ranges[i]
+    if r.goal_column != other.goal_column ||
+      !same_measurement(r.anchor, other.anchor) ||
+      !same_measurement(r.head, other.head) {
+      return false
+    }
+  }
+  true
+}
+
+///|
 /// Only a trailing selection can follow a live range. Capture that exact
-/// selection before appending an event or rebasing a linked document.
+/// selection before appending another event.
 fn freeze_pending_selection(stack : Array[HistEvent]) -> Unit {
   if stack.last() is Some(Sel(sel)) {
     stack[stack.length() - 1] = Sel(snapshot_selection(sel))
+  }
+}
+
+///|
+fn Doc::update_pending_selection(self : Doc) -> Unit {
+  let hist = self.history
+  if hist.pending_owner == Some(self.id) &&
+    hist.done.last() is Some(Sel(last)) &&
+    !physical_equal(last, self.sel) {
+    hist.done[hist.done.length() - 1] = Sel(self.sel)
   }
 }
 
@@ -354,19 +386,11 @@ fn merge_old_spans(
 fn copy_history_array(
   events : Array[HistEvent],
   new_group? : Array[Int32],
-  instantiate_sel~ : Bool = false,
 ) -> Array[HistEvent] {
   let copy = []
   for event in events {
     match event {
-      Sel(s) => {
-        let selection = if instantiate_sel {
-          s.deep_copy()
-        } else {
-          snapshot_selection(s)
-        }
-        copy.push(Sel(selection))
-      }
+      Sel(s) => copy.push(Sel(snapshot_selection(s)))
       Changes(ev) => {
         let new_changes = []
         for change in ev.changes {

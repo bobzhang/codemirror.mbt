@@ -152,6 +152,11 @@ examines a single UTF-16 code unit on either side of the delimiter.
   expecting no `sticky` key. Fresh objects also keep later changes to your
   own object from silently affecting the editor's selection.
 
+- **Serialized cursor goals.** The editor preserves the preferred horizontal
+  column for vertical movement across a `getHistory()` / `setHistory()` round trip.
+  CodeMirror 5 drops this value on import. After undo on a short line, the
+  MoonBit editor can return to the original column on the next long line.
+
 ## Layout
 
 The workspace has two sibling modules. `portable/` contains the cross-platform

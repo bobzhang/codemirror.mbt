@@ -583,8 +583,12 @@ pub fn Doc::set_history(
 ) -> Unit {
   let hist = History::new(Some(self.history))
   self.history = hist
-  hist.done = copy_history_array(done.copy(), instantiate_sel=true)
-  hist.undone = copy_history_array(undone.copy(), instantiate_sel=true)
+  hist.done = copy_history_array(done)
+  hist.undone = copy_history_array(undone)
+  if hist.done.last() is Some(Sel(last)) && same_saved_selection(last, self.sel) {
+    hist.pending_owner = Some(self.id)
+    self.update_pending_selection()
+  }
 }
 
 ///|
@@ -981,7 +985,7 @@ pub fn Doc::copy(self : Doc, copy_history~ : Bool = false) -> Doc {
   )
   doc.scroll_top = self.scroll_top
   doc.scroll_left = self.scroll_left
-  doc.sel = self.sel
+  doc.sel = snapshot_selection(self.sel)
   doc.extending = false
   if copy_history {
     doc.history.undo_depth = self.history.undo_depth
@@ -1049,6 +1053,17 @@ pub fn Doc::unlink_doc(self : Doc, other : Doc) -> Unit {
       self.history.undone,
       new_group=split_ids,
     )
+    if self.history.pending_owner is Some(owner) && split_ids.contains(owner) {
+      freeze_pending_selection(self.history.done)
+      self.history.pending_owner = None
+      other.history.pending_owner = Some(owner)
+      other.update_pending_selection()
+      linked_docs(
+        other,
+        (d, _) => d.update_pending_selection(),
+        shared_hist_only=true,
+      )
+    }
   }
 }
 

@@ -170,6 +170,71 @@ test "shared history captures the originating document's goal at equal coordinat
 }
 
 ///|
+test "exported history restores vertical goals and cursor affinity on import" {
+  let doc = @core.Doc::new("abcdef")
+  doc.set_cursor(@core.Pos::new(0, 2, sticky=Before))
+  doc.selection().primary().set_goal_column(45)
+  doc.replace_range("Q", @core.Pos::new(0, 0))
+  let (done, undone) = doc.get_history()
+  doc.set_history(done, undone)
+  doc.undo()
+  assert_eq(doc.selection().primary().goal_column, Some(45))
+  assert_eq(doc.get_cursor().sticky, Some(Before))
+}
+
+///|
+test "copying a document keeps its live cursor and pending history independent" {
+  let original = @core.Doc::new("abcdef")
+  original.set_cursor(@core.Pos::new(0, 2))
+  original.selection().primary().set_goal_column(30)
+  let copy = original.copy(copy_history=true)
+  copy.selection().primary().set_goal_column(45)
+  assert_eq(original.selection().primary().goal_column, Some(30))
+  copy.replace_range("Q", @core.Pos::new(0, 0))
+  copy.undo()
+  assert_eq(copy.selection().primary().goal_column, Some(45))
+}
+
+///|
+test "the originating document keeps its pending goal after a shared history splits" {
+  for child_owns in [false, true] {
+    let doc = @core.Doc::new("abcdef")
+    let child = doc.linked_doc(shared_hist=true)
+    let (owner, other) = if child_owns { (child, doc) } else { (doc, child) }
+    owner.set_cursor(@core.Pos::new(0, 2))
+    owner.selection().primary().set_goal_column(30)
+    doc.unlink_doc(child)
+    owner.selection().primary().set_goal_column(45)
+    owner.replace_range("Q", @core.Pos::new(0, 0))
+    owner.undo()
+    assert_eq(owner.selection().primary().goal_column, Some(45))
+    let (past, _) = other.get_history()
+    guard past.last() is Some(Sel(snapshot)) else {
+      fail("missing split selection")
+    }
+    assert_eq(snapshot.primary().goal_column, Some(30))
+  }
+}
+
+///|
+test "linked edits leave a pending goal live until its owner's next edit or movement" {
+  let parent = @core.Doc::new("abc\ndef")
+  let child = parent.linked_doc()
+  child.set_cursor(@core.Pos::new(0, 2))
+  child.selection().primary().set_goal_column(45)
+  parent.replace_range("Z", @core.Pos::new(1, 2))
+  child.selection().primary().set_goal_column(50)
+  child.replace_range("Q", @core.Pos::new(1, 0))
+  child.undo()
+  assert_eq(child.selection().primary().goal_column, Some(50))
+  parent.replace_range("T", @core.Pos::new(1, 0))
+  child.selection().primary().set_goal_column(60)
+  child.set_cursor(@core.Pos::new(0, 0))
+  child.undo_selection()
+  assert_eq(child.selection().primary().goal_column, Some(60))
+}
+
+///|
 test "empty change-object text retains the supplied end position" {
   let from = @core.Pos::new(1, 2)
   let to = @core.Pos::new(4, 3, sticky=After)

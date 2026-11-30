@@ -131,8 +131,7 @@ fn make_change_inner(doc : Doc, change : ChangeObj) -> Unit {
     cmp(change.from, change.to) == 0 {
     return
   }
-  let mapped = compute_sel_after_change(doc, change)
-  let sel_after = if mapped.equals(doc.sel) { doc.sel } else { mapped }
+  let sel_after = compute_sel_after_change(doc, change)
   add_change_to_history(
     doc,
     change,
@@ -198,13 +197,14 @@ fn make_change_from_history(
   if i == source.length() {
     return
   }
+  hist.pending_owner = None
   hist.last_origin = None
   hist.last_sel_origin = None
   let mut event : ChangeEvent? = None
   while true {
     match source.pop() {
       Some(Sel(s)) => {
-        push_selection_to_history(s, dest)
+        push_selection_to_history(snapshot_selection(s), dest)
         if allow_selection_only && !s.equals(doc.sel) {
           set_selection(doc, s, clear_redo=false)
           return
@@ -250,9 +250,12 @@ fn make_change_from_history(
       Some(compute_sel_after_change(doc, change))
     } else {
       match source.last() {
-        Some(Sel(s)) => Some(s)
+        Some(Sel(s)) => Some(snapshot_selection(s))
         _ => None
       }
+    }
+    if i == 0 && type_ == "undo" && after is Some(_) {
+      hist.pending_owner = Some(doc.id)
     }
     make_change_single_doc(
       doc,
@@ -334,6 +337,7 @@ fn make_change_single_doc(
       }
     None => ()
   }
+  defer doc.update_pending_selection()
   if change.to.line < doc.first {
     shift_doc(
       doc,
@@ -543,15 +547,17 @@ fn rebase_hist_array(
   from : Int32,
   to : Int32,
   diff : Int32,
+  live_tail~ : Bool = false,
 ) -> Unit {
-  freeze_pending_selection(array)
   let mut i = 0
   while i < array.length() {
     match array[i] {
       Sel(sub) => {
-        let rebased = rebase_saved_selection(sub, from, to, diff)
-        if !physical_equal(rebased, sub) {
-          array[i] = Sel(rebased)
+        if !live_tail || i + 1 < array.length() {
+          let rebased = rebase_saved_selection(sub, from, to, diff)
+          if !physical_equal(rebased, sub) {
+            array[i] = Sel(rebased)
+          }
         }
         i += 1
       }
@@ -585,7 +591,13 @@ fn rebase_hist(hist : History, change : ChangeObj) -> Unit {
   let from = change.from.line
   let to = change.to.line
   let diff = change.text.length() - (to - from) - 1
-  rebase_hist_array(hist.done, from, to, diff)
+  rebase_hist_array(
+    hist.done,
+    from,
+    to,
+    diff,
+    live_tail=hist.pending_owner is Some(_),
+  )
   rebase_hist_array(hist.undone, from, to, diff)
 }
 

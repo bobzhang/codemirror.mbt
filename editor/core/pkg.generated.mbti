@@ -761,6 +761,7 @@ pub struct History {
   mut last_sel_origin : String?
   mut generation : Int32
   mut max_generation : Int32
+  // private fields
 }
 pub fn History::done(Self) -> Array[HistEvent]
 pub fn History::generation(Self) -> Int32

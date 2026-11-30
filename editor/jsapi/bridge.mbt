@@ -173,7 +173,7 @@ fn hist_events_of(v : JsVal) -> Array[@core.HistEvent] {
       let p = e.get("primIndex")
       Sel(
         @core.Selection::from_ranges(
-          ranges_of(e.get("ranges")),
+          ranges_of(e.get("ranges"), from_history=true),
           if p.is_number() {
             p.as_int()
           } else {
@@ -188,8 +188,8 @@ fn hist_events_of(v : JsVal) -> Array[@core.HistEvent] {
           Array::makei(cs.length(), k => {
             let c = cs.index(k)
             @core.HistChange::new(
-              pos_of(c.get("from")),
-              pos_of(c.get("to")),
+              history_pos_of(c.get("from")),
+              history_pos_of(c.get("to")),
               str_array_of(c.get("text")),
             )
           }),
