@@ -286,3 +286,31 @@ test "clearing the last fold in a chain restores the visible start line" {
   last.clear()
   assert_eq(doc.height(), 2.0)
 }
+
+///|
+test "redo from the parent repeats the slice's original full replacement" {
+  let parent = @core.Doc::new("aaa\nbbb\nccc")
+  let slice = parent.linked_doc(from=1, to=2, shared_hist=true)
+  let mark = slice.mark_text(
+    @core.Pos::new(1, 0),
+    @core.Pos::new(1, 3),
+    options=@core.MarkOptions::new(inclusive_left=true, inclusive_right=true),
+  )
+  slice.set_value("X")
+  assert_true(mark.find_range() is None)
+  parent.undo()
+  assert_true(mark.find_range() is Some(_))
+  parent.redo()
+  assert_true(mark.find_range() is None)
+}
+
+///|
+test "undo of set_value retains the current first line handle" {
+  let doc = @core.Doc::new("old")
+  doc.set_value("new")
+  let line = doc.get_line_handle(0).unwrap()
+  doc.undo()
+  assert_true(physical_equal(line, doc.get_line_handle(0).unwrap()))
+  doc.redo()
+  assert_true(physical_equal(line, doc.get_line_handle(0).unwrap()))
+}

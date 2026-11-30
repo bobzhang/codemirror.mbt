@@ -34,6 +34,7 @@ fn history_change_from_change(doc : Doc, change : ChangeObj) -> HistChange {
     to: change_end(change),
     text: get_between(doc, change.from, change.to),
     origin: None,
+    full: change.full,
     spans: Map([]),
   }
   attach_local_spans(doc, hist_change, change.from.line, change.to.line + 1)
@@ -49,7 +50,13 @@ fn history_change_from_change(doc : Doc, change : ChangeObj) -> HistChange {
 
 ///|
 fn HistChange::to_change(self : HistChange) -> ChangeObj {
-  ChangeObj::new(self.from, self.to, self.text, origin?=self.origin)
+  ChangeObj::new(
+    self.from,
+    self.to,
+    self.text,
+    origin?=self.origin,
+    full=self.full,
+  )
 }
 
 ///|
@@ -384,6 +391,7 @@ fn copy_history_array(
             to: change.to,
             text: change.text,
             origin: None,
+            full: change.full,
             spans: Map([]),
           }
           match new_group {

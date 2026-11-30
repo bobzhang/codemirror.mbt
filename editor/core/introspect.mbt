@@ -193,7 +193,7 @@ pub fn HistChange::new(
   to : Pos,
   text : Array[String],
 ) -> HistChange {
-  { from, to, text, origin: None, spans: Map([]), }
+  { from, to, text, origin: None, full: false, spans: Map([]), }
 }
 
 ///|

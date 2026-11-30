@@ -379,6 +379,11 @@ fn make_change_single_doc(
       )
     None => stretched
   }
+  // History replays ranges in place to retain line handles. The full-edit
+  // flag above is needed to reproduce which markers disappeared.
+  if history is Some(_) && change.full {
+    change = { ..change, full: false, }
+  }
   let sel_after = match sel_after {
     Some(s) => s
     None => compute_sel_after_change(doc, change)

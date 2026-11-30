@@ -738,6 +738,7 @@ pub struct HistChange {
   text : Array[String]
   mut origin : String?
   spans : Map[Int32, Map[Int32, Array[MarkedSpan]]]
+  // private fields
 }
 pub fn HistChange::from(Self) -> @selection.Pos
 pub fn HistChange::new(@selection.Pos, @selection.Pos, Array[String]) -> Self
