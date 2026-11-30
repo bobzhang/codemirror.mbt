@@ -96,10 +96,14 @@
 </div>
 <div id="editor"></div>
 <div id="status">Move the cursor to see token information.</div>
-<script src="../_build/js/debug/build/bobzhang/codemirror/demo/demo.js" onerror="this.dataset.missing = 'true'"></script>
+<script>
+  const buildRoot = location.pathname.includes("/editor/demo/") ? "../../_build/" : "../_build/"
+  const buildVersion = "?v=" + Date.now()
+  document.write('<script src="' + buildRoot + 'js/debug/build/bobzhang/codemirror/demo/demo.js' + buildVersion + '" onerror="this.dataset.missing = 1"><\/script>')
+</script>
 <script>
   if (document.currentScript.previousElementSibling.dataset.missing)
-    document.write('<script src="../_build/js/debug/build/demo/demo.js"><\/script>')
+    document.write('<script src="../_build/js/debug/build/demo/demo.js' + buildVersion + '"><\/script>')
 </script>
 </body>
 </html>

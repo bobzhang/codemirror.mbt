@@ -11,10 +11,14 @@
   window.onerror = function(e) { errored.push(e) }
 </script>
 
-<script src="../_build/js/debug/build/bobzhang/codemirror/bundle/bundle.js" onerror="this.dataset.missing = 'true'"></script>
+<script>
+  const buildRoot = location.pathname.includes("/editor/test/") ? "../../_build/" : "../_build/"
+  const buildVersion = "?v=" + Date.now()
+  document.write('<script src="' + buildRoot + 'js/debug/build/bobzhang/codemirror/bundle/bundle.js' + buildVersion + '" onerror="this.dataset.missing = 1"><\/script>')
+</script>
 <script>
   if (document.currentScript.previousElementSibling.dataset.missing)
-    document.write('<script src="../_build/js/debug/build/bundle/bundle.js"><\/script>')
+    document.write('<script src="../_build/js/debug/build/bundle/bundle.js' + buildVersion + '"><\/script>')
 </script>
 <script src="../.repos/codemirror5/mode/meta.js"></script>
 <script src="../.repos/codemirror5/addon/mode/overlay.js"></script>

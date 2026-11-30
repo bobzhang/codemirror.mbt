@@ -131,6 +131,9 @@ await overlayPage.evaluate(() => {
 await overlayPage.close()
 
 try {
+  const demo = await newPage("../editor/demo/index.html")
+  await demo.locator("#editor .CodeMirror").waitFor()
+  await demo.close()
   await checkPagesDemo(browser, new URL("../_site/", base).href)
   console.log("GitHub Pages demo: OK")
 } catch (error) {

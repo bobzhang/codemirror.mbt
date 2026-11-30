@@ -242,6 +242,9 @@ and `demo.js`. The demo and test pages support both workspace and single-module 
 Serve the repository root (e.g. `python3 -m http.server`) and open
 `demo/index.html` or `test/index.html`. The test pages load upstream
 sources from `.repos/codemirror5` (a checkout of the upstream repository).
+For a checkout without symlinks, open `editor/demo/index.html` or
+`editor/test/index.html` from the same server. Put the upstream test checkout
+in `editor/.repos/codemirror5` when using the latter URL.
 
 ## Using it from MoonBit
 
