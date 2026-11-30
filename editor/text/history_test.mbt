@@ -85,3 +85,16 @@ test "the undo depth bounds retained edits and can disable recording" {
     assert_eq(doc.selection().head.ch, 2)
   }
 }
+
+///|
+test "history preserves a leading byte order mark, NUL and a final empty line" {
+  let original = "\uFEFFold\u0000\n"
+  let replacement = "\uFEFF😀\u0000\r\n"
+  let doc = @text.Document::new(original)
+  doc.set_selection(@selection.Pos::new(0, 0), head=@selection.Pos::new(1, 0))
+  doc.replace_selection(replacement)
+  doc.undo()
+  assert_eq(doc.get_value(), original)
+  doc.redo()
+  assert_eq(doc.get_value(), "\uFEFF😀\u0000\n")
+}

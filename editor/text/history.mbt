@@ -1,8 +1,9 @@
 ///|
 priv struct HistoryEntry {
   edit : @selection.Replacement
-  removed : Array[String]
-  inserted : Array[String]
+  // Owned UTF-16 bytes keep small edits from pinning whole source lines on JS.
+  removed : Bytes
+  inserted : Bytes
   before : @selection.Range
   after : @selection.Range
 }
@@ -51,7 +52,11 @@ fn Document::record_edit(self : Document, entry : HistoryEntry) -> Unit {
 pub fn Document::undo(self : Document) -> Unit {
   guard self.applied_edits > 0 else { return }
   let entry = self.history[self.applied_edits - 1].unwrap()
-  self.splice_lines(entry.edit.from, entry.edit.end, entry.removed)
+  self.splice_lines(
+    entry.edit.from,
+    entry.edit.end,
+    split_lines(entry.removed.to_unchecked_string()),
+  )
   self.selection = copy_range(entry.before)
   self.applied_edits -= 1
 }
@@ -73,7 +78,11 @@ pub fn Document::undo(self : Document) -> Unit {
 pub fn Document::redo(self : Document) -> Unit {
   guard self.applied_edits < self.history.length() else { return }
   let entry = self.history[self.applied_edits].unwrap()
-  self.splice_lines(entry.edit.from, entry.edit.to, entry.inserted)
+  self.splice_lines(
+    entry.edit.from,
+    entry.edit.to,
+    split_lines(entry.inserted.to_unchecked_string()),
+  )
   self.selection = copy_range(entry.after)
   self.applied_edits += 1
 }
