@@ -512,7 +512,11 @@ fn rebase_hist_selection(
       if physical_equal(ranges, sub.ranges) {
         ranges = ranges.copy()
       }
-      ranges[k] = { ..range, anchor, head, }
+      let updated = Range::new(anchor, head)
+      if range.goal_column is Some(goal) {
+        updated.set_goal_column(goal)
+      }
+      ranges[k] = updated
     }
   }
   if physical_equal(ranges, sub.ranges) {

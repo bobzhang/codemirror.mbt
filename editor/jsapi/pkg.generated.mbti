@@ -74,7 +74,7 @@ pub fn pos_of_js(@js.JsVal) -> @selection.Pos
 
 pub fn pos_to_js(@selection.Pos) -> @js.JsVal
 
-pub fn range_to_js(@core.Range) -> @js.JsVal
+pub fn range_to_js(@selection.Range) -> @js.JsVal
 
 pub fn register_installer((@js.JsVal) -> Unit) -> Unit
 

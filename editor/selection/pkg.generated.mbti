@@ -16,6 +16,8 @@ pub fn max_pos(Pos, Pos) -> Pos
 
 pub fn min_pos(Pos, Pos) -> Pos
 
+pub fn normalize_ranges_in_place(Array[Range], primary_index~ : Int32, allow_touching? : Bool) -> Int32?
+
 // Errors
 
 // Types and methods
@@ -41,12 +43,26 @@ pub fn Pos::x_rel(Self) -> Double
 pub impl Eq for Pos
 pub impl Show for Pos
 
+pub struct Range {
+  anchor : Pos
+  head : Pos
+  mut goal_column : Double?
+}
+pub fn Range::anchor(Self) -> Pos
+pub fn Range::empty(Self) -> Bool
+pub fn Range::from(Self) -> Pos
+pub fn Range::head(Self) -> Pos
+pub fn Range::new(Pos, Pos) -> Self
+pub fn Range::set_goal_column(Self, Double) -> Unit
+pub fn Range::to(Self) -> Pos
+
 pub struct Replacement {
   from : Pos
   to : Pos
   end : Pos
 }
 pub fn Replacement::map_pos(Self, Pos) -> Pos
+pub fn Replacement::map_range(Self, Range) -> Range
 pub fn Replacement::new(Pos, Pos, ArrayView[String]) -> Self
 
 #derive(Eq, @debug.Debug)

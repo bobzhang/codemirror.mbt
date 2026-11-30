@@ -3,6 +3,9 @@
 // indicates which one is the primary selection.
 
 ///|
+pub using @selection {type Range}
+
+///|
 pub fn Selection::new(ranges : Array[Range], prim_index : Int32) -> Selection {
   { ranges, prim_index, copied: false, }
 }
@@ -72,36 +75,6 @@ pub fn Selection::contains(self : Selection, pos : Pos, end? : Pos) -> Int32 {
 }
 
 ///|
-pub fn Range::new(anchor : Pos, head : Pos) -> Range {
-  { anchor, head, goal_column: None, }
-}
-
-///|
-pub fn Range::from(self : Range) -> Pos {
-  min_pos(self.anchor, self.head)
-}
-
-///|
-pub fn Range::to(self : Range) -> Pos {
-  max_pos(self.anchor, self.head)
-}
-
-///|
-pub fn Range::empty(self : Range) -> Bool {
-  self.head.line == self.anchor.line && self.head.ch == self.anchor.ch
-}
-
-///|
-pub fn Range::anchor(self : Range) -> Pos {
-  self.anchor
-}
-
-///|
-pub fn Range::head(self : Range) -> Pos {
-  self.head
-}
-
-///|
 /// Take an unsorted, potentially overlapping set of ranges, and build a
 /// selection out of it. Consumes the ranges array.
 pub fn normalize_selection(
@@ -113,59 +86,12 @@ pub fn normalize_selection(
     Some(cm) => cm.options.selections_may_touch
     None => false
   }
-  normalize_ranges_in_place(ranges, prim_index, may_touch)
-}
-
-///|
-fn normalize_ranges_in_place(
-  ranges : Array[Range],
-  primary_index : Int32,
-  may_touch : Bool,
-) -> Selection {
-  let prim = ranges[primary_index]
-  if ranges.length() == 1 {
-    return Selection::new(ranges, 0)
-  }
-  ranges.sort_by((a, b) => cmp(a.from(), b.from()))
-  // The normalized prefix ends at last. Each unread range is visited once.
-  let mut last = 0
-  let mut prim_index = if physical_equal(ranges[0], prim) { 0 } else { -1 }
-  for i in 1..<ranges.length() {
-    let cur = ranges[i]
-    let prev = ranges[last]
-    let diff = cmp(prev.to(), cur.from())
-    if (if may_touch && !cur.empty() { diff > 0 } else { diff >= 0 }) {
-      let from = min_pos(prev.from(), cur.from())
-      let to = max_pos(prev.to(), cur.to())
-      let inv = if prev.empty() {
-        physical_equal(cur.from(), cur.head)
-      } else {
-        physical_equal(prev.from(), prev.head)
-      }
-      ranges[last] = Range::new(
-        if inv {
-          to
-        } else {
-          from
-        },
-        if inv {
-          from
-        } else {
-          to
-        },
-      )
-    } else {
-      last += 1
-      if last != i {
-        ranges[last] = cur
-      }
-    }
-    if prim_index < 0 && physical_equal(cur, prim) {
-      prim_index = last
-    }
-  }
-  ranges.truncate(last + 1)
-  Selection::new(ranges, prim_index)
+  let primary = @selection.normalize_ranges_in_place(
+    ranges,
+    primary_index=prim_index,
+    allow_touching=may_touch,
+  ).unwrap()
+  Selection::new(ranges, primary)
 }
 
 ///|

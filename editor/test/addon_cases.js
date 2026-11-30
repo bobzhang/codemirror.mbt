@@ -28,6 +28,25 @@ function snapshot(cm) {
 }
 window.addonSnapshot = snapshot
 
+ADDON_CASES.selection_range_vertical_movement = place => {
+  const out = []
+  for (const importHistory of [false, true]) {
+    const cm = CodeMirror(place, {value: "abcdef\nx\nabcdef"})
+    cm.setCursor(0, 5)
+    cm.execCommand("goLineDown")
+    const range = cm.listSelections()[0]
+    const goal = range.goalColumn
+    out.push(cm.getCursor().ch, range === cm.doc.sel.primary(), typeof goal)
+    cm.replaceRange("!", cm.getCursor())
+    if (importHistory) cm.setHistory(JSON.parse(JSON.stringify(cm.getHistory())))
+    cm.undo()
+    out.push(cm.listSelections()[0].goalColumn === goal)
+    cm.execCommand("goLineDown")
+    out.push(cm.getCursor().line, cm.getCursor().ch)
+  }
+  return JSON.stringify(out)
+}
+
 ADDON_CASES.selection_cross_line_replace = place => {
   const out = []
   for (const selectionsMayTouch of [false, true]) {
