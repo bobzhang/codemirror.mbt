@@ -375,7 +375,7 @@ for (const [mode, sample] of Object.entries(samples)) modeSel.add(new Option(sam
 
 const params = new URLSearchParams(location.search)
 const requestedMode = params.get("mode")
-const startMode = Object.hasOwn(samples, requestedMode) ? requestedMode : "text/x-moonbit"
+const startMode = Object.keys(samples).includes(requestedMode) ? requestedMode : "text/x-moonbit"
 const startTheme = params.get("theme") || "default"
 modeSel.value = startMode
 
