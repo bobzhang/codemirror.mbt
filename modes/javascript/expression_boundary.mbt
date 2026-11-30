@@ -211,6 +211,9 @@ pub fn ExpressionBoundary::push(
     self.complete = false
     return
   }
+  // The boundary has no visual layout. Leave each active context unaligned
+  // so pushing a grammar frame never walks its parents to inherit indentation.
+  st.lexical.align = Some(false)
   // The JS parser can rewind an apparent regexp to reinterpret its opening
   // slash as division. Every accepted token starts with a fresh local cursor.
   self.cursor.pos = 0
