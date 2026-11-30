@@ -43,7 +43,7 @@ test "a custom filter sees the physical line and UTF-16 content offset" {
   let state = @pug.State::new(resolve_filter=name => {
     guard name == "custom" else { return None }
     Some(
-      @pug.Filter::new(line => {
+      @pug.Filter::new((line, _) => {
         seen.push((line.text, line.start))
         (_, _) => (line.text.length(), Some("custom"))
       }),
@@ -58,4 +58,16 @@ test "a custom filter sees the physical line and UTF-16 content offset" {
     (0, 3, Some("custom")),
   )
   assert_eq(style_at(state.tokenize_line("p"), 0), Some("tag"))
+}
+
+///|
+test "a Markdown filter sees the following physical line for a SETEXT heading" {
+  let source = ":markdown\n  Title\n  -----\np done"
+  let doc = @pug.tokenize(source)
+  assert_eq(style_at(doc[1], 2), Some("header header-2"))
+  let state = @pug.State::new()
+  ignore(state.tokenize_line(":markdown", next_line="  Title"))
+  assert_eq(state.tokenize_line("  Title", next_line="  -----"), doc[1])
+  let paragraph = @pug.tokenize(":markdown\n  Title\n  text")
+  assert_eq(style_at(paragraph[1], 2), None)
 }

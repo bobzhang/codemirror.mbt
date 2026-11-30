@@ -16,13 +16,13 @@ pub fn tokenize(String, indent_unit? : Int32, tab_size? : Int32, resolve_filter?
 pub struct Filter {
   // private fields
 }
-pub fn Filter::new((@tokenizer.Line) -> (Int32, Int32) -> (Int32, String?)) -> Self
+pub fn Filter::new((@tokenizer.Line, String?) -> (Int32, Int32) -> (Int32, String?)) -> Self
 
 pub struct State {
   // private fields
 }
 pub fn State::new(indent_unit? : Int32, resolve_filter? : (String) -> Filter?) -> Self
-pub fn State::tokenize_line(Self, String, tab_size? : Int32) -> Array[@tokenizer.Span]
+pub fn State::tokenize_line(Self, String, next_line? : String, tab_size? : Int32) -> Array[@tokenizer.Span]
 
 // Type aliases
 

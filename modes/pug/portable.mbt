@@ -2,12 +2,14 @@
 /// An embedded language reads raw tokens from the host's physical line. The
 /// line's virtual start includes any indentation hidden by the Pug filter.
 pub struct Filter {
-  priv read : (@tokenizer.Line) -> (Int32, Int32) -> (Int32, String?)
+  priv read : (@tokenizer.Line, String?) -> (Int32, Int32) -> (Int32, String?)
 }
 
 ///|
+/// Supply a filter that also reads the following physical line, including its
+/// indentation. At the end of the document the second argument is `None`.
 pub fn Filter::new(
-  read : (@tokenizer.Line) -> (Int32, Int32) -> (Int32, String?),
+  read : (@tokenizer.Line, String?) -> (Int32, Int32) -> (Int32, String?),
 ) -> Filter {
   { read, }
 }
@@ -25,7 +27,7 @@ pub fn State::new(
 ) -> State {
   fn js(base : Int32) -> Filter {
     let js = @javascript.State::new(indent_unit~, base~)
-    Filter::new(line => js.raw_line_reader(line))
+    Filter::new((line, _) => js.raw_line_reader(line))
   }
   fn resolve(name : String) -> ((Int32) -> Filter)? {
     if resolve_filter is Some(f) && f(name) is Some(filter) {
@@ -41,7 +43,7 @@ pub fn State::new(
       "htmlmixed" | "text/html" =>
         Some(_ => {
           let html = @htmlmixed.State::new(indent_unit~)
-          Filter::new(line => html.raw_line_reader(line))
+          Filter::new((line, _) => html.raw_line_reader(line))
         })
       "css" | "text/css" | "text/x-less" | "text/x-scss" =>
         Some(base => {
@@ -51,27 +53,27 @@ pub fn State::new(
             _ => Css
           }
           let css = @css.State::new(indent_unit~, base~, dialect~)
-          Filter::new(line => css.raw_line_reader(line))
+          Filter::new((line, _) => css.raw_line_reader(line))
         })
       "markdown" | "text/markdown" | "text/x-markdown" =>
         Some(_ => {
           let md = @markdown.State::new(indent_unit~)
-          Filter::new(line => md.raw_line_reader(line))
+          Filter::new((line, next) => md.raw_line_reader(line, next_line?=next))
         })
       "coffeescript" | "text/x-coffeescript" =>
         Some(base => {
           let coffee = @coffeescript.State::new(indent_unit~, base~)
-          Filter::new(line => coffee.raw_line_reader(line))
+          Filter::new((line, _) => coffee.raw_line_reader(line))
         })
       "stylus" | "text/x-styl" =>
         Some(base => {
           let styl = @stylus.State::new(indent_unit~, base~)
-          Filter::new(line => styl.raw_line_reader(line))
+          Filter::new((line, _) => styl.raw_line_reader(line))
         })
       "sass" | "text/x-sass" =>
         Some(_ => {
           let sass = @sass.State::new(indent_unit~)
-          Filter::new(line => sass.raw_line_reader(line))
+          Filter::new((line, _) => sass.raw_line_reader(line))
         })
       _ => None
     }
@@ -81,9 +83,11 @@ pub fn State::new(
 
 ///|
 /// Highlight a physical line, returning scalar-aligned spans with UTF-16 offsets.
+/// Pass its unmodified successor for filters such as Markdown SETEXT headings.
 pub fn State::tokenize_line(
   self : State,
   text : String,
+  next_line? : String,
   tab_size~ : Int32 = 8,
 ) -> Array[@tokenizer.Span] {
   if text.is_empty() {
@@ -126,7 +130,7 @@ pub fn State::tokenize_line(
           } else {
             line.segment_with_start(0, text.length(), at)
           }
-          let read = (child.read)(source)
+          let read = (child.read)(source, next_line)
           active = Some((child, at, read))
           read
         }
@@ -153,7 +157,13 @@ pub fn tokenize(
   resolve_filter? : (String) -> Filter?,
 ) -> Array[Array[@tokenizer.Span]] {
   let state = State::new(indent_unit~, resolve_filter?)
-  @tokenizer.lines(text)
-  .map(line => state.tokenize_line(line, tab_size~))
-  .collect()
+  let lines = @tokenizer.lines(text)
+  let result = []
+  let mut current = lines.next()
+  while current is Some(line) {
+    let next = lines.next()
+    result.push(state.tokenize_line(line, next_line?=next, tab_size~))
+    current = next
+  }
+  result
 }

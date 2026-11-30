@@ -2,6 +2,8 @@
 
 `@pug.tokenize(text)` highlights a document. For incremental highlighting,
 create a `@pug.State` and pass physical lines to `tokenize_line` in order.
+Pass `next_line` when it is available so a Markdown filter can recognize a
+heading from the underline on the following line.
 The returned spans use half-open UTF-16 offsets at Unicode scalar boundaries.
 
 Pug attribute values can contain JavaScript, and commas between attributes
