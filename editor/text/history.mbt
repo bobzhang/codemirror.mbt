@@ -8,6 +8,24 @@ priv struct HistoryEntry {
 }
 
 ///|
+fn Document::snapshot_lines(
+  self : Document,
+  from : @selection.Pos,
+  to : @selection.Pos,
+) -> Array[String] {
+  self.lines[from.line:to.line + 1].mapi((i, line) => {
+    let n = from.line + i
+    let start = if n == from.line { from.ch } else { 0 }
+    let end = if n == to.line { to.ch } else { line.text.length() }
+    if line.owned && start == 0 && end == line.text.length() {
+      line.text
+    } else {
+      history_slice(line.text, start, end)
+    }
+  })
+}
+
+///|
 #cfg(not(target="js"))
 fn history_slice(line : String, start : Int32, end : Int32) -> String {
   line.unsafe_view(start~, end~).to_owned()

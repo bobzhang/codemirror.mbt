@@ -21,14 +21,16 @@ test "repeated newline appends grow the line array amortized" {
 
 ///|
 test "history can delete and restore more text than fits in one JS string" {
-  let line = "a".repeat(1024 * 1024)
+  let line : DocumentLine = { text: "a".repeat(1024 * 1024), owned: true, }
   let doc = Document::new("")
   // Share immutable fixture lines to exercise the JS size limit in CI
   // without allocating half a GiB to construct the input.
-  for i in 0..<512 {
-    doc.lines.push("")
-    doc.lines[i] = line
+  let last = doc.lines[0]
+  doc.lines[0] = line
+  for _ in 1..<512 {
+    doc.lines.push(line)
   }
+  doc.lines.push(last)
   doc.replace_range(
     "",
     @selection.Pos::new(0, 0),
@@ -37,9 +39,24 @@ test "history can delete and restore more text than fits in one JS string" {
   assert_eq(doc.get_value(), "")
   doc.undo()
   assert_eq(doc.line_count(), 513)
-  assert_eq(doc.get_line(0), Some(line))
-  assert_eq(doc.get_line(511), Some(line))
+  assert_eq(doc.get_line(0), Some(line.text))
+  assert_eq(doc.get_line(511), Some(line.text))
   assert_eq(doc.get_line(512), Some(""))
   doc.redo()
   assert_eq(doc.get_value(), "")
+}
+
+///|
+test "restored whole lines have independent backing for subsequent history" {
+  let tail = "a small line that can be a JS substring"
+  let doc = Document::with_undo_depth("large input\n" + tail, 1)
+  let p = (line, ch) => @selection.Pos::new(line, ch)
+  doc.replace_range("", p(0, 0), to=p(1, 0))
+  assert_false(doc.lines[0].owned)
+  doc.replace_range("", p(0, 0), to=p(0, tail.length()))
+  doc.undo()
+  assert_eq(doc.get_value(), tail)
+  assert_true(doc.lines[0].owned)
+  doc.undo()
+  assert_eq(doc.get_value(), tail)
 }

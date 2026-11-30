@@ -1,11 +1,18 @@
 ///|
 /// A standalone, zero-based line document. Columns count UTF-16 code units.
 pub struct Document {
-  priv lines : Array[String]
+  priv lines : Array[DocumentLine]
   priv mut selection : @selection.Range
   priv history : @deque.Deque[HistoryEntry?]
   priv mut applied_edits : Int32
   priv undo_depth : Int32
+}
+
+///|
+priv struct DocumentLine {
+  text : String
+  // A whole line can enter history by reference when it has independent storage.
+  owned : Bool
 }
 
 ///|
@@ -31,7 +38,7 @@ pub fn Document::new(text : String) -> Document {
 pub fn Document::with_undo_depth(text : String, undo_depth : Int32) -> Document {
   let start = @selection.Pos::new(0, 0)
   {
-    lines: split_lines(text),
+    lines: split_lines(text).map(line => { text: line, owned: false, }),
     selection: @selection.Range::new(start, start),
     history: @deque.Deque([]),
     applied_edits: 0,
@@ -104,7 +111,7 @@ pub fn Document::line_count(self : Document) -> Int32 {
 
 ///|
 pub fn Document::get_line(self : Document, line : Int32) -> String? {
-  self.lines.get(line)
+  self.lines.get(line).map(line => line.text)
 }
 
 ///|
@@ -112,15 +119,16 @@ pub fn Document::get_value(
   self : Document,
   line_sep~ : String = "\n",
 ) -> String {
-  self.lines.join(line_sep)
+  self.lines.map(line => line.text).join(line_sep)
 }
 
 ///|
 /// Text operations snap an offset inside a surrogate pair to the start of the
 /// scalar so all returned strings remain well formed.
 fn Document::boundary(self : Document, pos : @selection.Pos) -> @selection.Pos {
-  let pos = pos.clip(self.lines)
-  let line = self.lines[pos.line]
+  let index = pos.line.clamp(min=0, max=self.lines.length() - 1)
+  let line = self.lines[index].text
+  let pos = pos.clip_to_line(index, line.length())
   if pos.ch > 0 &&
     pos.ch < line.length() &&
     line[pos.ch].is_trailing_surrogate() &&
@@ -144,18 +152,8 @@ pub fn Document::get_range(
   if @selection.cmp(from, to) >= 0 {
     return ""
   }
-  self.range_lines(from, to, slice_text).join(line_sep)
-}
-
-///|
-fn Document::range_lines(
-  self : Document,
-  from : @selection.Pos,
-  to : @selection.Pos,
-  slice : (String, Int32, Int32) -> String,
-) -> Array[String] {
-  let lines = self.lines[from.line:to.line + 1].to_owned()
-  @line_text.range_text(lines, from, to, slice)
+  let lines = self.lines[from.line:to.line + 1].map(line => line.text)
+  @line_text.range_text(lines, from, to, slice_text).join(line_sep)
 }
 
 ///|
@@ -182,13 +180,7 @@ pub fn Document::replace_range(
   }
   let edit = @selection.Replacement::new(a, b, inserted)
   let removed = if self.undo_depth > 0 {
-    Some(
-      if a == b {
-        [""]
-      } else {
-        self.range_lines(edit.from, edit.to, history_slice)
-      },
-    )
+    Some(if a == b { [""] } else { self.snapshot_lines(edit.from, edit.to) })
   } else {
     None
   }
@@ -218,10 +210,12 @@ fn Document::splice_lines(
   to : @selection.Pos,
   inserted : ArrayView[String],
 ) -> Unit {
+  let last_line = self.lines[to.line].text
+  let no_suffix = to.ch == last_line.length()
   let (first, last) = @line_text.replacement_edges(
-    self.lines[from.line],
+    self.lines[from.line].text,
     from.ch,
-    self.lines[to.line],
+    last_line,
     to.ch,
     inserted,
     (s, a, b) => s.unsafe_view(start=a, end=b).to_owned(),
@@ -231,22 +225,26 @@ fn Document::splice_lines(
   let size = self.lines.length()
   if old_end != new_end {
     let new_size = size - old_end + new_end
+    let blank : DocumentLine = { text: "", owned: true, }
     for _ in size..<new_size {
-      self.lines.push("")
+      self.lines.push(blank)
     }
     self.lines[old_end:size].blit_to(self.lines, dst_offset=new_end)
     // Truncation alone keeps references to the removed text in the buffer.
     for i in new_size..<size {
-      self.lines[i] = ""
+      self.lines[i] = blank
     }
     self.lines.truncate(new_size)
   }
-  self.lines[from.line] = first
+  let owned = self.undo_depth > 0
+  self.lines[from.line] = {
+    text: first,
+    owned: owned && from.ch == 0 && (inserted.length() > 1 || no_suffix),
+  }
   if inserted.length() > 1 {
-    inserted[1:inserted.length() - 1].blit_to(
-      self.lines,
-      dst_offset=from.line + 1,
-    )
-    self.lines[new_end - 1] = last
+    for i in 1..<(inserted.length() - 1) {
+      self.lines[from.line + i] = { text: inserted[i], owned, }
+    }
+    self.lines[new_end - 1] = { text: last, owned: owned && no_suffix, }
   }
 }
