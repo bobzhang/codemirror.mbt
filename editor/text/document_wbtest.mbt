@@ -27,13 +27,13 @@ test "history can delete and restore more text than fits in one JS string" {
   // without allocating half a GiB to construct the input.
   let last = doc.lines[0]
   doc.lines[0] = line
-  doc.backing[0] = None
+  doc.backing[0] = 0
   for _ in 1..<512 {
     doc.lines.push(line)
-    doc.backing.push(None)
+    doc.backing.push(0)
   }
   doc.lines.push(last)
-  doc.backing.push(None)
+  doc.backing.push(0)
   doc.replace_range(
     "",
     @selection.Pos::new(0, 0),
@@ -98,7 +98,7 @@ test "a newline reuses a whole input line and a large paste owns its short edge"
   let original = Document::new(large)
   original.replace_selection("\n")
   assert_eq(original.get_line(1), Some(large))
-  assert_true(original.backing[1] is Some({ external: true, .. }))
+  assert_eq(original.backing[1], large.length())
   original.undo()
   assert_eq(original.get_value(), large)
   let pasted = Document::new("a")
@@ -116,15 +116,44 @@ test "splitting and joining a long line shares its source until a fragment is di
   let p = (l, ch) => @selection.Pos::new(l, ch)
   for _ in 0..<4 {
     doc.replace_range("\n", p(0, 8192))
-    assert_true(
-      physical_equal(doc.backing[0].unwrap(), doc.backing[1].unwrap()),
-    )
+    assert_eq(doc.backing[0], line.length())
+    assert_eq(doc.backing[1], line.length())
     doc.replace_range("", p(0, 8192), to=p(1, 0))
     assert_eq(doc.get_value(), line)
-    assert_eq(doc.backing[0].unwrap().units, line.length().to_int64())
+    assert_eq(doc.backing[0], line.length())
   }
   doc.replace_range("\n", p(0, 8192))
-  doc.replace_range("", p(0, 8192), to=p(1, 16384))
-  assert_eq(doc.get_value(), "a".repeat(8192))
+  doc.replace_range("", p(0, 2048), to=p(1, 16384))
+  assert_eq(doc.get_value(), "a".repeat(2048))
   assert_true(doc.line_is_compact(0))
+}
+
+///|
+test "undoing a join and a paste releases the discarded paste from both lines" {
+  let a = "a".repeat(40)
+  let b = "b".repeat(40)
+  let doc = Document::with_undo_depth(a + "\n" + b, 2)
+  let p = (l, ch) => @selection.Pos::new(l, ch)
+  doc.replace_range("x".repeat(65536), p(1, 40))
+  doc.replace_range("", p(0, 40), to=p(1, 0))
+  doc.undo()
+  doc.undo()
+  doc.replace_range("!", p(1, 40))
+  assert_eq(doc.get_value(), a + "\n" + b + "!")
+  assert_true(doc.line_is_compact(0))
+  assert_true(doc.line_is_compact(1))
+}
+
+///|
+test "replaying a multiline insertion keeps the source size stable" {
+  let original = "x".repeat(65536)
+  let doc = Document::new(original)
+  doc.replace_range("x\ny", @selection.Pos::new(0, 32768))
+  for _ in 0..<32 {
+    doc.undo()
+    assert_eq(doc.get_value(), original)
+    doc.redo()
+    assert_eq(doc.backing[0], original.length())
+    assert_eq(doc.backing[1], original.length())
+  }
 }
