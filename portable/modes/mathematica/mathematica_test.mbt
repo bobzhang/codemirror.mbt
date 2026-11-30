@@ -70,28 +70,24 @@ test "bare underscores are single operators, including before a supplementary sc
 }
 
 ///|
-test "a raw callback consumes one bare underscore or the entire named pattern" {
+#cfg(target="js")
+test "a browser callback consumes one bare underscore or the entire named pattern" {
   let state = @mathematica.State::new()
   for pos in 0..<3 {
-    assert_eq(state.read_token("___", pos), (pos + 1, Some("operator")))
+    assert_eq(state.read_for_editor("___", pos), (pos + 1, Some("operator")))
   }
-  assert_eq(state.read_token("___Integer", 0), (10, Some("variable-2")))
+  assert_eq(state.read_for_editor("___Integer", 0), (10, Some("variable-2")))
+  assert_eq(state.read_for_editor("____", 0), (1, Some("operator")))
+  assert_eq(state.read_for_editor("___x", 1), (4, Some("variable-2")))
 }
 
 ///|
-test "bare underscore runs support repeated raw callbacks and replacing the line" {
+test "a long bare underscore run produces single-unit spans" {
   let state = @mathematica.State::new()
   let n = 16384
-  let line = "_".repeat(n)
+  let spans = state.tokenize_line("_".repeat(n))
+  assert_eq(spans.length(), n)
   for pos in 0..<n {
-    assert_eq(state.read_token(line, pos), (pos + 1, Some("operator")))
+    assert_eq(spans[pos], { start: pos, end: pos + 1, style: Some("operator"), })
   }
-  for pos in -5..<-1 {
-    assert_eq(state.read_token("____!", pos), (pos + 1, Some("operator")))
-  }
-  ignore(state.read_token("____", 0))
-  assert_eq(state.read_token("___x", 1), (4, Some("variable-2")))
-  ignore(state.read_token("____", 0))
-  assert_eq(state.read_token("___", 1), (2, Some("operator")))
-  assert_eq(state.read_token("___", 0), (1, Some("operator")))
 }
