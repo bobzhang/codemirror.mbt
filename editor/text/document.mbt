@@ -3,12 +3,22 @@
 pub struct Document {
   priv lines : Array[String]
   priv mut selection : @selection.Range
+  priv history : @deque.Deque[HistoryEntry]
+  priv mut applied_edits : Int32
+  priv undo_depth : Int32
 }
 
 ///|
-pub fn Document::new(text : String) -> Document {
+/// Keep up to `undo_depth` edits (200 by default). A nonpositive depth disables history.
+pub fn Document::new(text : String, undo_depth~ : Int32 = 200) -> Document {
   let start = @selection.Pos::new(0, 0)
-  { lines: split_lines(text), selection: @selection.Range::new(start, start), }
+  {
+    lines: split_lines(text),
+    selection: @selection.Range::new(start, start),
+    history: @deque.Deque([]),
+    applied_edits: 0,
+    undo_depth,
+  }
 }
 
 ///|
@@ -116,10 +126,17 @@ pub fn Document::get_range(
   if @selection.cmp(from, to) >= 0 {
     return ""
   }
+  self.range_lines(from, to).join(line_sep)
+}
+
+///|
+fn Document::range_lines(
+  self : Document,
+  from : @selection.Pos,
+  to : @selection.Pos,
+) -> Array[String] {
   let lines = self.lines[from.line:to.line + 1].to_owned()
-  @line_text.range_text(lines, from, to, (s, a, b) => s[a:b].to_owned()).join(
-    line_sep,
-  )
+  @line_text.range_text(lines, from, to, (s, a, b) => s[a:b].to_owned())
 }
 
 ///|
@@ -141,17 +158,45 @@ pub fn Document::replace_range(
   }
   let inserted = split_lines(text)
   let edit = @selection.Replacement::new(a, b, inserted)
-  let { from, to, .. } = edit
+  let removed = if self.undo_depth > 0 {
+    Some(if a == b { [""] } else { self.range_lines(edit.from, edit.to) })
+  } else {
+    None
+  }
+  let before = self.selection
+  self.splice_lines(edit.from, edit.to, inserted)
+  self.set_selection(
+    edit.map_pos(before.anchor),
+    head=edit.map_pos(before.head),
+  )
+  if removed is Some(removed) {
+    self.record_edit({
+      edit,
+      removed,
+      inserted,
+      before: copy_range(before),
+      after: copy_range(self.selection),
+    })
+  }
+}
+
+///|
+// History replays exact code-unit offsets, including a seam that can join
+// two raw JS surrogate halves. Public edits validate their endpoints first.
+fn Document::splice_lines(
+  self : Document,
+  from : @selection.Pos,
+  to : @selection.Pos,
+  inserted : ArrayView[String],
+) -> Unit {
   let (first, last) = @line_text.replacement_edges(
     self.lines[from.line],
     from.ch,
     self.lines[to.line],
     to.ch,
     inserted,
-    (s, a, b) => s[a:b].to_owned(),
+    (s, a, b) => s.unsafe_view(start=a, end=b).to_owned(),
   )
-  inserted[0] = first
-  inserted[inserted.length() - 1] = last
   let old_end = to.line + 1
   let new_end = from.line + inserted.length()
   let size = self.lines.length()
@@ -167,9 +212,12 @@ pub fn Document::replace_range(
     }
     self.lines.truncate(new_size)
   }
-  inserted[:].blit_to(self.lines, dst_offset=from.line)
-  self.set_selection(
-    edit.map_pos(self.selection.anchor),
-    head=edit.map_pos(self.selection.head),
-  )
+  self.lines[from.line] = first
+  if inserted.length() > 1 {
+    inserted[1:inserted.length() - 1].blit_to(
+      self.lines,
+      dst_offset=from.line + 1,
+    )
+    self.lines[new_end - 1] = last
+  }
 }

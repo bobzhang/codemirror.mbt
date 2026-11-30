@@ -58,6 +58,10 @@ test "standalone replacements agree with a flat string at every scalar boundary"
           normalized +
           original[ai.max(bi):].to_owned()
         assert_eq(doc.get_value(), expected)
+        doc.undo()
+        assert_eq(doc.get_value(), original)
+        doc.redo()
+        assert_eq(doc.get_value(), expected)
       }
     }
   }

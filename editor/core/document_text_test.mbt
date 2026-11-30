@@ -49,6 +49,13 @@ test "a selection stays on a scalar boundary when an edit joins JS surrogate hal
   assert_eq(doc.get_value(), "😀!")
   assert_true(doc.selection().anchor == p(0))
   assert_true(doc.selection().head == p(0))
+  doc.undo()
+  assert_eq(doc.get_value(), high + "x" + low + "!")
+  assert_true(doc.selection().anchor == p(2))
+  assert_true(doc.selection().head == p(1))
+  doc.redo()
+  assert_eq(doc.get_value(), "😀!")
+  assert_true(doc.selection().empty() && doc.selection().head == p(0))
   doc.replace_range("a", doc.selection().head)
   assert_eq(doc.get_value(), "a😀!")
   assert_true(doc.selection().head == p(1))
@@ -114,5 +121,36 @@ test "browser and standalone documents agree on selected text and its replacemen
       standalone.selection().anchor == browser.get_cursor(which="anchor"),
     )
     assert_true(standalone.selection().head == browser.get_cursor())
+  }
+}
+
+///|
+test "single document history agrees with separate browser editing operations" {
+  let initial = "a😀\n\n尾z"
+  let browser = @core.Doc::new(initial)
+  let doc = @text.Document::new(initial)
+  let compare = () => {
+    assert_eq(doc.get_value(), browser.get_value())
+    assert_true(doc.selection().anchor == browser.get_cursor(which="anchor"))
+    assert_true(doc.selection().head == browser.get_cursor())
+  }
+  let anchor = @core.Pos::new(2, 1)
+  let head = @core.Pos::new(0, 1)
+  doc.set_selection(anchor, head~)
+  browser.set_selection(anchor, head~)
+  for (text, origin) in [("X\r\n🍐", "paste"), ("!", "typing")] {
+    doc.replace_selection(text)
+    browser.replace_selection(text, origin~)
+    compare()
+  }
+  for _ in 0..<2 {
+    doc.undo()
+    browser.undo()
+    compare()
+  }
+  for _ in 0..<2 {
+    doc.redo()
+    browser.redo()
+    compare()
   }
 }

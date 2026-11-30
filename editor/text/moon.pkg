@@ -1,4 +1,5 @@
 import {
+  "moonbitlang/core/deque",
   "bobzhang/codemirror/selection",
   "bobzhang/codemirror/internal/text" @line_text,
 }
