@@ -14,7 +14,7 @@ pub fn tokenize(String, tab_size? : Int32, multi_line_strings? : Bool) -> Array[
 pub struct State {
   // private fields
 }
-pub fn State::copy(Self) -> Self
+pub fn State::copy_for_editor(Self) -> Self
 pub fn State::indent(Self, String) -> Int32
 pub fn State::new(indent_unit? : Int32, base? : Int32, multi_line_strings? : Bool) -> Self
 pub fn State::read(Self, String, Int32, Int32, Int32, () -> Int32, () -> Int32) -> (Int32, String?)
