@@ -11,8 +11,11 @@ pub fn State::outside_literal(self : State) -> Bool {
 }
 
 ///|
-/// Read a raw RDF token using the enclosing mode's UTF-16 token start.
-pub fn State::read_raw(
+/// Read the editor’s mutable, possibly clipped stream. Each callback observes
+/// its current text and token start. Immutable lines use tokenize_line, which
+/// reuses failed prefix lookahead for the duration of the line.
+#cfg(target="js")
+pub fn State::read_raw_for_editor(
   self : State,
   line : String,
   start : Int32,
