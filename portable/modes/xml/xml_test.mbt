@@ -172,3 +172,18 @@ test "a whitespace delimiter can interrupt an XML text whitespace run" {
   ignore(read(2))
   assert_eq(read(3), (4, None))
 }
+
+///|
+test "XML editor states share the mode token type, independent documents start empty" {
+  let original = @xml.State::new()
+  let read = original.raw_line_reader(@tokenizer.Line::new("<a>"))
+  ignore(read(0, 0))
+  let copy = original.copy_for_editor()
+  let fresh = original.start_for_editor()
+  assert_eq(fresh.get_property("type"), Json::string("openTag"))
+  ignore(read(1, 1))
+  ignore(read(2, 2))
+  assert_eq(copy.get_property("type"), Json::string("endTag"))
+  assert_eq(fresh.get_property("type"), Json::string("endTag"))
+  assert_eq(@xml.State::new().get_property("type"), Json::null())
+}

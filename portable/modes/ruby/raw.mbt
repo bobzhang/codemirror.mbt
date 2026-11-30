@@ -1,6 +1,7 @@
 ///|
-/// Copy the current parser state.
-pub fn State::copy(self : State) -> State {
+/// Copy the editor tokenizer stack. Pending one-token interpolations keep
+/// the original shared flag, as they do in CodeMirror’s Ruby mode.
+pub fn State::copy_for_editor(self : State) -> State {
   { ..self, tokenize: self.tokenize.copy(), }
 }
 

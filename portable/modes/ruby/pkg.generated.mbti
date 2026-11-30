@@ -19,7 +19,7 @@ pub struct State {
 }
 pub fn State::at_base(Self) -> Bool
 pub fn State::code_unit_reader(Self, @tokenizer.Line) -> (Int32) -> (Int32, String?)
-pub fn State::copy(Self) -> Self
+pub fn State::copy_for_editor(Self) -> Self
 pub fn State::get_property(Self, String) -> @json.Json
 pub fn State::has_parent_context(Self) -> Bool
 pub fn State::indent(Self, String) -> Int32?

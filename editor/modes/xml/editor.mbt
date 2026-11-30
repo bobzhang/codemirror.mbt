@@ -3,7 +3,7 @@ priv struct EditorState(@shared.State)
 
 ///|
 impl @mode.ModeState for EditorState with fn copy(self) {
-  EditorState(self.0.copy())
+  EditorState(self.0.copy_for_editor())
 }
 
 ///|
@@ -45,7 +45,7 @@ pub fn xml_mode(config : @mode.ModeConfig, spec : @mode.ModeSpec) -> @mode.Mode 
   let html = spec.get_bool("htmlMode")
   let m = @mode.Mode::new(
     "xml",
-    base => EditorState(template.fresh(base_indent=base)),
+    base => EditorState(template.start_for_editor(base_indent=base)),
     has_indent=true,
     electric_input=@js.RegExp::new("<\\/[\\s\\w:]+>$"),
     block_comment_start="<!--",
