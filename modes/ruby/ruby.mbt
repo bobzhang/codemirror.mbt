@@ -179,34 +179,70 @@ pub fn State::tokenize_line(
   line : String,
   tab_size~ : Int32 = 8,
 ) -> Array[@tokenizer.Span] {
-  @lexer.spans_from_code_units(
+  let size = if tab_size == 0 { 8 } else { tab_size }
+  let mut indent = 0
+  let ws = @tokenizer.whitespace_end(line, 0)
+  for n in 0..<ws {
+    indent += if line[n] == '\t' { size - indent % size } else { 1 }
+  }
+  let mut column = 0
+  let mut column_offset = 0
+  let input : Input = {
     line,
-    self.code_unit_reader(@tokenizer.Line::new(line, tab_size~)),
-  )
+    physical: line[:],
+    pos: 0,
+    start: 0,
+    line_start: 0,
+    punc: None,
+  }
+  let get_column = () => {
+    for n in column_offset..<input.start {
+      column += if line[n] == '\t' { size - column % size } else { 1 }
+    }
+    column_offset = input.start
+    column
+  }
+  @lexer.spans_from_code_units(line, pos => {
+    input.pos = pos
+    input.start = pos
+    let style = self.read_token(input, () => indent, get_column)
+    (input.pos, style)
+  })
 }
 
 ///|
-/// Read one raw Ruby token at a UTF-16 offset. An embedding mode can retain
-/// Ruby state while combining code-unit callbacks into scalar-aligned spans.
-pub fn State::code_unit_reader(
+/// Read one Ruby callback within a possibly bounded physical line, preserving
+/// any token prefix already consumed by an embedding language.
+pub fn State::raw_line_reader(
   self : State,
   source : @tokenizer.Line,
-) -> (Int32) -> (Int32, String?) {
+) -> (Int32, Int32) -> (Int32, String?) {
   let input : Input = {
+    physical: source.physical_view(),
     line: source.text,
     pos: 0,
     start: 0,
     line_start: source.start,
     punc: None,
   }
-  pos => {
+  (start, pos) => {
+    input.start = start
     input.pos = pos
-    input.start = pos
     let style = self.read_token(input, () => source.indentation(), () => {
-      source.column(pos)
+      @lexer.token_column(source, start)
     })
     (input.pos, style)
   }
+}
+
+///|
+/// Read a Ruby callback whose token starts at the given local position.
+pub fn State::code_unit_reader(
+  self : State,
+  source : @tokenizer.Line,
+) -> (Int32) -> (Int32, String?) {
+  let read = self.raw_line_reader(source)
+  pos => read(pos, pos)
 }
 
 ///|

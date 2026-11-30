@@ -1,5 +1,6 @@
 ///|
 priv struct Cursor {
+  physical : StringView
   line : String
   mut pos : Int32
   mut start : Int32
@@ -18,9 +19,7 @@ fn slice_index(line : String, index : Int32) -> Int32 {
 
 ///|
 fn Cursor::current(self : Cursor) -> String {
-  let from = slice_index(self.line, self.start)
-  let end = slice_index(self.line, self.pos)
-  self.line.unsafe_view(start=from.min(end), end~).to_owned()
+  @lexer.token_view(self.physical, self.start, self.pos).to_owned()
 }
 
 ///|

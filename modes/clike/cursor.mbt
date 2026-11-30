@@ -7,6 +7,8 @@ priv enum Call {
 
 ///|
 priv struct Cursor {
+  whitespace_start : (Int32) -> Int32
+  physical : StringView
   line : String
   mut start : Int32
   mut pos : Int32
@@ -43,12 +45,10 @@ fn Cursor::current(s : Cursor) -> String {
 // A suffix of current() uses the stream's own slice implementation, including
 // raw editor code units if a caller has moved start separately from pos.
 fn Cursor::current_from(s : Cursor, skip : Int32) -> String {
-  let start = slice_index(s.line, s.start)
-  let end = slice_index(s.line, s.pos)
-  if end <= start || skip >= end - start {
-    return ""
-  }
-  (s.slice)(start + skip, end)
+  let token = @lexer.token_view(s.physical, s.start, s.pos)
+  guard skip < token.length() else { return "" }
+  let start = token.start_offset() - s.physical.start_offset()
+  (s.slice)(start + skip, s.pos)
 }
 
 ///|

@@ -158,7 +158,9 @@ fn type_before(stream : Cursor, state : State, pos : Int32) -> Bool {
   if state.prev_token == Some("variable") || state.prev_token == Some("type") {
     return true
   }
-  if type_prefix(stream.line, slice_index(stream.line, pos)) {
+  let physical = stream.physical
+  let end = @lexer.token_view(physical, pos, pos).start_offset()
+  if type_prefix(physical.data(), end, stream.whitespace_start) {
     return true
   }
   if state.type_at_end_of_line && (stream.column)() == (stream.indentation)() {
