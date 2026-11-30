@@ -304,3 +304,108 @@ test "empty change-object text retains the supplied end position" {
     physical_equal(@core.change_end(@core.ChangeObj::new(from, to, [])), to),
   )
 }
+
+///|
+test "same-coordinate cursor movement in a second document records its live selection" {
+  let root = @core.Doc::new("abcd")
+  let other = root.linked_doc(shared_hist=true)
+  let pos = @core.Pos::new(0, 2)
+  other.set_cursor(pos)
+  root.set_cursor(pos)
+  root.selection().primary().set_goal_column(45)
+  root.replace_range("X", @core.Pos::new(0, 0))
+  root.undo()
+  assert_eq(root.selection().primary().goal_column, Some(45))
+}
+
+///|
+test "selection undo and redo follow changes in the remembered column in both directions" {
+  let doc = @core.Doc::new("abcdef")
+  for i in [1, 2, 3] {
+    doc.set_cursor(@core.Pos::new(0, i))
+    doc.selection().primary().set_goal_column(i.to_double())
+  }
+  doc.undo_selection()
+  assert_eq(doc.get_cursor().ch, 2)
+  doc.selection().primary().set_goal_column(45)
+  doc.undo_selection()
+  assert_eq(doc.get_cursor().ch, 1)
+  doc.redo_selection()
+  assert_eq(
+    (doc.get_cursor().ch, doc.selection().primary().goal_column),
+    (2, Some(45)),
+  )
+  doc.selection().primary().set_goal_column(55)
+  doc.redo_selection()
+  assert_eq(doc.get_cursor().ch, 3)
+  doc.undo_selection()
+  assert_eq(
+    (doc.get_cursor().ch, doc.selection().primary().goal_column),
+    (2, Some(55)),
+  )
+}
+
+///|
+test "splitting a history preserves saved generations across undo and divergent edits" {
+  let root = @core.Doc::new("abcdef")
+  let child = root.linked_doc(shared_hist=true)
+  let grandchild = child.linked_doc(shared_hist=true)
+  let pos = @core.Pos::new(0, 0)
+  grandchild.replace_range("X", pos)
+  let saved = grandchild.change_generation()
+  grandchild.replace_range("Y", pos)
+  let later = grandchild.change_generation()
+  grandchild.undo()
+  root.unlink_doc(child)
+  for doc in [root, child, grandchild] {
+    assert_false(doc.is_clean())
+    assert_true(doc.is_clean(gen=saved))
+    assert_false(doc.is_clean(gen=later))
+  }
+  grandchild.replace_range("Z", pos)
+  assert_false(grandchild.is_clean(gen=later))
+  assert_true(root.is_clean(gen=saved))
+}
+
+///|
+test "text redo keeps the outgoing live column between consecutive changes" {
+  let doc = @core.Doc::new("abcdef")
+  let start = @core.Pos::new(0, 0)
+  doc.set_cursor(@core.Pos::new(0, 2))
+  doc.replace_range("X", start)
+  doc.selection().primary().set_goal_column(15)
+  doc.replace_range("Y", start)
+  doc.undo()
+  doc.undo()
+  doc.redo()
+  assert_eq(doc.selection().primary().goal_column, Some(15))
+  doc.selection().primary().set_goal_column(45)
+  doc.redo()
+  doc.undo()
+  assert_eq(doc.selection().primary().goal_column, Some(45))
+}
+
+///|
+test "a redo cursor survives history import and detaches with its owning document" {
+  let parent = @core.Doc::new("abcdef")
+  let doc = parent.linked_doc(shared_hist=true)
+  let pos = @core.Pos::new(0, 0)
+  doc.replace_range("X", pos)
+  doc.selection().primary().set_goal_column(15)
+  doc.replace_range("Y", pos)
+  doc.undo()
+  doc.undo()
+  doc.redo()
+  parent.unlink_doc(doc)
+  let (done, undone) = doc.get_history()
+  doc.set_history(done, undone)
+  doc.selection().primary().set_goal_column(35)
+  doc.redo()
+  doc.undo()
+  assert_eq(doc.selection().primary().goal_column, Some(35))
+  let (_, other_redo) = parent.get_history()
+  guard other_redo.last() is Some(Sel(saved)) else {
+    fail("missing redo selection")
+  }
+  assert_eq(saved.primary().goal_column, Some(15))
+}

@@ -256,16 +256,23 @@ pub(all) enum HistEvent {
 
 ///|
 priv enum HistoryEntry {
-  Saved(Selection, rebased~ : Bool)
+  Saved(Selection, SavedState)
   Edit(ChangeEvent)
+}
+
+///|
+priv enum SavedState {
+  /// The tail follows the selection of this document until it moves.
+  Live(Int32)
+  Snapshot
+  /// An external edit has already discarded the saved cursor measurements.
+  Rebased
 }
 
 ///|
 pub struct History {
   priv mut done : Array[HistoryEntry]
   priv mut undone : Array[HistoryEntry]
-  /// Document whose live selection supplies the trailing event on the done stack.
-  priv mut pending_owner : Int32?
   mut undo_depth : Int32
   mut last_mod_time : Double
   mut last_sel_time : Double

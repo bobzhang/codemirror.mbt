@@ -152,11 +152,11 @@ fn set_selection_replace_history(
 ) -> Unit {
   let done = doc.history.done
   match done.last() {
-    Some(Saved(_, ..)) => {
-      done[done.length() - 1] = Saved(sel, rebased=false)
-      doc.history.pending_owner = Some(doc.id)
+    Some(Saved(_, _)) => {
+      freeze_pending_selection(doc.history.undone)
+      done[done.length() - 1] = Saved(sel, Live(doc.id))
       set_selection_no_undo(doc, sel, scroll~, origin?)
-      doc.update_pending_selection()
+      doc.update_pending_selection(done)
     }
     _ => set_selection(doc, sel, scroll~, origin?)
   }

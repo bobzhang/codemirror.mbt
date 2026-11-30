@@ -594,11 +594,14 @@ pub fn Doc::set_history(
   self.history = hist
   hist.done = copy_history_array(done).map(HistoryEntry::from_event)
   hist.undone = copy_history_array(undone).map(HistoryEntry::from_event)
-  if hist.done.last() is Some(Saved(last, ..)) &&
-    same_saved_selection(last, self.sel) {
-    hist.pending_owner = Some(self.id)
-    self.update_pending_selection()
+  fn attach_if_current(stack : Array[HistoryEntry]) {
+    if stack.last() is Some(Saved(last, _)) &&
+      same_saved_selection(last, self.sel) {
+      stack[stack.length() - 1] = Saved(self.sel, Live(self.id))
+    }
   }
+  attach_if_current(hist.done)
+  attach_if_current(hist.undone)
 }
 
 ///|
@@ -1059,7 +1062,8 @@ pub fn Doc::unlink_doc(self : Doc, other : Doc) -> Unit {
       shared_hist_only=true,
     )
     let split_ids = group.map(d => d.id)
-    let split = History::new(None)
+    let split = History::new(Some(self.history))
+    split.generation = self.history.generation
     split.done = copy_history_array(self.history.done(), new_group=split_ids).map(
       HistoryEntry::from_event,
     )
@@ -1067,14 +1071,17 @@ pub fn Doc::unlink_doc(self : Doc, other : Doc) -> Unit {
       self.history.undone(),
       new_group=split_ids,
     ).map(HistoryEntry::from_event)
-    if self.history.pending_owner is Some(owner) && split_ids.contains(owner) {
-      freeze_pending_selection(self.history.done)
-      self.history.pending_owner = None
-      split.pending_owner = Some(owner)
+    fn move_live_tail(old : Array[HistoryEntry], copied : Array[HistoryEntry]) {
+      if old.last() is Some(Saved(sel, Live(owner))) &&
+        split_ids.contains(owner) {
+        copied[copied.length() - 1] = Saved(sel, Live(owner))
+        freeze_pending_selection(old)
+      }
     }
+    move_live_tail(self.history.done, split.done)
+    move_live_tail(self.history.undone, split.undone)
     for d in group {
       d.history = split
-      d.update_pending_selection()
     }
   }
 }

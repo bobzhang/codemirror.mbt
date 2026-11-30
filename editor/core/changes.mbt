@@ -186,7 +186,7 @@ fn make_change_from_history(
   let mut i = 0
   while i < source.length() {
     let ok = match source[i] {
-      Saved(s, ..) => allow_selection_only && !s.equals(doc.sel)
+      Saved(s, _) => allow_selection_only && !s.equals(doc.sel)
       Edit(_) => !allow_selection_only
     }
     if ok {
@@ -197,22 +197,15 @@ fn make_change_from_history(
   if i == source.length() {
     return
   }
-  hist.pending_owner = None
   hist.last_origin = None
   hist.last_sel_origin = None
   let mut event : ChangeEvent? = None
   while true {
     match source.pop() {
-      Some(Saved(s, ..)) => {
-        push_selection_to_history(snapshot_selection(s), dest)
+      Some(Saved(s, _)) => {
+        push_selection_to_history(snapshot_selection(s), Snapshot, dest)
         if allow_selection_only && !s.equals(doc.sel) {
           set_selection(doc, s, clear_redo=false)
-          if type_ == "redo" &&
-            hist.done.last() is Some(Saved(last, ..)) &&
-            last.equals(doc.sel) {
-            hist.pending_owner = Some(doc.id)
-            doc.update_pending_selection()
-          }
           return
         }
         sel_after = s
@@ -233,12 +226,7 @@ fn make_change_from_history(
   // Build up a reverse change object to add to the opposite history stack
   // (redo when undoing, and vice versa).
   let anti_changes = []
-  if dest.last() is Some(Saved(top, ..)) && top.equals(sel_after) {
-    dest[dest.length() - 1] = Saved(sel_after, rebased=false)
-  } else {
-    push_selection_to_history(sel_after, dest)
-  }
-  freeze_pending_selection(dest)
+  push_selection_to_history(snapshot_selection(sel_after), Snapshot, dest)
   dest.push(Edit({ changes: anti_changes, generation: hist.generation, }))
   hist.generation = if event.generation != 0 {
     event.generation
@@ -260,7 +248,7 @@ fn make_change_from_history(
       Some(compute_sel_after_change(doc, change))
     } else {
       match source.last() {
-        Some(Saved(s, ..)) => Some(snapshot_selection(s))
+        Some(Saved(s, _)) => Some(snapshot_selection(s))
         _ => None
       }
     }
@@ -269,7 +257,7 @@ fn make_change_from_history(
       change,
       after,
       merge_old_spans(doc, hchange),
-      restore_selection=i == 0 && after is Some(_),
+      restore_from?=if i == 0 && after is Some(_) { Some(source) } else { None },
     )
     if i == 0 {
       match doc.cm {
@@ -327,24 +315,21 @@ fn make_change_single_doc(
   change : ChangeObj,
   sel_after : Selection?,
   spans : Array[Array[MarkedSpan]?]?,
-  restore_selection~ : Bool = false,
+  restore_from? : Array[HistoryEntry],
 ) -> Unit {
   match doc.cm {
     Some(cm) =>
       if cm.cur_op is None {
         return run_in_op(cm, () => {
-          make_change_single_doc(
-            doc,
-            change,
-            sel_after,
-            spans,
-            restore_selection~,
-          )
+          make_change_single_doc(doc, change, sel_after, spans, restore_from?)
         })
       }
     None => ()
   }
-  defer doc.update_pending_selection()
+  defer {
+    doc.update_pending_selection(doc.history.done)
+    doc.update_pending_selection(doc.history.undone)
+  }
   if change.to.line < doc.first {
     shift_doc(
       doc,
@@ -385,9 +370,14 @@ fn make_change_single_doc(
     Some(cm) => make_change_single_doc_in_editor(cm, change, spans)
     None => update_doc(doc, change, spans, None)
   }
-  set_selection_no_undo(doc, sel_after, scroll=false, restore_selection~)
-  if restore_selection && change.origin == Some("undo") {
-    doc.history.pending_owner = Some(doc.id)
+  set_selection_no_undo(
+    doc,
+    sel_after,
+    scroll=false,
+    restore_selection=restore_from is Some(_),
+  )
+  if restore_from is Some(stack) && stack.last() is Some(Saved(_, _)) {
+    stack[stack.length() - 1] = Saved(doc.sel, Live(doc.id))
   }
   if doc.cant_edit &&
     skip_atomic(doc, Pos::new(doc.first_line(), 0), None, 0, false) is Some(_) {
@@ -557,17 +547,16 @@ fn rebase_hist_array(
   from : Int32,
   to : Int32,
   diff : Int32,
-  live_tail~ : Bool = false,
 ) -> Unit {
   let mut i = 0
   while i < array.length() {
     match array[i] {
-      Saved(sub, rebased=already_rebased) => {
-        if (!live_tail || i + 1 < array.length()) &&
-          (!already_rebased || from != to || diff != 0) {
+      Saved(sub, state) => {
+        if !(state is Live(_)) &&
+          (!(state is Rebased) || from != to || diff != 0) {
           let rebased = rebase_saved_selection(sub, from, to, diff)
-          if !already_rebased || !physical_equal(rebased, sub) {
-            array[i] = Saved(rebased, rebased=true)
+          if !(state is Rebased) || !physical_equal(rebased, sub) {
+            array[i] = Saved(rebased, Rebased)
           }
         }
         i += 1
@@ -602,13 +591,7 @@ fn rebase_hist(hist : History, change : ChangeObj) -> Unit {
   let from = change.from.line
   let to = change.to.line
   let diff = change.text.length() - (to - from) - 1
-  rebase_hist_array(
-    hist.done,
-    from,
-    to,
-    diff,
-    live_tail=hist.pending_owner is Some(_),
-  )
+  rebase_hist_array(hist.done, from, to, diff)
   rebase_hist_array(hist.undone, from, to, diff)
 }
 
