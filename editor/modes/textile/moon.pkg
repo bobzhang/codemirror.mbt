@@ -1,16 +1,11 @@
 import {
-  "bobzhang/codemirror/internal/lexer",
-  "bobzhang/codemirror/tokenizer",
+  "bobzhang/codemirror-lang/modes/textile" @shared,
 }
 
 #cfg(target="js")
 import {
   "bobzhang/codemirror/mode",
 }
-
-import {
-  "moonbitlang/core/bench",
-} for "test"
 
 supported_targets = "js+native+wasm-gc"
 

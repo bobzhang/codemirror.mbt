@@ -1,26 +1,30 @@
 ///|
-impl @mode.ModeState for State with fn copy(self) {
-  { ..self, }
+priv struct Editor {
+  state : State
 }
 
 ///|
-impl @mode.ModeState for State with fn token(self, stream) {
-  let (end, style) = self.read(
+impl @mode.ModeState for Editor with fn copy(self) {
+  { state: self.state.copy(), }
+}
+
+///|
+impl @mode.ModeState for Editor with fn token(self, stream) {
+  let (end, style) = self.state.read_code_unit(
     stream.string,
     stream.pos,
     stream.start,
     stream.sol(),
     () => stream.column(),
     () => stream.indentation(),
-    _ => 1,
   )
   stream.pos = end
   style
 }
 
 ///|
-impl @mode.ModeState for State with fn indent(self, _, _) {
-  Some(self.indentation())
+impl @mode.ModeState for Editor with fn indent(self, _, _) {
+  Some(self.state.indentation())
 }
 
 ///|
@@ -28,7 +32,7 @@ pub fn register() -> Unit {
   @mode.define_mode("scheme", (_, _) => {
     @mode.Mode::new(
       "scheme",
-      _ => State::new(),
+      _ => Editor::{ state: State::new(), },
       has_indent=true,
       line_comment=";;",
       props={

@@ -1,11 +1,16 @@
 ///|
-impl @mode.ModeState for State with fn copy(self) {
-  { ..self, }
+priv struct Editor {
+  state : State
 }
 
 ///|
-impl @mode.ModeState for State with fn token(self, stream) {
-  let (end, style) = self.read(
+impl @mode.ModeState for Editor with fn copy(self) {
+  { state: self.state.copy(), }
+}
+
+///|
+impl @mode.ModeState for Editor with fn token(self, stream) {
+  let (end, style) = self.state.read_code_unit(
     stream.string,
     stream.pos,
     stream.start,
@@ -16,7 +21,7 @@ impl @mode.ModeState for State with fn token(self, stream) {
 }
 
 ///|
-impl @mode.ModeState for State with fn indent(_, _, _) {
+impl @mode.ModeState for Editor with fn indent(_, _, _) {
   // The pinned mode never sets its punctuation marker, so its indentation
   // context stays empty for every token.
   Some(0)
@@ -24,7 +29,7 @@ impl @mode.ModeState for State with fn indent(_, _, _) {
 
 ///|
 pub fn q_mode(_config : @mode.ModeConfig, _spec : @mode.ModeSpec) -> @mode.Mode {
-  @mode.Mode::new("q", _ => State::new(), has_indent=true)
+  @mode.Mode::new("q", _ => Editor::{ state: State::new(), }, has_indent=true)
 }
 
 ///|

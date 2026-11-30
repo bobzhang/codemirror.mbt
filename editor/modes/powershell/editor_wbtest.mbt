@@ -1,6 +1,8 @@
 ///|
 test "repeated raw calls before the physical line reuse only the current literal" {
-  let state : &@mode.ModeState = State::new()
+  let state = @mode.start_state(
+    @mode.get_mode(@mode.ModeConfig::new(), @mode.ModeSpec::new("powershell")),
+  )
   for
     (text, width, style) in [
       ("a" + "-".repeat(16), 1, "identifier"),

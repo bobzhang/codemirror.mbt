@@ -1,0 +1,8 @@
+import {
+  "bobzhang/codemirror-lang/tokenizer",
+  "bobzhang/codemirror-lang/lexer",
+  "moonbitlang/core/string",
+  "moonbit-community/unicode-data/case_mapping",
+}
+
+supported_targets = "js+native+wasm-gc"

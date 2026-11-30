@@ -1,17 +1,21 @@
 ///|
-impl @mode.ModeState for State with fn copy(self) {
-  { ..self, return_stack: self.return_stack.copy(), }
+priv struct Editor {
+  state : State
 }
 
 ///|
-impl @mode.ModeState for State with fn token(self, stream) {
-  let cursor : Cursor = {
-    line: stream.string,
-    pos: stream.pos,
-    origin: stream.line_start,
-  }
-  let style = run(self.tokenize, cursor, self)
-  stream.pos = cursor.pos
+impl @mode.ModeState for Editor with fn copy(self) {
+  { state: self.state.copy(), }
+}
+
+///|
+impl @mode.ModeState for Editor with fn token(self, stream) {
+  let (end, style) = self.state.read_code_unit(
+    stream.string,
+    stream.pos,
+    stream.line_start,
+  )
+  stream.pos = end
   style
 }
 
@@ -20,7 +24,7 @@ pub fn register() -> Unit {
   @mode.define_mode("powershell", (_, _) => {
     @mode.Mode::new(
       "powershell",
-      _ => State::new(),
+      _ => Editor::{ state: State::new(), },
       block_comment_start="<#",
       block_comment_end="#>",
       line_comment="#",

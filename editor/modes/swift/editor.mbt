@@ -18,7 +18,7 @@ fn push_context(state : Editor, stream : @mode.StringStream) -> Unit {
   let align = if ({
       let p = @tokenizer.whitespace_end(
         stream.string,
-        index_at(stream.string, stream.pos),
+        @lexer.token_view(stream.string[:], stream.pos, stream.pos).start_offset(),
       )
       p == stream.string.length() ||
       (
@@ -46,25 +46,25 @@ fn pop_context(state : Editor) -> Unit {
 
 ///|
 impl @mode.ModeState for Editor with fn copy(self) {
-  { ..self, lex: { ..self.lex, stack: self.lex.stack.copy(), }, }
+  { ..self, lex: self.lex.copy(), }
 }
 
 ///|
 impl @mode.ModeState for Editor with fn token(self, stream) {
-  if stream.sol() && !(self.lex.stack.last() is Some(Str(_, _) | Comment)) {
+  if stream.sol() && !self.lex.in_literal() {
     self.indented = stream.indentation()
   }
-  let cursor : Cursor = {
-    line: stream.string,
-    pos: stream.pos,
-    start: stream.start,
-  }
-  let style = self.lex.read(cursor)
-  stream.pos = cursor.pos
+  let (end, style) = self.lex.read_code_unit(
+    stream.string,
+    stream.pos,
+    stream.start,
+  )
+  stream.pos = end
   if style == Some("punctuation") {
     let line = stream.string
-    for i in index_at(line, stream.start)..<index_at(line, stream.pos) {
-      match line[i] {
+    let current = @lexer.token_view(line[:], stream.start, stream.pos)
+    for i in 0..<current.length() {
+      match current[i] {
         '(' | '[' | '{' => {
           push_context(self, stream)
           break
@@ -99,7 +99,7 @@ impl @mode.ModeState for Editor with fn get(self, key) {
   match key {
     "indented" => Json::number(self.indented.to_double())
     "prev" =>
-      match self.lex.prev {
+      match self.lex.previous() {
         Some(s) => Json::string(s)
         None => Json::null()
       }

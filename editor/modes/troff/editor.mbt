@@ -2,9 +2,11 @@
 pub fn register() -> Unit {
   @mode.define_mode("troff", (_, _) => {
     @mode.Mode::stateless("troff", stream => {
-      let (end, style) = read_token(stream.string, stream.pos, stream.sol(), _ => {
-        1
-      })
+      let (end, style) = @shared.read_code_unit(
+        stream.string,
+        stream.pos,
+        stream.sol(),
+      )
       stream.pos = end
       style
     })

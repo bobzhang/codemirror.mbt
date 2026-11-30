@@ -1,0 +1,30 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "bobzhang/codemirror-lang/modes/pig"
+
+import {
+  "bobzhang/codemirror-lang/tokenizer",
+}
+
+// Values
+pub let builtins_text : String
+
+pub let keywords_text : String
+
+pub fn tokenize(String) -> Array[Array[@tokenizer.Span]]
+
+pub let types_text : String
+
+// Errors
+
+// Types and methods
+pub struct State {
+  // private fields
+}
+pub fn State::copy(Self) -> Self
+pub fn State::new(keywords? : Array[String], builtins? : Array[String], types? : Array[String], multi_line_strings? : Bool) -> Self
+pub fn State::read_code_unit(Self, String, Int32, Int32) -> (Int32, String?)
+pub fn State::tokenize_line(Self, String) -> Array[@tokenizer.Span]
+
+// Type aliases
+
+// Traits
