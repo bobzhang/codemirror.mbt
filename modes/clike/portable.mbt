@@ -97,27 +97,45 @@ pub fn State::line_reader(
   self : State,
   source : @tokenizer.Line,
 ) -> (Int32) -> (Int32, String?) {
+  let read = self.raw_line_reader(source)
+  pos => {
+    let mut result = read(pos, pos)
+    while result.0 == pos && pos < source.text.length() {
+      result = read(pos, pos)
+    }
+    result
+  }
+}
+
+///|
+/// Read one raw callback, including zero-width tokenizer handoffs, with
+/// the physical token start supplied by the enclosing language.
+pub fn State::raw_line_reader(
+  self : State,
+  source : @tokenizer.Line,
+) -> (Int32, Int32) -> (Int32, String?) {
   let line = source.text
   let mut at = 0
   let c : Cursor = {
+    physical: source.physical_view(),
+    whitespace_start: end => {
+      let origin = source.physical_view().start_offset()
+      origin + source.whitespace_start(end - origin)
+    },
     line,
     start: 0,
     pos: 0,
     line_start: source.start,
-    slice: (start, end) => @lexer.scalar_slice(line, start, end),
+    slice: (start, end) => @lexer.token_text(source.physical_view(), start, end),
     indentation: () => source.indentation(),
-    column: () => source.column(at),
+    column: () => @lexer.token_column(source, at),
     hook: None,
   }
-  pos => {
-    at = pos
-    c.start = pos
+  (start, pos) => {
+    at = start
+    c.start = start
     c.pos = pos
-    let mut style = self.read(c)
-    while c.pos == pos && pos < line.length() {
-      // PHP and Dart hand off to another tokenizer without consuming input.
-      style = self.read(c)
-    }
+    let style = self.read(c)
     (c.pos, style)
   }
 }

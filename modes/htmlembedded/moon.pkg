@@ -1,6 +1,21 @@
 import {
-  "bobzhang/codemirror/js",
-  "bobzhang/codemirror/mode",
+  "moonbitlang/core/int",
+  "bobzhang/codemirror/internal/lexer",
+  "bobzhang/codemirror/tokenizer",
+  "bobzhang/codemirror/modes/ruby",
+  "bobzhang/codemirror/modes/javascript",
+  "bobzhang/codemirror/modes/clike",
+  "bobzhang/codemirror/modes/htmlmixed",
 }
 
-supported_targets = "js"
+#cfg(target="js")
+import {
+  "bobzhang/codemirror/mode",
+  "bobzhang/codemirror/js",
+}
+
+supported_targets = "js+native+wasm-gc"
+
+options(
+  targets: { "editor.mbt": [ "js" ] },
+)

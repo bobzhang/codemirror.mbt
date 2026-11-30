@@ -15,6 +15,8 @@ pub struct Line {
 priv struct Columns {
   text : String
   tab_size : Int32
+  mut block_comments : (Int32, Map[Int32, Int32])?
+  mut space_run : (Int32, Int32)
   mut searches : Map[(String, Bool), DelimiterHits]?
   mut backslashes : @sorted_map.SortedMap[Int32, Int32]?
   mut scanned : Int32
@@ -60,6 +62,8 @@ pub fn Line::new(
     } else {
       tab_size
     },
+    block_comments: None,
+    space_run: (0, 0),
     searches: None,
     backslashes: None,
     scanned: 0,
@@ -82,11 +86,15 @@ pub fn Line::indentation(self : Line) -> Int32 {
 }
 
 ///|
+fn Line::physical_offset(self : Line, offset : Int32) -> Int32 {
+  self.offset + offset.clamp(min=-self.offset, max=self.text.length())
+}
+
+///|
 /// The visual column of a UTF-16 offset. Embedded fragments share the physical
 /// tab index, including when an outer mode alternates between virtual origins.
 pub fn Line::column(self : Line, offset : Int32) -> Int32 {
-  self.columns.at(self.offset + offset.clamp(min=0, max=self.text.length())) -
-  self.origin_column
+  self.columns.at(self.physical_offset(offset)) - self.origin_column
 }
 
 ///|
@@ -119,7 +127,15 @@ fn Line::fragment(
   let from = view.start_offset()
   let end = self.offset + from + view.length()
   let (origin, indent_end) = match start {
-    None => (self.origin_column, self.indentation_end)
+    None => {
+      let limit = end - self.offset
+      let origin = if self.start > limit {
+        self.columns.at(end) + (self.start - limit)
+      } else {
+        self.origin_column
+      }
+      (origin, self.indentation_end.min(end))
+    }
     Some(start) => {
       let limit = end - self.offset
       let origin = if start <= limit {
@@ -136,7 +152,7 @@ fn Line::fragment(
     } else {
       view.to_owned()
     },
-    start: start.unwrap_or(self.start) - from,
+    start: start.unwrap_or(self.start).max(@int.MIN_VALUE + from) - from,
     offset: self.offset + from,
     origin_column: origin,
     indentation_end: indent_end,
@@ -419,4 +435,26 @@ pub fn Line::closing_delimiter(
   }
   let (run_start, _) = self.columns.backslash_run(start, end, end)
   (None, (end - run_start) % 2 == 1)
+}
+
+///|
+/// Start of the physical whitespace run immediately before this offset, relative
+/// to the visible fragment. A negative result lies in the enclosing prefix.
+pub fn Line::whitespace_start(self : Line, at : Int32) -> Int32 {
+  let physical = self.columns
+  let end = self.physical_offset(at)
+  let (lo, hi) = physical.space_run
+  if lo <= end && end <= hi {
+    return lo - self.offset
+  }
+  let mut i = end
+  while i > 0 && is_space(physical.text[i - 1]) {
+    if i == hi {
+      i = lo
+      break
+    }
+    i -= 1
+  }
+  physical.space_run = (i, end)
+  i - self.offset
 }
