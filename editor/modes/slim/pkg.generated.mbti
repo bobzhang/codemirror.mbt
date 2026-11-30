@@ -1,0 +1,29 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "bobzhang/codemirror/modes/slim"
+
+import {
+  "bobzhang/codemirror-lang/tokenizer",
+}
+
+// Values
+pub fn register() -> Unit
+
+pub fn tokenize(String, indent_unit? : Int32, tab_size? : Int32, resolve_filter? : (String) -> Filter?) -> Array[Array[@tokenizer.Span]]
+
+// Errors
+
+// Types and methods
+pub struct Filter {
+  // private fields
+}
+pub fn Filter::new((@tokenizer.Line) -> (Int32, Int32) -> (Int32, String?), blank? : (Int32) -> Unit) -> Self
+
+pub struct State {
+  // private fields
+}
+pub fn State::new(indent_unit? : Int32, resolve_filter? : (String) -> Filter?) -> Self
+pub fn State::tokenize_line(Self, String, tab_size? : Int32) -> Array[@tokenizer.Span]
+
+// Type aliases
+
+// Traits

@@ -1,0 +1,28 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "bobzhang/codemirror/tokenizer"
+
+// Values
+pub fn block_trivia_end(String, Int32) -> Int32
+
+pub fn closing_delimiter(String, String, Int32) -> (Int32?, Bool)
+
+pub fn is_space(UInt16) -> Bool
+
+pub fn lines(String) -> Iter[String]
+
+pub fn scalar_width(UInt16) -> Int32
+
+pub fn spans(String, (Int32) -> (Int32, String?)) -> Iter[@bobzhang/codemirror-lang/tokenizer.Span]
+
+pub fn whitespace_end(String, Int32) -> Int32
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+pub using @bobzhang/codemirror-lang/tokenizer {type Line}
+
+pub using @bobzhang/codemirror-lang/tokenizer {type Span}
+
+// Traits

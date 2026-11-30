@@ -1,0 +1,5 @@
+import {
+  "bobzhang/codemirror-lang/tokenizer",
+}
+
+supported_targets = "js+native+wasm-gc"

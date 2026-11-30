@@ -1,0 +1,24 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "bobzhang/codemirror/modes/yacas"
+
+import {
+  "bobzhang/codemirror-lang/tokenizer",
+}
+
+// Values
+pub fn register() -> Unit
+
+pub fn tokenize(String) -> Array[Array[@tokenizer.Span]]
+
+// Errors
+
+// Types and methods
+pub struct State {
+  // private fields
+}
+pub fn State::new() -> Self
+pub fn State::tokenize_line(Self, String) -> Array[@tokenizer.Span]
+
+// Type aliases
+
+// Traits
