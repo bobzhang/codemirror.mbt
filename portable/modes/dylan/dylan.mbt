@@ -99,6 +99,14 @@ pub fn TokenReader::new() -> TokenReader {
 }
 
 ///|
+#cfg(target="js")
+const ConstantTimeStringIdentity : Bool = false
+
+///|
+#cfg(not(target="js"))
+const ConstantTimeStringIdentity : Bool = true
+
+///|
 fn symbol_run(
   symbols : TokenReader,
   line : String,
@@ -106,13 +114,12 @@ fn symbol_run(
   line_scoped : Bool,
 ) -> SymbolRun {
   if symbols.run is Some(cached) && cached.start <= from && from < cached.end {
-    // A full-buffer comparison is cheap on the same editor string. Multiplex
-    // can supply new equal slices: only try it when its cost is bounded by
-    // the remaining run, otherwise validate just the suffix and its boundary.
+    // JavaScript compares strings by value, including newly sliced multiplex
+    // input. Bound that comparison by the cost of checking the remaining run.
     let remaining = cached.end - from
     if line_scoped ||
       (
-        remaining >= line.length() - remaining &&
+        (ConstantTimeStringIdentity || remaining >= line.length() - remaining) &&
         physical_equal(cached.line, line)
       ) ||
       (
@@ -122,8 +129,7 @@ fn symbol_run(
         cached.line[from:cached.end].to_owned()
       ) {
       if !line_scoped {
-        // A valid suffix may belong to a replacement line. Rebind the
-        // cache to that visible buffer and only the verified interval.
+        // A replacement line can share just the suffix. Keep only that interval.
         symbols.run = Some({ ..cached, line, start: from, })
       }
       return cached
