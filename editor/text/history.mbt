@@ -1,12 +1,37 @@
 ///|
 priv struct HistoryEntry {
   edit : @selection.Replacement
-  // Owned UTF-16 bytes keep small edits from pinning whole source lines on JS.
-  removed : Bytes
-  inserted : Bytes
+  removed : Array[String]
+  inserted : Array[String]
   before : @selection.Range
   after : @selection.Range
 }
+
+///|
+#cfg(not(target="js"))
+fn history_slice(line : String, start : Int32, end : Int32) -> String {
+  line.unsafe_view(start~, end~).to_owned()
+}
+
+///|
+// JS substrings can retain their entire source. Materialize bounded blocks
+// directly from UTF-16 units, preserving isolated surrogates from JS callers.
+#cfg(target="js")
+fn history_slice(line : String, start : Int32, end : Int32) -> String {
+  let result = StringBuilder()
+  for i = start; i < end; {
+    let count = (end - i).min(4096)
+    let units = FixedArray::makei(count, k => line[i + k])
+    result.write_string(string_from_units(units))
+    continue i + count
+  }
+  result.to_string()
+}
+
+///|
+#cfg(target="js")
+extern "js" fn string_from_units(units : FixedArray[UInt16]) -> String =
+  #| units => String.fromCharCode(...units)
 
 ///|
 // Positions are immutable. A range's vertical movement goal can change even
@@ -52,11 +77,7 @@ fn Document::record_edit(self : Document, entry : HistoryEntry) -> Unit {
 pub fn Document::undo(self : Document) -> Unit {
   guard self.applied_edits > 0 else { return }
   let entry = self.history[self.applied_edits - 1].unwrap()
-  self.splice_lines(
-    entry.edit.from,
-    entry.edit.end,
-    split_lines(entry.removed.to_unchecked_string()),
-  )
+  self.splice_lines(entry.edit.from, entry.edit.end, entry.removed)
   self.selection = copy_range(entry.before)
   self.applied_edits -= 1
 }
@@ -78,11 +99,7 @@ pub fn Document::undo(self : Document) -> Unit {
 pub fn Document::redo(self : Document) -> Unit {
   guard self.applied_edits < self.history.length() else { return }
   let entry = self.history[self.applied_edits].unwrap()
-  self.splice_lines(
-    entry.edit.from,
-    entry.edit.to,
-    split_lines(entry.inserted.to_unchecked_string()),
-  )
+  self.splice_lines(entry.edit.from, entry.edit.to, entry.inserted)
   self.selection = copy_range(entry.after)
   self.applied_edits += 1
 }

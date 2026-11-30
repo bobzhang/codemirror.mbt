@@ -144,10 +144,18 @@ pub fn Document::get_range(
   if @selection.cmp(from, to) >= 0 {
     return ""
   }
+  self.range_lines(from, to, slice_text).join(line_sep)
+}
+
+///|
+fn Document::range_lines(
+  self : Document,
+  from : @selection.Pos,
+  to : @selection.Pos,
+  slice : (String, Int32, Int32) -> String,
+) -> Array[String] {
   let lines = self.lines[from.line:to.line + 1].to_owned()
-  @line_text.range_text(lines, from, to, (s, a, b) => s[a:b].to_owned()).join(
-    line_sep,
-  )
+  @line_text.range_text(lines, from, to, slice)
 }
 
 ///|
@@ -167,10 +175,20 @@ pub fn Document::replace_range(
   if text.is_empty() && a == b {
     return
   }
-  let inserted = split_lines(text)
+  let inserted = if self.undo_depth > 0 {
+    split_lines(text, slice=history_slice)
+  } else {
+    split_lines(text)
+  }
   let edit = @selection.Replacement::new(a, b, inserted)
   let removed = if self.undo_depth > 0 {
-    Some(@utf16.encode(self.get_range(edit.from, edit.to)))
+    Some(
+      if a == b {
+        [""]
+      } else {
+        self.range_lines(edit.from, edit.to, history_slice)
+      },
+    )
   } else {
     None
   }
@@ -184,7 +202,7 @@ pub fn Document::replace_range(
     self.record_edit({
       edit,
       removed,
-      inserted: @utf16.encode(text),
+      inserted,
       before: copy_range(before),
       after: copy_range(self.selection),
     })
@@ -198,7 +216,7 @@ fn Document::splice_lines(
   self : Document,
   from : @selection.Pos,
   to : @selection.Pos,
-  inserted : Array[String],
+  inserted : ArrayView[String],
 ) -> Unit {
   let (first, last) = @line_text.replacement_edges(
     self.lines[from.line],
@@ -208,8 +226,6 @@ fn Document::splice_lines(
     inserted,
     (s, a, b) => s.unsafe_view(start=a, end=b).to_owned(),
   )
-  inserted[0] = first
-  inserted[inserted.length() - 1] = last
   let old_end = to.line + 1
   let new_end = from.line + inserted.length()
   let size = self.lines.length()
@@ -225,5 +241,12 @@ fn Document::splice_lines(
     }
     self.lines.truncate(new_size)
   }
-  inserted[:].blit_to(self.lines, dst_offset=from.line)
+  self.lines[from.line] = first
+  if inserted.length() > 1 {
+    inserted[1:inserted.length() - 1].blit_to(
+      self.lines,
+      dst_offset=from.line + 1,
+    )
+    self.lines[new_end - 1] = last
+  }
 }

@@ -1,6 +1,5 @@
 import {
   "moonbitlang/core/deque",
-  "moonbitlang/core/encoding/utf16",
   "bobzhang/codemirror/selection",
   "bobzhang/codemirror/internal/text" @line_text,
 }
