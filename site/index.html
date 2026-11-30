@@ -351,11 +351,10 @@ version = "1.2.0"
 ports = [8080, 8081]
 enabled = true
 ` },
-  "text/x-dockerfile": { label: "Dockerfile", source: `FROM alpine:3.21
-WORKDIR /srv
-COPY index.html .
-EXPOSE 8080
-CMD ["httpd", "-f", "-p", "8080"]
+  "text/x-dockerfile": { label: "Dockerfile", source: `FROM httpd:2.4-alpine
+
+# Serve the project's index page with Apache.
+COPY index.html /usr/local/apache2/htdocs/
 ` },
   "application/dart": { label: "Dart", source: `class Trail {
   final String name;
