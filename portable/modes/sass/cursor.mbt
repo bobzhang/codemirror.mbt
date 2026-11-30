@@ -72,7 +72,9 @@ fn Cursor::match_str(s : Cursor, text : String) -> Bool {
 
 ///|
 fn Cursor::current_is(s : Cursor, text : String) -> Bool {
-  @lexer.token_view(s.line, s.start, s.pos) == text[:]
+  let start = index_at(s.line, s.start)
+  let end = index_at(s.line, s.pos)
+  end - start == text.length() && at(s.line, start, text)
 }
 
 ///|
@@ -106,7 +108,7 @@ fn Cursor::skip_to(s : Cursor, text : String) -> Bool {
   let a = s.pos.clamp(min=0, max=s.line.length())
   let tail = s.line[a:]
   if tail.find(text) is Some(n) {
-    s.pos = tail.start_offset() + n
+    s.pos = tail.start_offset() - s.line.start_offset() + n
     true
   } else {
     false

@@ -122,27 +122,27 @@ priv struct Context {
 }
 
 ///|
-priv struct Config[T] {
+pub(all) struct Config[T] {
   indent_unit : Int32
   child : (String) -> T
   indent : (T, String, String) -> Int32??
 }
 
 ///|
-priv struct Model[T] {
-  conf : Config[T]
-  mut tag : String?
-  soy_state : Array[String]
-  mut variables : Vars?
-  mut indent : Int32
-  mut quote_kind : String?
-  mut context : Context?
-  mut lookup_variables : Bool
-  local_states : Array[T]
+pub struct Model[T] {
+  priv conf : Config[T]
+  priv mut tag : String?
+  priv soy_state : Array[String]
+  priv mut variables : Vars?
+  priv mut indent : Int32
+  priv mut quote_kind : String?
+  priv mut context : Context?
+  priv mut lookup_variables : Bool
+  priv local_states : Array[T]
 }
 
 ///|
-fn[T] Model::new(conf : Config[T]) -> Model[T] {
+pub fn[T] Model::new(conf : Config[T]) -> Model[T] {
   {
     conf,
     tag: None,
@@ -821,7 +821,7 @@ fn[T] token(stream : Stream, state : Model[T], read : LocalRead[T]) -> String? {
 }
 
 ///|
-fn[T] Model::indent(
+pub fn[T] Model::indent(
   self : Model[T],
   text_after : String,
   line : String,
@@ -859,4 +859,56 @@ fn[T] Model::indent(
     }
   }
   Some(indent)
+}
+
+///|
+pub fn[T] Model::copy(self : Model[T], copy_child : (T) -> T) -> Model[T] {
+  {
+    ..self,
+    soy_state: self.soy_state.copy(),
+    local_states: self.local_states.map(copy_child),
+  }
+}
+
+///|
+pub fn[T] Model::active_child(self : Model[T]) -> T? {
+  if self.soy_state.length() > 0 && last_soy(self) != Some("literal") {
+    None
+  } else {
+    Some(last_local(self))
+  }
+}
+
+///|
+/// Read a raw callback. An embedded child sees the current position, visible end
+/// and virtual indentation origin chosen by the Soy grammar.
+pub fn[T] Model::read_token(
+  self : Model[T],
+  lookahead : Lookahead,
+  start : Int32,
+  pos : Int32,
+  line_start : Int32,
+  slice : (Int32, Int32) -> String,
+  child : (T, Int32, Int32, Int32) -> (Int32, String?),
+) -> (Int32, String?) {
+  let cursor : Stream = {
+    string: lookahead.line,
+    start,
+    pos,
+    line_start,
+    lookahead,
+    slice,
+  }
+  let style = token(cursor, self, (item, limit, hidden) => {
+    child(item, cursor.pos, limit, hidden)
+  })
+  (cursor.pos, style)
+}
+
+///|
+pub fn hint_words() -> Array[String] {
+  let words = tag_list.map(tag => tag.0)
+  words.push("css")
+  words.push("debugger")
+  words
 }

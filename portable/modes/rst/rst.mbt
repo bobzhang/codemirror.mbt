@@ -74,13 +74,13 @@ priv struct Ctx[L] {
 }
 
 ///|
-priv struct Base[L] {
-  start_inner : (Language) -> L
-  mut tok : Tok
-  mut ctx : Ctx[L]
-  mut tmp : L?
-  mut tmp_stex : Bool
-  mut tmp_py : Bool
+pub struct Base[L] {
+  priv start_inner : (Language) -> L
+  priv mut tok : Tok
+  priv mut ctx : Ctx[L]
+  priv mut tmp : L?
+  priv mut tmp_stex : Bool
+  priv mut tmp_py : Bool
 }
 
 ///|
@@ -453,4 +453,72 @@ fn[L] Base::read(
     Verbatim => as_block(stream, self, "meta")
     ToMode => to_mode(stream, self, read_inner)
   }
+}
+
+///|
+pub fn[L] Base::with_modes(
+  start_python : () -> L,
+  start_tex : () -> L,
+) -> Base[L] {
+  Base::new(lang => {
+    match lang {
+      Python => start_python()
+      Tex => start_tex()
+    }
+  })
+}
+
+///|
+/// Copy the editor’s active and pending child modes and clear its temporary TeX and Python flags.
+pub fn[L] Base::copy_for_editor(
+  self : Base[L],
+  copy_inner : (L) -> L,
+) -> Base[L] {
+  {
+    ..self,
+    ctx: { ..self.ctx, inner: self.ctx.inner.map(copy_inner), },
+    tmp: self.tmp.map(copy_inner),
+    tmp_stex: false,
+    tmp_py: false,
+  }
+}
+
+///|
+pub fn[L] Base::active_inner(self : Base[L]) -> L? {
+  match self.tmp {
+    Some(_) as child => child
+    None => self.ctx.inner
+  }
+}
+
+///|
+pub fn[L] Base::read_token(
+  self : Base[L],
+  line : String,
+  start : Int32,
+  pos : Int32,
+  origin : Int32,
+  names : Names,
+  read_inner : (L, Int32) -> (Int32, String?),
+) -> (Int32, String?) {
+  let cursor : Cursor = { line, start, pos, origin, names, }
+  let style = self.read(cursor, (inner, stream) => {
+    let (end, style) = read_inner(inner, stream.pos)
+    stream.pos = end
+    style
+  })
+  (cursor.pos, style)
+}
+
+///|
+pub fn Names::read_overlay(
+  self : Names,
+  line : String,
+  start : Int32,
+  pos : Int32,
+  origin : Int32,
+) -> (Int32, String?) {
+  let cursor : Cursor = { line, start, pos, origin, names: self, }
+  let style = overlay_token(cursor)
+  (cursor.pos, style)
 }

@@ -7,7 +7,7 @@ fn styled(s : @htmlembedded.State, line : String) -> Array[(String, String?)] {
 test "comments take precedence over script openers and all four child dialects resume HTML" {
   for
     (script, code, token) in [
-      (@htmlembedded.JavaScript, "let n=1;", "let"),
+      (@htmlembedded.Script::JavaScript, "let n=1;", "let"),
       (Ruby, "def n", "def"),
       (Java, "class B", "class"),
       (CSharp, "class C", "class"),
@@ -62,7 +62,7 @@ test "many bounded script islands preserve fragment offsets" {
 
 ///|
 test "bounded Java and C# calls preserve type lookbehind through the delimiter" {
-  for language in [@htmlembedded.Java, @htmlembedded.CSharp] {
+  for language in [@htmlembedded.Script::Java, @htmlembedded.Script::CSharp] {
     let s = @htmlembedded.State::new(
       script=language,
       open="<?java>",
@@ -107,10 +107,10 @@ test "many whitespace-delimited Java islands share physical type lookbehind" {
 test "script keywords can start before a host fragment" {
   for
     (script, word) in [
-      (@htmlembedded.Ruby, "def"),
-      (@htmlembedded.Java, "class"),
-      (@htmlembedded.CSharp, "class"),
-      (@htmlembedded.JavaScript, "const"),
+      (@htmlembedded.Script::Ruby, "def"),
+      (@htmlembedded.Script::Java, "class"),
+      (@htmlembedded.Script::CSharp, "class"),
+      (@htmlembedded.Script::JavaScript, "const"),
     ] {
     let state = @htmlembedded.State::new(script~)
     ignore(state.tokenize_line("<%"))
@@ -257,7 +257,7 @@ test "JSP uses the supplied physical column after a host rewinds start" {
 
 ///|
 test "clamped C-like type lookbehind and nested signed fragment origins" {
-  for script in [@htmlembedded.Java, CSharp] {
+  for script in [@htmlembedded.Script::Java, CSharp] {
     let s = @htmlembedded.State::new(script~)
     ignore(s.tokenize_line("<%"))
     let read = s.raw_line_reader(@tokenizer.Line::new("xf()*").segment(1, 5))
@@ -271,7 +271,7 @@ test "clamped C-like type lookbehind and nested signed fragment origins" {
 
 ///|
 test "a token start past the script cutoff counts virtual columns" {
-  for script in [@htmlembedded.Java, CSharp] {
+  for script in [@htmlembedded.Script::Java, CSharp] {
     let state = @htmlembedded.State::new(script~)
     let read = state.raw_line_reader(@tokenizer.Line::new("<%(1%>\ttext"))
     assert_eq(read(0, 0).0, 2)

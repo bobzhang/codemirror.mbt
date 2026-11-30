@@ -15,8 +15,8 @@ let longest_keyword : Int32 = keywords
   .fold(init=0, (n, word) => n.max(word.length()))
 
 ///|
-priv struct InnerState {
-  mut close : UInt16?
+pub struct InnerState {
+  priv mut close : UInt16?
 }
 
 ///|
@@ -38,7 +38,7 @@ fn keyword_width(line : String, pos : Int32) -> Int32 {
 }
 
 ///|
-fn InnerState::read(
+pub fn InnerState::read_token(
   self : InnerState,
   line : String,
   pos : Int32,
@@ -87,7 +87,7 @@ pub fn State::new(
   indent_unit~ : Int32 = 2,
 ) -> State {
   {
-    inner: { close: None, },
+    inner: InnerState::new(),
     html: if inner_only {
       None
     } else {
@@ -123,7 +123,7 @@ pub fn State::tokenize_line(
       pos => read(pos, pos)
     }
   }
-  @lexer.overlay_spans(line, base, pos => self.inner.read(line, pos))
+  @lexer.overlay_spans(line, base, pos => self.inner.read_token(line, pos))
 }
 
 ///|
@@ -136,4 +136,14 @@ pub fn tokenize(
   @tokenizer.lines(text)
   .map(line => state.tokenize_line(line, tab_size~))
   .collect()
+}
+
+///|
+pub fn InnerState::new() -> InnerState {
+  { close: None, }
+}
+
+///|
+pub fn InnerState::copy(self : InnerState) -> InnerState {
+  { ..self, }
 }

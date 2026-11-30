@@ -1,18 +1,20 @@
 import {
-  "moonbitlang/core/int",
-  "bobzhang/codemirror/internal/lexer",
-  "bobzhang/codemirror/tokenizer",
-  "bobzhang/codemirror/modes/ruby",
-  "bobzhang/codemirror/modes/javascript",
-  "bobzhang/codemirror/modes/clike",
-  "bobzhang/codemirror/modes/htmlmixed",
+  "bobzhang/codemirror-lang/modes/htmlembedded" @shared,
 }
 
 #cfg(target="js")
 import {
   "bobzhang/codemirror/mode",
   "bobzhang/codemirror/js",
+  "bobzhang/codemirror/modes/clike",
+  "bobzhang/codemirror/modes/htmlmixed",
+  "bobzhang/codemirror/modes/javascript",
+  "bobzhang/codemirror/modes/ruby",
 }
+
+// The embedded editor modes register themselves in fn init.
+
+warnings = "-unused_package"
 
 supported_targets = "js+native+wasm-gc"
 

@@ -2,6 +2,9 @@
 // mode/htmlembedded/htmlembedded.js).
 
 ///|
+using @shared {type Marks, type Part}
+
+///|
 fn spec_delim(
   spec : @mode.ModeSpec,
   keys : Array[String],
@@ -94,7 +97,7 @@ fn find_delimiter(
 ///|
 impl @mode.ModeState for EditorState with fn token(self, stream) {
   let line = stream.string
-  let step = route(self.part, stream.pos, mark => {
+  let step = @shared.route(self.part, stream.pos, mark => {
     find_delimiter(line, stream.pos, self.marks.get(mark))
   })
   match step {

@@ -1,0 +1,11 @@
+import {
+  "moonbitlang/core/int",
+  "bobzhang/codemirror-lang/lexer",
+  "bobzhang/codemirror-lang/tokenizer",
+  "bobzhang/codemirror-lang/modes/ruby",
+  "bobzhang/codemirror-lang/modes/javascript",
+  "bobzhang/codemirror-lang/modes/clike",
+  "bobzhang/codemirror-lang/modes/htmlmixed",
+}
+
+supported_targets = "js+native+wasm-gc"

@@ -1,14 +1,18 @@
 import {
-  "bobzhang/codemirror/internal/lexer",
-  "bobzhang/codemirror/modes/css",
-  "bobzhang/codemirror/tokenizer",
+  "bobzhang/codemirror-lang/modes/sass" @shared,
 }
 
 #cfg(target="js")
 import {
   "bobzhang/codemirror/js",
   "bobzhang/codemirror/mode",
+  "bobzhang/codemirror/modes/css",
+  "bobzhang/codemirror-lang/modes/css" @css_tables,
 }
+
+// The CSS editor import registers the default MIME word tables in fn init.
+
+warnings = "-unused_package"
 
 supported_targets = "js+native+wasm-gc"
 

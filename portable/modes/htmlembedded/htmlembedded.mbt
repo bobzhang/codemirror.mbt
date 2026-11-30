@@ -1,12 +1,14 @@
 ///|
-priv enum Part {
+/// Current template region.
+pub(all) enum Part {
   Html
   Comment
   Script
 }
 
 ///|
-priv enum Mark {
+/// Delimiter to find or consume for a template transition.
+pub(all) enum Mark {
   OpenComment
   CloseComment
   OpenScript
@@ -14,7 +16,8 @@ priv enum Mark {
 }
 
 ///|
-priv enum Step {
+/// Action for a delimiter or a region of child-mode text.
+pub(all) enum Step {
   Enter(Part, Mark)
   Leave(Mark)
   Read(Int32?)
@@ -23,7 +26,7 @@ priv enum Step {
 ///|
 /// Comment openers take precedence when both delimiters start at the same
 /// offset. The active child sees input only through its next delimiter.
-fn route(part : Part, pos : Int32, find : (Mark) -> Int32?) -> Step {
+pub fn route(part : Part, pos : Int32, find : (Mark) -> Int32?) -> Step {
   match part {
     Html => {
       let comment = find(OpenComment)
@@ -55,7 +58,8 @@ fn route(part : Part, pos : Int32, find : (Mark) -> Int32?) -> Step {
 }
 
 ///|
-fn Mark::style(self : Mark) -> String? {
+/// Style of the delimiter itself.
+pub fn Mark::style(self : Mark) -> String? {
   match self {
     OpenComment => Some("comment comment-open")
     CloseComment => Some("comment comment-close")
@@ -73,7 +77,8 @@ pub(all) enum Script {
 }
 
 ///|
-priv struct Marks[T] {
+/// The four delimiters of an embedded script mode.
+pub(all) struct Marks[T] {
   open_comment : T
   close_comment : T
   open_script : T
@@ -81,7 +86,8 @@ priv struct Marks[T] {
 }
 
 ///|
-fn[T] Marks::get(self : Marks[T], mark : Mark) -> T {
+/// Select the delimiter associated with a transition.
+pub fn[T] Marks::get(self : Marks[T], mark : Mark) -> T {
   match mark {
     OpenComment => self.open_comment
     CloseComment => self.close_comment

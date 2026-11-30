@@ -80,7 +80,7 @@ pub fn State::tokenize_line(
 ) -> Array[@tokenizer.Span] {
   let mut active : (Child, Int32, Int32, (Int32, Int32) -> (Int32, String?))? = None
   let physical = @tokenizer.Line::new(line, tab_size~)
-  let lookahead = Lookahead::new()
+  let lookahead = Lookahead::new(line)
   let mut bounded : (Int32, Int32, @tokenizer.Line)? = None
   fn slice(start, end) {
     line.clamped_view(start~, end~).to_owned()

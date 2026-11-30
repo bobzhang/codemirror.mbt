@@ -20,14 +20,15 @@ priv struct NameRun {
 }
 
 ///|
-priv struct Names {
-  immutable : Bool
-  mut run : NameRun?
+pub struct Names {
+  priv immutable : Bool
+  priv mut run : NameRun?
 }
 
 ///|
-fn Names::new(immutable : Bool) -> Names {
-  { immutable, run: None, }
+/// Create a cache for a host stream whose text can change between callbacks.
+pub fn Names::new() -> Names {
+  { immutable: false, run: None, }
 }
 
 ///|

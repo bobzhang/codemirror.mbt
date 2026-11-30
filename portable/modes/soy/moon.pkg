@@ -1,0 +1,9 @@
+import {
+  "bobzhang/codemirror-lang/tokenizer",
+  "bobzhang/codemirror-lang/lexer",
+  "bobzhang/codemirror-lang/modes/htmlmixed",
+  "bobzhang/codemirror-lang/modes/css",
+  "bobzhang/codemirror-lang/modes/javascript",
+}
+
+supported_targets = "js+native+wasm-gc"

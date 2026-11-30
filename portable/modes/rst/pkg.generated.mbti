@@ -1,0 +1,36 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "bobzhang/codemirror-lang/modes/rst"
+
+import {
+  "bobzhang/codemirror-lang/tokenizer",
+}
+
+// Values
+pub fn tokenize(String, tab_size? : Int32) -> Array[Array[@tokenizer.Span]]
+
+// Errors
+
+// Types and methods
+pub struct Base[L] {
+  // private fields
+}
+pub fn[L] Base::active_inner(Self[L]) -> L?
+pub fn[L] Base::copy_for_editor(Self[L], (L) -> L) -> Self[L]
+pub fn[L] Base::read_token(Self[L], String, Int32, Int32, Int32, Names, (L, Int32) -> (Int32, String?)) -> (Int32, String?)
+pub fn[L] Base::with_modes(() -> L, () -> L) -> Self[L]
+
+pub struct Names {
+  // private fields
+}
+pub fn Names::new() -> Self
+pub fn Names::read_overlay(Self, String, Int32, Int32, Int32) -> (Int32, String?)
+
+pub struct State {
+  // private fields
+}
+pub fn State::new() -> Self
+pub fn State::tokenize_line(Self, String, tab_size? : Int32) -> Array[@tokenizer.Span]
+
+// Type aliases
+
+// Traits

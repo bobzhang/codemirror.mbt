@@ -6,15 +6,15 @@ priv struct EditorLocal {
 
 ///|
 priv struct Editor {
-  core : Base[EditorLocal]
+  core : @shared.Base[EditorLocal]
 }
 
 ///|
 // Lookahead expires with the input stream. Copied lexer states never retain
 // a line from a partial getTokenAt() request.
 extern "js" fn stream_names(
-  make : () -> Names,
-) -> (@mode.StringStream) -> Names =
+  make : () -> @shared.Names,
+) -> (@mode.StringStream) -> @shared.Names =
   #|make => {
   #|  const entries = new WeakMap()
   #|  return stream => {
@@ -25,60 +25,41 @@ extern "js" fn stream_names(
   #|}
 
 ///|
-let names_for : (@mode.StringStream) -> Names = stream_names(() => {
-  Names::new(false)
+let names_for : (@mode.StringStream) -> @shared.Names = stream_names(() => {
+  @shared.Names::new()
 })
 
 ///|
-fn editor_cursor(stream : @mode.StringStream) -> Cursor {
-  {
-    line: stream.string,
-    pos: stream.pos,
-    start: stream.start,
-    origin: stream.line_start,
-    names: names_for(stream),
-  }
-}
-
-///|
 impl @mode.ModeState for Editor with fn copy(self) {
-  let copy_inner = (inner : EditorLocal) => {
-    ..inner,
-    state: inner.state.copy(),
-  }
-  let core = self.core
-  // CodeMirror copies context and active modes, then clears its pending flags.
   {
-    core: {
-      ..core,
-      ctx: { ..core.ctx, inner: core.ctx.inner.map(copy_inner), },
-      tmp: core.tmp.map(copy_inner),
-      tmp_stex: false,
-      tmp_py: false,
-    },
+    core: self.core.copy_for_editor(inner => {
+      ..inner,
+      state: inner.state.copy(),
+    }),
   }
 }
 
 ///|
 impl @mode.ModeState for Editor with fn token(self, stream) {
-  let cursor = editor_cursor(stream)
-  let style = self.core.read(cursor, (inner, input) => {
-    stream.pos = input.pos
-    let style = inner.state.token(stream)
-    input.pos = stream.pos
-    style
-  })
-  stream.pos = cursor.pos
+  let (end, style) = self.core.read_token(
+    stream.string,
+    stream.start,
+    stream.pos,
+    stream.line_start,
+    names_for(stream),
+    (inner, pos) => {
+      stream.pos = pos
+      let style = inner.state.token(stream)
+      (stream.pos, style)
+    },
+  )
+  stream.pos = end
   style
 }
 
 ///|
 impl @mode.ModeState for Editor with fn inner_mode(self) {
-  match (self.core.tmp, self.core.ctx.inner) {
-    (Some(t), _) => Some((t.mode, t.state))
-    (None, Some(i)) => Some((i.mode, i.state))
-    _ => None
-  }
+  self.core.active_inner().map(inner => (inner.mode, inner.state))
 }
 
 ///|
@@ -92,9 +73,13 @@ pub fn register() -> Unit {
     @mode.overlay_mode(
       @mode.get_mode(config, backdrop),
       @mode.Mode::stateless("rst-overlay", stream => {
-        let cursor = editor_cursor(stream)
-        let style = overlay_token(cursor)
-        stream.pos = cursor.pos
+        let (end, style) = names_for(stream).read_overlay(
+          stream.string,
+          stream.start,
+          stream.pos,
+          stream.line_start,
+        )
+        stream.pos = end
         style
       }),
       combine=true,
@@ -106,10 +91,10 @@ pub fn register() -> Unit {
     @mode.Mode::new(
       "rst-base",
       _ => Editor::{
-        core: Base::new(lang => {
-          let mode = if lang is Python { python } else { stex }
-          { mode, state: @mode.start_state(mode), }
-        }),
+        core: @shared.Base::with_modes(
+          () => { mode: python, state: @mode.start_state(python), },
+          () => { mode: stex, state: @mode.start_state(stex), },
+        ),
       },
       has_inner_mode=true,
     )

@@ -1,14 +1,17 @@
 import {
-  "bobzhang/codemirror/internal/lexer",
-  "bobzhang/codemirror/modes/python",
-  "bobzhang/codemirror/modes/stex",
-  "bobzhang/codemirror/tokenizer",
+  "bobzhang/codemirror-lang/modes/rst" @shared,
 }
 
 #cfg(target="js")
 import {
   "bobzhang/codemirror/mode",
+  "bobzhang/codemirror/modes/python",
+  "bobzhang/codemirror/modes/stex",
 }
+
+// The embedded editor modes register themselves in fn init.
+
+warnings = "-unused_package"
 
 supported_targets = "js+native+wasm-gc"
 

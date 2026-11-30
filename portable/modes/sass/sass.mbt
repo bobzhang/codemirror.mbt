@@ -337,7 +337,7 @@ fn run(tok : Tok, stream : Cursor, state : State) -> String? {
 }
 
 ///|
-fn with_tables(
+pub fn State::with_tables(
   indent_unit : Int32,
   has : (@css.KeywordGroup, String) -> Bool,
 ) -> State {
@@ -360,7 +360,7 @@ fn with_tables(
 /// Start an indented Sass document using the built-in CSS word tables.
 /// A nonpositive indentation unit keeps standalone scopes flat.
 pub fn State::new(indent_unit~ : Int32 = 2) -> State {
-  with_tables(indent_unit.max(0), @css.has_keyword)
+  State::with_tables(indent_unit.max(0), @css.has_keyword)
 }
 
 ///|
@@ -469,4 +469,33 @@ pub fn tokenize(
 /// Indentation of the active Sass scope.
 pub fn State::indentation(self : State) -> Int32? {
   self.scopes.last()
+}
+
+///|
+pub fn State::copy(self : State) -> State {
+  { ..self, scopes: self.scopes.copy(), }
+}
+
+///|
+/// Read one raw token using the host's indentation and lowercasing callbacks.
+pub fn State::read_token(
+  self : State,
+  line : StringView,
+  start : Int32,
+  pos : Int32,
+  line_start : Int32,
+  indentation : () -> Int32,
+  lower : (Int32, Int32) -> String,
+) -> (Int32, String?) {
+  let cursor : Cursor = {
+    line,
+    start,
+    pos,
+    line_start,
+    trailing_start: None,
+    indentation,
+    lower,
+  }
+  let style = self.read(cursor)
+  (cursor.pos, style)
 }

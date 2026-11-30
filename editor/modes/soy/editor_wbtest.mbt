@@ -1,7 +1,7 @@
 ///|
 test "Soy preserves raw negative cursors and registered child callback order" {
   let calls : Array[String] = []
-  let conf : Config[EditorChild] = {
+  let conf : @shared.Config[EditorChild] = {
     indent_unit: 2,
     child: kind => {
       calls.push("start " + kind)
@@ -17,7 +17,7 @@ test "Soy preserves raw negative cursors and registered child callback order" {
       Some(Some(0))
     },
   }
-  let editor : Editor = { state: Model::new(conf), previous: None, }
+  let editor : Editor = { state: @shared.Model::new(conf), previous: None, }
   let first = @mode.StringStream::new("<i>x</i>".repeat(256))
   let second = @mode.StringStream::new("<i>x</i>".repeat(256))
   let memo = editor.lookahead(first)

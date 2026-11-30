@@ -9,25 +9,17 @@ import {
 // Values
 pub fn register() -> Unit
 
-pub fn tokenize(String, body? : BodyMode, tab_size? : Int32) -> Array[Array[@tokenizer.Span]]
+pub fn tokenize(String, body? : @bobzhang/codemirror-lang/modes/yaml-frontmatter.BodyMode, tab_size? : Int32) -> Array[Array[@tokenizer.Span]]
 
 pub fn yaml_frontmatter_mode(@mode.ModeConfig, @mode.ModeSpec) -> @mode.Mode
 
 // Errors
 
 // Types and methods
-pub struct BodyMode {
-  // private fields
-}
-pub fn BodyMode::new((@tokenizer.Line, String?) -> (Int32, Int32) -> (Int32, String?), blank? : (Int32) -> Unit, indent? : (String, String?) -> Int32?) -> Self
-
-pub struct State {
-  // private fields
-}
-pub fn State::indent(Self, String, full_line? : String) -> Int32?
-pub fn State::new(body? : BodyMode, indent_unit? : Int32) -> Self
-pub fn State::tokenize_line(Self, String, next_line? : String, tab_size? : Int32) -> Array[@tokenizer.Span]
 
 // Type aliases
+pub using @bobzhang/codemirror-lang/modes/yaml-frontmatter {type BodyMode}
+
+pub using @bobzhang/codemirror-lang/modes/yaml-frontmatter {type State}
 
 // Traits

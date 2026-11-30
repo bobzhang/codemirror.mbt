@@ -2,14 +2,14 @@
 priv struct FmState {
   yaml_mode : @mode.Mode
   inner_mode : @mode.Mode
-  routing : Routing[&@mode.ModeState]
+  routing : @shared.Routing[&@mode.ModeState]
   inner : &@mode.ModeState
 }
 
 ///|
 fn FmState::active_child(self : FmState) -> (@mode.Mode, &@mode.ModeState) {
-  match (self.routing.section, self.routing.yaml) {
-    (Frontmatter, Some(y)) => (self.yaml_mode, y)
+  match self.routing.active_yaml() {
+    Some(y) => (self.yaml_mode, y)
     _ => (self.inner_mode, self.inner)
   }
 }
@@ -18,7 +18,7 @@ fn FmState::active_child(self : FmState) -> (@mode.Mode, &@mode.ModeState) {
 impl @mode.ModeState for FmState with fn copy(self) {
   {
     ..self,
-    routing: { ..self.routing, yaml: self.routing.yaml.map(y => y.copy()), },
+    routing: self.routing.copy(y => y.copy()),
     inner: self.inner.copy(),
   }
 }
@@ -75,7 +75,7 @@ pub fn yaml_frontmatter_mode(
       let st : FmState = {
         yaml_mode,
         inner_mode,
-        routing: { section: Start, yaml: None, },
+        routing: @shared.Routing::new(),
         inner: @mode.start_state(inner_mode),
       }
       st

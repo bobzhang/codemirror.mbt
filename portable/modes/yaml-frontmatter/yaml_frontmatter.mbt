@@ -9,9 +9,9 @@ priv enum Section {
 }
 
 ///|
-priv struct Routing[Y] {
-  mut section : Section
-  mut yaml : Y?
+pub struct Routing[Y] {
+  priv mut section : Section
+  priv mut yaml : Y?
 }
 
 ///|
@@ -31,7 +31,7 @@ fn triple(line : String, start : Int32, c : UInt16) -> Bool {
 }
 
 ///|
-fn[Y, R] Routing::read(
+pub fn[Y, R] Routing::read(
   self : Routing[Y],
   line : String,
   pos : Int32,
@@ -101,7 +101,7 @@ pub fn State::new(body? : BodyMode, indent_unit~ : Int32 = 2) -> State {
       indent=(after, line) => gfm.indent(after, full_line?=line),
     )
   })
-  { routing: { section: Start, yaml: None, }, body, }
+  { routing: Routing::new(), body, }
 }
 
 ///|
@@ -169,4 +169,22 @@ pub fn tokenize(
   lines.mapi((i, line) => {
     state.tokenize_line(line, next_line?=lines.get(i + 1), tab_size~)
   })
+}
+
+///|
+pub fn[Y] Routing::new() -> Routing[Y] {
+  { section: Start, yaml: None, }
+}
+
+///|
+pub fn[Y] Routing::copy(self : Routing[Y], copy_yaml : (Y) -> Y) -> Routing[Y] {
+  { ..self, yaml: self.yaml.map(copy_yaml), }
+}
+
+///|
+pub fn[Y] Routing::active_yaml(self : Routing[Y]) -> Y? {
+  match self.section {
+    Frontmatter => self.yaml
+    _ => None
+  }
 }
