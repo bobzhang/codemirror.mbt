@@ -2,13 +2,86 @@
 /// A standalone, zero-based line document. Columns count UTF-16 code units.
 pub struct Document {
   priv lines : Array[String]
+  // Zero means independent storage. Otherwise track the largest visible
+  // source string a slice may retain, in UTF-16 units.
+  priv backing : Array[Int32]
   priv mut selection : @selection.Range
+  priv history : @deque.Deque[HistoryEntry?]
+  priv mut applied_edits : Int32
+  priv undo_depth : Int32
 }
 
 ///|
+fn Document::line_is_compact(self : Document, index : Int32) -> Bool {
+  self.backing[index] == 0
+}
+
+///|
+fn Document::retained_slice(
+  self : Document,
+  index : Int32,
+  start : Int32,
+  end : Int32,
+  kept : Int32,
+  added : Int32,
+) -> (String, Int32) {
+  if start == end {
+    return ("", 0)
+  }
+  let line = self.lines[index]
+  let slice = line.unsafe_view(start~, end~)
+  if self.undo_depth <= 0 {
+    return (slice.to_owned(), 0)
+  }
+  let backing = self.backing[index]
+  let largest = line.length().max(backing)
+  // Keep balanced slices cheap. Detach small survivors so that one short
+  // line cannot pin a large allocation after its neighbours are edited.
+  // Division avoids overflow when comparing largest > 4 * kept.
+  if (largest - 1) / 4 >= kept || (backing > 0 && kept < added) {
+    (history_slice(line, start, end), 0)
+  } else if end - start == line.length() {
+    (line, backing)
+  } else {
+    (slice.to_owned(), largest)
+  }
+}
+
+///|
+/// Keep the 200 most recent edits.
 pub fn Document::new(text : String) -> Document {
+  Document::with_undo_depth(text, 200)
+}
+
+///|
+/// Create a document that retains up to `undo_depth` edits. A nonpositive
+/// depth disables history.
+///
+/// ```mbt check
+/// test {
+///   let doc = @text.Document::with_undo_depth("", 1)
+///   doc.replace_selection("a")
+///   doc.replace_selection("b")
+///   doc.undo()
+///   doc.undo()
+///   assert_eq(doc.get_value(), "a")
+/// }
+/// ```
+pub fn Document::with_undo_depth(text : String, undo_depth : Int32) -> Document {
   let start = @selection.Pos::new(0, 0)
-  { lines: split_lines(text), selection: @selection.Range::new(start, start), }
+  let lines = split_lines(text)
+  {
+    lines,
+    backing: if undo_depth > 0 {
+      Array::make(lines.length(), text.length())
+    } else {
+      []
+    },
+    selection: @selection.Range::new(start, start),
+    history: @deque.Deque([]),
+    applied_edits: 0,
+    undo_depth,
+  }
 }
 
 ///|
@@ -117,9 +190,7 @@ pub fn Document::get_range(
     return ""
   }
   let lines = self.lines[from.line:to.line + 1].to_owned()
-  @line_text.range_text(lines, from, to, (s, a, b) => s[a:b].to_owned()).join(
-    line_sep,
-  )
+  @line_text.range_text(lines, from, to, slice_text).join(line_sep)
 }
 
 ///|
@@ -139,37 +210,111 @@ pub fn Document::replace_range(
   if text.is_empty() && a == b {
     return
   }
-  let inserted = split_lines(text)
+  let inserted = if self.undo_depth > 0 {
+    split_lines(text, slice=history_slice)
+  } else {
+    split_lines(text)
+  }
   let edit = @selection.Replacement::new(a, b, inserted)
-  let { from, to, .. } = edit
-  let (first, last) = @line_text.replacement_edges(
-    self.lines[from.line],
-    from.ch,
-    self.lines[to.line],
-    to.ch,
-    inserted,
-    (s, a, b) => s[a:b].to_owned(),
+  let removed = if self.undo_depth > 0 {
+    Some(if a == b { [""] } else { self.snapshot_lines(edit.from, edit.to) })
+  } else {
+    None
+  }
+  let before = self.selection
+  self.splice_lines(edit.from, edit.to, inserted)
+  self.set_selection(
+    edit.map_pos(before.anchor),
+    head=edit.map_pos(before.head),
   )
-  inserted[0] = first
-  inserted[inserted.length() - 1] = last
+  if removed is Some(removed) {
+    self.record_edit({
+      edit,
+      removed,
+      inserted,
+      before: copy_range(before),
+      after: copy_range(self.selection),
+    })
+  }
+}
+
+///|
+// History replays exact code-unit offsets, including a seam that can join
+// two raw JS surrogate halves. Public edits validate their endpoints first.
+fn Document::splice_lines(
+  self : Document,
+  from : @selection.Pos,
+  to : @selection.Pos,
+  inserted : ArrayView[String],
+) -> Unit {
+  let history = self.undo_depth > 0
+  let right = self.lines[to.line]
+  let suffix_length = right.length() - to.ch
+  // Only count both survivors together when they stay in the same line.
+  let together = from.line == to.line && inserted.length() == 1
+  let (left, prefix) = self.retained_slice(
+    from.line,
+    0,
+    from.ch,
+    if together {
+      from.ch + suffix_length
+    } else {
+      from.ch
+    },
+    inserted[0].length(),
+  )
+  let (tail, suffix) = self.retained_slice(
+    to.line,
+    to.ch,
+    right.length(),
+    if together {
+      from.ch + suffix_length
+    } else {
+      suffix_length
+    },
+    inserted[inserted.length() - 1].length(),
+  )
+  let (first, last) = @line_text.replacement_edges(left, tail, inserted)
   let old_end = to.line + 1
   let new_end = from.line + inserted.length()
-  let size = self.lines.length()
   if old_end != new_end {
-    let new_size = size - old_end + new_end
-    for _ in size..<new_size {
-      self.lines.push("")
+    shift_tail(self.lines, old_end, new_end, "")
+    if history {
+      shift_tail(self.backing, old_end, new_end, 0)
     }
-    self.lines[old_end:size].blit_to(self.lines, dst_offset=new_end)
-    // Truncation alone keeps references to the removed text in the buffer.
-    for i in new_size..<size {
-      self.lines[i] = ""
-    }
-    self.lines.truncate(new_size)
   }
-  inserted[:].blit_to(self.lines, dst_offset=from.line)
-  self.set_selection(
-    edit.map_pos(self.selection.anchor),
-    head=edit.map_pos(self.selection.head),
-  )
+  inserted.blit_to(self.lines, dst_offset=from.line)
+  self.lines[from.line] = first
+  self.lines[new_end - 1] = last
+  if history {
+    if inserted.length() == 1 {
+      self.backing[from.line] = prefix.max(suffix)
+    } else {
+      self.backing[from.line] = prefix
+      for i in (from.line + 1)..<(new_end - 1) {
+        self.backing[i] = 0
+      }
+      self.backing[new_end - 1] = suffix
+    }
+  }
+}
+
+///|
+fn[T] shift_tail(
+  array : Array[T],
+  old_end : Int32,
+  new_end : Int32,
+  blank : T,
+) -> Unit {
+  let size = array.length()
+  let new_size = size - old_end + new_end
+  for _ in size..<new_size {
+    array.push(blank)
+  }
+  array[old_end:size].blit_to(array, dst_offset=new_end)
+  // Truncation alone keeps removed references in the buffer.
+  for i in new_size..<size {
+    array[i] = blank
+  }
+  array.truncate(new_size)
 }

@@ -28,3 +28,9 @@ replaced range, including either edge, moves to the end of the inserted text.
 Read the selected text with `doc.get_selection()`. Use
 `doc.replace_selection(text)` to type at the cursor or replace a selection.
 An empty string deletes the selection.
+
+`doc.undo()` and `doc.redo()` restore both text and selection. Each call to
+`replace_range` or `replace_selection` is one undo step, except an empty
+insertion. Moving the cursor preserves redo. A new edit discards redo.
+The default history retains 200 edits. Use `Document::with_undo_depth(text, depth)`
+to set the limit, or use zero to disable recording.
