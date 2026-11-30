@@ -14,7 +14,9 @@ test "a complete JavaScript value lets Pug read the next attribute" {
     value in [
       "left + right", "flag ? yes : no", "import(\"x\")", "/\\p{Script=Greek}/u",
       "`hi ${name}`", "\"🌍\"", "fn({ a: [1, 2] })", "{'is-active': ok, \"aria-hidden\": flag}",
-      "{1234: name}",
+      "{1234: name}", "{get title() {return 1}}", "{set title(x) {this.value=x}}",
+      "{async load() {return 1}}", "{async: 1, get: x, set: y}", "{async(){return 1}}",
+      "obj.async", "obj?.get", "obj.set", "{async [name](){return 1}}", "{async *items(){yield 1}}",
     ] {
     let before = "div(a=" + value + " "
     let line = before + "next=done)"

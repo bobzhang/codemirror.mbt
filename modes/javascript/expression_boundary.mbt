@@ -163,7 +163,14 @@ pub fn ExpressionBoundary::push(
       }
       (ty, word)
     }
-    Some("variable" | "variable-2" | "def" | "property") => ("variable", "")
+    Some("property") =>
+      match token {
+        "async" => ("variable", "async")
+        "get" => ("variable", "get")
+        "set" => ("variable", "set")
+        _ => ("variable", "")
+      }
+    Some("variable" | "variable-2" | "def") => ("variable", "")
     _ if token.length() <= 3 => {
       let word = token.to_owned()
       if word == "?." {
@@ -191,6 +198,13 @@ pub fn ExpressionBoundary::push(
     st.tokenize = if closed_template || content == "${" { Base } else { Quasi }
   }
   let cc = st.cc
+  // In an object, `async()` names the method itself. A following name or
+  // computed key instead makes `async` the modifier of that method.
+  if st.last_type == "async" &&
+    cc.last() is Some(AfterProp) &&
+    !(ty is (":" | "(" | "," | "}")) {
+    cc[cc.length() - 1] = ObjProp
+  }
   // A class static initializer contains ordinary statements. The editor
   // grammar otherwise recovers here as if "static" were a field name.
   if ty == "{" && st.last_type == "static" && cc.last() is Some(ClassField) {
@@ -198,6 +212,8 @@ pub fn ExpressionBoundary::push(
   }
   st.last_type = if token == "static" && cc.last() is Some(ClassBody) {
     "static"
+  } else if content == "async" {
+    "async"
   } else {
     ty
   }

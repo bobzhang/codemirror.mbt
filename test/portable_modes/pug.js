@@ -31,6 +31,7 @@ ADDON_CASES.runmode_pug = async () => {
       'a(href=base + path title=user.name checked)',
       'div(a=ok ? yes : no b=done data!=value)',
       "button(class={'is-active': ok, 1234: other} title=name)",
+      "p(opts={async load(){}, get name(){return 1}} title=name)",
       'p(title=`hello ${name}` id="😀") Hello #{name}',
       'if ready', '  +widget(user)', 'else', '  p no',
       'script.', '  const planet = "🌎";', 'style.', '  .x { color: red; }',
