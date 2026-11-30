@@ -50,8 +50,9 @@ fn update_doc(
 
   // Adjust the line structure
   if change.full {
-    doc.insert(0, lines_for(0, text.length()))
-    doc.remove(text.length(), doc.size() - text.length())
+    // A full change in a linked slice can cover only part of this document.
+    doc.insert(from.line, lines_for(0, text.length()))
+    doc.remove(from.line + text.length(), nlines + 1)
   } else if is_whole_line_update(doc, change) {
     // This is a whole-line replace. Treated specially to make sure line
     // objects move the way they are supposed to.

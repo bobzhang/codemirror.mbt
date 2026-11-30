@@ -157,6 +157,10 @@ examines a single UTF-16 code unit on either side of the delimiter.
   the absolute first line number to a tree walk that expects a relative
   index, which can skip the initial lines. The MoonBit editor counts from
   the start of the document for both offset conversions.
+  `setValue` also uses the document's absolute line numbers. Replacing an
+  entire linked slice preserves the parent lines before and after that slice.
+  Upstream's whole-document replacement starts at line zero and can throw or
+  leave stale text when the document has a nonzero first line.
 
 ## Layout
 
