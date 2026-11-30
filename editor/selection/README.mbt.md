@@ -30,3 +30,26 @@ Use `edit.map_range(range)` to move both ends of a selection. To merge multiple
 ranges, pass their array and its primary index to `normalize_ranges_in_place`.
 It sorts and compacts the same array and returns the new primary index.
 An invalid primary index returns `None` and leaves the array untouched.
+
+Use `pos_from_index` and `index_from_pos` to convert between UTF-16 offsets
+and line/column positions. Both functions accept an array of lines and default
+to line zero and LF. With CRLF, the offset between CR and LF maps to the
+preceding line end.
+
+```mbt check
+///|
+test {
+  let lines = ["a😀", "b"]
+  let pos = @selection.pos_from_index(
+    lines,
+    5,
+    first_line=7,
+    line_separator="\r\n",
+  )
+  assert_eq((pos.line, pos.ch), (8, 0))
+  assert_eq(
+    @selection.index_from_pos(lines, pos, first_line=7, line_separator="\r\n"),
+    5,
+  )
+}
+```

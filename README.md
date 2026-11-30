@@ -152,6 +152,12 @@ examines a single UTF-16 code unit on either side of the delimiter.
   expecting no `sticky` key. Fresh objects also keep later changes to your
   own object from silently affecting the editor's selection.
 
+- **Documents with a nonzero first line.** `posFromIndex(0)` returns the
+  start of the document's first line. CodeMirror 5's `posFromIndex` passes
+  the absolute first line number to a tree walk that expects a relative
+  index, which can skip the initial lines. The MoonBit editor counts from
+  the start of the document for both offset conversions.
+
 ## Layout
 
 The workspace has two sibling modules. `portable/` contains the cross-platform
