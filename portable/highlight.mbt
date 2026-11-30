@@ -1,6 +1,6 @@
 ///|
-/// Highlight well-formed UTF-16 source by mode name. Names are ASCII
-/// case-insensitive. Unknown names return `None`.
+/// Highlight well-formed UTF-16 source by portable package name or language
+/// alias. Names are ASCII case-insensitive. Unknown names return `None`.
 /// Each line has its own array of half-open UTF-16 spans, including an empty
 /// array for the final line after a line break. Modes use their standalone defaults.
 ///
@@ -72,6 +72,7 @@ pub fn tokenize(
       "haskell-literate" => @haskell_literate.tokenize(source)
       "haskell" => @haskell.tokenize(source)
       "haxe" => @haxe.tokenize(source)
+      "hxml" => @haxe.tokenize_hxml(source)
       "htmlembedded" => @htmlembedded.tokenize(source)
       "htmlmixed" | "html" => @htmlmixed.tokenize(source)
       "http" => @http.tokenize(source)
@@ -97,6 +98,8 @@ pub fn tokenize(
       "modelica" => @modelica.tokenize(source)
       "moonbit" | "mbt" => @moonbit.tokenize(source)
       "mscgen" => @mscgen.tokenize(source)
+      "xu" => @mscgen.tokenize(source, dialect=Xu)
+      "msgenny" => @mscgen.tokenize(source, dialect=Msgenny)
       "mumps" => @mumps.tokenize(source)
       "nginx" => @nginx.tokenize(source)
       "nsis" => @nsis.tokenize(source)
@@ -118,7 +121,8 @@ pub fn tokenize(
       "cython" => @python.tokenize(source, dialect=Cython)
       "q" => @q.tokenize(source)
       "r" => @r.tokenize(source)
-      "rpm" => @rpm.tokenize(source)
+      "rpm" | "rpm-spec" => @rpm.tokenize(source)
+      "rpm-changes" => @rpm.tokenize(source, format=Changes)
       "rst" => @rst.tokenize(source)
       "ruby" | "rb" => @ruby.tokenize(source)
       "rust" | "rs" => @rust.tokenize(source)
@@ -176,6 +180,7 @@ pub fn tokenize(
       "yaml-frontmatter" => @yaml_frontmatter.tokenize(source)
       "yaml" | "yml" => @yaml.tokenize(source)
       "z80" => @z80.tokenize(source)
+      "ez80" => @z80.tokenize(source, ez80=true)
       _ => return None
     },
   )

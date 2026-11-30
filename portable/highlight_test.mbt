@@ -32,3 +32,35 @@ test "a language alias selects its dialect and preserves mixed-language state" {
     Some(@yaml_frontmatter.tokenize(doc)),
   )
 }
+
+///|
+test "language packages with multiple formats select their individual tokenizers" {
+  let hxml = "-main Main\n-js app.js"
+  assert_eq(@highlight.tokenize("HXML", hxml), Some(@haxe.tokenize_hxml(hxml)))
+  let rpm = "-------\nMon Jan  1 12:00:00 UTC 2024 - person@example.org"
+  assert_eq(
+    @highlight.tokenize("rpm-spec", rpm),
+    Some(@rpm.tokenize(rpm, format=Spec)),
+  )
+  assert_eq(
+    @highlight.tokenize("rpm-changes", rpm),
+    Some(@rpm.tokenize(rpm, format=Changes)),
+  )
+  assert_not_eq(
+    @highlight.tokenize("rpm-spec", rpm),
+    @highlight.tokenize("rpm-changes", rpm),
+  )
+  let chart = "a => b;"
+  assert_eq(
+    @highlight.tokenize("xu", chart),
+    Some(@mscgen.tokenize(chart, dialect=Xu)),
+  )
+  assert_eq(
+    @highlight.tokenize("msgenny", chart),
+    Some(@mscgen.tokenize(chart, dialect=Msgenny)),
+  )
+  assert_eq(
+    @highlight.tokenize("ez80", "lea"),
+    Some(@z80.tokenize("lea", ez80=true)),
+  )
+}
