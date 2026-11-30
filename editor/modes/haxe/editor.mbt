@@ -54,7 +54,7 @@ priv struct EditorState(@shared.State)
 
 ///|
 impl @mode.ModeState for EditorState with fn copy(self) {
-  EditorState(self.0.copy())
+  EditorState(self.0.copy(share_alignment=true))
 }
 
 ///|

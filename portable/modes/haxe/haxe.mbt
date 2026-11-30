@@ -759,9 +759,22 @@ pub fn tokenize(
 }
 
 ///|
-/// Copy the current lexical state.
-pub fn State::copy(self : State) -> State {
-  { ..self, cc: self.cc.copy(), }
+/// Fork the parser and its indentation contexts. The CodeMirror 5 editor
+/// shares alignment decisions between checkpoints and opts into that behavior.
+pub fn State::copy(self : State, share_alignment~ : Bool = false) -> State {
+  let mut lexical = self.lexical
+  if !share_alignment {
+    let frames = []
+    while lexical.prev is Some(parent) {
+      frames.push(lexical)
+      lexical = parent
+    }
+    lexical = { ..lexical, }
+    for frame in frames.rev_iter() {
+      lexical = { ..frame, prev: Some(lexical), }
+    }
+  }
+  { ..self, cc: self.cc.copy(), lexical, }
 }
 
 ///|
