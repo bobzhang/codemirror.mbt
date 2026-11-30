@@ -51,7 +51,11 @@ test "a parent fold crossing a linked set_value retains both endpoints" {
       pos(end),
       options=@core.MarkOptions::new(collapsed=true),
     )
+    let height = parent.height()
     slice.set_value("A\nB")
+    if start.0 == 5 && end.0 == 8 {
+      assert_eq(parent.height(), height)
+    }
     assert_eq(
       marker.find_side(-1).map(p => (p.line(), p.ch())),
       Some(expected_start),
@@ -69,5 +73,50 @@ test "a parent fold crossing a linked set_value retains both endpoints" {
     parent.undo()
     assert_eq(marker.find_side(-1).map(p => (p.line(), p.ch())), Some(start))
     assert_eq(marker.find_side(1).map(p => (p.line(), p.ch())), Some(end))
+  }
+}
+
+///|
+test "overlapping linked slices clip the replacement and fold together" {
+  let parent = @core.Doc::new("aaa\nbbb\nccc")
+  let left = parent.linked_doc(from=0, to=2)
+  let right = parent.linked_doc(from=1, to=3)
+  let fold = right.mark_text(
+    @core.Pos::new(1, 1),
+    @core.Pos::new(2, 2),
+    options=@core.MarkOptions::new(collapsed=true),
+  )
+  left.set_value("X\nY")
+  assert_eq(right.get_value(), "Y\nccc")
+  assert_eq(fold.find_side(-1).map(p => (p.line, p.ch)), Some((1, 1)))
+  assert_eq(fold.find_side(1).map(p => (p.line, p.ch)), Some((2, 2)))
+  assert_true(
+    physical_equal(
+      @core.visual_line(right.get_line_handle(2).unwrap()),
+      right.get_line_handle(1).unwrap(),
+    ),
+  )
+}
+
+///|
+test "a shared parent marker remains visible across a replaced slice" {
+  let parent = @core.Doc::new("top\none\ntwo\nbottom", first_line=5)
+  let slice = parent.linked_doc(from=6, to=8, shared_hist=true)
+  let shared = parent.mark_text(
+    @core.Pos::new(5, 1),
+    @core.Pos::new(8, 1),
+    options=@core.MarkOptions::new(shared=true),
+  )
+  let local = slice.mark_text(
+    @core.Pos::new(6, 0),
+    @core.Pos::new(7, 3),
+    options=@core.MarkOptions::new(inclusive_left=true, inclusive_right=true),
+  )
+  for value in ["X\nY\nZ", "abc", "long\nagain"] {
+    slice.set_value(value)
+    let point = @core.Pos::new(6, 1)
+    assert_true(parent.find_marks_at(point).any(m => physical_equal(m, shared)))
+    assert_true(slice.find_marks_at(point).any(m => physical_equal(m, shared)))
+    assert_true(local.find_range() is None)
   }
 }

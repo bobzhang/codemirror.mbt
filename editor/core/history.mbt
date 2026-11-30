@@ -299,9 +299,9 @@ fn get_old_spans(doc : Doc, change : HistChange) -> Array[Array[MarkedSpan]?]? {
 fn merge_old_spans(
   doc : Doc,
   change : HistChange,
+  stretched : Array[Array[MarkedSpan]?]?,
 ) -> Array[Array[MarkedSpan]?]? {
   let old = get_old_spans(doc, change)
-  let stretched = stretch_spans_over_change(doc, change.to_change())
   guard old is Some(old) else { return stretched }
   guard stretched is Some(stretched) else { return Some(old) }
   for i in 0..<old.length() {

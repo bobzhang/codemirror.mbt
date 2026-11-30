@@ -157,14 +157,75 @@ fn marked_spans_after(
 }
 
 ///|
+/// A shared marker is clipped when it is copied into a linked document.
+/// Capture its actual extent before updating any of the linked copies.
+fn shared_edges_for_full_change(
+  doc : Doc,
+  change : ChangeObj,
+) -> Map[Int32, (Bool, Bool)]? {
+  let edges = {}
+  fn collect(line : Line) {
+    guard line.marked_spans is Some(spans) else { return }
+    for span in spans {
+      guard span.marker.parent is Some(marker) else { continue }
+      guard marker.find_range() is Some((from, to)) else { continue }
+      let left = cmp(from, change.from)
+      let right = cmp(to, change.to)
+      if left < 0 || right > 0 {
+        edges[marker.id] = (
+          left < 0 || (left == 0 && marker.opts.inclusive_left),
+          right > 0 || (right == 0 && marker.opts.inclusive_right),
+        )
+      }
+    }
+  }
+  collect(get_line(doc, change.from.line))
+  if change.from.line != change.to.line {
+    collect(get_line(doc, change.to.line))
+  }
+  if edges.is_empty() {
+    None
+  } else {
+    Some(edges)
+  }
+}
+
+///|
+/// Supply the clipped endpoints of surviving shared markers to the ordinary
+/// span-stretching rules. Slice-local markers disappear on a full change.
+fn shared_edge_spans(
+  spans : Array[MarkedSpan]?,
+  edges : Map[Int32, (Bool, Bool)],
+  left~ : Bool,
+) -> Array[MarkedSpan]? {
+  guard spans is Some(spans) else { return None }
+  let kept = []
+  for span in spans {
+    guard span.marker.parent is Some(parent) else { continue }
+    guard edges.get(parent.id) is Some((before, after)) else { continue }
+    if left && before {
+      kept.push({ marker: span.marker, from: Some(0), to: None, })
+    } else if !left && after {
+      kept.push({ marker: span.marker, from: None, to: Some(0), })
+    }
+  }
+  if kept.is_empty() {
+    None
+  } else {
+    Some(kept)
+  }
+}
+
+///|
 /// Given a change object, compute the new set of marker spans that cover
 /// the line in which the change took place. Returns an array with one
 /// element for each line in (after) the change.
 fn stretch_spans_over_change(
   doc : Doc,
   change : ChangeObj,
+  shared_edges? : Map[Int32, (Bool, Bool)],
 ) -> Array[Array[MarkedSpan]?]? {
-  if change.full {
+  if change.full && shared_edges is None {
     return None
   }
   let old_first = if is_line(doc, change.from.line) {
@@ -184,8 +245,16 @@ fn stretch_spans_over_change(
   let end_ch = change.to.ch
   let is_insert = cmp(change.from, change.to) == 0
   // Get the spans that 'stick out' on both sides
-  let mut first = marked_spans_before(old_first, start_ch, is_insert)
-  let mut last = marked_spans_after(old_last, end_ch, is_insert)
+  let mut first = if change.full && shared_edges is Some(edges) {
+    shared_edge_spans(old_first, edges, left=true)
+  } else {
+    marked_spans_before(old_first, start_ch, is_insert)
+  }
+  let mut last = if change.full && shared_edges is Some(edges) {
+    shared_edge_spans(old_last, edges, left=false)
+  } else {
+    marked_spans_after(old_last, end_ch, is_insert)
+  }
 
   // Next, merge those two ends
   let same_line = change.text.length() == 1

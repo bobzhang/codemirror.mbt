@@ -141,32 +141,19 @@ fn make_change_inner(doc : Doc, change : ChangeObj) -> Unit {
       None => -1
     },
   )
-  make_change_single_doc(
-    doc,
-    change,
-    Some(sel_after),
-    stretch_spans_over_change(doc, change),
-  )
+  let shared_edges = if change.full && !doc.linked.is_empty() {
+    shared_edges_for_full_change(doc, change)
+  } else {
+    None
+  }
+  make_change_single_doc(doc, change, Some(sel_after), shared_edges?)
   let rebased : Array[History] = []
   linked_docs(doc, (d, shared_hist) => {
     if !shared_hist && index_of_phys(rebased, d.history) == -1 {
       rebase_hist(d.history, change)
       rebased.push(d.history)
     }
-    // set_value on a linked slice is a range edit in a larger document.
-    // Its markers can extend across either boundary of that range.
-    let change = if change.full &&
-      (d.first_line() < change.from.line || d.last_line() > change.to.line) {
-      { ..change, full: false, }
-    } else {
-      change
-    }
-    make_change_single_doc(
-      d,
-      change,
-      None,
-      stretch_spans_over_change(d, change),
-    )
+    make_change_single_doc(d, change, None, shared_edges?)
   })
 }
 
@@ -260,7 +247,7 @@ fn make_change_from_history(
         _ => None
       }
     }
-    make_change_single_doc(doc, change, after, merge_old_spans(doc, hchange))
+    make_change_single_doc(doc, change, after, history=hchange)
     if i == 0 {
       match doc.cm {
         Some(cm) => cm.scroll_range_into_view(change.from, change_end(change))
@@ -275,7 +262,7 @@ fn make_change_from_history(
         rebase_hist(d.history, change)
         rebased.push(d.history)
       }
-      make_change_single_doc(d, change, None, merge_old_spans(d, hchange))
+      make_change_single_doc(d, change, None, history=hchange)
     })
   }
 }
@@ -316,13 +303,20 @@ fn make_change_single_doc(
   doc : Doc,
   change : ChangeObj,
   sel_after : Selection?,
-  spans : Array[Array[MarkedSpan]?]?,
+  history? : HistChange,
+  shared_edges? : Map[Int32, (Bool, Bool)],
 ) -> Unit {
   match doc.cm {
     Some(cm) =>
       if cm.cur_op is None {
         return run_in_op(cm, () => {
-          make_change_single_doc(doc, change, sel_after, spans)
+          make_change_single_doc(
+            doc,
+            change,
+            sel_after,
+            history?,
+            shared_edges?,
+          )
         })
       }
     None => ()
@@ -337,7 +331,13 @@ fn make_change_single_doc(
   if change.from.line > doc.last_line() {
     return
   }
-  let mut change = change
+  // A full change in the sender can cover only a range in the recipient.
+  let mut change = if change.full &&
+    (doc.first_line() < change.from.line || doc.last_line() > change.to.line) {
+    { ..change, full: false, }
+  } else {
+    change
+  }
   // Clip the change to the size of this doc
   if change.from.line < doc.first {
     let shift = change.text.length() - 1 - (doc.first - change.from.line)
@@ -347,6 +347,7 @@ fn make_change_single_doc(
       Pos::new(change.to.line + shift, change.to.ch),
       [lst(change.text)],
       origin?=change.origin,
+      full=change.full,
     )
   }
   let last = doc.last_line()
@@ -356,16 +357,36 @@ fn make_change_single_doc(
       Pos::new(last, get_line(doc, last).text.length()),
       [change.text[0]],
       origin?=change.origin,
+      full=change.full,
     )
   }
   change.removed = Some(get_between(doc, change.from, change.to))
+  let stretched = stretch_spans_over_change(doc, change, shared_edges?)
+  let spans = match history {
+    Some(event) => merge_old_spans(doc, event, stretched)
+    None => stretched
+  }
   let sel_after = match sel_after {
     Some(s) => s
     None => compute_sel_after_change(doc, change)
   }
   match doc.cm {
     Some(cm) => make_change_single_doc_in_editor(cm, change, spans)
-    None => update_doc(doc, change, spans, None)
+    None => {
+      update_doc(doc, change, spans, None)
+      if spans is Some(_) && saw_collapsed_spans.val {
+        doc.iter_range(
+          change.from.line,
+          change.from.line + change.text.length(),
+          line => {
+            if line_is_hidden(doc, line) {
+              update_line_height(line, 0.0)
+            }
+            false
+          },
+        )
+      }
+    }
   }
   set_selection_no_undo(doc, sel_after, scroll=false)
   if doc.cant_edit &&

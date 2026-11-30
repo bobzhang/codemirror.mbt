@@ -98,7 +98,7 @@ pub fn TextMarker::clear(self : TextMarker) -> Unit {
       !line_is_hidden(self.doc, line) {
       match cm {
         Some(cm) => update_line_height(line, text_height(cm.display))
-        None => ()
+        None => update_line_height(line, 1.0)
       }
     }
   }
