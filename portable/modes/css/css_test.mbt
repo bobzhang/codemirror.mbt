@@ -110,3 +110,9 @@ test "a raw CSS word clipped inside a surrogate pair is safe to encode" {
   assert_eq(end, 7)
   assert_eq(words, [@utf8.encode("�color")])
 }
+
+///|
+test "only vocabulary MIME options supply completion words" {
+  assert_true(@css.mime_words("valueKeywords").any(word => word == "absolute"))
+  assert_eq(@css.mime_words("dialect").next(), None)
+}

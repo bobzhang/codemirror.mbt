@@ -78,6 +78,7 @@ pub fn mime_words(key : String) -> Iter[String] {
     "fontProperties" => font_properties_list.iter()
     "counterDescriptors" => counter_descriptors_list.iter()
     "colorKeywords" => color_keywords_list.iter()
-    _ => value_keywords_list.iter()
+    "valueKeywords" => value_keywords_list.iter()
+    _ => Iter::empty()
   }
 }
