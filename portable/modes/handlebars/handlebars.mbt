@@ -256,3 +256,70 @@ pub fn tag_reader() -> (@tokenizer.Line) -> (Int32, Int32) -> (Int32, String?) {
     }
   }
 }
+
+///|
+/// Preserve single-code-unit failed matches for hosts that interleave delimiters.
+pub struct RawTags {
+  priv tags : Tags
+  // A known failed run contains only repeated "../" triples.
+  priv mut failed : (String, Int32, Int32)?
+}
+
+///|
+pub fn RawTags::new() -> RawTags {
+  { tags: { phase: Text, }, failed: None, }
+}
+
+///|
+pub fn RawTags::copy(self : RawTags) -> RawTags {
+  { tags: { phase: self.tags.phase, }, failed: None, }
+}
+
+///|
+pub fn RawTags::state_name(self : RawTags) -> String {
+  match self.tags.phase {
+    Text => "start"
+    Expression => "handlebars"
+    Raw => "handlebars_raw"
+    DashComment => "dash_comment"
+    Comment => "comment"
+  }
+}
+
+///|
+pub fn RawTags::read(
+  self : RawTags,
+  line : String,
+  pos : Int32,
+) -> (Int32, String?) {
+  let from = if pos < 0 {
+    (line.length() + pos).max(0)
+  } else {
+    pos.min(line.length())
+  }
+  if self.failed is Some((text, first, until)) {
+    if first > from || from >= until || !physical_equal(text, line) {
+      self.failed = None
+    } else if self.tags.phase is Expression && (from - first) % 3 == 0 {
+      if from + 3 == until {
+        self.failed = None
+      }
+      return (pos + 1, None)
+    }
+  }
+  let (end, style) = self.tags.read(line[:], from)
+  let next = if style is None && end - from > 1 {
+    if end - from > 3 {
+      self.failed = Some((line, from, end))
+    }
+    pos + 1
+  } else if end == from && pos < line.length() {
+    pos + 1
+  } else {
+    pos + (end - from)
+  }
+  if next >= line.length() {
+    self.failed = None
+  }
+  (next, style)
+}

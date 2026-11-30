@@ -1,0 +1,32 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "bobzhang/codemirror-lang/modes/handlebars"
+
+import {
+  "bobzhang/codemirror-lang/tokenizer",
+}
+
+// Values
+pub fn tag_reader() -> (@tokenizer.Line) -> (Int32, Int32) -> (Int32, String?)
+
+pub fn tokenize(String, base? : (@tokenizer.Line) -> (Int32) -> (Int32, String?), tab_size? : Int32) -> Array[Array[@tokenizer.Span]]
+
+// Errors
+
+// Types and methods
+pub struct RawTags {
+  // private fields
+}
+pub fn RawTags::copy(Self) -> Self
+pub fn RawTags::new() -> Self
+pub fn RawTags::read(Self, String, Int32) -> (Int32, String?)
+pub fn RawTags::state_name(Self) -> String
+
+pub struct State {
+  // private fields
+}
+pub fn State::new(base? : (@tokenizer.Line) -> (Int32) -> (Int32, String?)) -> Self
+pub fn State::tokenize_line(Self, String, tab_size? : Int32) -> Array[@tokenizer.Span]
+
+// Type aliases
+
+// Traits
