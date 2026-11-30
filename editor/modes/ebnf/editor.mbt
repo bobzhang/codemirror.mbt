@@ -9,7 +9,7 @@ priv struct EditorState {
 impl @mode.ModeState for EditorState with fn copy(self) {
   {
     ..self,
-    grammar: self.grammar.copy(),
+    grammar: self.grammar.copy(braces_mode=None),
     // The original editor shallow-copies its embedded mode state.
   }
 }
