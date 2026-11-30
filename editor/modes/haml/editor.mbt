@@ -1,6 +1,6 @@
 ///|
 priv struct Editor {
-  routing : Routing
+  routing : @shared.Routing
   html : &@mode.ModeState
   ruby : &@mode.ModeState
 }
@@ -8,7 +8,7 @@ priv struct Editor {
 ///|
 impl @mode.ModeState for Editor with fn copy(self) {
   let result : Editor = {
-    routing: { ..self.routing, line_start: false, },
+    routing: self.routing.copy_for_editor(),
     html: self.html.copy(),
     ruby: self.ruby.copy(),
   }
@@ -49,7 +49,7 @@ pub fn haml_mode(
   let ruby = @mode.get_mode(config, @mode.ModeSpec::new("ruby"))
   @mode.Mode::new("haml", _ => {
     let s : Editor = {
-      routing: Routing::new(),
+      routing: @shared.Routing::new(),
       html: @mode.start_state(html),
       ruby: @mode.start_state(ruby),
     }

@@ -35,18 +35,19 @@ priv enum Tok {
 }
 
 ///|
-priv struct DjangoState {
-  mut tokenize : Tok
-  mut escape_next : Bool
-  mut wait_dot : Bool
-  mut wait_pipe : Bool
-  mut wait_property : Bool
-  mut wait_filter : Bool
-  mut block_comment_tag : Bool
+/// Highlight Django expressions and tags without consuming the HTML base.
+pub struct Overlay {
+  priv mut tokenize : Tok
+  priv mut escape_next : Bool
+  priv mut wait_dot : Bool
+  priv mut wait_pipe : Bool
+  priv mut wait_property : Bool
+  priv mut wait_filter : Bool
+  priv mut block_comment_tag : Bool
 }
 
 ///|
-fn DjangoState::new() -> DjangoState {
+pub fn Overlay::new() -> Overlay {
   {
     tokenize: Base,
     escape_next: false,
@@ -117,8 +118,8 @@ fn end_comment_at(line : String, from : Int32) -> Bool {
 }
 
 ///|
-fn DjangoState::read(
-  self : DjangoState,
+pub fn Overlay::read(
+  self : Overlay,
   line : String,
   pos : Int32,
 ) -> (Int32, String?) {
@@ -178,8 +179,8 @@ fn DjangoState::read(
 }
 
 ///|
-fn DjangoState::read_expression(
-  self : DjangoState,
+fn Overlay::read_expression(
+  self : Overlay,
   line : String,
   pos : Int32,
   from : Int32,
@@ -260,7 +261,7 @@ fn DjangoState::read_expression(
 
 ///|
 pub struct State {
-  priv inner : DjangoState
+  priv inner : Overlay
   priv html : @htmlmixed.State?
 }
 
@@ -270,7 +271,7 @@ pub fn State::new(
   indent_unit~ : Int32 = 2,
 ) -> State {
   {
-    inner: DjangoState::new(),
+    inner: Overlay::new(),
     html: if inner_only {
       None
     } else {
@@ -319,4 +320,9 @@ pub fn tokenize(
   @tokenizer.lines(text)
   .map(line => state.tokenize_line(line, tab_size~))
   .collect()
+}
+
+///|
+pub fn Overlay::copy(self : Overlay) -> Overlay {
+  { ..self, }
 }

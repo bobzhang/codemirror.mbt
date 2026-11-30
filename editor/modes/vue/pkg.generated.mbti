@@ -2,8 +2,8 @@
 package "bobzhang/codemirror/modes/vue"
 
 import {
+  "bobzhang/codemirror-lang/modes/htmlmixed",
   "bobzhang/codemirror-lang/tokenizer",
-  "bobzhang/codemirror/modes/htmlmixed",
 }
 
 // Values

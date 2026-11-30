@@ -10,7 +10,7 @@ test "PEG brace counting uses the token start returned by its JavaScript child" 
     Some("child")
   })
   let editor : Editor = {
-    grammar: Grammar::new(),
+    grammar: @shared.Grammar::new(),
     js_mode: child,
     local_state: None,
   }

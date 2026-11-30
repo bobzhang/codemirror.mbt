@@ -1,13 +1,16 @@
 import {
-  "bobzhang/codemirror/internal/lexer",
-  "bobzhang/codemirror/tokenizer",
-  "bobzhang/codemirror/modes/htmlmixed",
+  "bobzhang/codemirror-lang/modes/django" @shared,
 }
 
 #cfg(target="js")
 import {
+  "bobzhang/codemirror/modes/htmlmixed",
   "bobzhang/codemirror/mode",
 }
+
+// Child editor modes register themselves during initialization.
+
+warnings = "-unused_package"
 
 supported_targets = "js+native+wasm-gc"
 

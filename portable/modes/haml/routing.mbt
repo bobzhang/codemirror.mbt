@@ -6,16 +6,17 @@ priv enum Region {
 }
 
 ///|
-priv struct Routing {
-  mut region : Region
-  mut indented : Int32
-  mut line_start : Bool
-  mut previous_style : String?
-  mut previous_indent : Int32
+/// Route raw Haml tokens to an HTML or Ruby child.
+pub struct Routing {
+  priv mut region : Region
+  priv mut indented : Int32
+  priv mut line_start : Bool
+  priv mut previous_style : String?
+  priv mut previous_indent : Int32
 }
 
 ///|
-fn Routing::new() -> Routing {
+pub fn Routing::new() -> Routing {
   {
     region: Html,
     indented: 0,
@@ -66,7 +67,7 @@ fn Routing::ruby_token(
 }
 
 ///|
-fn Routing::read(
+pub fn Routing::read(
   self : Routing,
   line : String,
   pos : Int32,
@@ -180,4 +181,10 @@ fn Routing::html_token(
     }
   }
   html(pos)
+}
+
+///|
+/// Copy indentation and child routing, clearing the editor’s line-start flag.
+pub fn Routing::copy_for_editor(self : Routing) -> Routing {
+  { ..self, line_start: false, }
 }

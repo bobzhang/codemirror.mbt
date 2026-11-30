@@ -1,4 +1,14 @@
 ///|
+test "importing the PEG editor also registers its JavaScript action mode" {
+  let m = @mode.get_mode(@mode.ModeConfig::new(), @mode.ModeSpec::new("pegjs"))
+  let state = @mode.start_state(m)
+  let stream = @mode.StringStream::new("{return 1}")
+  ignore(state.token(stream))
+  stream.start = stream.pos
+  assert_eq(state.token(stream), Some("keyword"))
+}
+
+///|
 test "editor PEG character class returns a zero-width transition before its bracket" {
   let m = @mode.get_mode(@mode.ModeConfig::new(), @mode.ModeSpec::new("pegjs"))
   let state = @mode.start_state(m)

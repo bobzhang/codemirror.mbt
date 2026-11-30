@@ -11,14 +11,27 @@ fn PendingTag::attributes(self : PendingTag) -> String {
 }
 
 ///|
-priv struct Routing {
+/// Accumulate an XML opening tag and select an embedded language.
+pub struct Routing {
   // Exposed by the editor while it gathers an opening tag's attributes.
-  mut in_tag : PendingTag?
+  priv mut in_tag : PendingTag?
 }
 
 ///|
-fn default_tag(name : String) -> Bool {
-  name is ("script" | "style")
+fn name_is(name : String, expected : String) -> Bool {
+  guard name.length() == expected.length() else { return false }
+  for i in 0..<name.length() {
+    if !tag_unit_equal(name[i], expected[i]) {
+      return false
+    }
+  }
+  true
+}
+
+///|
+/// Whether an HTML tag uses a built-in embedded language.
+pub fn default_tag(name : String) -> Bool {
+  name_is(name, "script") || name_is(name, "style")
 }
 
 ///|
@@ -70,9 +83,14 @@ fn attr_value(text : String, attr : String) -> String {
 }
 
 ///|
-fn default_mode(name : String, attrs : String) -> String {
+/// Resolve the default child for the raw attribute fragment from `Routing::observe`.
+/// CodeMirror recognizes an attribute only after whitespace in that fragment.
+/// In particular, a line break immediately after the tag name adds no whitespace.
+pub fn mode_for_tag_fragment(name : String, attrs : String) -> String {
+  let script = name_is(name, "script")
+  guard script || name_is(name, "style") else { return "text/plain" }
   let lang = attr_value(attrs, "lang").to_lower()
-  if name == "script" {
+  if script {
     if lang.contains("javascript") || lang.contains("babel") {
       return "javascript"
     }
@@ -133,7 +151,7 @@ fn tag_style(style : String?) -> Bool {
 }
 
 ///|
-fn[T] Routing::observe(
+pub fn[T] Routing::observe(
   self : Routing,
   style : String?,
   current : String,
@@ -204,14 +222,15 @@ fn canonical_unit(c : UInt16) -> UInt16 {
 }
 
 ///|
-fn tag_unit_equal(c : UInt16, lower : UInt16) -> Bool {
-  if c == lower {
+fn tag_unit_equal(c : UInt16, other : UInt16) -> Bool {
+  if c == other {
     return true
   }
-  if c < 128 || lower < 128 {
-    return c is ('A'..<='Z') && c + 32 == lower
+  if c < 128 || other < 128 {
+    return (c is ('A'..<='Z') && c + 32 == other) ||
+      (other is ('A'..<='Z') && other + 32 == c)
   }
-  canonical_unit(c) == canonical_unit(lower)
+  canonical_unit(c) == canonical_unit(other)
 }
 
 ///|
@@ -246,14 +265,15 @@ fn closing_at(
 }
 
 ///|
-priv struct Closing {
+/// Locate closing tags in the range visible to a child tokenizer.
+pub struct Closing {
   // Offsets into the original line, limited to the current child token.
-  at : (String, Int32, Int32) -> Bool
-  find : (String, Int32, Int32) -> Int32?
+  priv at : (String, Int32, Int32) -> Bool
+  priv find : (String, Int32, Int32) -> Int32?
 }
 
 ///|
-fn Closing::named(name : String) -> Closing {
+pub fn Closing::named(name : String) -> Closing {
   {
     at: (line, start, limit) => closing_at(line, start, limit, name),
     find: (line, start, limit) => {
@@ -275,7 +295,7 @@ fn Closing::named(name : String) -> Closing {
 }
 
 ///|
-fn Closing::clip(
+pub fn Closing::clip(
   self : Closing,
   fragment : StringView,
   start : Int32,
@@ -310,7 +330,46 @@ fn Closing::clip(
 }
 
 ///|
-fn closing_indent(text : String) -> Bool {
+pub fn closing_indent(text : String) -> Bool {
   let i = @tokenizer.whitespace_end(text, 0)
   text.get(i) == Some('<') && text.get(i + 1) == Some('/')
+}
+
+///|
+pub fn Routing::new() -> Routing {
+  { in_tag: None, }
+}
+
+///|
+pub fn Routing::copy(self : Routing) -> Routing {
+  { in_tag: self.in_tag, }
+}
+
+///|
+/// Return the opening tag and its attributes collected so far.
+pub fn Routing::pending_tag(self : Routing) -> String? {
+  self.in_tag.map(tag => tag.name + " " + tag.attributes())
+}
+
+///|
+/// Use host-supplied matching rules for custom tag names.
+pub fn Closing::new(
+  at~ : (String, Int32, Int32) -> Bool,
+  find~ : (String, Int32, Int32) -> Int32?,
+) -> Closing {
+  { at, find, }
+}
+
+///|
+/// Match a closing tag within a half-open UTF-16 range.
+pub fn Closing::matches(
+  self : Closing,
+  text : String,
+  start : Int32,
+  limit : Int32,
+) -> Bool {
+  start >= 0 &&
+  start <= limit &&
+  limit <= text.length() &&
+  (self.at)(text, start, limit)
 }

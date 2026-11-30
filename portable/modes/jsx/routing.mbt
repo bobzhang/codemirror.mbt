@@ -14,15 +14,16 @@ priv struct Frame[T] {
 }
 
 ///|
-priv struct Routing[T] {
-  mut frame : Frame[T]
-  mut generics : (String, Int32, Int32, Bool)?
-  mut tag_end : (String, Int32, Int32, Bool)?
+/// Route host-provided JavaScript and XML child states.
+pub struct Routing[T] {
+  priv mut frame : Frame[T]
+  priv mut generics : (String, Int32, Int32, Bool)?
+  priv mut tag_end : (String, Int32, Int32, Bool)?
   // Entering a child also advances the parent's parser over its embedded value.
-  enter_xml : (T, Bool) -> T
-  skip_expression : (T) -> Unit
-  enter_js : (Frame[T], () -> Bool) -> T
-  xml_open : (T) -> Bool
+  priv enter_xml : (T, Bool) -> T
+  priv skip_expression : (T) -> Unit
+  priv enter_js : (Frame[T], () -> Bool) -> T
+  priv xml_open : (T) -> Bool
 }
 
 ///|
@@ -136,7 +137,7 @@ fn[T] Routing::closes_tag_at_eol(
 }
 
 ///|
-fn expression_indent(
+pub fn expression_indent(
   flat : Int32,
   unit : Int32,
   in_tag : Bool,
@@ -301,4 +302,78 @@ fn[T] Routing::backup_after(
     _ => ()
   }
   0
+}
+
+///|
+pub fn[T] Routing::new(
+  root : T,
+  enter_xml~ : (T, Bool) -> T,
+  skip_expression~ : (T) -> Unit,
+  enter_js~ : (T, T?, () -> Bool, () -> Bool) -> T,
+  xml_open~ : (T) -> Bool,
+) -> Routing[T] {
+  {
+    frame: { child: root, section: JavaScript(None), prev: None, },
+    generics: None,
+    tag_end: None,
+    enter_xml,
+    skip_expression,
+    xml_open,
+    enter_js: (f, ends_tag) => {
+      enter_js(
+        f.child,
+        f.prev.map(p => p.child),
+        () => f.section is Tag,
+        ends_tag,
+      )
+    },
+  }
+}
+
+///|
+pub fn[T] Routing::copy(self : Routing[T], clone : (T) -> T) -> Routing[T] {
+  fn copy_frame(frame : Frame[T]) -> Frame[T] {
+    {
+      child: clone(frame.child),
+      section: frame.section,
+      prev: frame.prev.map(copy_frame),
+    }
+  }
+  { ..self, frame: copy_frame(self.frame), }
+}
+
+///|
+pub fn[T] Routing::child(self : Routing[T]) -> T {
+  self.frame.child
+}
+
+///|
+pub fn[T] Routing::in_javascript(self : Routing[T]) -> Bool {
+  self.frame.section is JavaScript(_)
+}
+
+///|
+/// Apply one raw transition with the original host cursor and child token.
+pub fn[T] Routing::read(
+  self : Routing[T],
+  input : () -> (String, Int32),
+  allows_tag : (T, () -> Bool) -> Bool,
+  current : () -> StringView,
+  delegate : (T) -> String?,
+) -> (Int32, String?) {
+  let frame = self.frame
+  let (text, pos) = input()
+  match
+    self.before(frame, text, pos, allows_tag, ends_tag=() => {
+      let (text, pos) = input()
+      self.closes_tag_at_eol(text, pos)
+    }) {
+    Switch => (input().1, None)
+    Comment(end) => (end, Some("comment"))
+    Delegate => {
+      let style = delegate(frame.child)
+      let back = self.backup_after(frame, style, current)
+      (input().1 - back, style)
+    }
+  }
 }
