@@ -58,7 +58,7 @@ pub fn define_option(String, @json.Json, handler? : (Editor, @json.Json, @json.J
 
 pub fn define_scrollbar_model(String, (Editor, (@js.Node) -> Unit, (Double, String) -> Unit) -> &Scrollbars) -> Unit
 
-pub fn delete_near_selection(Editor, (Range) -> (@selection.Pos, @selection.Pos)) -> Unit
+pub fn delete_near_selection(Editor, (@selection.Range) -> (@selection.Pos, @selection.Pos)) -> Unit
 
 pub fn editor_of_wrapper(@js.Node) -> Editor?
 
@@ -74,7 +74,7 @@ pub fn equal_cursor_pos(@selection.Pos, @selection.Pos) -> Bool
 
 pub fn ext_option_names() -> Array[String]
 
-pub fn extend_range(Range, @selection.Pos, @selection.Pos?, Bool) -> Range
+pub fn extend_range(@selection.Range, @selection.Pos, @selection.Pos?, Bool) -> @selection.Range
 
 pub fn extend_selection(Doc, @selection.Pos, other? : @selection.Pos, extend_? : Bool, scroll? : Bool, origin? : String) -> Unit
 
@@ -142,7 +142,7 @@ pub let mobile : Bool
 
 pub fn normalize_key_map(KeyMap) -> KeyMap
 
-pub fn normalize_selection(Editor?, Array[Range], Int32) -> Selection
+pub fn normalize_selection(Editor?, Array[@selection.Range], Int32) -> Selection
 
 pub fn operation(Editor, () -> Unit) -> () -> Unit
 
@@ -158,7 +158,7 @@ pub fn remove_children(@js.Node) -> @js.Node
 
 pub fn remove_children_and_add(@js.Node, @js.Node) -> @js.Node
 
-pub fn replace_one_selection(Doc, Int32, Range, scroll? : Bool, origin? : String) -> Unit
+pub fn replace_one_selection(Doc, Int32, @selection.Range, scroll? : Bool, origin? : String) -> Unit
 
 pub fn rm_class(@js.Node, String) -> Unit
 
@@ -232,13 +232,13 @@ pub fn BeforeChange::to(Self) -> @selection.Pos
 pub fn BeforeChange::update(Self, from? : @selection.Pos, to? : @selection.Pos, text? : Array[String], origin? : String) -> Unit
 
 pub struct BeforeSelectionChange {
-  mut ranges : Array[Range]
+  mut ranges : Array[@selection.Range]
   origin : String?
   doc : Doc
 }
 pub fn BeforeSelectionChange::origin(Self) -> String?
-pub fn BeforeSelectionChange::ranges(Self) -> Array[Range]
-pub fn BeforeSelectionChange::update(Self, Array[Range]) -> Unit
+pub fn BeforeSelectionChange::ranges(Self) -> Array[@selection.Range]
+pub fn BeforeSelectionChange::update(Self, Array[@selection.Range]) -> Unit
 
 pub(all) enum BidiOrder {
   NotComputed
@@ -451,7 +451,7 @@ pub fn Doc::each_line(Self, (Line) -> Unit) -> Unit
 pub fn Doc::emitter(Self) -> Emitter
 pub fn Doc::extend_selection(Self, @selection.Pos, other? : @selection.Pos, scroll? : Bool, origin? : String) -> Unit
 pub fn Doc::extend_selections(Self, Array[@selection.Pos], scroll? : Bool, origin? : String) -> Unit
-pub fn Doc::extend_selections_by(Self, (Range) -> @selection.Pos, scroll? : Bool, origin? : String, bias? : Int32) -> Unit
+pub fn Doc::extend_selections_by(Self, (@selection.Range) -> @selection.Pos, scroll? : Bool, origin? : String, bias? : Int32) -> Unit
 pub fn Doc::find_marks(Self, @selection.Pos, @selection.Pos, filter? : (TextMarker) -> Bool) -> Array[TextMarker]
 pub fn Doc::find_marks_at(Self, @selection.Pos) -> Array[TextMarker]
 pub fn Doc::first_line(Self) -> Int32
@@ -486,7 +486,7 @@ pub fn Doc::line_count(Self) -> Int32
 pub fn Doc::line_info(Self, LineRef) -> LineInfo?
 pub fn Doc::line_separator(Self) -> String
 pub fn Doc::linked_doc(Self, shared_hist? : Bool, from? : Int32, to? : Int32, mode? : @mode.ModeSpec) -> Self
-pub fn Doc::list_selections(Self) -> Array[Range]
+pub fn Doc::list_selections(Self) -> Array[@selection.Range]
 pub fn Doc::mark_clean(Self) -> Unit
 pub fn Doc::mark_text(Self, @selection.Pos, @selection.Pos, options? : MarkOptions) -> TextMarker
 pub fn Doc::mode_option(Self) -> @mode.ModeSpec
@@ -511,7 +511,7 @@ pub fn Doc::set_extending(Self, Bool) -> Unit
 pub fn Doc::set_gutter_marker(Self, LineRef, String, @js.Node?) -> Line?
 pub fn Doc::set_history(Self, Array[HistEvent], Array[HistEvent]) -> Unit
 pub fn Doc::set_selection(Self, @selection.Pos, head? : @selection.Pos, scroll? : Bool, origin? : String, bias? : Int32) -> Unit
-pub fn Doc::set_selections(Self, Array[Range], primary? : Int32, scroll? : Bool, origin? : String) -> Unit
+pub fn Doc::set_selections(Self, Array[@selection.Range], primary? : Int32, scroll? : Bool, origin? : String) -> Unit
 pub fn Doc::set_value(Self, String) -> Unit
 pub fn Doc::size(Self) -> Int32
 pub fn Doc::something_selected(Self) -> Bool
@@ -571,11 +571,11 @@ pub fn Editor::emitter(Self) -> Emitter
 pub fn Editor::end_operation(Self) -> Unit
 pub fn Editor::exec_command(Self, String) -> Unit raise
 pub fn Editor::extend_selection(Self, @selection.Pos, other? : @selection.Pos, scroll? : Bool, origin? : String) -> Unit
-pub fn Editor::extend_selections_by(Self, (Range) -> @selection.Pos, scroll? : Bool, origin? : String, bias? : Int32) -> Unit
+pub fn Editor::extend_selections_by(Self, (@selection.Range) -> @selection.Pos, scroll? : Bool, origin? : String, bias? : Int32) -> Unit
 pub fn Editor::find_marks_at(Self, @selection.Pos) -> Array[TextMarker]
 pub fn Editor::find_pos_h(Self, @selection.Pos, Int32, String, visually? : Bool) -> @selection.Pos
 pub fn Editor::find_pos_v(Self, @selection.Pos, Int32, String, goal_column? : Double) -> @selection.Pos
-pub fn Editor::find_word_at(Self, @selection.Pos) -> Range
+pub fn Editor::find_word_at(Self, @selection.Pos) -> @selection.Range
 pub fn Editor::first_line(Self) -> Int32
 pub fn Editor::focus(Self) -> Unit
 pub fn Editor::get_all_marks(Self) -> Array[TextMarker]
@@ -613,7 +613,7 @@ pub fn Editor::last_line(Self) -> Int32
 pub fn Editor::line_at_height(Self, Double, mode? : String) -> Int32
 pub fn Editor::line_count(Self) -> Int32
 pub fn Editor::line_info(Self, LineRef) -> LineInfo?
-pub fn Editor::list_selections(Self) -> Array[Range]
+pub fn Editor::list_selections(Self) -> Array[@selection.Range]
 pub fn Editor::mark_text(Self, @selection.Pos, @selection.Pos, options? : MarkOptions) -> TextMarker
 pub fn Editor::mode_config(Self) -> @mode.ModeConfig
 pub fn Editor::move_h(Self, Int32, String) -> Unit
@@ -650,7 +650,7 @@ pub fn Editor::set_gutter_marker(Self, LineRef, String, @js.Node?) -> Line?
 pub fn Editor::set_line_number_formatter(Self, (Int32) -> String) -> Unit
 pub fn Editor::set_option(Self, String, @json.Json) -> Unit
 pub fn Editor::set_selection(Self, @selection.Pos, head? : @selection.Pos, scroll? : Bool, origin? : String, bias? : Int32) -> Unit
-pub fn Editor::set_selections(Self, Array[Range], primary? : Int32, scroll? : Bool, origin? : String) -> Unit
+pub fn Editor::set_selections(Self, Array[@selection.Range], primary? : Int32, scroll? : Bool, origin? : String) -> Unit
 pub fn Editor::set_size(Self, width? : String, height? : String) -> Unit
 pub fn Editor::set_special_char_placeholder(Self, (String) -> @js.Node) -> Unit
 pub fn Editor::set_special_chars(Self, @js.RegExp) -> Unit
@@ -1081,7 +1081,7 @@ pub(all) struct Options {
   mut autofocus : Bool
   mut direction : String
   mut phrases : Map[String, String]?
-  mut custom_cursor : ((Editor, Range) -> @selection.Pos?)?
+  mut custom_cursor : ((Editor, @selection.Range) -> @selection.Pos?)?
   extra : Map[String, @json.Json]
 }
 pub fn Options::default() -> Self
@@ -1102,18 +1102,6 @@ pub struct PreparedSelection {
   mut te_left : Double?
   mut focus : Bool
 }
-
-pub struct Range {
-  anchor : @selection.Pos
-  head : @selection.Pos
-  mut goal_column : Double?
-}
-pub fn Range::anchor(Self) -> @selection.Pos
-pub fn Range::empty(Self) -> Bool
-pub fn Range::from(Self) -> @selection.Pos
-pub fn Range::head(Self) -> @selection.Pos
-pub fn Range::new(@selection.Pos, @selection.Pos) -> Self
-pub fn Range::to(Self) -> @selection.Pos
 
 pub struct SavedContext {
   state : &@mode.ModeState
@@ -1150,18 +1138,18 @@ pub struct ScrollToPos {
 }
 
 pub struct Selection {
-  ranges : Array[Range]
+  ranges : Array[@selection.Range]
   prim_index : Int32
   mut copied : Bool
 }
 pub fn Selection::contains(Self, @selection.Pos, end? : @selection.Pos) -> Int32
 pub fn Selection::deep_copy(Self) -> Self
 pub fn Selection::equals(Self, Self) -> Bool
-pub fn Selection::from_ranges(Array[Range], Int32) -> Self
-pub fn Selection::new(Array[Range], Int32) -> Self
+pub fn Selection::from_ranges(Array[@selection.Range], Int32) -> Self
+pub fn Selection::new(Array[@selection.Range], Int32) -> Self
 pub fn Selection::prim_index(Self) -> Int32
-pub fn Selection::primary(Self) -> Range
-pub fn Selection::ranges(Self) -> Array[Range]
+pub fn Selection::primary(Self) -> @selection.Range
+pub fn Selection::ranges(Self) -> Array[@selection.Range]
 pub fn Selection::something_selected(Self) -> Bool
 
 pub struct StyleClasses {
@@ -1246,6 +1234,8 @@ pub type InputStyleFactory = (Editor) -> &InputStyle
 pub type OptionHandler = (Editor, @json.Json, @json.Json?) -> Unit
 
 pub using @selection {type Pos}
+
+pub using @selection {type Range}
 
 pub type ScrollbarModel = (Editor, (@js.Node) -> Unit, (Double, String) -> Unit) -> &Scrollbars
 

@@ -711,7 +711,7 @@ pub fn Editor::move_v(self : Editor, dir : Int32, unit : String) -> Unit {
     if goals.length() > 0 {
       for i, r in doc.sel.ranges {
         if i < goals.length() {
-          r.goal_column = Some(goals[i])
+          r.set_goal_column(goals[i])
         }
       }
     }

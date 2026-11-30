@@ -191,13 +191,6 @@ pub struct LineWidget {
 }
 
 ///|
-pub struct Range {
-  anchor : Pos
-  head : Pos
-  mut goal_column : Double?
-}
-
-///|
 pub struct Selection {
   ranges : Array[Range]
   prim_index : Int32
