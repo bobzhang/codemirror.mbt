@@ -26,9 +26,20 @@ fn Document::snapshot_lines(
 }
 
 ///|
-#cfg(not(target="js"))
+#cfg(target="native")
 fn history_slice(line : String, start : Int32, end : Int32) -> String {
   line.unsafe_view(start~, end~).to_owned()
+}
+
+///|
+// Wasm-GC can use host JS strings. Copy through owned UTF-16 storage even
+// when the entire visible string is a slice supplied by its caller.
+#cfg(target="wasm-gc")
+fn history_slice(line : String, start : Int32, end : Int32) -> String {
+  let count = end - start
+  let bytes = FixedArray::make(count * 2, b'\x00')
+  bytes.blit_from_string(0, line, start, count)
+  bytes.unsafe_reinterpret_as_bytes().to_unchecked_string()
 }
 
 ///|

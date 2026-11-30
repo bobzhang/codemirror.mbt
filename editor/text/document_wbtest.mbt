@@ -60,3 +60,18 @@ test "restored whole lines have independent backing for subsequent history" {
   doc.undo()
   assert_eq(doc.get_value(), tail)
 }
+
+///|
+test "inserting or deleting a newline preserves the backing of complete owned lines" {
+  let p = (line, ch) => @selection.Pos::new(line, ch)
+  let doc = Document::new("")
+  doc.replace_selection("one")
+  doc.replace_selection("\n")
+  assert_true(doc.lines[0].owned)
+  doc.replace_selection("two")
+  doc.replace_range("\n", p(1, 0))
+  assert_true(doc.lines[2].owned)
+  doc.replace_range("", p(0, 3), to=p(2, 0))
+  assert_eq(doc.get_value(), "onetwo")
+  assert_true(doc.lines[0].owned)
+}

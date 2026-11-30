@@ -119,7 +119,10 @@ pub fn Document::get_value(
   self : Document,
   line_sep~ : String = "\n",
 ) -> String {
-  self.lines.map(line => line.text).join(line_sep)
+  match self.lines {
+    [only] => only.text
+    _ => self.lines.iter().map(line => line.text).join(line_sep)
+  }
 }
 
 ///|
@@ -210,12 +213,16 @@ fn Document::splice_lines(
   to : @selection.Pos,
   inserted : ArrayView[String],
 ) -> Unit {
-  let last_line = self.lines[to.line].text
-  let no_suffix = to.ch == last_line.length()
+  let first_line = self.lines[from.line]
+  let last_line = self.lines[to.line]
+  let prefix_owned = from.ch == 0 ||
+    (first_line.owned && from.ch == first_line.text.length())
+  let suffix_owned = to.ch == last_line.text.length() ||
+    (last_line.owned && to.ch == 0)
   let (first, last) = @line_text.replacement_edges(
-    self.lines[from.line].text,
+    first_line.text,
     from.ch,
-    last_line,
+    last_line.text,
     to.ch,
     inserted,
     (s, a, b) => s.unsafe_view(start=a, end=b).to_owned(),
@@ -239,12 +246,12 @@ fn Document::splice_lines(
   let owned = self.undo_depth > 0
   self.lines[from.line] = {
     text: first,
-    owned: owned && from.ch == 0 && (inserted.length() > 1 || no_suffix),
+    owned: owned && prefix_owned && (inserted.length() > 1 || suffix_owned),
   }
   if inserted.length() > 1 {
     for i in 1..<(inserted.length() - 1) {
       self.lines[from.line + i] = { text: inserted[i], owned, }
     }
-    self.lines[new_end - 1] = { text: last, owned: owned && no_suffix, }
+    self.lines[new_end - 1] = { text: last, owned: owned && suffix_owned, }
   }
 }
