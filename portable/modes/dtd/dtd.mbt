@@ -270,7 +270,8 @@ pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
 }
 
 ///|
-pub fn State::copy(self : State) -> State {
+/// Copy this editor state, sharing the last token kind used for indentation.
+pub fn State::copy_for_editor(self : State) -> State {
   { ..self, }
 }
 
