@@ -7,3 +7,9 @@ themes, and CodeMirror 5 language-mode adapters. Its JavaScript bundle exposes
 The editor depends on `bobzhang/codemirror-lang` for portable tokenization.
 The [workspace README](https://github.com/bobzhang/codemirror.mbt#readme)
 provides installation instructions, examples and the browser test setup.
+
+`bobzhang/codemirror/text` provides a standalone document on JavaScript,
+Native and Wasm-GC. Create it with `Document::new(text)`, then use `get_line`,
+`get_value` or `get_range`. Line numbers start at zero. Columns are UTF-16
+offsets. An offset inside a surrogate pair resolves to the start of the
+character. Input accepts CR, LF and CRLF. Output uses LF by default.
