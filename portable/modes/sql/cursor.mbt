@@ -7,7 +7,7 @@ priv struct Cursor {
   mut start : Int32
   mut pos : Int32
   line_start : Int32
-  lowercase : (Int32, Int32) -> String
+  lowercase : (String, Int32, Int32) -> String?
   column : () -> Int32
   indentation : () -> Int32
   foreign_hook : ((Cursor, Int32) -> String??)?
