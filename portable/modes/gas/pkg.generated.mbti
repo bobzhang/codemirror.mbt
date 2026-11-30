@@ -1,0 +1,26 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "bobzhang/codemirror-lang/modes/gas"
+
+import {
+  "bobzhang/codemirror-lang/lexer",
+  "bobzhang/codemirror-lang/tokenizer",
+}
+
+// Values
+pub fn tokenize(String, architecture? : String) -> Array[Array[@tokenizer.Span]]
+
+// Errors
+
+// Types and methods
+pub struct State {
+  // private fields
+}
+pub fn State::copy(Self) -> Self
+pub fn State::line_comment(Self) -> String
+pub fn State::new(architecture? : String) -> Self
+pub fn State::read_code_unit(Self, @lexer.Input, Int32) -> (Int32, String?)
+pub fn State::tokenize_line(Self, String) -> Array[@tokenizer.Span]
+
+// Type aliases
+
+// Traits

@@ -15,3 +15,7 @@ keywords = [ "codemirror", "syntax-highlighting" ]
 preferred_target = "js"
 
 supported_targets = "js+native+wasm-gc"
+
+import {
+  "moonbit-community/unicode-data@0.8.1",
+}

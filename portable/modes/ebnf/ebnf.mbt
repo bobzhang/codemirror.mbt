@@ -40,12 +40,6 @@ fn alpha(c : UInt16) -> Bool {
 }
 
 ///|
-fn child_text(line : String, start : Int32, end : Int32) -> StringView {
-  let stop = slice_index(line, end)
-  line.unsafe_view(start=slice_index(line, start).min(stop), end=stop)
-}
-
-///|
 fn Grammar::read(
   self : Grammar,
   line : String,
@@ -250,7 +244,7 @@ pub fn State::tokenize_line(
         }
       }
       let (end, style) = read(pos)
-      (end, style, child_text(line, pos, end))
+      (end, style, @lexer.token_view(line[:], pos, end))
     }
   })
   @lexer.spans_from_code_units(line, pos => {
@@ -278,4 +272,22 @@ pub fn tokenize(
   @tokenizer.lines(text)
   .map(line => state.tokenize_line(line, tab_size~))
   .collect()
+}
+
+///|
+/// Copy the lexical state at the current token.
+pub fn State::copy(self : State) -> State {
+  { ..self, grammar: { ..self.grammar, }, }
+}
+
+///|
+/// Read one EBNF token. An active braces mode supplies its new cursor, style
+/// and exact token text so the grammar can track nested braces.
+pub fn State::read_code_unit(
+  self : State,
+  line : String,
+  pos : Int32,
+  nested? : (Int32) -> (Int32, String?, StringView),
+) -> (Int32, String?) {
+  self.grammar.read(line, pos, nested)
 }

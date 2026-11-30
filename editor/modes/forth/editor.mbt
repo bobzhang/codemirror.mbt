@@ -1,11 +1,16 @@
 ///|
-impl @mode.ModeState for State with fn copy(self) {
-  { ..self, words: self.words.copy(), }
+priv struct Editor {
+  state : State
 }
 
 ///|
-impl @mode.ModeState for State with fn token(self, stream) {
-  let (end, style) = self.read_token(stream.string, stream.pos)
+impl @mode.ModeState for Editor with fn copy(self) {
+  { state: self.state.copy(), }
+}
+
+///|
+impl @mode.ModeState for Editor with fn token(self, stream) {
+  let (end, style) = self.state.read_code_unit(stream.string, stream.pos)
   stream.pos = end
   style
 }
@@ -13,7 +18,7 @@ impl @mode.ModeState for State with fn token(self, stream) {
 ///|
 pub fn register() -> Unit {
   @mode.define_mode("forth", (_, _) => {
-    @mode.Mode::new("forth", _ => State::new())
+    @mode.Mode::new("forth", _ => Editor::{ state: State::new(), })
   })
   @mode.define_mime("text/x-forth", @mode.ModeSpec::new("forth"))
 }

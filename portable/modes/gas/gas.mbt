@@ -63,7 +63,8 @@ fn State::read_comment(
 }
 
 ///|
-fn State::read_token(
+/// Advance one assembler token using the host's character and spelling rules.
+pub fn State::read_code_unit(
   self : State,
   input : @lexer.Input,
   pos : Int32,
@@ -143,7 +144,7 @@ pub fn State::tokenize_line(
   self : State,
   line : String,
 ) -> Array[@tokenizer.Span] {
-  @lexer.tokenize_line(line, (input, pos) => self.read_token(input, pos))
+  @lexer.tokenize_line(line, (input, pos) => self.read_code_unit(input, pos))
 }
 
 ///|
@@ -160,4 +161,16 @@ pub fn tokenize(
 ) -> Array[Array[@tokenizer.Span]] {
   let state = State::new(architecture~)
   @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
+}
+
+///|
+/// Copy the lexical state at the current token.
+pub fn State::copy(self : State) -> State {
+  { ..self, }
+}
+
+///|
+/// The line comment prefix for this assembler architecture.
+pub fn State::line_comment(self : State) -> String {
+  self.config.line_comment
 }

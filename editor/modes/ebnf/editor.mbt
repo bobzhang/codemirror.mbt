@@ -1,6 +1,6 @@
 ///|
 priv struct EditorState {
-  grammar : Grammar
+  grammar : State
   braces_mode : @mode.Mode?
   mut child : &@mode.ModeState?
 }
@@ -9,7 +9,7 @@ priv struct EditorState {
 impl @mode.ModeState for EditorState with fn copy(self) {
   {
     ..self,
-    grammar: { ..self.grammar, },
+    grammar: self.grammar.copy(),
     // The original editor shallow-copies its embedded mode state.
   }
 }
@@ -27,10 +27,18 @@ impl @mode.ModeState for EditorState with fn token(self, stream) {
         }
       }
       let style = state.token(stream)
-      (stream.pos, style, child_text(stream.string, stream.start, stream.pos))
+      (
+        stream.pos,
+        style,
+        @lexer.token_view(stream.string[:], stream.start, stream.pos),
+      )
     }
   })
-  let (end, style) = self.grammar.read(stream.string, stream.pos, nested)
+  let (end, style) = self.grammar.read_code_unit(
+    stream.string,
+    stream.pos,
+    nested?,
+  )
   stream.pos = end
   style
 }
@@ -43,7 +51,7 @@ pub fn register() -> Unit {
       Some(j) => Some(@mode.get_mode(config, @mode.ModeSpec::from_json(j)))
     }
     @mode.Mode::new("ebnf", _ => {
-      ({ grammar: Grammar::new(), braces_mode, child: None, } : EditorState)
+      ({ grammar: State::new(), braces_mode, child: None, } : EditorState)
     })
   })
   @mode.define_mime("text/x-ebnf", @mode.ModeSpec::new("ebnf"))

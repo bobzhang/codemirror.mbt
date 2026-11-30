@@ -1,27 +1,34 @@
 ///|
-impl @mode.ModeState for State with fn copy(self) {
-  { ..self, }
+priv struct Editor {
+  state : State
 }
 
 ///|
-impl @mode.ModeState for State with fn token(self, stream) {
-  let (end, style) = self.read_token(stream.string, stream.pos, stream.sol(), _ => {
-    1
-  })
+impl @mode.ModeState for Editor with fn copy(self) {
+  { state: self.state.copy(), }
+}
+
+///|
+impl @mode.ModeState for Editor with fn token(self, stream) {
+  let (end, style) = self.state.read_code_unit(
+    stream.string,
+    stream.pos,
+    sol=stream.sol(),
+  )
   stream.pos = end
   style
 }
 
 ///|
-impl @mode.ModeState for State with fn blank_line(self) {
-  self.blank()
+impl @mode.ModeState for Editor with fn blank_line(self) {
+  self.state.blank()
   None
 }
 
 ///|
 pub fn register() -> Unit {
   @mode.define_mode("asciiarmor", (_, _) => {
-    @mode.Mode::new("asciiarmor", _ => State::new())
+    @mode.Mode::new("asciiarmor", _ => Editor::{ state: State::new(), })
   })
   for
     mime in [
