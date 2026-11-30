@@ -336,3 +336,123 @@ test "undo restores a single fold start when a linked slice grows upwards" {
   assert_eq(fold.find_side(-1).map(v => (v.line, v.ch)), Some((1, 0)))
   assert_eq(fold.find_side(1).map(v => (v.line, v.ch)), Some((1, 3)))
 }
+
+///|
+test "shared undo protects the parent's restored line when edited through a moved slice" {
+  let p = (line, ch) => @core.Pos::new(line, ch)
+  let parent = @core.Doc::new("aaa\nbbb\nccc")
+  let slice = parent.linked_doc(from=1, to=2, shared_hist=true)
+  let mark = parent.mark_text(
+    p(0, 0),
+    p(2, 3),
+    options=@core.MarkOptions::new(shared=true, read_only=true),
+  )
+  parent.set_value("X\nY")
+  parent.undo()
+  assert_eq(slice.first_line(), 2)
+  assert_eq(slice.get_value(), "ccc")
+  slice.replace_range("!", p(2, 1))
+  assert_eq(parent.get_value(), "aaa\nbbb\nccc")
+  assert_eq(slice.get_value(), "ccc")
+  assert_true(slice.find_marks_at(p(2, 1)).any(m => physical_equal(m, mark)))
+}
+
+///|
+test "a projected shared range keeps its own endpoints and clear is final" {
+  let p = (line, ch) => @core.Pos::new(line, ch)
+  let parent = @core.Doc::new("aaa\nbbb\nc😀c", first_line=5)
+  let slice = parent.linked_doc(from=6, to=7, shared_hist=true)
+  let mark = parent.mark_text(
+    p(7, 1),
+    p(7, 3),
+    options=@core.MarkOptions::new(shared=true, read_only=true),
+  )
+  parent.set_value("X\nY")
+  parent.undo()
+  assert_eq(slice.first_line(), 7)
+  assert_true(slice.find_marks_at(p(7, 2)).any(m => physical_equal(m, mark)))
+  slice.replace_range("", p(7, 1), to=p(7, 3))
+  assert_eq(parent.get_value_lines()[2], "c😀c")
+  slice.replace_range("!", p(7, 0))
+  assert_eq(parent.get_value_lines()[2], "!c😀c")
+  slice.undo()
+  parent.set_value("R\nS")
+  mark.clear()
+  parent.undo()
+  slice.replace_range("!", p(slice.first_line(), 1))
+  assert_false(parent.get_value_lines()[2] == "c😀c")
+  assert_true(slice.get_all_marks().is_empty())
+}
+
+///|
+test "shared history can undo a parent replacement from the slice and redo it" {
+  let parent = @core.Doc::new("aaa\nbbb\nccc")
+  let slice = parent.linked_doc(from=1, to=2, shared_hist=true)
+  parent.set_value("X\nY")
+  slice.undo()
+  assert_eq(parent.get_value(), "aaa\nbbb\nccc")
+  assert_eq(slice.get_value(), "ccc")
+  parent.redo()
+  assert_eq(parent.get_value(), "X\nY")
+  assert_eq(slice.get_value(), "Y")
+}
+
+///|
+test "shared bookmarks follow the original replacement even when the slice sees an insertion" {
+  let p = (line, ch) => @core.Pos::new(line, ch)
+  for insert_left in [false, true] {
+    let parent = @core.Doc::new("aaa\nbbb")
+    let slice = parent.linked_doc(from=1, shared_hist=true)
+    let mark = parent.set_bookmark(p(1, 0), shared=true, insert_left~)
+    parent.replace_range("X", p(0, 0), to=p(1, 0))
+    assert_eq(parent.get_value(), "Xbbb")
+    assert_eq(slice.get_value(), "Xbbb")
+    for doc in [parent, slice] {
+      assert_true(doc.find_marks_at(p(0, 1)).any(m => physical_equal(m, mark)))
+      assert_true(doc.find_marks_at(p(0, 0)).is_empty())
+    }
+  }
+}
+
+///|
+test "a slice replacement keeps shared bookmarks at both surviving boundaries" {
+  let p = (line, ch) => @core.Pos::new(line, ch)
+  let parent = @core.Doc::new("aaa\nbbb")
+  let slice = parent.linked_doc(from=1, shared_hist=true)
+  let start = parent.set_bookmark(p(1, 0), shared=true)
+  let end = parent.set_bookmark(p(1, 3), shared=true)
+  slice.set_value("Z")
+  for doc in [parent, slice] {
+    assert_true(doc.find_marks_at(p(1, 0)).any(m => physical_equal(m, start)))
+    assert_true(doc.find_marks_at(p(1, 1)).any(m => physical_equal(m, end)))
+  }
+}
+
+///|
+test "undo a full replacement preserves a later boundary bookmark" {
+  let doc = @core.Doc::new("old")
+  doc.set_value("new")
+  let pos = @core.Pos::new(0, 0)
+  let mark = doc.set_bookmark(pos)
+  doc.undo()
+  assert_eq(doc.get_value(), "old")
+  assert_true(doc.find_marks_at(pos).any(m => physical_equal(m, mark)))
+}
+
+///|
+test "a link created after a shared mark can regain the mark when its slice moves" {
+  let parent = @core.Doc::new("aaa\nbbb\nccc")
+  let p = (l, c) => @core.Pos::new(l, c)
+  let mark = parent.mark_text(
+    p(2, 0),
+    p(2, 2),
+    options=@core.MarkOptions::new(shared=true, read_only=true),
+  )
+  let slice = parent.linked_doc(from=1, to=2, shared_hist=true)
+  assert_true(slice.get_all_marks().is_empty())
+  parent.set_value("X\nY")
+  parent.undo()
+  assert_true(slice.find_marks_at(p(2, 1)).any(m => physical_equal(m, mark)))
+  slice.replace_range("!", p(2, 1))
+  assert_eq(parent.get_value(), "aaa\nbbb\nccc")
+}

@@ -71,7 +71,7 @@ fn marked_spans_before(
     let starts_before = match span.from {
       None => true
       Some(f) =>
-        if marker.opts.inclusive_left || left {
+        if marker.opts.inclusive_left || (left && marker.type_ != "bookmark") {
           f <= start_ch
         } else {
           f < start_ch
@@ -86,7 +86,8 @@ fn marked_spans_before(
       let ends_after = match span.to {
         None => true
         Some(t) =>
-          if marker.opts.inclusive_right || right {
+          if marker.opts.inclusive_right ||
+            (right && marker.type_ != "bookmark") {
             t >= start_ch
           } else {
             t > start_ch
@@ -129,7 +130,7 @@ fn marked_spans_after(
     let ends_after = match span.to {
       None => true
       Some(t) =>
-        if marker.opts.inclusive_right || right {
+        if marker.opts.inclusive_right || (right && marker.type_ != "bookmark") {
           t >= end_ch
         } else {
           t > end_ch
@@ -144,7 +145,7 @@ fn marked_spans_after(
       let starts_before = match span.from {
         None => true
         Some(f) =>
-          if marker.opts.inclusive_left || left {
+          if marker.opts.inclusive_left || (left && marker.type_ != "bookmark") {
             f <= end_ch
           } else {
             f < end_ch
@@ -178,65 +179,62 @@ fn shared_marker_edges(
   if doc.linked.is_empty() {
     return None
   }
-  let edges = Map([])
-  fn collect(line : Line) {
-    guard line.marked_spans is Some(spans) else { return }
+  let root = doc.link_root()
+  if change.full &&
+    root.first_line() == change.from.line &&
+    root.last_line() == change.to.line {
+    return None
+  }
+  let ends : Map[Int32, (TextMarker, MarkedSpan?, MarkedSpan?)] = {}
+  fn collect(pos : Pos, left : Bool) {
+    guard is_line(root, pos.line) &&
+      get_line(root, pos.line).marked_spans is Some(spans) else {
+      return
+    }
     for span in spans {
       guard span.marker.parent is Some(marker) else { continue }
-      // Bookmarks have insertion-side affinity, but no range edges.
-      if marker.type_ == "bookmark" {
+      if (span.from is Some(c) && c > pos.ch) ||
+        (span.to is Some(c) && c < pos.ch) {
         continue
       }
-      let primary = marker.primary.unwrap()
-      if change.full &&
-        primary.doc.first_line() == change.from.line &&
-        primary.doc.last_line() == change.to.line {
-        continue
-      }
-      // Only the two boundary lines can determine whether the range extends
-      // across the edit. A marker can otherwise cover the entire document.
-      let left = primary.span_at(change.from)
-      let right = primary.span_at(change.to)
-      let before = left is Some(s) &&
-        (s.from is None || (s.from is Some(c) && c < change.from.ch))
-      let after = right is Some(s) &&
-        (s.to is None || (s.to is Some(c) && c > change.to.ch))
-      let keep_left = before || (left is Some(_) && marker.opts.inclusive_left)
-      let keep_right = after ||
-        (right is Some(_) && marker.opts.inclusive_right)
-      if before ||
-        after ||
-        (keep_left && keep_right && !(change.text is [""])) ||
-        (!marker.opts.clear_when_empty && (keep_left || keep_right)) {
-        edges[marker.id] = (keep_left, keep_right)
+      let (_, a, b) = ends.get(marker.id).unwrap_or((marker, None, None))
+      ends[marker.id] = if left {
+        (marker, Some(span), b)
+      } else {
+        (marker, a, Some(span))
       }
     }
   }
-  if is_line(doc, change.from.line) {
-    collect(get_line(doc, change.from.line))
-  }
-  if change.from.line != change.to.line && is_line(doc, change.to.line) {
-    collect(get_line(doc, change.to.line))
+  collect(change.from, true)
+  collect(change.to, false)
+  let edges = Map([])
+  let insert = cmp(change.from, change.to) == 0
+  for id, pair in ends {
+    let (marker, left, right) = pair
+    if marker.type_ == "bookmark" {
+      edges[id] = (
+        left is Some(_) && (!insert || !marker.opts.insert_left),
+        right is Some(_) && (!insert || marker.opts.insert_left),
+      )
+      continue
+    }
+    let before = left is Some(s) &&
+      (s.from is None || (s.from is Some(c) && c < change.from.ch))
+    let after = right is Some(s) &&
+      (s.to is None || (s.to is Some(c) && c > change.to.ch))
+    let keep_left = before || (left is Some(_) && marker.opts.inclusive_left)
+    let keep_right = after || (right is Some(_) && marker.opts.inclusive_right)
+    if before ||
+      after ||
+      (keep_left && keep_right && !(change.text is [""])) ||
+      (!marker.opts.clear_when_empty && (keep_left || keep_right)) {
+      edges[id] = (keep_left, keep_right)
+    }
   }
   if edges.is_empty() {
     None
   } else {
     Some(edges)
-  }
-}
-
-///|
-fn TextMarker::span_at(self : TextMarker, pos : Pos) -> MarkedSpan? {
-  guard is_line(self.doc, pos.line) else { return None }
-  guard get_marked_span_for(get_line(self.doc, pos.line).marked_spans, self)
-    is Some(span) else {
-    return None
-  }
-  if (span.from is Some(start) && start > pos.ch) ||
-    (span.to is Some(end) && end < pos.ch) {
-    None
-  } else {
-    Some(span)
   }
 }
 
@@ -261,6 +259,7 @@ fn marker_edges(
 fn stretch_spans_over_change(
   doc : Doc,
   change : ChangeObj,
+  is_insert~ : Bool,
   clip_left~ : Bool,
   clip_right~ : Bool,
   shared_edges? : Map[Int32, (Bool, Bool)],
@@ -283,7 +282,6 @@ fn stretch_spans_over_change(
   }
   let start_ch = change.from.ch
   let end_ch = change.to.ch
-  let is_insert = cmp(change.from, change.to) == 0
   // Get the spans that 'stick out' on both sides
   let mut first = marked_spans_before(
     old_first,

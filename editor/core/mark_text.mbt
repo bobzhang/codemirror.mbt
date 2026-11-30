@@ -521,14 +521,8 @@ fn mark_text_shared(
   let first = mark_text(doc, from, to, options, type_)
   let markers = [first]
   let mut primary = first
-  let widget = options.replaced_with
   linked_docs(doc, (d, _) => {
-    let opts = options.copy()
-    match widget {
-      Some(w) => opts.replaced_with = Some(clone_node(w))
-      None => ()
-    }
-    let m = mark_text(d, clip_pos(d, from), clip_pos(d, to), opts, type_)
+    let m = first.copy_to(d, from, to)
     markers.push(m)
     for l in d.linked {
       if l.is_parent {
@@ -551,27 +545,30 @@ extern "js" fn clone_node(n : @js.Node) -> @js.Node = "(n) => n.cloneNode(true)"
 
 ///|
 fn find_shared_markers(doc : Doc) -> Array[TextMarker] {
-  let out = []
-  doc
-  .find_marks_raw(Pos::new(doc.first, 0), line_end_pos(doc, doc.last_line()), m => {
-    m.parent is Some(_)
-  })
-  .each(m => if index_of_phys(out, m) == -1 { out.push(m) })
-  out
+  doc.get_all_marks().filter_map(m => m.parent)
+}
+
+///|
+fn TextMarker::copy_to(
+  self : TextMarker,
+  doc : Doc,
+  from : Pos,
+  to : Pos,
+) -> TextMarker {
+  let opts = self.opts.copy()
+  if opts.replaced_with is Some(widget) {
+    opts.replaced_with = Some(clone_node(widget))
+  }
+  mark_text(doc, clip_pos(doc, from), clip_pos(doc, to), opts, self.type_)
 }
 
 ///|
 fn copy_shared_markers(doc : Doc, markers : Array[TextMarker]) -> Unit {
   for marker in markers {
     guard marker.find_range() is Some((from, to)) else { continue }
-    let m_from = clip_pos(doc, from)
-    let m_to = clip_pos(doc, to)
-    if cmp(m_from, m_to) != 0 {
-      let primary = marker.primary.unwrap()
-      let sub = mark_text(doc, m_from, m_to, primary.opts.copy(), primary.type_)
-      marker.shared_markers.unwrap().push(sub)
-      sub.parent = Some(marker)
-    }
+    let sub = marker.primary.unwrap().copy_to(doc, from, to)
+    marker.shared_markers.unwrap().push(sub)
+    sub.parent = Some(marker)
   }
 }
 

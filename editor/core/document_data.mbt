@@ -93,6 +93,17 @@ fn update_doc(
 }
 
 ///|
+/// The outermost document contains the full extent of a shared marker.
+fn Doc::link_root(self : Doc) -> Doc {
+  for view = self {
+    match view.linked.iter().find_first(link => link.is_parent) {
+      Some(parent) => continue parent.doc
+      None => break view
+    }
+  }
+}
+
+///|
 /// Call f for all linked documents.
 fn linked_docs(
   doc : Doc,

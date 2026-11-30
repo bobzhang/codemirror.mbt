@@ -245,7 +245,7 @@ pub struct HistChange {
   mut to : Pos
   text : Array[String]
   mut origin : String?
-  priv full : Bool
+  full : Bool
   /// Marked spans by document id, then by line offset.
   spans : Map[Int32, Map[Int32, Array[MarkedSpan]]]
 }

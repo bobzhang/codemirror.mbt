@@ -196,7 +196,15 @@ fn make_change_from_history(
       Some(Sel(s)) => {
         push_selection_to_history(s, dest)
         if allow_selection_only && !s.equals(doc.sel) {
-          set_selection(doc, s, clear_redo=false)
+          set_selection(
+            doc,
+            if doc.linked.is_empty() {
+              s
+            } else {
+              clip_history_selection(doc, s)
+            },
+            clear_redo=false,
+          )
           return
         }
         sel_after = s
@@ -242,6 +250,13 @@ fn make_change_from_history(
         Some(Sel(s)) => Some(s)
         _ => None
       }
+    }
+    // The inverse restores saved marks while mapping bookmarks created since
+    // the original replacement. Redo repeats the forward full replacement.
+    let change = if type_ == "undo" && change.full {
+      { ..change, full: false, }
+    } else {
+      change
     }
     let shared_edges = shared_marker_edges(doc, change)
     make_change_single_doc(doc, change, after, history=hchange, shared_edges?)
@@ -329,6 +344,7 @@ fn make_change_single_doc(
     return
   }
   // A full change in the sender can cover only a range in the recipient.
+  let is_insert = cmp(change.from, change.to) == 0
   let mut change = if change.full &&
     (doc.first_line() < change.from.line || doc.last_line() > change.to.line) {
     { ..change, full: false, }
@@ -363,6 +379,7 @@ fn make_change_single_doc(
   let stretched = stretch_spans_over_change(
     doc,
     change,
+    is_insert~,
     clip_left~,
     clip_right~,
     shared_edges?,
@@ -420,7 +437,12 @@ fn make_change_single_doc(
       }
     }
   }
-  set_selection_no_undo(doc, sel_after, scroll=false)
+  let selection = if history is Some(_) && !doc.linked.is_empty() {
+    clip_history_selection(doc, sel_after)
+  } else {
+    sel_after
+  }
+  set_selection_no_undo(doc, selection, scroll=false)
   if doc.cant_edit &&
     skip_atomic(doc, Pos::new(doc.first_line(), 0), None, 0, false) is Some(_) {
     doc.cant_edit = false

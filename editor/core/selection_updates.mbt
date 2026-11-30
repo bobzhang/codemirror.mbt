@@ -184,6 +184,26 @@ pub fn set_selection(
 }
 
 ///|
+fn clip_history_selection(doc : Doc, selection : Selection) -> Selection {
+  let mut clipped = false
+  let ranges = selection.ranges.map(range => {
+    let anchor = clip_pos(doc, range.anchor)
+    let head = clip_pos(doc, range.head)
+    if physical_equal(anchor, range.anchor) && physical_equal(head, range.head) {
+      range
+    } else {
+      clipped = true
+      Range::new(anchor, head)
+    }
+  })
+  if clipped {
+    normalize_selection(doc.cm, ranges, selection.prim_index)
+  } else {
+    selection
+  }
+}
+
+///|
 fn set_selection_no_undo(
   doc : Doc,
   sel : Selection,

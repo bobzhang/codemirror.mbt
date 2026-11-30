@@ -29,10 +29,22 @@ fn History::new(prev : History?) -> History {
 ///|
 /// Create a history change event from an updateDoc-style change object.
 fn history_change_from_change(doc : Doc, change : ChangeObj) -> HistChange {
+  // A shared event can be replayed from a view containing only part of its
+  // range. Read the inverse text from an ancestor covering the whole edit.
+  let source = if change.from.line < doc.first ||
+    change.to.line > doc.last_line() {
+    doc.link_root()
+  } else {
+    doc
+  }
   let hist_change : HistChange = {
     from: copy_pos(change.from),
     to: change_end(change),
-    text: get_between(doc, change.from, change.to),
+    text: get_between(
+      source,
+      clip_pos(source, change.from),
+      clip_pos(source, change.to),
+    ),
     origin: None,
     full: change.full,
     spans: Map([]),
@@ -297,31 +309,56 @@ fn get_old_spans(
   clip_left~ : Bool,
   clip_right~ : Bool,
 ) -> Array[Array[MarkedSpan]?]? {
-  guard change.spans.get(doc.id) is Some(found) else { return None }
+  let found = change.spans.get(doc.id)
   if clip_left || clip_right {
     let i = if clip_left { change.text.length() - 1 } else { 0 }
-    let spans = remove_cleared_spans(found.get(i))
+    let saved = remove_cleared_spans(found.bind(lines => lines.get(i)))
+    let spans = saved.map(items => items.copy()).unwrap_or([])
+    // The restored line can have belonged only to the parent at the time of
+    // the edit. Reuse the recipient's marker handle with the saved primary
+    // span on that line. Local-only markers stay in their own document.
+    let root = doc.link_root()
+    if !physical_equal(root, doc) &&
+      change.spans.get(root.id).bind(lines => lines.get(i)) is Some(items) {
+      let present : Set[Int32] = Set([])
+      for span in spans {
+        if span.marker.parent is Some(shared) {
+          present.insert(shared.id)
+        }
+      }
+      for span in items {
+        guard span.marker.parent is Some(shared) &&
+          !shared.explicitly_cleared &&
+          !present.contains(shared.id) &&
+          shared.shared_markers is Some(copies) else {
+          continue
+        }
+        guard copies.iter().find_first(m => physical_equal(m.doc, doc))
+          is Some(copy) &&
+          !copy.explicitly_cleared else {
+          continue
+        }
+        spans.push({ ..span, marker: copy, })
+      }
+    }
     // Only this boundary line is restored in the slice. Close any span
     // whose original endpoint was on a line outside the recipient.
-    return Some([
-      spans.bind(items => {
-        let clipped = items.map(span => {
-          ..span,
-          from: if clip_left && span.from is None {
-            Some(0)
-          } else {
-            span.from
-          },
-          to: if clip_right && span.to is None {
-            Some(from_ch + change.text[i].length())
-          } else {
-            span.to
-          },
-        })
-        clear_empty_spans(clipped, None)
-      }),
-    ])
+    let clipped = spans.map(span => {
+      ..span,
+      from: if clip_left && span.from is None {
+        Some(0)
+      } else {
+        span.from
+      },
+      to: if clip_right && span.to is None {
+        Some(from_ch + change.text[i].length())
+      } else {
+        span.to
+      },
+    })
+    return Some([clear_empty_spans(clipped, None)])
   }
+  guard found is Some(found) else { return None }
   let nw = []
   for i in 0..<change.text.length() {
     nw.push(remove_cleared_spans(found.get(i)))
@@ -350,7 +387,7 @@ fn merge_old_spans(
   for line in old {
     if line is Some(spans) {
       for span in spans {
-        saved.add(span.marker.id)
+        saved.insert(span.marker.id)
       }
     }
   }
