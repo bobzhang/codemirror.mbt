@@ -300,7 +300,7 @@ pub fn State::raw_line_reader(
   let mut base_pos = 0
   let mut overlay_pos = 0
   let mut base_style = None
-  let mut overlay_style = None
+  let mut overlay_token = (None, false)
   (start, pos) => {
     if last_start == Some(start) {
       // A child can rewind before the current token and then retry it. The
@@ -320,12 +320,12 @@ pub fn State::raw_line_reader(
     if start == overlay_pos {
       let (end, style) = overlay(start, start)
       overlay_pos = end
-      overlay_style = style
+      overlay_token = (style, self.overlay.combine_tokens)
     }
-    let style = match (base_style, overlay_style) {
-      (Some(a), Some(b)) if self.overlay.combine_tokens => Some(a + " " + b)
-      (_, Some(b)) => Some(b)
-      (a, None) => a
+    let style = match (base_style, overlay_token) {
+      (Some(a), (Some(b), true)) => Some(a + " " + b)
+      (_, (Some(b), _)) => Some(b)
+      (a, (None, _)) => a
     }
     (base_pos.min(overlay_pos), style)
   }

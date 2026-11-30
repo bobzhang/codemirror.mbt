@@ -139,3 +139,30 @@ test "retained GFM readers keep failed hostname runs with their own fragment" {
   assert_eq((end, style), expected)
   assert_eq(style, Some("link"))
 }
+
+///|
+test "a retained overlay token keeps its style through interleaved and nested callbacks" {
+  let mut visit : ((Int32, Int32) -> (Int32, String?))? = None
+  let state = @gfm.State::new(resolve_fence=_ => {
+    Some(
+      @markdown.FencedMode::from_reader(line => {
+        (_, pos) => {
+          if pos == 1 && visit is Some(other) {
+            visit = None
+            ignore(other(0, 0))
+          }
+          ((pos + 1).min(line.text.length()), Some("s"))
+        }
+      }),
+    )
+  })
+  ignore(state.tokenize_line("~~~demo"))
+  let issue = state.raw_line_reader(@tokenizer.Line::new("#42"))
+  let plain = state.raw_line_reader(@tokenizer.Line::new("a"))
+  assert_eq(issue(0, 0), (1, Some("s link")))
+  visit = Some(plain)
+  assert_eq(issue(1, 1), (2, Some("s link")))
+  assert_true(visit is None)
+  ignore(state.raw_line_reader(@tokenizer.Line::new("b"))(0, 0))
+  assert_eq(issue(2, 2), (3, Some("s link")))
+}
