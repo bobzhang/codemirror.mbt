@@ -67,8 +67,9 @@ test "configured Haxe documents share their initial names and keep independent p
 test "Haxe checkpoints keep pending indentation decisions independent" {
   let state = @haxe.State::new()
   ignore(state.tokenize_line("foo("))
-  let checkpoint = state.copy()
-  let editor_checkpoint = state.copy(share_alignment=true)
+  let fork : (@haxe.State) -> @haxe.State = @haxe.State::copy
+  let checkpoint = fork(state)
+  let editor_checkpoint = state.copy_for_editor()
   assert_eq(checkpoint.indent("a"), 2)
   ignore(
     state.read_token("foo(a", 4, 4, sol=false, indentation=() => 0, column=() => {

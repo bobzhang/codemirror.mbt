@@ -759,22 +759,25 @@ pub fn tokenize(
 }
 
 ///|
-/// Fork the parser and its indentation contexts. The CodeMirror 5 editor
-/// shares alignment decisions between checkpoints and opts into that behavior.
-pub fn State::copy(self : State, share_alignment~ : Bool = false) -> State {
+/// Fork the parser and its indentation contexts.
+pub fn State::copy(self : State) -> State {
   let mut lexical = self.lexical
-  if !share_alignment {
-    let frames = []
-    while lexical.prev is Some(parent) {
-      frames.push(lexical)
-      lexical = parent
-    }
-    lexical = { ..lexical, }
-    for frame in frames.rev_iter() {
-      lexical = { ..frame, prev: Some(lexical), }
-    }
+  let frames = []
+  while lexical.prev is Some(parent) {
+    frames.push(lexical)
+    lexical = parent
+  }
+  lexical = { ..lexical, }
+  for frame in frames.rev_iter() {
+    lexical = { ..frame, prev: Some(lexical), }
   }
   { ..self, cc: self.cc.copy(), lexical, }
+}
+
+///|
+/// CodeMirror 5 shares pending alignment decisions between editor checkpoints.
+pub fn State::copy_for_editor(self : State) -> State {
+  { ..self, cc: self.cc.copy(), }
 }
 
 ///|
