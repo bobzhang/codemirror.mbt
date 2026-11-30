@@ -20,16 +20,17 @@ fn copy_range(range : @selection.Range) -> @selection.Range {
 
 ///|
 fn Document::record_edit(self : Document, entry : HistoryEntry) -> Unit {
-  if self.applied_edits < self.history.length() {
-    self.history.truncate(self.applied_edits)
-    self.history.release_unused(placeholder=entry)
+  // The deque retains references in vacated slots. Clear just the edits
+  // being discarded before removing them from its logical range.
+  for i in self.applied_edits..<self.history.length() {
+    self.history[i] = None
   }
+  self.history.truncate(self.applied_edits)
   if self.history.length() == self.undo_depth {
-    // At the limit, reuse the oldest slot on every subsequent edit.
-    self.history.shrink_to_fit()
+    self.history[0] = None
     self.history.pop_front() |> ignore
   }
-  self.history.push_back(entry)
+  self.history.push_back(Some(entry))
   self.applied_edits = self.history.length()
 }
 
@@ -49,7 +50,7 @@ fn Document::record_edit(self : Document, entry : HistoryEntry) -> Unit {
 /// ```
 pub fn Document::undo(self : Document) -> Unit {
   guard self.applied_edits > 0 else { return }
-  let entry = self.history[self.applied_edits - 1]
+  let entry = self.history[self.applied_edits - 1].unwrap()
   self.splice_lines(entry.edit.from, entry.edit.end, entry.removed)
   self.selection = copy_range(entry.before)
   self.applied_edits -= 1
@@ -71,7 +72,7 @@ pub fn Document::undo(self : Document) -> Unit {
 /// ```
 pub fn Document::redo(self : Document) -> Unit {
   guard self.applied_edits < self.history.length() else { return }
-  let entry = self.history[self.applied_edits]
+  let entry = self.history[self.applied_edits].unwrap()
   self.splice_lines(entry.edit.from, entry.edit.to, entry.inserted)
   self.selection = copy_range(entry.after)
   self.applied_edits += 1

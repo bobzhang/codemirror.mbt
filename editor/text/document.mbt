@@ -3,14 +3,32 @@
 pub struct Document {
   priv lines : Array[String]
   priv mut selection : @selection.Range
-  priv history : @deque.Deque[HistoryEntry]
+  priv history : @deque.Deque[HistoryEntry?]
   priv mut applied_edits : Int32
   priv undo_depth : Int32
 }
 
 ///|
-/// Keep up to `undo_depth` edits (200 by default). A nonpositive depth disables history.
-pub fn Document::new(text : String, undo_depth~ : Int32 = 200) -> Document {
+/// Keep the 200 most recent edits.
+pub fn Document::new(text : String) -> Document {
+  Document::with_undo_depth(text, 200)
+}
+
+///|
+/// Create a document that retains up to `undo_depth` edits. A nonpositive
+/// depth disables history.
+///
+/// ```mbt check
+/// test {
+///   let doc = @text.Document::with_undo_depth("", 1)
+///   doc.replace_selection("a")
+///   doc.replace_selection("b")
+///   doc.undo()
+///   doc.undo()
+///   assert_eq(doc.get_value(), "a")
+/// }
+/// ```
+pub fn Document::with_undo_depth(text : String, undo_depth : Int32) -> Document {
   let start = @selection.Pos::new(0, 0)
   {
     lines: split_lines(text),

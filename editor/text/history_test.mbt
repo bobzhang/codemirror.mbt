@@ -30,7 +30,8 @@ test "undo and redo restore the selection saved at each edit" {
 ///|
 test "moving the cursor and an empty edit preserve redo while a new edit branches" {
   let p = ch => @selection.Pos::new(0, ch)
-  let doc = @text.Document::new("")
+  let make_doc : (String) -> @text.Document = @text.Document::new
+  let doc = make_doc("")
   doc.replace_selection("a")
   doc.replace_selection("b")
   doc.undo()
@@ -60,7 +61,7 @@ test "moving the cursor and an empty edit preserve redo while a new edit branche
 
 ///|
 test "the undo depth bounds retained edits and can disable recording" {
-  let doc = @text.Document::new("", undo_depth=2)
+  let doc = @text.Document::with_undo_depth("", 2)
   for text in ["a", "b", "c", "d"] {
     doc.replace_selection(text)
   }
@@ -76,7 +77,7 @@ test "the undo depth bounds retained edits and can disable recording" {
   doc.undo()
   assert_eq(doc.get_value(), "ab")
   for depth in [0, -1] {
-    let doc = @text.Document::new("x", undo_depth=depth)
+    let doc = @text.Document::with_undo_depth("x", depth)
     doc.replace_selection("😀")
     doc.undo()
     doc.redo()

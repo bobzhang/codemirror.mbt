@@ -32,5 +32,5 @@ An empty string deletes the selection.
 `doc.undo()` and `doc.redo()` restore both text and selection. Each call to
 `replace_range` or `replace_selection` is one undo step, except an empty
 insertion. Moving the cursor preserves redo. A new edit discards redo.
-The default history retains 200 edits. Pass `undo_depth` to `Document::new`
+The default history retains 200 edits. Use `Document::with_undo_depth(text, depth)`
 to set the limit, or use zero to disable recording.
