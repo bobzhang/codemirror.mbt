@@ -178,3 +178,39 @@ test "a raw attribute callback past the visible end separates the next attribute
   assert_eq(plain(0, 0), (9, None))
   assert_eq(plain(0, 0x7FFF_FFFF), (9, None))
 }
+
+///|
+test "a clipped surrogate in an XML tag cannot select the literal replacement-character mode" {
+  let mut selected = 0
+  let host = @htmlmixed.with_tags({
+    "�x": (_, _) => {
+      selected += 1
+      Some(
+        @htmlmixed.EmbeddedMode::new(line => {
+          (_, _) => (line.text.length(), Some("custom"))
+        }),
+      )
+    },
+  })
+  let raw = (host.read)(@tokenizer.Line::new("<😀x>"))
+  ignore(raw(0, 0))
+  assert_eq(raw(2, 3), (4, Some("tag")))
+  ignore(raw(4, 4))
+  assert_eq(selected, 0)
+  let valid = (host.read)(@tokenizer.Line::new("<�x>"))
+  ignore(valid(0, 0))
+  ignore(valid(1, 1))
+  ignore(valid(3, 3))
+  assert_eq(selected, 1)
+  let child = (host.read)(@tokenizer.Line::new("ok"))
+  assert_eq(child(0, 0), (2, Some("custom")))
+}
+
+///|
+test "the closing-tag matcher accepts only ranges within its text" {
+  let close = @htmlmixed.Closing::named("i")
+  assert_true(close.matches("</i>", 0, 4))
+  for (start, limit) in [(-1, 4), (0, 5), (2, 1), (0, -1)] {
+    assert_false(close.matches("</i>", start, limit))
+  }
+}

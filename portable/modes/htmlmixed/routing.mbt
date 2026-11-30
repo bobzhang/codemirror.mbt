@@ -343,11 +343,15 @@ pub fn Closing::new(
 }
 
 ///|
+/// Match a closing tag within a half-open UTF-16 range.
 pub fn Closing::matches(
   self : Closing,
   text : String,
   start : Int32,
   limit : Int32,
 ) -> Bool {
+  start >= 0 &&
+  start <= limit &&
+  limit <= text.length() &&
   (self.at)(text, start, limit)
 }
