@@ -367,3 +367,33 @@ pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
   let state = State::new()
   @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }
+
+///|
+/// Copy the editor tokenizer stack, sharing the brace depth of active string interpolations.
+pub fn State::copy_for_editor(self : State) -> State {
+  { ..self, stack: self.stack.copy(), }
+}
+
+///|
+pub fn State::expects_expression(self : State) -> Bool {
+  expect_expression(self.last_token, true)
+}
+
+///|
+pub fn State::at_base(self : State) -> Bool {
+  self.top() is (Base | BaseUntilBrace(_))
+}
+
+///|
+/// Read the editor lexical step at raw UTF-16 positions. The editor consumes
+/// whitespace before calling this method and uses the returned punctuation for indentation.
+pub fn State::read_token(
+  self : State,
+  line : String,
+  pos : Int32,
+  start : Int32,
+) -> (Int32, String?, String?) {
+  let cursor : Cursor = { line, pos, start, }
+  let style = self.read(cursor)
+  (cursor.pos, style, self.punctuation)
+}

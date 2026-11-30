@@ -533,3 +533,50 @@ pub fn tokenize(
   .map(line => state.tokenize_line(line, tab_size~))
   .collect()
 }
+
+///|
+fn Phase::name(self : Phase) -> String {
+  match self {
+    Code => "start"
+    Quoted => "string"
+    LineString => "line_string"
+    Interpolation => "interp"
+    Brace => "brace"
+  }
+}
+
+///|
+pub fn State::copy(self : State) -> State {
+  {
+    ..self,
+    stack: self.stack.copy(),
+    indents: self.indents.copy(),
+    pending: self.pending.copy(),
+  }
+}
+
+///|
+pub fn State::phase_name(self : State) -> String {
+  self.phase.name()
+}
+
+///|
+pub fn State::phase_stack(self : State) -> Iter[String] {
+  self.stack.iter().map(p => p.name())
+}
+
+///|
+pub fn State::indent_levels(self : State) -> Iter[Int32] {
+  self.indents.iter()
+}
+
+///|
+pub fn State::read_token(
+  self : State,
+  line : String,
+  pos : Int32,
+  sol : Bool,
+  indent : () -> Int32,
+) -> (Int32, String?) {
+  self.read(line, pos, sol, indent, open => generic_tail(line, open))
+}

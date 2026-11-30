@@ -1,0 +1,29 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "bobzhang/codemirror-lang/modes/dylan"
+
+import {
+  "bobzhang/codemirror-lang/tokenizer",
+}
+
+// Values
+pub fn tokenize(String) -> Array[Array[@tokenizer.Span]]
+
+// Errors
+
+// Types and methods
+pub struct State {
+  // private fields
+}
+pub fn State::copy(Self) -> Self
+pub fn State::new() -> Self
+pub fn State::tokenize_line(Self, String) -> Array[@tokenizer.Span]
+
+pub struct TokenReader {
+  // private fields
+}
+pub fn TokenReader::new() -> Self
+pub fn TokenReader::read_token(Self, State, String, Int32, Int32, whitespace~ : Bool) -> (Int32, String?)
+
+// Type aliases
+
+// Traits

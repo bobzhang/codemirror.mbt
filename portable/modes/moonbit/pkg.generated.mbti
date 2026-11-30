@@ -1,0 +1,28 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "bobzhang/codemirror-lang/modes/moonbit"
+
+import {
+  "bobzhang/codemirror-lang/tokenizer",
+}
+
+// Values
+pub fn tokenize(String, tab_size? : Int32) -> Array[Array[@tokenizer.Span]]
+
+// Errors
+
+// Types and methods
+pub struct State {
+  // private fields
+}
+pub fn State::copy(Self) -> Self
+pub fn State::indent(Self, String) -> Int32?
+pub fn State::indent_levels(Self) -> Iter[Int32]
+pub fn State::new(indent_unit? : Int32) -> Self
+pub fn State::phase_name(Self) -> String
+pub fn State::phase_stack(Self) -> Iter[String]
+pub fn State::read_token(Self, String, Int32, Bool, () -> Int32) -> (Int32, String?)
+pub fn State::tokenize_line(Self, String, tab_size? : Int32) -> Array[@tokenizer.Span]
+
+// Type aliases
+
+// Traits

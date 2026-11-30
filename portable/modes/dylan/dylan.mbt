@@ -89,30 +89,37 @@ priv struct SymbolRun {
 }
 
 ///|
-priv struct SymbolCache {
-  mut run : SymbolRun?
+pub struct TokenReader {
+  priv mut run : SymbolRun?
 }
 
 ///|
-fn SymbolCache::new() -> SymbolCache {
+pub fn TokenReader::new() -> TokenReader {
   { run: None, }
 }
 
 ///|
+#cfg(target="js")
+const ConstantTimeStringIdentity : Bool = false
+
+///|
+#cfg(not(target="js"))
+const ConstantTimeStringIdentity : Bool = true
+
+///|
 fn symbol_run(
-  symbols : SymbolCache,
+  symbols : TokenReader,
   line : String,
   from : Int32,
   line_scoped : Bool,
 ) -> SymbolRun {
   if symbols.run is Some(cached) && cached.start <= from && from < cached.end {
-    // A full-buffer comparison is cheap on the same editor string. Multiplex
-    // can supply new equal slices: only try it when its cost is bounded by
-    // the remaining run, otherwise validate just the suffix and its boundary.
+    // JavaScript compares strings by value, including newly sliced multiplex
+    // input. Bound that comparison by the cost of checking the remaining run.
     let remaining = cached.end - from
     if line_scoped ||
       (
-        remaining >= line.length() - remaining &&
+        (ConstantTimeStringIdentity || remaining >= line.length() - remaining) &&
         physical_equal(cached.line, line)
       ) ||
       (
@@ -122,8 +129,7 @@ fn symbol_run(
         cached.line[from:cached.end].to_owned()
       ) {
       if !line_scoped {
-        // A valid suffix may belong to a replacement line. Rebind the
-        // cache to that visible buffer and only the verified interval.
+        // A replacement line can share just the suffix. Keep only that interval.
         symbols.run = Some({ ..cached, line, start: from, })
       }
       return cached
@@ -190,7 +196,7 @@ fn State::read(
   line : String,
   pos : Int32,
   start : Int32,
-  symbols : SymbolCache,
+  symbols : TokenReader,
   line_scoped : Bool,
 ) -> (Int32, String?) {
   let len = line.length()
@@ -338,7 +344,7 @@ pub fn State::tokenize_line(
   self : State,
   line : String,
 ) -> Array[@tokenizer.Span] {
-  let symbols = SymbolCache::new()
+  let symbols = TokenReader::new()
   @lexer.spans_from_code_units(line, pos => {
     self.read(line, pos, pos, symbols, true)
   })
@@ -355,4 +361,31 @@ pub fn State::tokenize_line(
 pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
   let st = State::new()
   @tokenizer.lines(text).map(line => st.tokenize_line(line)).collect()
+}
+
+///|
+pub fn State::copy(self : State) -> State {
+  { ..self, }
+}
+
+///|
+/// Read one raw token, keeping lookahead local to its input stream.
+pub fn TokenReader::read_token(
+  self : TokenReader,
+  state : State,
+  line : String,
+  pos : Int32,
+  start : Int32,
+  whitespace~ : Bool,
+) -> (Int32, String?) {
+  if whitespace {
+    self.run = None
+    return (pos, None)
+  }
+  let (end, style) = state.read(line, pos, start, self, false)
+  if self.run is Some(run) &&
+    (end >= run.end || end < run.start || line.length() != run.line.length()) {
+    self.run = None
+  }
+  (end, style)
 }

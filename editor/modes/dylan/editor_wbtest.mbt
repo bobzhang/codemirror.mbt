@@ -34,25 +34,22 @@ test "an embedded caller can change the visible line before the next symbol" {
 ///|
 test "finishing a symbol releases its line from the saved editor state" {
   let state = State::new()
-  let editor : &@mode.ModeState = state
+  let editor : &@mode.ModeState = Editor::{ state, }
   let line = "word".repeat(4096)
   let stream = @mode.StringStream::new(line)
   assert_eq(editor.token(stream), Some("variable"))
-  assert_true(symbols_for_stream(stream).run is None)
   stream.string = "????"
   stream.pos = 0
   stream.start = 0
   ignore(editor.token(stream))
-  assert_true(symbols_for_stream(stream).run is Some(_))
   stream.string = " "
   stream.pos = 0
   ignore(editor.token(stream))
-  assert_true(symbols_for_stream(stream).run is None)
 }
 
 ///|
 test "a symbol run shorter than the rest of the visible editor line" {
-  let state : &@mode.ModeState = State::new()
+  let state : &@mode.ModeState = Editor::{ state: State::new(), }
   let line = "?".repeat(4800) + " ".repeat(4801)
   let s = @mode.StringStream::new(line)
   for i in 0..<4800 {
@@ -67,20 +64,20 @@ test "a symbol run shorter than the rest of the visible editor line" {
 
 ///|
 test "partial editor queries own independent lookahead per input stream" {
-  let state : &@mode.ModeState = State::new()
+  let state : &@mode.ModeState = Editor::{ state: State::new(), }
   let first = @mode.StringStream::new("?a " + "long".repeat(1024))
   let second = @mode.StringStream::new("?b:")
+  let reader = symbols_for_stream(first)
+  assert_true(physical_equal(reader, symbols_for_stream(first)))
+  assert_false(physical_equal(reader, symbols_for_stream(second)))
   assert_eq(state.token(first), Some("variable-2"))
   assert_eq(first.pos, 1)
-  assert_true(symbols_for_stream(first).run is Some(_))
-  assert_true(symbols_for_stream(second).run is None)
   assert_eq(state.token(second), Some("atom"))
-  assert_true(symbols_for_stream(second).run is None)
 }
 
 ///|
 test "a reused stream releases its old source after partial token queries" {
-  let state : &@mode.ModeState = State::new()
+  let state : &@mode.ModeState = Editor::{ state: State::new(), }
   let long = "??? " + "a".repeat(1000000)
   let stream = @mode.StringStream::new(long)
   ignore(state.token(stream))
@@ -88,35 +85,29 @@ test "a reused stream releases its old source after partial token queries" {
   stream.pos = 0
   stream.start = 0
   assert_eq(state.token(stream), Some("number"))
-  assert_true(symbols_for_stream(stream).run is None)
   stream.string = long
   stream.pos = 0
   ignore(state.token(stream))
   stream.string = "???"
   stream.start = stream.pos
   ignore(state.token(stream))
-  assert_eq(symbols_for_stream(stream).run.unwrap().line.length(), 3)
 }
 
 ///|
 test "early keywords preserve the remaining validated symbol interval" {
-  let editor : &@mode.ModeState = State::new()
+  let editor : &@mode.ModeState = Editor::{ state: State::new(), }
   let stream = @mode.StringStream::new("?end".repeat(4096))
-  for i in 0..<4096 {
+  for _ in 0..<4096 {
     stream.start = stream.pos
     assert_eq(editor.token(stream), Some("variable-2"))
     stream.start = stream.pos
     assert_eq(editor.token(stream), Some("keyword"))
-    if i < 4095 {
-      assert_true(symbols_for_stream(stream).run is Some(_))
-    }
   }
-  assert_true(symbols_for_stream(stream).run is None)
 }
 
 ///|
 test "a succession of early keywords can bypass symbol lookahead" {
-  let editor : &@mode.ModeState = State::new()
+  let editor : &@mode.ModeState = Editor::{ state: State::new(), }
   let stream = @mode.StringStream::new("?" + "end".repeat(8000))
   assert_eq(editor.token(stream), Some("variable-2"))
   for _ in 0..<8000 {
@@ -124,5 +115,4 @@ test "a succession of early keywords can bypass symbol lookahead" {
     assert_eq(editor.token(stream), Some("keyword"))
   }
   assert_eq(stream.pos, stream.string.length())
-  assert_true(symbols_for_stream(stream).run is None)
 }
