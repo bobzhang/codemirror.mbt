@@ -1,13 +1,12 @@
 import {
-  "bobzhang/codemirror/internal/lexer",
-  "bobzhang/codemirror/tokenizer",
-  "moonbit-community/unicode-data/case_mapping",
+  "bobzhang/codemirror-lang/modes/clike" @shared,
 }
 
 #cfg(target="js")
 import {
   "bobzhang/codemirror/js",
   "bobzhang/codemirror/mode",
+  "bobzhang/codemirror/tokenizer",
 }
 
 supported_targets = "js+native+wasm-gc"

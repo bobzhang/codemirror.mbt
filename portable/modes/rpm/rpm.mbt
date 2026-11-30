@@ -7,6 +7,8 @@ pub(all) enum Format {
 ///|
 pub struct State {
   priv format : Format
+  priv mut failed_from : Int32
+  priv mut failed_end : Int32
   priv mut control_flow : Bool
   priv mut macro_parameters : Bool
 }
@@ -14,7 +16,13 @@ pub struct State {
 ///|
 /// Start highlighting an RPM spec file or a package change log.
 pub fn State::new(format~ : Format = Spec) -> State {
-  { format, control_flow: false, macro_parameters: false, }
+  {
+    format,
+    control_flow: false,
+    macro_parameters: false,
+    failed_from: 0,
+    failed_end: 0,
+  }
 }
 
 ///|
@@ -245,4 +253,57 @@ pub fn tokenize(
 ) -> Array[Array[@tokenizer.Span]] {
   let state = State::new(format~)
   @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
+}
+
+///|
+/// Copy the spec state and the last failed changelog email range.
+pub fn State::copy(self : State) -> State {
+  { ..self, }
+}
+
+///|
+/// Read one raw UTF-16 token. An embedding mode can resume at any offset
+/// or replace the physical text between calls.
+pub fn State::read_code_unit(
+  self : State,
+  line : String,
+  pos : Int32,
+  sol : Bool,
+) -> (Int32, String?) {
+  if self.format is Spec {
+    return self.spec_token(line, pos, sol, _ => 1)
+  }
+  if !sol &&
+    pos >= 0 &&
+    pos >= self.failed_from &&
+    pos < self.failed_end &&
+    self.failed_end <= line.length() {
+    // Revalidate the current text: multiplexing and edits can replace
+    // it, even at the same length. No @ before a nonlocal boundary
+    // proves a miss regardless of what else changed in the interval.
+    let edge = line.get(self.failed_end)
+    if !(edge is Some(c) &&
+      (
+        email_local(c) ||
+        (
+          c == '@' &&
+          line.get(self.failed_end + 1) is Some(d) &&
+          email_domain(d)
+        )
+      )) &&
+      line
+      .unsafe_view(start=pos, end=self.failed_end)
+      .to_owned()
+      .find_code_unit('@')
+      is None {
+      return (pos + 1, None)
+    }
+  }
+  let (end, style) = changes_token(line, pos, sol, _ => 1)
+  // A multiplexed parent may recognize an anchored delimiter, or a
+  // logical SOL, at any callback. Preserve the changelog's editor boundary.
+  self.failed_from = pos
+  self.failed_end = if style is None { end } else { pos }
+  let next = if style is None { advance(line, pos, _ => 1) } else { end }
+  (next, style)
 }

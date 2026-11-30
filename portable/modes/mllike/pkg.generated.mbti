@@ -1,0 +1,36 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "bobzhang/codemirror-lang/modes/mllike"
+
+import {
+  "bobzhang/codemirror-lang/tokenizer",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn standard_specs() -> Array[(String, @json.Json)]
+
+pub fn tokenize(String, dialect? : Dialect) -> Array[Array[@tokenizer.Span]]
+
+// Errors
+
+// Types and methods
+pub(all) enum Dialect {
+  ML
+  OCaml
+  FSharp
+  SML
+}
+
+pub struct State {
+  // private fields
+}
+pub fn State::copy(Self) -> Self
+pub fn State::from_options(@json.Json?, Bool) -> Self
+pub fn State::hint_words(Self) -> Iter[String]
+pub fn State::new(dialect? : Dialect, extra_words? : Map[String, String]) -> Self
+pub fn State::read_token(Self, String, Int32, (Int32) -> String) -> (Int32, String?)
+pub fn State::tokenize_line(Self, String) -> Array[@tokenizer.Span]
+
+// Type aliases
+
+// Traits

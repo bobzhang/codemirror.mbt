@@ -1,0 +1,29 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "bobzhang/codemirror-lang/modes/rpm"
+
+import {
+  "bobzhang/codemirror-lang/tokenizer",
+}
+
+// Values
+pub fn tokenize(String, format? : Format) -> Array[Array[@tokenizer.Span]]
+
+// Errors
+
+// Types and methods
+pub(all) enum Format {
+  Spec
+  Changes
+}
+
+pub struct State {
+  // private fields
+}
+pub fn State::copy(Self) -> Self
+pub fn State::new(format? : Format) -> Self
+pub fn State::read_code_unit(Self, String, Int32, Bool) -> (Int32, String?)
+pub fn State::tokenize_line(Self, String) -> Array[@tokenizer.Span]
+
+// Type aliases
+
+// Traits

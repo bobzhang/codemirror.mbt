@@ -8,24 +8,15 @@ import {
 // Values
 pub fn register() -> Unit
 
-pub fn tokenize(String, dialect? : Dialect) -> Array[Array[@tokenizer.Span]]
+pub fn tokenize(String, dialect? : @bobzhang/codemirror-lang/modes/mllike.Dialect) -> Array[Array[@tokenizer.Span]]
 
 // Errors
 
 // Types and methods
-pub(all) enum Dialect {
-  ML
-  OCaml
-  FSharp
-  SML
-}
-
-pub struct State {
-  // private fields
-}
-pub fn State::new(dialect? : Dialect, extra_words? : Map[String, String]) -> Self
-pub fn State::tokenize_line(Self, String) -> Array[@tokenizer.Span]
 
 // Type aliases
+pub using @bobzhang/codemirror-lang/modes/mllike {type Dialect}
+
+pub using @bobzhang/codemirror-lang/modes/mllike {type State}
 
 // Traits

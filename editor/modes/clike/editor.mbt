@@ -2,28 +2,6 @@
 using @js {type JsVal}
 
 ///|
-fn Ctx::to_json(self : Ctx) -> Json {
-  let o : Map[String, Json] = {
-    "indented": Json::number(self.indented.to_double()),
-    "column": Json::number(self.column.to_double()),
-    "type": Json::string(self.type_),
-    "info": match self.info {
-      Some(s) => Json::string(s)
-      None => Json::null()
-    },
-    "align": match self.align {
-      Some(b) => Json::boolean(b)
-      None => Json::null()
-    },
-    "prev": match self.prev {
-      Some(p) => p.to_json()
-      None => Json::null()
-    },
-  }
-  Json::object(o)
-}
-
-///|
 extern "js" fn prop_is_enumerable(o : JsVal, k : String) -> Bool = "(o, k) => Object.prototype.propertyIsEnumerable.call(o, k)"
 
 ///|
@@ -37,47 +15,12 @@ fn style_of_js(v : JsVal) -> String? {
 
 ///|
 impl @mode.ModeState for Editor with fn get(self, key) {
-  match key {
-    "tokenize" =>
-      match self.state.tokenize {
-        None => Json::null()
-        Some(_) => Json::string("tokenize")
-      }
-    "__cmClikeAtTop" => Json::boolean(self.state.at_top())
-    "context" => self.state.context.to_json()
-    "indented" => Json::number(self.state.indented.to_double())
-    "startOfLine" => Json::boolean(self.state.start_of_line)
-    "prevToken" =>
-      match self.state.prev_token {
-        Some(s) => Json::string(s)
-        None => Json::null()
-      }
-    "typeAtEndOfLine" => Json::boolean(self.state.type_at_end_of_line)
-    "cpp11RawStringDelim" => Json::string(self.state.cpp11_raw_string_delim)
-    "tokStack" => {
-      let a = []
-      for e in self.state.tok_stack {
-        a.push(Json::string(e.0))
-        a.push(Json::number(e.1.to_double()))
-      }
-      Json::array(a)
-    }
-    _ => Json::null()
-  }
+  self.state.property(key)
 }
 
 ///|
 impl @mode.ModeState for Editor with fn set(self, key, value) {
-  match (key, value) {
-    ("indented", Number(n, ..)) => self.state.indented = n.to_int()
-    ("startOfLine", True) => self.state.start_of_line = true
-    ("startOfLine", False) => self.state.start_of_line = false
-    ("prevToken", String(s)) => self.state.prev_token = Some(s)
-    ("prevToken", Null) => self.state.prev_token = None
-    ("typeAtEndOfLine", v) => self.state.type_at_end_of_line = v is True
-    ("cpp11RawStringDelim", String(s)) => self.state.cpp11_raw_string_delim = s
-    _ => ()
-  }
+  self.state.set_property(key, value)
 }
 
 ///|
@@ -88,10 +31,7 @@ let native_keys : Array[String] = [
 ///|
 impl @mode.ModeState for Editor with fn get_foreign(self, key) {
   if key == "tokenize" {
-    return match self.state.tokenize {
-      Some(External) => self.continuation
-      _ => None
-    }
+    return if self.state.has_continuation() { self.continuation } else { None }
   }
   if native_keys.contains(key) {
     return None
@@ -105,13 +45,9 @@ impl @mode.ModeState for Editor with fn get_foreign(self, key) {
 ///|
 impl @mode.ModeState for Editor with fn set_foreign(self, key, value) {
   if key == "tokenize" {
-    self.state.tokenize = if value.is_function() {
-      self.continuation = Some(value)
-      Some(External)
-    } else {
-      self.continuation = None
-      None
-    }
+    let active = value.is_function()
+    self.state.set_continuation(active)
+    self.continuation = if active { Some(value) } else { None }
     return true
   }
   if native_keys.contains(key) {
@@ -130,26 +66,24 @@ impl @mode.ModeState for Editor with fn set_foreign(self, key, value) {
 }
 
 ///|
-fn spec_words(spec : @mode.ModeSpec, key : String) -> Words? {
+fn spec_words(spec : @mode.ModeSpec, key : String) -> ((String) -> Bool)? {
   match spec.get(key) {
     Some(Object(o) as j) =>
       match @mode.foreign_value(j) {
         Some(v) =>
-          Some(
-            Pred(word => {
-              if v.is_function() {
-                v.call1(JsVal::from_string(word)).truthy()
-              } else {
-                prop_is_enumerable(v, word)
-              }
-            }),
-          )
+          Some(word => {
+            if v.is_function() {
+              v.call1(JsVal::from_string(word)).truthy()
+            } else {
+              prop_is_enumerable(v, word)
+            }
+          })
         None => {
           let m : Map[String, Unit] = Map([])
           for k, _ in o {
             m[k] = ()
           }
-          Some(Set(m))
+          Some(w => m.contains(w))
         }
       }
     _ => None
@@ -197,7 +131,6 @@ pub fn clike_mode(
   spec : @mode.ModeSpec,
 ) -> @mode.Mode {
   let name = spec.get_string("dialect").unwrap_or("")
-  let d = dialects.get(name).unwrap_or_else(() => dialect())
   let indent_unit = config.indent_unit
   let hooks = match spec.get("hooks") {
     Some(j) =>
@@ -212,72 +145,30 @@ pub fn clike_mode(
     Some(_) => true
     None => !(name is ("scala" | "kotlin" | "shader" | "ceylon"))
   }
-  let conf : Conf = {
-    indent_unit,
-    statement_indent_unit: match spec.get_int("statementIndentUnit") {
-      Some(n) if n != 0 => n
-      _ => indent_unit
-    },
-    dont_align_calls: spec.get_bool("dontAlignCalls"),
-    keywords: spec_words(spec, "keywords").unwrap_or(d.keywords),
-    types: spec_words(spec, "types").unwrap_or(d.types),
-    builtin: spec_words(spec, "builtin").unwrap_or(d.builtin),
-    block_keywords: spec_words(spec, "blockKeywords").unwrap_or(
-      d.block_keywords,
-    ),
-    def_keywords: spec_words(spec, "defKeywords").unwrap_or(d.def_keywords),
-    atoms: spec_words(spec, "atoms").unwrap_or(d.atoms),
-    hooks: match hooks {
-      Some((rules, _)) => rules
-      None => d.hooks
-    },
-    multi_line_strings: spec.get_bool(
-      "multiLineStrings",
-      default=d.multi_line_strings,
-    ),
-    indent_statements: match spec.get("indentStatements") {
-      Some(False) => false
-      Some(_) => true
-      None => d.indent_statements
-    },
-    namespace_separator: match spec.get_string("namespaceSeparator") {
-      Some(s) => Some(s)
-      None => d.namespace_separator
-    },
-    is_punctuation_char: spec_regexp(spec, "isPunctuationChar")
-    .map(unit_rule)
-    .unwrap_or(d.is_punctuation_char),
-    number_start: spec_regexp(spec, "numberStart")
-    .map(unit_rule)
-    .unwrap_or(d.number_start),
-    number: spec_regexp(spec, "number").map(number_rule).unwrap_or(d.number),
-    is_operator_char: spec_regexp(spec, "isOperatorChar")
-    .map(unit_rule)
-    .unwrap_or(d.is_operator_char),
-    is_identifier_char: spec_regexp(spec, "isIdentifierChar")
-    .map(unit_rule)
-    .unwrap_or(d.is_identifier_char),
-    is_reserved_identifier: match spec_function(spec, "isReservedIdentifier") {
-      Some(f) => Some(w => f.call1(JsVal::from_string(w)).truthy())
-      None => d.is_reserved_identifier
-    },
-    type_first_definitions: spec.get_bool(
-      "typeFirstDefinitions",
-      default=d.type_first_definitions,
-    ),
-    style_defs: match spec.get("styleDefs") {
-      Some(False) => false
-      Some(_) => true
-      None => d.style_defs
-    },
-    allman_indentation: spec.get_bool("allmanIndentation"),
-    dont_indent_statements: match spec_regexp(spec, "dontIndentStatements") {
-      Some(re) => Some(s => re.matches(s))
-      None => d.dont_indent_statements
-    },
-    cur_punc: None,
-    is_def_keyword: false,
-  }
+  let enabled = key => spec.get(key).map(_ => spec.get_bool(key))
+  let unless_false = key => spec.get(key).map(v => !(v is False))
+  let new_state = @shared.editor_state_factory(
+    name,
+    indent_unit~,
+    statement_indent_unit?=spec.get_int("statementIndentUnit"),
+    dont_align_calls=spec.get_bool("dontAlignCalls"),
+    words=key => spec_words(spec, key),
+    units=key => spec_regexp(spec, key).map(unit_rule),
+    number?=spec_regexp(spec, "number").map(number_rule),
+    reserved_identifier?=spec_function(spec, "isReservedIdentifier").map(f => {
+      w => f.call1(JsVal::from_string(w)).truthy()
+    }),
+    hook_names?=hooks.map(m => m.keys().collect()),
+    multi_line_strings?=enabled("multiLineStrings"),
+    indent_statements?=unless_false("indentStatements"),
+    namespace_separator?=spec.get_string("namespaceSeparator"),
+    type_first_definitions?=enabled("typeFirstDefinitions"),
+    style_defs?=unless_false("styleDefs"),
+    allman_indentation=spec.get_bool("allmanIndentation"),
+    dont_indent_statements?=spec_regexp(spec, "dontIndentStatements").map(re => {
+      s => re.matches(s)
+    }),
+  )
   let props : Map[String, Json] = { "fold": Json::string("brace") }
   match name {
     "c"
@@ -300,8 +191,8 @@ pub fn clike_mode(
     "clike",
     basecolumn => {
       let e : Editor = {
-        state: new_state(conf, basecolumn, ceylon_editor_resume),
-        handlers: hooks.map(h => h.1),
+        state: new_state(basecolumn),
+        handlers: hooks,
         continuation: None,
         extra: None,
       }
@@ -328,12 +219,7 @@ pub fn register() -> Unit {
   register_dart()
   for entry in dialect_mimes {
     let (name, mimes) = entry
-    let d = dialects[name]
-    let hint_words = []
-    hint_words.append(d.keywords.list())
-    hint_words.append(d.types.list())
-    hint_words.append(d.builtin.list())
-    hint_words.append(d.atoms.list())
+    let hint_words = @shared.hint_words(name).collect()
     let options : Map[String, Json] = { "dialect": Json::string(name) }
     if hint_words.length() > 0 {
       options["helperType"] = Json::string(mimes[0])
@@ -357,10 +243,8 @@ fn init {
 ///|
 fn register_php() -> Unit {
   let hint = JsVal::array()
-  for list in [php_keywords, php_atoms, php_builtin] {
-    for w in @js.str_split(list, " ") {
-      hint.push(JsVal::from_string(w))
-    }
+  for w in @shared.hint_words("php") {
+    hint.push(JsVal::from_string(w))
   }
   @mode.register_helper("hintWords", "php", hint)
   @mode.register_helper(
@@ -380,10 +264,8 @@ fn register_php() -> Unit {
 ///|
 fn register_dart() -> Unit {
   let hint = JsVal::array()
-  for list in [dart_keywords, dart_atoms, dart_builtins] {
-    for w in @js.str_split(list, " ") {
-      hint.push(JsVal::from_string(w))
-    }
+  for w in @shared.hint_words("dart") {
+    hint.push(JsVal::from_string(w))
   }
   @mode.register_helper("hintWords", "application/dart", hint)
   @mode.define_mime("application/dart", {
@@ -405,12 +287,12 @@ priv struct Editor {
 }
 
 ///|
-fn unit_rule(re : @js.RegExp) -> UnitRule {
+fn unit_rule(re : @js.RegExp) -> (String, Int32) -> Bool {
   (line, pos) => re.matches(@js.str_char_at(line, pos))
 }
 
 ///|
-fn number_rule(re : @js.RegExp) -> Matcher {
+fn number_rule(re : @js.RegExp) -> (String, Int32) -> Int32? {
   (line, pos) => {
     match re.match_str(@js.str_slice(line, pos, line.length())) {
       Some(m) if m.index <= 0 => Some(m.text().length())
@@ -420,32 +302,25 @@ fn number_rule(re : @js.RegExp) -> Matcher {
 }
 
 ///|
-fn editor_hooks(obj : JsVal) -> (Hooks, Map[String, JsVal]) {
+fn editor_hooks(obj : JsVal) -> Map[String, JsVal] {
   let handlers = Map([])
-  let chars : Map[String, (Cursor, State) -> String??] = Map([])
-  let mut token : ((Cursor, State, String?) -> String??)? = None
   for key in obj.keys() {
     let f = obj.get(key)
-    if !f.is_function() || key == "indent" {
-      continue
-    }
-    handlers[key] = f
-    if key == "token" {
-      token = Some((c, _, style) => c.dispatch(After(style)))
-    } else {
-      chars[key] = (c, _) => c.dispatch(Character(key))
+    if f.is_function() && key != "indent" {
+      handlers[key] = f
     }
   }
-  ({ chars, token, indent: None, }, handlers)
+  handlers
 }
 
 ///|
 fn Editor::call_hook(
   self : Editor,
   editor : @mode.StringStream,
-  stream : Cursor,
-  call : Call,
-) -> String?? {
+  call : @shared.HookCall,
+  start : Int32,
+  pos : Int32,
+) -> (Int32, Int32, String??) {
   let (f, args) = match call {
     Resume => (self.continuation, [])
     Character(key) => (self.handlers.bind(m => m.get(key)), [])
@@ -460,78 +335,59 @@ fn Editor::call_hook(
         ],
       )
   }
-  guard f is Some(handler) else { return None }
-  editor.pos = stream.pos
-  editor.start = stream.start
+  guard f is Some(handler) else { return (start, pos, None) }
+  editor.pos = pos
+  editor.start = start
   let value = @mode.call_foreign(handler, editor, self, args)
-  stream.pos = editor.pos
-  stream.start = editor.start
-  match call {
+  let style = match call {
     Character(_) if value.is_bool() && !value.as_bool() => None
     After(_) if value.is_undefined() => None
     _ => Some(style_of_js(value))
   }
+  (editor.start, editor.pos, style)
 }
 
 ///|
 impl @mode.ModeState for Editor with fn copy(self) {
-  { ..self, state: self.state.fork(), extra: self.extra.map(@js.copy_props), }
+  {
+    ..self,
+    state: self.state.copy_for_editor(),
+    extra: self.extra.map(@js.copy_props),
+  }
 }
 
 ///|
 impl @mode.ModeState for Editor with fn token(self, editor) {
-  let c : Cursor = {
-    line: editor.string,
-    physical: editor.string[:],
-    whitespace_start: end => {
+  let hook = if self.handlers is Some(_) || self.continuation is Some(_) {
+    Some((ev, start, pos) => self.call_hook(editor, ev, start, pos))
+  } else {
+    None
+  }
+  let (start, pos, style) = self.state.read_code_unit(
+    editor.string,
+    editor.start,
+    editor.pos,
+    whitespace_start=end => {
       let mut i = end
       while i > 0 && @tokenizer.is_space(editor.string[i - 1]) {
         i -= 1
       }
       i
     },
-    start: editor.start,
-    pos: editor.pos,
-    line_start: editor.line_start,
-    slice: (a, b) => @js.str_slice(editor.string, a, b),
-    indentation: () => editor.indentation(),
-    column: () => editor.column(),
-    hook: if self.handlers is Some(_) || self.continuation is Some(_) {
-      Some((cursor, ev) => self.call_hook(editor, cursor, ev))
-    } else {
-      None
-    },
-  }
-  let style = self.state.read(c)
-  editor.pos = c.pos
-  editor.start = c.start
+    line_start=editor.line_start,
+    slice=(a, b) => @js.str_slice(editor.string, a, b),
+    indentation=() => editor.indentation(),
+    column=() => editor.column(),
+    hook?,
+  )
+  editor.pos = pos
+  editor.start = start
   style
 }
 
 ///|
 impl @mode.ModeState for Editor with fn indent(self, text_after, _) {
   self.state.indent_hint(text_after)
-}
-
-///|
-// The original editor dialect shares this continuation across mode instances.
-let ceylon_editor_resume : Ref[Tok?] = Ref(None)
-
-///|
-fn Words::list(self : Words) -> Array[String] {
-  match self {
-    Set(m) => m.keys().collect()
-    _ => []
-  }
-}
-
-///|
-fn State::fork(self : State) -> State {
-  {
-    ..self,
-    tok_stack: self.tok_stack.copy(),
-    interpolation_stack: self.interpolation_stack.copy(),
-  }
 }
 
 ///|

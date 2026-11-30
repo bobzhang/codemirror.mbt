@@ -1,0 +1,61 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "bobzhang/codemirror-lang/modes/clike"
+
+import {
+  "bobzhang/codemirror-lang/tokenizer",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn editor_state_factory(String, indent_unit~ : Int32, statement_indent_unit? : Int32, dont_align_calls? : Bool, words? : (String) -> ((String) -> Bool)?, units? : (String) -> ((String, Int32) -> Bool)?, number? : (String, Int32) -> Int32?, reserved_identifier? : (String) -> Bool, hook_names? : Array[String], multi_line_strings? : Bool, indent_statements? : Bool, namespace_separator? : String, type_first_definitions? : Bool, style_defs? : Bool, allman_indentation? : Bool, dont_indent_statements? : (String) -> Bool) -> (Int32) -> State
+
+pub fn hint_words(String) -> Iter[String]
+
+pub fn tokenize(String, dialect? : Dialect, tab_size? : Int32) -> Array[Array[@tokenizer.Span]]
+
+// Errors
+
+// Types and methods
+pub(all) enum Dialect {
+  C
+  Cpp
+  Java
+  CSharp
+  Scala
+  Kotlin
+  Shader
+  NesC
+  ObjectiveC
+  ObjectiveCpp
+  Squirrel
+  Ceylon
+  Php
+  Dart
+}
+
+pub(all) enum HookCall {
+  Character(String)
+  After(String?)
+  Resume
+}
+
+pub struct State {
+  // private fields
+}
+pub fn State::at_top(Self) -> Bool
+pub fn State::copy_for_editor(Self) -> Self
+pub fn State::has_continuation(Self) -> Bool
+pub fn State::in_token(Self) -> Bool
+pub fn State::indent_hint(Self, String) -> Int32?
+pub fn State::line_reader(Self, @tokenizer.Line) -> (Int32) -> (Int32, String?)
+pub fn State::new(dialect? : Dialect, indent_unit? : Int32, base? : Int32) -> Self
+pub fn State::property(Self, String) -> @json.Json
+pub fn State::raw_line_reader(Self, @tokenizer.Line) -> (Int32, Int32) -> (Int32, String?)
+pub fn State::read_code_unit(Self, String, Int32, Int32, line_start~ : Int32, slice~ : (Int32, Int32) -> String, column~ : () -> Int32, indentation~ : () -> Int32, whitespace_start~ : (Int32) -> Int32, hook? : (HookCall, Int32, Int32) -> (Int32, Int32, String??)) -> (Int32, Int32, String?)
+pub fn State::set_continuation(Self, Bool) -> Unit
+pub fn State::set_property(Self, String, @json.Json) -> Unit
+pub fn State::tokenize_line(Self, String, tab_size? : Int32) -> Array[@tokenizer.Span]
+
+// Type aliases
+
+// Traits

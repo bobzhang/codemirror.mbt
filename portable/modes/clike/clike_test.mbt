@@ -115,3 +115,49 @@ test "an embedded C identifier keeps its type suffix after a split surrogate" {
   let read = state.line_reader(@tokenizer.Line::new("😀name_t"))
   assert_eq(read(1), (8, Some("type")))
 }
+
+///|
+test "a custom character hook can change both editor offsets and install a continuation" {
+  let state = @clike.editor_state_factory("c", indent_unit=4, hook_names=["~"])(
+    0,
+  )
+  let text = "xx~!"
+  let events : Array[(String, Int32, Int32)] = []
+  fn read(
+    s : @clike.State,
+    start : Int32,
+    pos : Int32,
+  ) -> (Int32, Int32, String?) {
+    s.read_code_unit(
+      text,
+      start,
+      pos,
+      line_start=0,
+      column=() => start,
+      indentation=() => 0,
+      whitespace_start=i => i,
+      slice=(a, b) => text[a:b].to_owned(),
+      hook=(call, a, b) => {
+        match call {
+          Character(c) => {
+            events.push((c, a, b))
+            s.set_continuation(true)
+            (0, b, Some(Some("meta")))
+          }
+          Resume => {
+            events.push(("resume", a, b))
+            s.set_continuation(false)
+            (1, b + 1, Some(Some("string")))
+          }
+          After(_) => (a, b, None)
+        }
+      },
+    )
+  }
+  assert_eq(read(state, 2, 2), (0, 3, Some("meta")))
+  let copy = state.copy_for_editor()
+  assert_eq(read(copy, 3, 3), (1, 4, Some("string")))
+  assert_true(state.has_continuation())
+  assert_false(copy.has_continuation())
+  assert_eq(events, [("~", 2, 3), ("resume", 3, 3)])
+}

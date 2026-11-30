@@ -1,5 +1,5 @@
 ///|
-priv enum Call {
+pub(all) enum HookCall {
   Character(String)
   After(String?)
   Resume
@@ -16,11 +16,11 @@ priv struct Cursor {
   slice : (Int32, Int32) -> String
   indentation : () -> Int32
   column : () -> Int32
-  hook : ((Cursor, Call) -> String??)?
+  hook : ((Cursor, HookCall) -> String??)?
 }
 
 ///|
-fn Cursor::dispatch(s : Cursor, call : Call) -> String?? {
+fn Cursor::dispatch(s : Cursor, call : HookCall) -> String?? {
   match s.hook {
     Some(f) => f(s, call)
     None => None

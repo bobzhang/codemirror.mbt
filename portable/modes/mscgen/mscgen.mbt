@@ -251,3 +251,18 @@ pub fn tokenize(
   let state = State::new(dialect~)
   @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }
+
+///|
+/// Copy the editor state, sharing its dialect's attribute-list flag.
+pub fn State::copy_for_editor(self : State) -> State {
+  { ..self, }
+}
+
+///|
+pub fn State::read_token(
+  self : State,
+  line : String,
+  pos : Int32,
+) -> (Int32, String) {
+  self.read(line, pos, _ => 1)
+}
