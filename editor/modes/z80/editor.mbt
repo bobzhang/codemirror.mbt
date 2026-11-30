@@ -1,18 +1,20 @@
 ///|
-impl @mode.ModeState for State with fn copy(self) {
-  { ..self, }
+priv struct EditorState(@shared.State)
+
+///|
+impl @mode.ModeState for EditorState with fn copy(self) {
+  EditorState(self.0.copy())
 }
 
 ///|
-impl @mode.ModeState for State with fn token(self, stream) {
-  let (end, style) = self.read_token(
+impl @mode.ModeState for EditorState with fn token(self, stream) {
+  let (end, style) = self.0.read_raw(
     stream.string,
+    stream.start,
     stream.pos,
-    stream.sol(),
-    stream.column() == 0,
-    () => stream.indentation() != 0,
-    end => @js.str_slice(stream.string, stream.start, end),
-    _ => 1,
+    sol=stream.sol(),
+    first_column=stream.column() == 0,
+    indented=() => stream.indentation() != 0,
   )
   stream.pos = end
   style
@@ -24,10 +26,7 @@ pub fn z80_mode(
   spec : @mode.ModeSpec,
 ) -> @mode.Mode {
   let ez80 = spec.get_bool("ez80")
-  @mode.Mode::new("z80", _ => {
-    let state : State = { ez80, context: Initial, }
-    state
-  })
+  @mode.Mode::new("z80", _ => EditorState(@shared.State::new(ez80~)))
 }
 
 ///|

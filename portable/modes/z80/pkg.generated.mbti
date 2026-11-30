@@ -1,0 +1,25 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "bobzhang/codemirror-lang/modes/z80"
+
+import {
+  "bobzhang/codemirror-lang/tokenizer",
+}
+
+// Values
+pub fn tokenize(String, ez80? : Bool) -> Array[Array[@tokenizer.Span]]
+
+pub fn tokenize_line(String, ez80? : Bool) -> Array[@tokenizer.Span]
+
+// Errors
+
+// Types and methods
+pub struct State {
+  // private fields
+}
+pub fn State::copy(Self) -> Self
+pub fn State::new(ez80? : Bool) -> Self
+pub fn State::read_raw(Self, String, Int32, Int32, sol~ : Bool, first_column~ : Bool, indented~ : () -> Bool) -> (Int32, String?)
+
+// Type aliases
+
+// Traits

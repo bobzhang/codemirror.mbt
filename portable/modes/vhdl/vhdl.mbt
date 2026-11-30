@@ -16,7 +16,7 @@ let keywords : Set[String] = words(
 
 ///|
 let block_keywords : Set[String] = {
-  let names : Set[String] = Set::new()
+  let names : Set[String] = Set([])
   for
     word in "architecture,entity,begin,case,port,else,elsif,end,for,function,if".split(
       ",",
@@ -227,7 +227,8 @@ fn pop_context(state : State) -> Ctx {
 }
 
 ///|
-fn State::read(
+/// Read a single token at the host cursor.
+pub fn State::read(
   self : State,
   line : String,
   start : Int32,

@@ -36,7 +36,12 @@ fn index(line : String, pos : Int32) -> Int32 {
 }
 
 ///|
-fn next_quote_boundary(line : String, quote : UInt16, from : Int32) -> Int32? {
+/// Find the next candidate delimiter for the given quoted XQuery text.
+pub fn next_quote_boundary(
+  line : String,
+  quote : UInt16,
+  from : Int32,
+) -> Int32? {
   let n = line.length()
   let blocker = line
     .unsafe_view(start=from, end=n)

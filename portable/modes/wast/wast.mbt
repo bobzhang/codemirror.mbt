@@ -98,7 +98,8 @@ fn string_end(line : String, from : Int32) -> Int32? {
 }
 
 ///|
-fn State::read_token(
+/// Read a single token at the host cursor.
+pub fn State::read_token(
   self : State,
   line : String,
   pos : Int32,

@@ -1,11 +1,14 @@
 ///|
-impl @mode.ModeState for State with fn copy(self) {
-  { ..self, }
+priv struct EditorState(@shared.State)
+
+///|
+impl @mode.ModeState for EditorState with fn copy(self) {
+  EditorState(self.0.copy())
 }
 
 ///|
-impl @mode.ModeState for State with fn token(self, stream) {
-  let (end, style) = self.read_token(
+impl @mode.ModeState for EditorState with fn token(self, stream) {
+  let (end, style) = self.0.read_token(
     stream.string,
     stream.pos,
     stream.start,
@@ -17,15 +20,15 @@ impl @mode.ModeState for State with fn token(self, stream) {
 }
 
 ///|
-impl @mode.ModeState for State with fn indent(self, _, _) {
-  Some(self.indentation())
+impl @mode.ModeState for EditorState with fn indent(self, _, _) {
+  Some(self.0.indentation())
 }
 
 ///|
-impl @mode.ModeState for State with fn get(self, key) {
+impl @mode.ModeState for EditorState with fn get(self, key) {
   match key {
     "lastToken" =>
-      match self.last_token {
+      match self.0.last_token() {
         Some(s) => Json::string(s)
         None => Json::null()
       }
@@ -40,7 +43,7 @@ pub fn clojure_mode(
 ) -> @mode.Mode {
   @mode.Mode::new(
     "clojure",
-    _ => State::new(indent_unit=config.indent_unit),
+    _ => EditorState(@shared.State::new(indent_unit=config.indent_unit)),
     has_indent=true,
     line_comment=";;",
     props={
@@ -53,10 +56,8 @@ pub fn clojure_mode(
 ///|
 pub fn register() -> Unit {
   let hint = @js.JsVal::array()
-  for list in [atoms, special_forms, core_symbols] {
-    for w in list {
-      hint.push(@js.JsVal::from_string(w))
-    }
+  for word in @shared.hint_words() {
+    hint.push(@js.JsVal::from_string(word))
   }
   @mode.register_helper("hintWords", "clojure", hint)
   @mode.define_mode("clojure", clojure_mode)

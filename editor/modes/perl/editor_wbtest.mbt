@@ -1,6 +1,6 @@
 ///|
 test "a parent may keep the token start fixed across thousands of operators" {
-  let editor : &@mode.ModeState = State::new()
+  let editor : &@mode.ModeState = EditorState(@shared.State::new())
   let stream = @mode.StringStream::new(":".repeat(16000))
   while !stream.eol() {
     let pos = stream.pos
@@ -11,7 +11,7 @@ test "a parent may keep the token start fixed across thousands of operators" {
 
 ///|
 test "a copied state retains exactly the heredoc marker across edits" {
-  let editor : &@mode.ModeState = State::new()
+  let editor : &@mode.ModeState = EditorState(@shared.State::new())
   let line = "<<X; " + "a".repeat(1000000)
   assert_eq(editor.token(@mode.StringStream::new(line)), Some("string"))
   let copy = editor.copy()
@@ -24,7 +24,7 @@ test "a copied state retains exactly the heredoc marker across edits" {
 
 ///|
 test "operator runs keep slice semantics at backed-up editor positions" {
-  let state : &@mode.ModeState = State::new()
+  let state : &@mode.ModeState = EditorState(@shared.State::new())
   let variable = @mode.StringStream::new("${print+")
   variable.start = 2
   assert_eq(state.token(variable), None)

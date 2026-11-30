@@ -1,11 +1,14 @@
 ///|
-impl @mode.ModeState for State with fn copy(self) {
-  { ..self, indent_stack: self.indent_stack.copy(), }
+priv struct EditorState(@shared.State)
+
+///|
+impl @mode.ModeState for EditorState with fn copy(self) {
+  EditorState(self.0.copy())
 }
 
 ///|
-impl @mode.ModeState for State with fn token(self, stream) {
-  let (end, style) = self.read_token(stream.string, stream.pos, () => {
+impl @mode.ModeState for EditorState with fn token(self, stream) {
+  let (end, style) = self.0.read_token(stream.string, stream.pos, () => {
     stream.indentation()
   })
   stream.pos = end
@@ -13,19 +16,13 @@ impl @mode.ModeState for State with fn token(self, stream) {
 }
 
 ///|
-impl @mode.ModeState for State with fn indent(self, text_after, _line) {
-  self.indent(text_after)
+impl @mode.ModeState for EditorState with fn indent(self, text_after, _line) {
+  self.0.indent(text_after)
 }
 
 ///|
-impl @mode.ModeState for State with fn get(self, key) {
-  match key {
-    "state" => Json::string(if self.comment { "comment" } else { "start" })
-    "stack" => Json::array([])
-    "indent" =>
-      Json::array(self.indent_stack.map(n => Json::number(n.to_double())))
-    _ => Json::null()
-  }
+impl @mode.ModeState for EditorState with fn get(self, key) {
+  self.0.get_property(key)
 }
 
 ///|
@@ -33,7 +30,7 @@ pub fn register() -> Unit {
   @mode.define_mode("wast", (config, _) => {
     @mode.Mode::new(
       "wast",
-      _ => State::new(indent_unit=config.indent_unit),
+      _ => EditorState(@shared.State::new(indent_unit=config.indent_unit)),
       has_indent=true,
       has_inner_mode=true,
     )

@@ -1,11 +1,14 @@
 ///|
-impl @mode.ModeState for State with fn copy(self) {
-  { ..self, }
+priv struct EditorState(@shared.State)
+
+///|
+impl @mode.ModeState for EditorState with fn copy(self) {
+  EditorState(self.0.copy())
 }
 
 ///|
-impl @mode.ModeState for State with fn token(self, stream) {
-  let (end, style) = self.read(stream.string, stream.pos, stream.start, _ => 1)
+impl @mode.ModeState for EditorState with fn token(self, stream) {
+  let (end, style) = self.0.read_raw(stream.string, stream.start, stream.pos)
   stream.pos = end
   style
 }
@@ -13,14 +16,12 @@ impl @mode.ModeState for State with fn token(self, stream) {
 ///|
 pub fn register() -> Unit {
   let hint = @js.JsVal::array()
-  for list in [builtin_array, type_array, keyword_array, atom_array] {
-    for w in list {
-      hint.push(@js.JsVal::from_string(w))
-    }
+  for word in @shared.hint_words() {
+    hint.push(@js.JsVal::from_string(word))
   }
   @mode.register_helper("hintWords", "webidl", hint)
   @mode.define_mode("webidl", (_, _) => {
-    @mode.Mode::new("webidl", _ => State::new())
+    @mode.Mode::new("webidl", _ => EditorState(@shared.State::new()))
   })
   @mode.define_mime("text/x-webidl", @mode.ModeSpec::new("webidl"))
 }

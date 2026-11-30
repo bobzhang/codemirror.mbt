@@ -182,7 +182,8 @@ fn State::arguments(
 }
 
 ///|
-fn State::read(
+/// Read a single token at the host cursor.
+pub fn State::read(
   self : State,
   line : String,
   pos : Int32,

@@ -163,7 +163,8 @@ pub fn State::indent(self : State, line : String) -> Int32 {
 }
 
 ///|
-fn State::indent_before(self : State, first : UInt16?) -> Int32 {
+/// Compute indentation from the first unit after the cursor.
+pub fn State::indent_before(self : State, first : UInt16?) -> Int32 {
   if !(self.tokenize is Base) {
     return 0
   }

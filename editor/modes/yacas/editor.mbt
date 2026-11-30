@@ -1,30 +1,24 @@
 ///|
 priv struct EditorState {
-  tokens : State
+  tokens : @shared.State
   indent_unit : Int32
 }
 
 ///|
 impl @mode.ModeState for EditorState with fn copy(self) {
-  { ..self, tokens: { ..self.tokens, scopes: self.tokens.scopes.copy(), }, }
+  { ..self, tokens: self.tokens.copy(), }
 }
 
 ///|
 impl @mode.ModeState for EditorState with fn token(self, stream) {
-  let (end, style) = self.tokens.read_token(stream.string, stream.pos, _ => 1)
+  let (end, style) = self.tokens.read_raw(stream.string, stream.pos)
   stream.pos = end
   style
 }
 
 ///|
 impl @mode.ModeState for EditorState with fn indent(self, text_after, _line) {
-  guard self.tokens.phase is Base else { return None }
-  let delta = if text_after is ("]" | "];" | "}" | "};" | ");") {
-    -1
-  } else {
-    0
-  }
-  Some((self.tokens.scopes.length() + delta) * self.indent_unit)
+  self.tokens.indent(text_after, unit=self.indent_unit)
 }
 
 ///|
@@ -34,7 +28,7 @@ pub fn register() -> Unit {
       "yacas",
       _ => {
         let editor : EditorState = {
-          tokens: State::new(),
+          tokens: @shared.State::new(),
           indent_unit: config.indent_unit,
         }
         editor
