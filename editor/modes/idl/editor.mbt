@@ -1,15 +1,13 @@
 ///|
 pub fn register() -> Unit {
   let hint = @js.JsVal::array()
-  for list in [builtin_array, keyword_array] {
-    for w in list {
-      hint.push(@js.JsVal::from_string(w))
-    }
+  for word in @shared.hint_words() {
+    hint.push(@js.JsVal::from_string(word))
   }
   @mode.register_helper("hintWords", "idl", hint)
   @mode.define_mode("idl", (_, _) => {
     @mode.Mode::stateless("idl", stream => {
-      let (end, style) = read_token(stream.string, stream.pos)
+      let (end, style) = @shared.read_token(stream.string, stream.pos)
       stream.pos = end
       style
     })

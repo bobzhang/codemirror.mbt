@@ -64,7 +64,8 @@ fn word_style(lower : String) -> String {
 }
 
 ///|
-fn State::read_token(
+/// Read one token using the host's character width and token text.
+pub fn State::read_token(
   self : State,
   input : @lexer.Input,
   pos : Int32,
@@ -117,4 +118,10 @@ pub fn State::tokenize_line(
 pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
   let state = State::new()
   @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
+}
+
+///|
+/// Copy the current lexical state.
+pub fn State::copy(self : State) -> State {
+  { ..self, }
 }

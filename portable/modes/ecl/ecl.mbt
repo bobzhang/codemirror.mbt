@@ -152,7 +152,8 @@ fn State::base(
 }
 
 ///|
-fn State::read_nonspace(
+/// Read a non-whitespace token and report punctuation used for indentation.
+pub fn State::read_nonspace(
   self : State,
   input : @lexer.Input,
   pos : Int32,
@@ -184,7 +185,7 @@ pub fn State::tokenize_line(
   self : State,
   line : String,
 ) -> Array[@tokenizer.Span] {
-  self.line_start = true
+  self.start_line()
   @lexer.tokenize_line(line, (input, pos) => {
     if @tokenizer.is_space(line[pos]) {
       (@tokenizer.whitespace_end(line, pos), None)
@@ -205,4 +206,22 @@ pub fn State::tokenize_line(
 pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
   let state = State::new()
   @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
+}
+
+///|
+/// Copy the current lexical state.
+pub fn State::copy(self : State) -> State {
+  { ..self, }
+}
+
+///|
+/// Begin the next logical line before consuming its leading whitespace.
+pub fn State::start_line(self : State) -> Unit {
+  self.line_start = true
+}
+
+///|
+/// Whether the next token starts outside a string or block comment.
+pub fn State::in_code(self : State) -> Bool {
+  self.phase is Base
 }

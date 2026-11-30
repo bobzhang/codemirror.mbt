@@ -50,3 +50,33 @@ test "HXML compiler options and quote continuations" {
   assert_eq(st.tokenize_line("close' 😀")[0].end, 6)
   assert_eq(@haxe.tokenize_hxml("\n").length(), 2)
 }
+
+///|
+test "configured Haxe documents share their initial names and keep independent parser state" {
+  let names = ["outer", "another"]
+  let open = @haxe.state_factory(indent_unit=3, local_vars=names, global_vars=[])
+  names[1] = "changed"
+  let first = open(0)
+  let second = open(4)
+  ignore(first.tokenize_line("/*"))
+  assert_eq(first.tokenize_line("another")[0].style, Some("comment"))
+  assert_eq(second.tokenize_line("another")[0].style, Some("variable-2"))
+}
+
+///|
+test "Haxe checkpoints keep pending indentation decisions independent" {
+  let state = @haxe.State::new()
+  ignore(state.tokenize_line("foo("))
+  let fork : (@haxe.State) -> @haxe.State = @haxe.State::copy
+  let checkpoint = fork(state)
+  let editor_checkpoint = state.copy_for_editor()
+  assert_eq(checkpoint.indent("a"), 2)
+  ignore(
+    state.read_token("foo(a", 4, 4, sol=false, indentation=() => 0, column=() => {
+      4
+    }),
+  )
+  assert_eq(state.indent("a"), 4)
+  assert_eq(checkpoint.indent("a"), 2)
+  assert_eq(editor_checkpoint.indent("a"), 4)
+}

@@ -1,25 +1,27 @@
 ///|
-impl @mode.ModeState for State with fn copy(self) {
-  { ..self, token_stack: self.token_stack.copy(), }
+priv struct EditorState(@shared.State)
+
+///|
+impl @mode.ModeState for EditorState with fn copy(self) {
+  EditorState(self.0.copy())
 }
 
 ///|
-impl @mode.ModeState for State with fn token(self, stream) {
-  let cursor : Cursor = {
-    line: stream.string,
-    pos: stream.pos,
-    start: stream.start,
-    indentation: () => stream.indentation(),
-    column: () => stream.column(),
-  }
-  let style = tokenizer(cursor, self)
-  stream.pos = cursor.pos
+impl @mode.ModeState for EditorState with fn token(self, stream) {
+  let (end, style) = self.0.read_token(
+    stream.string,
+    stream.start,
+    stream.pos,
+    indentation=() => stream.indentation(),
+    column=() => stream.column(),
+  )
+  stream.pos = end
   style
 }
 
 ///|
-impl @mode.ModeState for State with fn indent(self, text_after, _line) {
-  self.indent_hint(text_after)
+impl @mode.ModeState for EditorState with fn indent(self, text_after, _line) {
+  self.0.indent_hint(text_after)
 }
 
 ///|
@@ -28,7 +30,7 @@ pub fn register() -> Unit {
   @mode.define_mode("erlang", (config, _) => {
     @mode.Mode::new(
       "erlang",
-      _ => State::new(indent_unit=config.indent_unit),
+      _ => EditorState(@shared.State::new(indent_unit=config.indent_unit)),
       has_indent=true,
       line_comment="%",
     )

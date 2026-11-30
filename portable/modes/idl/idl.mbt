@@ -24,7 +24,8 @@ fn non_ascii_name_unit(c : UInt16) -> Bool {
 }
 
 ///|
-fn read_token(line : String, pos : Int32) -> (Int32, String?) {
+/// Read a single token at a nonnegative UTF-16 offset.
+pub fn read_token(line : String, pos : Int32) -> (Int32, String?) {
   let end = @tokenizer.whitespace_end(line, pos)
   if end > pos || pos >= line.length() {
     return (end, None)
@@ -68,4 +69,10 @@ pub fn tokenize_line(line : String) -> Array[@tokenizer.Span] {
 /// Tokenize an IDL document, returning one span array per line.
 pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
   @tokenizer.lines(text).map(tokenize_line).collect()
+}
+
+///|
+/// Builtins and keywords in their completion order.
+pub fn hint_words() -> Iter[String] {
+  builtin_array.iter().concat(keyword_array.iter())
 }

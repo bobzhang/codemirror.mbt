@@ -10,7 +10,7 @@ priv struct Ctx {
 ///|
 priv struct EclState {
   indent_unit : Int32
-  lex : State
+  lex : @shared.State
   mut context : Ctx
   mut indented : Int32
 }
@@ -42,7 +42,7 @@ fn pop_context(state : EclState) -> Ctx {
 
 ///|
 impl @mode.ModeState for EclState with fn copy(self) {
-  { ..self, lex: { ..self.lex, }, }
+  { ..self, lex: self.lex.copy(), }
 }
 
 ///|
@@ -54,7 +54,7 @@ impl @mode.ModeState for EclState with fn token(self, stream) {
       ctx.align = Some(false)
     }
     state.indented = stream.indentation()
-    state.lex.line_start = true
+    state.lex.start_line()
   }
   if stream.eat_space() {
     return None
@@ -100,7 +100,7 @@ impl @mode.ModeState for EclState with fn token(self, stream) {
 
 ///|
 impl @mode.ModeState for EclState with fn indent(self, text_after, _line) {
-  if !(self.lex.phase is Base) {
+  if !self.lex.in_code() {
     return Some(0)
   }
   let mut ctx = self.context
@@ -129,7 +129,7 @@ pub fn register() -> Unit {
       basecolumn => {
         let st : EclState = {
           indent_unit: config.indent_unit,
-          lex: State::new(),
+          lex: @shared.State::new(),
           context: {
             indented: basecolumn - config.indent_unit,
             column: 0,

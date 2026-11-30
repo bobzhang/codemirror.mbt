@@ -757,3 +757,60 @@ pub fn tokenize(
   .map(line => state.tokenize_line(line, tab_size~))
   .collect()
 }
+
+///|
+/// Fork the parser and its indentation contexts.
+pub fn State::copy(self : State) -> State {
+  let mut lexical = self.lexical
+  let frames = []
+  while lexical.prev is Some(parent) {
+    frames.push(lexical)
+    lexical = parent
+  }
+  lexical = { ..lexical, }
+  for frame in frames.rev_iter() {
+    lexical = { ..frame, prev: Some(lexical), }
+  }
+  { ..self, cc: self.cc.copy(), lexical, }
+}
+
+///|
+/// CodeMirror 5 shares pending alignment decisions between editor checkpoints.
+pub fn State::copy_for_editor(self : State) -> State {
+  { ..self, cc: self.cc.copy(), }
+}
+
+///|
+/// Prepare reusable initial scopes for documents opened with configured names.
+pub fn state_factory(
+  indent_unit~ : Int32,
+  local_vars~ : Array[String],
+  global_vars~ : Array[String],
+) -> (Int32) -> State {
+  fn names(items : Array[String]) -> Var? {
+    let mut head : Var? = None
+    for name in items.rev_iter() {
+      head = Some({ name, next: head, })
+    }
+    head
+  }
+  let locals = names(local_vars)
+  let globals = names(global_vars)
+  base => initial(base, indent_unit, locals, globals)
+}
+
+///|
+/// Read one raw UTF-16 token with the host's layout information.
+pub fn State::read_token(
+  self : State,
+  line : String,
+  start : Int32,
+  pos : Int32,
+  sol~ : Bool,
+  indentation~ : () -> Int32,
+  column~ : () -> Int32,
+) -> (Int32, String?) {
+  let cursor : Cursor = { line, start, pos, }
+  let style = self.read(cursor, sol, indentation, column)
+  (cursor.pos, style)
+}
