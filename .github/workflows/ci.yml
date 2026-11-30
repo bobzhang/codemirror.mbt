@@ -51,7 +51,9 @@ jobs:
           if grep -E '^(moon\.work$|portable/)' "$RUNNER_TEMP/editor-files"; then exit 1; fi
           unzip _build/publish/bobzhang-codemirror-lang-*.zip -d "$RUNNER_TEMP/codemirror-lang"
           cd "$RUNNER_TEMP/codemirror-lang"
-          test -f moon.mod && test -f tokenizer/tokenizer.mbt && test -f modes/diff/diff.mbt
+          test -s moon.mod
+          test -s tokenizer/tokenizer.mbt
+          test -s modes/diff/diff.mbt
           for backend in js native wasm-gc; do moon test --target "$backend"; done
 
       - name: Build

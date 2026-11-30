@@ -145,3 +145,11 @@ test "a clipped YAML reader classifies hashes from the visible physical line" {
     }
   }
 }
+
+///|
+test "key lookahead distinguishes equal-sized views of the same string" {
+  let state = @yaml.State::new()
+  let text = "wxyz\na: b"
+  ignore(state.read_code_unit(text[:4], 0, true, () => 0))
+  assert_eq(state.read_code_unit(text[5:], 0, true, () => 0), (1, Some("atom")))
+}

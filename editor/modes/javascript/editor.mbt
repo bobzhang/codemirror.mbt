@@ -1,9 +1,9 @@
 ///|
-priv struct EditorState(@shared.State)
+priv struct EditorState(@shared.EditorState)
 
 ///|
 impl @mode.ModeState for EditorState with fn copy(self) {
-  EditorState(self.0.copy())
+  EditorState(self.0.copy_for_editor())
 }
 
 ///|
@@ -27,7 +27,7 @@ impl @mode.ModeState for EditorState with fn indent(self, after, _) {
 
 ///|
 impl @mode.ModeState for EditorState with fn get(self, key) {
-  self.0.get_property(key)
+  self.0.property(key)
 }
 
 ///|
@@ -49,7 +49,7 @@ pub fn javascript_mode(
   } else {
     JavaScript
   }
-  let template = @shared.State::configured(
+  let start = @shared.editor_factory(
     dialect~,
     indent_unit=config.indent_unit,
     statement_indent?=spec.get_int("statementIndent"),
@@ -66,7 +66,7 @@ pub fn javascript_mode(
   )
   let m = @mode.Mode::new(
     "javascript",
-    base => EditorState(template.fresh(base~)),
+    base => EditorState(start(base)),
     has_indent=true,
     electric_input=@js.RegExp::new("^\\s*(?:case .*?:|default:|\\{|\\})$"),
     block_comment_start?=if json { None } else { Some("/*") },

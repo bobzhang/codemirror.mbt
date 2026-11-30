@@ -92,7 +92,7 @@ pub fn State::tokenize_line(
     pos: 0,
     line_start: 0,
     foreign_hook: None,
-    lowercase: (from, to) => {
+    lowercase: (line, from, to) => {
       // The lexer reads UTF-16 units. A raw token may contain only one half
       // of a scalar, which cannot name a standalone dialect keyword.
       if from < to &&
@@ -100,9 +100,9 @@ pub fn State::tokenize_line(
           line[from].is_trailing_surrogate() ||
           line[to - 1].is_leading_surrogate()
         ) {
-        "\uFFFD"
+        None
       } else {
-        @case_mapping.lowercase(line[from:to])
+        Some(@case_mapping.lowercase(line[from:to]))
       }
     },
     indentation: () => source.indentation(),

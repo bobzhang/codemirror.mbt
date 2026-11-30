@@ -13,6 +13,18 @@ fn words(s : @stylus.State, line : String) -> Array[(String, String?)] {
 }
 
 ///|
+test "raw Stylus lookahead stays relative to each view" {
+  let source = "💡div   !div   ]"
+  let state = @stylus.State::new()
+  for (line, expected) in [(source[2:9], "tag"), (source[9:], "atom")] {
+    let (end, style) = state.read_code_unit(line, 0, 0, 0, () => 0, (a, b) => {
+      line[a:b].to_owned()
+    })
+    assert_eq((end, style), (3, Some(expected)))
+  }
+}
+
+///|
 test "Stylus distinguishes colors from selectors and retains nested property state" {
   let s = @stylus.State::new()
   assert_eq(words(s, "body"), [("body", Some("tag"))])

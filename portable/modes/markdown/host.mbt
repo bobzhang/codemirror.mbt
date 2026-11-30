@@ -54,6 +54,7 @@ pub fn[T] HostState::read(
   let same_line = self.engine.this_line.is_blank is Some(_) && same_stream
   let cursor : Cursor[T] = {
     string: line()[:],
+    host_line: Some(line),
     line_start,
     pos,
     start,

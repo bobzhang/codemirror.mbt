@@ -270,11 +270,18 @@ pub fn State::copy(self : State) -> State {
 }
 
 ///|
-/// Read one editor token and return its end offset in UTF-16 code units.
-pub fn State::read_token(
+/// Read the browser editor's single-code-unit transition.
+/// Standalone callers can tokenize an immutable line with `tokenize_line`.
+#cfg(target="js")
+pub fn State::read_for_editor(
   self : State,
   line : String,
   pos : Int32,
 ) -> (Int32, String?) {
-  self.read(line, pos, _ => 1)
+  let (end, style) = self.read(line, pos, _ => 1)
+  if style == Some("operator") && end > pos && end - pos > 1 {
+    (pos + 1, style)
+  } else {
+    (end, style)
+  }
 }

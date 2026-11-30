@@ -91,3 +91,27 @@ test "editor indentation uses visual bracket columns and returns CodeMirror's ra
   assert_eq(st.indent("item", ""), Some(13))
   assert_eq(st.indent(")", ""), Some(8))
 }
+
+///|
+test "a custom single-code-unit identifier stays in the editor while portable spans cover the scalar" {
+  let m = python_mode(
+    @mode.ModeConfig::new(),
+    @mode.ModeSpec::new("python", options={ "identifiers": "^." }),
+  )
+  let state = @mode.start_state(m)
+  let line = @mode.StringStream::new("😀")
+  assert_eq(state.token(line), Some("variable"))
+  assert_eq(line.pos, 1)
+  line.start = line.pos
+  assert_eq(state.token(line), Some("variable"))
+  assert_eq(line.pos, 2)
+  assert_eq(State::new().tokenize_line("😀")[0].end, 2)
+  let cython = @mode.get_mode(
+    @mode.ModeConfig::new(),
+    @mode.ModeSpec::new("text/x-cython"),
+  )
+  assert_eq(
+    @mode.start_state(cython).token(@mode.StringStream::new("cdef")),
+    Some("keyword"),
+  )
+}

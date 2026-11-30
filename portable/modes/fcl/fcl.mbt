@@ -274,6 +274,7 @@ pub fn tokenize(
 }
 
 ///|
-pub fn State::copy(self : State) -> State {
+/// Copy the editor state, sharing the pending alignment of open blocks.
+pub fn State::copy_for_editor(self : State) -> State {
   { ..self, }
 }

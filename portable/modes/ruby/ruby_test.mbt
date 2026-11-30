@@ -95,3 +95,14 @@ test "zero tab width uses the editor's eight-column default" {
   ignore(s.tokenize_line("\tif ready", tab_size=0))
   assert_eq(s.indent("end"), Some(8))
 }
+
+///|
+test "a Ruby editor copy retains a shared pending interpolation flag" {
+  let line = @tokenizer.Line::new("\"#@foo\"")
+  let original = @ruby.State::new()
+  let read = original.raw_line_reader(line)
+  assert_eq(read(0, 0).0, 2)
+  let copied = original.copy_for_editor().raw_line_reader(line)
+  assert_eq(read(2, 2), (6, Some("variable-2")))
+  assert_eq(copied(2, 2), (7, Some("string")))
+}

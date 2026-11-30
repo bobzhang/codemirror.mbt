@@ -228,7 +228,7 @@ fn State::reader(
           if !default_tag(name) {
             return Plain
           }
-          match default_mode(name, attrs) {
+          match mode_for_tag_fragment(name, attrs) {
             "javascript" =>
               JavaScript(
                 @javascript.State::new(indent_unit=self.indent_unit, base~),

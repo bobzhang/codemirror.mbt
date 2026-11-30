@@ -117,6 +117,7 @@ pub fn State::raw_line_reader(
   let line = source.text
   let mut at = 0
   let c : Cursor = {
+    min_number_length: 1,
     physical: source.physical_view(),
     whitespace_start: end => {
       let origin = source.physical_view().start_offset()

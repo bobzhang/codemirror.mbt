@@ -275,9 +275,10 @@ pub fn tokenize(
 }
 
 ///|
-/// Copy the lexical state at the current token.
-pub fn State::copy(self : State) -> State {
-  { ..self, grammar: { ..self.grammar, }, }
+/// Copy the EBNF grammar at the current token. Supply the reader for this
+/// branch explicitly so its embedded language can keep independent state.
+pub fn State::copy(self : State, braces_mode~ : BracesMode?) -> State {
+  { grammar: { ..self.grammar, }, braces_mode, }
 }
 
 ///|

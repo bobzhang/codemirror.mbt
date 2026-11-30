@@ -1,5 +1,5 @@
 ///|
-priv struct EditorState(@shared.State)
+priv struct EditorState(@shared.EditorState)
 
 ///|
 impl @mode.ModeState for EditorState with fn copy(self) {
@@ -96,8 +96,8 @@ pub fn python_mode(
       ops.push(p)
     }
   }
-  let start = @shared.state_factory(
-    dialect=if py3 { Python3 } else { Python2 },
+  let start = @shared.editor_factory(
+    py3~,
     indent_unit=config.indent_unit,
     hanging_indent=spec.get_int("hangingIndent").unwrap_or(config.indent_unit),
     single_line_string_errors=spec.get_bool("singleLineStringErrors"),

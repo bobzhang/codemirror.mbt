@@ -623,3 +623,23 @@ test "JavaScript fences skip comment closers inside a string" {
   assert_eq(spans[1].start, 5)
   assert_eq(spans[1].end, text.length() - 5)
 }
+
+///|
+test "HTML routing follows the text returned by the host child" {
+  let start = @markdown.host_mode({}, () => 1, _ => None, _ => false, false)
+  for
+    (replacement, active) in [
+      ("<div markdown=1 ", Some(1)),
+      ("<div markdown=1>", None),
+    ] {
+    let state = start()
+    let mut line = "<div markdown=1>"
+    ignore(
+      state.read(() => line, 0, 0, 0, false, () => 0, () => None, (_, from, _) => {
+        line = replacement
+        (from, line.length(), Some("tag"))
+      }),
+    )
+    assert_eq(state.active_child(), active)
+  }
+}

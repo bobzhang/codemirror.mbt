@@ -71,3 +71,13 @@ test "nested blocks use tab columns and retain upstream closing-text matching" {
   ignore(s.tokenize_line("END_VAR"))
   assert_eq(s.indent("x"), 5)
 }
+
+///|
+test "the editor copy observes alignment resolved later on the same line" {
+  let original = @fcl.State::new()
+  ignore(original.tokenize_line("FUZZIFY"))
+  let copy = original.copy_for_editor()
+  assert_eq(copy.indent("x"), 2)
+  ignore(original.read_token("FUZZIFY x", 8, false, () => 0, () => 8, _ => "x"))
+  assert_eq(copy.indent("x"), 1)
+}

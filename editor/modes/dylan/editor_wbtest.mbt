@@ -67,6 +67,9 @@ test "partial editor queries own independent lookahead per input stream" {
   let state : &@mode.ModeState = Editor::{ state: State::new(), }
   let first = @mode.StringStream::new("?a " + "long".repeat(1024))
   let second = @mode.StringStream::new("?b:")
+  let reader = symbols_for_stream(first)
+  assert_true(physical_equal(reader, symbols_for_stream(first)))
+  assert_false(physical_equal(reader, symbols_for_stream(second)))
   assert_eq(state.token(first), Some("variable-2"))
   assert_eq(first.pos, 1)
   assert_eq(state.token(second), Some("atom"))

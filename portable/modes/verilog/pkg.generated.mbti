@@ -15,7 +15,7 @@ pub struct State {
   // private fields
 }
 pub fn State::closing_keywords(Self) -> Array[String]
-pub fn State::copy(Self) -> Self
+pub fn State::copy_for_editor(Self) -> Self
 pub fn State::fresh(Self, Int32) -> Self
 pub fn State::indent(Self, String) -> Int32?
 pub fn State::new(tlv? : Bool, indent_unit? : Int32, base_column? : Int32, statement_indent_unit? : Int32, dont_align_calls? : Bool, compiler_directives_use_regular_indentation? : Bool, multi_line_strings? : Bool, no_indent_keywords? : Array[String]) -> Self

@@ -188,8 +188,12 @@ backends in a checkout, run:
 git grep -l 'supported_targets = "js+native+wasm-gc"' -- 'editor/modes/*/moon.pkg'
 ```
 
-Import `bobzhang/codemirror-lang/modes/go` in your `moon.pkg` to tokenize Go
-source. The original `bobzhang/codemirror/modes/go` path also exports this API.
+With the editor installed, import `bobzhang/codemirror/modes/go` in your
+`moon.pkg` to tokenize Go source. For a standalone client, add
+`bobzhang/codemirror-lang` as a direct module dependency and import
+`bobzhang/codemirror-lang/modes/go`. While the language module is developed
+in this workspace, include `portable/` in the client workspace. Once the
+module is published, install it with `moon add bobzhang/codemirror-lang`.
 
 ```moonbit
 let lines = @go.tokenize("package main\r\n变量😀x++")
@@ -243,6 +247,9 @@ and `demo.js`. The demo and test pages support both workspace and single-module 
 Serve the repository root (e.g. `python3 -m http.server`) and open
 `demo/index.html` or `test/index.html`. The test pages load upstream
 sources from `.repos/codemirror5` (a checkout of the upstream repository).
+For a checkout without symlinks, open `editor/demo/index.html?workspace` or
+`editor/test/index.html?workspace` from the same server. Put the upstream test checkout
+in `editor/.repos/codemirror5` when using the latter URL.
 
 ## Using it from MoonBit
 

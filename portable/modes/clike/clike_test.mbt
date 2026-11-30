@@ -161,3 +161,58 @@ test "a custom character hook can change both editor offsets and install a conti
   assert_false(copy.has_continuation())
   assert_eq(events, [("~", 2, 3), ("resume", 3, 3)])
 }
+
+///|
+test "standalone input resumes the base scanner without an external hook" {
+  let state = @clike.State::new()
+  state.set_continuation(true)
+  assert_eq(
+    state.tokenize_line("int x;"),
+    @clike.State::new().tokenize_line("int x;"),
+  )
+  assert_false(state.has_continuation())
+}
+
+///|
+test "custom number rules must consume a nonempty prefix of the input" {
+  let expected = @clike.State::new().tokenize_line(".")
+  for length in [-1, 0, 2] {
+    let start = @clike.editor_state_factory("c", indent_unit=2, number=(_, _) => {
+      Some(length)
+    })
+    assert_eq(start(0).tokenize_line("."), expected)
+  }
+  let start = @clike.editor_state_factory("c", indent_unit=2, number=(_, _) => {
+    Some(1)
+  })
+  assert_eq(start(0).tokenize_line(".")[0].style, Some("number"))
+}
+
+///|
+test "an editor token hook can consume a zero-width number match" {
+  let state = @clike.editor_state_factory(
+    "c",
+    indent_unit=2,
+    number=(_, _) => Some(0),
+    hook_names=["token"],
+  )(0)
+  let line = "0x2a"
+  let token = state.read_code_unit(
+    line,
+    0,
+    0,
+    line_start=0,
+    slice=(a, b) => line[a:b].to_owned(),
+    indentation=() => 0,
+    column=() => 0,
+    whitespace_start=i => i,
+    hook=(call, start, pos) => {
+      match call {
+        After(Some("number")) if pos == start =>
+          (start, line.length(), Some(Some("number")))
+        _ => (start, pos, None)
+      }
+    },
+  )
+  assert_eq(token, (0, 4, Some("number")))
+}

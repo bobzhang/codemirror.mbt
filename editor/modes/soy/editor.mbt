@@ -25,7 +25,7 @@ fn Registry::mode(self : Registry, kind : String) -> @mode.Mode {
 ///|
 priv struct Editor {
   state : @shared.Model[EditorChild]
-  mut previous : (@mode.StringStream, String, @shared.Lookahead)?
+  mut previous : (@mode.StringStream, @shared.Lookahead)?
 }
 
 ///|
@@ -42,25 +42,21 @@ fn Editor::lookahead(
   s : @mode.StringStream,
 ) -> @shared.Lookahead {
   let cached = match self.previous {
-    Some((owner, text, cached)) if physical_equal(owner, s) &&
-      text.length() == s.string.length() &&
-      physical_equal(text, s.string) => cached
-    _ => @shared.Lookahead::new()
+    Some((owner, previous)) if physical_equal(owner, s) =>
+      @shared.Lookahead::new(s.string, reuse=previous)
+    _ => @shared.Lookahead::new(s.string)
   }
-  // A host can replace a stream's string with separately allocated equal
-  // text. Use the current string for its next window comparison.
-  self.previous = Some((s, s.string, cached))
+  self.previous = Some((s, cached))
   cached
 }
 
 ///|
 impl @mode.ModeState for Editor with fn token(self, s) {
   let (end, style) = self.state.read_token(
-    s.string,
+    self.lookahead(s),
     s.start,
     s.pos,
     s.line_start,
-    self.lookahead(s),
     (a, b) => @js.str_slice(s.string, a, b),
     (child, pos, limit, hidden) => {
       let line = s.string

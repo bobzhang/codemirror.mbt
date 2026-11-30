@@ -13,7 +13,7 @@ import {
 pub struct Config {
   // private fields
 }
-pub fn Config::from_mime(Array[(String, String)], String) -> Self
+pub fn Config::from_mime(Array[(String, String)], String) -> Self?
 pub fn Config::new(Array[(String, String)], (String) -> @json.Json?, Bool) -> Self
 pub fn Config::string_end(Self, String, Int32, UInt16) -> (Int32, Bool)
 pub fn Config::word_style(Self, String, Int32, Int32) -> String

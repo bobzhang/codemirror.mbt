@@ -1,13 +1,49 @@
 ///|
-/// Copy the current parser state.
-pub fn State::copy(self : State) -> State {
-  { ..self, cc: self.cc.copy(), }
+/// Raw JavaScript editor state driven by the host's UTF-16 token boundaries.
+pub struct EditorState {
+  priv parser : State
+}
+
+///|
+/// Prepare editor documents sharing the host's code-unit word predicate and parser configuration.
+pub fn editor_factory(
+  dialect~ : Dialect,
+  indent_unit~ : Int32,
+  statement_indent? : Int32,
+  track_scope~ : Bool,
+  double_indent_switch~ : Bool,
+  json~ : Bool,
+  jsonld~ : Bool,
+  word_at? : (String, Int32) -> Bool,
+) -> (Int32) -> EditorState {
+  let conf = configuration(
+    dialect,
+    indent_unit,
+    statement_indent,
+    track_scope,
+    double_indent_switch,
+    word_at.unwrap_or(default_word),
+  )
+  let conf = { ..conf, json_mode: json, jsonld_mode: jsonld, }
+  base => { parser: State::with_config(conf, base), }
+}
+
+///|
+pub fn EditorState::indentation(self : EditorState, after : String) -> Int32? {
+  self.parser.indentation(after)
+}
+
+///|
+/// Copy the editor continuation stack. Lexical frames keep CodeMirror’s shared
+/// alignment and argument position, and the mode retains its parser scratch state.
+pub fn EditorState::copy_for_editor(self : EditorState) -> EditorState {
+  { parser: { ..self.parser, cc: self.parser.cc.copy(), }, }
 }
 
 ///|
 /// Read a raw UTF-16 token in the host's visible line.
-pub fn State::read_raw(
-  self : State,
+pub fn EditorState::read_raw(
+  self : EditorState,
   line : String,
   start : Int32,
   pos : Int32,
@@ -36,23 +72,26 @@ pub fn State::read_raw(
     indentation,
     width: _ => 1,
   }
-  let style = self.read_token(cursor)
+  let style = self.parser.read_token(cursor)
   (cursor.pos, style)
 }
 
 ///|
-/// Look up a CodeMirror state property, including the skipExpression helper.
-pub fn State::get_property(self : State, key : String) -> Json {
+/// JavaScript editor properties preserve raw token text, including names whose
+/// UTF-16 boundaries were set by an enclosing editor mode.
+#cfg(target="js")
+pub fn EditorState::property(self : EditorState, key : String) -> Json {
+  let state = self.parser
   match key {
-    "lastType" => Json::string(self.last_type)
-    "indented" => Json::number(self.indented.to_double())
-    "tokenizeIsBase" => Json::boolean(self.tokenize == Base)
-    "lexical" => lexical_json(self.lexical)
+    "lastType" => Json::string(state.last_type)
+    "indented" => Json::number(state.indented.to_double())
+    "tokenizeIsBase" => Json::boolean(state.tokenize == Base)
+    "lexical" => lexical_json(state.lexical)
     // The scope chain (names only), read by the javascript hint addon.
-    "localVars" => var_names_json(self.local_vars)
+    "localVars" => var_names_json(state.local_vars)
     "contextVars" => {
       let out = []
-      let mut c = self.context
+      let mut c = state.context
       while c is Some(cx) {
         out.push(var_names_json(cx.vars))
         c = cx.prev
@@ -61,7 +100,7 @@ pub fn State::get_property(self : State, key : String) -> Json {
     }
     // Side-effecting accessor backing the mode's `skipExpression` helper.
     "skipExpression" => {
-      self.skip_expression()
+      state.skip_expression()
       Json::null()
     }
     _ => Json::null()
@@ -69,6 +108,7 @@ pub fn State::get_property(self : State, key : String) -> Json {
 }
 
 ///|
+#cfg(target="js")
 fn var_names_json(v : Var?) -> Json {
   let out = []
   let mut v = v
@@ -80,6 +120,7 @@ fn var_names_json(v : Var?) -> Json {
 }
 
 ///|
+#cfg(target="js")
 fn lexical_json(l : Lexical) -> Json {
   let o : Json = {
     "indented": Json::number(l.indented.to_double()),

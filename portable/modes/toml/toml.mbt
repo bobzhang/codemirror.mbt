@@ -29,6 +29,7 @@ fn State::read_token(
     self.lhs = true
   }
   if self.quote is Some(quote) {
+    cursor = cursor.max(0)
     while cursor < line.length() {
       let c = line[cursor]
       cursor += 1

@@ -12,7 +12,7 @@ impl @mode.ModeState for Editor with fn copy(self) {
 ///|
 impl @mode.ModeState for Editor with fn token(self, stream) {
   self.layout.token(stream, self.lex.outside_literal(), (line, pos, start) => {
-    self.lex.read_raw(line, start, pos)
+    self.lex.read_raw_for_editor(line, start, pos)
   })
 }
 

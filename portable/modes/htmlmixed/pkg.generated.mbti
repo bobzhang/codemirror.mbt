@@ -9,9 +9,9 @@ import {
 // Values
 pub fn closing_indent(String) -> Bool
 
-pub fn default_mode(String, String) -> String
-
 pub fn default_tag(String) -> Bool
+
+pub fn mode_for_tag_fragment(String, String) -> String
 
 pub fn tokenize(String, tab_size? : Int32) -> Array[Array[@tokenizer.Span]]
 

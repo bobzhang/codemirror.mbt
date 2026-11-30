@@ -1,6 +1,6 @@
 ///|
-/// Copy the current parser state.
-pub fn State::copy(self : State) -> State {
+/// Copy the editor state, sharing scope alignment and the style of an open string.
+pub fn State::copy_for_editor(self : State) -> State {
   { ..self, }
 }
 

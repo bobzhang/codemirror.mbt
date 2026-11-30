@@ -279,7 +279,8 @@ pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
 }
 
 ///|
-pub fn State::copy(self : State) -> State {
+/// Copy the editor state, sharing the current nested comment's depth counter.
+pub fn State::copy_for_editor(self : State) -> State {
   { ..self, }
 }
 

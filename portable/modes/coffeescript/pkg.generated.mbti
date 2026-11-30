@@ -14,7 +14,7 @@ pub fn tokenize(String, tab_size? : Int32) -> Array[Array[@tokenizer.Span]]
 pub struct State {
   // private fields
 }
-pub fn State::copy(Self) -> Self
+pub fn State::copy_for_editor(Self) -> Self
 pub fn State::indent(Self, String) -> Int32
 pub fn State::indent_before(Self, UInt16?) -> Int32
 pub fn State::new(indent_unit? : Int32, base? : Int32, single_line_string_errors? : Bool) -> Self

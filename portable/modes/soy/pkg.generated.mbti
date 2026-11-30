@@ -22,7 +22,7 @@ pub(all) struct Config[T] {
 pub struct Lookahead {
   // private fields
 }
-pub fn Lookahead::new() -> Self
+pub fn Lookahead::new(String, reuse? : Self) -> Self
 
 pub struct Model[T] {
   // private fields
@@ -31,7 +31,7 @@ pub fn[T] Model::active_child(Self[T]) -> T?
 pub fn[T] Model::copy(Self[T], (T) -> T) -> Self[T]
 pub fn[T] Model::indent(Self[T], String, String) -> Int32?
 pub fn[T] Model::new(Config[T]) -> Self[T]
-pub fn[T] Model::read_token(Self[T], String, Int32, Int32, Int32, Lookahead, (Int32, Int32) -> String, (T, Int32, Int32, Int32) -> (Int32, String?)) -> (Int32, String?)
+pub fn[T] Model::read_token(Self[T], Lookahead, Int32, Int32, Int32, (Int32, Int32) -> String, (T, Int32, Int32, Int32) -> (Int32, String?)) -> (Int32, String?)
 
 pub struct State {
   // private fields

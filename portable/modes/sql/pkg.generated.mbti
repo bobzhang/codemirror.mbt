@@ -33,6 +33,15 @@ pub(all) enum Dialect {
   Trino
 }
 
+pub struct EditorState {
+  // private fields
+}
+pub fn EditorState::copy_for_editor(Self) -> Self
+pub fn EditorState::indent(Self, String) -> Int32?
+pub fn EditorState::line_comment(Self) -> String
+pub fn EditorState::new(Map[String, @json.Json], indent_unit~ : Int32, foreign_words~ : (@json.Json) -> ((String) -> Bool)?, foreign_rule~ : (@json.Json) -> ((String, Int32) -> Bool)?) -> Self
+pub fn EditorState::read_raw(Self, String, Int32, Int32, line_start~ : Int32, column~ : () -> Int32, indentation~ : () -> Int32, lowercase~ : (String, Int32, Int32) -> String, hook? : (Int32, Int32, Int32) -> HookResult?) -> (Int32, Int32, String?)
+
 pub(all) struct HookResult {
   line : String
   start : Int32
@@ -43,12 +52,8 @@ pub(all) struct HookResult {
 pub struct State {
   // private fields
 }
-pub fn State::copy(Self) -> Self
-pub fn State::from_options(Map[String, @json.Json], indent_unit~ : Int32, foreign_words? : (@json.Json) -> ((String) -> Bool)?, foreign_rule? : (@json.Json) -> ((String, Int32) -> Bool)?) -> Self
 pub fn State::indent(Self, String) -> Int32?
-pub fn State::line_comment(Self) -> String
 pub fn State::new(dialect? : Dialect, indent_unit? : Int32) -> Self
-pub fn State::read_raw(Self, String, Int32, Int32, line_start~ : Int32, column~ : () -> Int32, indentation~ : () -> Int32, lowercase~ : (Int32, Int32) -> String, hook? : (Int32, Int32, Int32) -> HookResult?) -> (Int32, Int32, String?)
 pub fn State::tokenize_line(Self, String, tab_size? : Int32) -> Array[@tokenizer.Span]
 
 // Type aliases

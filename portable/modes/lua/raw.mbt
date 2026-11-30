@@ -5,7 +5,8 @@ pub fn State::copy(self : State) -> State {
 }
 
 ///|
-/// Read a UTF-16 token at the cursor. Keyword overrides see the host token text.
+/// Read a UTF-16 token at the cursor. In the text passed to keyword overrides,
+/// replace a surrogate cut by a token boundary with U+FFFD.
 pub fn State::read_raw(
   self : State,
   line : String,
@@ -13,6 +14,6 @@ pub fn State::read_raw(
   pos : Int32,
 ) -> (Int32, String?) {
   self.read_token(line, pos, _ => 1, end => {
-    @lexer.token_view(line[:], start, end).to_owned()
+    @lexer.token_text(line[:], start, end)
   })
 }

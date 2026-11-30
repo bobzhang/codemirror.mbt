@@ -5,7 +5,7 @@ priv struct Editor {
 
 ///|
 impl @mode.ModeState for Editor with fn copy(self) {
-  { state: self.state.copy(), }
+  { state: self.state.copy_for_editor(), }
 }
 
 ///|

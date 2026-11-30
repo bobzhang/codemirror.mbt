@@ -227,6 +227,7 @@ pub fn State::read_code_unit(
   hook? : (HookCall, Int32, Int32) -> (Int32, Int32, String??),
 ) -> (Int32, Int32, String?) {
   let c : Cursor = {
+    min_number_length: 0,
     line,
     physical: line[:],
     start,

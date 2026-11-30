@@ -1,10 +1,10 @@
 import {
   "bobzhang/codemirror-lang/modes/nsis" @shared,
-  "bobzhang/codemirror-lang/tokenizer",
 }
 
 #cfg(target="js")
 import {
+  "bobzhang/codemirror-lang/tokenizer",
   "bobzhang/codemirror/mode",
   "bobzhang/codemirror/js",
 }

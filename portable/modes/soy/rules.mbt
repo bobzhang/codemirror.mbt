@@ -37,14 +37,23 @@ priv enum Rule {
 
 ///|
 pub struct Lookahead {
+  priv mut line : String
   priv mut failed_attribute : (Bool, Int32, Int32)?
   priv mut comment_gap : (Int32, Int32)?
   priv mut boundary : (Bool, Int32, Int32)?
 }
 
 ///|
-pub fn Lookahead::new() -> Lookahead {
-  { failed_attribute: None, comment_gap: None, boundary: None, }
+/// Start a line, optionally reusing results for identical text from the same
+/// stream. Keep the current buffer when a host replaces it with equal text.
+pub fn Lookahead::new(line : String, reuse? : Lookahead) -> Lookahead {
+  if reuse is Some(previous) &&
+    previous.line.length() == line.length() &&
+    physical_equal(previous.line, line) {
+    previous.line = line
+    return previous
+  }
+  { line, failed_attribute: None, comment_gap: None, boundary: None, }
 }
 
 ///|

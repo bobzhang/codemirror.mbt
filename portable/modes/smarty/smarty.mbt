@@ -278,7 +278,8 @@ pub fn tokenize(
 }
 
 ///|
-pub fn State::copy(self : State) -> State {
+/// Copy the editor state, sharing its mode instance's last-token classification.
+pub fn State::copy_for_editor(self : State) -> State {
   { ..self, }
 }
 

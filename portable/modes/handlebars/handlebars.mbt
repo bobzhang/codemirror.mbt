@@ -262,7 +262,7 @@ pub fn tag_reader() -> (@tokenizer.Line) -> (Int32, Int32) -> (Int32, String?) {
 pub struct RawTags {
   priv tags : Tags
   // A known failed run contains only repeated "../" triples.
-  priv mut failed : (Int32, String)?
+  priv mut failed : (String, Int32, Int32)?
 }
 
 ///|
@@ -297,25 +297,21 @@ pub fn RawTags::read(
   } else {
     pos.min(line.length())
   }
-  if self.tags.phase is Expression &&
-    self.failed is Some((first, pattern)) &&
-    first <= from &&
-    from < first + pattern.length() &&
-    (from - first) % 3 == 0 {
-    let until = first + pattern.length()
-    // An edit or a different multiplex slice can introduce an identifier
-    // anywhere in the run, or extend the run. Recheck the text and its end.
-    if until <= line.length() &&
-      !(line.get(until) is Some(c) && ident(c)) &&
-      !prefix(line[:], until, "../") &&
-      line.unsafe_view(start=from, end=until).to_owned() ==
-      pattern.unsafe_view(start=from - first, end=pattern.length()).to_owned() {
+  if self.failed is Some((text, first, until)) {
+    if first > from || from >= until || !physical_equal(text, line) {
+      self.failed = None
+    } else if self.tags.phase is Expression && (from - first) % 3 == 0 {
+      if from + 3 == until {
+        self.failed = None
+      }
       return (pos + 1, None)
     }
   }
   let (end, style) = self.tags.read(line[:], from)
   let next = if style is None && end - from > 1 {
-    self.failed = Some((from, "../".repeat((end - from) / 3)))
+    if end - from > 3 {
+      self.failed = Some((line, from, end))
+    }
     pos + 1
   } else if end == from && pos < line.length() {
     pos + 1

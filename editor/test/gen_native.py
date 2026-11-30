@@ -2,7 +2,7 @@
 # for modes that are ported natively to MoonBit, so that the upstream mode
 # tests exercise the MoonBit implementations.
 import os, re
-here = os.path.dirname(os.path.abspath(__file__))
+here = os.path.dirname(os.path.realpath(__file__))
 root = os.path.dirname(here)
 native = sorted(d for d in os.listdir(os.path.join(root, "modes"))
                 if os.path.isdir(os.path.join(root, "modes", d)))

@@ -20,7 +20,8 @@ priv struct LineWords {
 ///|
 fn Conf::words(self : Conf, line : StringView, leading? : Int32) -> Words {
   let physical = match self.recent {
-    Some(w) if physical_equal(w.line.data(), line.data()) => {
+    Some(w) if w.line.start_offset() == line.start_offset() &&
+      physical_equal(w.line.data(), line.data()) => {
       if w.line.length() == line.length() {
         w.line = line
         return w
@@ -310,7 +311,7 @@ fn Words::word(self : Words, simple~ : Bool) -> String {
     return value
   }
   let value = first_word(self.line, simple~, leading=self.leading)
-  if self.line.length() < self.line.data().length() &&
+  if self.line.length() < self.line.data().length() - self.line.start_offset() &&
     first_word_bound(self.line, self.leading, simple~) is Some(bound) {
     if simple {
       self.physical.simple = Some((bound, value))
@@ -365,8 +366,9 @@ fn Stream::bracket_word(self : Stream, word : String) -> Bool {
     None => 0
   }
   let text = line.data()
-  let limit = end.max(checked + checked.min(text.length() - checked))
-  let hit = bracket_end(text.unsafe_view(start=0, end=limit), word)
+  let start = line.start_offset()
+  let limit = end.max(checked + checked.min(text.length() - start - checked))
+  let hit = bracket_end(text.unsafe_view(start~, end=start + limit), word)
   brackets.ends[word] = (limit, hit)
   hit is Some(at) && at <= end
 }

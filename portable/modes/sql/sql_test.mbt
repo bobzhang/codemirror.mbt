@@ -132,3 +132,24 @@ test "long quoted radix literals and nested-comment delimiters cross scan window
     ])
   }
 }
+
+///|
+test "a host SQL hook can replace the token before the dictionary lookup" {
+  let editor = @sql.EditorState::new(
+    { "keywords": { "select": true } },
+    indent_unit=2,
+    foreign_words=_ => None,
+    foreign_rule=_ => None,
+  )
+  let result = editor.read_raw(
+    "s",
+    0,
+    0,
+    line_start=0,
+    column=() => 0,
+    indentation=() => 0,
+    hook=(_, start, _) => Some({ line: "select", start, pos: 1, style: None, }),
+    lowercase=(line, from, to) => line[from:to].to_owned(),
+  )
+  assert_eq(result, (0, 6, Some("keyword")))
+}

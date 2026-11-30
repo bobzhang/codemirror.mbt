@@ -6,7 +6,7 @@ priv struct Editor {
 
 ///|
 impl @mode.ModeState for Editor with fn copy(self) {
-  { ..self, state: self.state.copy(), }
+  { ..self, state: self.state.copy_for_editor(), }
 }
 
 ///|
@@ -25,7 +25,7 @@ impl @mode.ModeState for Editor with fn token(self, stream) {
 
 ///|
 impl @mode.ModeState for Editor with fn indent(self, text_after, _) {
-  self.state.indent(text_after, self.indent_unit)
+  self.state.indent_for_editor(text_after, self.indent_unit)
 }
 
 ///|
@@ -37,7 +37,7 @@ pub fn register() -> Unit {
   }
   @mode.register_helper("hintWords", "r", hint)
   @mode.define_mode("r", (config, _) => {
-    let start = @shared.state_factory(config.indent_unit)
+    let start = @shared.editor_state_factory(config.indent_unit)
     @mode.Mode::new(
       "r",
       _ => Editor::{ state: start(), indent_unit: config.indent_unit, },

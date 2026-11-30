@@ -177,7 +177,7 @@ fn State::base(self : State, s : Cursor) -> String? {
     return Some("number")
   }
   ignore(s.eat_while(word_unit))
-  let word = (s.lowercase)(s.start, s.pos)
+  guard (s.lowercase)(s.line, s.start, s.pos) is Some(word) else { return None }
   if conf.date_sql.has(word) && (s.prefix(DateSingle) || s.prefix(DateDouble)) {
     return Some("number")
   }

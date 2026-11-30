@@ -17,7 +17,7 @@ pub struct State {
 pub fn State::copy(Self) -> Self
 pub fn State::new() -> Self
 pub fn State::outside_literal(Self) -> Bool
-pub fn State::read_raw(Self, String, Int32, Int32) -> (Int32, String?)
+pub fn State::read_raw_for_editor(Self, String, Int32, Int32) -> (Int32, String?)
 pub fn State::tokenize_line(Self, String) -> Array[@tokenizer.Span]
 
 // Type aliases

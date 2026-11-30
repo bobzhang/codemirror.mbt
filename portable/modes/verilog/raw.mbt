@@ -1,6 +1,6 @@
 ///|
-/// Copy the current parser state.
-pub fn State::copy(self : State) -> State {
+/// Copy the editor state, sharing open context alignment and copying the TL-Verilog indentation stack.
+pub fn State::copy_for_editor(self : State) -> State {
   { ..self, tlv_indentation_style: self.tlv_indentation_style.copy(), }
 }
 

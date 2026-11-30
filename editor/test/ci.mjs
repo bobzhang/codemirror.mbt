@@ -11,6 +11,7 @@
 //     depend on timers.
 //  3. Build the release Pages demo and exercise its editable examples.
 import { chromium } from "playwright"
+import { existsSync } from "node:fs"
 import { execFileSync, spawn } from "node:child_process"
 import { readdir } from "node:fs/promises"
 import { checkPagesDemo } from "./pages.test.mjs"
@@ -131,6 +132,9 @@ await overlayPage.evaluate(() => {
 await overlayPage.close()
 
 try {
+  const demo = await newPage(existsSync("editor/moon.mod") ? "../editor/demo/index.html?workspace" : "../demo/index.html")
+  await demo.locator("#editor .CodeMirror").waitFor()
+  await demo.close()
   await checkPagesDemo(browser, new URL("../_site/", base).href)
   console.log("GitHub Pages demo: OK")
 } catch (error) {

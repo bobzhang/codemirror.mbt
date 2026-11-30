@@ -97,3 +97,22 @@ test "progressive blank-line read completes a continued CSS string transition" {
   ignore(state.line_reader(@tokenizer.Line::new(""))(0))
   assert_eq(tokens(state, ": red;")[2], ("red", Some("keyword")))
 }
+
+///|
+test "a raw CSS word clipped inside a surrogate pair is safe to encode" {
+  let state = @css.State::new()
+  ignore(state.tokenize_line("a{"))
+  let words = []
+  let (end, _) = state.read_raw("😀color:red", 1, 2, indentation=() => 0, lowercase=word => {
+    words.push(@utf8.encode(word))
+    word.to_lower()
+  })
+  assert_eq(end, 7)
+  assert_eq(words, [@utf8.encode("�color")])
+}
+
+///|
+test "only vocabulary MIME options supply completion words" {
+  assert_true(@css.mime_words("valueKeywords").any(word => word == "absolute"))
+  assert_eq(@css.mime_words("dialect").next(), None)
+}

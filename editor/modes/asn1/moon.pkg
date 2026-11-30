@@ -1,10 +1,10 @@
 import {
   "bobzhang/codemirror-lang/modes/asn1" @shared,
-  "moonbitlang/core/json",
 }
 
 #cfg(target="js")
 import {
+  "moonbitlang/core/json",
   "bobzhang/codemirror/js",
   "bobzhang/codemirror/mode",
 }

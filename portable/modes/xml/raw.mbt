@@ -1,6 +1,6 @@
 ///|
-/// Copy the current parser state.
-pub fn State::copy(self : State) -> State {
+/// Copy an editor state. The mode and its copies share the last token type.
+pub fn State::copy_for_editor(self : State) -> State {
   { ..self, }
 }
 
@@ -32,8 +32,9 @@ pub fn State::read_raw(
 }
 
 ///|
-/// Read a CodeMirror state property for consumers of the mode.
-pub fn State::get_property(self : State, key : String) -> Json {
+/// Read a CodeMirror editor property, preserving JavaScript's exact UTF-16 tag names.
+#cfg(target="js")
+pub fn State::get_property_for_editor(self : State, key : String) -> Json {
   match key {
     "tagName" =>
       match self.tag_name {
@@ -86,6 +87,7 @@ pub fn State::get_property(self : State, key : String) -> Json {
 }
 
 ///|
+#cfg(target="js")
 fn context_json(c : Context) -> Json {
   {
     "tagName": Json::string(c.tag_name),
@@ -122,7 +124,8 @@ pub fn State::set_property(self : State, key : String, v : Json) -> Unit {
 }
 
 ///|
-/// Start a new document with this state's XML mode configuration.
-pub fn State::fresh(self : State, base_indent~ : Int32 = 0) -> State {
+/// Start an editor state sharing this mode’s configuration and last token type.
+/// Use State::new for an independent XML document.
+pub fn State::start_for_editor(self : State, base_indent~ : Int32 = 0) -> State {
   start_state(self.conf, base_indent)
 }

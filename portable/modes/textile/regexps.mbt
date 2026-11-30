@@ -497,7 +497,8 @@ fn State::has_close(
   close : String,
 ) -> Bool {
   let search = match self.phrase_search {
-    Some(cached) if cached.line.length() == line.length() &&
+    Some(cached) if cached.line.start_offset() == line.start_offset() &&
+      cached.line.length() == line.length() &&
       physical_equal(cached.line.data(), line.data()) => cached
     _ => {
       let fresh : PhraseSearch = { line, ranges: Map([]), right_paren: None, }

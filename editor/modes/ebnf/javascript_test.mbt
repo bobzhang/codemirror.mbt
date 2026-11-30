@@ -14,3 +14,19 @@ test "JavaScript action blocks share its incremental scope and nested brace dept
   assert_true(next.contains(("}", Some("matchingbracket"))))
   assert_true(next.contains(("next", Some("def"))))
 }
+
+///|
+test "EBNF forks can advance separate JavaScript readers inside an action" {
+  let original_js = @javascript.State::new()
+  let original = @ebnf.State::new(braces_mode=source => {
+    original_js.line_reader(source)
+  })
+  ignore(original.tokenize_line("{"))
+  let fork_js = @javascript.State::new()
+  let fork = original.copy(
+    braces_mode=Some(source => fork_js.line_reader(source)),
+  )
+  ignore(fork.tokenize_line("`"))
+  assert_eq(original.tokenize_line("}")[0].style, Some("matchingbracket"))
+  assert_eq(fork.tokenize_line("}")[0].style, Some("string-2"))
+}

@@ -11,11 +11,8 @@
   window.onerror = function(e) { errored.push(e) }
 </script>
 
-<script src="../_build/js/debug/build/bobzhang/codemirror/bundle/bundle.js" onerror="this.dataset.missing = 'true'"></script>
-<script>
-  if (document.currentScript.previousElementSibling.dataset.missing)
-    document.write('<script src="../_build/js/debug/build/bundle/bundle.js"><\/script>')
-</script>
+<script src="../demo/load-debug.js"></script>
+<script src="../debug-build.js" data-program="bundle"></script>
 <script>CodeMirror.defaults.mode = "css"</script>
 <script src="../.repos/codemirror5/mode/meta.js"></script>
 

@@ -1,6 +1,6 @@
 ///|
 priv struct Editor {
-  state : @shared.State
+  state : @shared.EditorState
   hooks : Map[Int32, @js.JsVal]
 }
 
@@ -31,7 +31,7 @@ fn foreign_rule(j : Json) -> ((String, Int32) -> Bool)? {
 
 ///|
 impl @mode.ModeState for Editor with fn copy(self) {
-  { ..self, state: self.state.copy(), }
+  { ..self, state: self.state.copy_for_editor(), }
 }
 
 ///|
@@ -43,7 +43,7 @@ impl @mode.ModeState for Editor with fn token(self, stream) {
     line_start=stream.line_start,
     column=() => stream.column(),
     indentation=() => stream.indentation(),
-    lowercase=(a, b) => @js.to_lower(@js.str_slice(stream.string, a, b)),
+    lowercase=(line, a, b) => @js.to_lower(@js.str_slice(line, a, b)),
     hook?=if self.hooks.is_empty() {
       None
     } else {
@@ -80,7 +80,7 @@ impl @mode.ModeState for Editor with fn indent(self, after, _) {
 
 ///|
 pub fn sql_mode(config : @mode.ModeConfig, spec : @mode.ModeSpec) -> @mode.Mode {
-  let template = @shared.State::from_options(
+  let template = @shared.EditorState::new(
     spec.options,
     indent_unit=config.indent_unit,
     foreign_words~,
@@ -99,7 +99,7 @@ pub fn sql_mode(config : @mode.ModeConfig, spec : @mode.ModeSpec) -> @mode.Mode 
   @mode.Mode::new(
     "sql",
     _ => {
-      let editor : Editor = { state: template.copy(), hooks, }
+      let editor : Editor = { state: template.copy_for_editor(), hooks, }
       editor
     },
     has_indent=true,

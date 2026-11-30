@@ -57,3 +57,20 @@ test "document spans use source UTF-16 offsets and complete Unicode scalars" {
     [],
   ])
 }
+
+///|
+test "raw troff preserves the editor cursor on shortened and rewound lines" {
+  for
+    (line, pos, end) in [
+      ("x", -1, 1),
+      ("x", -3, -2),
+      (".SH", -1, 0),
+      ("😀", -1, 0),
+      (" x", -1, 0),
+      ("", -1, 0),
+      (".SH", 12, 12),
+      ("x", 1, 1),
+    ] {
+    assert_eq(@troff.read_code_unit(line, pos, false), (end, None))
+  }
+}
