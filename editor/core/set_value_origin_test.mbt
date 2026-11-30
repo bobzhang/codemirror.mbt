@@ -314,3 +314,25 @@ test "undo of set_value retains the current first line handle" {
   doc.redo()
   assert_true(physical_equal(line, doc.get_line_handle(0).unwrap()))
 }
+
+///|
+test "undo restores a single fold start when a linked slice grows upwards" {
+  let parent = @core.Doc::new("aaa\nbbb\nccc")
+  let slice = parent.linked_doc(from=1, to=2, shared_hist=true)
+  let p = (line, ch) => @core.Pos::new(line, ch)
+  let fold = slice.mark_text(
+    p(1, 0),
+    p(1, 3),
+    options=@core.MarkOptions::new(
+      collapsed=true,
+      inclusive_left=true,
+      inclusive_right=true,
+    ),
+  )
+  parent.replace_range("", p(0, 0), to=p(1, 1))
+  parent.undo()
+  assert_eq(slice.get_value(), "aaa\nbbb")
+  assert_eq(fold.lines().length(), 1)
+  assert_eq(fold.find_side(-1).map(v => (v.line, v.ch)), Some((1, 0)))
+  assert_eq(fold.find_side(1).map(v => (v.line, v.ch)), Some((1, 3)))
+}

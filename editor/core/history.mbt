@@ -344,28 +344,26 @@ fn merge_old_spans(
   let old = get_old_spans(doc, change, from_ch, clip_left~, clip_right~)
   guard old is Some(old) else { return stretched }
   guard stretched is Some(stretched) else { return Some(old) }
-  for i in 0..<old.length() {
-    let old_cur = old[i]
-    let stretch_cur = if i < stretched.length() { stretched[i] } else { None }
-    match (old_cur, stretch_cur) {
-      (Some(oc), Some(sc)) => {
-        let oc = oc.copy()
-        for span in sc {
-          let mut found = false
-          for o in oc {
-            if physical_equal(o.marker, span.marker) {
-              found = true
-              break
-            }
-          }
-          if !found {
-            oc.push(span)
-          }
-        }
-        old[i] = Some(oc)
+  // A saved marker's endpoints may be on different lines after undo. Its
+  // snapshot owns the whole restored range, including lines with no span.
+  let saved : Set[Int32] = Set([])
+  for line in old {
+    if line is Some(spans) {
+      for span in spans {
+        saved.add(span.marker.id)
       }
-      (None, Some(_)) => old[i] = stretch_cur
-      _ => ()
+    }
+  }
+  for i in 0..<old.length().min(stretched.length()) {
+    guard stretched[i] is Some(spans) else { continue }
+    let extra = spans.filter(span => !saved.contains(span.marker.id))
+    if !extra.is_empty() {
+      old[i] = Some(
+        match old[i] {
+          Some(original) => original + extra
+          None => extra
+        },
+      )
     }
   }
   Some(old)
