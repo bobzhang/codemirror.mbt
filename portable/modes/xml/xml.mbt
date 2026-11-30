@@ -551,11 +551,19 @@ fn State::reader(
 }
 
 ///|
-/// The current element name while reading its opening or closing tag.
-/// A raw host position can bisect a scalar. Replace unmatched boundary units
-/// for the caller while retaining the exact tag for opening/closing comparisons.
+/// The complete Unicode name of the current tag. A raw host position can
+/// bisect a scalar, leaving no valid name for embedded-language lookup.
 pub fn State::tag_name(self : State) -> String? {
-  self.tag_name.map(name => @lexer.scalar_slice(name, 0, name.length()))
+  guard self.tag_name is Some(name) else { return None }
+  if !name.is_empty() &&
+    (
+      name[0].is_trailing_surrogate() ||
+      name[name.length() - 1].is_leading_surrogate()
+    ) {
+    None
+  } else {
+    Some(name)
+  }
 }
 
 ///|
