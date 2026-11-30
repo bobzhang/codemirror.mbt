@@ -13,3 +13,8 @@ Native and Wasm-GC. Create it with `Document::new(text)`, then use `get_line`,
 `get_value` or `get_range`. Line numbers start at zero. Columns are UTF-16
 offsets. An offset inside a surrogate pair resolves to the start of the
 character. Input accepts CR, LF and CRLF. Output uses LF by default.
+
+Use `doc.replace_range(text, from, to~)` to replace a range or omit `to` to
+insert. Reversed endpoints are accepted. The standalone document stores an
+array of lines. An edit that changes the line count moves the following line
+references. The browser keeps its existing line tree.

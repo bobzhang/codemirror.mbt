@@ -26,3 +26,54 @@ test "ranges clip to the document, use whole scalars and retain empty lines" {
   assert_eq(doc.get_range(p(2, 0), p(0, 3)), "")
   assert_eq(doc.get_range(p(0, 3), p(0, 1)), "")
 }
+
+///|
+test "standalone replacements agree with a flat string at every scalar boundary" {
+  let original = "a😀\n\n尾z"
+  let points = [
+    (0, 0, 0),
+    (0, 1, 1),
+    (0, 3, 3),
+    (1, 0, 4),
+    (2, 0, 5),
+    (2, 1, 6),
+    (2, 2, 7),
+  ]
+  for (al, ac, ai) in points {
+    for (bl, bc, bi) in points {
+      for
+        (input, normalized) in [
+          ("", ""),
+          ("甲", "甲"),
+          ("\r\n", "\n"),
+          ("a\r\nz\rx", "a\nz\nx"),
+        ] {
+        let doc = @text.Document::new(original)
+        doc.replace_range(
+          input,
+          @selection.Pos::new(al, ac),
+          to=@selection.Pos::new(bl, bc),
+        )
+        let expected = original[:ai.min(bi)].to_owned() +
+          normalized +
+          original[ai.max(bi):].to_owned()
+        assert_eq(doc.get_value(), expected)
+      }
+    }
+  }
+}
+
+///|
+test "successive insertions and deletions keep scalars and the empty document intact" {
+  let doc = @text.Document::new("ab😀c")
+  let p = (line, ch) => @selection.Pos::new(line, ch)
+  doc.replace_range("甲\n", p(0, 3))
+  assert_eq(doc.get_value(), "ab甲\n😀c")
+  doc.replace_range("", p(1, 2), to=p(1, 1))
+  assert_eq(doc.get_value(), "ab甲\nc")
+  doc.replace_range("", p(50, 0), to=p(-1, 50))
+  assert_eq(doc.line_count(), 1)
+  assert_eq(doc.get_line(0), Some(""))
+  doc.replace_range("\r", p(0, 20))
+  assert_eq(doc.get_value(), "\n")
+}

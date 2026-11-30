@@ -36,3 +36,30 @@ test "raw JS code units do not move a neighbouring scalar boundary" {
     ["cd"],
   )
 }
+
+///|
+test "tree and standalone documents agree through a sequence of multiline edits" {
+  let input = "a😀z\n\nlast"
+  let tree = @core.Doc::new(input)
+  let text = @text.Document::new(input)
+  for
+    (first, a, last, b, replacement) in [
+      (0, 1, 0, 3, "中"),
+      (0, 1, 0, 1, "A\r\n\nB"),
+      (3, 0, 2, 0, ""),
+      (1, 0, 2, 1, "Q\nR"),
+      (-1, 0, 10, 0, ""),
+      (0, 0, 0, 0, "x\r😀\r\n"),
+      (2, 0, 0, 0, "\n"),
+    ] {
+    let from = @core.Pos::new(first, a)
+    let to = @core.Pos::new(last, b)
+    tree.replace_range(replacement, from, to~)
+    text.replace_range(replacement, from, to~)
+    assert_eq(text.line_count(), tree.line_count())
+    assert_eq(text.get_value(), tree.get_value())
+    for n in 0..<text.line_count() {
+      assert_eq(text.get_line(n), tree.get_line(n))
+    }
+  }
+}

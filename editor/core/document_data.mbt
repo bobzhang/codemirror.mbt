@@ -44,7 +44,6 @@ fn update_doc(
   let to = change.to
   let first_line = get_line(doc, from.line)
   let last_line = get_line(doc, to.line)
-  let last_text = lst(text)
   let last_spans = spans_for(text.length() - 1)
   let nlines = to.line - from.line
 
@@ -63,52 +62,34 @@ fn update_doc(
     if added.length() > 0 {
       doc.insert(from.line, added)
     }
-  } else if physical_equal(first_line, last_line) {
+  } else {
+    let (first, last) = @line_text.replacement_edges(
+      first_line.text,
+      from.ch,
+      last_line.text,
+      to.ch,
+      text,
+      @js.str_slice,
+    )
     if text.length() == 1 {
-      update(
-        first_line,
-        slice(first_line.text, 0, end=from.ch) +
-        last_text +
-        slice(first_line.text, to.ch),
-        last_spans,
-      )
-    } else {
+      update(first_line, first, spans_for(0))
+      if nlines > 0 {
+        doc.remove(from.line + 1, nlines)
+      }
+    } else if physical_equal(first_line, last_line) {
       let added = lines_for(1, text.length() - 1)
-      added.push(
-        Line::new(
-          last_text + slice(first_line.text, to.ch),
-          last_spans,
-          estimate_height,
-        ),
-      )
-      update(
-        first_line,
-        slice(first_line.text, 0, end=from.ch) + text[0],
-        spans_for(0),
-      )
+      added.push(Line::new(last, last_spans, estimate_height))
+      update(first_line, first, spans_for(0))
+      doc.insert(from.line + 1, added)
+    } else {
+      update(first_line, first, spans_for(0))
+      update(last_line, last, last_spans)
+      let added = lines_for(1, text.length() - 1)
+      if nlines > 1 {
+        doc.remove(from.line + 1, nlines - 1)
+      }
       doc.insert(from.line + 1, added)
     }
-  } else if text.length() == 1 {
-    update(
-      first_line,
-      slice(first_line.text, 0, end=from.ch) +
-      text[0] +
-      slice(last_line.text, to.ch),
-      spans_for(0),
-    )
-    doc.remove(from.line + 1, nlines)
-  } else {
-    update(
-      first_line,
-      slice(first_line.text, 0, end=from.ch) + text[0],
-      spans_for(0),
-    )
-    update(last_line, last_text + slice(last_line.text, to.ch), last_spans)
-    let added = lines_for(1, text.length() - 1)
-    if nlines > 1 {
-      doc.remove(from.line + 1, nlines - 1)
-    }
-    doc.insert(from.line + 1, added)
   }
   signal_later(doc.emitter, "change", [DocArg(doc), Change(change)])
 }
