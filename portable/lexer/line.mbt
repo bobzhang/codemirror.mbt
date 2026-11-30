@@ -6,23 +6,33 @@ pub struct Input {
 }
 
 ///|
+/// Construct the input for one scanner call using the host's character width
+/// and token-text case conversion.
+pub fn Input::new(
+  line : String,
+  width~ : (UInt16) -> Int32,
+  lowercase_word~ : (Int32, Int32) -> String,
+) -> Input {
+  { line, width, lowercase_word, }
+}
+
+///|
 pub fn tokenize_line(
   line : String,
   read : (Input, Int32) -> (Int32, String?),
 ) -> Array[@tokenizer.Span] {
-  let input : Input = {
-    line,
-    width: @tokenizer.scalar_width,
-    lowercase_word: (start, end) => {
-      // These modes allow any first scalar followed by ASCII word characters.
-      // U+212A is the only non-ASCII scalar JS lowercases to an ASCII letter.
-      let word = line.clamped_view(start~, end~)
-      match word {
-        ['K', .. rest] => "k" + rest.to_owned().to_lower()
-        _ => word.to_owned().to_lower()
-      }
-    },
-  }
+  let input = Input::new(line, width=@tokenizer.scalar_width, lowercase_word=(
+    start,
+    end,
+  ) => {
+    // These modes allow any first scalar followed by ASCII word characters.
+    // U+212A is the only non-ASCII scalar JS lowercases to an ASCII letter.
+    let word = line.clamped_view(start~, end~)
+    match word {
+      ['K', .. rest] => "k" + rest.to_owned().to_lower()
+      _ => word.to_owned().to_lower()
+    }
+  })
   @tokenizer.spans(line, pos => read(input, pos)).collect()
 }
 
