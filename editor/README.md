@@ -24,3 +24,7 @@ A standalone document starts with one cursor at the beginning. Use
 `doc.set_selection(pos)` to place the cursor. After a replacement,
 `doc.selection()` gives the updated anchor and head. An endpoint within the
 replaced range, including either edge, moves to the end of the inserted text.
+
+Read the selected text with `doc.get_selection()`. Use
+`doc.replace_selection(text)` to type at the cursor or replace a selection.
+An empty string deletes the selection.

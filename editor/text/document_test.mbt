@@ -119,3 +119,33 @@ test "a backwards selection tracks edits to either side and across its endpoints
   assert_true(doc.selection().head == p(0, 0))
   assert_true(doc.selection().empty())
 }
+
+///|
+test "typing, pasting and deleting the current selection leave a single cursor" {
+  let doc = @text.Document::new("ab\n\ncd")
+  let p = (line, ch) => @selection.Pos::new(line, ch)
+  doc.set_selection(p(2, 1), head=p(0, 1))
+  assert_eq(doc.get_selection(), "b\n\nc")
+  assert_eq(doc.get_selection(line_sep="\r\n"), "b\r\n\r\nc")
+  assert_true(doc.selection().anchor == p(2, 1))
+  assert_true(doc.selection().head == p(0, 1))
+  doc.replace_selection("甲\r\n😀")
+  assert_eq(doc.get_value(), "a甲\n😀d")
+  assert_true(doc.selection().empty())
+  assert_true(doc.selection().head == p(1, 2))
+  assert_eq(doc.get_selection(), "")
+  doc.replace_selection("!")
+  assert_eq(doc.get_value(), "a甲\n😀!d")
+  assert_true(doc.selection().empty())
+  assert_true(doc.selection().head == p(1, 3))
+  doc.set_selection(p(1, 1), head=p(1, 3))
+  assert_eq(doc.get_selection(), "😀!")
+  doc.replace_selection("")
+  assert_eq(doc.get_value(), "a甲\nd")
+  assert_true(doc.selection().empty())
+  assert_true(doc.selection().head == p(1, 0))
+  doc.replace_selection("")
+  assert_eq(doc.get_value(), "a甲\nd")
+  assert_true(doc.selection().empty())
+  assert_true(doc.selection().head == p(1, 0))
+}

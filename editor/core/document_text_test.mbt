@@ -86,3 +86,33 @@ test "tree and standalone documents agree through a sequence of multiline edits"
     }
   }
 }
+
+///|
+test "browser and standalone documents agree on selected text and its replacement" {
+  let p = (line, ch) => @core.Pos::new(line, ch)
+  let input = "ab\r\n\n😀cd"
+  let browser = @core.Doc::new(input)
+  let standalone = @text.Document::new(input)
+  for
+    (anchor, head, text) in [
+      (p(2, 2), p(0, 1), "x\r\n😀"),
+      (p(1, 2), p(1, 2), "!"),
+      (p(0, 1), p(1, 3), ""),
+      (p(0, 1), p(0, 1), ""),
+    ] {
+    browser.set_selection(anchor, head~)
+    standalone.set_selection(anchor, head~)
+    assert_eq(standalone.get_selection(), browser.get_selection())
+    assert_eq(
+      standalone.get_selection(line_sep="|"),
+      browser.get_selection(line_sep="|"),
+    )
+    browser.replace_selection(text)
+    standalone.replace_selection(text)
+    assert_eq(standalone.get_value(), browser.get_value())
+    assert_true(
+      standalone.selection().anchor == browser.get_cursor(which="anchor"),
+    )
+    assert_true(standalone.selection().head == browser.get_cursor())
+  }
+}
