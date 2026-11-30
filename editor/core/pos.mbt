@@ -20,12 +20,19 @@ pub fn clip_pos(doc : Doc, pos : Pos) -> Pos {
   if pos.line < doc.first {
     return Pos::new(doc.first, 0)
   }
-  let line = pos.line.min(doc.last_line())
+  let last = doc.last_line()
+  if pos.line > last {
+    let mut chunk = doc.root
+    while !chunk.is_leaf {
+      chunk = lst(chunk.children)
+    }
+    return pos.clip_to_line(last, lst(chunk.lines).text.length())
+  }
   // Column zero is valid even on an empty line.
-  if pos.line == line && pos.ch == 0 {
+  if pos.ch == 0 {
     return pos
   }
-  pos.clip_to_line(line, get_line(doc, line).text.length())
+  pos.clip_to_line(pos.line, get_line(doc, pos.line).text.length())
 }
 
 ///|

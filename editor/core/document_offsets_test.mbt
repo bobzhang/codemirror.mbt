@@ -52,4 +52,7 @@ test "tree-backed clipping agrees with standalone lines after an edit" {
       assert_eq(physical_equal(actual, pos), physical_equal(expected, pos))
     }
   }
+  doc.replace_range("", @core.Pos::new(7, 0), to=@core.Pos::new(1000, 0))
+  let end = doc.clip_pos(@core.Pos::new(100, -1))
+  assert_eq((end.line, end.ch), (7, 0))
 }
