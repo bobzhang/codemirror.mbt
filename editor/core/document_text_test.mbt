@@ -1,0 +1,38 @@
+///|
+test "browser and standalone documents read the same ranges at scalar boundaries" {
+  let input = "a😀\r\n\r尾\nz\n"
+  let standalone = @text.Document::new(input)
+  let browser = @core.Doc::new(input, first_line=8)
+  for (line, ch) in [(-1, 20), (0, -1), (0, 1), (0, 3), (1, 8), (3, 0), (8, 0)] {
+    for (end_line, end_ch) in [(-1, 0), (0, 1), (0, 3), (2, 1), (3, 20), (8, 0)] {
+      assert_eq(
+        browser.get_range(
+          @core.Pos::new(line + 8, ch),
+          @core.Pos::new(end_line + 8, end_ch),
+          line_sep="|",
+        ),
+        standalone.get_range(
+          @core.Pos::new(line, ch),
+          @core.Pos::new(end_line, end_ch),
+          line_sep="|",
+        ),
+      )
+    }
+  }
+  let half = browser.get_range(@core.Pos::new(8, 1), @core.Pos::new(8, 2))
+  assert_eq(half.length(), 1)
+  assert_true(half[0].is_leading_surrogate())
+}
+
+///|
+test "raw JS code units do not move a neighbouring scalar boundary" {
+  let source = @core.Doc::new("😀")
+  let low = source.get_range(@core.Pos::new(0, 1), @core.Pos::new(0, 2))
+  let doc = @text.Document::new("A" + low + "B")
+  assert_eq(doc.get_range(@core.Pos::new(0, 0), @core.Pos::new(0, 1)), "A")
+  let raw = @core.Doc::new("abcdef")
+  assert_eq(
+    @core.get_between(raw, @core.Pos::new(0, -2), @core.Pos::new(0, 4)),
+    ["cd"],
+  )
+}

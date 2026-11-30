@@ -2,7 +2,12 @@ import {
   "bobzhang/codemirror/js",
   "bobzhang/codemirror/mode",
   "bobzhang/codemirror/selection",
+  "bobzhang/codemirror/internal/text" @line_text,
 }
+
+import {
+  "bobzhang/codemirror/text",
+} for "test"
 
 supported_targets = "js"
 
