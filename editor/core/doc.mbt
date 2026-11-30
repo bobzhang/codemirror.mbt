@@ -528,12 +528,12 @@ pub fn Doc::history_size(self : Doc) -> (Int32, Int32) {
   let mut done = 0
   let mut undone = 0
   for e in hist.done {
-    if e is Edit(_) {
+    if e is Changes(_) {
       done += 1
     }
   }
   for e in hist.undone {
-    if e is Edit(_) {
+    if e is Changes(_) {
       undone += 1
     }
   }
@@ -542,16 +542,8 @@ pub fn Doc::history_size(self : Doc) -> (Int32, Int32) {
 
 ///|
 pub fn Doc::clear_history(self : Doc) -> Unit {
-  self.release_pending_selection()
   self.history = History::new(Some(self.history))
-  linked_docs(
-    self,
-    (d, _) => {
-      d.release_pending_selection()
-      d.history = self.history
-    },
-    shared_hist_only=true,
-  )
+  linked_docs(self, (d, _) => d.history = self.history, shared_hist_only=true)
 }
 
 ///|
@@ -578,8 +570,8 @@ pub fn Doc::is_clean(self : Doc, gen? : Int32) -> Bool {
 /// A copy of the history: (done, undone).
 pub fn Doc::get_history(self : Doc) -> (Array[HistEvent], Array[HistEvent]) {
   (
-    copy_history_array(self.history.done()),
-    copy_history_array(self.history.undone()),
+    copy_history_array(self.history.done),
+    copy_history_array(self.history.undone),
   )
 }
 
@@ -589,19 +581,10 @@ pub fn Doc::set_history(
   done : Array[HistEvent],
   undone : Array[HistEvent],
 ) -> Unit {
-  self.release_pending_selection()
   let hist = History::new(Some(self.history))
   self.history = hist
-  hist.done = copy_history_array(done).map(HistoryEntry::from_event)
-  hist.undone = copy_history_array(undone).map(HistoryEntry::from_event)
-  fn attach_if_current(stack : Array[HistoryEntry]) {
-    if stack.last() is Some(Saved(last, _, ..)) &&
-      same_saved_selection(last, self.sel) {
-      stack[stack.length() - 1] = Saved(self.sel, Live, owner=Some(self.id))
-    }
-  }
-  attach_if_current(hist.done)
-  attach_if_current(hist.undone)
+  hist.done = copy_history_array(done.copy(), instantiate_sel=true)
+  hist.undone = copy_history_array(undone.copy(), instantiate_sel=true)
 }
 
 ///|
@@ -998,7 +981,7 @@ pub fn Doc::copy(self : Doc, copy_history~ : Bool = false) -> Doc {
   )
   doc.scroll_top = self.scroll_top
   doc.scroll_left = self.scroll_left
-  doc.sel = snapshot_selection(self.sel)
+  doc.sel = self.sel
   doc.extending = false
   if copy_history {
     doc.history.undo_depth = self.history.undo_depth
@@ -1055,20 +1038,17 @@ pub fn Doc::unlink_doc(self : Doc, other : Doc) -> Unit {
   }
   // If the histories were shared, split them again
   if physical_equal(other.history, self.history) {
-    let group = [other]
-    linked_docs(
-      other,
-      (d, _) => if physical_equal(d.history, self.history) { group.push(d) },
-      shared_hist_only=true,
+    let split_ids = [other.id]
+    linked_docs(other, (d, _) => split_ids.push(d.id), shared_hist_only=true)
+    other.history = History::new(None)
+    other.history.done = copy_history_array(
+      self.history.done,
+      new_group=split_ids,
     )
-    let split_ids = group.map(d => d.id)
-    let split = History::new(Some(self.history))
-    split.generation = self.history.generation
-    split.done = split_history_entries(self.history.done, split_ids)
-    split.undone = split_history_entries(self.history.undone, split_ids)
-    for d in group {
-      d.history = split
-    }
+    other.history.undone = copy_history_array(
+      self.history.undone,
+      new_group=split_ids,
+    )
   }
 }
 

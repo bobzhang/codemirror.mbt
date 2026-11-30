@@ -4,7 +4,6 @@ package "bobzhang/codemirror/addon/edit"
 import {
   "bobzhang/codemirror/core",
   "bobzhang/codemirror/js",
-  "bobzhang/codemirror/selection",
   "moonbitlang/core/json",
 }
 
@@ -13,13 +12,13 @@ pub fn bracket_config_of_json(@json.Json) -> BracketConfig
 
 pub fn close_tag(@core.Editor) -> Unit raise
 
-pub fn find_matching_bracket(@core.Editor, @selection.Pos, config? : BracketConfig) -> BracketMatch?
+pub fn find_matching_bracket(@core.Editor, @core.Pos, config? : BracketConfig) -> BracketMatch?
 
 pub fn match_brackets(@core.Editor, Bool, config? : BracketConfig) -> (() -> Unit)?
 
 pub fn newline_and_indent_continue_markdown_list(@core.Editor) -> Unit raise
 
-pub fn scan_for_bracket(@core.Editor, @selection.Pos, Int32, StyleFilter, config? : BracketConfig) -> BracketScan
+pub fn scan_for_bracket(@core.Editor, @core.Pos, Int32, StyleFilter, config? : BracketConfig) -> BracketScan
 
 pub fn to_matching_tag(@core.Editor) -> Unit
 
@@ -38,14 +37,14 @@ pub struct BracketConfig {
 pub fn BracketConfig::new(bracket_regex? : @js.RegExp, after_cursor? : Bool, strict? : Bool, max_scan_line_length? : Int32, max_scan_lines? : Int32, highlight_non_matching? : Bool, max_highlight_line_length? : Int32) -> Self
 
 pub struct BracketMatch {
-  from : @selection.Pos
-  to : @selection.Pos?
+  from : @core.Pos
+  to : @core.Pos?
   is_match : Bool
   forward : Bool
 }
 
 pub(all) enum BracketScan {
-  Found(@selection.Pos, String)
+  Found(@core.Pos, String)
   NotFound
   GaveUp
 }

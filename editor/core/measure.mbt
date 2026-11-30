@@ -691,18 +691,32 @@ fn estimate_coords(cm : Editor, pos : Pos) -> Coords {
 }
 
 ///|
+fn pos_with_info(
+  line : Int32,
+  ch : Int32,
+  sticky : Sticky?,
+  outside : Int32,
+  x_rel : Double,
+) -> Pos {
+  let pos = Pos::new(line, ch, sticky?)
+  pos.x_rel = x_rel
+  pos.outside = outside
+  pos
+}
+
+///|
 /// Compute the character position closest to the given coordinates. Input
 /// must be lineSpace-local ("div" coordinate system).
 fn coords_char(cm : Editor, x : Double, y : Double) -> Pos {
   let doc = cm.doc
   let y = y + cm.display.view_offset
   if y < 0.0 {
-    return Pos::measured(doc.first, 0, None, -1, -1.0)
+    return pos_with_info(doc.first, 0, None, -1, -1.0)
   }
   let mut line_n = line_at_height(doc, y)
   let last = doc.first + doc.size() - 1
   if line_n > last {
-    return Pos::measured(
+    return pos_with_info(
       doc.first + doc.size() - 1,
       get_line(doc, last).text.length(),
       None,
@@ -847,7 +861,7 @@ fn coords_char_inner(
     end,
   )
   let mut base_x = 0.0
-  let mut sticky : Sticky = After
+  let mut sticky = After
   let mut outside = 0
   // If a box around the coordinates was found, use that
   match (box_around, ch_around) {
@@ -905,7 +919,7 @@ fn coords_char_inner(
     }
   }
   let ch = skip_extending_chars(line_obj.text, ch, 1)
-  Pos::measured(line_no, ch, Some(sticky), outside, x - base_x)
+  pos_with_info(line_no, ch, Some(sticky), outside, x - base_x)
 }
 
 ///|

@@ -152,11 +152,9 @@ fn set_selection_replace_history(
 ) -> Unit {
   let done = doc.history.done
   match done.last() {
-    Some(Saved(_, _, ..)) => {
-      freeze_pending_selection(doc.history.undone)
-      done[done.length() - 1] = Saved(sel, Live, owner=Some(doc.id))
+    Some(Sel(_)) => {
+      done[done.length() - 1] = Sel(sel)
       set_selection_no_undo(doc, sel, scroll~, origin?)
-      doc.update_pending_selection(done)
     }
     _ => set_selection(doc, sel, scroll~, origin?)
   }
@@ -192,7 +190,6 @@ fn set_selection_no_undo(
   scroll~ : Bool = true,
   origin? : String,
   bias? : Int32,
-  restore_selection~ : Bool = false,
 ) -> Unit {
   let mut sel = sel
   if doc.emitter.has_handler("beforeSelectionChange") ||
@@ -211,11 +208,7 @@ fn set_selection_no_undo(
         1
       }
   }
-  set_selection_inner(
-    doc,
-    skip_atomic_in_selection(doc, sel, bias, true),
-    restore_selection~,
-  )
+  set_selection_inner(doc, skip_atomic_in_selection(doc, sel, bias, true))
   if scroll {
     match doc.cm {
       Some(cm) =>
@@ -228,15 +221,8 @@ fn set_selection_no_undo(
 }
 
 ///|
-fn set_selection_inner(
-  doc : Doc,
-  sel : Selection,
-  restore_selection~ : Bool = false,
-) -> Unit {
+fn set_selection_inner(doc : Doc, sel : Selection) -> Unit {
   if sel.equals(doc.sel) {
-    if restore_selection && !same_saved_selection(doc.sel, sel) {
-      doc.sel = sel
-    }
     return
   }
   doc.sel = sel

@@ -97,31 +97,6 @@ if (diff.length) {
 }
 if (native.size == 0) ok = false
 
-// The port preserves the preferred horizontal column in serialized history.
-const historyPage = await newPage("native.html#__none__")
-await historyPage.evaluate(() => {
-  const cm = CodeMirror(document.body, {value: "abcdef\nx\nabcdef"})
-  cm.setCursor(0, 5)
-  cm.execCommand("goLineDown")
-  const goal = cm.listSelections()[0].goalColumn
-  cm.replaceRange("!", cm.getCursor())
-  cm.setHistory(JSON.parse(JSON.stringify(cm.getHistory())))
-  cm.undo()
-  if (typeof goal !== "number" || cm.listSelections()[0].goalColumn !== goal)
-    throw new Error("History import lost the cursor's vertical goal")
-  cm.execCommand("goLineDown")
-  if (cm.getCursor().line !== 2 || cm.getCursor().ch !== 5)
-    throw new Error("Vertical movement after history import missed the original column")
-  const measured = JSON.parse(JSON.stringify(cm.getHistory()))
-  const index = measured.done.findLastIndex(event => event.ranges)
-  Object.assign(measured.done[index].ranges[0].head, {outside: -1, xRel: 0.5, hitSide: true})
-  cm.setHistory(measured)
-  const head = cm.getHistory().done[index].ranges[0].head
-  if (head.outside !== -1 || head.xRel !== 0.5 || head.hitSide !== true)
-    throw new Error("History import lost a measured cursor position")
-})
-await historyPage.close()
-
 // JS Slim can pass a negative cursor to a MoonBit mode on tab-indented lines.
 const mixedPage = await newPage("native.html#__none__")
 for (const name of ["markdown", "slim"])

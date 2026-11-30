@@ -1,7 +1,6 @@
 import {
   "bobzhang/codemirror/js",
   "bobzhang/codemirror/mode",
-  "bobzhang/codemirror/selection",
 }
 
 supported_targets = "js"

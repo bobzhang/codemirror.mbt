@@ -660,7 +660,7 @@ fn bidi_simplify(cm : Editor, range : Range) -> Range {
   let use_part = order[boundary + (if left_side { -1 } else { 0 })]
   let from = left_side == (use_part.level == 1)
   let ch = if from { use_part.from } else { use_part.to }
-  let sticky : Sticky = if from { After } else { Before }
+  let sticky = if from { After } else { Before }
   if anchor.ch == ch && anchor.sticky == Some(sticky) {
     range
   } else {

@@ -135,10 +135,7 @@ fn hist_events_to(evs : Array[@core.HistEvent]) -> JsVal {
       match e {
         Sel(s) => {
           let o = JsVal::object()
-          o.set(
-            "ranges",
-            js_array(s.ranges().map(r => make_js_range(r, pos_to_fresh))),
-          )
+          o.set("ranges", js_array(s.ranges().map(range_to)))
           o.set("primIndex", js_int(s.prim_index()))
           o
         }
@@ -151,8 +148,8 @@ fn hist_events_to(evs : Array[@core.HistEvent]) -> JsVal {
               .changes()
               .map(ch => {
                 let x = JsVal::object()
-                x.set("from", pos_to_fresh(ch.from()))
-                x.set("to", pos_to_fresh(ch.to()))
+                x.set("from", pos_to(ch.from()))
+                x.set("to", pos_to(ch.to()))
                 x.set("text", js_str_array(ch.text()))
                 x
               }),
@@ -173,7 +170,7 @@ fn hist_events_of(v : JsVal) -> Array[@core.HistEvent] {
       let p = e.get("primIndex")
       Sel(
         @core.Selection::from_ranges(
-          ranges_of(e.get("ranges"), from_history=true),
+          ranges_of(e.get("ranges")),
           if p.is_number() {
             p.as_int()
           } else {
@@ -188,8 +185,8 @@ fn hist_events_of(v : JsVal) -> Array[@core.HistEvent] {
           Array::makei(cs.length(), k => {
             let c = cs.index(k)
             @core.HistChange::new(
-              history_pos_of(c.get("from")),
-              history_pos_of(c.get("to")),
+              pos_of(c.get("from")),
+              pos_of(c.get("to")),
               str_array_of(c.get("text")),
             )
           }),

@@ -152,11 +152,6 @@ examines a single UTF-16 code unit on either side of the delimiter.
   expecting no `sticky` key. Fresh objects also keep later changes to your
   own object from silently affecting the editor's selection.
 
-- **Serialized cursor goals.** The editor preserves the preferred horizontal
-  column for vertical movement across a `getHistory()` / `setHistory()` round trip.
-  CodeMirror 5 drops this value on import. After undo on a short line, the
-  MoonBit editor can return to the original column on the next long line.
-
 ## Layout
 
 The workspace has two sibling modules. `portable/` contains the cross-platform
@@ -280,7 +275,3 @@ Existing mode packages re-export the language library’s enum types. Use the
 fully qualified constructor name, such as `@javascript.Dialect::TypeScript`, in
 expressions and patterns. This replaces `@javascript.TypeScript`. The old and
 new package paths refer to the same `Dialect` type.
-
-The editor core likewise re-exports the [cross-platform selection types](editor/selection/README.mbt.md).
-Use `@core.Sticky::Before` and `@core.Sticky::After` when qualifying cursor affinity.
-Use `history.done()` and `history.undone()` to read the undo and redo event lists.

@@ -141,20 +141,8 @@ fn range_to(r : @core.Range) -> JsVal {
     }
     return cached
   }
-  let v = make_js_range(r, pos_to)
+  let v = j("Range").call2(pos_to(r.anchor()), pos_to(r.head()))
   holder.set_hidden("__js", v)
-  v
-}
-
-///|
-fn make_js_range(r : @core.Range, convert_pos : (@core.Pos) -> JsVal) -> JsVal {
-  let anchor = convert_pos(r.anchor)
-  let head = if physical_equal(r.anchor, r.head) {
-    anchor
-  } else {
-    convert_pos(r.head)
-  }
-  let v = j("Range").call2(anchor, head)
   match r.goal_column {
     Some(g) => v.set("goalColumn", js_num(g))
     None => ()
@@ -301,51 +289,16 @@ extern "js" fn make_before_sel(
   #|}
 
 ///|
-fn history_pos_of(v : JsVal) -> @core.Pos {
-  let p = pos_of(v)
-  let x = v.get("xRel")
-  let outside = js_get_int(v, "outside")
-  let hit_side = v.get("hitSide").as_bool()
-  if !x.is_number() && outside == 0 && !hit_side {
-    return p
-  }
-  let measured = @core.Pos::measured(
-    p.line,
-    p.ch,
-    p.sticky,
-    outside,
-    if x.is_number() {
-      x.as_double()
-    } else {
-      0.0
-    },
-  )
-  if hit_side {
-    measured.with_hit_side()
-  } else {
-    measured
-  }
-}
-
-///|
-fn ranges_of(v : JsVal, from_history~ : Bool = false) -> Array[@core.Range] {
-  let read_pos = if from_history { history_pos_of } else { pos_of }
+fn ranges_of(v : JsVal) -> Array[@core.Range] {
   Array::makei(v.length(), i => {
     let r = v.index(i)
-    let anchor = read_pos(r.get("anchor"))
+    let anchor = pos_of(r.get("anchor"))
     let head = if r.get("head").is_nullish() {
       anchor
     } else {
-      read_pos(r.get("head"))
+      pos_of(r.get("head"))
     }
-    let range = @core.Range::new(anchor, head)
-    if from_history {
-      let goal = r.get("goalColumn")
-      if goal.is_number() {
-        range.set_goal_column(goal.as_double())
-      }
-    }
-    range
+    @core.Range::new(anchor, head)
   })
 }
 

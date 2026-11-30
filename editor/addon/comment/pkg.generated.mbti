@@ -4,19 +4,18 @@ package "bobzhang/codemirror/addon/comment"
 import {
   "bobzhang/codemirror/core",
   "bobzhang/codemirror/js",
-  "bobzhang/codemirror/selection",
 }
 
 // Values
-pub fn block_comment(@core.Editor, @selection.Pos, @selection.Pos, CommentOptions) -> Unit
+pub fn block_comment(@core.Editor, @core.Pos, @core.Pos, CommentOptions) -> Unit
 
 pub fn comment_options_of_js(@js.JsVal) -> CommentOptions
 
-pub fn line_comment(@core.Editor, @selection.Pos, @selection.Pos, CommentOptions) -> Unit
+pub fn line_comment(@core.Editor, @core.Pos, @core.Pos, CommentOptions) -> Unit
 
 pub fn toggle_comment(@core.Editor, CommentOptions) -> Unit
 
-pub fn uncomment(@core.Editor, @selection.Pos, @selection.Pos, CommentOptions) -> Bool
+pub fn uncomment(@core.Editor, @core.Pos, @core.Pos, CommentOptions) -> Bool
 
 // Errors
 

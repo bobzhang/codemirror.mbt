@@ -1,6 +1,45 @@
 // Core data types of the editor. Mirrors the object graph of CodeMirror 5.
 
 ///|
+#derive(Eq, Debug)
+pub(all) enum Sticky {
+  Before
+  After
+}
+
+///|
+/// A position in the document. `x_rel`, `outside` and `hit_side` are only
+/// meaningful for positions returned by coordinate lookups.
+pub struct Pos {
+  mut line : Int32
+  mut ch : Int32
+  sticky : Sticky?
+  mut x_rel : Double
+  mut outside : Int32
+  mut hit_side : Bool
+}
+
+///|
+pub fn Pos::new(line : Int32, ch : Int32, sticky? : Sticky) -> Pos {
+  { line, ch, sticky, x_rel: 0.0, outside: 0, hit_side: false, }
+}
+
+///|
+pub fn Pos::to_string(self : Pos) -> String {
+  "Pos(\{self.line}, \{self.ch})"
+}
+
+///|
+pub impl Show for Pos with fn output(self, logger) {
+  logger.write_string(self.to_string())
+}
+
+///|
+pub impl Eq for Pos with fn equal(a, b) {
+  a.line == b.line && a.ch == b.ch
+}
+
+///|
 /// A line of text, plus highlighting/marker state attached to it.
 pub struct Line {
   mut text : String
@@ -191,6 +230,20 @@ pub struct LineWidget {
 }
 
 ///|
+pub struct Range {
+  anchor : Pos
+  head : Pos
+  mut goal_column : Double?
+}
+
+///|
+pub struct Selection {
+  ranges : Array[Range]
+  prim_index : Int32
+  mut copied : Bool
+}
+
+///|
 /// A change, as passed to `make_change` and reported in change events.
 pub struct ChangeObj {
   mut from : Pos
@@ -255,24 +308,9 @@ pub(all) enum HistEvent {
 }
 
 ///|
-priv enum HistoryEntry {
-  Saved(Selection, SavedState, owner~ : Int32?)
-  Edit(ChangeEvent)
-}
-
-///|
-priv enum SavedState {
-  /// The tail follows the selection of this document until it moves.
-  Live
-  Snapshot
-  /// An external edit has already discarded the saved cursor measurements.
-  Rebased
-}
-
-///|
 pub struct History {
-  priv mut done : Array[HistoryEntry]
-  priv mut undone : Array[HistoryEntry]
+  mut done : Array[HistEvent]
+  mut undone : Array[HistEvent]
   mut undo_depth : Int32
   mut last_mod_time : Double
   mut last_sel_time : Double
