@@ -1,22 +1,29 @@
 ///|
-impl @mode.ModeState for State with fn copy(self) {
-  { ..self, }
+priv struct Editor {
+  state : @shared.State
 }
 
 ///|
-impl @mode.ModeState for State with fn token(self, stream) {
+impl @mode.ModeState for Editor with fn copy(self) {
+  { state: self.state.copy(), }
+}
+
+///|
+impl @mode.ModeState for Editor with fn token(self, stream) {
   // CodeMirror 5's StringStream.next() consumes one UTF-16 code unit.
-  let (end, style) = self.read_token(stream.string, stream.pos, stream.sol(), _ => {
-    1
-  })
+  let (end, style) = self.state.read_code_unit(
+    stream.string,
+    stream.pos,
+    sol=stream.sol(),
+  )
   stream.pos = end
   style
 }
 
 ///|
-impl @mode.ModeState for State with fn get(self, key) {
+impl @mode.ModeState for Editor with fn get(self, key) {
   match key {
-    "position" => Json::string(self.position)
+    "position" => Json::string(self.state.position())
     _ => Json::null()
   }
 }
@@ -24,7 +31,7 @@ impl @mode.ModeState for State with fn get(self, key) {
 ///|
 pub fn register() -> Unit {
   @mode.define_mode("properties", (_, _) => {
-    @mode.Mode::new("properties", _ => State::new())
+    @mode.Mode::new("properties", _ => Editor::{ state: @shared.State::new(), })
   })
   @mode.define_mime("text/x-properties", @mode.ModeSpec::new("properties"))
   @mode.define_mime("text/x-ini", @mode.ModeSpec::new("properties"))

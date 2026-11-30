@@ -1,4 +1,10 @@
 ///|
+/// Fork the scanner at its current token.
+pub fn State::copy(self : State) -> State {
+  { ..self, }
+}
+
+///|
 pub struct State {
   priv mut quoted : Bool
 }
@@ -151,7 +157,12 @@ fn word_style(line : String, start : Int32, end : Int32) -> String {
 }
 
 ///|
-fn State::read(self : State, line : String, pos : Int32) -> (Int32, String?) {
+/// Read one token at the current UTF-16 offset.
+pub fn State::read_token(
+  self : State,
+  line : String,
+  pos : Int32,
+) -> (Int32, String?) {
   if pos >= 0 && pos < line.length() && @tokenizer.is_space(line[pos]) {
     return (@tokenizer.whitespace_end(line, pos), None)
   }
@@ -204,7 +215,7 @@ pub fn State::tokenize_line(
   self : State,
   line : String,
 ) -> Array[@tokenizer.Span] {
-  @tokenizer.spans(line, pos => self.read(line, pos)).collect()
+  @tokenizer.spans(line, pos => self.read_token(line, pos)).collect()
 }
 
 ///|

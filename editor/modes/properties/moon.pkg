@@ -1,5 +1,5 @@
 import {
-  "bobzhang/codemirror/tokenizer",
+  "bobzhang/codemirror-lang/modes/properties" @shared,
 }
 
 #cfg(target="js")
