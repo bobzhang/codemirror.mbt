@@ -104,7 +104,7 @@ fn named_pattern_end(line : String, pos : Int32) -> Int32? {
 }
 
 ///|
-fn State::read_token(
+fn State::read(
   self : State,
   line : String,
   pos : Int32,
@@ -238,7 +238,7 @@ pub fn State::tokenize_line(
   let result : Array[@tokenizer.Span] = []
   for
     span in @tokenizer.spans(line, pos => {
-      self.read_token(line, pos, @tokenizer.scalar_width)
+      self.read(line, pos, @tokenizer.scalar_width)
     }) {
     if span.style == Some("operator") && span.end - span.start > 1 {
       for start in span.start..<span.end {
@@ -262,4 +262,19 @@ pub fn State::tokenize_line(
 pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
   let state = State::new()
   @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
+}
+
+///|
+pub fn State::copy(self : State) -> State {
+  { ..self, }
+}
+
+///|
+/// Read one editor token and return its end offset in UTF-16 code units.
+pub fn State::read_token(
+  self : State,
+  line : String,
+  pos : Int32,
+) -> (Int32, String?) {
+  self.read(line, pos, _ => 1)
 }

@@ -182,7 +182,12 @@ fn State::string(
 }
 
 ///|
-fn State::read(self : State, line : String, pos : Int32) -> (Int32, String?) {
+/// Read one editor token and return its end offset in UTF-16 code units.
+pub fn State::read_token(
+  self : State,
+  line : String,
+  pos : Int32,
+) -> (Int32, String?) {
   match self.phase {
     Comment => return self.comment(line, pos)
     Quoted(q) => return self.string(line, pos, q)
@@ -300,9 +305,9 @@ pub fn State::tokenize_line(
   line : String,
 ) -> Array[@tokenizer.Span] {
   @lexer.spans_from_code_units(line, pos => {
-    let (end, style) = self.read(line, pos)
+    let (end, style) = self.read_token(line, pos)
     if end == pos {
-      self.read(line, pos)
+      self.read_token(line, pos)
     } else {
       (end, style)
     }
@@ -314,4 +319,16 @@ pub fn State::tokenize_line(
 pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
   let state = State::new()
   @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
+}
+
+///|
+pub fn State::copy(self : State) -> State {
+  { ..self, }
+}
+
+///|
+pub fn closing_keywords() -> Array[String] {
+  let words = middle.copy()
+  words.push("end")
+  words
 }

@@ -1,11 +1,16 @@
 ///|
-impl @mode.ModeState for State with fn copy(self) {
-  { ..self, }
+priv struct Editor {
+  state : State
 }
 
 ///|
-impl @mode.ModeState for State with fn token(self, stream) {
-  let (end, style) = self.read_token(
+impl @mode.ModeState for Editor with fn copy(self) {
+  { state: self.state.copy(), }
+}
+
+///|
+impl @mode.ModeState for Editor with fn token(self, stream) {
+  let (end, style) = self.state.read_token(
     stream.string,
     stream.pos,
     stream.sol(),
@@ -18,8 +23,8 @@ impl @mode.ModeState for State with fn token(self, stream) {
 }
 
 ///|
-impl @mode.ModeState for State with fn indent(self, text_after, _line) {
-  Some(self.indent(text_after))
+impl @mode.ModeState for Editor with fn indent(self, text_after, _line) {
+  Some(self.state.indent(text_after))
 }
 
 ///|
@@ -27,7 +32,9 @@ pub fn register() -> Unit {
   @mode.define_mode("fcl", (config, _) => {
     @mode.Mode::new(
       "fcl",
-      base => State::new(indent_unit=config.indent_unit, base~),
+      base => Editor::{
+        state: State::new(indent_unit=config.indent_unit, base~),
+      },
       has_indent=true,
       electric_chars="ryk",
       block_comment_start="(*",

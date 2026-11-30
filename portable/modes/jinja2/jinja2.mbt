@@ -210,7 +210,8 @@ fn State::inside(
 }
 
 ///|
-fn State::read(
+/// Read one editor token and return its end offset in UTF-16 code units.
+pub fn State::read_token(
   self : State,
   line : String,
   pos : Int32,
@@ -274,7 +275,7 @@ pub fn State::tokenize_line(
 ) -> Array[@tokenizer.Span] {
   let source = @tokenizer.Line::new(line, tab_size~)
   @lexer.spans_from_code_units(line, pos => {
-    self.read(line, pos, 0, () => source.column(pos))
+    self.read_token(line, pos, 0, () => source.column(pos))
   })
 }
 
@@ -287,4 +288,9 @@ pub fn tokenize(
   @tokenizer.lines(text)
   .map(line => state.tokenize_line(line, tab_size~))
   .collect()
+}
+
+///|
+pub fn State::copy(self : State) -> State {
+  { ..self, }
 }
