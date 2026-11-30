@@ -2,9 +2,9 @@
 package "bobzhang/codemirror/modes/gfm"
 
 import {
+  "bobzhang/codemirror-lang/modes/markdown",
   "bobzhang/codemirror-lang/tokenizer",
   "bobzhang/codemirror/mode",
-  "bobzhang/codemirror/modes/markdown",
   "moonbitlang/core/json",
 }
 
@@ -18,14 +18,8 @@ pub fn tokenize(String, options? : Map[String, @json.Json], resolve_fence? : (St
 // Errors
 
 // Types and methods
-pub struct State {
-  // private fields
-}
-pub fn State::indent(Self, String, full_line? : String) -> Int32?
-pub fn State::new(options? : Map[String, @json.Json], indent_unit? : Int32, resolve_fence? : (String) -> @markdown.FencedMode?) -> Self
-pub fn State::raw_line_reader(Self, @tokenizer.Line, next_line? : String) -> (Int32, Int32) -> (Int32, String?)
-pub fn State::tokenize_line(Self, String, next_line? : String, tab_size? : Int32) -> Array[@tokenizer.Span]
 
 // Type aliases
+pub using @bobzhang/codemirror-lang/modes/gfm {type State}
 
 // Traits

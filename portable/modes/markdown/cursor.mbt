@@ -1,6 +1,7 @@
 ///|
 priv struct Cursor[T] {
-  string : StringView
+  mut string : StringView
+  host_line : (() -> String)?
   line_start : Int32
   mut pos : Int32
   mut start : Int32
@@ -20,6 +21,9 @@ fn[T] Cursor::column(self : Cursor[T]) -> Int32 {
 ///|
 fn[T] Cursor::read_child(self : Cursor[T], child : T) -> String? {
   let (start, end, style) = (self.delegate)(child, self.start, self.pos)
+  if self.host_line is Some(current_line) {
+    self.string = current_line()[:]
+  }
   self.start = start
   self.pos = end
   style

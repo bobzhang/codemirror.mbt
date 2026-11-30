@@ -10,6 +10,7 @@ test "detached paragraph horizontal rules share one suffix scan" {
     let mut first_limit = 0
     let cursor : Cursor[Unit] = {
       string: line,
+      host_line: None,
       line_start: 0,
       start: 0,
       pos: 0,

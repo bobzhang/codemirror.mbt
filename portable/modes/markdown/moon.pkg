@@ -1,0 +1,15 @@
+import {
+  "bobzhang/codemirror-lang/lexer",
+  "bobzhang/codemirror-lang/tokenizer",
+  "bobzhang/codemirror-lang/modes/htmlmixed",
+  "bobzhang/codemirror-lang/modes/javascript",
+  "bobzhang/codemirror-lang/modes/css",
+  "moonbitlang/core/string",
+  "moonbitlang/core/lazy",
+}
+
+import {
+  "bobzhang/codemirror-lang/modes/cmake",
+} for "test"
+
+supported_targets = "js+native+wasm-gc"

@@ -1,21 +1,18 @@
 import {
-  "bobzhang/codemirror/internal/lexer",
-  "bobzhang/codemirror/tokenizer",
-  "bobzhang/codemirror/modes/htmlmixed",
-  "bobzhang/codemirror/modes/javascript",
-  "bobzhang/codemirror/modes/css",
-  "moonbitlang/core/string",
-  "moonbitlang/core/lazy",
+  "bobzhang/codemirror-lang/modes/markdown" @shared,
 }
 
 #cfg(target="js")
 import {
+  "bobzhang/codemirror/modes/htmlmixed",
+  "bobzhang/codemirror/modes/javascript",
+  "bobzhang/codemirror/modes/css",
   "bobzhang/codemirror/mode",
 }
 
-import {
-  "bobzhang/codemirror/modes/cmake",
-} for "test"
+// Child editor modes register themselves during initialization.
+
+warnings = "-unused_package"
 
 supported_targets = "js+native+wasm-gc"
 

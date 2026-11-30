@@ -5,14 +5,15 @@ priv struct OverlayConf {
 }
 
 ///|
-priv struct GfmOverlay {
-  hostname : Ref[Hostname?]
-  conf : OverlayConf
-  mut code : Bool
-  mut code_block : Bool
-  mut ate_space : Bool
+/// GitHub Flavored Markdown additions applied over a Markdown child.
+pub struct Overlay {
+  priv hostname : Ref[Hostname?]
+  priv conf : OverlayConf
+  priv mut code : Bool
+  priv mut code_block : Bool
+  priv mut ate_space : Bool
   /// null or true
-  mut combine_tokens : Bool
+  priv mut combine_tokens : Bool
 }
 
 ///|
@@ -89,8 +90,8 @@ fn slice_at(line : StringView, offset : Int32) -> Int32 {
 }
 
 ///|
-fn GfmOverlay::read(
-  self : GfmOverlay,
+fn Overlay::read(
+  self : Overlay,
   line : StringView,
   pos : Int32,
   start : Int32,
@@ -180,7 +181,7 @@ fn GfmOverlay::read(
 }
 
 ///|
-fn markdown_options(base : Map[String, Json]) -> Map[String, Json] {
+pub fn markdown_options(base : Map[String, Json]) -> Map[String, Json] {
   let options : Map[String, Json] = {
     "taskLists": Json::boolean(true),
     "emoji": Json::boolean(true),
@@ -195,7 +196,7 @@ fn markdown_options(base : Map[String, Json]) -> Map[String, Json] {
 ///|
 pub struct State {
   priv markdown : @markdown.State
-  priv overlay : GfmOverlay
+  priv overlay : Overlay
   priv mut current_reader : Ref[Int32?]?
 }
 
@@ -216,14 +217,7 @@ pub fn State::new(
       indent_unit~,
       resolve_fence~,
     ),
-    overlay: {
-      conf,
-      code: false,
-      code_block: false,
-      ate_space: false,
-      hostname: { val: None, },
-      combine_tokens: false,
-    },
+    overlay: conf.state(),
   }
 }
 
@@ -344,4 +338,63 @@ pub fn State::raw_line_reader(
     }
     (base_pos.min(overlay_pos), style)
   }
+}
+
+///|
+fn OverlayConf::state(self : OverlayConf) -> Overlay {
+  {
+    conf: self,
+    code: false,
+    code_block: false,
+    ate_space: false,
+    hostname: { val: None, },
+    combine_tokens: false,
+  }
+}
+
+///|
+/// Start independent overlay states sharing the code fence depth for one editor mode.
+pub fn overlay_mode(github_spice : Bool) -> () -> Overlay {
+  let conf : OverlayConf = { github_spice, code_depth: { val: 0, }, }
+  () => conf.state()
+}
+
+///|
+pub fn Overlay::property(self : Overlay, key : String) -> Json {
+  match key {
+    "combineTokens" =>
+      if self.combine_tokens {
+        Json::boolean(true)
+      } else {
+        Json::null()
+      }
+    "code" => Json::boolean(self.code)
+    "codeBlock" => Json::boolean(self.code_block)
+    "ateSpace" => Json::boolean(self.ate_space)
+    _ => Json::null()
+  }
+}
+
+///|
+pub fn Overlay::blank_line(self : Overlay) -> String? {
+  self.hostname.val = None
+  self.code = false
+  None
+}
+
+///|
+/// Keep the mode’s shared fence depth while clearing per-line URL hints.
+pub fn Overlay::copy_for_editor(self : Overlay) -> Overlay {
+  { ..self, hostname: { val: None, }, combine_tokens: false, }
+}
+
+///|
+pub fn Overlay::read_raw(
+  self : Overlay,
+  text : StringView,
+  pos : Int32,
+  start : Int32,
+  sol : Bool,
+) -> (Int32, String?) {
+  self.read(text, pos, start, sol)
 }
