@@ -13,7 +13,8 @@ test "a complete JavaScript value lets Pug read the next attribute" {
   for
     value in [
       "left + right", "flag ? yes : no", "import(\"x\")", "/\\p{Script=Greek}/u",
-      "`hi ${name}`", "\"🌍\"", "fn({ a: [1, 2] })",
+      "`hi ${name}`", "\"🌍\"", "fn({ a: [1, 2] })", "{'is-active': ok, \"aria-hidden\": flag}",
+      "{1234: name}",
     ] {
     let before = "div(a=" + value + " "
     let line = before + "next=done)"

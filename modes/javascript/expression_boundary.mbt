@@ -136,7 +136,7 @@ pub fn ExpressionBoundary::push(
   // its expression combinators. Scope tracking and copied identifier text are
   // unnecessary for a boundary query.
   let (ty, content) = match style {
-    Some("string") => {
+    Some("string" | "string property") => {
       if c is ('\'' | '"') && !closes_quote(token, c, true) {
         self.quote = Some(c)
       }
@@ -152,7 +152,7 @@ pub fn ExpressionBoundary::push(
     }
     Some("string-2") if token != "}" || self.parser.tokenize is Quasi =>
       ("quasi", if token.has_suffix("${") { "${" } else { "`" })
-    Some("number") => ("number", "")
+    Some("number" | "number property") => ("number", "")
     Some("atom") => ("atom", "")
     Some("keyword") => {
       let word = token.to_owned()
