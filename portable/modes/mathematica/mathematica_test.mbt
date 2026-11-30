@@ -68,3 +68,12 @@ test "bare underscores are single operators, including before a supplementary sc
     (5, 8, Some("variable-2")),
   ])
 }
+
+///|
+test "a raw callback consumes one bare underscore or the entire named pattern" {
+  let state = @mathematica.State::new()
+  for pos in 0..<3 {
+    assert_eq(state.read_token("___", pos), (pos + 1, Some("operator")))
+  }
+  assert_eq(state.read_token("___Integer", 0), (10, Some("variable-2")))
+}

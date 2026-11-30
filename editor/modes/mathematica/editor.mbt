@@ -11,11 +11,7 @@ impl @mode.ModeState for Editor with fn copy(self) {
 ///|
 impl @mode.ModeState for Editor with fn token(self, stream) {
   let (end, style) = self.state.read_token(stream.string, stream.pos)
-  stream.pos = if style == Some("operator") && end > stream.pos + 1 {
-    stream.pos + 1
-  } else {
-    end
-  }
+  stream.pos = end
   style
 }
 

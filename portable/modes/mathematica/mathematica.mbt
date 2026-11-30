@@ -276,5 +276,10 @@ pub fn State::read_token(
   line : String,
   pos : Int32,
 ) -> (Int32, String?) {
-  self.read(line, pos, _ => 1)
+  let (end, style) = self.read(line, pos, _ => 1)
+  if style == Some("operator") && end > pos + 1 {
+    (pos + 1, style)
+  } else {
+    (end, style)
+  }
 }
