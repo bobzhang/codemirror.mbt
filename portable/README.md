@@ -1,9 +1,28 @@
 # CodeMirror language modes for MoonBit
 
-This module provides syntax highlighting on JavaScript, Native and Wasm-GC.
-Import `bobzhang/codemirror-lang/modes/diff` to tokenize a unified diff.
-`tokenize` returns one array of spans per line. Each span has a style and
-half-open UTF-16 offsets into the original line.
+This module highlights source in 121 language modes on JavaScript, Native,
+and Wasm-GC. To select a mode by name, import the root package in `moon.pkg`.
+
+```moonbit
+import {
+  "bobzhang/codemirror-lang" @highlight,
+}
+```
+
+```moonbit
+let lines = @highlight.tokenize("Go", "package main\r\n").unwrap()
+let first = lines[0][0] // offsets 0..7, style Some("keyword")
+```
+
+Use any directory name under `modes/` or one of the language aliases in
+the [lookup table](highlight.mbt). For example, `ts` selects TypeScript,
+`erb` selects HTML with Ruby, and `rpm-changes` selects the RPM changelog
+format. Names are ASCII case-insensitive. An unknown name returns `None`.
+Each line has an array of spans with a style and half-open UTF-16 offsets.
+A trailing line break produces a final empty array.
+
+For a specific mode, import its package directly. For example, import
+`bobzhang/codemirror-lang/modes/diff` for unified diffs.
 
 ```moonbit
 let lines = @diff.tokenize("+hello\r\n")
