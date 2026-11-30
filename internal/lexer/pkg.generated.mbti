@@ -7,6 +7,8 @@ import {
 }
 
 // Values
+pub fn absolute_line_reader(@tokenizer.Line, (StringView, Int32) -> (Int32, Int32) -> (Int32, String?)) -> (Int32, Int32) -> (Int32, String?)
+
 pub fn ascii_word(UInt16) -> Bool
 
 pub fn editor_token(@mode.StringStream, (Input, Int32) -> (Int32, String?)) -> String?
@@ -19,7 +21,11 @@ pub fn scalar_slice(String, Int32, Int32) -> String
 
 pub fn spans_from_code_units(String, (Int32) -> (Int32, String?)) -> Array[@tokenizer.Span]
 
+pub fn spans_from_raw_tokens(String, (Int32, Int32) -> (Int32, String?)) -> Array[@tokenizer.Span]
+
 pub fn take_while(String, Int32, (UInt16) -> Bool) -> Int32
+
+pub fn take_while_view(StringView, Int32, (UInt16) -> Bool) -> Int32
 
 pub fn token_column(@tokenizer.Line, Int32) -> Int32
 

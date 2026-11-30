@@ -1,13 +1,14 @@
 ///|
 priv struct Cursor[T] {
-  string : String
+  string : StringView
   line_start : Int32
   mut pos : Int32
   mut start : Int32
   visual_column : (Int32) -> Int32
   lookahead : () -> Lookahead
-  line_text : () -> String
-  next_line : () -> String?
+  is_blank : () -> Bool
+  has_link_definition : () -> Bool
+  next_heading : () -> Int32?
   delegate : (T, Int32, Int32) -> (Int32, Int32, String?)
 }
 
@@ -25,7 +26,7 @@ fn[T] Cursor::read_child(self : Cursor[T], child : T) -> String? {
 }
 
 ///|
-fn slice_index(text : String, offset : Int32) -> Int32 {
+fn slice_index(text : StringView, offset : Int32) -> Int32 {
   if offset < 0 {
     (text.length() + offset).max(0)
   } else {
@@ -83,17 +84,14 @@ fn[T] Cursor::eat_while(self : Cursor[T], ch : String) -> Bool {
 fn[T] Cursor::eat_space(self : Cursor[T]) -> Bool {
   let from = self.pos
   if from >= 0 && from < self.string.length() {
-    self.pos = @tokenizer.whitespace_end(self.string, from)
+    self.pos = @lexer.take_while_view(self.string, from, @tokenizer.is_space)
   }
   self.pos != from
 }
 
 ///|
 fn[T] Cursor::current(self : Cursor[T]) -> String {
-  let end = slice_index(self.string, self.pos)
-  self.string
-  .unsafe_view(start=slice_index(self.string, self.start).min(end), end~)
-  .to_owned()
+  @lexer.token_view(self.string, self.start, self.pos).to_owned()
 }
 
 ///|
@@ -161,7 +159,7 @@ fn[T] Cursor::matches(
 ///|
 fn[T] Cursor::eat_text(self : Cursor[T]) -> Bool {
   let from = slice_index(self.string, self.pos)
-  let end = @lexer.take_while(self.string, from, c => {
+  let end = @lexer.take_while_view(self.string, from, c => {
     !(c
     is ('#'
     | '!'
@@ -189,7 +187,7 @@ fn[T] Cursor::heading(self : Cursor[T], free : Bool) -> Int32? {
   let line = self.string
   let from = slice_index(line, self.pos)
   guard line.get(from) == Some('#') else { return None }
-  let end = @lexer.take_while(line, from + 1, c => c == '#')
+  let end = @lexer.take_while_view(line, from + 1, c => c == '#')
   if free || end == line.length() {
     self.pos += end - from
   } else if line[end] == ' ' {
@@ -207,13 +205,13 @@ fn[T] Cursor::list_marker(self : Cursor[T]) -> String? {
   let (marker, kind) = match line.get(from) {
     Some('*' | '-' | '+') => (from + 1, "ul")
     Some('0'..<='9') => {
-      let stop = @lexer.take_while(line, from + 1, c => c is ('0'..<='9'))
+      let stop = @lexer.take_while_view(line, from + 1, c => c is ('0'..<='9'))
       guard line.get(stop) is Some('.' | ')') else { return None }
       (stop + 1, "ol")
     }
     _ => return None
   }
-  let end = @tokenizer.whitespace_end(line, marker)
+  let end = @lexer.take_while_view(line, marker, @tokenizer.is_space)
   guard end > marker else { return None }
   self.pos += end - from
   Some(kind)
@@ -226,13 +224,13 @@ fn[T] Cursor::open_fence(self : Cursor[T]) -> (String, String)? {
   guard line.get(from) is Some(marker) && marker is ('~' | '`') else {
     return None
   }
-  let end = @lexer.take_while(line, from + 1, c => c == marker)
+  let end = @lexer.take_while_view(line, from + 1, c => c == marker)
   guard end - from >= 3 else { return None }
-  let language = @lexer.take_while(line, end, c => c is (' ' | '\t'))
-  let info = @lexer.take_while(line, language, c => {
+  let language = @lexer.take_while_view(line, end, c => c is (' ' | '\t'))
+  let info = @lexer.take_while_view(line, language, c => {
     @lexer.ascii_word(c) || c is ('/' | '+' | '#' | '-')
   })
-  guard first_of(line[:], info, fence_info_delimiters) == line.length() else {
+  guard first_of(line, info, fence_info_delimiters) == line.length() else {
     return None
   }
   self.pos += line.length() - from
@@ -251,15 +249,7 @@ fn[T] Cursor::horizontal_rule(self : Cursor[T]) -> Bool {
   guard line.get(from) is Some(marker) && marker is ('*' | '-' | '_') else {
     return false
   }
-  let mut n = 0
-  for i = from; i < line.length(); {
-    guard line[i] == marker else { return false }
-    n += 1
-    continue @tokenizer.whitespace_end(line, i + 1)
-  }
-  if n < 3 {
-    return false
-  }
+  guard (self.lookahead)().horizontal_rule(from) else { return false }
   self.pos += line.length() - from
   true
 }
@@ -293,18 +283,24 @@ fn dot(c : UInt16) -> Bool {
 }
 
 ///|
-fn link_definition(line : String) -> Bool {
-  let open = @tokenizer.whitespace_end(line, 0)
-  guard line.get(open) == Some('[') else { return false }
-  let from = open + 1
+fn definition_bounds(line : StringView, leading : Int32) -> (Int32, Int32)? {
+  guard line.get(leading) == Some('[') else { return None }
+  let from = leading + 1
   guard line.unsafe_view(start=from, end=line.length()).find_code_unit(']')
     is Some(n) &&
     n > 0 else {
-    return false
+    return None
   }
   let colon = from + n + 1
-  guard line.get(colon) == Some(':') else { return false }
-  first_line_terminator(line[:], colon + 1) == line.length()
+  guard line.get(colon) == Some(':') else { return None }
+  let start = colon + 1
+  Some((start, first_line_terminator(line, start)))
+}
+
+///|
+fn link_definition(line : StringView) -> Bool {
+  let leading = @lexer.take_while_view(line, 0, @tokenizer.is_space)
+  definition_bounds(line, leading) is Some((_, end)) && end == line.length()
 }
 
 ///|
@@ -354,13 +350,13 @@ fn[T] Cursor::continued_title(self : Cursor[T], closing : String) -> Bool {
   let marker = closing.get(0)
   let line = self.string
   let from = slice_index(line, self.pos)
-  let first = @tokenizer.whitespace_end(line, from)
+  let first = @lexer.take_while_view(line, from, @tokenizer.is_space)
   let end = if line.get(first) == Some('\\') &&
     line.get(first + 1) is Some(c) &&
     dot(c) {
     first + 2
   } else {
-    @lexer.take_while(line, first, c => Some(c) != marker && c != '\\')
+    @lexer.take_while_view(line, first, c => Some(c) != marker && c != '\\')
   }
   // A raw callback before offset zero exposes an empty opening delimiter.
   // Its title ends with the body itself, just as an empty closing literal does.
@@ -469,8 +465,56 @@ fn indentation_width(text : StringView) -> Int32 {
 }
 
 ///|
+// A horizontal rule can start in the final run of identical markers, up
+// through the third from the right. A clipped buffer examines only the
+// suffix after its first query. Earlier queries extend that suffix on demand.
+priv struct Horizontal {
+  mut next : Int32
+  mut first : Int32
+  mut third : Int32
+  mut count : Int32
+}
+
+///|
+fn Lookahead::horizontal_rule(self : Lookahead, from : Int32) -> Bool {
+  let line = self.line
+  let run = self.horizontal
+  let marker = line[from]
+  let mut head = from + 1
+  while run.next > from {
+    // Check the local prefix alongside the shared suffix so an early mismatch
+    // returns immediately. Each additional prefix step pays for one suffix step.
+    if head < run.next {
+      let c = line[head]
+      if c != marker && !@tokenizer.is_space(c) {
+        return false
+      }
+      head += 1
+    }
+    run.next -= 1
+    let i = run.next
+    let c = line[i]
+    if @tokenizer.is_space(c) {
+      continue
+    }
+    if !(c is ('*' | '-' | '_')) ||
+      (run.first < line.length() && c != line[run.first]) {
+      run.next = 0
+      break
+    }
+    run.first = i
+    run.count += 1
+    if run.count == 3 {
+      run.third = i
+    }
+  }
+  run.first <= from && from <= run.third
+}
+
+///|
 priv struct Lookahead {
-  line : String
+  line : StringView
+  horizontal : Horizontal
   mut fence : FenceSuffix?
   mut label : (Int32, Int32)?
   mut spaces : (Int32, Int32)?
@@ -480,9 +524,15 @@ priv struct Lookahead {
 }
 
 ///|
-fn Lookahead::new(line : String) -> Lookahead {
+fn Lookahead::new(line : StringView) -> Lookahead {
   {
     line,
+    horizontal: {
+      next: line.length(),
+      first: line.length(),
+      third: -1,
+      count: 0,
+    },
     fence: None,
     label: None,
     spaces: None,
@@ -503,7 +553,7 @@ fn[T] Cursor::remaining_spaces(self : Cursor[T]) -> Bool {
 // Only extend the known contiguous run when a query lies outside it.
 // The first rejected unit determines the result for every offset in the run.
 fn scanned_run(
-  line : String,
+  line : StringView,
   from : Int32,
   previous : (Int32, Int32)?,
   accept : (UInt16) -> Bool,
@@ -535,7 +585,7 @@ fn Lookahead::space_end(self : Lookahead, from : Int32) -> Int32 {
 /// nesting rule. 'nested' is the outcome starting inside a matched opener:
 /// a second opener fails, while a closer returns to the outer state.
 fn link_closers(
-  line : String,
+  line : StringView,
   from : Int32,
   stop : Int32,
   open : UInt16,
@@ -665,7 +715,7 @@ fn Lookahead::fence_indent(
 ///|
 // An unescaped delimiter or a backslash without a following dot-matching
 // code unit ends these runs in link labels, titles and angle autolinks.
-fn escaped_end(line : String, from : Int32, close : UInt16) -> Int32 {
+fn escaped_end(line : StringView, from : Int32, close : UInt16) -> Int32 {
   for i = from; i < line.length(); {
     let c = line[i]
     if c == close {
@@ -682,14 +732,14 @@ fn escaped_end(line : String, from : Int32, close : UInt16) -> Int32 {
 }
 
 ///|
-fn link_argument(line : String, from : Int32) -> Bool {
+fn link_argument(line : StringView, from : Int32) -> Bool {
   let start = if line.get(from) == Some(' ') { from + 1 } else { from }
   let close : UInt16 = match line.get(start) {
     Some('(') if start == from => ')'
     Some('[') => ']'
     _ => return false
   }
-  let end = @lexer.take_while(line, start + 1, c => c != close && dot(c))
+  let end = @lexer.take_while_view(line, start + 1, c => c != close && dot(c))
   line.get(end) == Some(close)
 }
 
@@ -737,7 +787,7 @@ fn[T] Cursor::angle_link(self : Cursor[T]) -> String? {
   guard line.get(from) is Some(c) && !(c is ('>' | ' ' | '\\')) else {
     return None
   }
-  let at = @lexer.take_while(line, from + 1, c => {
+  let at = @lexer.take_while_view(line, from + 1, c => {
     !(c is ('@' | '>' | ' ' | '\\'))
   })
   guard line.get(at) == Some('@') else { return None }
@@ -765,7 +815,7 @@ fn[T] Cursor::footnote_body(self : Cursor[T], definition : Bool) -> Bool {
 fn[T] Cursor::link_title(self : Cursor[T]) -> Unit {
   let line = self.string
   let from = slice_index(line, self.pos)
-  let quote = @tokenizer.whitespace_end(line, from)
+  let quote = @lexer.take_while_view(line, from, @tokenizer.is_space)
   guard quote > from else { return }
   let marker : UInt16 = match line.get(quote) {
     Some('(') => ')'
@@ -791,7 +841,7 @@ fn[T] Cursor::html_open(self : Cursor[T]) -> Bool {
 }
 
 ///|
-fn markdown_attribute(line : String, from : Int32, end : Int32) -> Bool {
+fn markdown_attribute(line : StringView, from : Int32, end : Int32) -> Bool {
   for start = from; start < end; {
     guard line.unsafe_view(start~, end~).find("markdown"[:]) is Some(offset) else {
       return false

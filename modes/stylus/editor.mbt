@@ -6,8 +6,8 @@ impl @mode.ModeState for State with fn copy(self) {
 ///|
 impl @mode.ModeState for State with fn token(self, s) {
   let stream : Stream = {
-    string: s.string,
-    words: self.conf.words(s.string),
+    string: s.string[:],
+    words: self.conf.words(s.string[:]),
     start: s.start,
     pos: s.pos,
     line_start: s.line_start,

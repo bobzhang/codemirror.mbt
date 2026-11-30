@@ -84,3 +84,30 @@ test "long interior value whitespace precedes a value and true trailing whitespa
   assert_eq(tokens[tokens.length() - 2].style, Some("unit"))
   assert_eq(tokens.last().unwrap().end, line.length())
 }
+
+///|
+test "raw token slices preserve signed and split-scalar editor classification" {
+  let read = @sass.State::new().raw_line_reader(
+    @tokenizer.Line::new("color: red"),
+  )
+  assert_eq(read(-1, 0), (5, Some("tag")))
+}
+
+///|
+test "a held start can read the token prefix before a fragment" {
+  let state = @sass.State::new()
+  let read = state.raw_line_reader(
+    @tokenizer.Line::new("color: red").segment(1, 10),
+  )
+  assert_eq(read(-1, 0), (4, Some("property")))
+}
+
+///|
+test "an escape before the visible Sass fragment keeps its string open" {
+  let s = @sass.State::new()
+  ignore(s.tokenize_line("\""))
+  let text = "\\\"if"
+  let read = s.raw_line_reader(@tokenizer.Line::new(text).segment(1, 4))
+  assert_eq(read(0, 0).1, Some("string"))
+  assert_eq(s.tokenize_line("if")[0].style, Some("string"))
+}

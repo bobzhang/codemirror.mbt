@@ -24,14 +24,14 @@ priv enum Pattern {
 }
 
 ///|
-fn literal(line : String, at : Int32, text : String) -> Bool {
+fn literal(line : StringView, at : Int32, text : String) -> Bool {
   at >= 0 &&
   at <= line.length() &&
   line.unsafe_view(start=at, end=line.length()).has_prefix(text[:])
 }
 
 ///|
-fn seek(line : String, at : Int32, c : UInt16) -> Int32 {
+fn seek(line : StringView, at : Int32, c : UInt16) -> Int32 {
   if at >= line.length() {
     return line.length()
   }
@@ -53,9 +53,9 @@ fn js_break(c : UInt16) -> Bool {
 }
 
 ///|
-fn name_end(line : String, at : Int32) -> Int32 {
+fn name_end(line : StringView, at : Int32) -> Int32 {
   if literal(line, at, "fn") {
-    let digits = @lexer.take_while(line, at + 2, digit)
+    let digits = @lexer.take_while_view(line, at + 2, digit)
     if digits > at + 2 {
       return digits
     }
@@ -75,14 +75,14 @@ fn name_end(line : String, at : Int32) -> Int32 {
 // Padding matches one or two greedy runs. The last '(' in a run can instead
 // begin a selector if a layout or cell suffix requires backtracking.
 fn padding_end(
-  line : String,
+  line : StringView,
   at : Int32,
   alternatives : (Array[Int32], Set[Int32])?,
 ) -> Int32 {
   let mut end = at
   for _ in 0..<2 {
     guard line.get(end) is Some('(' | ')' as ch) else { break }
-    end = @lexer.take_while(line, end + 1, c => c == ch)
+    end = @lexer.take_while_view(line, end + 1, c => c == ch)
     if ch == '(' && end - 1 > at && alternatives is Some((pending, _)) {
       pending.push(end - 1)
     }
@@ -92,7 +92,7 @@ fn padding_end(
 
 ///|
 fn attrs_end(
-  line : String,
+  line : StringView,
   at : Int32,
   cell~ : Bool = false,
   alternatives~ : (Array[Int32], Set[Int32])? = None,
@@ -107,7 +107,7 @@ fn attrs_end(
     }
     match line[i] {
       '/' | '\\' if cell && line.get(i + 1) is Some('0'..<='9') =>
-        i = @lexer.take_while(line, i + 2, digit)
+        i = @lexer.take_while_view(line, i + 2, digit)
       '<' | '>' | '=' => i += 1
       '(' => {
         if i + 2 < line.length() && line[i + 1] != '(' && line[i + 2] != ')' {
@@ -131,7 +131,7 @@ fn attrs_end(
         i = end + 1
       }
       '[' => {
-        let end = @lexer.take_while(line, i + 1, c => !(c is ('[' | ']')))
+        let end = @lexer.take_while_view(line, i + 1, c => !(c is ('[' | ']')))
         if end == i + 1 || line.get(end) != Some(']') {
           break
         }
@@ -147,7 +147,7 @@ fn attrs_end(
 /// Padding parentheses and parenthesized attributes share an opener. For a
 /// layout or table cell, try the alternate split only if the suffix is missing.
 fn attrs_before(
-  line : String,
+  line : StringView,
   at : Int32,
   cell~ : Bool = false,
   suffix : (Int32) -> Int32?,
@@ -164,9 +164,9 @@ fn attrs_before(
 }
 
 ///|
-fn list_end(line : String, at : Int32) -> Int32 {
+fn list_end(line : StringView, at : Int32) -> Int32 {
   if line.get(at) is Some('#' | '*' as c) {
-    @lexer.take_while(line, at + 1, d => d == c)
+    @lexer.take_while_view(line, at + 1, d => d == c)
   } else {
     at
   }
@@ -176,8 +176,8 @@ fn list_end(line : String, at : Int32) -> Int32 {
 /// In the Textile HTML-line expression each optional text body closes the
 /// first captured tag name, even in a later element. The capture may end
 /// before the first opening name does, with its suffix consumed as attributes.
-fn html_line(line : String, at : Int32) -> Bool {
-  let mut i = @tokenizer.whitespace_end(line, at)
+fn html_line(line : StringView, at : Int32) -> Bool {
+  let mut i = @lexer.take_while_view(line, at, @tokenizer.is_space)
   let mut first : StringView? = None
   let mut captured : StringView? = None
   while i < line.length() {
@@ -185,7 +185,7 @@ fn html_line(line : String, at : Int32) -> Bool {
       return false
     }
     let name = i + (if line.get(i + 1) == Some('/') { 2 } else { 1 })
-    let end = @lexer.take_while(line, name, @lexer.ascii_word)
+    let end = @lexer.take_while_view(line, name, @lexer.ascii_word)
     if end == name {
       return false
     }
@@ -200,7 +200,7 @@ fn html_line(line : String, at : Int32) -> Bool {
     if i == line.length() {
       return true
     }
-    let space = @tokenizer.whitespace_end(line, i)
+    let space = @lexer.take_while_view(line, i, @tokenizer.is_space)
     if line.get(space) == Some('<') {
       i = space
       continue
@@ -209,7 +209,7 @@ fn html_line(line : String, at : Int32) -> Bool {
     if !literal(line, lt, "</") {
       return false
     }
-    let k = @lexer.take_while(line, lt + 2, @lexer.ascii_word)
+    let k = @lexer.take_while_view(line, lt + 2, @lexer.ascii_word)
     if k == lt + 2 || line.get(k) != Some('>') {
       return false
     }
@@ -226,14 +226,14 @@ fn html_line(line : String, at : Int32) -> Bool {
     if i == line.length() {
       return true
     }
-    i = @tokenizer.whitespace_end(line, i)
+    i = @lexer.take_while_view(line, i, @tokenizer.is_space)
   }
   false
 }
 
 ///|
-fn inline_html(line : String, at : Int32) -> Int32? {
-  let word = @lexer.take_while(line, at, @lexer.ascii_word)
+fn inline_html(line : StringView, at : Int32) -> Int32? {
+  let word = @lexer.take_while_view(line, at, @lexer.ascii_word)
   if word == at {
     return None
   }
@@ -245,7 +245,7 @@ fn inline_html(line : String, at : Int32) -> Int32? {
   if lt == gt + 1 || !literal(line, lt, "</") {
     return None
   }
-  let close = @lexer.take_while(line, lt + 2, @lexer.ascii_word)
+  let close = @lexer.take_while_view(line, lt + 2, @lexer.ascii_word)
   let len = close - lt - 2
   if len <= 0 ||
     len > word - at ||
@@ -273,7 +273,7 @@ fn text_char(c : UInt16, table~ : Bool) -> Bool {
 }
 
 ///|
-fn matched(line : String, at : Int32, p : Pattern) -> Int32? {
+fn matched(line : StringView, at : Int32, p : Pattern) -> Int32? {
   let n = line.length()
   let positive = end => if end > at { Some(end) } else { None }
   match p {
@@ -285,7 +285,7 @@ fn matched(line : String, at : Int32, p : Pattern) -> Int32? {
       if end - at < 2 || !literal(line, end - 2, "=:") {
         return None
       }
-      if @lexer.take_while(line, at, c => !js_break(c)) >= end {
+      if @lexer.take_while_view(line, at, c => !js_break(c)) >= end {
         Some(n)
       } else {
         None
@@ -312,7 +312,7 @@ fn matched(line : String, at : Int32, p : Pattern) -> Int32? {
             return Some(n)
           }
         }
-        let space = @tokenizer.whitespace_end(line, stop)
+        let space = @lexer.take_while_view(line, stop, @tokenizer.is_space)
         if space > stop {
           Some(space)
         } else {
@@ -324,7 +324,7 @@ fn matched(line : String, at : Int32, p : Pattern) -> Int32? {
       if line.get(at) == Some('|') &&
         n - at >= 2 &&
         line[n - 1] == '|' &&
-        @lexer.take_while(line, at, c => !js_break(c)) == n {
+        @lexer.take_while_view(line, at, c => !js_break(c)) == n {
         Some(n)
       } else {
         None
@@ -333,13 +333,14 @@ fn matched(line : String, at : Int32, p : Pattern) -> Int32? {
       if line.get(at) != Some('[') {
         return None
       }
-      let end = @lexer.take_while(line, at + 1, c => {
+      let end = @lexer.take_while_view(line, at + 1, c => {
         !@tokenizer.is_space(c) && c != ']'
       })
       if end == at + 1 || line.get(end) != Some(']') || end + 1 == n {
         return None
       }
-      if @lexer.take_while(line, end + 1, c => !@tokenizer.is_space(c)) == n {
+      if @lexer.take_while_view(line, end + 1, c => !@tokenizer.is_space(c)) ==
+        n {
         Some(n)
       } else {
         None
@@ -354,16 +355,16 @@ fn matched(line : String, at : Int32, p : Pattern) -> Int32? {
           break
         }
         if literal(line, i, ":=") {
-          return Some(@lexer.take_while(line, i + 2, c => c == '='))
+          return Some(@lexer.take_while_view(line, i + 2, c => c == '='))
         }
       }
       None
     }
     HtmlLine => if html_line(line, at) { Some(n) } else { None }
     TextChunk =>
-      positive(@lexer.take_while(line, at, c => text_char(c, table=false)))
+      positive(@lexer.take_while_view(line, at, c => text_char(c, table=false)))
     TableChunk =>
-      positive(@lexer.take_while(line, at, c => text_char(c, table=true)))
+      positive(@lexer.take_while_view(line, at, c => text_char(c, table=true)))
     Attrs => positive(attrs_end(line, at))
     ListMark => positive(list_end(line, at))
     LinkHead => {
@@ -387,7 +388,7 @@ fn matched(line : String, at : Int32, p : Pattern) -> Int32? {
         }
       })
     FootCite => {
-      let end = @lexer.take_while(line, at, digit)
+      let end = @lexer.take_while_view(line, at, digit)
       if end > at && line.get(end) == Some(']') {
         Some(end + 1)
       } else {
@@ -407,24 +408,24 @@ fn matched(line : String, at : Int32, p : Pattern) -> Int32? {
       if line.get(at) == Some(':') &&
         line.get(at + 1) is Some(c) &&
         !@tokenizer.is_space(c) {
-        Some(@lexer.take_while(line, at + 2, c => !@tokenizer.is_space(c)))
+        Some(@lexer.take_while_view(line, at + 2, c => !@tokenizer.is_space(c)))
       } else {
         None
       }
     SpaceEnd =>
-      if @tokenizer.whitespace_end(line, at) == n {
+      if @lexer.take_while_view(line, at, @tokenizer.is_space) == n {
         Some(n)
       } else {
         None
       }
     Nonspace =>
-      positive(@lexer.take_while(line, at, c => !@tokenizer.is_space(c)))
+      positive(@lexer.take_while_view(line, at, c => !@tokenizer.is_space(c)))
   }
 }
 
 ///|
 priv struct Cursor {
-  line : String
+  line : StringView
   mut pos : Int32
 }
 
@@ -482,7 +483,7 @@ fn Cursor::take(self : Cursor, p : Pattern) -> String? {
 
 ///|
 priv struct PhraseSearch {
-  line : String
+  line : StringView
   // All query offsets in the inclusive range have the same result.
   ranges : Map[String, (Int32, Int32, Bool)]
   mut right_paren : (Int32, Int32)?
@@ -491,12 +492,13 @@ priv struct PhraseSearch {
 ///|
 fn State::has_close(
   self : State,
-  line : String,
+  line : StringView,
   at : Int32,
   close : String,
 ) -> Bool {
   let search = match self.phrase_search {
-    Some(cached) if physical_equal(cached.line, line) => cached
+    Some(cached) if cached.line.length() == line.length() &&
+      physical_equal(cached.line.data(), line.data()) => cached
     _ => {
       let fresh : PhraseSearch = { line, ranges: Map([]), right_paren: None, }
       self.phrase_search = Some(fresh)

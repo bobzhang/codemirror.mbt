@@ -188,3 +188,61 @@ pub fn token_column(line : @tokenizer.Line, start : Int32) -> Int32 {
     column
   }
 }
+
+///|
+/// Drive a CodeMirror callback with a stable token start. A retry resumes
+/// from the cursor the previous transition returned, including a rewind.
+pub fn spans_from_raw_tokens(
+  line : String,
+  read : (Int32, Int32) -> (Int32, String?),
+) -> Array[@tokenizer.Span] {
+  spans_from_code_units(line, start => {
+    let mut pos = start
+    for _ in 0..<10 {
+      let (end, style) = read(start, pos)
+      if end > start {
+        break (end, style)
+      }
+      pos = end
+    } nobreak {
+      abort("mode did not advance")
+    }
+  })
+}
+
+///|
+/// Run a raw scanner on the editor's complete visible prefix. The scanner
+/// receives absolute physical offsets. Its public reader uses offsets local
+/// to the supplied segment, including signed starts and cursor rewinds.
+pub fn absolute_line_reader(
+  source : @tokenizer.Line,
+  open_ : (StringView, Int32) -> (Int32, Int32) -> (Int32, String?),
+) -> (Int32, Int32) -> (Int32, String?) {
+  let fragment = source.physical_view()
+  let offset = fragment.start_offset()
+  let window = fragment
+    .data()
+    .unsafe_view(start=0, end=offset + fragment.length())
+  let read = open_(window, offset)
+  if offset == 0 {
+    return read
+  }
+  (start, pos) => {
+    let (end, style) = read(offset + start, offset + pos)
+    (end - offset, style)
+  }
+}
+
+///|
+/// Return the end of a code-unit run in a bounded input view.
+pub fn take_while_view(
+  line : StringView,
+  pos : Int32,
+  accept : (UInt16) -> Bool,
+) -> Int32 {
+  for i = pos; i < line.length(); i = i + 1 {
+    guard accept(line[i]) else { break i }
+  } nobreak {
+    line.length()
+  }
+}

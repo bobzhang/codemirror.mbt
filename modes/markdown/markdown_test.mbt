@@ -352,6 +352,196 @@ test "fence defaults fold display names while preserving the case of MIME keys" 
 }
 
 ///|
+test "a custom fence receives the caller's tab size on blank and nonblank content" {
+  let sizes = []
+  let st = @markdown.State::new(resolve_fence=_ => {
+    Some(
+      @markdown.FencedMode::new((_, size) => {
+        sizes.push(size)
+        []
+      }),
+    )
+  })
+  for line in ["```custom", "hi", "", "```"] {
+    ignore(st.tokenize_line(line, tab_size=0))
+  }
+  assert_eq(sizes, [0, 0])
+}
+
+///|
+test "raw whole-line fences keep sparse whitespace styles and following state" {
+  let calls = []
+  let md = @markdown.State::new(resolve_fence=_ => {
+    Some(
+      @markdown.FencedMode::new((line, _) => {
+        calls.push(line)
+        if line == "    " {
+          [{ start: 1, end: 2, style: Some("space"), }]
+        } else {
+          [
+            {
+              start: 0,
+              end: line.length(),
+              style: Some(calls.length().to_string()),
+            },
+          ]
+        }
+      }),
+    )
+  })
+  ignore(md.tokenize_line("~~~demo"))
+  let spaces = md.raw_line_reader(@tokenizer.Line::new("    "))
+  assert_eq(calls.length(), 0)
+  assert_eq(spaces(0, 0), (1, None))
+  assert_eq(spaces(1, 1), (2, Some("space")))
+  assert_eq(spaces(2, 2), (4, None))
+  assert_eq(spaces(1, 1), (2, Some("space")))
+  assert_eq(md.raw_line_reader(@tokenizer.Line::new("x"))(0, 0), (1, Some("2")))
+  assert_eq(calls, ["    ", "x"])
+}
+
+///|
+test "incremental fences preserve the cursor after rewinding into a previous token" {
+  let calls = []
+  let md = @markdown.State::new(resolve_fence=_ => {
+    Some(
+      @markdown.FencedMode::from_reader(_ => {
+        (start, pos) => {
+          calls.push((start, pos))
+          if start == 1 && pos == 1 {
+            (0, None)
+          } else {
+            (start + 1, Some("child"))
+          }
+        }
+      }),
+    )
+  })
+  ignore(md.tokenize_line("~~~demo"))
+  let result = md.tokenize_line("xy")
+  assert_eq(calls, [(0, 0), (1, 1), (1, 0)])
+  assert_eq(result.last().unwrap().style, Some("child"))
+}
+
+///|
+test "a bounded Markdown fence respects the physical and virtual start" {
+  for
+    (text, cut, origin, expected) in [
+      ("{{x}}  ~~~", 5, 0, "comment"),
+      ("{{x}}  ~~~", 5, 5, "em"),
+      ("    ~~~", 3, 0, "comment"),
+    ] {
+    let md = @markdown.State::new()
+    ignore(md.tokenize_line("~~~javascript"))
+    ignore(md.tokenize_line("/*"))
+    let line = @tokenizer.Line::new(text, start=origin).segment(
+      cut,
+      text.length(),
+    )
+    let read = md.raw_line_reader(line)
+    for pos = 0; pos < line.text.length(); {
+      let (end, _) = read(pos, pos)
+      assert_true(end > pos)
+      continue end
+    }
+    assert_eq(md.tokenize_line("*next*")[0].style, Some(expected))
+  }
+}
+
+///|
+test "bounded emphasis and SETEXT consult the physical prefix" {
+  let s = @markdown.State::new()
+  let r = s.raw_line_reader(@tokenizer.Line::new("a_b_c").segment(1, 5))
+  assert_eq(r(0, 0).1, None)
+  let heading = @markdown.State::new().raw_line_reader(
+    @tokenizer.Line::new("x[id]: /u").segment(1, 9),
+    next_line="===",
+  )
+  assert_eq(heading(0, 0).1, Some("header header-1"))
+}
+
+///|
+test "incremental Markdown fences only advance on delegated tokens" {
+  let seen = []
+  let md = @markdown.State::new(resolve_fence=_ => {
+    Some(
+      @markdown.FencedMode::from_reader(source => {
+        (_, _) => {
+          seen.push(source.text)
+          (source.text.length(), Some("child"))
+        }
+      }),
+    )
+  })
+  for line in ["~~~custom", "a", "   ", "", "b", "~~~"] {
+    ignore(md.tokenize_line(line))
+  }
+  assert_eq(seen, ["a", "b"])
+}
+
+///|
+test "a fenced JavaScript callback rewinds before its fragment" {
+  let md = @markdown.State::new()
+  ignore(md.tokenize_line("~~~javascript"))
+  let r = md.raw_line_reader(
+    @tokenizer.Line::new("name.ignored", start=2).segment(1, 4),
+  )
+  assert_eq(r(-2, -1), (3, Some("variable")))
+}
+
+///|
+test "a custom Markdown fence keeps its callback when a bounded reader rewinds" {
+  for cut in [0, 1] {
+    let opens = []
+    let md = @markdown.State::new(resolve_fence=_ => {
+      Some(
+        @markdown.FencedMode::from_reader(source => {
+          opens.push(source.text)
+          let mut pending = false
+          (start, pos) => {
+            if pos == start {
+              pending = true
+              (pos - 1, None)
+            } else {
+              (start + 1, Some(if pending { "resumed" } else { "fresh" }))
+            }
+          }
+        }),
+      )
+    })
+    ignore(md.tokenize_line("~~~custom"))
+    let read = md.raw_line_reader(@tokenizer.Line::new("abc!").segment(cut, 3))
+    let start = 1 - cut
+    let (rewound, _) = read(start, start)
+    assert_eq(read(start, rewound), (2 - cut, Some("resumed")))
+    assert_eq(opens, [if cut == 0 { "abc" } else { "bc" }])
+  }
+}
+
+///|
+test "a Markdown definition depends on the visible right edge" {
+  let doc = " [x]: a\u2028z"
+  let physical = @tokenizer.Line::new(doc)
+  let state = @markdown.State::new()
+  let independent = @markdown.State::new()
+  for right in [2, 5, 8, 6, 4, 7] {
+    let source = physical.segment(right - 1, right)
+    let read = state.raw_line_reader(
+      source,
+      next_line="===",
+      detached_stream=true,
+    )
+    let (_, style) = read(0, 0)
+    let reference = independent.raw_line_reader(
+      @tokenizer.Line::new(doc.unsafe_view(start=0, end=right).to_owned()),
+      next_line="===",
+      detached_stream=true,
+    )
+    assert_eq(style, reference(right - 1, right - 1).1, msg=right.to_string())
+  }
+}
+
+///|
 test "plain fences use the opener's whitespace and a delegated mode retains its callbacks" {
   for ws in ["\u{A0}", "\u{2003}", "\u{B}", "\u{2028}"] {
     let plain = @markdown.State::new()
@@ -364,6 +554,63 @@ test "plain fences use the opener's whitespace and a delegated mode retains its 
     ignore(js.tokenize_line(ws + "~~~"))
     assert_true(styles(js.tokenize_line("*after*")).contains(Some("em")))
   }
+}
+
+///|
+test "a custom fenced reader can delegate a rewind to the physical JavaScript prefix" {
+  for cut in [0, 1] {
+    let js = @javascript.State::new()
+    let opened = []
+    let md = @markdown.State::new(resolve_fence=_ => {
+      Some(
+        @markdown.FencedMode::from_reader(source => {
+          opened.push(source.text)
+          let view = source.physical_view()
+          let offset = view.start_offset()
+          let scan = js.raw_line_reader(source)
+          (start, pos) => {
+            if start == pos && offset + pos == 1 && view.data().has_prefix("/*") {
+              (pos - 1, None)
+            } else if pos < 0 && offset + pos >= 0 {
+              // This custom reader chose to rewind beyond its own input.
+              let prefix = view
+                .data()
+                .unsafe_view(start=0, end=offset + view.length())
+              let read = js.raw_line_reader(
+                @tokenizer.Line::new(
+                  prefix.to_owned(),
+                  start=source.start + offset,
+                  tab_size=source.tab_size(),
+                ),
+              )
+              let (end, style) = read(offset + start, offset + pos)
+              (end - offset, style)
+            } else {
+              scan(start, pos)
+            }
+          }
+        }),
+      )
+    })
+    ignore(md.tokenize_line("~~~wrapped"))
+    let read = md.raw_line_reader(
+      @tokenizer.Line::new("/*abc!").segment(cut, 5),
+    )
+    let start = 1 - cut
+    let (rewound, _) = read(start, start)
+    assert_eq(read(start, rewound), (5 - cut, Some("comment")))
+    assert_eq(md.tokenize_line("z")[0].style, Some("comment"))
+    assert_eq(opened, [if cut == 0 { "/*abc" } else { "*abc" }, "z"])
+  }
+}
+
+///|
+test "a built-in JavaScript fence handles a physical rewind and its next comment line" {
+  let md = @markdown.State::new()
+  ignore(md.tokenize_line("~~~javascript"))
+  let read = md.raw_line_reader(@tokenizer.Line::new("/*abc!").segment(1, 5))
+  assert_eq(read(0, -1), (4, Some("comment")))
+  assert_eq(md.tokenize_line("z")[0].style, Some("comment"))
 }
 
 ///|

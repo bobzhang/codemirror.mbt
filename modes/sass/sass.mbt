@@ -408,23 +408,42 @@ pub fn State::tokenize_line(
   line : String,
   tab_size~ : Int32 = 8,
 ) -> Array[@tokenizer.Span] {
-  let source = @tokenizer.Line::new(line, tab_size~)
-  let trailing_start = Some(trailing_space_start(line))
+  let read = self.raw_line_reader(@tokenizer.Line::new(line, tab_size~))
   @lexer.spans_from_code_units(line, pos => {
-    let cursor : Cursor = {
-      line,
-      start: pos,
-      pos,
-      line_start: 0,
-      trailing_start,
-      indentation: () => source.indentation(),
-      lower: (text, a, b) => text[a:b].to_owned().to_lower(),
+    while true {
+      let (end, style) = read(pos, pos)
+      if end != pos {
+        break (end, style)
+      }
+    } nobreak {
+      abort("unreachable")
     }
-    let mut style = self.read(cursor)
-    while cursor.pos == pos {
-      style = self.read(cursor)
+  })
+}
+
+///|
+/// Read one Sass callback, including a zero-width transition into a new state.
+pub fn State::raw_line_reader(
+  self : State,
+  source : @tokenizer.Line,
+) -> (Int32, Int32) -> (Int32, String?) {
+  @lexer.absolute_line_reader(source, (line, offset) => {
+    let trailing_start = Some(
+      source.whitespace_start(source.text.length()) + offset,
+    )
+    (start, pos) => {
+      let cursor : Cursor = {
+        line,
+        start,
+        pos,
+        line_start: source.start + offset,
+        trailing_start,
+        indentation: () => source.indentation(),
+        lower: (a, b) => @lexer.token_text(line, a, b).to_lower(),
+      }
+      let style = self.read(cursor)
+      (cursor.pos, style)
     }
-    (cursor.pos, style)
   })
 }
 

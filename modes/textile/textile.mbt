@@ -433,13 +433,28 @@ pub fn State::tokenize_line(
     self.blank()
   }
   @lexer.spans_from_code_units(line, pos => {
-    let cur : Cursor = { line, pos, }
+    let cur : Cursor = { line: line[:], pos, }
     let mut style = self.read(cur, pos == 0)
     while cur.pos == pos {
       // Optional attributes, layout length and table cells hand off at the same offset.
       style = run(self.mode, cur, self)
     }
     (cur.pos, style)
+  })
+}
+
+///|
+/// A single Textile callback. Its tokenizer can hand off at the same position.
+pub fn State::raw_line_reader(
+  self : State,
+  source : @tokenizer.Line,
+) -> (Int32, Int32) -> (Int32, String?) {
+  @lexer.absolute_line_reader(source, (line, offset) => {
+    (_, pos) => {
+      let cur : Cursor = { line, pos, }
+      let style = self.read(cur, pos == source.start + offset)
+      (cur.pos, style)
+    }
   })
 }
 

@@ -11,9 +11,9 @@ pub fn State::new() -> State {
 }
 
 ///|
-fn variable_end(line : String, pos : Int32) -> Int32? {
+fn variable_end(line : StringView, pos : Int32) -> Int32? {
   let start = if line.get(pos) == Some('{') { pos + 1 } else { pos }
-  let end = @lexer.take_while(line, start, @lexer.ascii_word)
+  let end = @lexer.take_while_view(line, start, @lexer.ascii_word)
   guard end > start else { return None }
   Some(if line.get(end) == Some('}') { end + 1 } else { end })
 }
@@ -21,7 +21,7 @@ fn variable_end(line : String, pos : Int32) -> Int32? {
 ///|
 fn State::read_string(
   self : State,
-  line : String,
+  line : StringView,
   start : Int32,
   quote : UInt16,
 ) -> (Int32, String?) {
@@ -42,11 +42,38 @@ fn State::read_string(
 ///|
 fn State::read_token(
   self : State,
-  input : @lexer.Input,
+  line : StringView,
+  width : (UInt16) -> Int32,
   pos : Int32,
 ) -> (Int32, String?) {
-  let line = input.line
-  let end = @tokenizer.whitespace_end(line, pos)
+  if pos < 0 {
+    // next() returns the empty charAt and advances by one. Regex matches use
+    // a sliced suffix, while eatWhile tests the actual signed position.
+    if self.quote is Some(q) {
+      return self.read_string(line, pos, q)
+    }
+    let next = pos + 1
+    let from = if next < 0 { (line.length() + next).max(0) } else { next }
+    let word = @lexer.take_while_view(line, from, @tokenizer.is_space)
+    let end = @lexer.take_while_view(line, word, @lexer.ascii_word)
+    if end > word {
+      if line.get(end) == Some('(') {
+        return (next + (end - from), Some("def"))
+      }
+      if line.get(end) == Some(' ') && line.get(end + 1) == Some('(') {
+        return (next + (end - from) + 1, Some("def"))
+      }
+    }
+    return (
+      if next < 0 {
+        next
+      } else {
+        @lexer.take_while_view(line, next, c => @lexer.ascii_word(c) || c == '-')
+      },
+      None,
+    )
+  }
+  let end = @lexer.take_while_view(line, pos, @tokenizer.is_space)
   if end > pos {
     return (end, None)
   }
@@ -58,7 +85,7 @@ fn State::read_token(
       None => (pos, None)
     }
   }
-  let end = pos + (input.width)(c)
+  let end = pos + width(c)
   if c == '$' {
     return match variable_end(line, end) {
       Some(close) => (close, Some("variable-2"))
@@ -73,10 +100,15 @@ fn State::read_token(
     '\'' | '"' => self.read_string(line, end, c)
     '(' | ')' => (end, Some("bracket"))
     '0'..<='9' =>
-      (@lexer.take_while(line, end, u => u is ('0'..<='9')), Some("number"))
+      (
+        @lexer.take_while_view(line, end, u => u is ('0'..<='9')),
+        Some("number"),
+      )
     'a'..<='z' | 'A'..<='Z' | '_' => {
-      let name_end = @lexer.take_while(line, end, @lexer.ascii_word)
-      let args = @lexer.take_while(line, name_end, u => u == ' ' || u == '\t')
+      let name_end = @lexer.take_while_view(line, end, @lexer.ascii_word)
+      let args = @lexer.take_while_view(line, name_end, u => {
+        u == ' ' || u == '\t'
+      })
       if line.get(args) == Some('(') {
         (args, Some("def"))
       } else {
@@ -93,7 +125,9 @@ pub fn State::tokenize_line(
   self : State,
   line : String,
 ) -> Array[@tokenizer.Span] {
-  @lexer.tokenize_line(line, (input, pos) => self.read_token(input, pos))
+  @tokenizer.spans(line, pos => {
+    self.read_token(line, @tokenizer.scalar_width, pos)
+  }).collect()
 }
 
 ///|
@@ -101,4 +135,16 @@ pub fn State::tokenize_line(
 pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
   let state = State::new()
   @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
+}
+
+///|
+/// Advance exactly one CMake editor token. An enclosing language may skip
+/// positions on this line (for example, to consume its own interpolation).
+pub fn State::raw_line_reader(
+  self : State,
+  line : @tokenizer.Line,
+) -> (Int32, Int32) -> (Int32, String?) {
+  @lexer.absolute_line_reader(line, (text, _) => {
+    (_, pos) => self.read_token(text, _ => 1, pos)
+  })
 }

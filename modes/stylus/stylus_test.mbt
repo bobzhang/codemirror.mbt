@@ -96,3 +96,39 @@ test "attribute bracket matching uses the exact tag spelling and accepts a prefi
   assert_eq(words(@stylus.State::new(), "p [pre]")[0], ("p", Some("atom")))
   assert_eq(words(@stylus.State::new(), "P [pre]")[0], ("P", Some("tag")))
 }
+
+///|
+test "raw token slices preserve signed and split-scalar editor classification" {
+  let read = @stylus.State::new().raw_line_reader(@tokenizer.Line::new("if"))
+  assert_eq(read(-1, 0), (2, Some("variable-2")))
+}
+
+///|
+test "a held start can read the token prefix before a fragment" {
+  let state = @stylus.State::new()
+  let read = state.raw_line_reader(@tokenizer.Line::new("if").segment(1, 2))
+  assert_eq(read(-1, 0), (1, Some("keyword")))
+}
+
+///|
+test "a fragment following a Stylus assignment retains the physical first word" {
+  let s = @stylus.State::new()
+  let read = s.raw_line_reader(@tokenizer.Line::new("x = a").segment(4, 5))
+  assert_eq(read(0, 0), (1, Some("variable-2")))
+}
+
+///|
+test "a Stylus bracket word becomes an attribute at its visible match end" {
+  for (text, start, hit) in [("div x [  divx", 0, 12), ("div   ] xx", 0, 7)] {
+    let full = @tokenizer.Line::new(text)
+    let state = @stylus.State::new()
+    for right in [3, hit - 1, hit, text.length(), hit - 1, 3] {
+      let read = state.raw_line_reader(full.segment(start, right))
+      assert_eq(
+        read(0, 0).1,
+        Some(if right >= hit { "atom" } else { "tag" }),
+        msg=text + right.to_string(),
+      )
+    }
+  }
+}

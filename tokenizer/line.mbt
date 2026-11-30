@@ -29,11 +29,12 @@ priv struct Columns {
 /// has one column per additional code unit, as in an editor StringStream.
 fn Columns::at(self : Columns, offset : Int32) -> Int32 {
   let end = offset.clamp(min=0, max=self.text.length())
+  let size = if self.tab_size == 0 { 8 } else { self.tab_size }
   let mut extra = self.tabs.last().map(t => t.1).unwrap_or(0)
   if end > self.scanned {
     for i in self.scanned..<end {
       if self.text[i] == '\t' {
-        extra += self.tab_size - (i + extra) % self.tab_size - 1
+        extra += size - (i + extra) % size - 1
         self.tabs.push((i + 1, extra))
       }
     }
@@ -57,11 +58,7 @@ pub fn Line::new(
 ) -> Line {
   let columns : Columns = {
     text,
-    tab_size: if tab_size == 0 {
-      8
-    } else {
-      tab_size
-    },
+    tab_size,
     block_comments: None,
     space_run: (0, 0),
     searches: None,
@@ -457,4 +454,10 @@ pub fn Line::whitespace_start(self : Line, at : Int32) -> Int32 {
   }
   physical.space_run = (i, end)
   i - self.offset
+}
+
+///|
+/// The caller-supplied tab size, including zero, passed to embedded readers.
+pub fn Line::tab_size(self : Line) -> Int32 {
+  self.columns.tab_size
 }

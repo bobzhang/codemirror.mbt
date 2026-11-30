@@ -378,7 +378,7 @@ fn end_of_line(stream : Stream) -> Bool {
 
 ///|
 fn first_word_of_line(line : String) -> String {
-  first_word(line, simple=true)
+  first_word(line[:], simple=true)
 }
 
 ///|

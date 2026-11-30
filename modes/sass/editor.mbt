@@ -6,13 +6,13 @@ impl @mode.ModeState for State with fn copy(self) {
 ///|
 impl @mode.ModeState for State with fn token(self, stream) {
   let cursor : Cursor = {
-    line: stream.string,
+    line: stream.string[:],
     start: stream.start,
     pos: stream.pos,
     line_start: stream.line_start,
     trailing_start: None,
     indentation: () => stream.indentation(),
-    lower: (line, a, b) => @js.to_lower(@js.str_slice(line, a, b)),
+    lower: (a, b) => @js.to_lower(@js.str_slice(stream.string, a, b)),
   }
   let style = self.read(cursor)
   stream.pos = cursor.pos
