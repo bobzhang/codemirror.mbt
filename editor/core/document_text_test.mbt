@@ -38,6 +38,23 @@ test "raw JS code units do not move a neighbouring scalar boundary" {
 }
 
 ///|
+test "a selection stays on a scalar boundary when an edit joins JS surrogate halves" {
+  let p = ch => @core.Pos::new(0, ch)
+  let raw = @core.Doc::new("😀")
+  let high = raw.get_range(p(0), p(1))
+  let low = raw.get_range(p(1), p(2))
+  let doc = @text.Document::new(high + "x" + low + "!")
+  doc.set_selection(p(2), head=p(1))
+  doc.replace_range("", p(1), to=p(2))
+  assert_eq(doc.get_value(), "😀!")
+  assert_true(doc.selection().anchor == p(0))
+  assert_true(doc.selection().head == p(0))
+  doc.replace_range("a", doc.selection().head)
+  assert_eq(doc.get_value(), "a😀!")
+  assert_true(doc.selection().head == p(1))
+}
+
+///|
 test "tree and standalone documents agree through a sequence of multiline edits" {
   let input = "a😀z\n\nlast"
   let tree = @core.Doc::new(input)

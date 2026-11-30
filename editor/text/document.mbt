@@ -132,5 +132,8 @@ pub fn Document::replace_range(
     self.lines.truncate(new_size)
   }
   inserted[:].blit_to(self.lines, dst_offset=from.line)
-  self.selection = edit.map_range(self.selection)
+  self.set_selection(
+    edit.map_pos(self.selection.anchor),
+    head=edit.map_pos(self.selection.head),
+  )
 }
