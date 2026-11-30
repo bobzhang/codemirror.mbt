@@ -14,9 +14,17 @@ pub fn register() -> Unit
 
 pub fn tokenize(String, tab_size? : Int32) -> Array[Array[@tokenizer.Span]]
 
+pub fn with_tags(Map[String, ((String) -> String, Int32) -> EmbeddedMode?], indent_unit? : Int32) -> EmbeddedMode
+
 // Errors
 
 // Types and methods
+pub struct EmbeddedMode {
+  read : (@tokenizer.Line) -> (Int32, Int32) -> (Int32, String?)
+  indent : (String, String?) -> Int32?
+}
+pub fn EmbeddedMode::new((@tokenizer.Line) -> (Int32, Int32) -> (Int32, String?), indent? : (String, String?) -> Int32?) -> Self
+
 pub struct State {
   // private fields
 }
@@ -28,5 +36,6 @@ pub fn State::raw_line_reader(Self, @tokenizer.Line) -> (Int32, Int32) -> (Int32
 pub fn State::tokenize_line(Self, String, tab_size? : Int32) -> Array[@tokenizer.Span]
 
 // Type aliases
+pub type TagFactory = ((String) -> String, Int32) -> EmbeddedMode?
 
 // Traits

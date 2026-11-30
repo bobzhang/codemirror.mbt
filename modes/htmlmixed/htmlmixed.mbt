@@ -2,6 +2,7 @@
 priv enum Child {
   JavaScript(@javascript.State)
   Css(@css.State)
+  Custom(EmbeddedMode)
   Plain
 }
 
@@ -11,6 +12,7 @@ pub struct State {
   priv routing : Routing
   priv mut embedded : (Closing, Child)?
   priv indent_unit : Int32
+  priv mut tags : Map[String, TagFactory]?
 }
 
 ///|
@@ -26,6 +28,7 @@ pub fn State::new(
     routing: { in_tag: None, },
     embedded: None,
     indent_unit,
+    tags: None,
   }
 }
 
@@ -50,6 +53,7 @@ fn Child::reader(
         let read = s.line_reader(source)
         (_, pos) => read(pos)
       }
+    Custom(m) => (m.read)(source)
     Plain => (_, _) => (source.text.length(), None)
   }
 }
@@ -197,25 +201,45 @@ fn State::reader(
       return (end, style)
     }
     let current = @lexer.token_text(source.physical_view(), start, end)
-    let tag = () => self.html.tag_name().map(n => n.to_lower())
+    let tag = () => {
+      self.html
+      .tag_name()
+      .map(n => {
+        if self.tags is Some(_) {
+          @case_mapping.lowercase(n[:])
+        } else {
+          n.to_lower()
+        }
+      })
+    }
     if self.routing.observe(
         style,
         current,
         tag,
         end >= line.length(),
-        default_tag,
-        default_mode,
+        n => default_tag(n) || (self.tags is Some(tags) && tags.contains(n)),
+        (name, attrs) => {
+          let base = self.html.indent("").unwrap_or(0)
+          if self.tags is Some(tags) &&
+            tags.get(name) is Some(create) &&
+            create(attr => attr_value(attrs, attr), base) is Some(child) {
+            return Custom(child)
+          }
+          if !default_tag(name) {
+            return Plain
+          }
+          match default_mode(name, attrs) {
+            "javascript" =>
+              JavaScript(
+                @javascript.State::new(indent_unit=self.indent_unit, base~),
+              )
+            "css" => Css(@css.State::new(indent_unit=self.indent_unit, base~))
+            _ => Plain
+          }
+        },
+        Plain,
       )
-      is Some((name, mode)) {
-      let base = self.html.indent("").unwrap_or(0)
-      let child : Child = match mode {
-        "javascript" =>
-          JavaScript(
-            @javascript.State::new(indent_unit=self.indent_unit, base~),
-          )
-        "css" => Css(@css.State::new(indent_unit=self.indent_unit, base~))
-        _ => Plain
-      }
+      is Some((name, child)) {
       self.embedded = Some((Closing::named(name), child))
       active_reader = None
     }
@@ -240,6 +264,7 @@ pub fn State::indent(
     return match child {
       JavaScript(s) => s.indentation(text_after)
       Css(s) => Some(s.indent(text_after))
+      Custom(m) => (m.indent)(text_after, full_line)
       Plain => None
     }
   }
@@ -256,4 +281,39 @@ pub fn tokenize(
   @tokenizer.lines(text)
   .map(line => state.tokenize_line(line, tab_size~))
   .collect()
+}
+
+///|
+/// A stateful embedded mode. The reader receives one physical line, then
+/// the original token start and current UTF-16 position for each callback.
+pub struct EmbeddedMode {
+  read : (@tokenizer.Line) -> (Int32, Int32) -> (Int32, String?)
+  indent : (String, String?) -> Int32?
+}
+
+///|
+pub fn EmbeddedMode::new(
+  read : (@tokenizer.Line) -> (Int32, Int32) -> (Int32, String?),
+  indent~ : (String, String?) -> Int32? = (_, _) => None,
+) -> EmbeddedMode {
+  { read, indent, }
+}
+
+///|
+/// Read attributes and the base indentation after an opening tag. Return
+/// None to keep HTMLMixed's normal script or style choice.
+pub type TagFactory = ((String) -> String, Int32) -> EmbeddedMode?
+
+///|
+/// Create an HTMLMixed reader with additional literal tag names or custom
+/// script and style language rules. Each matching opening creates a child.
+pub fn with_tags(
+  tags : Map[String, TagFactory],
+  indent_unit~ : Int32 = 2,
+) -> EmbeddedMode {
+  let state = State::new(indent_unit~)
+  state.tags = Some(tags.copy())
+  EmbeddedMode::new(line => state.raw_line_reader(line), indent=(after, full) => {
+    state.indent(after, full_line?=full)
+  })
 }

@@ -220,3 +220,39 @@ pub fn tokenize(
   .map(line => state.tokenize_line(line, tab_size~))
   .collect()
 }
+
+///|
+/// Read the bare Handlebars tag mode as an embedded editor would. A new
+/// physical line gets its own reader while the current tag phase survives.
+pub fn tag_reader() -> (@tokenizer.Line) -> (Int32, Int32) -> (Int32, String?) {
+  let tags : Tags = { phase: Text, }
+  source => {
+    let line = source.text
+    let mut failed : (Int32, Int32)? = None
+    (_, pos) => {
+      let from = if pos < 0 {
+        (line.length() + pos).max(0)
+      } else {
+        pos.min(line.length())
+      }
+      if tags.phase is Expression &&
+        failed is Some((lo, hi)) &&
+        lo <= from &&
+        from < hi &&
+        (from - lo) % 3 == 0 {
+        return (pos + 1, None)
+      }
+      let (end, style) = tags.read(line[:], from)
+      if style is None && end - from > 1 {
+        // The complete run of parent paths has no following name. The bare
+        // editor mode still emits a separate callback for every code unit.
+        failed = Some((from, end))
+        (pos + 1, None)
+      } else if end == from && pos < line.length() {
+        (pos + 1, style)
+      } else {
+        (pos + (end - from), style)
+      }
+    }
+  }
+}
