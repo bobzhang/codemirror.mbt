@@ -1,0 +1,8 @@
+import {
+  "bobzhang/codemirror-lang/lexer",
+  "bobzhang/codemirror-lang/modes/clike",
+  "bobzhang/codemirror-lang/modes/htmlmixed",
+  "bobzhang/codemirror-lang/tokenizer",
+}
+
+supported_targets = "js+native+wasm-gc"

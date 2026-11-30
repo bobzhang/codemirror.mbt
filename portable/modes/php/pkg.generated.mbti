@@ -1,0 +1,31 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "bobzhang/codemirror-lang/modes/php"
+
+import {
+  "bobzhang/codemirror-lang/tokenizer",
+}
+
+// Values
+pub fn tokenize(String, start_open? : Bool, tab_size? : Int32) -> Array[Array[@tokenizer.Span]]
+
+// Errors
+
+// Types and methods
+pub struct Routing[P] {
+  // private fields
+}
+pub fn[P] Routing::active(Self[P]) -> P?
+pub fn[P] Routing::copy_for_editor(Self[P], (P) -> P) -> Self[P]
+pub fn[P] Routing::new(P?, in_token~ : (P) -> Bool, at_top~ : (P) -> Bool) -> Self[P]
+pub fn[P] Routing::read(Self[P], String, Int32, Bool, () -> P, (P) -> (Int32, String?), () -> (Int32, String?), (Int32) -> StringView) -> (Int32, String?)
+
+pub struct State {
+  // private fields
+}
+pub fn State::indent(Self, String, full_line? : String) -> Int32?
+pub fn State::new(start_open? : Bool, indent_unit? : Int32) -> Self
+pub fn State::tokenize_line(Self, String, tab_size? : Int32) -> Array[@tokenizer.Span]
+
+// Type aliases
+
+// Traits

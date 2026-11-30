@@ -1,4 +1,7 @@
 ///|
+let tag_languages : Json = @shared.tag_options()
+
+///|
 /// Editor hosts may replace the visible string on every callback. Native
 /// indexOf searches that window at its actual offset without copying it.
 fn find_editor_literal(line : String, literal : String, from : Int32) -> Int32? {
@@ -15,7 +18,7 @@ fn mustache_overlay() -> @mode.Mode {
   let stop = @js.RegExp::new("}}|[\\r\\n\\u2028\\u2029]", flags="g")
   @mode.Mode::stateless("vue-template-overlay", stream => {
     let line = stream.string
-    let (end, style) = read_mustache(
+    let (end, style) = @shared.read_mustache(
       line,
       stream.pos,
       from => {

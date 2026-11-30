@@ -5,12 +5,13 @@ priv enum Pending {
 }
 
 ///|
-priv struct Routing[P] {
-  mut inside : Bool
-  mut php : P?
-  mut pending : Pending?
-  in_token : (P) -> Bool
-  at_top : (P) -> Bool
+/// Keep the active PHP child and pending HTML token when a host interleaves the modes.
+pub struct Routing[P] {
+  priv mut inside : Bool
+  priv mut php : P?
+  priv mut pending : Pending?
+  priv in_token : (P) -> Bool
+  priv at_top : (P) -> Bool
 }
 
 ///|
@@ -23,7 +24,7 @@ fn slice_index(line : String, pos : Int32) -> Int32 {
 }
 
 ///|
-fn[P] Routing::read(
+pub fn[P] Routing::read(
   self : Routing[P],
   line : String,
   pos : Int32,
@@ -84,4 +85,31 @@ fn[P] Routing::read(
     return (end - (cur.length() - open), style)
   }
   (end, style)
+}
+
+///|
+pub fn[P] Routing::new(
+  php : P?,
+  in_token~ : (P) -> Bool,
+  at_top~ : (P) -> Bool,
+) -> Routing[P] {
+  { inside: php is Some(_), php, pending: None, in_token, at_top, }
+}
+
+///|
+/// Copy the active child using its editor copy operation. An interrupted HTML token retains its remaining offset and style.
+pub fn[P] Routing::copy_for_editor(
+  self : Routing[P],
+  copy : (P) -> P,
+) -> Routing[P] {
+  { ..self, php: self.php.map(copy), }
+}
+
+///|
+pub fn[P] Routing::active(self : Routing[P]) -> P? {
+  if self.inside {
+    self.php
+  } else {
+    None
+  }
 }
