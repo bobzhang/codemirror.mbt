@@ -8,12 +8,15 @@ priv enum Phase {
 ///|
 pub struct State {
   priv mut phase : Phase
+  // A bare underscore run emits one operator per editor callback. Remember
+  // the lookup that ruled out a following pattern name for the entire run.
+  priv mut bare_run : (String, Int32, Int32)?
 }
 
 ///|
 /// Start highlighting a Mathematica notebook or source file.
 pub fn State::new() -> State {
-  { phase: Base, }
+  { phase: Base, bare_run: None, }
 }
 
 ///|
@@ -235,6 +238,7 @@ pub fn State::tokenize_line(
   self : State,
   line : String,
 ) -> Array[@tokenizer.Span] {
+  self.bare_run = None
   let result : Array[@tokenizer.Span] = []
   for
     span in @tokenizer.spans(line, pos => {
@@ -266,7 +270,7 @@ pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
 
 ///|
 pub fn State::copy(self : State) -> State {
-  { ..self, }
+  { phase: self.phase, bare_run: None, }
 }
 
 ///|
@@ -276,8 +280,23 @@ pub fn State::read_token(
   line : String,
   pos : Int32,
 ) -> (Int32, String?) {
+  // Literal searches resolve negative host cursors relative to the end.
+  let at = if pos < 0 { (line.length() + pos).max(0) } else { pos }
+  if self.bare_run is Some((text, from, until)) {
+    if self.phase is Base &&
+      from <= at &&
+      at < until &&
+      physical_equal(text, line) {
+      if at + 1 == until {
+        self.bare_run = None
+      }
+      return (pos + 1, Some("operator"))
+    }
+    self.bare_run = None
+  }
   let (end, style) = self.read(line, pos, _ => 1)
-  if style == Some("operator") && end > pos + 1 {
+  if style == Some("operator") && end > pos && end - pos > 1 {
+    self.bare_run = Some((line, at, at + (end - pos)))
     (pos + 1, style)
   } else {
     (end, style)

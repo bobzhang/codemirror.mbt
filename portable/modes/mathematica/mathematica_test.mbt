@@ -77,3 +77,21 @@ test "a raw callback consumes one bare underscore or the entire named pattern" {
   }
   assert_eq(state.read_token("___Integer", 0), (10, Some("variable-2")))
 }
+
+///|
+test "bare underscore runs support repeated raw callbacks and replacing the line" {
+  let state = @mathematica.State::new()
+  let n = 16384
+  let line = "_".repeat(n)
+  for pos in 0..<n {
+    assert_eq(state.read_token(line, pos), (pos + 1, Some("operator")))
+  }
+  for pos in -5..<-1 {
+    assert_eq(state.read_token("____!", pos), (pos + 1, Some("operator")))
+  }
+  ignore(state.read_token("____", 0))
+  assert_eq(state.read_token("___x", 1), (4, Some("variable-2")))
+  ignore(state.read_token("____", 0))
+  assert_eq(state.read_token("___", 1), (2, Some("operator")))
+  assert_eq(state.read_token("___", 0), (1, Some("operator")))
+}
