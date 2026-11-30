@@ -232,3 +232,27 @@ fn Cursor::empty() -> Cursor {
     width: _ => 1,
   }
 }
+
+///|
+/// Prepare a mode with a word-character predicate and independent JSON and
+/// TypeScript flags. Fresh documents reuse this parser configuration.
+pub fn State::configured(
+  dialect~ : Dialect,
+  indent_unit~ : Int32,
+  statement_indent? : Int32,
+  track_scope~ : Bool,
+  double_indent_switch~ : Bool,
+  json~ : Bool,
+  jsonld~ : Bool,
+  word_at? : (String, Int32) -> Bool,
+) -> State {
+  let conf = configuration(
+    dialect,
+    indent_unit,
+    statement_indent,
+    track_scope,
+    double_indent_switch,
+    word_at.unwrap_or(default_word),
+  )
+  State::with_config({ ..conf, json_mode: json, jsonld_mode: jsonld, }, 0)
+}

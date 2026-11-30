@@ -154,7 +154,11 @@ test "false arrows inside comments in sibling scripts cannot name parameters in 
   let scripts = ("<script>" + js + "</script>").repeat(1200)
   let html = @htmlmixed.State::new().tokenize_line(scripts)
   assert_eq(html.filter(t => t.style == Some("keyword")).length(), 1200)
-  for dialect in [@javascript.JavaScript, @javascript.TypeScript] {
+  for
+    dialect in [
+      @javascript.Dialect::JavaScript,
+      @javascript.Dialect::TypeScript,
+    ] {
     let state = @javascript.State::new(dialect~)
     let h = @handlebars.State::new(base=source => state.line_reader(source))
     let mixed = (js + "{{!x}}").repeat(1200)
@@ -167,7 +171,11 @@ test "false arrows inside comments in sibling scripts cannot name parameters in 
 ///|
 test "a template can resume a JS arrow candidate at an earlier column on the next line" {
   for gap in [0, 80] {
-    for dialect in [@javascript.JavaScript, @javascript.TypeScript] {
+    for
+      dialect in [
+        @javascript.Dialect::JavaScript,
+        @javascript.Dialect::TypeScript,
+      ] {
       let js = @javascript.State::new(dialect~)
       let s = @handlebars.State::new(base=source => js.line_reader(source))
       let first = "const f=x=>{{!/" + " ".repeat(gap) + "}}/y=>/;"

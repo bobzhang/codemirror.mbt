@@ -181,3 +181,58 @@ fn Config::standard(
     },
   }
 }
+
+///|
+/// Additional keywords in the Cython dialect.
+pub fn cython_extra_words() -> Iter[String] {
+  cython_keywords.iter()
+}
+
+///|
+/// Prepare independent documents with a shared set of lexical matchers.
+/// Extra operators run before the ordinary operator rule. Word patterns receive
+/// the full keyword or builtin list if it contains non-identifier entries.
+pub fn state_factory(
+  dialect~ : Dialect,
+  indent_unit~ : Int32,
+  hanging_indent~ : Int32,
+  single_line_string_errors~ : Bool,
+  leading_operators~ : Array[Matcher],
+  operator? : Matcher,
+  delimiters? : Matcher,
+  identifiers? : Matcher,
+  extra_keywords~ : Array[String],
+  extra_builtins~ : Array[String],
+  word_pattern~ : (Array[String]) -> Matcher,
+) -> (Int32) -> State {
+  let base = Config::standard(
+    dialect, indent_unit, hanging_indent, single_line_string_errors,
+  )
+  fn matcher(words : Array[String]) -> Matcher {
+    if words.all(w => {
+        !w.is_empty() &&
+        @lexer.take_while(w, 0, @lexer.ascii_word) == w.length()
+      }) {
+      vocabulary(words)
+    } else {
+      word_pattern(words)
+    }
+  }
+  let conf = {
+    ..base,
+    operators: [..leading_operators, operator.unwrap_or(operator_length)],
+    delimiters: delimiters.unwrap_or(base.delimiters),
+    identifiers: identifiers.unwrap_or(base.identifiers),
+    keywords: if extra_keywords.is_empty() {
+      base.keywords
+    } else {
+      matcher(keyword_list(base.py3, extra_keywords))
+    },
+    builtins: if extra_builtins.is_empty() {
+      base.builtins
+    } else {
+      matcher(builtin_list(base.py3, extra_builtins))
+    },
+  }
+  base => State::from_config(conf, base)
+}

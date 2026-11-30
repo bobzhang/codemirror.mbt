@@ -67,7 +67,8 @@ fn Stream::suffix_start(self : Stream) -> Int32 {
 }
 
 ///|
-type Matcher = (String, Int32) -> Int32?
+/// Match a token prefix at a UTF-16 offset and return its code-unit length.
+pub type Matcher = (String, Int32) -> Int32?
 
 ///|
 fn Stream::matches(

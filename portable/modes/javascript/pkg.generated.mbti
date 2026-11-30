@@ -1,0 +1,53 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "bobzhang/codemirror-lang/modes/javascript"
+
+import {
+  "bobzhang/codemirror-lang/tokenizer",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn allows_expression(String) -> Bool
+
+pub fn follows_quasi_brace(String, Int32) -> Bool
+
+pub fn tokenize(String, dialect? : Dialect, tab_size? : Int32) -> Array[Array[@tokenizer.Span]]
+
+// Errors
+
+// Types and methods
+pub(all) enum Dialect {
+  JavaScript
+  TypeScript
+  Json
+  JsonLd
+}
+
+pub struct ExpressionBoundary {
+  // private fields
+}
+pub fn ExpressionBoundary::can_end(Self) -> Bool
+pub fn ExpressionBoundary::copy(Self) -> Self
+pub fn ExpressionBoundary::new() -> Self
+pub fn ExpressionBoundary::push(Self, StringView, String?) -> Unit
+
+pub struct State {
+  // private fields
+}
+pub fn State::configured(dialect~ : Dialect, indent_unit~ : Int32, statement_indent? : Int32, track_scope~ : Bool, double_indent_switch~ : Bool, json~ : Bool, jsonld~ : Bool, word_at? : (String, Int32) -> Bool) -> Self
+pub fn State::copy(Self) -> Self
+pub fn State::expression_allowed(Self, String, Int32) -> Bool
+pub fn State::fresh(Self, base? : Int32) -> Self
+pub fn State::get_property(Self, String) -> @json.Json
+pub fn State::indentation(Self, String) -> Int32?
+pub fn State::lexical_indent(Self) -> Int32
+pub fn State::line_reader(Self, @tokenizer.Line) -> (Int32) -> (Int32, String?)
+pub fn State::new(dialect? : Dialect, indent_unit? : Int32, base? : Int32, track_scope? : Bool, statement_indent? : Int32, double_indent_switch? : Bool) -> Self
+pub fn State::raw_line_reader(Self, @tokenizer.Line) -> (Int32, Int32) -> (Int32, String?)
+pub fn State::read_raw(Self, String, Int32, Int32, line_start~ : Int32, indentation~ : () -> Int32, column~ : () -> Int32) -> (Int32, String?)
+pub fn State::skip_expression(Self) -> Unit
+pub fn State::tokenize_line(Self, String, tab_size? : Int32) -> Array[@tokenizer.Span]
+
+// Type aliases
+
+// Traits

@@ -27,7 +27,8 @@ fn operator_char(c : UInt16?) -> Bool {
 }
 
 ///|
-fn allows_expression(ty : String) -> Bool {
+/// Whether an expression can follow this CodeMirror token category.
+pub fn allows_expression(ty : String) -> Bool {
   ty
   is ("operator"
   | "sof"
@@ -50,7 +51,8 @@ fn allows_expression(ty : String) -> Bool {
 }
 
 ///|
-fn follows_quasi_brace(line : String, pos : Int32) -> Bool {
+/// Whether a template substitution opens immediately before the cursor.
+pub fn follows_quasi_brace(line : String, pos : Int32) -> Bool {
   let mut end = slice_index(line, pos)
   while end > 0 && @tokenizer.is_space(line[end - 1]) {
     end -= 1

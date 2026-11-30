@@ -1,62 +1,32 @@
 ///|
-impl @mode.ModeState for State with fn copy(self) {
-  { ..self, }
+priv struct EditorState(@shared.State)
+
+///|
+impl @mode.ModeState for EditorState with fn copy(self) {
+  EditorState(self.0.copy())
 }
 
 ///|
-impl @mode.ModeState for State with fn token(self, editor) {
-  let stream : Stream = {
-    line: editor.string,
-    pos: editor.pos,
-    start: editor.start,
-    width: _ => 1,
-    slice: (start, end) => @js.str_slice(editor.string, start, end),
-    closing_delimiter: (needle, from) => {
-      @tokenizer.closing_delimiter(editor.string, needle, from)
-    },
-    find_literal: (needle, from) => {
-      editor.string
-      .unsafe_view(start=from, end=editor.string.length())
-      .find(needle[:])
-      .map(i => from + i)
-    },
-    lowercase: @js.to_lower,
-    indentation: () => editor.indentation(),
-  }
-  let style = self.read(stream)
-  editor.pos = stream.pos
+impl @mode.ModeState for EditorState with fn token(self, stream) {
+  let (end, style) = self.0.read_raw(
+    stream.string,
+    stream.start,
+    stream.pos,
+    indentation=() => stream.indentation(),
+    lowercase=@js.to_lower,
+  )
+  stream.pos = end
   style
 }
 
 ///|
-impl @mode.ModeState for State with fn indent(self, text_after, _) {
-  Some(self.indent(text_after))
+impl @mode.ModeState for EditorState with fn indent(self, text_after, _) {
+  Some(self.0.indent(text_after))
 }
 
 ///|
-impl @mode.ModeState for State with fn get(self, key) {
-  match key {
-    "state" => Json::string(self.state)
-    "context" => context_json(self.context)
-    "stateArg" =>
-      match self.state_arg {
-        Some(s) => Json::string(s)
-        None => Json::null()
-      }
-    _ => Json::null()
-  }
-}
-
-///|
-fn context_json(c : Context) -> Json {
-  {
-    "type": Json::string(c.ty),
-    "indent": Json::number(c.indent.to_double()),
-    "prev": match c.prev {
-      Some(p) => context_json(p)
-      None => Json::null()
-    },
-  }
+impl @mode.ModeState for EditorState with fn get(self, key) {
+  self.0.get_property(key)
 }
 
 ///|
@@ -78,16 +48,19 @@ pub fn css_mode(config : @mode.ModeConfig, spec : @mode.ModeSpec) -> @mode.Mode 
     Scss | Less => Some("//")
     _ => spec.get_string("lineComment")
   }
-  let conf = configuration(
-    dialect,
-    spec.get_bool("inline"),
-    config.indent_unit,
-    spec.get_bool("allowNested"),
-    !(config.extra.get("highlightNonStandardPropertyKeywords") is Some(False)),
+  let template = @shared.State::new(
+    dialect~,
+    inline=spec.get_bool("inline"),
+    indent_unit=config.indent_unit,
+    allow_nested=spec.get_bool("allowNested"),
+    highlight_non_standard=!(config.extra.get(
+        "highlightNonStandardPropertyKeywords",
+      )
+      is Some(False)),
   )
   @mode.Mode::new(
     "css",
-    base => State::from_config(conf, base),
+    base => EditorState(template.fresh(base~)),
     has_indent=true,
     electric_chars="}",
     block_comment_start="/*",
@@ -105,7 +78,7 @@ pub fn css_mode(config : @mode.ModeConfig, spec : @mode.ModeSpec) -> @mode.Mode 
 }
 
 ///|
-fn key_set_json(words : Array[String]) -> Json {
+fn key_set_json(words : Iter[String]) -> Json {
   let o : Map[String, Json] = Map([])
   for w in words {
     o[@js.to_lower(w)] = Json::boolean(true)
@@ -122,19 +95,7 @@ fn mime_options(dialect : String, keys : Array[String]) -> Map[String, Json] {
     o["helperType"] = Json::string(dialect)
   }
   for k in keys {
-    o[k] = match k {
-      "documentTypes" => key_set_json(document_types_list)
-      "mediaTypes" => key_set_json(media_types_list)
-      "mediaFeatures" => key_set_json(media_features_list)
-      "mediaValueKeywords" => key_set_json(media_value_keywords_list)
-      "propertyKeywords" => key_set_json(property_keywords_list)
-      "nonStandardPropertyKeywords" =>
-        key_set_json(non_standard_property_keywords_list)
-      "fontProperties" => key_set_json(font_properties_list)
-      "counterDescriptors" => key_set_json(counter_descriptors_list)
-      "colorKeywords" => key_set_json(color_keywords_list)
-      _ => key_set_json(value_keywords_list)
-    }
+    o[k] = key_set_json(@shared.mime_words(k))
   }
   o
 }
