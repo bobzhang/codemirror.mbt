@@ -124,7 +124,8 @@ fn State::identifier_style(self : State, word : String) -> String? {
 }
 
 ///|
-fn State::read_token(
+/// Read one editor token and return its end offset in UTF-16 code units.
+pub fn State::read_token(
   self : State,
   line : String,
   pos : Int32,
@@ -235,4 +236,14 @@ pub fn State::tokenize_line(
 pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
   let state = State::new()
   @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
+}
+
+///|
+pub fn State::copy(self : State) -> State {
+  { ..self, }
+}
+
+///|
+pub fn vocabulary() -> (String, String, String) {
+  (keywords_str, builtin_str, atoms_str)
 }

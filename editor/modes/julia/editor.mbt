@@ -1,41 +1,41 @@
 ///|
-impl @mode.ModeState for State with fn copy(self) {
-  { ..self, scopes: self.scopes.copy(), }
+priv struct Editor {
+  state : State
 }
 
 ///|
-impl @mode.ModeState for State with fn token(self, stream) {
-  let cursor : Cursor = {
-    line: stream.string,
-    pos: stream.pos,
-    lookahead: None,
-    start: stream.start,
-    line_start: stream.line_start,
-    width: _ => 1,
-  }
-  let style = self.read(cursor)
-  stream.pos = cursor.pos
+impl @mode.ModeState for Editor with fn copy(self) {
+  { state: self.state.copy(), }
+}
+
+///|
+impl @mode.ModeState for Editor with fn token(self, stream) {
+  let (end, style) = self.state.read_token(
+    stream.string,
+    stream.pos,
+    stream.start,
+    stream.line_start,
+  )
+  stream.pos = end
   style
 }
 
 ///|
-impl @mode.ModeState for State with fn indent(self, after, _) {
-  Some(self.indentation(after))
+impl @mode.ModeState for Editor with fn indent(self, after, _) {
+  Some(self.state.indentation(after))
 }
 
 ///|
 pub fn register() -> Unit {
   let hint = @js.JsVal::array()
-  for list in [keywords_list, builtins_list] {
-    for w in list {
-      hint.push(@js.JsVal::from_string(w))
-    }
+  for word in @shared.hint_words() {
+    hint.push(@js.JsVal::from_string(word))
   }
   @mode.register_helper("hintWords", "julia", hint)
   @mode.define_mode("julia", (config, _) => {
     @mode.Mode::new(
       "julia",
-      _ => State::new(indent_unit=config.indent_unit),
+      _ => Editor::{ state: State::new(indent_unit=config.indent_unit), },
       has_indent=true,
       electric_input=@js.RegExp::new("\\b(end|else|catch|finally)\\b"),
       block_comment_start="#=",

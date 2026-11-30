@@ -175,3 +175,36 @@ pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
   let st = State::new()
   @tokenizer.lines(text).map(line => st.tokenize_line(line)).collect()
 }
+
+///|
+pub fn State::copy(self : State) -> State {
+  { ..self, }
+}
+
+///|
+pub fn State::from_options(
+  options : Map[String, Json],
+  multi_line_strings~ : Bool,
+) -> State {
+  {
+    styles: styles_from_spec(options),
+    multiline: multi_line_strings,
+    quote: None,
+  }
+}
+
+///|
+pub fn mime_definitions() -> Array[(String, String)] {
+  mime_specs.copy()
+}
+
+///|
+/// Read one editor token and return its end offset in UTF-16 code units.
+pub fn State::read_token(
+  self : State,
+  line : String,
+  pos : Int32,
+  word : (Int32) -> String,
+) -> (Int32, String?) {
+  self.read(line, pos, _ => 1, word)
+}

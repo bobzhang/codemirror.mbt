@@ -1,20 +1,27 @@
 ///|
-impl @mode.ModeState for State with fn copy(self) {
-  { ..self, }
+priv struct Editor {
+  state : State
 }
 
 ///|
-impl @mode.ModeState for State with fn token(self, stream) {
-  let (end, style) = self.read_token(stream.string, stream.pos, stream.start, _ => {
-    1
-  })
+impl @mode.ModeState for Editor with fn copy(self) {
+  { state: self.state.copy(), }
+}
+
+///|
+impl @mode.ModeState for Editor with fn token(self, stream) {
+  let (end, style) = self.state.read_token(
+    stream.string,
+    stream.pos,
+    stream.start,
+  )
   stream.pos = end
   style
 }
 
 ///|
-impl @mode.ModeState for State with fn indent(self, text_after, _line) {
-  Some(self.indent(text_after))
+impl @mode.ModeState for Editor with fn indent(self, text_after, _line) {
+  Some(self.state.indent(text_after))
 }
 
 ///|
@@ -24,19 +31,10 @@ pub fn dtd_mode(
 ) -> @mode.Mode {
   // The JS mode factory shares its last token kind between states from this
   // mode instance. Their declaration depths and multiline contexts are independent.
-  let last : Ref[Kind] = Ref(Unspecified)
+  let template = State::new(indent_unit=config.indent_unit)
   @mode.Mode::new(
     "dtd",
-    base => {
-      let s : State = {
-        indent_unit: config.indent_unit,
-        base,
-        last,
-        context: Base,
-        depth: 0,
-      }
-      s
-    },
+    base => Editor::{ state: template.new_document(base~), },
     has_indent=true,
     electric_chars="]>",
   )
