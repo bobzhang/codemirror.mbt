@@ -1,6 +1,6 @@
 name = "bobzhang/codemirror"
 
-version = "0.2.0"
+version = "0.3.0"
 
 readme = "README.md"
 
@@ -15,6 +15,6 @@ description = "A MoonBit port of CodeMirror 5, targeting the JavaScript backend"
 preferred_target = "js"
 
 import {
-  "bobzhang/codemirror-lang@0.1.0",
+  "bobzhang/codemirror-lang@0.1.1",
   "moonbit-community/unicode-data@0.8.1",
 }
