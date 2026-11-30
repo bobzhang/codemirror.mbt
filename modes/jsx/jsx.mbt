@@ -44,21 +44,21 @@ pub fn State::new(
       }
     },
     skip_expression: child => if child is JsChild(s) { s.skip_expression() },
-    enter_js: (child, parent, in_tag, ends_tag) => {
-      guard child is XmlChild(x) else {
+    enter_js: (frame, ends_tag) => {
+      guard frame.child is XmlChild(x) else {
         abort("JSX expression requires an XML parent")
       }
       x.skip_attribute()
       let base = expression_indent(
         x.indent("", ignore_tag=true).unwrap_or(0),
         indent_unit,
-        in_tag,
+        frame.section is Tag,
         ends_tag,
         x.in_element(),
         () => x.element_starts_line(),
         () => {
-          match parent {
-            Some(JsChild(j)) => Some(j.lexical_indent())
+          match frame.prev {
+            Some({ child: JsChild(j), .. }) => Some(j.lexical_indent())
             _ => None
           }
         },

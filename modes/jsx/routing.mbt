@@ -21,7 +21,7 @@ priv struct Routing[T] {
   // Entering a child also advances the parent's parser over its embedded value.
   enter_xml : (T, Bool) -> T
   skip_expression : (T) -> Unit
-  enter_js : (T, T?, Bool, () -> Bool) -> T
+  enter_js : (Frame[T], () -> Bool) -> T
   xml_open : (T) -> Bool
 }
 
@@ -130,7 +130,7 @@ fn[T] Routing::closes_tag_at_eol(
   let tail = line.unsafe_view(start=pos, end=line.length())
   let end = tail.find_code_unit('>').map(n => pos + n).unwrap_or(line.length())
   let closes = end < line.length() &&
-    @lexer.take_while(line, end + 1, @tokenizer.is_space) == line.length()
+    @tokenizer.whitespace_end(line, end + 1) == line.length()
   self.tag_end = Some((line, pos, end, closes))
   closes
 }
@@ -196,12 +196,7 @@ fn[T] Routing::before(
       let tag = frame.section is Tag
       if !(frame.section is TagComment) {
         if ch == Some('{') {
-          let child = (self.enter_js)(
-            frame.child,
-            frame.prev.map(p => p.child),
-            tag,
-            ends_tag,
-          )
+          let child = (self.enter_js)(frame, ends_tag)
           self.frame = {
             child,
             section: JavaScript(Some(0)),
@@ -285,7 +280,7 @@ fn[T] Routing::backup_after(
         }
       }
     }
-    Xml | Tag =>
+    Xml | Tag | TagComment =>
       if style is Some(s) && style_has_tag(s) {
         let current = current_token()
         if current.has_suffix(">") {

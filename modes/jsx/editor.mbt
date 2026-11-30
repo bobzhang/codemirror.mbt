@@ -132,14 +132,15 @@ pub fn jsx_mode(config : @mode.ModeConfig, spec : @mode.ModeSpec) -> @mode.Mode 
           }
         },
         skip_expression: child => call(js_mode, "skipExpression", child),
-        enter_js: (child, parent, in_tag, ends_tag) => {
+        enter_js: (frame, ends_tag) => {
+          let child = frame.child
           call(xml_mode, "skipAttribute", child)
           let flat = flat_indent(child)
           let cx = child.get("context")
           let base = expression_indent(
             flat,
             config.indent_unit,
-            in_tag,
+            frame.section is Tag,
             ends_tag,
             !(cx is Null),
             () => {
@@ -151,9 +152,9 @@ pub fn jsx_mode(config : @mode.ModeConfig, spec : @mode.ModeSpec) -> @mode.Mode 
               field(context, "startOfLine") is True
             },
             () => {
-              match parent {
+              match frame.prev {
                 Some(p) =>
-                  match field(p.get("lexical"), "indented") {
+                  match field(p.child.get("lexical"), "indented") {
                     Number(n, ..) => Some(n.to_int())
                     _ => None
                   }

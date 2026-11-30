@@ -138,8 +138,18 @@ test "the built-in expression callback still honors a wrapped base state's gette
 }
 
 ///|
+priv enum XmlCallback {
+  ContextAdvance
+  IndentAdvance
+  IndentReentry
+  TokenReentry
+}
+
+///|
 priv struct XmlCallbackState {
-  advance_during_indent : Bool
+  on_token : (@mode.StringStream) -> Bool
+  on_context : (@mode.StringStream) -> Unit
+  on_indent : (@mode.StringStream) -> Unit
   mut stream : @mode.StringStream?
 }
 
@@ -152,40 +162,75 @@ impl @mode.ModeState for XmlCallbackState with fn copy(self) {
 impl @mode.ModeState for XmlCallbackState with fn token(self, stream) {
   self.stream = Some(stream)
   ignore(stream.next())
-  Some("tag bracket")
+  if (self.on_token)(stream) {
+    None
+  } else {
+    Some("tag bracket")
+  }
 }
 
 ///|
 impl @mode.ModeState for XmlCallbackState with fn get(self, key) {
   if key == "context" {
-    if self.advance_during_indent {
-      return { "startOfLine": true }
-    }
     if self.stream is Some(stream) {
-      stream.skip_to_end()
+      (self.on_context)(stream)
     }
+    return { "startOfLine": true }
   }
   Json::null()
 }
 
 ///|
 impl @mode.ModeState for XmlCallbackState with fn indent(self, _, _) {
-  if self.advance_during_indent && self.stream is Some(stream) {
-    stream.skip_to_end()
+  if self.stream is Some(stream) {
+    (self.on_indent)(stream)
   }
   Some(10)
 }
 
 ///|
-test "JSX preserves the live cursor when XML context or indent advances it" {
+test "JSX reads the live frame and stream after registered XML callbacks" {
   defer @mode.define_mode("xml", @xml.xml_mode)
-  for during_indent in [false, true] {
+  for stage in [ContextAdvance, IndentAdvance, IndentReentry, TokenReentry] {
+    let mut armed = false
+    let mut reenter : (@mode.StringStream) -> Unit = _ => ()
     @mode.define_mode("xml", (_, _) => {
       @mode.Mode::new(
         "xml",
         _ => XmlCallbackState::{
-          advance_during_indent: during_indent,
           stream: None,
+          on_context: stream => {
+            if armed && stage is ContextAdvance {
+              armed = false
+              stream.skip_to_end()
+            }
+          },
+          on_indent: stream => {
+            if armed {
+              match stage {
+                IndentAdvance => {
+                  armed = false
+                  stream.skip_to_end()
+                }
+                IndentReentry => {
+                  armed = false
+                  stream.pos = stream.string.length() - 1
+                  stream.start = stream.pos
+                  reenter(stream)
+                }
+                _ => ()
+              }
+            }
+          },
+          on_token: stream => {
+            if armed && stage is TokenReentry {
+              armed = false
+              reenter(stream)
+              true
+            } else {
+              false
+            }
+          },
         },
         has_indent=true,
       )
@@ -195,24 +240,26 @@ test "JSX preserves the live cursor when XML context or indent advances it" {
       @mode.ModeSpec::new("jsx"),
     )
     let state = @mode.start_state(editor)
-    let stream = @mode.StringStream::new(
-      if during_indent {
-        "<A>{x}>"
-      } else {
-        "<>tail"
-      },
-    )
-    assert_eq(state.token(stream), None)
-    assert_eq(state.token(stream), Some("tag bracket"))
+    reenter = stream => ignore(state.token(stream))
+    let (source, arm_at, expected, end) : (String, Int32, String?, Int32) = match
+      stage {
+      ContextAdvance => ("<>tail", 1, Some("tag bracket"), 6)
+      IndentAdvance => ("<A>{x}>", 3, None, 7)
+      IndentReentry => ("<Outer><A p={x}>", 12, None, 16)
+      TokenReentry => ("<A /*{", 2, None, 5)
+    }
+    let stream = @mode.StringStream::new(source)
+    while stream.pos < arm_at {
+      stream.start = stream.pos
+      ignore(state.token(stream))
+    }
     stream.start = stream.pos
-    assert_eq(state.token(stream), Some("tag bracket"))
-    if during_indent {
-      stream.start = stream.pos
-      assert_eq(state.token(stream), Some("tag bracket"))
-      stream.start = stream.pos
-      assert_eq(state.token(stream), None)
+    armed = true
+    assert_eq(state.token(stream), expected)
+    assert_false(armed)
+    assert_eq(stream.pos, end)
+    if stage is (IndentAdvance | IndentReentry) {
       assert_eq(state.indent("", ""), Some(10))
     }
-    assert_eq(stream.pos, stream.string.length())
   }
 }
