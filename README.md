@@ -180,13 +180,10 @@ moon add bobzhang/codemirror
 The editor targets JavaScript (`--target js`). Portable tokenizers support
 JavaScript, Native, and Wasm GC. The repository's `moon.work` connects
 the editor to the standalone [language module](portable/README.md).
-The existing `bobzhang/codemirror/tokenizer` and `bobzhang/codemirror/modes/diff`
-imports re-export their portable APIs. To list the packages available on all three
-backends in a checkout, run:
-
-```sh
-git grep -l 'supported_targets = "js+native+wasm-gc"' -- 'editor/modes/*/moon.pkg'
-```
+All 121 language modes share their tokenizers across the three backends.
+Standalone clients can import `"bobzhang/codemirror-lang" @highlight` and
+call `@highlight.tokenize(language, source)`. Existing editor mode packages
+re-export the corresponding portable types and functions.
 
 With the editor installed, import `bobzhang/codemirror/modes/go` in your
 `moon.pkg` to tokenize Go source. For a standalone client, add

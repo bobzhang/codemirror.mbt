@@ -1,0 +1,17 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "bobzhang/codemirror-lang"
+
+import {
+  "bobzhang/codemirror-lang/tokenizer",
+}
+
+// Values
+pub fn tokenize(String, String) -> Array[Array[@tokenizer.Span]]?
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits
