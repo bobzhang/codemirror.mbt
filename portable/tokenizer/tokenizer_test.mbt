@@ -146,3 +146,22 @@ test "block comment lookahead respects every clipped edge and nested start" {
     }
   }
 }
+
+///|
+test "whitespace runs end at the first nonspace UTF-16 offset" {
+  for unit in [" ", "\t", "\u00A0", "\uFEFF"] {
+    for length in 1..<=12 {
+      let prefix = "😀" + unit.repeat(length)
+      for suffix in ["", "\t\u2029 "] {
+        let text = prefix + suffix
+        assert_eq(@tokenizer.whitespace_end(text, 2), text.length())
+        for stop in ["x", "😀", "\u0085", "\u200B"] {
+          assert_eq(
+            @tokenizer.whitespace_end(text + stop + unit, 2),
+            text.length(),
+          )
+        }
+      }
+    }
+  }
+}
