@@ -297,8 +297,8 @@ fn get_old_spans(
     // Only this boundary line is restored in the slice. Close any span
     // whose original endpoint was on a line outside the recipient.
     return Some([
-      spans.map(items => {
-        items.map(span => {
+      spans.bind(items => {
+        let clipped = items.map(span => {
           ..span,
           from: if clip_left && span.from is None {
             Some(0)
@@ -311,6 +311,7 @@ fn get_old_spans(
             span.to
           },
         })
+        clear_empty_spans(clipped, None)
       }),
     ])
   }

@@ -70,6 +70,11 @@ pub fn update_line_height(line : Line, height : Double) -> Unit {
 }
 
 ///|
+fn refresh_detached_line_height(doc : Doc, line : Line) -> Unit {
+  update_line_height(line, if line_is_hidden(doc, line) { 0.0 } else { 1.0 })
+}
+
+///|
 /// Find a line's number by walking up through its parent links. Returns
 /// None when the line is no longer in a document.
 pub fn line_no(line : Line) -> Int32? {

@@ -206,3 +206,83 @@ test "shared undo clips a saved fold to the line restored in the slice" {
   parent.redo()
   assert_eq(slice.get_value(), "Y")
 }
+
+///|
+test "a clipped edit preserves real marker boundaries and bookmark affinity" {
+  let p = (line, ch) => @core.Pos::new(line, ch)
+  let parent = @core.Doc::new("aaa\nbbb\nccc")
+  let slice = parent.linked_doc(from=1, to=3)
+  let _ = parent.mark_text(
+    p(1, 0),
+    p(2, 2),
+    options=@core.MarkOptions::new(shared=true, inclusive_left=true),
+  )
+  parent.replace_range("X\nYZ", p(0, 1), to=p(1, 1))
+  assert_true(parent.find_marks_at(p(1, 1)).is_empty())
+  assert_true(slice.find_marks_at(p(1, 1)).is_empty())
+  let other = @core.Doc::new("aaa\nbbb\nccc")
+  let middle = other.linked_doc(from=1, to=2)
+  let bookmark = other.set_bookmark(p(2, 1), shared=true)
+  middle.replace_range("YZ", p(1, 3))
+  assert_eq(middle.get_all_marks().length(), 1)
+  assert_true(
+    physical_equal(middle.get_all_marks()[0].parent().unwrap(), bookmark),
+  )
+}
+
+///|
+test "undo drops a fold with an empty intersection in the restored slice" {
+  let parent = @core.Doc::new("aaa\nbbb\nddd\nccc")
+  let slice = parent.linked_doc(from=1, to=4, shared_hist=true)
+  let fold = slice.mark_text(
+    @core.Pos::new(2, 1),
+    @core.Pos::new(3, 0),
+    options=@core.MarkOptions::new(collapsed=true),
+  )
+  parent.set_value("X\nY")
+  parent.undo()
+  assert_eq(slice.get_value(), "ccc")
+  assert_true(fold.find_range() is None)
+}
+
+///|
+test "redo clears an inclusive marker in a fully replaced linked slice" {
+  let parent = @core.Doc::new("aaa\nbbb")
+  let slice = parent.linked_doc(from=1, to=2, shared_hist=true)
+  let pos = c => @core.Pos::new(1, c)
+  let mark = slice.mark_text(
+    pos(0),
+    pos(3),
+    options=@core.MarkOptions::new(inclusive_left=true, inclusive_right=true),
+  )
+  parent.set_value("X\nYY")
+  assert_true(mark.find_range() is None)
+  parent.undo()
+  assert_true(mark.find_range() is Some(_))
+  parent.redo()
+  assert_true(mark.find_range() is None)
+}
+
+///|
+test "clearing the last fold in a chain restores the visible start line" {
+  let doc = @core.Doc::new("aaa\nbbb\nccc")
+  let p = (line, ch) => @core.Pos::new(line, ch)
+  let _ = doc.mark_text(
+    p(0, 0),
+    p(1, 1),
+    options=@core.MarkOptions::new(collapsed=true, inclusive_left=true),
+  )
+  let last = doc.mark_text(
+    p(1, 1),
+    p(2, 2),
+    options=@core.MarkOptions::new(
+      collapsed=true,
+      inclusive_left=true,
+      inclusive_right=true,
+    ),
+  )
+  assert_eq(doc.height(), 1.0)
+  doc.replace_range("", p(2, 2), to=p(2, 3))
+  last.clear()
+  assert_eq(doc.height(), 2.0)
+}

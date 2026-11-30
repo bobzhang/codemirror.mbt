@@ -57,7 +57,7 @@ fn marked_spans_before(
   old : Array[MarkedSpan]?,
   start_ch : Int32,
   is_insert : Bool,
-  full : Bool,
+  shared_only : Bool,
   shared_edges : Map[Int32, (Bool, Bool)]?,
 ) -> Array[MarkedSpan]? {
   guard old is Some(old) else { return None }
@@ -65,7 +65,7 @@ fn marked_spans_before(
   for span in old {
     let marker = span.marker
     let (left, right) = marker_edges(marker, shared_edges)
-    if full && !left {
+    if shared_only && !left {
       continue
     }
     let starts_before = match span.from {
@@ -115,7 +115,7 @@ fn marked_spans_after(
   old : Array[MarkedSpan]?,
   end_ch : Int32,
   is_insert : Bool,
-  full : Bool,
+  shared_only : Bool,
   shared_edges : Map[Int32, (Bool, Bool)]?,
 ) -> Array[MarkedSpan]? {
   guard old is Some(old) else { return None }
@@ -123,7 +123,7 @@ fn marked_spans_after(
   for span in old {
     let marker = span.marker
     let (left, right) = marker_edges(marker, shared_edges)
-    if full && !right {
+    if shared_only && !right {
       continue
     }
     let ends_after = match span.to {
@@ -183,20 +183,31 @@ fn shared_marker_edges(
     guard line.marked_spans is Some(spans) else { return }
     for span in spans {
       guard span.marker.parent is Some(marker) else { continue }
-      guard marker.find_range() is Some((from, to)) else { continue }
-      let left = cmp(from, change.from)
-      let right = cmp(to, change.to)
-      let primary = marker.primary.unwrap().doc
-      if change.full &&
-        primary.first_line() == change.from.line &&
-        primary.last_line() == change.to.line {
+      // Bookmarks have insertion-side affinity, but no range edges.
+      if marker.type_ == "bookmark" {
         continue
       }
-      let keep_left = left < 0 || (left == 0 && marker.opts.inclusive_left)
-      let keep_right = right > 0 || (right == 0 && marker.opts.inclusive_right)
-      if left < 0 ||
-        right > 0 ||
-        (keep_left && keep_right && !(change.text is [""])) {
+      let primary = marker.primary.unwrap()
+      if change.full &&
+        primary.doc.first_line() == change.from.line &&
+        primary.doc.last_line() == change.to.line {
+        continue
+      }
+      // Only the two boundary lines can determine whether the range extends
+      // across the edit. A marker can otherwise cover the entire document.
+      let left = primary.span_at(change.from)
+      let right = primary.span_at(change.to)
+      let before = left is Some(s) &&
+        (s.from is None || (s.from is Some(c) && c < change.from.ch))
+      let after = right is Some(s) &&
+        (s.to is None || (s.to is Some(c) && c > change.to.ch))
+      let keep_left = before || (left is Some(_) && marker.opts.inclusive_left)
+      let keep_right = after ||
+        (right is Some(_) && marker.opts.inclusive_right)
+      if before ||
+        after ||
+        (keep_left && keep_right && !(change.text is [""])) ||
+        (!marker.opts.clear_when_empty && (keep_left || keep_right)) {
         edges[marker.id] = (keep_left, keep_right)
       }
     }
@@ -211,6 +222,21 @@ fn shared_marker_edges(
     None
   } else {
     Some(edges)
+  }
+}
+
+///|
+fn TextMarker::span_at(self : TextMarker, pos : Pos) -> MarkedSpan? {
+  guard is_line(self.doc, pos.line) else { return None }
+  guard get_marked_span_for(get_line(self.doc, pos.line).marked_spans, self)
+    is Some(span) else {
+    return None
+  }
+  if (span.from is Some(start) && start > pos.ch) ||
+    (span.to is Some(end) && end < pos.ch) {
+    None
+  } else {
+    Some(span)
   }
 }
 
@@ -235,6 +261,8 @@ fn marker_edges(
 fn stretch_spans_over_change(
   doc : Doc,
   change : ChangeObj,
+  clip_left~ : Bool,
+  clip_right~ : Bool,
   shared_edges? : Map[Int32, (Bool, Bool)],
 ) -> Array[Array[MarkedSpan]?]? {
   if change.full && shared_edges is None {
@@ -261,14 +289,14 @@ fn stretch_spans_over_change(
     old_first,
     start_ch,
     is_insert,
-    change.full,
+    change.full || clip_left,
     shared_edges,
   )
   let mut last = marked_spans_after(
     old_last,
     end_ch,
     is_insert,
-    change.full,
+    change.full || clip_right,
     shared_edges,
   )
 

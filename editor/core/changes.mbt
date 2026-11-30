@@ -360,7 +360,13 @@ fn make_change_single_doc(
     )
   }
   change.removed = Some(get_between(doc, change.from, change.to))
-  let stretched = stretch_spans_over_change(doc, change, shared_edges?)
+  let stretched = stretch_spans_over_change(
+    doc,
+    change,
+    clip_left~,
+    clip_right~,
+    shared_edges?,
+  )
   let spans = match history {
     Some(event) =>
       merge_old_spans(
@@ -395,23 +401,14 @@ fn make_change_single_doc(
       }
       update_doc(doc, change, spans, None)
       if visual_start is Some(line) {
-        update_line_height(
-          line,
-          if line_is_hidden(doc, line) {
-            0.0
-          } else {
-            1.0
-          },
-        )
+        refresh_detached_line_height(doc, line)
       }
       if spans is Some(_) && saw_collapsed_spans.val {
         doc.iter_range(
           change.from.line,
           change.from.line + change.text.length(),
           line => {
-            if line_is_hidden(doc, line) {
-              update_line_height(line, 0.0)
-            }
+            refresh_detached_line_height(doc, line)
             false
           },
         )

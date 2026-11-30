@@ -76,6 +76,11 @@ pub fn TextMarker::clear(self : TextMarker) -> Unit {
   }
   let mut min : Int32? = None
   let mut max : Int32? = None
+  let detached_start = if cm is None && self.opts.collapsed {
+    self.find_line_obj(-1).map(pair => visual_line(pair.0))
+  } else {
+    None
+  }
   for line in self.lines {
     let span = get_marked_span_for(line.marked_spans, self).unwrap()
     match cm {
@@ -93,14 +98,18 @@ pub fn TextMarker::clear(self : TextMarker) -> Unit {
       None => ()
     }
     line.marked_spans = remove_marked_span(line.marked_spans.unwrap(), span)
-    if self.opts.collapsed &&
+    if cm is Some(cm) &&
+      self.opts.collapsed &&
       line.height == 0.0 &&
       !line_is_hidden(self.doc, line) {
-      match cm {
-        Some(cm) => update_line_height(line, text_height(cm.display))
-        None => update_line_height(line, 1.0)
-      }
+      update_line_height(line, text_height(cm.display))
     }
+  }
+  if detached_start is Some(start) {
+    for line in self.lines {
+      refresh_detached_line_height(self.doc, line)
+    }
+    refresh_detached_line_height(self.doc, start)
   }
   match cm {
     Some(cm) =>
