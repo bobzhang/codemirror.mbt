@@ -33,13 +33,13 @@ fn QuoteHint::applies(self : QuoteHint, line : String, from : Int32) -> Bool {
 
 ///|
 priv struct EditorState {
-  lexer : State
+  lexer : @shared.State
   mut hint : (@mode.StringStream, QuoteHint)?
 }
 
 ///|
 impl @mode.ModeState for EditorState with fn copy(self) {
-  { lexer: { ..self.lexer, stack: self.lexer.stack.copy(), }, hint: None, }
+  { lexer: self.lexer.copy(), hint: None, }
 }
 
 ///|
@@ -48,25 +48,24 @@ impl @mode.ModeState for EditorState with fn token(self, stream) {
     (stream.sol() || !physical_equal(previous, stream)) {
     self.hint = None
   }
-  let cursor : Cursor = {
-    line: stream.string,
-    start: stream.start,
-    pos: stream.pos,
-    quote_end: (quote, from) => {
+  let (end, style) = self.lexer.read_raw(
+    stream.string,
+    stream.start,
+    stream.pos,
+    quote_end=(quote, from) => {
       let line = stream.string
       if quote == '"' {
-        return next_quote_boundary(line, quote, from)
+        return @shared.next_quote_boundary(line, quote, from)
       }
       if self.hint is Some((_, saved)) && saved.applies(line, from) {
         return saved.hit
       }
-      let hit = next_quote_boundary(line, quote, from)
+      let hit = @shared.next_quote_boundary(line, quote, from)
       self.hint = Some((stream, QuoteHint::new(line, from, hit)))
       hit
     },
-  }
-  let style = self.lexer.read(cursor)
-  stream.pos = cursor.pos
+  )
+  stream.pos = end
   if stream.eol() {
     self.hint = None
   }
@@ -78,7 +77,7 @@ pub fn register() -> Unit {
   @mode.define_mode("xquery", (_, _) => {
     @mode.Mode::new(
       "xquery",
-      _ => ({ lexer: State::new(), hint: None, } : EditorState),
+      _ => ({ lexer: @shared.State::new(), hint: None, } : EditorState),
       block_comment_start="(:",
       block_comment_end=":)",
     )

@@ -1,11 +1,9 @@
 import {
-  "bobzhang/codemirror/internal/lexer",
-  "bobzhang/codemirror/tokenizer",
+  "bobzhang/codemirror-lang/modes/coffeescript" @shared,
 }
 
 #cfg(target="js")
 import {
-  "bobzhang/codemirror/js",
   "bobzhang/codemirror/mode",
 }
 

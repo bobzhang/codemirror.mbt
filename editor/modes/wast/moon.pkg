@@ -1,7 +1,5 @@
 import {
-  "bobzhang/codemirror/internal/lexer",
-  "bobzhang/codemirror/tokenizer",
-  "moonbitlang/core/string",
+  "bobzhang/codemirror-lang/modes/wast" @shared,
 }
 
 #cfg(target="js")

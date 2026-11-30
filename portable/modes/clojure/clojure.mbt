@@ -173,7 +173,8 @@ fn State::base(
 }
 
 ///|
-fn State::read_token(
+/// Read a single token at the host cursor.
+pub fn State::read_token(
   self : State,
   line : String,
   pos : Int32,

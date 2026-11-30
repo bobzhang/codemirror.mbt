@@ -1,0 +1,27 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "bobzhang/codemirror-lang/modes/verilog"
+
+import {
+  "bobzhang/codemirror-lang/tokenizer",
+}
+
+// Values
+pub fn tokenize(String, tlv? : Bool, tab_size? : Int32) -> Array[Array[@tokenizer.Span]]
+
+// Errors
+
+// Types and methods
+pub struct State {
+  // private fields
+}
+pub fn State::closing_keywords(Self) -> Array[String]
+pub fn State::copy_for_editor(Self) -> Self
+pub fn State::fresh(Self, Int32) -> Self
+pub fn State::indent(Self, String) -> Int32?
+pub fn State::new(tlv? : Bool, indent_unit? : Int32, base_column? : Int32, statement_indent_unit? : Int32, dont_align_calls? : Bool, compiler_directives_use_regular_indentation? : Bool, multi_line_strings? : Bool, no_indent_keywords? : Array[String]) -> Self
+pub fn State::read_raw(Self, String, Int32, Int32, origin~ : Int32, indentation~ : () -> Int32, column~ : () -> Int32) -> (Int32, String?)
+pub fn State::tokenize_line(Self, String, tab_size? : Int32) -> Array[@tokenizer.Span]
+
+// Type aliases
+
+// Traits

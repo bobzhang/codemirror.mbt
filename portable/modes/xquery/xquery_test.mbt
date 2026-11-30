@@ -49,3 +49,12 @@ test "incomplete quoted variable names terminate at end of line" {
     { start: 0, end: tag.length(), style: Some("tag"), },
   ])
 }
+
+///|
+test "quote lookup accepts only offsets within the UTF-16 text" {
+  let line = "😀x\""
+  for from in [-1, line.length(), line.length() + 1] {
+    assert_eq(@xquery.next_quote_boundary(line, '"', from), None)
+  }
+  assert_eq(@xquery.next_quote_boundary(line, '"', 1), Some(3))
+}

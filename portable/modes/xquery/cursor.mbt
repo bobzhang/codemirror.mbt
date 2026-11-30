@@ -36,8 +36,15 @@ fn index(line : String, pos : Int32) -> Int32 {
 }
 
 ///|
-fn next_quote_boundary(line : String, quote : UInt16, from : Int32) -> Int32? {
+/// Find the next candidate delimiter at or after a UTF-16 offset. An offset
+/// outside the text has no candidate.
+pub fn next_quote_boundary(
+  line : String,
+  quote : UInt16,
+  from : Int32,
+) -> Int32? {
   let n = line.length()
+  guard from >= 0 && from < n else { return None }
   let blocker = line
     .unsafe_view(start=from, end=n)
     .find_code_unit('"')

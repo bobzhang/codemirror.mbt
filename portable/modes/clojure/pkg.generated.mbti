@@ -1,0 +1,28 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "bobzhang/codemirror-lang/modes/clojure"
+
+import {
+  "bobzhang/codemirror-lang/tokenizer",
+}
+
+// Values
+pub fn hint_words() -> Iter[String]
+
+pub fn tokenize(String, tab_size? : Int32) -> Array[Array[@tokenizer.Span]]
+
+// Errors
+
+// Types and methods
+pub struct State {
+  // private fields
+}
+pub fn State::copy_for_editor(Self) -> Self
+pub fn State::indentation(Self) -> Int32
+pub fn State::last_token(Self) -> String?
+pub fn State::new(indent_unit? : Int32) -> Self
+pub fn State::read_token(Self, String, Int32, Int32, Bool, () -> Int32) -> (Int32, String?)
+pub fn State::tokenize_line(Self, String, tab_size? : Int32) -> Array[@tokenizer.Span]
+
+// Type aliases
+
+// Traits

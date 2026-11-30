@@ -1,0 +1,27 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "bobzhang/codemirror-lang/modes/coffeescript"
+
+import {
+  "bobzhang/codemirror-lang/tokenizer",
+}
+
+// Values
+pub fn tokenize(String, tab_size? : Int32) -> Array[Array[@tokenizer.Span]]
+
+// Errors
+
+// Types and methods
+pub struct State {
+  // private fields
+}
+pub fn State::copy_for_editor(Self) -> Self
+pub fn State::indent(Self, String) -> Int32
+pub fn State::indent_before(Self, UInt16?) -> Int32
+pub fn State::new(indent_unit? : Int32, base? : Int32, single_line_string_errors? : Bool) -> Self
+pub fn State::raw_line_reader(Self, @tokenizer.Line) -> (Int32, Int32) -> (Int32, String?)
+pub fn State::read_raw(Self, String, Int32, Int32, origin~ : Int32, indentation~ : () -> Int32, column~ : () -> Int32) -> (Int32, String?)
+pub fn State::tokenize_line(Self, String, tab_size? : Int32) -> Array[@tokenizer.Span]
+
+// Type aliases
+
+// Traits

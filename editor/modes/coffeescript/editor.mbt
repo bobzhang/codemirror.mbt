@@ -1,28 +1,28 @@
 ///|
-impl @mode.ModeState for State with fn copy(self) {
-  { ..self, }
+priv struct EditorState(@shared.State)
+
+///|
+impl @mode.ModeState for EditorState with fn copy(self) {
+  EditorState(self.0.copy_for_editor())
 }
 
 ///|
-impl @mode.ModeState for State with fn token(self, editor) {
-  let stream : Cursor = {
-    line: editor.string,
-    pos: editor.pos,
-    start: editor.start,
-    line_start: editor.line_start,
-    width: _ => 1,
-    slice: (a, b) => @js.str_slice(editor.string, a, b),
-    column: _ => editor.column(),
-    indentation: () => editor.indentation(),
-  }
-  let style = self.read(stream)
-  editor.pos = stream.pos
+impl @mode.ModeState for EditorState with fn token(self, s) {
+  let (end, style) = self.0.read_raw(
+    s.string,
+    s.start,
+    s.pos,
+    origin=s.line_start,
+    indentation=() => s.indentation(),
+    column=() => s.column(),
+  )
+  s.pos = end
   style
 }
 
 ///|
-impl @mode.ModeState for State with fn indent(self, text, _) {
-  Some(self.indent_before(text.get(0)))
+impl @mode.ModeState for EditorState with fn indent(self, text, _) {
+  Some(self.0.indent_before(text.get(0)))
 }
 
 ///|
@@ -32,10 +32,12 @@ pub fn register() -> Unit {
     @mode.Mode::new(
       "coffeescript",
       base => {
-        State::new(
-          indent_unit=config.indent_unit,
-          base~,
-          single_line_string_errors~,
+        EditorState(
+          @shared.State::new(
+            indent_unit=config.indent_unit,
+            base~,
+            single_line_string_errors~,
+          ),
         )
       },
       has_indent=true,
