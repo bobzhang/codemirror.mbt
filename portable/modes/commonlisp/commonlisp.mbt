@@ -408,7 +408,8 @@ pub fn tokenize(
 }
 
 ///|
-/// Copy the lexical state at the current token.
+/// Copy the editor's lexical state. Both states share the indentation of
+/// open lists, including the column established by a later token.
 pub fn State::copy(self : State) -> State {
   { ..self, }
 }
