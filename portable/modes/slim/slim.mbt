@@ -99,17 +99,18 @@ priv struct Conf[T] {
 }
 
 ///|
-priv struct SlimState[T] {
-  conf : Conf[T]
-  html_state : T
-  mut ruby_state : T
-  mut sub_state : T?
-  mut stack : Stack[T]?
-  mut sub_offset : Int32
-  mut tokenize : Tok[T]
-  mut line : Tok[T]
-  mut indented : Int32
-  mut start_of_line : Bool
+/// Slim scanner with host-provided language states and filter readers.
+pub struct SlimState[T] {
+  priv conf : Conf[T]
+  priv html_state : T
+  priv mut ruby_state : T
+  priv mut sub_state : T?
+  priv mut stack : Stack[T]?
+  priv mut sub_offset : Int32
+  priv mut tokenize : Tok[T]
+  priv mut line : Tok[T]
+  priv mut indented : Int32
+  priv mut start_of_line : Bool
 }
 
 ///|
@@ -621,4 +622,73 @@ fn[T] SlimState::new(conf : Conf[T]) -> SlimState[T] {
     indented: 0,
     start_of_line: false,
   }
+}
+
+///|
+/// Resolve the language name or MIME type selected by a built-in Slim filter.
+pub fn filter_mode(name : String) -> String? {
+  embedded.search_by(e => e.0 == name).map(i => embedded[i].1)
+}
+
+///|
+pub fn[T] host_mode(
+  fresh : (String) -> T,
+  at_base : (T) -> Bool,
+  has_parent : (T) -> Bool,
+) -> () -> SlimState[T] {
+  let conf : Conf[T] = { fresh, filter: fresh, at_base, has_parent, }
+  () => SlimState::new(conf)
+}
+
+///|
+/// Copy the active HTML, Ruby and filter child states. The editor shares saved tokenizer continuations, including Ruby splat state, and the persistent indentation stack.
+pub fn[T] SlimState::copy_for_editor(
+  self : SlimState[T],
+  clone : (T) -> T,
+) -> SlimState[T] {
+  {
+    ..self,
+    html_state: clone(self.html_state),
+    ruby_state: clone(self.ruby_state),
+    sub_state: self.sub_state.map(clone),
+  }
+}
+
+///|
+pub fn[T] SlimState::filter_state(self : SlimState[T]) -> T? {
+  self.sub_state
+}
+
+///|
+/// Apply one transition with the host’s UTF-16 cursor, columns and embedded stream.
+pub fn[T] SlimState::read_raw(
+  self : SlimState[T],
+  string : String,
+  start : Int32,
+  pos : Int32,
+  line_start : Int32,
+  slice~ : (Int32, Int32) -> String,
+  token_column~ : (Int32) -> Int32,
+  column_at~ : (Int32) -> Int32,
+  find_column~ : (Int32, Int32) -> Int32,
+  child~ : (T, Int32, Int32, Int32?) -> (Int32, Int32, String?),
+) -> (Int32, String?) {
+  let stream : Stream[T] = {
+    string,
+    start,
+    pos,
+    line_start,
+    slice,
+    token_column,
+    column_at,
+    find_column,
+    child: (c, s, offset) => {
+      let (start, pos, style) = child(c, s.start, s.pos, offset)
+      s.start = start
+      s.pos = pos
+      style
+    },
+  }
+  let style = self.token(stream)
+  (stream.pos, style)
 }

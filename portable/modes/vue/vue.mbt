@@ -19,40 +19,42 @@ fn entry(attr : String?, re : Json, mode : String) -> Json {
 
 ///|
 /// The `tags` option given to htmlmixed (regexps as `{source, flags}`).
-let tag_languages : Json = {
-  "script": [
-    entry(Some("lang"), rx("coffee(script)?"), "coffeescript"),
-    entry(
-      Some("type"),
-      rx("^(?:text|application)\\/(?:x-)?coffee(?:script)?$"),
-      "coffeescript",
-    ),
-    entry(Some("lang"), rx("^babel$"), "javascript"),
-    entry(Some("type"), rx("^text\\/babel$"), "javascript"),
-    entry(Some("type"), rx("^text\\/ecmascript-\\d+$"), "javascript"),
-  ],
-  "style": [
-    entry(Some("lang"), rx("^stylus$", flags="i"), "stylus"),
-    entry(Some("lang"), rx("^sass$", flags="i"), "sass"),
-    entry(Some("lang"), rx("^less$", flags="i"), "text/x-less"),
-    entry(Some("lang"), rx("^scss$", flags="i"), "text/x-scss"),
-    entry(Some("type"), rx("^(text\\/)?(x-)?styl(us)?$", flags="i"), "stylus"),
-    entry(Some("type"), rx("^text\\/sass", flags="i"), "sass"),
-    entry(Some("type"), rx("^(text\\/)?(x-)?scss$", flags="i"), "text/x-scss"),
-    entry(Some("type"), rx("^(text\\/)?(x-)?less$", flags="i"), "text/x-less"),
-  ],
-  "template": [
-    entry(Some("lang"), rx("^vue-template$", flags="i"), "vue"),
-    entry(Some("lang"), rx("^pug$", flags="i"), "pug"),
-    entry(Some("lang"), rx("^handlebars$", flags="i"), "handlebars"),
-    entry(Some("type"), rx("^(text\\/)?(x-)?pug$", flags="i"), "pug"),
-    entry(
-      Some("type"),
-      rx("^text\\/x-handlebars-template$", flags="i"),
-      "handlebars",
-    ),
-    entry(None, Json::null(), "vue-template"),
-  ],
+pub fn tag_options() -> Json {
+  {
+    "script": [
+      entry(Some("lang"), rx("coffee(script)?"), "coffeescript"),
+      entry(
+        Some("type"),
+        rx("^(?:text|application)\\/(?:x-)?coffee(?:script)?$"),
+        "coffeescript",
+      ),
+      entry(Some("lang"), rx("^babel$"), "javascript"),
+      entry(Some("type"), rx("^text\\/babel$"), "javascript"),
+      entry(Some("type"), rx("^text\\/ecmascript-\\d+$"), "javascript"),
+    ],
+    "style": [
+      entry(Some("lang"), rx("^stylus$", flags="i"), "stylus"),
+      entry(Some("lang"), rx("^sass$", flags="i"), "sass"),
+      entry(Some("lang"), rx("^less$", flags="i"), "text/x-less"),
+      entry(Some("lang"), rx("^scss$", flags="i"), "text/x-scss"),
+      entry(Some("type"), rx("^(text\\/)?(x-)?styl(us)?$", flags="i"), "stylus"),
+      entry(Some("type"), rx("^text\\/sass", flags="i"), "sass"),
+      entry(Some("type"), rx("^(text\\/)?(x-)?scss$", flags="i"), "text/x-scss"),
+      entry(Some("type"), rx("^(text\\/)?(x-)?less$", flags="i"), "text/x-less"),
+    ],
+    "template": [
+      entry(Some("lang"), rx("^vue-template$", flags="i"), "vue"),
+      entry(Some("lang"), rx("^pug$", flags="i"), "pug"),
+      entry(Some("lang"), rx("^handlebars$", flags="i"), "handlebars"),
+      entry(Some("type"), rx("^(text\\/)?(x-)?pug$", flags="i"), "pug"),
+      entry(
+        Some("type"),
+        rx("^text\\/x-handlebars-template$", flags="i"),
+        "handlebars",
+      ),
+      entry(None, Json::null(), "vue-template"),
+    ],
+  }
 }
 
 ///|
@@ -61,7 +63,8 @@ fn at(line : String, pos : Int32, c : UInt16) -> Bool {
 }
 
 ///|
-fn read_mustache(
+/// Read a mustache expression using the host’s opening and closing delimiter searches.
+pub fn read_mustache(
   line : String,
   pos : Int32,
   close : (Int32) -> Int32?,
@@ -108,7 +111,7 @@ priv struct Rule {
 ///|
 fn compile_rules() -> Map[String, Array[Rule]] {
   let rules = Map([])
-  guard tag_languages is Object(tags) else { abort("invalid Vue tags") }
+  guard tag_options() is Object(tags) else { abort("invalid Vue tags") }
   for name, spec in tags {
     guard spec is Array(entries) else { abort("invalid Vue tag") }
     rules[name] = entries.map(entry => {

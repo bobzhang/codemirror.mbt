@@ -1,6 +1,9 @@
 import {
-  "bobzhang/codemirror/internal/lexer",
-  "bobzhang/codemirror/tokenizer",
+  "bobzhang/codemirror-lang/modes/vue" @shared,
+}
+
+#cfg(target="js")
+import {
   "bobzhang/codemirror/modes/htmlmixed",
   "bobzhang/codemirror/modes/css",
   "bobzhang/codemirror/modes/stylus",
@@ -8,14 +11,13 @@ import {
   "bobzhang/codemirror/modes/coffeescript",
   "bobzhang/codemirror/modes/javascript",
   "bobzhang/codemirror/modes/handlebars",
-  "moonbitlang/core/string",
-}
-
-#cfg(target="js")
-import {
   "bobzhang/codemirror/mode",
   "bobzhang/codemirror/js",
 }
+
+// Child editor modes register themselves during initialization.
+
+warnings = "-unused_package"
 
 supported_targets = "js+native+wasm-gc"
 

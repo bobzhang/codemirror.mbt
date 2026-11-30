@@ -1,0 +1,34 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "bobzhang/codemirror-lang/modes/pug"
+
+import {
+  "bobzhang/codemirror-lang/tokenizer",
+}
+
+// Values
+pub fn tokenize(String, indent_unit? : Int32, tab_size? : Int32, resolve_filter? : (String) -> Filter?) -> Array[Array[@tokenizer.Span]]
+
+// Errors
+
+// Types and methods
+pub struct Filter {
+  // private fields
+}
+pub fn Filter::new((@tokenizer.Line, String?) -> (Int32, Int32) -> (Int32, String?)) -> Self
+
+pub struct PugState[T] {
+  // private fields
+}
+pub fn[T] PugState::copy_for_editor(Self[T], (T) -> T) -> Self[T]
+pub fn[T] PugState::new(() -> T, (String) -> ((Int32) -> T)?) -> Self[T]
+pub fn[T] PugState::read_raw(Self[T], () -> String, Int32, Int32, () -> Int32, () -> Int32, (Int32) -> Int32, (T, Int32, Int32, Int32?) -> (Int32, Int32, String?)) -> (Int32, Int32, String?)
+
+pub struct State {
+  // private fields
+}
+pub fn State::new(indent_unit? : Int32, resolve_filter? : (String) -> Filter?) -> Self
+pub fn State::tokenize_line(Self, String, next_line? : String, tab_size? : Int32) -> Array[@tokenizer.Span]
+
+// Type aliases
+
+// Traits

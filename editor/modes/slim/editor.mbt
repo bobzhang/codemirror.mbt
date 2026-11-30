@@ -6,7 +6,7 @@ priv struct Child {
 
 ///|
 priv struct Editor {
-  model : SlimState[Child]
+  model : @shared.SlimState[Child]
   mut filter_text : (String, Int32, String)?
 }
 
@@ -15,40 +15,32 @@ impl @mode.ModeState for Editor with fn copy(self) {
   fn copy(c : Child) -> Child {
     { ..c, state: @mode.copy_state(c.state), }
   }
-  Editor::{
-    filter_text: None,
-    model: {
-      ..self.model,
-      html_state: copy(self.model.html_state),
-      ruby_state: copy(self.model.ruby_state),
-      sub_state: self.model.sub_state.map(copy),
-    },
-  }
+  Editor::{ filter_text: None, model: self.model.copy_for_editor(copy), }
 }
 
 ///|
 impl @mode.ModeState for Editor with fn blank_line(self) {
-  self.model.sub_state.bind(c => c.state.blank_line())
+  self.model.filter_state().bind(c => c.state.blank_line())
 }
 
 ///|
 impl @mode.ModeState for Editor with fn inner_mode(self) {
-  self.model.sub_state.map(c => (c.mode, c.state))
+  self.model.filter_state().map(c => (c.mode, c.state))
 }
 
 ///|
 impl @mode.ModeState for Editor with fn token(self, s) {
-  let stream : Stream[Child] = {
-    string: s.string,
-    start: s.start,
-    pos: s.pos,
-    line_start: s.line_start,
-    slice: (a, b) => @js.str_slice(s.string, a, b),
-    token_column: start => {
+  let (end, style) = self.model.read_raw(
+    s.string,
+    s.start,
+    s.pos,
+    s.line_start,
+    slice=(a, b) => @js.str_slice(s.string, a, b),
+    token_column=start => {
       s.start = start
       s.column()
     },
-    column_at: p => {
+    column_at=p => {
       let prefix = s.string.clamped_view(end=p).to_owned()
       let hidden = @mode.count_column(prefix, end=s.line_start, s.tab_size)
       @mode.count_column(
@@ -60,20 +52,18 @@ impl @mode.ModeState for Editor with fn token(self, s) {
       ) -
       hidden
     },
-    find_column: (p, goal) => {
+    find_column=(p, goal) => {
       let prefix = s.string.clamped_view(end=p).to_owned()
       let origin = @mode.count_column(prefix, end=s.line_start, s.tab_size)
       @mode.find_column(prefix, origin + goal, s.tab_size)
     },
-    child: (c, stream, offset) => {
+    child=(c, start, pos, offset) => {
       match offset {
         None => {
-          s.start = stream.start
-          s.pos = stream.pos
+          s.start = start
+          s.pos = pos
           let t = c.state.token(s)
-          stream.start = s.start
-          stream.pos = s.pos
-          t
+          (s.start, s.pos, t)
         }
         Some(i) => {
           let text = match self.filter_text {
@@ -87,17 +77,15 @@ impl @mode.ModeState for Editor with fn token(self, s) {
             }
           }
           let sub = @mode.StringStream::new(text, tab_size=s.tab_size)
-          sub.pos = stream.pos - i
-          sub.start = stream.start - i
+          sub.pos = pos - i
+          sub.start = start - i
           let t = c.state.token(sub)
-          stream.pos = i + sub.pos
-          t
+          (start, i + sub.pos, t)
         }
       }
     },
-  }
-  let style = self.model.token(stream)
-  s.pos = stream.pos
+  )
+  s.pos = end
   style
 }
 
@@ -112,10 +100,7 @@ pub fn register() -> Unit {
       let mode = match modes.get(name) {
         Some(m) => m
         None => {
-          let query = embedded
-            .search_by(e => e.0 == name)
-            .map(i => embedded[i].1)
-            .unwrap_or("undefined")
+          let query = @shared.filter_mode(name).unwrap_or("undefined")
           let m = match @mode.mime_spec(query) {
             Some(spec) => @mode.get_mode(config, spec)
             None =>
@@ -136,24 +121,20 @@ pub fn register() -> Unit {
       }
       { mode, state: @mode.start_state(mode), }
     }
-    let conf : Conf[Child] = {
+    let start = @shared.host_mode(
       fresh,
-      filter: fresh,
-      at_base: c => {
+      c => {
         match c.state.get("tokenize") {
           Array(a) => a.length() == 1
           _ => false
         }
       },
-      has_parent: c => c.state.get("context.prev") is True,
-    }
+      c => c.state.get("context.prev") is True,
+    )
     @mode.Mode::new(
       "slim",
       _ => {
-        let editor : Editor = {
-          model: SlimState::new(conf),
-          filter_text: None,
-        }
+        let editor : Editor = { model: start(), filter_text: None, }
         editor
       },
       has_inner_mode=true,

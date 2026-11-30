@@ -7,7 +7,9 @@ Unicode characters.
 
 Slim shares its tag, attribute, interpolation, continuation, and indentation
 rules across backends. The editor resolves filters from CodeMirror's mode
-registry. Importing the Slim package on JS also registers its bundled child modes and the Stylus completion helper. Standalone includes Ruby, HTML, JavaScript, CSS, Less, SCSS, Sass,
+registry. Import `bobzhang/codemirror/modes/slim` in the browser editor to
+register its bundled child modes and the Stylus completion helper.
+Standalone includes Ruby, HTML, JavaScript, CSS, Less, SCSS, Sass,
 Stylus, CoffeeScript, Textile, Markdown, and ERB. A filter with no scanner
 renders as plain text. Supply `resolve_filter` to install a reader for a
 recognized filter name or configure one of the built-in filters. A Markdown

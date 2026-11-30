@@ -1,0 +1,13 @@
+import {
+  "bobzhang/codemirror-lang/lexer",
+  "bobzhang/codemirror-lang/tokenizer",
+  "bobzhang/codemirror-lang/modes/javascript",
+  "bobzhang/codemirror-lang/modes/htmlmixed",
+  "bobzhang/codemirror-lang/modes/css",
+  "bobzhang/codemirror-lang/modes/markdown",
+  "bobzhang/codemirror-lang/modes/coffeescript",
+  "bobzhang/codemirror-lang/modes/stylus",
+  "bobzhang/codemirror-lang/modes/sass",
+}
+
+supported_targets = "js+native+wasm-gc"

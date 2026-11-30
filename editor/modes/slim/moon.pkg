@@ -1,6 +1,9 @@
 import {
-  "bobzhang/codemirror/tokenizer",
-  "bobzhang/codemirror/internal/lexer",
+  "bobzhang/codemirror-lang/modes/slim" @shared,
+}
+
+#cfg(target="js")
+import {
   "bobzhang/codemirror/modes/ruby",
   "bobzhang/codemirror/modes/htmlmixed",
   "bobzhang/codemirror/modes/css",
@@ -11,10 +14,6 @@ import {
   "bobzhang/codemirror/modes/textile",
   "bobzhang/codemirror/modes/javascript",
   "bobzhang/codemirror/modes/markdown",
-}
-
-#cfg(target="js")
-import {
   "bobzhang/codemirror/js",
   "bobzhang/codemirror/mode",
 }
@@ -28,6 +27,10 @@ import {
 import {
   "bobzhang/codemirror/modes/cmake",
 } for "test"
+
+// Child editor modes register themselves during initialization.
+
+warnings = "-unused_package"
 
 supported_targets = "js+native+wasm-gc"
 

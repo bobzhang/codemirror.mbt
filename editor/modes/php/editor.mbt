@@ -3,7 +3,7 @@ priv struct Editor {
   html_mode : @mode.Mode
   php_mode : @mode.Mode
   html : &@mode.ModeState
-  routing : Routing[&@mode.ModeState]
+  routing : @shared.Routing[&@mode.ModeState]
 }
 
 ///|
@@ -11,7 +11,7 @@ impl @mode.ModeState for Editor with fn copy(self) {
   {
     ..self,
     html: self.html.copy(),
-    routing: { ..self.routing, php: self.routing.php.map(p => p.copy()), },
+    routing: self.routing.copy_for_editor(p => p.copy()),
   }
 }
 
@@ -46,9 +46,7 @@ impl @mode.ModeState for Editor with fn token(self, stream) {
 
 ///|
 impl @mode.ModeState for Editor with fn indent(self, after, line) {
-  if self.routing.inside &&
-    !after.has_prefix("?>") &&
-    self.routing.php is Some(p) {
+  if !after.has_prefix("?>") && self.routing.active() is Some(p) {
     p.indent(after, line)
   } else {
     self.html.indent(after, line)
@@ -57,7 +55,7 @@ impl @mode.ModeState for Editor with fn indent(self, after, line) {
 
 ///|
 impl @mode.ModeState for Editor with fn inner_mode(self) {
-  if self.routing.inside && self.routing.php is Some(p) {
+  if self.routing.active() is Some(p) {
     Some((self.php_mode, p))
   } else {
     Some((self.html_mode, self.html))
@@ -82,16 +80,14 @@ pub fn php_mode(config : @mode.ModeConfig, spec : @mode.ModeSpec) -> @mode.Mode 
         html_mode,
         php_mode,
         html: @mode.start_state(html_mode),
-        routing: {
-          inside: start_open,
-          php: if start_open {
+        routing: @shared.Routing::new(
+          if start_open {
             Some(@mode.start_state(php_mode))
           } else {
             None
           },
-          pending: None,
-          in_token: p => !(p.get("tokenize") is Null),
-          at_top: p => {
+          in_token=p => !(p.get("tokenize") is Null),
+          at_top=p => {
             // The built-in state can answer without serializing its linked context.
             // Injected modes keep the context.prev contract.
             match p.get("__cmClikeAtTop") {
@@ -104,7 +100,7 @@ pub fn php_mode(config : @mode.ModeConfig, spec : @mode.ModeSpec) -> @mode.Mode 
                 }
             }
           },
-        },
+        ),
       }
       editor
     },
