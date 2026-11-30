@@ -471,18 +471,63 @@ fn rebase_hist_sel_single(
   from : Int32,
   to : Int32,
   diff : Int32,
+  copy~ : Bool,
 ) -> Pos {
-  if to < pos.line {
-    if diff == 0 {
-      pos
-    } else {
-      Pos::new(pos.line + diff, pos.ch)
-    }
-  } else if from < pos.line {
+  if to < pos.line && diff != 0 {
+    Pos::new(pos.line + diff, pos.ch)
+  } else if from < pos.line && pos.line <= to {
     Pos::new(from, 0)
+  } else if copy {
+    copy_pos(pos)
   } else {
     pos
   }
+}
+
+///|
+fn rebase_hist_selection(
+  sub : Selection,
+  from : Int32,
+  to : Int32,
+  diff : Int32,
+) -> Selection {
+  if sub.copied && from == to && diff == 0 {
+    return sub
+  }
+  let mut ranges = sub.ranges
+  for k, range in sub.ranges {
+    let anchor = rebase_hist_sel_single(
+      range.anchor,
+      from,
+      to,
+      diff,
+      copy=!sub.copied,
+    )
+    let head = rebase_hist_sel_single(
+      range.head,
+      from,
+      to,
+      diff,
+      copy=!sub.copied,
+    )
+    if !physical_equal(anchor, range.anchor) ||
+      !physical_equal(head, range.head) {
+      if physical_equal(ranges, sub.ranges) {
+        ranges = ranges.copy()
+      }
+      ranges[k] = if sub.copied {
+        { ..range, anchor, head, }
+      } else {
+        Range::new(anchor, head)
+      }
+    }
+  }
+  if physical_equal(ranges, sub.ranges) {
+    return sub
+  }
+  let saved = Selection::new(ranges, sub.prim_index)
+  saved.copied = true
+  saved
 }
 
 ///|
@@ -499,27 +544,7 @@ fn rebase_hist_array(
   while i < array.length() {
     match array[i] {
       Sel(sub) => {
-        let mut saved = if !sub.copied {
-          let c = sub.deep_copy()
-          c.copied = true
-          c
-        } else {
-          sub
-        }
-        if from != to || diff != 0 {
-          for k, range in saved.ranges {
-            let anchor = rebase_hist_sel_single(range.anchor, from, to, diff)
-            let head = rebase_hist_sel_single(range.head, from, to, diff)
-            if !physical_equal(anchor, range.anchor) ||
-              !physical_equal(head, range.head) {
-              if physical_equal(saved, sub) {
-                saved = Selection::new(sub.ranges.copy(), sub.prim_index)
-                saved.copied = true
-              }
-              saved.ranges[k] = { ..range, anchor, head, }
-            }
-          }
-        }
+        let saved = rebase_hist_selection(sub, from, to, diff)
         if !physical_equal(saved, sub) {
           array[i] = Sel(saved)
         }
