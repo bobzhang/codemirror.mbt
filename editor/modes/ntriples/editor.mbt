@@ -12,7 +12,7 @@ impl @mode.ModeState for EditorState with fn copy(self) {
 
 ///|
 impl @mode.ModeState for EditorState with fn token(_self, stream) {
-  let (end, style) = read_token(stream.string, stream.pos, _ => 1)
+  let (end, style) = @shared.read_code_unit(stream.string, stream.pos)
   stream.pos = end
   style
 }

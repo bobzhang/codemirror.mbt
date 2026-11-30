@@ -1,20 +1,21 @@
 ///|
-impl @mode.ModeState for State with fn copy(self) {
-  { ..self, editor_key_search: { val: None, }, }
+priv struct Editor {
+  state : State
 }
 
 ///|
-impl @mode.ModeState for State with fn token(self, stream) {
-  let (end, style) = self.read_token(
+impl @mode.ModeState for Editor with fn copy(self) {
+  { state: self.state.copy(), }
+}
+
+///|
+impl @mode.ModeState for Editor with fn token(self, stream) {
+  let (end, style) = self.state.read_code_unit(
     stream.string[:],
     stream.pos,
     stream.sol(),
     () => stream.indentation(),
-    _ => 1,
   )
-  if end >= stream.string.length() {
-    self.editor_key_search.val = None
-  }
   stream.pos = end
   style
 }
@@ -22,9 +23,12 @@ impl @mode.ModeState for State with fn token(self, stream) {
 ///|
 pub fn register() -> Unit {
   @mode.define_mode("yaml", (_, _) => {
-    @mode.Mode::new("yaml", _ => State::new(), line_comment="#", props={
-      "fold": Json::string("indent"),
-    })
+    @mode.Mode::new(
+      "yaml",
+      _ => Editor::{ state: State::new(), },
+      line_comment="#",
+      props={ "fold": Json::string("indent") },
+    )
   })
   @mode.define_mime("text/x-yaml", @mode.ModeSpec::new("yaml"))
   @mode.define_mime("text/yaml", @mode.ModeSpec::new("yaml"))

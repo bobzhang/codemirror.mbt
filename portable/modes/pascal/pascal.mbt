@@ -82,7 +82,7 @@ fn word_style(lower : String) -> String {
 }
 
 ///|
-fn State::read_token(
+pub fn State::read_code_unit(
   self : State,
   input : @lexer.Input,
   pos : Int32,
@@ -129,7 +129,7 @@ pub fn State::tokenize_line(
   self : State,
   line : String,
 ) -> Array[@tokenizer.Span] {
-  @lexer.tokenize_line(line, (input, pos) => self.read_token(input, pos))
+  @lexer.tokenize_line(line, (input, pos) => self.read_code_unit(input, pos))
 }
 
 ///|
@@ -138,4 +138,10 @@ pub fn State::tokenize_line(
 pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
   let state = State::new()
   @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
+}
+
+///|
+/// Copy the current lexical state.
+pub fn State::copy(self : State) -> State {
+  { ..self, }
 }

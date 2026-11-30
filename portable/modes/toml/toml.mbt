@@ -119,3 +119,20 @@ pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
   let state = State::new()
   @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }
+
+///|
+/// Advance one token with the editor's virtual line start and UTF-16 offsets.
+pub fn State::read_code_unit(
+  self : State,
+  line : String,
+  pos : Int32,
+  line_start : Int32,
+) -> (Int32, String?) {
+  self.read_token(line, pos, line_start, _ => 1)
+}
+
+///|
+/// Copy the current lexical state.
+pub fn State::copy(self : State) -> State {
+  { ..self, }
+}

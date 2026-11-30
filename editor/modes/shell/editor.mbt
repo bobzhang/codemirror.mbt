@@ -1,11 +1,16 @@
 ///|
-impl @mode.ModeState for State with fn copy(self) {
-  { tokens: self.tokens.copy(), }
+priv struct Editor {
+  state : State
 }
 
 ///|
-impl @mode.ModeState for State with fn token(self, stream) {
-  let (end, style) = self.read_token(
+impl @mode.ModeState for Editor with fn copy(self) {
+  { state: self.state.copy(), }
+}
+
+///|
+impl @mode.ModeState for Editor with fn token(self, stream) {
+  let (end, style) = self.state.read_code_unit(
     stream.string,
     stream.pos,
     stream.start,
@@ -16,9 +21,9 @@ impl @mode.ModeState for State with fn token(self, stream) {
 }
 
 ///|
-impl @mode.ModeState for State with fn get(self, key) {
+impl @mode.ModeState for Editor with fn get(self, key) {
   match key {
-    "tokens" => Json::number(self.tokens.length().to_double())
+    "tokens" => Json::number(self.state.depth().to_double())
     _ => Json::null()
   }
 }
@@ -28,19 +33,22 @@ pub fn shell_mode(
   _config : @mode.ModeConfig,
   _spec : @mode.ModeSpec,
 ) -> @mode.Mode {
-  @mode.Mode::new("shell", _ => State::new(), line_comment="#", props={
-    "closeBrackets": Json::string("()[]{}''\"\"``"),
-    "fold": Json::string("brace"),
-  })
+  @mode.Mode::new(
+    "shell",
+    _ => Editor::{ state: State::new(), },
+    line_comment="#",
+    props={
+      "closeBrackets": Json::string("()[]{}''\"\"``"),
+      "fold": Json::string("brace"),
+    },
+  )
 }
 
 ///|
 pub fn register() -> Unit {
   let hint = @js.JsVal::array()
-  for list in [common_atoms, common_keywords, common_commands] {
-    for w in list {
-      hint.push(@js.JsVal::from_string(w))
-    }
+  for w in @shared.hint_words() {
+    hint.push(@js.JsVal::from_string(w))
   }
   @mode.register_helper("hintWords", "shell", hint)
   @mode.define_mode("shell", shell_mode)

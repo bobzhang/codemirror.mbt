@@ -168,6 +168,28 @@ fn keyword(line : StringView, pos : Int32) -> Bool {
 }
 
 ///|
+/// Read an editor token with its current virtual line start and indentation.
+pub fn State::read_code_unit(
+  self : State,
+  line : StringView,
+  pos : Int32,
+  sol : Bool,
+  indentation : () -> Int32,
+) -> (Int32, String?) {
+  let token = self.read_token(line, pos, sol, indentation, _ => 1)
+  if token.0 >= line.length() {
+    self.editor_key_search.val = None
+  }
+  token
+}
+
+///|
+/// Copy the current lexical state.
+pub fn State::copy(self : State) -> State {
+  { ..self, editor_key_search: { val: None, }, }
+}
+
+///|
 fn State::read_token(
   self : State,
   line : StringView,

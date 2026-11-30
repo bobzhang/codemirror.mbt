@@ -12,7 +12,7 @@ let keyword_array : Array[String] = [
 let keywords : Set[String] = Set::from_iter(keyword_array.iter())
 
 ///|
-fn read_token(line : String, pos : Int32) -> (Int32, String?) {
+pub fn read_code_unit(line : String, pos : Int32) -> (Int32, String?) {
   guard line.get(pos) is Some(c) else { return (pos, None) }
   let space_end = @tokenizer.whitespace_end(line, pos)
   if space_end > pos {
@@ -56,7 +56,7 @@ fn read_token(line : String, pos : Int32) -> (Int32, String?) {
 /// }
 /// ```
 pub fn tokenize_line(line : String) -> Array[@tokenizer.Span] {
-  @tokenizer.spans(line, pos => read_token(line, pos)).collect()
+  @tokenizer.spans(line, pos => read_code_unit(line, pos)).collect()
 }
 
 ///|
@@ -69,4 +69,10 @@ pub fn tokenize_line(line : String) -> Array[@tokenizer.Span] {
 /// ```
 pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
   @tokenizer.lines(text).map(tokenize_line).collect()
+}
+
+///|
+/// Return completion keywords in registration order.
+pub fn hint_words() -> Iter[String] {
+  keyword_array.iter()
 }

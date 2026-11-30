@@ -330,7 +330,7 @@ fn State::literal(self : State, line : String, pos : Int32) -> (Int32, String?) 
 }
 
 ///|
-fn State::read(
+pub fn State::read_code_unit(
   self : State,
   line : String,
   pos : Int32,
@@ -379,7 +379,7 @@ pub fn State::tokenize_line(
 ) -> Array[@tokenizer.Span] {
   let source = @tokenizer.Line::new(line, tab_size~)
   @lexer.spans_from_code_units(line, pos => {
-    self.read(line, pos, () => source.indentation())
+    self.read_code_unit(line, pos, () => source.indentation())
   })
 }
 
@@ -403,4 +403,28 @@ pub fn tokenize(
 ) -> Array[Array[@tokenizer.Span]] {
   let s = State::new()
   @tokenizer.lines(text).map(line => s.tokenize_line(line, tab_size~)).collect()
+}
+
+///|
+/// Name used for the active simple-mode state.
+pub fn State::phase_name(self : State) -> String {
+  match self.phase {
+    Code => "start"
+    StringLiteral => "string"
+    Raw => "string_raw"
+    RawHash => "string_raw_hash"
+    Comment => "comment"
+  }
+}
+
+///|
+/// Active indentation columns, from outermost to innermost.
+pub fn State::indent_stack(self : State) -> Iter[Int32] {
+  self.indents.iter()
+}
+
+///|
+/// Copy the current lexical state.
+pub fn State::copy(self : State) -> State {
+  { ..self, pending: self.pending.copy(), indents: self.indents.copy(), }
 }

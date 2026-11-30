@@ -32,13 +32,13 @@ priv enum Context {
 }
 
 ///|
-priv struct State {
-  mut label : Bool
-  mut context : Context
+pub struct State {
+  priv mut label : Bool
+  priv mut context : Context
 }
 
 ///|
-fn State::new() -> State {
+pub fn State::new() -> State {
   { label: false, context: Argument, }
 }
 
@@ -197,4 +197,21 @@ pub fn tokenize_line(line : String) -> Array[@tokenizer.Span] {
 /// ```
 pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
   @tokenizer.lines(text).map(tokenize_line).collect()
+}
+
+///|
+/// Read one token at a UTF-16 offset, accounting for a virtual line start.
+pub fn State::read_code_unit(
+  self : State,
+  line : String,
+  pos : Int32,
+  sol : Bool,
+) -> (Int32, String?) {
+  self.read_token(line, pos, sol, _ => 1)
+}
+
+///|
+/// Copy the current lexical state.
+pub fn State::copy(self : State) -> State {
+  { ..self, }
 }

@@ -1,11 +1,16 @@
 ///|
-impl @mode.ModeState for State with fn copy(self) {
-  { ..self, pending: self.pending.copy(), indents: self.indents.copy(), }
+priv struct Editor {
+  state : State
 }
 
 ///|
-impl @mode.ModeState for State with fn token(self, stream) {
-  let (end, style) = self.read(stream.string, stream.pos, () => {
+impl @mode.ModeState for Editor with fn copy(self) {
+  { state: self.state.copy(), }
+}
+
+///|
+impl @mode.ModeState for Editor with fn token(self, stream) {
+  let (end, style) = self.state.read_code_unit(stream.string, stream.pos, () => {
     stream.indentation()
   })
   stream.pos = end
@@ -13,25 +18,22 @@ impl @mode.ModeState for State with fn token(self, stream) {
 }
 
 ///|
-impl @mode.ModeState for State with fn indent(self, text_after, _) {
-  self.indent(text_after)
+impl @mode.ModeState for Editor with fn indent(self, text_after, _) {
+  self.state.indent(text_after)
 }
 
 ///|
-impl @mode.ModeState for State with fn get(self, key) {
+impl @mode.ModeState for Editor with fn get(self, key) {
   match key {
-    "state" =>
-      Json::string(
-        match self.phase {
-          Code => "start"
-          StringLiteral => "string"
-          Raw => "string_raw"
-          RawHash => "string_raw_hash"
-          Comment => "comment"
-        },
-      )
+    "state" => Json::string(self.state.phase_name())
     "stack" => Json::array([])
-    "indent" => Json::array(self.indents.map(n => Json::number(n.to_double())))
+    "indent" =>
+      Json::array(
+        self.state
+        .indent_stack()
+        .map(n => Json::number(n.to_double()))
+        .collect(),
+      )
     _ => Json::null()
   }
 }
@@ -41,7 +43,7 @@ pub fn register() -> Unit {
   @mode.define_mode("rust", (config, _) => {
     @mode.Mode::new(
       "rust",
-      _ => State::new(indent_unit=config.indent_unit),
+      _ => Editor::{ state: State::new(indent_unit=config.indent_unit), },
       has_inner_mode=true,
       has_indent=true,
       electric_input=@js.RegExp::new("^\\s*\\}$"),

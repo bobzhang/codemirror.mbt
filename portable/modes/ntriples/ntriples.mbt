@@ -62,3 +62,9 @@ pub fn tokenize_line(line : String) -> Array[@tokenizer.Span] {
 pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
   @tokenizer.lines(text).map(tokenize_line).collect()
 }
+
+///|
+/// Advance one editor token using raw UTF-16 offsets.
+pub fn read_code_unit(line : String, pos : Int32) -> (Int32, String?) {
+  read_token(line, pos, _ => 1)
+}
