@@ -230,7 +230,7 @@ fn add_selection_to_history(
 }
 
 ///|
-/// History owns its range array and vertical goals. Cursor positions are immutable.
+/// Detach the range array, vertical goals and endpoints with cached JS wrappers.
 fn snapshot_selection(sel : Selection) -> Selection {
   Selection::new(sel.ranges.map(r => r.copy()), sel.prim_index)
 }
@@ -238,6 +238,12 @@ fn snapshot_selection(sel : Selection) -> Selection {
 ///|
 fn push_selection_to_history(sel : Selection, dest : Array[HistEvent]) -> Unit {
   if dest.last() is Some(Sel(top)) && top.equals(sel) {
+    for i, range in sel.ranges {
+      if range.goal_column != top.ranges[i].goal_column {
+        dest[dest.length() - 1] = Sel(snapshot_selection(sel))
+        break
+      }
+    }
     return
   }
   dest.push(Sel(snapshot_selection(sel)))

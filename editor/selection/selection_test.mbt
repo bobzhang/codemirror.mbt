@@ -125,3 +125,28 @@ test "repeated references to the same primary caret follow its first occurrence"
   assert_eq(columns(sel), [(2, 2), (2, 4)])
   assert_eq(sel.prim_index, 0)
 }
+
+///|
+test "range snapshots own their endpoints and preserve cursor metadata" {
+  let anchor = @selection.Pos::measured(2, 3, Some(Before), -1, 0.5).with_hit_side()
+  let range = @selection.Range::new(anchor, anchor)
+  range.set_goal_column(17)
+  let copy = range.copy()
+  assert_true(!physical_equal(copy.anchor, anchor))
+  assert_true(physical_equal(copy.anchor, copy.head))
+  assert_eq(
+    (copy.anchor.line, copy.anchor.ch, copy.anchor.sticky),
+    (2, 3, Some(Before)),
+  )
+  assert_eq(
+    (copy.anchor.outside, copy.anchor.x_rel, copy.anchor.hit_side),
+    (-1, 0.5, true),
+  )
+  range.set_goal_column(20)
+  assert_eq(copy.goal_column, Some(17))
+  let head = @selection.Pos::new(2, 3, sticky=After)
+  let separate = @selection.Range::new(anchor, head).copy()
+  assert_true(!physical_equal(separate.head, head))
+  assert_true(!physical_equal(separate.head, separate.anchor))
+  assert_eq(separate.head.sticky, Some(After))
+}

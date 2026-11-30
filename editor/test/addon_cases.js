@@ -32,14 +32,18 @@ ADDON_CASES.linked_history_cursor = () => {
   const parent = new CodeMirror.Doc("abcdef\n123\nxyz")
   const child = parent.linkedDoc()
   child.setCursor(0, 2)
+  const retained = child.getCursor()
   child.replaceRange("Q", CodeMirror.Pos(0, 0))
   parent.replaceRange("Z", CodeMirror.Pos(2, 2))
   const saved = child.getHistory().done.at(-1).ranges[0].head
   const shared = saved === child.getCursor()
   saved.sticky = "before"
   const current = child.getCursor()
+  retained.sticky = "after"
   child.undo()
-  return JSON.stringify([shared, current.ch, current.sticky, child.getCursor().ch])
+  const restored = child.getCursor()
+  return JSON.stringify([shared, current.ch, current.sticky,
+    retained === restored, restored.ch, restored.sticky])
 }
 
 ADDON_CASES.selection_vertical_goal = place => {
@@ -50,8 +54,12 @@ ADDON_CASES.selection_vertical_goal = place => {
   cm.execCommand("goLineUp")
   const listed = cm.listSelections()[0]
   const primary = cm.doc.sel.primary()
+  const savedGoal = cm.getHistory().done.at(-1).ranges[0].goalColumn
+  cm.replaceRange("!", cm.getCursor())
+  cm.undo()
   return JSON.stringify([listed === primary, typeof listed.goalColumn,
-    listed.goalColumn === primary.goalColumn, cm.getCursor().line, cm.getCursor().ch])
+    listed.goalColumn === primary.goalColumn, listed.goalColumn === savedGoal,
+    cm.listSelections()[0].goalColumn === savedGoal, cm.getCursor().line, cm.getCursor().ch])
 }
 
 ADDON_CASES.selection_vertical_goal_after_undo = place => {
@@ -61,11 +69,12 @@ ADDON_CASES.selection_vertical_goal_after_undo = place => {
   const onShortLine = cm.getCursor().ch
   const goal = cm.listSelections()[0].goalColumn
   const saved = cm.getHistory().done.at(-1).ranges[0].goalColumn
-  cm.replaceRange("!", CodeMirror.Pos(2, 6))
+  cm.replaceRange("!", cm.getCursor())
+  const duringEdit = cm.listSelections()[0].goalColumn
   cm.undo()
   const restored = cm.listSelections()[0].goalColumn
   cm.execCommand("goLineDown")
-  return JSON.stringify([onShortLine, typeof goal, saved === goal, restored === goal,
+  return JSON.stringify([onShortLine, typeof goal, saved === goal, duringEdit === undefined, restored === goal,
     cm.getCursor().line, cm.getCursor().ch])
 }
 

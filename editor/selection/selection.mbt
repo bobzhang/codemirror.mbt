@@ -91,9 +91,15 @@ pub fn Range::set_goal_column(self : Range, column : Double) -> Unit {
 }
 
 ///|
-/// Copy the range and its vertical movement goal. Positions are immutable.
+/// Copy the range and its endpoints, preserving cursor affinity and measurements.
 pub fn Range::copy(self : Range) -> Range {
-  { anchor: self.anchor, head: self.head, goal_column: self.goal_column, }
+  let anchor : Pos = { ..self.anchor, }
+  let head = if physical_equal(self.anchor, self.head) {
+    anchor
+  } else {
+    { ..self.head, }
+  }
+  { anchor, head, goal_column: self.goal_column, }
 }
 
 ///|
