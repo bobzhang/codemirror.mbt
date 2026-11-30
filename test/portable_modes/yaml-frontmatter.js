@@ -44,14 +44,38 @@ ADDON_CASES["runmode_yaml-frontmatter"] = async () => {
     const style = mode.token(stream, state)
     out.push([name, stream.pos - from, style])
   }
-  const gfm = CodeMirror.getMode({indentUnit: 2}, "gfm")
-  const gfmState = CodeMirror.startState(gfm)
-  const link = new CodeMirror.StringStream("https://e.co", 4)
-  const other = new CodeMirror.StringStream("x", 4)
-  for (const stream of [link, other, link]) {
-    stream.start = stream.pos
-    const style = gfm.token(stream, gfmState)
-    out.push([stream.current(), style, stream.pos])
+  CodeMirror.defineMode("frontmatter-unit", () => ({
+    token(stream) { stream.next(); return "s" }
+  }))
+  for (const [seed, a, b] of [
+    ["", "https://e.co", "x"], ["", "https://e.co", " "],
+    ["", "https://e.co", "# h"], ["", "https://e.co", "## more"],
+    ["", "*em* tail", "> quote"], ["", "- item", "ordinary text"],
+    ["", "paragraph", "~~~"], ["", "## title", "*em*"],
+    ["~~~frontmatter-unit", "#42", "x"], ["~~~frontmatter-unit", "*ab*", "~~~"],
+  ]) {
+    for (const full of [false, true]) {
+      const gfm = CodeMirror.getMode({indentUnit: 2}, "gfm")
+      const state = CodeMirror.startState(gfm)
+      function step(stream) {
+        stream.start = stream.pos
+        for(let attempt=0; attempt<10; attempt++) {
+          const style = gfm.token(stream, state)
+          if(stream.pos>stream.start) {
+            out.push([stream.current(), style, stream.pos])
+            return
+          }
+        }
+        throw Error("GFM stream did not advance")
+      }
+      function drain(stream) { while(!stream.eol()) step(stream) }
+      if(seed) drain(new CodeMirror.StringStream(seed, 4))
+      const first = new CodeMirror.StringStream(a, 4)
+      const other = new CodeMirror.StringStream(b, 4)
+      step(first)
+      if(full) drain(other); else step(other)
+      drain(first)
+    }
   }
   return JSON.stringify(out)
 }

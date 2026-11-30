@@ -169,10 +169,79 @@ test "a nested reader preserves the active token and a switched stream starts fr
 
 ///|
 test "switching physical GFM streams invalidates both token endpoints" {
-  let state = @gfm.State::new()
-  let url = state.raw_line_reader(@tokenizer.Line::new("https://e.co"))
-  let other = state.raw_line_reader(@tokenizer.Line::new("x"))
-  assert_eq(url(0, 0), (5, Some("link")))
-  assert_eq(other(0, 0), (1, None))
-  assert_eq(url(5, 5), (6, None))
+  for b in ["x", " ", "# h", "## h", "---"] {
+    for whole in [false, true] {
+      let state = @gfm.State::new()
+      let url = state.raw_line_reader(@tokenizer.Line::new("https://e.co"))
+      assert_eq(url(0, 0), (5, Some("link")))
+      if whole {
+        ignore(state.tokenize_line(b))
+      } else {
+        ignore(state.raw_line_reader(@tokenizer.Line::new(b))(0, 0))
+      }
+      assert_eq(url(5, 5), (6, None))
+    }
+  }
+}
+
+///|
+test "a custom fence blank callback observes the overlay before its blank transition" {
+  for blank in ["", " "] {
+    let mut continue_reading : (() -> Unit)? = None
+    let state = @gfm.State::new(resolve_fence=_ => {
+      Some(
+        @markdown.FencedMode::new((line, _) => {
+          if line == blank && continue_reading is Some(run) {
+            continue_reading = None
+            run()
+          }
+          Array::makei(line.length(), i => {
+            start: i,
+            end: i + 1,
+            style: Some("s"),
+          })
+        }),
+      )
+    })
+    ignore(state.tokenize_line("~~~unit"))
+    let text = "`https://e.co/p"
+    let read = state.raw_line_reader(@tokenizer.Line::new(text))
+    assert_eq(read(0, 0), (1, Some("s")))
+    let seen = []
+    continue_reading = Some(() => {
+      for i in 1..<text.length() {
+        seen.push(read(i, i))
+      }
+    })
+    ignore(state.tokenize_line(blank))
+    assert_eq(seen, Array::makei(text.length() - 1, i => (i + 2, Some("s"))))
+  }
+}
+
+///|
+test "a retained reader delegates to the current custom fence after a nested change" {
+  let mut switch_fence : (() -> Unit)? = None
+  let state = @gfm.State::new(resolve_fence=name => {
+    Some(
+      @markdown.FencedMode::from_reader(_ => {
+        (_, pos) => {
+          if name == "one" && switch_fence is Some(change) {
+            switch_fence = None
+            change()
+          }
+          (pos + 1, Some(name))
+        }
+      }),
+    )
+  })
+  ignore(state.tokenize_line("~~~one"))
+  switch_fence = Some(() => {
+    ignore(state.tokenize_line("~~~"))
+    ignore(state.tokenize_line("~~~two"))
+  })
+  assert_eq(state.tokenize_line("abc").map(t => t.style), [
+    Some("one"),
+    Some("two"),
+    Some("two"),
+  ])
 }

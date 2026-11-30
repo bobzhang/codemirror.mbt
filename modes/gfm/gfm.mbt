@@ -246,12 +246,16 @@ pub fn State::tokenize_line(
   if @tokenizer.whitespace_end(line, 0) == line.length() {
     // A line-oriented custom fence observes blank content even when no
     // token is requested. The overlay contributes no style to whitespace.
+    if !line.is_empty() {
+      self.current_reader = None
+    }
+    let spans = self.markdown.tokenize_line(line, next_line?, tab_size~)
     if line.is_empty() {
       self.overlay.code = false
     } else {
       ignore(self.overlay.read(line[:], 0, 0, true))
     }
-    return self.markdown.tokenize_line(line, next_line?, tab_size~)
+    return spans
   }
   let read = self.raw_line_reader(
     @tokenizer.Line::new(line, tab_size~),
