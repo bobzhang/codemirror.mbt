@@ -161,3 +161,14 @@ test "a custom character hook can change both editor offsets and install a conti
   assert_false(copy.has_continuation())
   assert_eq(events, [("~", 2, 3), ("resume", 3, 3)])
 }
+
+///|
+test "standalone input resumes the base scanner without an external hook" {
+  let state = @clike.State::new()
+  state.set_continuation(true)
+  assert_eq(
+    state.tokenize_line("int x;"),
+    @clike.State::new().tokenize_line("int x;"),
+  )
+  assert_false(state.has_continuation())
+}

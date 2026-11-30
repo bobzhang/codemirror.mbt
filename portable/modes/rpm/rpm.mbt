@@ -262,9 +262,10 @@ pub fn State::copy(self : State) -> State {
 }
 
 ///|
-/// Read one raw UTF-16 token. An embedding mode can resume at any offset
-/// or replace the physical text between calls.
-pub fn State::read_code_unit(
+/// Read a browser editor transition. Its mutable stream may resume at any
+/// offset or replace the physical text between calls.
+#cfg(target="js")
+pub fn State::read_for_editor(
   self : State,
   line : String,
   pos : Int32,
@@ -291,10 +292,7 @@ pub fn State::read_code_unit(
           email_domain(d)
         )
       )) &&
-      line
-      .unsafe_view(start=pos, end=self.failed_end)
-      .to_owned()
-      .find_code_unit('@')
+      line.unsafe_view(start=pos, end=self.failed_end).find_code_unit('@')
       is None {
       return (pos + 1, None)
     }

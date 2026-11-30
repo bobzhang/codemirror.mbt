@@ -10,7 +10,7 @@ impl @mode.ModeState for Editor with fn copy(self) {
 
 ///|
 fn read(state : State, stream : @mode.StringStream) -> String? {
-  let (end, style) = state.read_code_unit(
+  let (end, style) = state.read_for_editor(
     stream.string,
     stream.pos,
     stream.sol(),

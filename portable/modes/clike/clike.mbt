@@ -324,7 +324,14 @@ fn run_tok(tok : Tok, stream : Cursor, state : State) -> String? {
     DartInterpolationIdentifier => dart_interpolation_identifier(stream, state)
     PhpSeq(kind, step, closing, escapes) =>
       php_match_sequence(kind, step, closing, escapes, stream, state)
-    External => stream.dispatch(Resume).unwrap_or(None)
+    External =>
+      match stream.dispatch(Resume) {
+        Some(style) => style
+        None => {
+          state.tokenize = None
+          token_base(stream, state)
+        }
+      }
   }
 }
 
