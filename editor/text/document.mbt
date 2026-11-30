@@ -61,3 +61,50 @@ pub fn Document::get_range(
     line_sep,
   )
 }
+
+///|
+/// Replace a half-open range. Omit the end to insert at a position. Endpoints
+/// are clipped to the document and ordered before applying the edit.
+pub fn Document::replace_range(
+  self : Document,
+  text : String,
+  from : @selection.Pos,
+  to? : @selection.Pos,
+) -> Unit {
+  let a = self.boundary(from)
+  let b = match to {
+    None => a
+    Some(pos) => self.boundary(pos)
+  }
+  if text.is_empty() && a == b {
+    return
+  }
+  let (from, to) = if @selection.cmp(a, b) <= 0 { (a, b) } else { (b, a) }
+  let inserted = split_lines(text)
+  let (first, last) = @line_text.replacement_edges(
+    self.lines[from.line],
+    from.ch,
+    self.lines[to.line],
+    to.ch,
+    inserted,
+    (s, a, b) => s[a:b].to_owned(),
+  )
+  inserted[0] = first
+  inserted[inserted.length() - 1] = last
+  let old_end = to.line + 1
+  let new_end = from.line + inserted.length()
+  let size = self.lines.length()
+  if old_end != new_end {
+    let new_size = size - old_end + new_end
+    for _ in size..<new_size {
+      self.lines.push("")
+    }
+    self.lines[old_end:size].blit_to(self.lines, dst_offset=new_end)
+    // Truncation alone keeps references to the removed text in the buffer.
+    for i in new_size..<size {
+      self.lines[i] = ""
+    }
+    self.lines.truncate(new_size)
+  }
+  inserted[:].blit_to(self.lines, dst_offset=from.line)
+}

@@ -18,6 +18,7 @@ pub fn Document::get_range(Self, @selection.Pos, @selection.Pos, line_sep? : Str
 pub fn Document::get_value(Self, line_sep? : String) -> String
 pub fn Document::line_count(Self) -> Int32
 pub fn Document::new(String) -> Self
+pub fn Document::replace_range(Self, String, @selection.Pos, to? : @selection.Pos) -> Unit
 
 // Type aliases
 
