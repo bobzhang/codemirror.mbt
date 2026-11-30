@@ -34,3 +34,40 @@ test "set_value in a linked slice preserves the parent's surrounding lines" {
     assert_eq(parent.get_value_lines(), ["top", "甲", "", "😀", "bottom"])
   }
 }
+
+///|
+test "a parent fold crossing a linked set_value retains both endpoints" {
+  for
+    (start, end, expected_start, expected_end) in [
+      ((5, 1), (6, 2), (5, 1), (6, 0)),
+      ((7, 1), (8, 2), (7, 1), (8, 2)),
+      ((5, 1), (8, 2), (5, 1), (8, 2)),
+    ] {
+    let parent = @core.Doc::new("top\none\ntwo\nbottom", first_line=5)
+    let slice = parent.linked_doc(from=6, to=8, shared_hist=true)
+    let pos = (p : (Int32, Int32)) => @core.Pos::new(p.0, p.1)
+    let marker = parent.mark_text(
+      pos(start),
+      pos(end),
+      options=@core.MarkOptions::new(collapsed=true),
+    )
+    slice.set_value("A\nB")
+    assert_eq(
+      marker.find_side(-1).map(p => (p.line(), p.ch())),
+      Some(expected_start),
+    )
+    assert_eq(
+      marker.find_side(1).map(p => (p.line(), p.ch())),
+      Some(expected_end),
+    )
+    assert_true(
+      physical_equal(
+        @core.visual_line_end(parent.get_line_handle(expected_start.0).unwrap()),
+        parent.get_line_handle(expected_end.0).unwrap(),
+      ),
+    )
+    parent.undo()
+    assert_eq(marker.find_side(-1).map(p => (p.line(), p.ch())), Some(start))
+    assert_eq(marker.find_side(1).map(p => (p.line(), p.ch())), Some(end))
+  }
+}

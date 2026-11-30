@@ -153,6 +153,14 @@ fn make_change_inner(doc : Doc, change : ChangeObj) -> Unit {
       rebase_hist(d.history, change)
       rebased.push(d.history)
     }
+    // set_value on a linked slice is a range edit in a larger document.
+    // Its markers can extend across either boundary of that range.
+    let change = if change.full &&
+      (d.first_line() < change.from.line || d.last_line() > change.to.line) {
+      { ..change, full: false, }
+    } else {
+      change
+    }
     make_change_single_doc(
       d,
       change,
