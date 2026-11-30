@@ -1,13 +1,20 @@
 ///|
-impl @mode.ModeState for State with fn copy(self) {
-  { ..self, }
+priv struct Editor {
+  state : @shared.State
 }
 
 ///|
-impl @mode.ModeState for State with fn token(self, stream) {
-  let (end, style) = self.read_token(stream.string, stream.pos, stream.sol(), _ => {
-    1
-  })
+impl @mode.ModeState for Editor with fn copy(self) {
+  { state: self.state.copy(), }
+}
+
+///|
+impl @mode.ModeState for Editor with fn token(self, stream) {
+  let (end, style) = self.state.read_code_unit(
+    stream.string,
+    stream.pos,
+    sol=stream.sol(),
+  )
   stream.pos = end
   style
 }
@@ -15,7 +22,7 @@ impl @mode.ModeState for State with fn token(self, stream) {
 ///|
 pub fn register() -> Unit {
   @mode.define_mode("brainfuck", (_, _) => {
-    @mode.Mode::new("brainfuck", _ => State::new())
+    @mode.Mode::new("brainfuck", _ => Editor::{ state: @shared.State::new(), })
   })
   @mode.define_mime("text/x-brainfuck", @mode.ModeSpec::new("brainfuck"))
 }

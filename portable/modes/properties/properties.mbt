@@ -1,6 +1,29 @@
 // Properties / INI mode (port of mode/properties/properties.js).
 
 ///|
+/// Fork the scanner at its current token.
+pub fn State::copy(self : State) -> State {
+  { ..self, }
+}
+
+///|
+/// Read one token using the editor's UTF-16 code-unit cursor.
+pub fn State::read_code_unit(
+  self : State,
+  line : String,
+  pos : Int32,
+  sol~ : Bool,
+) -> (Int32, String?) {
+  self.read_token(line, pos, sol, _ => 1)
+}
+
+///|
+/// The current part of a properties entry, as reported by the editor.
+pub fn State::position(self : State) -> String {
+  self.position
+}
+
+///|
 pub struct State {
   priv mut position : String
   priv mut next_multiline : Bool
