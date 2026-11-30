@@ -6,8 +6,6 @@ pub fn State::copy_for_editor(self : State) -> State {
 
 ///|
 /// Read one raw UTF-16 token with host layout measurements.
-/// Tag names replace unmatched boundary units with U+FFFD. An editor can
-/// supply its own slice operation to retain its native string semantics.
 pub fn State::read_raw(
   self : State,
   line : String,
@@ -16,15 +14,12 @@ pub fn State::read_raw(
   sol~ : Bool,
   indentation~ : () -> Int32,
   column~ : () -> Int32,
-  slice~ : (String, Int32, Int32) -> String = (text, from, to) => {
-    @lexer.token_text(text[:], from, to)
-  },
 ) -> (Int32, String?) {
   if self.tag_name is None && sol {
     self.indented = indentation()
   }
   let input : Cursor = {
-    token_text: (from, to) => slice(line, from, to),
+    physical: line[:],
     line,
     trailing_slashes_end: 0,
     text_stop: None,
@@ -37,8 +32,9 @@ pub fn State::read_raw(
 }
 
 ///|
-/// Read a CodeMirror state property for consumers of the mode.
-pub fn State::get_property(self : State, key : String) -> Json {
+/// Read a CodeMirror editor property, preserving JavaScript's exact UTF-16 tag names.
+#cfg(target="js")
+pub fn State::get_property_for_editor(self : State, key : String) -> Json {
   match key {
     "tagName" =>
       match self.tag_name {
@@ -91,6 +87,7 @@ pub fn State::get_property(self : State, key : String) -> Json {
 }
 
 ///|
+#cfg(target="js")
 fn context_json(c : Context) -> Json {
   {
     "tagName": Json::string(c.tag_name),

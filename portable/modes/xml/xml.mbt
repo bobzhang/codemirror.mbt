@@ -526,9 +526,8 @@ fn State::reader(
 ) -> (Int32, Int32) -> (Int32, String?) {
   let line = source.text
   let mut pos = 0
-  let physical = source.physical_view()
   let stream : Cursor = {
-    token_text: (start, end) => @lexer.token_text(physical, start, end),
+    physical: source.physical_view(),
     line,
     trailing_slashes_end: 0,
     text_stop,
@@ -553,8 +552,10 @@ fn State::reader(
 
 ///|
 /// The current element name while reading its opening or closing tag.
+/// A raw host position can bisect a scalar. Replace unmatched boundary units
+/// for the caller while retaining the exact tag for opening/closing comparisons.
 pub fn State::tag_name(self : State) -> String? {
-  self.tag_name
+  self.tag_name.map(name => @lexer.scalar_slice(name, 0, name.length()))
 }
 
 ///|

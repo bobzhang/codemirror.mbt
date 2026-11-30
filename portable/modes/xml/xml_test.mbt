@@ -174,18 +174,19 @@ test "a whitespace delimiter can interrupt an XML text whitespace run" {
 }
 
 ///|
+#cfg(target="js")
 test "XML editor states share the mode token type, independent documents start empty" {
   let original = @xml.State::new()
   let read = original.raw_line_reader(@tokenizer.Line::new("<a>"))
   ignore(read(0, 0))
   let copy = original.copy_for_editor()
   let fresh = original.start_for_editor()
-  assert_eq(fresh.get_property("type"), Json::string("openTag"))
+  assert_eq(fresh.get_property_for_editor("type"), Json::string("openTag"))
   ignore(read(1, 1))
   ignore(read(2, 2))
-  assert_eq(copy.get_property("type"), Json::string("endTag"))
-  assert_eq(fresh.get_property("type"), Json::string("endTag"))
-  assert_eq(@xml.State::new().get_property("type"), Json::null())
+  assert_eq(copy.get_property_for_editor("type"), Json::string("endTag"))
+  assert_eq(fresh.get_property_for_editor("type"), Json::string("endTag"))
+  assert_eq(@xml.State::new().get_property_for_editor("type"), Json::null())
 }
 
 ///|
@@ -198,12 +199,13 @@ test "tag names remain valid when the host starts inside a surrogate pair" {
   ignore(read(0, 0))
   assert_eq(read(2, 3), (4, Some("tag")))
   assert_eq(state.tag_name(), Some("�x"))
-  assert_eq(state.get_property("tagName"), Json::string("�x"))
   ignore(read(4, 4))
-  assert_eq(state.get_property("contextTags"), [Json::string("�x")])
+  assert_eq(state.tokenize_line("</�x>")[1].style, Some("tag error"))
   let read = @xml.State::new()
   let tokenize = read.raw_line_reader(@tokenizer.Line::new("<😀x>"))
   ignore(tokenize(0, 0))
   ignore(tokenize(2, 3))
   assert_eq(read.tag_name(), Some("�x"))
+  ignore(tokenize(4, 4))
+  assert_eq(read.tokenize_line("</�x>")[1].style, Some("tag error"))
 }
