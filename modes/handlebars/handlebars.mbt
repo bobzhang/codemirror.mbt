@@ -157,9 +157,12 @@ fn Tags::read(self : Tags, line : StringView, pos : Int32) -> (Int32, String?) {
 
 ///|
 pub struct State {
-  priv tags : Tags
-  priv base : ((@tokenizer.Line) -> (Int32) -> (Int32, String?))?
-  priv mut inside : Bool
+  priv template : @lexer.Template[Tags]
+}
+
+///|
+fn tags() -> Tags {
+  { phase: Text, }
 }
 
 ///|
@@ -174,7 +177,16 @@ pub struct State {
 pub fn State::new(
   base? : (@tokenizer.Line) -> (Int32) -> (Int32, String?),
 ) -> State {
-  { tags: { phase: Text, }, base, inside: false, }
+  { template: @lexer.Template::new(tags(), base?), }
+}
+
+///|
+fn delimiter(line : String, pos : Int32, text : String) -> Int32 {
+  line
+  .unsafe_view(start=pos, end=line.length())
+  .find(text)
+  .map(i => pos + i)
+  .unwrap_or(line.length())
 }
 
 ///|
@@ -183,84 +195,18 @@ pub fn State::tokenize_line(
   line : String,
   tab_size~ : Int32 = 8,
 ) -> Array[@tokenizer.Span] {
-  guard self.base is Some(base) else {
-    return @lexer.spans_from_code_units(line, pos => {
-      self.tags.read(line[:], pos)
-    })
-  }
-  let source = @tokenizer.Line::new(line, tab_size~)
-  if line.is_empty() {
-    // The active base still receives the physical blank line, even though
-    // there is no token to request from its reader.
-    if !self.inside {
-      ignore(base(source))
-    }
-    return []
-  }
-  let mut outer : (Int32, (Int32) -> (Int32, String?))? = None
-  let mut closing : (Int32, Int32)? = None
-  @lexer.spans_from_code_units(line, pos => {
-    if !self.inside {
-      let (limit, read) = match outer {
-        Some(pair) => pair
-        None => {
-          let open = line
-            .unsafe_view(start=pos, end=line.length())
-            .find("{{")
-            .map(i => pos + i)
-          let bound = open.unwrap_or(line.length())
-          let reader = if pos == 0 && bound == line.length() {
-            base(source)
-          } else if bound > pos {
-            let read = base(source.segment(pos, bound))
-            offset => {
-              let (end, style) = read(offset - pos)
-              (end + pos, style)
-            }
-          } else {
-            offset => (offset, None)
-          }
-          let pair = (bound, reader)
-          outer = Some(pair)
-          pair
-        }
-      }
-      if pos < limit {
-        return read(pos)
-      }
-      self.inside = true
-      self.tags.phase = Text
-      outer = None
-      closing = None
-      // parseDelimiters lets the inner mode consume its complete opening.
-      return self.tags.read(line[:], pos)
-    }
-    let (begin, limit) = match closing {
-      Some(pair) if pair.0 >= pos => pair
-      _ => {
-        let begin = line
-          .unsafe_view(start=pos, end=line.length())
-          .find("}}")
-          .map(i => pos + i)
-          .unwrap_or(line.length())
-        let limit = if begin == line.length() {
-          begin
-        } else if line.get(begin + 2) == Some('}') {
-          begin + 3
-        } else {
-          begin + 2
-        }
-        let pair = (begin, limit)
-        closing = Some(pair)
-        pair
-      }
-    }
-    let (end, style) = self.tags.read(line.unsafe_view(start=0, end=limit), pos)
-    if begin < line.length() && end == limit {
-      self.inside = false
-    }
-    (end, style)
-  })
+  self.template.tokenize_line(
+    line,
+    tab_size~,
+    find_open=(line, pos) => delimiter(line, pos, "{{"),
+    find_close=(line, pos) => {
+      let begin = delimiter(line, pos, "}}")
+      let len = if line.get(begin + 2) == Some('}') { 3 } else { 2 }
+      (begin, (begin + len).min(line.length()))
+    },
+    new_inner=tags,
+    read_inner=Tags::read,
+  )
 }
 
 ///|

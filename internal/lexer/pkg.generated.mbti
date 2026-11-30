@@ -32,6 +32,12 @@ pub struct Input {
   lowercase_word : (Int32, Int32) -> String
 }
 
+pub struct Template[T] {
+  // private fields
+}
+pub fn[T] Template::new(T, base? : (@tokenizer.Line) -> (Int32) -> (Int32, String?)) -> Self[T]
+pub fn[T] Template::tokenize_line(Self[T], String, tab_size~ : Int32, find_open~ : (String, Int32) -> Int32, find_close~ : (String, Int32) -> (Int32, Int32), new_inner~ : () -> T, read_inner~ : (T, StringView, Int32) -> (Int32, String?)) -> Array[@tokenizer.Span]
+
 // Type aliases
 
 // Traits

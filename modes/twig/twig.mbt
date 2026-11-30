@@ -1,202 +1,279 @@
-// Twig templates mode (port of mode/twig/twig.js).
+///|
+let keywords : Set[String] = Set::from_array([
+  "and", "as", "autoescape", "endautoescape", "block", "do", "endblock", "else",
+  "elseif", "extends", "for", "endfor", "embed", "endembed", "filter", "endfilter",
+  "flush", "from", "if", "endif", "in", "is", "include", "import", "not", "or", "set",
+  "spaceless", "endspaceless", "with", "endwith", "trans", "endtrans", "blocktrans",
+  "endblocktrans", "macro", "endmacro", "use", "verbatim", "endverbatim",
+])
 
 ///|
-using @js {type RegExp}
-
-///|
-let keywords : RegExp = RegExp::new(
-  "((" +
-  [
-    "and", "as", "autoescape", "endautoescape", "block", "do", "endblock", "else",
-    "elseif", "extends", "for", "endfor", "embed", "endembed", "filter", "endfilter",
-    "flush", "from", "if", "endif", "in", "is", "include", "import", "not", "or",
-    "set", "spaceless", "endspaceless", "with", "endwith", "trans", "endtrans", "blocktrans",
-    "endblocktrans", "macro", "endmacro", "use", "verbatim", "endverbatim",
-  ].join(")|(") +
-  "))\\b",
-)
-
-///|
-let operator : RegExp = RegExp::new("^[+\\-*&%=<>!?|~^]")
-
-///|
-let sign : RegExp = RegExp::new("^[:\\[\\(\\{]")
-
-///|
-let atom : RegExp = RegExp::new(
-  "((" +
-  [
-    "true", "false", "null", "empty", "defined", "divisibleby", "divisible by", "even",
-    "odd", "iterable", "sameas", "same as",
-  ].join(")|(") +
-  "))\\b",
-)
-
-///|
-let number : RegExp = RegExp::new("^(\\d[+\\-\\*\\/])?\\d+(\\.\\d+)?")
-
-///|
-let comment_close_re : RegExp = RegExp::new("\\#|}")
-
-///|
-let tag_open_re : RegExp = RegExp::new("\\{|%")
-
-///|
-priv struct TwigState {
-  mut incomment : Bool
-  mut intag : String?
-  mut operator : Bool
-  mut sign : Bool
-  mut instring : String?
+priv struct Grammar {
+  mut comment : Bool
+  mut closing : UInt16?
+  mut quote : UInt16?
+  mut value_after : Bool
 }
 
 ///|
-fn skip_comment(stream : @mode.StringStream, state : TwigState) -> Unit {
-  if !stream.skip_to("#}") {
-    stream.skip_to_end()
+fn Grammar::new() -> Grammar {
+  { comment: false, closing: None, quote: None, value_after: false, }
+}
+
+///|
+fn take_while(
+  line : StringView,
+  pos : Int32,
+  accept : (UInt16) -> Bool,
+) -> Int32 {
+  for i = pos; i < line.length(); i = i + 1 {
+    guard accept(line[i]) else { break i }
+  } nobreak {
+    line.length()
+  }
+}
+
+///|
+fn raw_next(line : StringView, pos : Int32) -> Int32 {
+  if pos < line.length() {
+    pos + 1
   } else {
-    ignore(stream.eat_while_re(comment_close_re))
-    state.incomment = false
+    pos
   }
 }
 
 ///|
-impl @mode.ModeState for TwigState with fn copy(self) {
-  { ..self, }
+fn slice_from(line : StringView, pos : Int32) -> Int32 {
+  if pos < 0 {
+    (line.length() + pos).max(0)
+  } else {
+    pos.min(line.length())
+  }
 }
 
 ///|
-impl @mode.ModeState for TwigState with fn token(self, stream) {
-  let state = self
-  let ch = stream.peek()
-  if state.incomment {
-    // Comment
-    skip_comment(stream, state)
-    return Some("comment")
+fn value(line : StringView, pos : Int32, keyword~ : Bool) -> (Int32, String)? {
+  let from = slice_from(line, pos)
+  guard line.get(from) is Some(c) else { return None }
+  if c is ('0'..<='9') {
+    let first = if line.get(from + 1) is Some('+' | '-' | '*' | '/') &&
+      line.get(from + 2) is Some('0'..<='9') {
+      from + 2
+    } else {
+      from
+    }
+    let digits = take_while(line, first + 1, c => c is ('0'..<='9'))
+    let end = if line.get(digits) == Some('.') &&
+      line.get(digits + 1) is Some('0'..<='9') {
+      take_while(line, digits + 2, c => c is ('0'..<='9'))
+    } else {
+      digits
+    }
+    return Some((pos + (end - from), "number"))
   }
-  match state.intag {
-    Some(intag) => {
-      // After operator
-      if state.operator {
-        state.operator = false
-        if stream.matches(atom) {
-          return Some("atom")
-        }
-        if stream.matches(number) {
-          return Some("number")
-        }
-      }
-      // After sign
-      if state.sign {
-        state.sign = false
-        if stream.matches(atom) {
-          return Some("atom")
-        }
-        if stream.matches(number) {
-          return Some("number")
-        }
-      }
-      match state.instring {
-        Some(q) => {
-          if ch == Some(q) {
-            state.instring = None
-          }
-          ignore(stream.next())
-          return Some("string")
-        }
-        None => ()
-      }
-      if ch == Some("'") || ch == Some("\"") {
-        state.instring = ch
-        ignore(stream.next())
-        return Some("string")
-      } else if stream.match_str(intag + "}") ||
-        (stream.eat("-") is Some(_) && stream.match_str(intag + "}")) {
-        state.intag = None
-        return Some("tag")
-      } else if stream.matches(operator) {
-        state.operator = true
-        return Some("operator")
-      } else if stream.matches(sign) {
-        state.sign = true
-      } else if stream.eat(" ") is Some(_) || stream.sol() {
-        if stream.matches(keywords) {
-          return Some("keyword")
-        }
-        if stream.matches(atom) {
-          return Some("atom")
-        }
-        if stream.matches(number) {
-          return Some("number")
-        }
-        if stream.sol() {
-          ignore(stream.next())
-        }
+  guard c is ('a'..<='z') else { return None }
+  let end = take_while(line, from + 1, @lexer.ascii_word)
+  let word = line[from:end]
+  if keyword && keywords.contains(word.to_owned()) {
+    return Some((pos + end - from, "keyword"))
+  }
+  match word {
+    "true"
+    | "false"
+    | "null"
+    | "empty"
+    | "defined"
+    | "divisibleby"
+    | "even"
+    | "odd"
+    | "iterable"
+    | "sameas" => Some((pos + end - from, "atom"))
+    "same" | "divisible" => {
+      let rest = if word == "same" { " as" } else { " by" }
+      let last = end + rest.length()
+      if line[end:].has_prefix(rest) &&
+        !(line.get(last) is Some(c) && @lexer.ascii_word(c)) {
+        Some((pos + last - from, "atom"))
       } else {
-        ignore(stream.next())
+        None
       }
-      Some("variable")
     }
-    None => {
-      if stream.eat("{") is Some(_) {
-        if stream.eat("#") is Some(_) {
-          state.incomment = true
-          skip_comment(stream, state)
-          return Some("comment")
-        } else {
-          match stream.eat_re(tag_open_re) {
-            Some(c) => {
-              // Cache close tag
-              state.intag = Some(if c == "{" { "}" } else { c })
-              ignore(stream.eat("-"))
-              return Some("tag")
-            }
-            None => ()
-          }
-        }
-      }
-      ignore(stream.next())
-      None
-    }
+    _ => None
   }
 }
 
 ///|
-pub fn register() -> Unit {
-  @mode.define_mode("twig:inner", (_, _) => {
-    @mode.Mode::new("twig:inner", _ => {
-      let st : TwigState = {
-        incomment: false,
-        intag: None,
-        operator: false,
-        sign: false,
-        instring: None,
-      }
-      st
-    })
-  })
-  @mode.define_mode("twig", (config, spec) => {
-    let inner = @mode.get_mode(config, @mode.ModeSpec::new("twig:inner"))
-    match spec.get("base") {
-      Some(Null) | None => inner
-      Some(base) =>
-        @mode.multiplexing_mode(
-          @mode.get_mode(config, @mode.ModeSpec::from_json(base)),
-          [
-            @mode.InnerMode::new(
-              Re(RegExp::new("\\{[{#%]")),
-              close=Re(RegExp::new("[}#%]\\}")),
-              inner,
-              parse_delimiters=true,
-            ),
-          ],
-        )
-    }
-  })
-  @mode.define_mime("text/x-twig", @mode.ModeSpec::new("twig"))
+fn Grammar::comment_end(
+  self : Grammar,
+  line : StringView,
+  pos : Int32,
+) -> Int32 {
+  let from = pos.max(0).min(line.length())
+  if line.unsafe_view(start=from, end=line.length()).find("#}") is Some(offset) {
+    self.comment = false
+    take_while(line, from + offset + 2, c => c is ('#' | '}'))
+  } else {
+    line.length()
+  }
 }
 
 ///|
-fn init {
-  register()
+fn Grammar::read(
+  self : Grammar,
+  line : StringView,
+  pos : Int32,
+  origin : Int32,
+) -> (Int32, String?) {
+  if self.comment {
+    return (self.comment_end(line, pos), Some("comment"))
+  }
+  guard self.closing is Some(closing) else {
+    if line.get(pos) == Some('{') {
+      match line.get(pos + 1) {
+        Some('#') => {
+          self.comment = true
+          return (self.comment_end(line, pos + 2), Some("comment"))
+        }
+        Some('{' | '%' as c) => {
+          self.closing = Some(if c == '{' { '}' } else { '%' })
+          let end = if line.get(pos + 2) == Some('-') {
+            pos + 3
+          } else {
+            pos + 2
+          }
+          return (end, Some("tag"))
+        }
+        _ => return (raw_next(line, pos + 1), None)
+      }
+    }
+    return (raw_next(line, pos), None)
+  }
+  if self.value_after {
+    self.value_after = false
+    if value(line, pos, keyword=false) is Some((end, style)) {
+      return (end, Some(style))
+    }
+  }
+  let c = line.get(pos)
+  if self.quote is Some(q) {
+    if c == Some(q) {
+      self.quote = None
+    }
+    return (raw_next(line, pos), Some("string"))
+  }
+  if c is Some('\'' | '"') {
+    self.quote = c
+    return (pos + 1, Some("string"))
+  }
+  let mut i = if c == Some('-') { pos + 1 } else { pos }
+  let at = slice_from(line, i)
+  if line.get(at) == Some(closing) &&
+    line.get(at + 1) == Some('}') &&
+    slice_from(line, i + 2) - at == 2 {
+    self.closing = None
+    return (i + 2, Some("tag"))
+  }
+  match line.get(slice_from(line, i)) {
+    Some(
+      '+'
+      | '-'
+      | '*'
+      | '&'
+      | '%'
+      | '='
+      | '<'
+      | '>'
+      | '!'
+      | '?'
+      | '|'
+      | '~'
+      | '^',
+    ) => {
+      self.value_after = true
+      return (i + 1, Some("operator"))
+    }
+    Some(':' | '[' | '(' | '{') => {
+      self.value_after = true
+      return (i + 1, Some("variable"))
+    }
+    _ => ()
+  }
+  let space = line.get(i) == Some(' ')
+  if space || i == origin {
+    if space {
+      i += 1
+    }
+    if value(line, i, keyword=true) is Some((end, style)) {
+      return (end, Some(style))
+    }
+    if i == origin {
+      i = raw_next(line, i)
+    }
+  } else {
+    i = raw_next(line, i)
+  }
+  (i, Some("variable"))
+}
+
+///|
+pub struct State {
+  priv template : @lexer.Template[Grammar]
+}
+
+///|
+/// Highlight Twig alone or embedded in a stateful base reader. The base
+/// receives bounded fragments with physical line context and returns
+/// fragment-relative UTF-16 offsets. For HTML, keep one HTMLMixed state.
+pub fn State::new(
+  base? : (@tokenizer.Line) -> (Int32) -> (Int32, String?),
+) -> State {
+  { template: @lexer.Template::new(Grammar::new(), base?), }
+}
+
+///|
+fn find_open(line : String, pos : Int32) -> Int32 {
+  for i = pos; i + 1 < line.length(); i = i + 1 {
+    if line[i] == '{' && line[i + 1] is ('{' | '%' | '#') {
+      return i
+    }
+  }
+  line.length()
+}
+
+///|
+fn find_close(line : String, pos : Int32) -> (Int32, Int32) {
+  for i = pos; i + 1 < line.length(); i = i + 1 {
+    if line[i] is ('}' | '%' | '#') && line[i + 1] == '}' {
+      return (i, i + 2)
+    }
+  }
+  (line.length(), line.length())
+}
+
+///|
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+  tab_size~ : Int32 = 8,
+) -> Array[@tokenizer.Span] {
+  self.template.tokenize_line(
+    line,
+    tab_size~,
+    find_open~,
+    find_close~,
+    new_inner=Grammar::new,
+    read_inner=(g, text, pos) => g.read(text, pos, 0),
+  )
+}
+
+///|
+pub fn tokenize(
+  text : String,
+  base? : (@tokenizer.Line) -> (Int32) -> (Int32, String?),
+  tab_size~ : Int32 = 8,
+) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new(base?)
+  @tokenizer.lines(text)
+  .map(line => state.tokenize_line(line, tab_size~))
+  .collect()
 }
