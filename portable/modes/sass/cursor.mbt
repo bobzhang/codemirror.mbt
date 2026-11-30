@@ -72,7 +72,9 @@ fn Cursor::match_str(s : Cursor, text : String) -> Bool {
 
 ///|
 fn Cursor::current_is(s : Cursor, text : String) -> Bool {
-  @lexer.token_view(s.line, s.start, s.pos) == text[:]
+  let start = index_at(s.line, s.start)
+  let end = index_at(s.line, s.pos)
+  end - start == text.length() && at(s.line, start, text)
 }
 
 ///|

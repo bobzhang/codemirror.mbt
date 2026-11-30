@@ -66,6 +66,17 @@ test "raw Sass comment ends are relative to the supplied view" {
 }
 
 ///|
+test "rewound Sass tokens cannot dedent from before the supplied view" {
+  for line in ["}x"[1:], "x"[:]] {
+    let state = @sass.State::new()
+    ignore(state.tokenize_line(".panel"))
+    assert_eq(state.indentation(), Some(2))
+    ignore(state.read_token(line, -1, -1, 0, () => 0, (_, _) => ""))
+    assert_eq(state.indentation(), Some(2))
+  }
+}
+
+///|
 test "unquoted URL zero-width transition and trailing whitespace" {
   let st = @sass.State::new()
   assert_eq(words(st, "url( abc)"), [
