@@ -141,7 +141,7 @@ test "retained GFM readers keep failed hostname runs with their own fragment" {
 }
 
 ///|
-test "a retained overlay token keeps its style through interleaved and nested callbacks" {
+test "a nested reader preserves the active token and a switched stream starts fresh" {
   let mut visit : ((Int32, Int32) -> (Int32, String?))? = None
   let state = @gfm.State::new(resolve_fence=_ => {
     Some(
@@ -164,5 +164,15 @@ test "a retained overlay token keeps its style through interleaved and nested ca
   assert_eq(issue(1, 1), (2, Some("s link")))
   assert_true(visit is None)
   ignore(state.raw_line_reader(@tokenizer.Line::new("b"))(0, 0))
-  assert_eq(issue(2, 2), (3, Some("s link")))
+  assert_eq(issue(2, 2), (3, Some("s")))
+}
+
+///|
+test "switching physical GFM streams invalidates both token endpoints" {
+  let state = @gfm.State::new()
+  let url = state.raw_line_reader(@tokenizer.Line::new("https://e.co"))
+  let other = state.raw_line_reader(@tokenizer.Line::new("x"))
+  assert_eq(url(0, 0), (5, Some("link")))
+  assert_eq(other(0, 0), (1, None))
+  assert_eq(url(5, 5), (6, None))
 }

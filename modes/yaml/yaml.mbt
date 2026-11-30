@@ -2,7 +2,7 @@
 
 ///|
 pub struct State {
-  priv mut key_search : KeySearch?
+  priv editor_key_search : Ref[KeySearch?]
   priv mut pair : Bool
   priv mut pair_start : Bool
   priv mut key_col : Int32
@@ -16,7 +16,7 @@ pub struct State {
 /// Start highlighting a YAML document.
 pub fn State::new() -> State {
   {
-    key_search: None,
+    editor_key_search: { val: None, },
     pair: false,
     pair_start: false,
     key_col: 0,
@@ -39,8 +39,8 @@ priv struct KeySearch {
 }
 
 ///|
-fn State::key_end(self : State, line : StringView, start : Int32) -> Int32? {
-  let scan = match self.key_search {
+fn key_end(cache : Ref[KeySearch?], line : StringView, start : Int32) -> Int32? {
+  let scan = match cache.val {
     Some(scan) if scan.line.length() == line.length() &&
       physical_equal(scan.line.data(), line.data()) => scan
     _ => {
@@ -51,7 +51,7 @@ fn State::key_end(self : State, line : StringView, start : Int32) -> Int32? {
         delimiter_start: -1,
         delimiter_end: -1,
       }
-      self.key_search = Some(scan)
+      cache.val = Some(scan)
       scan
     }
   }
@@ -175,6 +175,7 @@ fn State::read_token(
   sol : Bool,
   indentation : () -> Int32,
   width : (UInt16) -> Int32,
+  reader_cache? : Ref[KeySearch?],
 ) -> (Int32, String?) {
   // Embedded modes may back up before offset zero. StringStream.match reads
   // a suffix from the end in that case, while peek/next use the raw cursor.
@@ -265,7 +266,8 @@ fn State::read_token(
     }
   }
   if !self.pair {
-    if self.key_end(line, start) is Some(end) {
+    if key_end(reader_cache.unwrap_or(self.editor_key_search), line, start)
+      is Some(end) {
       self.pair = true
       self.key_col = indentation()
       return (pos + (end - start), Some("atom"))
@@ -313,11 +315,17 @@ pub fn State::tokenize_line(
   let size = if tab_size == 0 { 8 } else { tab_size }
   let column = indentation(line, size)
   let text = line[:]
-  let spans = @tokenizer.spans(line, pos => {
-    self.read_token(text, pos, pos == 0, () => column, @tokenizer.scalar_width)
+  let key_search : Ref[KeySearch?] = { val: None, }
+  @tokenizer.spans(line, pos => {
+    self.read_token(
+      text,
+      pos,
+      pos == 0,
+      () => column,
+      @tokenizer.scalar_width,
+      reader_cache=key_search,
+    )
   }).collect()
-  self.key_search = None
-  spans
 }
 
 ///|
@@ -345,13 +353,18 @@ pub fn State::raw_line_reader(
   self : State,
   source : @tokenizer.Line,
 ) -> (Int32, Int32) -> (Int32, String?) {
-  self.key_search = None
+  let key_search : Ref[KeySearch?] = { val: None, }
   @lexer.absolute_line_reader(source, (line, offset) => {
     let origin = source.start + offset
     (_, pos) => {
-      self.read_token(line, pos, pos == origin, () => source.indentation(), _ => {
-        1
-      })
+      self.read_token(
+        line,
+        pos,
+        pos == origin,
+        () => source.indentation(),
+        _ => 1,
+        reader_cache=key_search,
+      )
     }
   })
 }

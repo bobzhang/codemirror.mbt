@@ -196,6 +196,7 @@ fn markdown_options(base : Map[String, Json]) -> Map[String, Json] {
 pub struct State {
   priv markdown : @markdown.State
   priv overlay : GfmOverlay
+  priv mut current_reader : Ref[Int32?]?
 }
 
 ///|
@@ -209,6 +210,7 @@ pub fn State::new(
     code_depth: { val: 0, },
   }
   {
+    current_reader: None,
     markdown: @markdown.State::new(
       options=markdown_options(options),
       indent_unit~,
@@ -296,22 +298,31 @@ pub fn State::raw_line_reader(
       )
     }
   })
-  let mut last_start : Int32? = None
+  let last_start : Ref[Int32?] = { val: None, }
   let mut base_pos = 0
   let mut overlay_pos = 0
   let mut base_style = None
   let mut overlay_token = (None, false)
   (start, pos) => {
-    if last_start == Some(start) {
+    let resumed = match self.current_reader {
+      Some(previous) => physical_equal(previous, last_start)
+      None => false
+    }
+    if !resumed {
+      // As in the editor overlay, switching streams invalidates both positions.
+      self.current_reader = Some(last_start)
+      base_pos = start
+      overlay_pos = start
+    } else if last_start.val == Some(start) {
       // A child can rewind before the current token and then retry it. The
       // other side has already advanced its own state for this interval.
       base_pos = base_pos.max(start)
       overlay_pos = overlay_pos.max(start)
-    } else if last_start is None || base_pos.min(overlay_pos) < start {
+    } else if base_pos.min(overlay_pos) < start {
       base_pos = start
       overlay_pos = start
     }
-    last_start = Some(start)
+    last_start.val = Some(start)
     if start == base_pos {
       let (end, style) = base(start, pos)
       base_pos = end

@@ -44,5 +44,14 @@ ADDON_CASES["runmode_yaml-frontmatter"] = async () => {
     const style = mode.token(stream, state)
     out.push([name, stream.pos - from, style])
   }
+  const gfm = CodeMirror.getMode({indentUnit: 2}, "gfm")
+  const gfmState = CodeMirror.startState(gfm)
+  const link = new CodeMirror.StringStream("https://e.co", 4)
+  const other = new CodeMirror.StringStream("x", 4)
+  for (const stream of [link, other, link]) {
+    stream.start = stream.pos
+    const style = gfm.token(stream, gfmState)
+    out.push([stream.current(), style, stream.pos])
+  }
   return JSON.stringify(out)
 }
