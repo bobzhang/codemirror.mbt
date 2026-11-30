@@ -13,12 +13,8 @@ pub fn tokenize(String) -> Array[Array[@tokenizer.Span]]
 // Errors
 
 // Types and methods
-pub struct State {
-  // private fields
-}
-pub fn State::new() -> Self
-pub fn State::tokenize_line(Self, String) -> Array[@tokenizer.Span]
 
 // Type aliases
+pub using @bobzhang/codemirror-lang/modes/sparql {type State}
 
 // Traits

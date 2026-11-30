@@ -1,0 +1,29 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "bobzhang/codemirror-lang/lexer/basic"
+
+// Values
+pub fn ident_end(String, Int32) -> Int32
+
+// Errors
+
+// Types and methods
+pub(all) struct Cursor {
+  line : String
+  mut start : Int32
+  mut pos : Int32
+  // private fields
+}
+pub fn Cursor::current(Self) -> StringView
+pub fn Cursor::dotted_digits_end(Self, Int32) -> Int32
+pub fn Cursor::eat_space(Self) -> Bool
+pub fn Cursor::finish_string(Self, String) -> Bool
+pub fn Cursor::has_numeric_lookahead(Self) -> Bool
+pub fn Cursor::index(Self) -> Int32
+pub fn Cursor::literal(Self, String) -> Bool
+pub fn Cursor::new(String, pos? : Int32, start? : Int32) -> Self
+pub fn Cursor::number(Self, float_suffix? : Bool) -> Bool
+pub fn Cursor::resume_numeric(Self, String, pos~ : Int32, start~ : Int32) -> Self
+
+// Type aliases
+
+// Traits

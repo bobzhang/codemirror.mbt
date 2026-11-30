@@ -1,18 +1,18 @@
 ///|
 priv struct Editor {
-  lex : State
+  lex : @shared.State
   layout : @rdf.Layout
 }
 
 ///|
 impl @mode.ModeState for Editor with fn copy(self) {
-  { lex: { ..self.lex, }, layout: self.layout.copy(), }
+  { lex: self.lex.copy(), layout: self.layout.copy(), }
 }
 
 ///|
 impl @mode.ModeState for Editor with fn token(self, stream) {
-  self.layout.token(stream, self.lex.quote is None, (line, pos, start) => {
-    self.lex.read(line, pos, start, None)
+  self.layout.token(stream, self.lex.outside_literal(), (line, pos, start) => {
+    self.lex.read_raw(line, start, pos)
   })
 }
 
@@ -27,7 +27,7 @@ fn sparql_mode(config : @mode.ModeConfig, _ : @mode.ModeSpec) -> @mode.Mode {
   @mode.Mode::new(
     "sparql",
     _ => {
-      let st : Editor = { lex: State::new(), layout: root.copy(), }
+      let st : Editor = { lex: @shared.State::new(), layout: root.copy(), }
       st
     },
     has_indent=true,

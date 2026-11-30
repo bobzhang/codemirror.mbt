@@ -211,7 +211,8 @@ fn State::token(self : State, s : @basic.Cursor) -> String? {
 }
 
 ///|
-fn State::read(self : State, s : @basic.Cursor, sol : Bool) -> String? {
+/// Read a single token at the host cursor.
+pub fn State::read(self : State, s : @basic.Cursor, sol : Bool) -> String? {
   if sol {
     self.after_do = false
   }

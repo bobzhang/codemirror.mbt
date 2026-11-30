@@ -15,16 +15,15 @@ test "raw positions, independently supplied token starts and copied string state
     assert_eq(state.token(s), expected)
     assert_eq(s.pos, end)
   }
-  let st = State::new(single_line_string_errors=true)
+  let st : &@mode.ModeState = EditorState(
+    @shared.State::new(single_line_string_errors=true),
+  )
   let open = @mode.StringStream::new("\"open")
-  assert_eq((st as &@mode.ModeState).token(open), Some("error"))
-  let fork = (st as &@mode.ModeState).copy()
+  assert_eq(st.token(open), Some("error"))
+  let fork = st.copy()
   let close = @mode.StringStream::new("a\"")
   close.pos = -2
   assert_eq(fork.token(close), Some("string"))
   assert_eq(close.pos, 2)
-  assert_eq(
-    (st as &@mode.ModeState).token(@mode.StringStream::new("still open")),
-    Some("error"),
-  )
+  assert_eq(st.token(@mode.StringStream::new("still open")), Some("error"))
 }

@@ -1,6 +1,9 @@
 ///|
-impl @mode.ModeState for State with fn copy(self) {
-  { ..self, }
+priv struct EditorState(@shared.State)
+
+///|
+impl @mode.ModeState for EditorState with fn copy(self) {
+  EditorState(self.0.copy())
 }
 
 ///|
@@ -23,7 +26,7 @@ let cache_for : (@mode.StringStream) -> Ref[@basic.Cursor?] = stream_cache(() =>
 })
 
 ///|
-impl @mode.ModeState for State with fn token(self, stream) {
+impl @mode.ModeState for EditorState with fn token(self, stream) {
   let slot = cache_for(stream)
   let c = match slot.val {
     Some(old) =>
@@ -31,15 +34,15 @@ impl @mode.ModeState for State with fn token(self, stream) {
     None =>
       @basic.Cursor::new(stream.string, pos=stream.pos, start=stream.start)
   }
-  let k = self.read(c, stream.sol())
+  let k = self.0.read(c, stream.sol())
   slot.val = if c.has_numeric_lookahead() { Some(c) } else { None }
   stream.pos = c.pos
   k
 }
 
 ///|
-impl @mode.ModeState for State with fn indent(self, after, _) {
-  Some(self.indent(after))
+impl @mode.ModeState for EditorState with fn indent(self, after, _) {
+  Some(self.0.indent(after))
 }
 
 ///|
@@ -50,7 +53,11 @@ pub fn register() -> Unit {
     let single_line_string_errors = spec.get_bool("singleLineStringErrors")
     @mode.Mode::new(
       "vbscript",
-      _ => State::new(indent_unit~, is_asp~, single_line_string_errors~),
+      _ => {
+        EditorState(
+          @shared.State::new(indent_unit~, is_asp~, single_line_string_errors~),
+        )
+      },
       has_indent=true,
       electric_chars="dDpPtTfFeE ",
     )

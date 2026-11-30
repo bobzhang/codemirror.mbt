@@ -1,0 +1,28 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "bobzhang/codemirror-lang/modes/ttcn-cfg"
+
+import {
+  "bobzhang/codemirror-lang/tokenizer",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn mime_options() -> Iter[(String, String)]
+
+pub fn tokenize(String) -> Array[Array[@tokenizer.Span]]
+
+// Errors
+
+// Types and methods
+pub struct State {
+  // private fields
+}
+pub fn State::copy(Self) -> Self
+pub fn State::new() -> Self
+pub fn State::read(Self, String, Int32, Int32) -> (Int32, String?)
+pub fn State::tokenize_line(Self, String) -> Array[@tokenizer.Span]
+pub fn State::with_options((String) -> @json.Json?, multi_line_strings~ : Bool) -> Self
+
+// Type aliases
+
+// Traits
