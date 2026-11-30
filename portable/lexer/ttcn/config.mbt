@@ -28,18 +28,20 @@ pub fn Config::new(
 }
 
 ///|
+/// Parse a TTCN MIME definition. Invalid JSON and non-object definitions
+/// return None, so a caller can use another vocabulary or report the input.
 pub fn Config::from_mime(
   classes : Array[(String, String)],
   source : String,
-) -> Config {
-  let spec = @json.parse(source) catch {
-    _ => abort("invalid built-in TTCN MIME")
-  }
-  guard spec is Object(options) else { abort("invalid built-in TTCN MIME") }
-  Config::new(
-    classes,
-    key => options.get(key),
-    options.get("multiLineStrings") is Some(True),
+) -> Config? {
+  let spec = @json.parse(source) catch { _ => return None }
+  guard spec is Object(options) else { return None }
+  Some(
+    Config::new(
+      classes,
+      key => options.get(key),
+      options.get("multiLineStrings") is Some(True),
+    ),
   )
 }
 
