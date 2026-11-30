@@ -36,14 +36,14 @@ priv enum Rule {
 }
 
 ///|
-priv struct Lookahead {
-  mut failed_attribute : (Bool, Int32, Int32)?
-  mut comment_gap : (Int32, Int32)?
-  mut boundary : (Bool, Int32, Int32)?
+pub struct Lookahead {
+  priv mut failed_attribute : (Bool, Int32, Int32)?
+  priv mut comment_gap : (Int32, Int32)?
+  priv mut boundary : (Bool, Int32, Int32)?
 }
 
 ///|
-fn Lookahead::new() -> Lookahead {
+pub fn Lookahead::new() -> Lookahead {
   { failed_attribute: None, comment_gap: None, boundary: None, }
 }
 

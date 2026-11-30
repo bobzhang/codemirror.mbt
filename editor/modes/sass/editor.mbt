@@ -1,27 +1,30 @@
 ///|
-impl @mode.ModeState for State with fn copy(self) {
-  { ..self, scopes: self.scopes.copy(), }
+priv struct Editor {
+  state : State
 }
 
 ///|
-impl @mode.ModeState for State with fn token(self, stream) {
-  let cursor : Cursor = {
-    line: stream.string[:],
-    start: stream.start,
-    pos: stream.pos,
-    line_start: stream.line_start,
-    trailing_start: None,
-    indentation: () => stream.indentation(),
-    lower: (a, b) => @js.to_lower(@js.str_slice(stream.string, a, b)),
-  }
-  let style = self.read(cursor)
-  stream.pos = cursor.pos
+impl @mode.ModeState for Editor with fn copy(self) {
+  { state: self.state.copy(), }
+}
+
+///|
+impl @mode.ModeState for Editor with fn token(self, stream) {
+  let (end, style) = self.state.read_token(
+    stream.string[:],
+    stream.start,
+    stream.pos,
+    stream.line_start,
+    () => stream.indentation(),
+    (a, b) => @js.to_lower(@js.str_slice(stream.string, a, b)),
+  )
+  stream.pos = end
   style
 }
 
 ///|
-impl @mode.ModeState for State with fn indent(self, _, _) {
-  self.indentation()
+impl @mode.ModeState for Editor with fn indent(self, _, _) {
+  self.state.indentation()
 }
 
 ///|
@@ -45,7 +48,7 @@ pub fn register() -> Unit {
     let colors = css_table("colorKeywords")
     let values = css_table("valueKeywords")
     let font = css_table("fontProperties")
-    let has = (group : @css.KeywordGroup, word : String) => {
+    let has = (group : @css_tables.KeywordGroup, word : String) => {
       match group {
         Property => properties.contains(word)
         PropertyPrefix => {
@@ -65,7 +68,7 @@ pub fn register() -> Unit {
     }
     @mode.Mode::new(
       "sass",
-      _ => with_tables(config.indent_unit, has),
+      _ => Editor::{ state: State::with_tables(config.indent_unit, has), },
       has_indent=true,
       block_comment_start="/*",
       block_comment_end="*/",

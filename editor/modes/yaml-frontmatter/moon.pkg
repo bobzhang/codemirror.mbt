@@ -1,23 +1,20 @@
 import {
-  "bobzhang/codemirror/internal/lexer",
-  "bobzhang/codemirror/tokenizer",
-  "bobzhang/codemirror/modes/yaml",
-  "bobzhang/codemirror/modes/gfm",
+  "bobzhang/codemirror-lang/modes/yaml-frontmatter" @shared,
 }
 
 #cfg(target="js")
 import {
   "bobzhang/codemirror/mode",
+  "bobzhang/codemirror/modes/yaml",
+  "bobzhang/codemirror/modes/gfm",
 }
+
+// The embedded editor modes register themselves in fn init.
+
+warnings = "-unused_package"
 
 supported_targets = "js+native+wasm-gc"
 
 options(
-  targets: { "editor.mbt": [ "js" ] },
+  targets: { "editor.mbt": [ "js" ], "editor_wbtest.mbt": [ "js" ] },
 )
-
-import {
-  "bobzhang/codemirror/modes/yaml-frontmatter" @yaml_frontmatter,
-  "bobzhang/codemirror/modes/markdown",
-  "bobzhang/codemirror/modes/http",
-} for "test"

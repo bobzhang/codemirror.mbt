@@ -13,12 +13,8 @@ pub fn tokenize(String, tab_size? : Int32) -> Array[Array[@tokenizer.Span]]
 // Errors
 
 // Types and methods
-pub struct State {
-  // private fields
-}
-pub fn State::new() -> Self
-pub fn State::tokenize_line(Self, String, tab_size? : Int32) -> Array[@tokenizer.Span]
 
 // Type aliases
+pub using @bobzhang/codemirror-lang/modes/rst {type State}
 
 // Traits

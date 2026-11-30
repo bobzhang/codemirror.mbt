@@ -1,0 +1,14 @@
+import {
+  "bobzhang/codemirror-lang/lexer",
+  "bobzhang/codemirror-lang/tokenizer",
+  "bobzhang/codemirror-lang/modes/yaml",
+  "bobzhang/codemirror-lang/modes/gfm",
+}
+
+supported_targets = "js+native+wasm-gc"
+
+import {
+  "bobzhang/codemirror-lang/modes/yaml-frontmatter" @yaml_frontmatter,
+  "bobzhang/codemirror-lang/modes/markdown",
+  "bobzhang/codemirror-lang/modes/http",
+} for "test"

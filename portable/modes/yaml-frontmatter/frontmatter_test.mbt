@@ -96,22 +96,6 @@ test "a GFM custom fence observes sparse white-space lines and following state t
 }
 
 ///|
-#cfg(target="js")
-test "an embedded signed opening-marker cursor uses the upstream substring length" {
-  let state = @mode.start_state(
-    @yaml_frontmatter.yaml_frontmatter_mode(
-      @mode.ModeConfig::new(),
-      @mode.ModeSpec::new("yaml-frontmatter"),
-    ),
-  )
-  let stream = @mode.StringStream::new("x---")
-  stream.start = -3
-  stream.pos = -3
-  ignore(state.token(stream))
-  assert_eq(state.inner_mode().unwrap().0.name, "yaml")
-}
-
-///|
 test "a custom body can rewind a token into its predecessor" {
   let calls = []
   let st = @yaml_frontmatter.State::new(

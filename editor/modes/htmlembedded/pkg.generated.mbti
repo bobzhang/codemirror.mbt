@@ -11,27 +11,15 @@ pub fn htmlembedded_mode(@mode.ModeConfig, @mode.ModeSpec) -> @mode.Mode
 
 pub fn register() -> Unit
 
-pub fn tokenize(String, script? : Script, tab_size? : Int32) -> Array[Array[@tokenizer.Span]]
+pub fn tokenize(String, script? : @bobzhang/codemirror-lang/modes/htmlembedded.Script, tab_size? : Int32) -> Array[Array[@tokenizer.Span]]
 
 // Errors
 
 // Types and methods
-pub(all) enum Script {
-  Plain
-  JavaScript
-  Ruby
-  Java
-  CSharp
-}
-
-pub struct State {
-  // private fields
-}
-pub fn State::indent(Self, String, full_line? : String) -> Int32?
-pub fn State::new(script? : Script, indent_unit? : Int32, open? : String, close? : String, open_comment? : String, close_comment? : String) -> Self
-pub fn State::raw_line_reader(Self, @tokenizer.Line) -> (Int32, Int32) -> (Int32, String?)
-pub fn State::tokenize_line(Self, String, tab_size? : Int32) -> Array[@tokenizer.Span]
 
 // Type aliases
+pub using @bobzhang/codemirror-lang/modes/htmlembedded {type Script}
+
+pub using @bobzhang/codemirror-lang/modes/htmlembedded {type State}
 
 // Traits

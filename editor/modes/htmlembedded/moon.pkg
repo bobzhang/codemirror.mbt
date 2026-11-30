@@ -1,11 +1,5 @@
 import {
-  "moonbitlang/core/int",
-  "bobzhang/codemirror/internal/lexer",
-  "bobzhang/codemirror/tokenizer",
-  "bobzhang/codemirror/modes/ruby",
-  "bobzhang/codemirror/modes/javascript",
-  "bobzhang/codemirror/modes/clike",
-  "bobzhang/codemirror/modes/htmlmixed",
+  "bobzhang/codemirror-lang/modes/htmlembedded" @shared,
 }
 
 #cfg(target="js")

@@ -24,32 +24,28 @@ fn Registry::mode(self : Registry, kind : String) -> @mode.Mode {
 
 ///|
 priv struct Editor {
-  state : Model[EditorChild]
-  mut previous : (@mode.StringStream, String, Lookahead)?
+  state : @shared.Model[EditorChild]
+  mut previous : (@mode.StringStream, String, @shared.Lookahead)?
 }
 
 ///|
 impl @mode.ModeState for Editor with fn copy(self) {
   {
     previous: None,
-    state: {
-      ..self.state,
-      soy_state: self.state.soy_state.copy(),
-      local_states: self.state.local_states.map(c => {
-        ..c,
-        state: c.state.copy(),
-      }),
-    },
+    state: self.state.copy(c => { ..c, state: c.state.copy(), }),
   }
 }
 
 ///|
-fn Editor::lookahead(self : Editor, s : @mode.StringStream) -> Lookahead {
+fn Editor::lookahead(
+  self : Editor,
+  s : @mode.StringStream,
+) -> @shared.Lookahead {
   let cached = match self.previous {
     Some((owner, text, cached)) if physical_equal(owner, s) &&
       text.length() == s.string.length() &&
       physical_equal(text, s.string) => cached
-    _ => Lookahead::new()
+    _ => @shared.Lookahead::new()
   }
   // A host can replace a stream's string with separately allocated equal
   // text. Use the current string for its next window comparison.
@@ -59,23 +55,23 @@ fn Editor::lookahead(self : Editor, s : @mode.StringStream) -> Lookahead {
 
 ///|
 impl @mode.ModeState for Editor with fn token(self, s) {
-  let cursor : Stream = {
-    lookahead: self.lookahead(s),
-    string: s.string,
-    start: s.start,
-    pos: s.pos,
-    line_start: s.line_start,
-    slice: (a, b) => @js.str_slice(s.string, a, b),
-  }
-  let style = token(cursor, self.state, (child, limit, hidden) => {
-    let line = s.string
-    s.pos = cursor.pos
-    s.string = @js.str_slice(line, 0, limit)
-    let style = s.hide_first_chars(hidden, () => child.state.token(s))
-    s.string = line
-    (s.pos, style)
-  })
-  s.pos = cursor.pos
+  let (end, style) = self.state.read_token(
+    s.string,
+    s.start,
+    s.pos,
+    s.line_start,
+    self.lookahead(s),
+    (a, b) => @js.str_slice(s.string, a, b),
+    (child, pos, limit, hidden) => {
+      let line = s.string
+      s.pos = pos
+      s.string = @js.str_slice(line, 0, limit)
+      let style = s.hide_first_chars(hidden, () => child.state.token(s))
+      s.string = line
+      (s.pos, style)
+    },
+  )
+  s.pos = end
   style
 }
 
@@ -86,13 +82,7 @@ impl @mode.ModeState for Editor with fn indent(self, after, line) {
 
 ///|
 impl @mode.ModeState for Editor with fn inner_mode(self) {
-  if self.state.soy_state.length() > 0 &&
-    last_soy(self.state) != Some("literal") {
-    None
-  } else {
-    let l = last_local(self.state)
-    Some((l.mode, l.state))
-  }
+  self.state.active_child().map(child => (child.mode, child.state))
 }
 
 ///|
@@ -117,7 +107,7 @@ pub fn register() -> Unit {
         }),
       ),
     }
-    let conf : Config[EditorChild] = {
+    let conf : @shared.Config[EditorChild] = {
       indent_unit: config.indent_unit,
       child: kind => {
         let mode = registry.mode(kind)
@@ -134,7 +124,10 @@ pub fn register() -> Unit {
     @mode.Mode::new(
       "soy",
       _ => {
-        let editor : Editor = { state: Model::new(conf), previous: None, }
+        let editor : Editor = {
+          state: @shared.Model::new(conf),
+          previous: None,
+        }
         editor
       },
       has_indent=true,
@@ -155,11 +148,9 @@ pub fn register() -> Unit {
     @js.RegExp::new("[\\w$]").to_jsval(),
   )
   let hint = @js.JsVal::array()
-  for t in tag_list {
-    hint.push(@js.JsVal::from_string(t.0))
+  for word in @shared.hint_words() {
+    hint.push(@js.JsVal::from_string(word))
   }
-  hint.push(@js.JsVal::from_string("css"))
-  hint.push(@js.JsVal::from_string("debugger"))
   @mode.register_helper("hintWords", "soy", hint)
   @mode.define_mime("text/x-soy", @mode.ModeSpec::new("soy"))
 }

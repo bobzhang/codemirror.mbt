@@ -1,11 +1,16 @@
 ///|
-impl @mode.ModeState for InnerState with fn copy(self) {
-  { ..self, }
+priv struct Editor {
+  state : @shared.InnerState
 }
 
 ///|
-impl @mode.ModeState for InnerState with fn token(self, stream) {
-  let (end, style) = self.read(stream.string, stream.pos)
+impl @mode.ModeState for Editor with fn copy(self) {
+  { state: self.state.copy(), }
+}
+
+///|
+impl @mode.ModeState for Editor with fn token(self, stream) {
+  let (end, style) = self.state.read_token(stream.string, stream.pos)
   stream.pos = end
   style
 }
@@ -13,9 +18,8 @@ impl @mode.ModeState for InnerState with fn token(self, stream) {
 ///|
 pub fn register() -> Unit {
   @mode.define_mode("tornado:inner", (_, _) => {
-    @mode.Mode::new("tornado:inner", _ => {
-      let st : InnerState = { close: None, }
-      st
+    @mode.Mode::new("tornado:inner", _ => Editor::{
+      state: @shared.InnerState::new(),
     })
   })
   @mode.define_mode("tornado", (config, _) => {

@@ -40,10 +40,7 @@ pub fn State::tokenize_line(
 ) -> Array[@tokenizer.Span] {
   if line.is_empty() {
     // The editor forwards blank lines to the innermost active mode.
-    let inner = match self.base.tmp {
-      Some(_) as tmp => tmp
-      None => self.base.ctx.inner
-    }
+    let inner = self.base.active_inner()
     if inner is Some(TeX(tex)) {
       ignore(tex.tokenize_line(""))
     }
@@ -55,7 +52,7 @@ pub fn State::tokenize_line(
     origin: 0,
     start: 0,
     pos: 0,
-    names: Names::new(true),
+    names: { immutable: true, run: None, },
   }
   let mut last : (Inner, (Int32) -> (Int32, String?))? = None
   let embedded = (inner : Inner, input : Cursor) => {
