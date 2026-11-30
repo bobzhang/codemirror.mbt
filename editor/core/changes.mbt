@@ -491,43 +491,34 @@ fn rebase_hist_selection(
   to : Int32,
   diff : Int32,
 ) -> Selection {
-  if sub.copied && from == to && diff == 0 {
+  fn rebase(pos : Pos, copy : Bool) {
+    rebase_hist_sel_single(pos, from, to, diff, copy~)
+  }
+  if !sub.copied {
+    let ranges = sub.ranges.map(r => {
+      Range::new(rebase(r.anchor, true), rebase(r.head, true))
+    })
+    return { ranges, prim_index: sub.prim_index, copied: true, }
+  }
+  if from == to && diff == 0 {
     return sub
   }
   let mut ranges = sub.ranges
   for k, range in sub.ranges {
-    let anchor = rebase_hist_sel_single(
-      range.anchor,
-      from,
-      to,
-      diff,
-      copy=!sub.copied,
-    )
-    let head = rebase_hist_sel_single(
-      range.head,
-      from,
-      to,
-      diff,
-      copy=!sub.copied,
-    )
+    let anchor = rebase(range.anchor, false)
+    let head = rebase(range.head, false)
     if !physical_equal(anchor, range.anchor) ||
       !physical_equal(head, range.head) {
       if physical_equal(ranges, sub.ranges) {
         ranges = ranges.copy()
       }
-      ranges[k] = if sub.copied {
-        { ..range, anchor, head, }
-      } else {
-        Range::new(anchor, head)
-      }
+      ranges[k] = { ..range, anchor, head, }
     }
   }
   if physical_equal(ranges, sub.ranges) {
     return sub
   }
-  let saved = Selection::new(ranges, sub.prim_index)
-  saved.copied = true
-  saved
+  { ..sub, ranges, }
 }
 
 ///|
