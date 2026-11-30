@@ -27,13 +27,13 @@ test "history can delete and restore more text than fits in one JS string" {
   // without allocating half a GiB to construct the input.
   let last = doc.lines[0]
   doc.lines[0] = line
-  doc.backing[0] = Some(line.length().to_int64())
+  doc.backing[0] = LineBacking::owned(line.length())
   for _ in 1..<512 {
     doc.lines.push(line)
-    doc.backing.push(Some(line.length().to_int64()))
+    doc.backing.push(LineBacking::owned(line.length()))
   }
   doc.lines.push(last)
-  doc.backing.push(None)
+  doc.backing.push(LineBacking::owned(0))
   doc.replace_range(
     "",
     @selection.Pos::new(0, 0),
@@ -52,7 +52,7 @@ test "history can delete and restore more text than fits in one JS string" {
 ///|
 test "restored whole lines have independent backing for subsequent history" {
   let tail = "a small line that can be a JS substring"
-  let doc = Document::with_undo_depth("large input\n" + tail, 1)
+  let doc = Document::with_undo_depth("x".repeat(1024) + "\n" + tail, 1)
   let p = (line, ch) => @selection.Pos::new(line, ch)
   doc.replace_range("", p(0, 0), to=p(1, 0))
   assert_true(doc.line_is_compact(0))
@@ -90,4 +90,21 @@ test "undo releases a large paste from a surviving short line" {
   doc.replace_selection("!")
   doc.redo()
   assert_eq(doc.get_value(), "!" + original)
+}
+
+///|
+test "a newline reuses a whole input line and a large paste owns its short edge" {
+  let large = "x".repeat(64 * 1024)
+  let original = Document::new(large)
+  original.replace_selection("\n")
+  assert_eq(original.get_line(1), Some(large))
+  assert_true(original.backing[1].external)
+  original.undo()
+  assert_eq(original.get_value(), large)
+  let pasted = Document::new("a")
+  pasted.set_selection(@selection.Pos::new(0, 1))
+  pasted.replace_selection(large)
+  assert_true(pasted.line_is_compact(0))
+  pasted.undo()
+  assert_eq(pasted.get_value(), "a")
 }

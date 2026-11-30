@@ -2,9 +2,7 @@
 /// A standalone, zero-based line document. Columns count UTF-16 code units.
 pub struct Document {
   priv lines : Array[String]
-  // Upper bound on retained UTF-16 units for each line when history is
-  // enabled. External strings may have unknown backing.
-  priv backing : Array[Int64?]
+  priv backing : Array[LineBacking]
   priv mut selection : @selection.Range
   priv history : @deque.Deque[HistoryEntry?]
   priv mut applied_edits : Int32
@@ -12,33 +10,56 @@ pub struct Document {
 }
 
 ///|
-fn Document::line_is_compact(self : Document, index : Int32) -> Bool {
-  self.backing[index] == Some(self.lines[index].length().to_int64())
+priv struct LineBacking {
+  units : Int64
+  // An external string may itself be a substring of an unknown host string.
+  external : Bool
 }
 
 ///|
-fn Document::set_composed_line(
+fn LineBacking::owned(length : Int32) -> LineBacking {
+  { units: length.to_int64(), external: false, }
+}
+
+///|
+fn Document::line_is_compact(self : Document, index : Int32) -> Bool {
+  let backing = self.backing[index]
+  !backing.external && backing.units == self.lines[index].length().to_int64()
+}
+
+///|
+// If keeping a small part would pin more than twice its size, detach that
+// part before appending any inserted text. A new paste is already detached.
+fn Document::retained_source(
   self : Document,
   index : Int32,
-  text : String,
-  inserted : String,
-  prefix : Int64?,
-  suffix : Int64?,
-) -> Unit {
-  self.lines[index] = text
-  guard self.undo_depth > 0 else { return }
-  let length = text.length().to_int64()
-  if prefix is Some(a) && suffix is Some(b) {
-    let backing = a + b + inserted.length().to_int64()
-    // Compact geometrically, so successive small deletions cannot keep a
-    // large source alive or force a full copy at every keystroke.
-    if backing <= length * 2L {
-      self.backing[index] = Some(backing)
-      return
-    }
+  kept : Int32,
+  inserted : Int32,
+) -> LineBacking? {
+  if kept == 0 || self.undo_depth <= 0 {
+    return Some(LineBacking::owned(0))
   }
-  self.lines[index] = history_slice(text, 0, text.length())
-  self.backing[index] = Some(length)
+  let source = self.backing[index]
+  // A smaller borrowed edge can be detached within the cost of the insertion.
+  if source.units > 2L * kept.to_int64() || (source.external && kept < inserted) {
+    None
+  } else {
+    Some(source)
+  }
+}
+
+///|
+fn retained_slice(
+  line : String,
+  start : Int32,
+  end : Int32,
+  source : LineBacking?,
+) -> String {
+  if source is None {
+    history_slice(line, start, end)
+  } else {
+    line.unsafe_view(start~, end~).to_owned()
+  }
 }
 
 ///|
@@ -67,7 +88,10 @@ pub fn Document::with_undo_depth(text : String, undo_depth : Int32) -> Document 
   {
     lines,
     backing: if undo_depth > 0 {
-      Array::make(lines.length(), None)
+      Array::make(lines.length(), {
+        units: text.length().to_int64(),
+        external: true,
+      })
     } else {
       []
     },
@@ -242,55 +266,61 @@ fn Document::splice_lines(
   inserted : ArrayView[String],
 ) -> Unit {
   let history = self.undo_depth > 0
-  let prefix = if !history || from.ch == 0 {
-    Some(0L)
+  let right = self.lines[to.line]
+  let suffix_length = right.length() - to.ch
+  // When both fragments stay on one line they share one source allocation.
+  let shared = from.line == to.line && inserted.length() == 1
+  let kept = if shared { from.ch + suffix_length } else { from.ch }
+  let prefix = self.retained_source(from.line, kept, inserted[0].length())
+  let suffix = if shared {
+    prefix
   } else {
-    self.backing[from.line]
-  }
-  let suffix = if !history || to.ch == self.lines[to.line].length() {
-    Some(0L)
-  } else {
-    self.backing[to.line]
+    self.retained_source(
+      to.line,
+      suffix_length,
+      inserted[inserted.length() - 1].length(),
+    )
   }
   let (first, last) = @line_text.replacement_edges(
-    self.lines[from.line],
-    from.ch,
-    self.lines[to.line],
-    to.ch,
+    retained_slice(self.lines[from.line], 0, from.ch, prefix),
+    retained_slice(right, to.ch, right.length(), suffix),
     inserted,
-    (s, a, b) => s.unsafe_view(start=a, end=b).to_owned(),
   )
   let old_end = to.line + 1
   let new_end = from.line + inserted.length()
   if old_end != new_end {
     shift_tail(self.lines, old_end, new_end, "")
     if history {
-      shift_tail(self.backing, old_end, new_end, None)
+      shift_tail(self.backing, old_end, new_end, LineBacking::owned(0))
     }
   }
-  // Two slices of one old line can retain the same backing only once.
-  let first_suffix = if inserted.length() > 1 ||
-    (from.line == to.line && from.ch > 0) {
-    Some(0L)
-  } else {
-    suffix
-  }
-  self.set_composed_line(from.line, first, inserted[0], prefix, first_suffix)
-  if inserted.length() > 1 {
-    for i in 1..<(inserted.length() - 1) {
-      let text = inserted[i]
-      self.lines[from.line + i] = text
-      if history {
-        self.backing[from.line + i] = Some(text.length().to_int64())
-      }
+  inserted.blit_to(self.lines, dst_offset=from.line)
+  self.lines[from.line] = first
+  self.lines[new_end - 1] = last
+  if history {
+    for i in 0..<inserted.length() {
+      self.backing[from.line + i] = LineBacking::owned(inserted[i].length())
     }
-    self.set_composed_line(
-      new_end - 1,
-      last,
-      inserted[inserted.length() - 1],
-      Some(0L),
-      suffix,
-    )
+    self.add_backing(from.line, prefix.unwrap_or(LineBacking::owned(kept)))
+    if !shared {
+      self.add_backing(
+        new_end - 1,
+        suffix.unwrap_or(LineBacking::owned(suffix_length)),
+      )
+    }
+  }
+}
+
+///|
+fn Document::add_backing(
+  self : Document,
+  index : Int32,
+  source : LineBacking,
+) -> Unit {
+  let line = self.backing[index]
+  self.backing[index] = {
+    units: line.units + source.units,
+    external: line.external || source.external,
   }
 }
 

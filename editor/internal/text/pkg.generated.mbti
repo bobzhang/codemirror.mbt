@@ -8,7 +8,7 @@ import {
 // Values
 pub fn range_text(Array[String], @selection.Pos, @selection.Pos, (String, Int32, Int32) -> String) -> Array[String]
 
-pub fn replacement_edges(String, Int32, String, Int32, ArrayView[String], (String, Int32, Int32) -> String) -> (String, String)
+pub fn replacement_edges(String, String, ArrayView[String]) -> (String, String)
 
 // Errors
 

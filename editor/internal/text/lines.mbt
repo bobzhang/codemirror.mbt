@@ -34,15 +34,11 @@ pub fn range_text(
 /// Compose the boundary lines of a replacement with the unchanged prefix and
 /// suffix. A single output line is both the first and last line.
 pub fn replacement_edges(
-  first : String,
-  from_ch : Int32,
-  last : String,
-  to_ch : Int32,
+  prefix : String,
+  suffix : String,
   inserted : ArrayView[String],
-  slice : (String, Int32, Int32) -> String,
 ) -> (String, String) {
-  let head = slice(first, 0, from_ch) + inserted[0]
-  let suffix = slice(last, to_ch, last.length())
+  let head = prefix + inserted[0]
   if inserted.length() == 1 {
     let line = head + suffix
     (line, line)
