@@ -177,8 +177,6 @@ fn make_change_from_history(
     return
   }
   let hist = doc.history
-  let mut sel_after = doc.sel
-  let mut sel_owner = Some(doc.id)
   let source = if type_ == "undo" { hist.done } else { hist.undone }
   let dest = if type_ == "undo" { hist.undone } else { hist.done }
 
@@ -201,6 +199,7 @@ fn make_change_from_history(
   hist.last_origin = None
   hist.last_sel_origin = None
   let mut event : ChangeEvent? = None
+  let mut moved_selection = false
   while true {
     match source.pop() {
       Some(Saved(s, _, owner~)) => {
@@ -212,8 +211,7 @@ fn make_change_from_history(
           }
           return
         }
-        sel_after = s
-        sel_owner = owner
+        moved_selection = true
       }
       Some(Edit(c)) =>
         if suppress {
@@ -231,12 +229,19 @@ fn make_change_from_history(
   // Build up a reverse change object to add to the opposite history stack
   // (redo when undoing, and vice versa).
   let anti_changes = []
-  push_selection_to_history(
-    snapshot_selection(sel_after),
-    Snapshot,
-    dest,
-    owner=sel_owner,
-  )
+  if !moved_selection {
+    match dest.last() {
+      Some(Saved(saved, _, owner~)) if owner != Some(doc.id) &&
+        saved.equals(doc.sel) => freeze_pending_selection(dest)
+      _ =>
+        push_selection_to_history(
+          snapshot_selection(doc.sel),
+          Snapshot,
+          dest,
+          owner=Some(doc.id),
+        )
+    }
+  }
   dest.push(Edit({ changes: anti_changes, generation: hist.generation, }))
   hist.generation = if event.generation != 0 {
     event.generation
@@ -254,20 +259,16 @@ fn make_change_from_history(
       return
     }
     anti_changes.push(history_change_from_change(doc, change))
-    let after = if i != 0 {
-      Some(compute_sel_after_change(doc, change))
-    } else {
-      match source.last() {
-        Some(Saved(s, _, ..)) => Some(snapshot_selection(s))
-        _ => None
-      }
-    }
     make_change_single_doc(
       doc,
       change,
-      after,
+      if i != 0 {
+        Some(compute_sel_after_change(doc, change))
+      } else {
+        None
+      },
       merge_old_spans(doc, hchange),
-      restore_from?=if i == 0 && after is Some(_) { Some(source) } else { None },
+      restore_from?=if i == 0 { Some(source) } else { None },
     )
     if i == 0 {
       match doc.cm {
@@ -283,17 +284,20 @@ fn make_change_from_history(
         rebase_hist(d.history, change)
         rebased.push(d.history)
       }
-      make_change_single_doc(d, change, None, merge_old_spans(d, hchange))
       // A clipped undo may leave the saved cursor in another linked document.
-      if i == 0 &&
+      let restore = i == 0 &&
         shared_hist &&
         physical_equal(d.history, hist) &&
-        source.last() is Some(Saved(saved, state, owner~)) &&
+        source.last() is Some(Saved(_, state, owner~)) &&
         !(state is Live) &&
-        owner == Some(d.id) &&
-        saved.equals(d.sel) {
-        source[source.length() - 1] = Saved(d.sel, Live, owner~)
-      }
+        owner == Some(d.id)
+      make_change_single_doc(
+        d,
+        change,
+        None,
+        merge_old_spans(d, hchange),
+        restore_from?=if restore { Some(source) } else { None },
+      )
     })
   }
 }
@@ -382,22 +386,29 @@ fn make_change_single_doc(
     )
   }
   change.removed = Some(get_between(doc, change.from, change.to))
-  let sel_after = match sel_after {
-    Some(s) => s
-    None => compute_sel_after_change(doc, change)
-  }
   match doc.cm {
     Some(cm) => make_change_single_doc_in_editor(cm, change, spans)
     None => update_doc(doc, change, spans, None)
   }
-  set_selection_no_undo(
-    doc,
-    sel_after,
-    scroll=false,
-    restore_selection=restore_from is Some(_),
-  )
-  if restore_from is Some(stack) && stack.last() is Some(Saved(_, _, ..)) {
+  if restore_from is Some(stack) &&
+    stack.last() is Some(Saved(saved, _, ..)) &&
+    saved.ranges.all(r => {
+      physical_equal(clip_pos(doc, r.anchor), r.anchor) &&
+      physical_equal(clip_pos(doc, r.head), r.head)
+    }) {
+    set_selection_no_undo(
+      doc,
+      snapshot_selection(saved),
+      scroll=false,
+      restore_selection=true,
+    )
     stack[stack.length() - 1] = Saved(doc.sel, Live, owner=Some(doc.id))
+  } else {
+    let mapped = match sel_after {
+      Some(s) => s
+      None => compute_sel_after_change(doc, change)
+    }
+    set_selection_no_undo(doc, mapped, scroll=false)
   }
   if doc.cant_edit &&
     skip_atomic(doc, Pos::new(doc.first_line(), 0), None, 0, false) is Some(_) {

@@ -501,3 +501,96 @@ test "exporting or importing undo text keeps its lines independent" {
     assert_eq(doc.get_value(), "abc")
   }
 }
+
+///|
+test "redo from the other linked document retains the recorded cursor owner" {
+  let a = @core.Doc::new("abcdef")
+  let b = a.linked_doc(shared_hist=true)
+  for doc in [b, a] {
+    doc.set_cursor(@core.Pos::new(0, 2))
+  }
+  b.selection().primary().set_goal_column(30)
+  a.selection().primary().set_goal_column(45)
+  a.replace_range("X", @core.Pos::new(0, 0))
+  a.undo()
+  assert_eq(a.selection().primary().goal_column, Some(45))
+  b.selection().primary().set_goal_column(30)
+  b.redo()
+  a.undo()
+  assert_eq(a.selection().primary().goal_column, Some(45))
+}
+
+///|
+test "undo outside the view restores the owner's goal when the cursor moves" {
+  let parent = @core.Doc::new("long\nx\nlong")
+  let view = parent.linked_doc(to=1, shared_hist=true)
+  parent.set_cursor(@core.Pos::new(1, 1))
+  parent.selection().primary().set_goal_column(45)
+  parent.replace_range("q", @core.Pos::new(1, 0))
+  view.undo()
+  let (done, _) = parent.get_history()
+  guard done.last() is Some(Sel(saved)) else { fail("missing selection") }
+  assert_eq(saved.primary().goal_column, Some(45))
+  assert_eq(parent.selection().primary().goal_column, Some(45))
+}
+
+///|
+test "undo and redo after the selection retain its identity" {
+  let doc = @core.Doc::new("cat catalog cat")
+  doc.set_selection(@core.Pos::new(0, 0), head=@core.Pos::new(0, 3))
+  let selection = doc.selection()
+  doc.replace_range("x", @core.Pos::new(0, 15))
+  assert_true(physical_equal(doc.selection(), selection))
+  doc.undo()
+  assert_true(physical_equal(doc.selection(), selection))
+  doc.redo()
+  assert_true(physical_equal(doc.selection(), selection))
+}
+
+///|
+test "undo visible edit from a linked view with the primary cursor outside" {
+  let parent = @core.Doc::new("first\nsecond")
+  let child = parent.linked_doc(to=1, shared_hist=true)
+  parent.set_cursor(@core.Pos::new(1, 2))
+  parent.replace_range("X", @core.Pos::new(0, 1))
+  child.undo()
+  assert_eq(parent.get_value(), "first\nsecond")
+  assert_eq(child.get_cursor().line, 0)
+}
+
+///|
+test "either linked document can undo or redo the recorded cursor" {
+  for path in 0..<256 {
+    let owner = @core.Doc::new("abcdef")
+    let other = owner.linked_doc(shared_hist=true)
+    let at = @core.Pos::new(0, 1)
+    other.set_cursor(at)
+    owner.set_cursor(at)
+    for stage in 0..<4 {
+      if stage > 0 {
+        owner.replace_range("X", @core.Pos::new(0, 0))
+      }
+      owner.selection().primary().set_goal_column((30 + stage).to_double())
+    }
+    let mut stage = 3
+    for step in 0..<4 {
+      let action = (path >> (2 * step)) & 3
+      let doc = if action < 2 { owner } else { other }
+      let forward = (action & 1) == 1
+      if (forward && stage == 3) || (!forward && stage == 0) {
+        continue
+      }
+      if forward {
+        doc.redo()
+        stage += 1
+      } else {
+        doc.undo()
+        stage -= 1
+      }
+      assert_eq(
+        (path, step, doc.get_cursor().ch, doc.selection().primary().goal_column),
+        (path, step, stage + 1, Some((30 + stage).to_double())),
+      )
+    }
+  }
+}

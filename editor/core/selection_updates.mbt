@@ -234,7 +234,7 @@ fn set_selection_inner(
   restore_selection~ : Bool = false,
 ) -> Unit {
   if sel.equals(doc.sel) {
-    if restore_selection {
+    if restore_selection && !same_saved_selection(doc.sel, sel) {
       doc.sel = sel
     }
     return
