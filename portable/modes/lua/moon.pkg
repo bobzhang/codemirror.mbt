@@ -3,8 +3,4 @@ import {
   "bobzhang/codemirror-lang/tokenizer",
 }
 
-import {
-  "moonbitlang/core/encoding/utf8",
-} for "test"
-
 supported_targets = "js+native+wasm-gc"
