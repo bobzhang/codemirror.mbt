@@ -31,7 +31,7 @@ fn foreign_rule(j : Json) -> ((String, Int32) -> Bool)? {
 
 ///|
 impl @mode.ModeState for Editor with fn copy(self) {
-  { ..self, state: self.state.copy(), }
+  { ..self, state: self.state.copy_for_editor(), }
 }
 
 ///|
@@ -99,7 +99,7 @@ pub fn sql_mode(config : @mode.ModeConfig, spec : @mode.ModeSpec) -> @mode.Mode 
   @mode.Mode::new(
     "sql",
     _ => {
-      let editor : Editor = { state: template.copy(), hooks, }
+      let editor : Editor = { state: template.copy_for_editor(), hooks, }
       editor
     },
     has_indent=true,

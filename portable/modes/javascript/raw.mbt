@@ -1,6 +1,7 @@
 ///|
-/// Copy the current parser state.
-pub fn State::copy(self : State) -> State {
+/// Copy the editor continuation stack. Lexical frames keep CodeMirror’s shared
+/// alignment and argument position, and the mode retains its parser scratch state.
+pub fn State::copy_for_editor(self : State) -> State {
   { ..self, cc: self.cc.copy(), }
 }
 
@@ -41,8 +42,10 @@ pub fn State::read_raw(
 }
 
 ///|
-/// Look up a CodeMirror state property, including the skipExpression helper.
-pub fn State::get_property(self : State, key : String) -> Json {
+/// JavaScript editor properties preserve raw token text, including names whose
+/// UTF-16 boundaries were set by an enclosing editor mode.
+#cfg(target="js")
+pub fn State::get_property_for_editor(self : State, key : String) -> Json {
   match key {
     "lastType" => Json::string(self.last_type)
     "indented" => Json::number(self.indented.to_double())
@@ -69,6 +72,7 @@ pub fn State::get_property(self : State, key : String) -> Json {
 }
 
 ///|
+#cfg(target="js")
 fn var_names_json(v : Var?) -> Json {
   let out = []
   let mut v = v
@@ -80,6 +84,7 @@ fn var_names_json(v : Var?) -> Json {
 }
 
 ///|
+#cfg(target="js")
 fn lexical_json(l : Lexical) -> Json {
   let o : Json = {
     "indented": Json::number(l.indented.to_double()),

@@ -35,10 +35,10 @@ pub struct State {
   // private fields
 }
 pub fn State::configured(dialect~ : Dialect, indent_unit~ : Int32, statement_indent? : Int32, track_scope~ : Bool, double_indent_switch~ : Bool, json~ : Bool, jsonld~ : Bool, word_at? : (String, Int32) -> Bool) -> Self
-pub fn State::copy(Self) -> Self
+pub fn State::copy_for_editor(Self) -> Self
 pub fn State::expression_allowed(Self, String, Int32) -> Bool
 pub fn State::fresh(Self, base? : Int32) -> Self
-pub fn State::get_property(Self, String) -> @json.Json
+pub fn State::get_property_for_editor(Self, String) -> @json.Json
 pub fn State::indentation(Self, String) -> Int32?
 pub fn State::lexical_indent(Self) -> Int32
 pub fn State::line_reader(Self, @tokenizer.Line) -> (Int32) -> (Int32, String?)

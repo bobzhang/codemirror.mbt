@@ -43,7 +43,7 @@ pub(all) struct HookResult {
 pub struct State {
   // private fields
 }
-pub fn State::copy(Self) -> Self
+pub fn State::copy_for_editor(Self) -> Self
 pub fn State::from_options(Map[String, @json.Json], indent_unit~ : Int32, foreign_words? : (@json.Json) -> ((String) -> Bool)?, foreign_rule? : (@json.Json) -> ((String, Int32) -> Bool)?) -> Self
 pub fn State::indent(Self, String) -> Int32?
 pub fn State::line_comment(Self) -> String

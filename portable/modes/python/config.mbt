@@ -189,11 +189,12 @@ pub fn cython_extra_words() -> Iter[String] {
 }
 
 ///|
-/// Prepare independent documents with a shared set of lexical matchers.
+/// Prepare editor documents with the host’s UTF-16 matchers. The Cython MIME
+/// supplies its additional keywords through the same option as CodeMirror.
 /// Extra operators run before the ordinary operator rule. Word patterns receive
 /// the full keyword or builtin list if it contains non-identifier entries.
-pub fn state_factory(
-  dialect~ : Dialect,
+pub fn editor_factory(
+  py3~ : Bool,
   indent_unit~ : Int32,
   hanging_indent~ : Int32,
   single_line_string_errors~ : Bool,
@@ -204,9 +205,16 @@ pub fn state_factory(
   extra_keywords~ : Array[String],
   extra_builtins~ : Array[String],
   word_pattern~ : (Array[String]) -> Matcher,
-) -> (Int32) -> State {
+) -> (Int32) -> EditorState {
   let base = Config::standard(
-    dialect, indent_unit, hanging_indent, single_line_string_errors,
+    if py3 {
+      Python3
+    } else {
+      Python2
+    },
+    indent_unit,
+    hanging_indent,
+    single_line_string_errors,
   )
   fn matcher(words : Array[String]) -> Matcher {
     if words.all(w => {
@@ -234,5 +242,5 @@ pub fn state_factory(
       matcher(builtin_list(base.py3, extra_builtins))
     },
   }
-  base => State::from_config(conf, base)
+  base => { parser: State::from_config(conf, base), }
 }

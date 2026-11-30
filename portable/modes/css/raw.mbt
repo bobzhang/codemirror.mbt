@@ -1,6 +1,6 @@
 ///|
-/// Copy the current parser state.
-pub fn State::copy(self : State) -> State {
+/// CodeMirror editor copies share the mode’s last token type.
+pub fn State::copy_for_editor(self : State) -> State {
   { ..self, }
 }
 

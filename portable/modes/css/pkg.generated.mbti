@@ -37,7 +37,7 @@ pub(all) enum KeywordGroup {
 pub struct State {
   // private fields
 }
-pub fn State::copy(Self) -> Self
+pub fn State::copy_for_editor(Self) -> Self
 pub fn State::fresh(Self, base? : Int32) -> Self
 pub fn State::get_property(Self, String) -> @json.Json
 pub fn State::indent(Self, String) -> Int32
