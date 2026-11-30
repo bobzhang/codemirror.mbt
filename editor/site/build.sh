@@ -5,7 +5,9 @@ set -e
 out=_site
 rm -rf "$out"
 mkdir -p "$out/css/theme"
-artifacts=$(moon build bundle --target js --release --output-json)
+package=bundle
+if [ -f editor/moon.mod ]; then package=editor/bundle; fi
+artifacts=$(moon build "$package" --target js --release --output-json)
 bundle=$(printf '%s\n' "$artifacts" | jq -er 'select(.["$message_type"] == "artifact" and .package == "bobzhang/codemirror/bundle") | .path')
 cp site/index.html site/unicode-data-LICENSE.txt "$out/"
 cp "$bundle" "$out/codemirror.js"

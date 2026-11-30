@@ -43,7 +43,7 @@ jobs:
 
       - name: Verify both module archives and test the packaged language library
         run: |
-          moon package
+          moon -C editor package
           moon -C portable package
           unzip -Z1 _build/publish/bobzhang-codemirror-[0-9]*.zip > "$RUNNER_TEMP/editor-files"
           grep -Fx moon.mod "$RUNNER_TEMP/editor-files"

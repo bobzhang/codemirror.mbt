@@ -22,7 +22,7 @@ YAML front matter. [Live demo](https://bobzhang.github.io/codemirror.mbt/)
   for upstream's `lib/codemirror.js` (`window.CodeMirror`). Upstream modes,
   addons and keymaps written in JavaScript run unmodified on top of the
   MoonBit core.
-- **Native MoonBit modes** (120 of upstream's 121, in `modes/`):
+- **Native MoonBit modes** (120 of upstream's 121, in `editor/modes/`):
   `apl`, `asciiarmor`, `asn1`, `asterisk`, `brainfuck`, `clike`, `clojure`, `cmake`, `cobol`, `coffeescript`, `commonlisp`, `crystal`, `css`, `cypher`, `d`, `diff`, `django`, `dockerfile`, `dtd`, `dylan`, `ebnf`, `ecl`, `eiffel`, `elm`, `erlang`, `factor`, `fcl`, `forth`, `fortran`, `gas`, `gfm`, `gherkin`, `go`, `groovy`, `haml`, `handlebars`, `haskell`, `haskell-literate`, `haxe`, `htmlembedded`, `htmlmixed`, `http`, `idl`, `javascript`, `jinja2`, `jsx`, `julia`, `livescript`, `lua`, `markdown`, `mathematica`, `mbox`, `mirc`, `mllike`, `modelica`, `mscgen`, `mumps`, `nginx`, `nsis`, `ntriples`, `octave`, `oz`, `pascal`, `pegjs`, `perl`, `php`, `pig`, `powershell`, `properties`, `protobuf`, `pug`, `puppet`, `python`, `q`, `r`, `rpm`, `rst`, `ruby`, `rust`, `sas`, `sass`, `scheme`, `shell`, `sieve`, `slim`, `smalltalk`, `smarty`, `solr`, `soy`, `sparql`, `spreadsheet`, `sql`, `stex`, `stylus`, `swift`, `tcl`, `textile`, `tiddlywiki`, `tiki`, `toml`, `tornado`, `troff`, `ttcn`, `ttcn-cfg`, `turtle`, `twig`, `vb`, `vbscript`, `velocity`, `verilog`, `vhdl`, `vue`, `wast`, `webidl`, `xml`, `xquery`, `yacas`, `yaml`, `yaml-frontmatter`, `z80`.
   Notes: `clike` covers C, C++, Java, C#, Scala, Kotlin, GLSL, nesC,
   Objective-C/C++, Squirrel, Ceylon, PHP and Dart, and accepts JavaScript hooks
@@ -30,7 +30,7 @@ YAML front matter. [Live demo](https://bobzhang.github.io/codemirror.mbt/)
   bundled editor and standalone callers share the MoonBit tokenizers. The
   browser demo loads these bundled modes. The pinned upstream JavaScript
   modes serve as a regression reference.
-- **A MoonBit mode** (`modes/moonbit`, MIME `text/x-moonbit`), which isn't
+- **A MoonBit mode** (`editor/modes/moonbit`, MIME `text/x-moonbit`), which isn't
   part of upstream. Its editor and standalone tokenizers share the MoonBit
   implementation on JS, Native, and Wasm GC. It recognizes keywords, types,
   definitions, labelled arguments (`x~`, `y?`), `@pkg` qualifiers,
@@ -154,6 +154,10 @@ examines a single UTF-16 code unit on either side of the delimiter.
 
 ## Layout
 
+The workspace has two sibling modules. `portable/` contains the cross-platform
+language library. The packages below are relative to `editor/`. The top-level
+`css`, `demo`, `site` and `test` links preserve the browser URLs used in a checkout.
+
 | Package | Contents |
 | --- | --- |
 | `js/` | JavaScript FFI: values, regular expressions, DOM bindings |
@@ -181,7 +185,7 @@ imports re-export their portable APIs. To list the packages available on all thr
 backends in a checkout, run:
 
 ```sh
-git grep -l 'supported_targets = "js+native+wasm-gc"' -- 'modes/*/moon.pkg'
+git grep -l 'supported_targets = "js+native+wasm-gc"' -- 'editor/modes/*/moon.pkg'
 ```
 
 Import `bobzhang/codemirror/modes/go` in your `moon.pkg` to tokenize Go source:
