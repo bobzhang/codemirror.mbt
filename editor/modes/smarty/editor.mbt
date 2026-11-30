@@ -8,13 +8,13 @@ priv struct Editor {
 
 ///|
 impl @mode.ModeState for Editor with fn copy(self) {
-  { ..self, state: { ..self.state, }, base: self.base.copy(), }
+  { ..self, state: self.state.copy(), base: self.base.copy(), }
 }
 
 ///|
 impl @mode.ModeState for Editor with fn token(self, stream) {
   let full = stream.string
-  let (end, style) = self.state.read(full, stream.pos, limit => {
+  let (end, style) = self.state.read_token(full, stream.pos, limit => {
     if limit < full.length() {
       stream.string = (self.visible_prefix)(stream, full, limit)
     }
@@ -30,7 +30,7 @@ impl @mode.ModeState for Editor with fn token(self, stream) {
 
 ///|
 impl @mode.ModeState for Editor with fn inner_mode(self) {
-  if self.state.phase is Top {
+  if self.state.in_base() {
     Some((self.base_mode, self.base))
   } else {
     None
@@ -39,7 +39,7 @@ impl @mode.ModeState for Editor with fn inner_mode(self) {
 
 ///|
 impl @mode.ModeState for Editor with fn indent(self, text, line) {
-  if self.state.phase is Top && self.base_mode.has_indent {
+  if self.state.in_base() && self.base_mode.has_indent {
     self.base.indent(text, line)
   } else {
     None
@@ -62,14 +62,19 @@ pub fn register() -> Unit {
         Some(j) => @mode.ModeSpec::from_json(j)
       },
     )
-    let conf = Config::new(left, right, version)
+    let template = State::new(
+      left_delimiter=left,
+      right_delimiter=right,
+      version~,
+    )
+    let (open_comment, close_comment) = template.comment_delimiters()
     let visible_prefix = @mode.visible_prefix_cache()
     @mode.Mode::new(
       "smarty",
       _ => {
         let st : Editor = {
           visible_prefix,
-          state: State::start(conf),
+          state: template.copy(),
           base_mode,
           base: @mode.start_state(base_mode),
         }
@@ -77,8 +82,8 @@ pub fn register() -> Unit {
       },
       has_inner_mode=true,
       has_indent=true,
-      block_comment_start=conf.left + "*",
-      block_comment_end=conf.stop_comment,
+      block_comment_start=open_comment,
+      block_comment_end=close_comment,
     )
   })
   @mode.define_mime("text/x-smarty", @mode.ModeSpec::new("smarty"))

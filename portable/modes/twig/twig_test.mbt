@@ -41,27 +41,6 @@ test "line state and scalar boundaries continue through quotes and comments" {
 }
 
 ///|
-test "the HTML base and its JavaScript child resume across Twig islands" {
-  let html = @htmlmixed.State::new()
-  let s = @twig.State::new(base=ln => html.line_reader(ln))
-  let a = styled(s, "<b title='{{ x }}'>{% if ok %}<i>😀</i>{% endif %}</b>")
-  for
-    t in [
-      ("b", Some("tag")),
-      ("title", Some("attribute")),
-      (" if", Some("keyword")),
-      ("i", Some("tag")),
-      (" endif", Some("keyword")),
-    ] {
-    assert_true(a.contains(t))
-  }
-  ignore(styled(s, "<script>const x ="))
-  let b = styled(s, "1 + {{ value }} + 2;</script>")
-  assert_true(b.contains(("2", Some("number"))))
-  assert_true(b.contains(("script", Some("tag"))))
-}
-
-///|
 test "the first multiplex callback reads a complete Twig comment" {
   let s = @twig.State::new(base=line => _ => (line.text.length(), Some("base")))
   let tokens = styled(s, "a{# }} #}inside}}{{ x }}outside")

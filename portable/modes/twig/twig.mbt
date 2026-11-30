@@ -8,15 +8,15 @@ let keywords : Set[String] = Set::from_array([
 ])
 
 ///|
-priv struct Grammar {
-  mut comment : Bool
-  mut closing : UInt16?
-  mut quote : UInt16?
-  mut value_after : Bool
+pub struct Grammar {
+  priv mut comment : Bool
+  priv mut closing : UInt16?
+  priv mut quote : UInt16?
+  priv mut value_after : Bool
 }
 
 ///|
-fn Grammar::new() -> Grammar {
+pub fn Grammar::new() -> Grammar {
   { comment: false, closing: None, quote: None, value_after: false, }
 }
 
@@ -118,7 +118,7 @@ fn Grammar::comment_end(
 }
 
 ///|
-fn Grammar::read(
+pub fn Grammar::read_token(
   self : Grammar,
   line : StringView,
   pos : Int32,
@@ -262,7 +262,7 @@ pub fn State::tokenize_line(
     find_open~,
     find_close~,
     new_inner=Grammar::new,
-    read_inner=(g, text, pos) => g.read(text, pos, 0),
+    read_inner=(g, text, pos) => g.read_token(text, pos, 0),
   )
 }
 
@@ -276,4 +276,9 @@ pub fn tokenize(
   @tokenizer.lines(text)
   .map(line => state.tokenize_line(line, tab_size~))
   .collect()
+}
+
+///|
+pub fn Grammar::copy(self : Grammar) -> Grammar {
+  { ..self, }
 }

@@ -2,13 +2,22 @@
 using @js {type RegExp}
 
 ///|
-impl @mode.ModeState for Grammar with fn copy(self) {
-  { ..self, }
+priv struct Editor {
+  grammar : @shared.Grammar
 }
 
 ///|
-impl @mode.ModeState for Grammar with fn token(self, stream) {
-  let (end, style) = self.read(stream.string[:], stream.pos, stream.line_start)
+impl @mode.ModeState for Editor with fn copy(self) {
+  { grammar: self.grammar.copy(), }
+}
+
+///|
+impl @mode.ModeState for Editor with fn token(self, stream) {
+  let (end, style) = self.grammar.read_token(
+    stream.string[:],
+    stream.pos,
+    stream.line_start,
+  )
   stream.pos = end
   style
 }
@@ -16,7 +25,9 @@ impl @mode.ModeState for Grammar with fn token(self, stream) {
 ///|
 pub fn register() -> Unit {
   @mode.define_mode("twig:inner", (_, _) => {
-    @mode.Mode::new("twig:inner", _ => Grammar::new())
+    @mode.Mode::new("twig:inner", _ => Editor::{
+      grammar: @shared.Grammar::new(),
+    })
   })
   @mode.define_mode("twig", (config, spec) => {
     let inner = @mode.get_mode(config, @mode.ModeSpec::new("twig:inner"))

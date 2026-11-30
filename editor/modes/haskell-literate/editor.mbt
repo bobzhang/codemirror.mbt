@@ -16,7 +16,7 @@ impl @mode.ModeState for LhsState with fn copy(self) {
 ///|
 impl @mode.ModeState for LhsState with fn token(self, stream) {
   if stream.sol() {
-    self.in_code = begins_code(stream.string, stream.pos)
+    self.in_code = @shared.begins_code(stream.string, stream.pos)
     if self.in_code {
       stream.pos += 1
       return Some("meta")

@@ -208,7 +208,7 @@ fn State::template(
 }
 
 ///|
-fn State::read(
+pub fn State::read_token(
   self : State,
   line : String,
   pos : Int32,
@@ -261,7 +261,7 @@ pub fn State::tokenize_line(
   line : String,
 ) -> Array[@tokenizer.Span] {
   @lexer.spans_from_code_units(line, pos => {
-    self.read(line, pos, limit => (limit, None))
+    self.read_token(line, pos, limit => (limit, None))
   })
 }
 
@@ -275,4 +275,19 @@ pub fn tokenize(
 ) -> Array[Array[@tokenizer.Span]] {
   let state = State::new(left_delimiter~, right_delimiter~, version~)
   @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
+}
+
+///|
+pub fn State::copy(self : State) -> State {
+  { ..self, }
+}
+
+///|
+pub fn State::in_base(self : State) -> Bool {
+  self.phase is Top
+}
+
+///|
+pub fn State::comment_delimiters(self : State) -> (String, String) {
+  (self.config.left + "*", self.config.stop_comment)
 }

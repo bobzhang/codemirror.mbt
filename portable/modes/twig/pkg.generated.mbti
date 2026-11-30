@@ -1,0 +1,29 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "bobzhang/codemirror-lang/modes/twig"
+
+import {
+  "bobzhang/codemirror-lang/tokenizer",
+}
+
+// Values
+pub fn tokenize(String, base? : (@tokenizer.Line) -> (Int32) -> (Int32, String?), tab_size? : Int32) -> Array[Array[@tokenizer.Span]]
+
+// Errors
+
+// Types and methods
+pub struct Grammar {
+  // private fields
+}
+pub fn Grammar::copy(Self) -> Self
+pub fn Grammar::new() -> Self
+pub fn Grammar::read_token(Self, StringView, Int32, Int32) -> (Int32, String?)
+
+pub struct State {
+  // private fields
+}
+pub fn State::new(base? : (@tokenizer.Line) -> (Int32) -> (Int32, String?)) -> Self
+pub fn State::tokenize_line(Self, String, tab_size? : Int32) -> Array[@tokenizer.Span]
+
+// Type aliases
+
+// Traits

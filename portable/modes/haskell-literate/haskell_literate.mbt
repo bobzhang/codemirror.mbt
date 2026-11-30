@@ -13,7 +13,7 @@ pub fn State::new() -> State {
 }
 
 ///|
-fn begins_code(line : String, pos : Int32) -> Bool {
+pub fn begins_code(line : String, pos : Int32) -> Bool {
   line.get(pos) == Some('>')
 }
 
