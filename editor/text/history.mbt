@@ -16,11 +16,11 @@ fn Document::snapshot_lines(
   self.lines[from.line:to.line + 1].mapi((i, line) => {
     let n = from.line + i
     let start = if n == from.line { from.ch } else { 0 }
-    let end = if n == to.line { to.ch } else { line.text.length() }
-    if line.owned && start == 0 && end == line.text.length() {
-      line.text
+    let end = if n == to.line { to.ch } else { line.length() }
+    if start == 0 && end == line.length() && self.line_is_compact(n) {
+      line
     } else {
-      history_slice(line.text, start, end)
+      history_slice(line, start, end)
     }
   })
 }

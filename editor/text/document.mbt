@@ -1,7 +1,10 @@
 ///|
 /// A standalone, zero-based line document. Columns count UTF-16 code units.
 pub struct Document {
-  priv lines : Array[DocumentLine]
+  priv lines : Array[String]
+  // Upper bound on retained UTF-16 units for each line when history is
+  // enabled. External strings may have unknown backing.
+  priv backing : Array[Int64?]
   priv mut selection : @selection.Range
   priv history : @deque.Deque[HistoryEntry?]
   priv mut applied_edits : Int32
@@ -9,10 +12,33 @@ pub struct Document {
 }
 
 ///|
-priv struct DocumentLine {
-  text : String
-  // A whole line can enter history by reference when it has independent storage.
-  owned : Bool
+fn Document::line_is_compact(self : Document, index : Int32) -> Bool {
+  self.backing[index] == Some(self.lines[index].length().to_int64())
+}
+
+///|
+fn Document::set_composed_line(
+  self : Document,
+  index : Int32,
+  text : String,
+  inserted : String,
+  prefix : Int64?,
+  suffix : Int64?,
+) -> Unit {
+  self.lines[index] = text
+  guard self.undo_depth > 0 else { return }
+  let length = text.length().to_int64()
+  if prefix is Some(a) && suffix is Some(b) {
+    let backing = a + b + inserted.length().to_int64()
+    // Compact geometrically, so successive small deletions cannot keep a
+    // large source alive or force a full copy at every keystroke.
+    if backing <= length * 2L {
+      self.backing[index] = Some(backing)
+      return
+    }
+  }
+  self.lines[index] = history_slice(text, 0, text.length())
+  self.backing[index] = Some(length)
 }
 
 ///|
@@ -37,8 +63,14 @@ pub fn Document::new(text : String) -> Document {
 /// ```
 pub fn Document::with_undo_depth(text : String, undo_depth : Int32) -> Document {
   let start = @selection.Pos::new(0, 0)
+  let lines = split_lines(text)
   {
-    lines: split_lines(text).map(line => { text: line, owned: false, }),
+    lines,
+    backing: if undo_depth > 0 {
+      Array::make(lines.length(), None)
+    } else {
+      []
+    },
     selection: @selection.Range::new(start, start),
     history: @deque.Deque([]),
     applied_edits: 0,
@@ -111,7 +143,7 @@ pub fn Document::line_count(self : Document) -> Int32 {
 
 ///|
 pub fn Document::get_line(self : Document, line : Int32) -> String? {
-  self.lines.get(line).map(line => line.text)
+  self.lines.get(line)
 }
 
 ///|
@@ -119,19 +151,15 @@ pub fn Document::get_value(
   self : Document,
   line_sep~ : String = "\n",
 ) -> String {
-  match self.lines {
-    [only] => only.text
-    _ => self.lines.iter().map(line => line.text).join(line_sep)
-  }
+  self.lines.join(line_sep)
 }
 
 ///|
 /// Text operations snap an offset inside a surrogate pair to the start of the
 /// scalar so all returned strings remain well formed.
 fn Document::boundary(self : Document, pos : @selection.Pos) -> @selection.Pos {
-  let index = pos.line.clamp(min=0, max=self.lines.length() - 1)
-  let line = self.lines[index].text
-  let pos = pos.clip_to_line(index, line.length())
+  let pos = pos.clip(self.lines)
+  let line = self.lines[pos.line]
   if pos.ch > 0 &&
     pos.ch < line.length() &&
     line[pos.ch].is_trailing_surrogate() &&
@@ -155,7 +183,7 @@ pub fn Document::get_range(
   if @selection.cmp(from, to) >= 0 {
     return ""
   }
-  let lines = self.lines[from.line:to.line + 1].map(line => line.text)
+  let lines = self.lines[from.line:to.line + 1].to_owned()
   @line_text.range_text(lines, from, to, slice_text).join(line_sep)
 }
 
@@ -213,45 +241,75 @@ fn Document::splice_lines(
   to : @selection.Pos,
   inserted : ArrayView[String],
 ) -> Unit {
-  let first_line = self.lines[from.line]
-  let last_line = self.lines[to.line]
-  let prefix_owned = from.ch == 0 ||
-    (first_line.owned && from.ch == first_line.text.length())
-  let suffix_owned = to.ch == last_line.text.length() ||
-    (last_line.owned && to.ch == 0)
+  let history = self.undo_depth > 0
+  let prefix = if !history || from.ch == 0 {
+    Some(0L)
+  } else {
+    self.backing[from.line]
+  }
+  let suffix = if !history || to.ch == self.lines[to.line].length() {
+    Some(0L)
+  } else {
+    self.backing[to.line]
+  }
   let (first, last) = @line_text.replacement_edges(
-    first_line.text,
+    self.lines[from.line],
     from.ch,
-    last_line.text,
+    self.lines[to.line],
     to.ch,
     inserted,
     (s, a, b) => s.unsafe_view(start=a, end=b).to_owned(),
   )
   let old_end = to.line + 1
   let new_end = from.line + inserted.length()
-  let size = self.lines.length()
   if old_end != new_end {
-    let new_size = size - old_end + new_end
-    let blank : DocumentLine = { text: "", owned: true, }
-    for _ in size..<new_size {
-      self.lines.push(blank)
+    shift_tail(self.lines, old_end, new_end, "")
+    if history {
+      shift_tail(self.backing, old_end, new_end, None)
     }
-    self.lines[old_end:size].blit_to(self.lines, dst_offset=new_end)
-    // Truncation alone keeps references to the removed text in the buffer.
-    for i in new_size..<size {
-      self.lines[i] = blank
-    }
-    self.lines.truncate(new_size)
   }
-  let owned = self.undo_depth > 0
-  self.lines[from.line] = {
-    text: first,
-    owned: owned && prefix_owned && (inserted.length() > 1 || suffix_owned),
+  // Two slices of one old line can retain the same backing only once.
+  let first_suffix = if inserted.length() > 1 ||
+    (from.line == to.line && from.ch > 0) {
+    Some(0L)
+  } else {
+    suffix
   }
+  self.set_composed_line(from.line, first, inserted[0], prefix, first_suffix)
   if inserted.length() > 1 {
     for i in 1..<(inserted.length() - 1) {
-      self.lines[from.line + i] = { text: inserted[i], owned, }
+      let text = inserted[i]
+      self.lines[from.line + i] = text
+      if history {
+        self.backing[from.line + i] = Some(text.length().to_int64())
+      }
     }
-    self.lines[new_end - 1] = { text: last, owned: owned && suffix_owned, }
+    self.set_composed_line(
+      new_end - 1,
+      last,
+      inserted[inserted.length() - 1],
+      Some(0L),
+      suffix,
+    )
   }
+}
+
+///|
+fn[T] shift_tail(
+  array : Array[T],
+  old_end : Int32,
+  new_end : Int32,
+  blank : T,
+) -> Unit {
+  let size = array.length()
+  let new_size = size - old_end + new_end
+  for _ in size..<new_size {
+    array.push(blank)
+  }
+  array[old_end:size].blit_to(array, dst_offset=new_end)
+  // Truncation alone keeps removed references in the buffer.
+  for i in new_size..<size {
+    array[i] = blank
+  }
+  array.truncate(new_size)
 }

@@ -21,16 +21,19 @@ test "repeated newline appends grow the line array amortized" {
 
 ///|
 test "history can delete and restore more text than fits in one JS string" {
-  let line : DocumentLine = { text: "a".repeat(1024 * 1024), owned: true, }
+  let line = "a".repeat(1024 * 1024)
   let doc = Document::new("")
   // Share immutable fixture lines to exercise the JS size limit in CI
   // without allocating half a GiB to construct the input.
   let last = doc.lines[0]
   doc.lines[0] = line
+  doc.backing[0] = Some(line.length().to_int64())
   for _ in 1..<512 {
     doc.lines.push(line)
+    doc.backing.push(Some(line.length().to_int64()))
   }
   doc.lines.push(last)
+  doc.backing.push(None)
   doc.replace_range(
     "",
     @selection.Pos::new(0, 0),
@@ -39,8 +42,8 @@ test "history can delete and restore more text than fits in one JS string" {
   assert_eq(doc.get_value(), "")
   doc.undo()
   assert_eq(doc.line_count(), 513)
-  assert_eq(doc.get_line(0), Some(line.text))
-  assert_eq(doc.get_line(511), Some(line.text))
+  assert_eq(doc.get_line(0), Some(line))
+  assert_eq(doc.get_line(511), Some(line))
   assert_eq(doc.get_line(512), Some(""))
   doc.redo()
   assert_eq(doc.get_value(), "")
@@ -52,11 +55,11 @@ test "restored whole lines have independent backing for subsequent history" {
   let doc = Document::with_undo_depth("large input\n" + tail, 1)
   let p = (line, ch) => @selection.Pos::new(line, ch)
   doc.replace_range("", p(0, 0), to=p(1, 0))
-  assert_false(doc.lines[0].owned)
+  assert_true(doc.line_is_compact(0))
   doc.replace_range("", p(0, 0), to=p(0, tail.length()))
   doc.undo()
   assert_eq(doc.get_value(), tail)
-  assert_true(doc.lines[0].owned)
+  assert_true(doc.line_is_compact(0))
   doc.undo()
   assert_eq(doc.get_value(), tail)
 }
@@ -67,11 +70,24 @@ test "inserting or deleting a newline preserves the backing of complete owned li
   let doc = Document::new("")
   doc.replace_selection("one")
   doc.replace_selection("\n")
-  assert_true(doc.lines[0].owned)
+  assert_true(doc.line_is_compact(0))
   doc.replace_selection("two")
   doc.replace_range("\n", p(1, 0))
-  assert_true(doc.lines[2].owned)
+  assert_true(doc.line_is_compact(2))
   doc.replace_range("", p(0, 3), to=p(2, 0))
   assert_eq(doc.get_value(), "onetwo")
-  assert_true(doc.lines[0].owned)
+  assert_true(doc.line_is_compact(0))
+}
+
+///|
+test "undo releases a large paste from a surviving short line" {
+  let original = "abcdefghijklmnopqrstuvwxyz"
+  let doc = Document::with_undo_depth(original, 1)
+  doc.replace_selection("x".repeat(64 * 1024))
+  doc.undo()
+  assert_eq(doc.get_value(), original)
+  assert_true(doc.line_is_compact(0))
+  doc.replace_selection("!")
+  doc.redo()
+  assert_eq(doc.get_value(), "!" + original)
 }
