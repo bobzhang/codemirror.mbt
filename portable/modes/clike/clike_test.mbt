@@ -172,3 +172,18 @@ test "standalone input resumes the base scanner without an external hook" {
   )
   assert_false(state.has_continuation())
 }
+
+///|
+test "custom number rules must consume a nonempty prefix of the input" {
+  let expected = @clike.State::new().tokenize_line(".")
+  for length in [-1, 0, 2] {
+    let start = @clike.editor_state_factory("c", indent_unit=2, number=(_, _) => {
+      Some(length)
+    })
+    assert_eq(start(0).tokenize_line("."), expected)
+  }
+  let start = @clike.editor_state_factory("c", indent_unit=2, number=(_, _) => {
+    Some(1)
+  })
+  assert_eq(start(0).tokenize_line(".")[0].style, Some("number"))
+}
