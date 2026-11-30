@@ -1,0 +1,11 @@
+import {
+  "bobzhang/codemirror-lang/lexer/ttcn" @ttcn_vocab,
+  "bobzhang/codemirror-lang/lexer",
+  "bobzhang/codemirror-lang/tokenizer",
+}
+
+supported_targets = "js+native+wasm-gc"
+
+import {
+  "bobzhang/codemirror-lang/modes/ttcn-cfg" @ttcn_cfg,
+} for "test"

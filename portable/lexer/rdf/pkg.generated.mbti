@@ -1,0 +1,19 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "bobzhang/codemirror-lang/lexer/rdf"
+
+// Values
+pub fn iri(String, Int32) -> Int32?
+
+pub fn literal(String, Int32, UInt16) -> (Int32, Bool)
+
+pub fn punctuation(UInt16) -> Bool
+
+pub fn slice_index(Int32, Int32) -> Int32
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

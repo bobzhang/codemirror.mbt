@@ -16,12 +16,8 @@ pub fn turtle_mode(@mode.ModeConfig, @mode.ModeSpec) -> @mode.Mode
 // Errors
 
 // Types and methods
-pub struct State {
-  // private fields
-}
-pub fn State::new() -> Self
-pub fn State::tokenize_line(Self, String) -> Array[@tokenizer.Span]
 
 // Type aliases
+pub using @bobzhang/codemirror-lang/modes/turtle {type State}
 
 // Traits

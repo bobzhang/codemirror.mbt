@@ -1,11 +1,14 @@
 ///|
-impl @mode.ModeState for State with fn copy(self) {
-  { ..self, }
+priv struct EditorState(@shared.State)
+
+///|
+impl @mode.ModeState for EditorState with fn copy(self) {
+  EditorState(self.0.copy())
 }
 
 ///|
-impl @mode.ModeState for State with fn token(self, stream) {
-  let (end, style) = self.read(stream.string, stream.pos, stream.start)
+impl @mode.ModeState for EditorState with fn token(self, stream) {
+  let (end, style) = self.0.read(stream.string, stream.pos, stream.start)
   stream.pos = end
   style
 }
@@ -13,17 +16,13 @@ impl @mode.ModeState for State with fn token(self, stream) {
 ///|
 pub fn register() -> Unit {
   @mode.define_mode("ttcn", (_, spec) => {
-    let conf = @ttcn_vocab.Config::new(
-      classes,
+    let template = @shared.State::with_options(
       key => spec.get(key),
-      spec.get_bool("multiLineStrings"),
+      multi_line_strings=spec.get_bool("multiLineStrings"),
     )
     @mode.Mode::new(
       "ttcn",
-      _ => {
-        let state : State = { conf, phase: Base, }
-        state
-      },
+      _ => EditorState(template.copy()),
       electric_chars="{}",
       block_comment_start="/*",
       block_comment_end="*/",
@@ -31,7 +30,7 @@ pub fn register() -> Unit {
       props={ "fold": Json::string("brace") },
     )
   })
-  for entry in mime_specs {
+  for entry in @shared.mime_options() {
     let (mime, text) = entry
     @mode.define_mime(
       mime,

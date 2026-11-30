@@ -1,11 +1,10 @@
 import {
-  "bobzhang/codemirror/internal/lexer",
-  "bobzhang/codemirror/internal/rdf",
-  "bobzhang/codemirror/tokenizer",
+  "bobzhang/codemirror-lang/modes/sparql" @shared,
 }
 
 #cfg(target="js")
 import {
+  "bobzhang/codemirror/internal/rdf",
   "bobzhang/codemirror/mode",
 }
 

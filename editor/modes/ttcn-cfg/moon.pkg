@@ -1,7 +1,5 @@
 import {
-  "bobzhang/codemirror/internal/ttcn" @ttcn_vocab,
-  "bobzhang/codemirror/internal/lexer",
-  "bobzhang/codemirror/tokenizer",
+  "bobzhang/codemirror-lang/modes/ttcn-cfg" @shared,
 }
 
 #cfg(target="js")

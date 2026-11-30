@@ -21,7 +21,7 @@ let classes : Array[(String, String)] = [
 let standard : @ttcn_vocab.Config = @ttcn_vocab.Config::from_mime(
   classes,
   mime_specs[0].1,
-)
+).unwrap_or_else(() => abort("invalid built-in TTCN MIME"))
 
 ///|
 priv enum Phase {
@@ -74,7 +74,8 @@ fn State::comment(self : State, line : String, pos : Int32) -> (Int32, String?) 
 }
 
 ///|
-fn State::read(
+/// Read a single token at the host cursor.
+pub fn State::read(
   self : State,
   line : String,
   pos : Int32,

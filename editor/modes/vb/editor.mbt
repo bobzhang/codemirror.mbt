@@ -1,32 +1,29 @@
 ///|
-impl @mode.ModeState for State with fn copy(self) {
-  { ..self, }
+priv struct EditorState(@shared.State)
+
+///|
+impl @mode.ModeState for EditorState with fn copy(self) {
+  EditorState(self.0.copy())
 }
 
 ///|
-impl @mode.ModeState for State with fn token(self, stream) {
+impl @mode.ModeState for EditorState with fn token(self, stream) {
   let c = @basic.Cursor::new(stream.string, pos=stream.pos, start=stream.start)
-  let style = self.read(c, stream.sol())
+  let style = self.0.read(c, stream.sol())
   stream.pos = c.pos
   style
 }
 
 ///|
-impl @mode.ModeState for State with fn indent(self, after, _) {
-  Some(self.indent(after))
+impl @mode.ModeState for EditorState with fn indent(self, after, _) {
+  Some(self.0.indent(after))
 }
 
 ///|
 pub fn register() -> Unit {
   let hint = @js.JsVal::array()
-  for
-    list in [
-      opening_keywords, middle_keywords, end_keywords, operator_keywords, common_keywords,
-      common_types,
-    ] {
-    for w in list {
-      hint.push(@js.JsVal::from_string(w))
-    }
+  for word in @shared.hint_words() {
+    hint.push(@js.JsVal::from_string(word))
   }
   @mode.register_helper("hintWords", "vb", hint)
   @mode.define_mode("vb", (config, spec) => {
@@ -34,7 +31,12 @@ pub fn register() -> Unit {
     @mode.Mode::new(
       "vb",
       _ => {
-        State::new(indent_unit=config.indent_unit, single_line_string_errors~)
+        EditorState(
+          @shared.State::new(
+            indent_unit=config.indent_unit,
+            single_line_string_errors~,
+          ),
+        )
       },
       has_indent=true,
       electric_chars="dDpPtTfFeE ",

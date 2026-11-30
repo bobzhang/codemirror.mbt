@@ -1,0 +1,28 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "bobzhang/codemirror-lang/modes/vb"
+
+import {
+  "bobzhang/codemirror-lang/lexer/basic",
+  "bobzhang/codemirror-lang/tokenizer",
+}
+
+// Values
+pub fn hint_words() -> Iter[String]
+
+pub fn tokenize(String) -> Array[Array[@tokenizer.Span]]
+
+// Errors
+
+// Types and methods
+pub struct State {
+  // private fields
+}
+pub fn State::copy(Self) -> Self
+pub fn State::indent(Self, String) -> Int32
+pub fn State::new(indent_unit? : Int32, single_line_string_errors? : Bool) -> Self
+pub fn State::read(Self, @basic.Cursor, Bool) -> String?
+pub fn State::tokenize_line(Self, String) -> Array[@tokenizer.Span]
+
+// Type aliases
+
+// Traits
