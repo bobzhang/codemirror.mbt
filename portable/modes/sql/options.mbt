@@ -129,7 +129,8 @@ fn read_rule(
 }
 
 ///|
-fn key_code(key : String) -> Int32 {
+/// Code unit used to dispatch a CodeMirror SQL character hook.
+pub fn hook_key(key : String) -> Int32 {
   match key.length() {
     0 => -1
     1 => key[0].to_int()
@@ -154,7 +155,7 @@ fn make_conf(
         String("client") => Client
         _ => continue
       }
-      hooks[key_code(k)] = hook
+      hooks[hook_key(k)] = hook
     }
   }
   {

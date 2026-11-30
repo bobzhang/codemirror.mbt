@@ -1,12 +1,10 @@
 import {
-  "bobzhang/codemirror/internal/lexer",
-  "bobzhang/codemirror/tokenizer",
-  "moonbit-community/unicode-data/case_mapping",
-  "moonbitlang/core/json",
+  "bobzhang/codemirror-lang/modes/sql" @shared,
 }
 
 #cfg(target="js")
 import {
+  "moonbitlang/core/json",
   "bobzhang/codemirror/js",
   "bobzhang/codemirror/mode",
 }

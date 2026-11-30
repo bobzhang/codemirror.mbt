@@ -1,16 +1,16 @@
 ///|
 priv struct Editor {
-  state : State
+  state : @shared.EditorState
   hooks : Map[Int32, @js.JsVal]
 }
 
 ///|
-fn foreign_words(j : Json) -> Words? {
-  @mode.foreign_value(j).map(v => { lookup: key => v.has(key), })
+fn foreign_words(j : Json) -> ((String) -> Bool)? {
+  @mode.foreign_value(j).map(v => key => v.has(key))
 }
 
 ///|
-fn foreign_rule(j : Json) -> UnitRule? {
+fn foreign_rule(j : Json) -> ((String, Int32) -> Bool)? {
   let re = match j {
     Object({ "$regexp": String(src), "flags"? : flags, .. }) =>
       @js.RegExp::new(
@@ -31,41 +31,45 @@ fn foreign_rule(j : Json) -> UnitRule? {
 
 ///|
 impl @mode.ModeState for Editor with fn copy(self) {
-  { ..self, state: { ..self.state, }, }
+  { ..self, state: self.state.copy_for_editor(), }
 }
 
 ///|
 impl @mode.ModeState for Editor with fn token(self, stream) {
-  let cursor : Cursor = {
-    line: stream.string,
-    start: stream.start,
-    pos: stream.pos,
-    line_start: stream.line_start,
-    column: () => stream.column(),
-    indentation: () => stream.indentation(),
-    lowercase: (a, b) => @js.to_lower(@js.str_slice(stream.string, a, b)),
-    foreign_hook: if self.hooks.is_empty() {
+  let (start, end, style) = self.state.read_raw(
+    stream.string,
+    stream.start,
+    stream.pos,
+    line_start=stream.line_start,
+    column=() => stream.column(),
+    indentation=() => stream.indentation(),
+    lowercase=(line, a, b) => @js.to_lower(@js.str_slice(line, a, b)),
+    hook?=if self.hooks.is_empty() {
       None
     } else {
-      Some((c, key) => {
+      Some((key, start, pos) => {
         guard self.hooks.get(key) is Some(f) else { return None }
-        stream.pos = c.pos
-        stream.start = c.start
+        stream.pos = pos
+        stream.start = start
         let result = @mode.call_foreign(f, stream, self, [])
-        c.reset(stream.string, stream.start, stream.pos)
-        if result.is_bool() && !result.as_bool() {
+        let style = if result.is_bool() && !result.as_bool() {
           None
         } else if result.is_nullish() {
           Some(None)
         } else {
           Some(Some(result.as_string()))
         }
+        Some({
+          line: stream.string,
+          start: stream.start,
+          pos: stream.pos,
+          style,
+        })
       })
     },
-  }
-  let style = self.state.read(cursor)
-  stream.pos = cursor.pos
-  stream.start = cursor.start
+  )
+  stream.pos = end
+  stream.start = start
   style
 }
 
@@ -76,9 +80,9 @@ impl @mode.ModeState for Editor with fn indent(self, after, _) {
 
 ///|
 pub fn sql_mode(config : @mode.ModeConfig, spec : @mode.ModeSpec) -> @mode.Mode {
-  let conf = make_conf(
+  let template = @shared.EditorState::new(
     spec.options,
-    config.indent_unit,
+    indent_unit=config.indent_unit,
     foreign_words~,
     foreign_rule~,
   )
@@ -87,31 +91,21 @@ pub fn sql_mode(config : @mode.ModeConfig, spec : @mode.ModeSpec) -> @mode.Mode 
     for key in obj.keys() {
       let f = obj.get(key)
       if f.is_function() {
-        let id = key_code(key)
+        let id = @shared.hook_key(key)
         hooks[id] = f
       }
     }
   }
-  let line_comment = if conf.support.has("commentSlashSlash") {
-    "//"
-  } else if conf.support.has("commentHash") {
-    "#"
-  } else {
-    "--"
-  }
   @mode.Mode::new(
     "sql",
     _ => {
-      let editor : Editor = {
-        state: { conf, tokenize: Base, context: None, },
-        hooks,
-      }
+      let editor : Editor = { state: template.copy_for_editor(), hooks, }
       editor
     },
     has_indent=true,
     block_comment_start="/*",
     block_comment_end="*/",
-    line_comment~,
+    line_comment=template.line_comment(),
     props={
       "closeBrackets": Json::string("()[]{}''\"\"``"),
       "config": Json::object(spec.options),
@@ -122,7 +116,7 @@ pub fn sql_mode(config : @mode.ModeConfig, spec : @mode.ModeSpec) -> @mode.Mode 
 ///|
 pub fn register() -> Unit {
   @mode.define_mode("sql", sql_mode)
-  for entry in sql_mimes {
+  for entry in @shared.dialect_specs() {
     let (mime, text) = entry
     let spec = @json.parse(text) catch { _ => Json::null() }
     @mode.define_mime(mime, @mode.ModeSpec::from_json(spec))

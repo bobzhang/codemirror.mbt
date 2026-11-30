@@ -1,0 +1,7 @@
+import {
+  "bobzhang/codemirror-lang/lexer",
+  "bobzhang/codemirror-lang/tokenizer",
+  "moonbitlang/core/int",
+}
+
+supported_targets = "js+native+wasm-gc"

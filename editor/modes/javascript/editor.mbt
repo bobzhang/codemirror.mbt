@@ -1,101 +1,33 @@
 ///|
-impl @mode.ModeState for State with fn copy(self) {
-  { ..self, cc: self.cc.copy(), }
+priv struct EditorState(@shared.EditorState)
+
+///|
+impl @mode.ModeState for EditorState with fn copy(self) {
+  EditorState(self.0.copy_for_editor())
 }
 
 ///|
-impl @mode.ModeState for State with fn token(self, stream) {
-  let cursor : Cursor = {
-    string: stream.string,
-    pos: stream.pos,
-    start: stream.start,
-    physical: stream.string[:],
-    line_start: stream.line_start,
-    closing_delimiter: (needle, from) => {
-      @tokenizer.closing_delimiter(stream.string, needle, from)
-    },
-    find_literal: (needle, from) => {
-      stream.string
-      .unsafe_view(start=from, end=stream.string.length())
-      .find(needle[:])
-      .map(i => from + i)
-    },
-    block_trivia_end: pos => @tokenizer.block_trivia_end(stream.string, pos),
-    whitespace_end: () => @tokenizer.whitespace_end(stream.string, 0),
-    column: () => stream.column(),
-    indentation: () => stream.indentation(),
-    width: _ => 1,
-  }
-  let style = self.read_token(cursor)
-  stream.pos = cursor.pos
+impl @mode.ModeState for EditorState with fn token(self, stream) {
+  let (end, style) = self.0.read_raw(
+    stream.string,
+    stream.start,
+    stream.pos,
+    line_start=stream.line_start,
+    indentation=() => stream.indentation(),
+    column=() => stream.column(),
+  )
+  stream.pos = end
   style
 }
 
 ///|
-impl @mode.ModeState for State with fn indent(self, after, _) {
-  self.indent_after(after)
+impl @mode.ModeState for EditorState with fn indent(self, after, _) {
+  self.0.indentation(after)
 }
 
 ///|
-impl @mode.ModeState for State with fn get(self, key) {
-  match key {
-    "lastType" => Json::string(self.last_type)
-    "indented" => Json::number(self.indented.to_double())
-    "tokenizeIsBase" => Json::boolean(self.tokenize == Base)
-    "lexical" => lexical_json(self.lexical)
-    // The scope chain (names only), read by the javascript hint addon.
-    "localVars" => var_names_json(self.local_vars)
-    "contextVars" => {
-      let out = []
-      let mut c = self.context
-      while c is Some(cx) {
-        out.push(var_names_json(cx.vars))
-        c = cx.prev
-      }
-      Json::array(out)
-    }
-    // Side-effecting accessor backing the mode's `skipExpression` helper.
-    "skipExpression" => {
-      self.skip_expression()
-      Json::null()
-    }
-    _ => Json::null()
-  }
-}
-
-///|
-fn var_names_json(v : Var?) -> Json {
-  let out = []
-  let mut v = v
-  while v is Some(x) {
-    out.push(Json::string(x.name))
-    v = x.next
-  }
-  Json::array(out)
-}
-
-///|
-fn lexical_json(l : Lexical) -> Json {
-  let o : Json = {
-    "indented": Json::number(l.indented.to_double()),
-    "column": Json::number(l.column.to_double()),
-    "type": Json::string(l.ty),
-    "info": match l.info {
-      Some(i) => Json::string(i)
-      None => Json::null()
-    },
-    "prev": match l.prev {
-      Some(p) => lexical_json(p)
-      None => Json::null()
-    },
-  }
-  // The argument position in call contexts (unset in the original until the
-  // first comma), read by the tern addon.
-  match o {
-    Object(m) if l.pos > 0 => m["pos"] = Json::number(l.pos.to_double())
-    _ => ()
-  }
-  o
+impl @mode.ModeState for EditorState with fn get(self, key) {
+  self.0.property(key)
 }
 
 ///|
@@ -117,25 +49,24 @@ pub fn javascript_mode(
   } else {
     JavaScript
   }
-  let conf = configuration(
-    dialect,
-    config.indent_unit,
-    spec.get_int("statementIndent"),
-    spec.get_bool("trackScope", default=true),
-    spec.get_bool("doubleIndentSwitch", default=true),
-    match spec.get_string("wordCharacters") {
-      Some(src) => {
+  let start = @shared.editor_factory(
+    dialect~,
+    indent_unit=config.indent_unit,
+    statement_indent?=spec.get_int("statementIndent"),
+    track_scope=spec.get_bool("trackScope", default=true),
+    double_indent_switch=spec.get_bool("doubleIndentSwitch", default=true),
+    json~,
+    jsonld~,
+    word_at?=spec
+      .get_string("wordCharacters")
+      .map(src => {
         let regex = @js.RegExp::new(src)
         (line, pos) => regex.matches(@js.str_char_at(line, pos))
-      }
-      None => default_word
-    },
+      }),
   )
-  // TypeScript and JSON flags can also be combined by custom editor modes.
-  let conf = { ..conf, json_mode: json, jsonld_mode: jsonld, }
   let m = @mode.Mode::new(
     "javascript",
-    base => State::with_config(conf, base),
+    base => EditorState(start(base)),
     has_indent=true,
     electric_input=@js.RegExp::new("^\\s*(?:case .*?:|default:|\\{|\\})$"),
     block_comment_start?=if json { None } else { Some("/*") },
@@ -156,13 +87,13 @@ pub fn javascript_mode(
       (
         st.get("tokenizeIsBase") is True &&
         (match st.get("lastType") {
-          String(t) => allows_expression(t)
+          String(t) => @shared.allows_expression(t)
           _ => false
         })
       ) ||
       (
         st.get("lastType") == Json::string("quasi") &&
-        follows_quasi_brace(stream.string, stream.pos)
+        @shared.follows_quasi_brace(stream.string, stream.pos)
       ),
     )
   }

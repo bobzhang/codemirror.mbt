@@ -1,56 +1,32 @@
 ///|
-impl @mode.ModeState for State with fn copy(self) {
-  { ..self, scopes: self.scopes.copy(), }
+priv struct EditorState(@shared.EditorState)
+
+///|
+impl @mode.ModeState for EditorState with fn copy(self) {
+  EditorState(self.0.copy())
 }
 
 ///|
-impl @mode.ModeState for State with fn token(self, editor) {
-  let stream : Stream = {
-    line: editor.string,
-    pos: editor.pos,
-    start: editor.start,
-    line_start: editor.line_start,
-    width: _ => 1,
-    slice: (start, end) => @js.str_slice(editor.string, start, end),
-    indentation: () => editor.indentation(),
-    column: Some(() => editor.column()),
-  }
-  let style = self.read(stream)
-  editor.pos = stream.pos
+impl @mode.ModeState for EditorState with fn token(self, editor) {
+  let (end, style) = self.0.read_raw(
+    editor.string,
+    editor.start,
+    editor.pos,
+    line_start=editor.line_start,
+    indentation=() => editor.indentation(),
+    column=() => editor.column(),
+  )
+  editor.pos = end
   style
 }
 
 ///|
-impl @mode.ModeState for State with fn indent(self, text_after, _) {
-  match self.tokenize {
-    Base => ()
-    Str(_, _, _) | FmtStr(_, _, _) => return None
-    Nested(_, _) => return Some(0)
-  }
-  let scope = top(self)
-  match scope.kind {
-    Suite => {
-      let closing = !self.dedent &&
-        ["else:", "elif ", "except ", "finally:"].any(k => {
-          text_after.has_prefix(k)
-        })
-      Some(scope.offset - (if closing { self.conf.hanging_indent } else { 0 }))
-    }
-    Bracket(closer, align) => {
-      let closing = text_after.get(0) == Some(closer)
-      Some(
-        match align {
-          Some(a) => a - (if closing { 1 } else { 0 })
-          None =>
-            scope.offset - (if closing { self.conf.hanging_indent } else { 0 })
-        },
-      )
-    }
-  }
+impl @mode.ModeState for EditorState with fn indent(self, text_after, _) {
+  self.0.indentation(text_after)
 }
 
 ///|
-fn regexp_matcher(re : @js.RegExp) -> Matcher {
+fn regexp_matcher(re : @js.RegExp) -> @shared.Matcher {
   let flags = re.flags()
   let anchored = @js.RegExp::new(
     re.source(),
@@ -76,7 +52,7 @@ extern "js" fn is_regexp(value : @js.JsVal) -> Bool =
   #| }
 
 ///|
-fn pattern(spec : @mode.ModeSpec, key : String) -> Matcher? {
+fn pattern(spec : @mode.ModeSpec, key : String) -> @shared.Matcher? {
   match spec.get(key) {
     Some(String(s)) => Some(regexp_matcher(@js.RegExp::new(s)))
     Some(v) =>
@@ -99,16 +75,6 @@ fn extra_words(spec : @mode.ModeSpec, key : String) -> Array[String] {
 }
 
 ///|
-fn word_pattern(words : Array[String]) -> Matcher {
-  if words.all(w => {
-      !w.is_empty() && @lexer.take_while(w, 0, @lexer.ascii_word) == w.length()
-    }) {
-    return vocabulary(words)
-  }
-  regexp_matcher(@js.RegExp::new("^((" + words.join(")|(") + "))\\b"))
-}
-
-///|
 /// Create a browser Python mode with CodeMirror's options for indentation,
 /// string errors, regular expression overrides, and additional word patterns.
 pub fn python_mode(
@@ -121,16 +87,6 @@ pub fn python_mode(
     _ => 3.0
   }
   let py3 = !(version < 3.0)
-  let base = Config::standard(
-    if py3 {
-      Python3
-    } else {
-      Python2
-    },
-    config.indent_unit,
-    spec.get_int("hangingIndent").unwrap_or(config.indent_unit),
-    spec.get_bool("singleLineStringErrors"),
-  )
   let ops = []
   for
     key in [
@@ -140,30 +96,27 @@ pub fn python_mode(
       ops.push(p)
     }
   }
-  ops.push(pattern(spec, "operators").unwrap_or(operator_length))
-  let keywords = extra_words(spec, "extra_keywords")
-  let builtins = extra_words(spec, "extra_builtins")
-  let conf = {
-    ..base,
-    operators: ops,
-    delimiters: pattern(spec, "delimiters").unwrap_or_else(() => {
-      pattern(spec, "singleDelimiters").unwrap_or(base.delimiters)
-    }),
-    identifiers: pattern(spec, "identifiers").unwrap_or(base.identifiers),
-    keywords: if keywords.is_empty() {
-      base.keywords
-    } else {
-      word_pattern(keyword_list(py3, keywords))
+  let start = @shared.editor_factory(
+    py3~,
+    indent_unit=config.indent_unit,
+    hanging_indent=spec.get_int("hangingIndent").unwrap_or(config.indent_unit),
+    single_line_string_errors=spec.get_bool("singleLineStringErrors"),
+    leading_operators=ops,
+    operator?=pattern(spec, "operators"),
+    delimiters?=match pattern(spec, "delimiters") {
+      Some(_) as rule => rule
+      None => pattern(spec, "singleDelimiters")
     },
-    builtins: if builtins.is_empty() {
-      base.builtins
-    } else {
-      word_pattern(builtin_list(py3, builtins))
+    identifiers?=pattern(spec, "identifiers"),
+    extra_keywords=extra_words(spec, "extra_keywords"),
+    extra_builtins=extra_words(spec, "extra_builtins"),
+    word_pattern=words => {
+      regexp_matcher(@js.RegExp::new("^((" + words.join(")|(") + "))\\b"))
     },
-  }
+  )
   @mode.Mode::new(
     "python",
-    base => State::from_config(conf, base),
+    base => EditorState(start(base)),
     has_indent=true,
     electric_input=@js.RegExp::new(
       "^\\s*([\\}\\]\\)]|else:|elif |except |finally:)$",
@@ -183,7 +136,9 @@ pub fn register() -> Unit {
   @mode.define_mime(
     "text/x-cython",
     @mode.ModeSpec::new("python", options={
-      "extra_keywords": Json::array(cython_keywords.map(Json::string)),
+      "extra_keywords": Json::array(
+        @shared.cython_extra_words().map(Json::string).collect(),
+      ),
     }),
   )
 }

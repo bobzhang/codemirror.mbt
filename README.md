@@ -274,3 +274,10 @@ options have typed setters (`set_extra_keys`, `set_line_number_formatter`,
 - `CodeMirror.Pass` is the `Pass` error (raised by commands) or `None`
   (from `indent`).
 - Old-IE and Presto-specific workarounds were dropped.
+
+### Enum constructors in existing mode imports
+
+Existing mode packages re-export the language library’s enum types. Use the
+fully qualified constructor name, such as `@javascript.Dialect::TypeScript`, in
+expressions and patterns. This replaces `@javascript.TypeScript`. The old and
+new package paths refer to the same `Dialect` type.
