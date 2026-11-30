@@ -20,23 +20,12 @@ pub fn clip_pos(doc : Doc, pos : Pos) -> Pos {
   if pos.line < doc.first {
     return Pos::new(doc.first, 0)
   }
-  let last = doc.first + doc.size() - 1
-  if pos.line > last {
-    return Pos::new(last, get_line(doc, last).text.length())
+  let line = pos.line.min(doc.last_line())
+  // Column zero is valid even on an empty line.
+  if pos.line == line && pos.ch == 0 {
+    return pos
   }
-  clip_to_len(pos, get_line(doc, pos.line).text.length())
-}
-
-///|
-fn clip_to_len(pos : Pos, linelen : Int32) -> Pos {
-  let ch = pos.ch
-  if ch > linelen {
-    Pos::new(pos.line, linelen)
-  } else if ch < 0 {
-    Pos::new(pos.line, 0)
-  } else {
-    pos
-  }
+  pos.clip_to_line(line, get_line(doc, line).text.length())
 }
 
 ///|

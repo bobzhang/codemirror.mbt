@@ -28,6 +28,23 @@ function snapshot(cm) {
 }
 window.addonSnapshot = snapshot
 
+ADDON_CASES.document_position_clipping = () => {
+  const doc = CodeMirror.Doc("a😀\n\n尾", null, 7)
+  const out = []
+  function record() {
+    for (const [line, ch] of [[6, 99], [7, 2], [7, null], [8, 5], [9, -1], [20, -1]]) {
+      const p = doc.clipPos(CodeMirror.Pos(line, ch, "after"))
+      out.push([p.line, p.ch, p.sticky])
+    }
+  }
+  record()
+  doc.replaceRange("x", CodeMirror.Pos(7, 1), CodeMirror.Pos(99, -1))
+  record()
+  doc.undo()
+  record()
+  return JSON.stringify(out)
+}
+
 ADDON_CASES.document_utf16_offsets = () => {
   const out = []
   for (const sep of ["\n", "\r\n", "😀!"]) {

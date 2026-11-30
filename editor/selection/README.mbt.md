@@ -13,6 +13,21 @@ test {
 }
 ```
 
+`Pos::clip` bounds a cursor to a document. It looks up at most one line and
+keeps the original position, including cursor affinity, when the coordinates
+are already valid.
+For a tree-backed document, look up the nearest valid line and pass its number
+and UTF-16 length to `clip_to_line`. The browser editor uses this path.
+
+```mbt check
+///|
+test {
+  let lines = ["a😀", "b"]
+  let end = @selection.Pos::new(8, -1).clip(lines)
+  assert_eq((end.line, end.ch), (1, 1))
+}
+```
+
 A `Replacement` maps positions through a single edit. Its endpoints are in the
 original document. Supply the inserted text as lines, including empty lines.
 
