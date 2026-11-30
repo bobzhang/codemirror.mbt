@@ -58,6 +58,11 @@ export async function checkPagesDemo(browser, url) {
     assert.equal(await page.locator("#theme").inputValue(), "dracula")
     assert.equal(await page.locator(".CodeMirror").evaluate(w => w.CodeMirror.getLine(0)), "mixin profile(user)")
     assert.ok(await page.locator("#theme-dracula").evaluate(link => !!link.sheet))
+    await page.locator(".CodeMirror textarea").press("x")
+    const firstLineIs = text => document.querySelector(".CodeMirror").CodeMirror.getLine(0) === text
+    await page.waitForFunction(firstLineIs, "xmixin profile(user)")
+    await page.keyboard.press("ControlOrMeta+z")
+    await page.waitForFunction(firstLineIs, "mixin profile(user)")
     await page.goto(new URL("?mode=constructor", url).href)
     assert.equal(await selector.inputValue(), "text/x-moonbit")
     assert.deepEqual(errors, [])
