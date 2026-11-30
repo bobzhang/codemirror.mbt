@@ -6,9 +6,8 @@ priv struct EditorChild {
 
 ///|
 priv struct EditorState {
-  engine : MdState[EditorChild]
+  engine : @shared.HostState[EditorChild]
   own_mode : @mode.Mode
-  mut lookahead : Lookahead?
   mut previous : @mode.StringStream?
 }
 
@@ -42,8 +41,10 @@ fn html_block_ended(child : EditorChild) -> Bool {
 impl @mode.ModeState for EditorState with fn copy(self) {
   {
     ..self,
-    lookahead: None,
-    engine: self.engine.copy(child => { ..child, state: child.state.copy(), }),
+    engine: self.engine.copy_for_editor(child => {
+      ..child,
+      state: child.state.copy(),
+    }),
   }
 }
 
@@ -53,54 +54,32 @@ impl @mode.ModeState for EditorState with fn get(self, key) {
 }
 
 ///|
-// A detached stream resets Markdown's paragraph state, but identical visible
-// text retains its regex projection and other immutable line facts.
-fn EditorState::line_lookahead(self : EditorState, line : String) -> Lookahead {
-  match self.lookahead {
-    Some(saved) if saved.line.length() == line.length() &&
-      physical_equal(saved.line.data(), line) => saved
-    _ => {
-      let saved = Lookahead::new(line[:])
-      self.lookahead = Some(saved)
-      saved
-    }
-  }
-}
-
-///|
 impl @mode.ModeState for EditorState with fn token(self, stream) {
-  let same_line = self.engine.this_line.is_blank is Some(_) &&
-    self.previous is Some(last) &&
-    physical_equal(last, stream)
+  let same = self.previous is Some(last) && physical_equal(last, stream)
   self.previous = Some(stream)
-  let cursor : Cursor[EditorChild] = {
-    string: stream.string[:],
-    line_start: stream.line_start,
-    pos: stream.pos,
-    start: stream.start,
-    visual_column: _ => stream.column(),
-    next_heading: () => next_heading(stream.look_ahead(1)),
-    lookahead: () => self.line_lookahead(stream.string),
-    is_blank: () => {
-      @tokenizer.whitespace_end(stream.string, 0) == stream.string.length()
-    },
-    has_link_definition: () => link_definition(stream.string),
-    delegate: (child, start, pos) => {
+  let (start, end, style) = self.engine.read(
+    () => stream.string,
+    stream.line_start,
+    stream.start,
+    stream.pos,
+    same,
+    () => stream.column(),
+    () => stream.look_ahead(1),
+    (child, start, pos) => {
       stream.start = start
       stream.pos = pos
       let style = child.state.token(stream)
       (stream.start, stream.pos, style)
     },
-  }
-  let style = self.engine.read(cursor, same_line)
-  stream.start = cursor.start
-  stream.pos = cursor.pos
+  )
+  stream.start = start
+  stream.pos = end
   style
 }
 
 ///|
 impl @mode.ModeState for EditorState with fn blank_line(self) {
-  blank_line(self.engine)
+  self.engine.blank_line()
 }
 
 ///|
@@ -130,7 +109,7 @@ pub fn markdown_mode(
   let make = (mode : @mode.Mode) => {
     ({ mode, state: @mode.start_state(mode), } : EditorChild)
   }
-  let conf = Conf::new(
+  let start = @shared.host_mode(
     spec.options,
     () => make(html),
     name => named_mode(config, name).map(make),
@@ -141,12 +120,8 @@ pub fn markdown_mode(
     "markdown",
     _ => {
       (
-        {
-          own_mode: own.val.unwrap(),
-          previous: None,
-          lookahead: None,
-          engine: MdState::new(conf),
-        } : EditorState)
+        { own_mode: own.val.unwrap(), previous: None, engine: start(), } :
+        EditorState)
     },
     has_inner_mode=true,
     has_indent=true,
@@ -171,58 +146,4 @@ pub fn register() -> Unit {
 ///|
 fn init {
   register()
-}
-
-///|
-fn[T] MdState::copy(self : MdState[T], clone : (T) -> T) -> MdState[T] {
-  {
-    ..self,
-    html_state: self.html_state.map(clone),
-    local_state: self.local_state.map(clone),
-    formatting: None,
-    list_stack: self.list_stack.copy(),
-    // Not copied by the original (undefined in the copy).
-    task_open: false,
-    task_closed: false,
-    image: false,
-    image_alt_text: false,
-    image_marker: false,
-    // An editor copy skips recomputing this line's indentation delta.
-    indentation_diff: Some(-1),
-  }
-}
-
-///|
-fn[T] MdState::property(self : MdState[T], key : String) -> Json {
-  let b = x => Json::boolean(x)
-  match key {
-    "code" => Json::number(self.code.to_double())
-    "header" => Json::number(self.header.to_double())
-    "quote" => Json::number(self.quote.to_double())
-    "em" =>
-      match self.em {
-        Some(c) => Json::string(c)
-        None => b(false)
-      }
-    "strong" =>
-      match self.strong {
-        Some(c) => Json::string(c)
-        None => b(false)
-      }
-    "linkText" => b(self.link_text)
-    "linkHref" => b(self.link_href)
-    "strikethrough" => b(self.strikethrough)
-    "list" =>
-      match self.list {
-        No => b(false)
-        Nul => Json::null()
-        Yes => b(true)
-      }
-    "listStack" =>
-      Json::array(self.list_stack.map(n => Json::number(n.to_double())))
-    "indentation" => Json::number(self.indentation.to_double())
-    "taskList" => b(self.task_list)
-    "hr" => b(self.hr)
-    _ => Json::null()
-  }
 }
