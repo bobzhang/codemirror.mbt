@@ -68,3 +68,26 @@ test "bare underscores are single operators, including before a supplementary sc
     (5, 8, Some("variable-2")),
   ])
 }
+
+///|
+#cfg(target="js")
+test "a browser callback consumes one bare underscore or the entire named pattern" {
+  let state = @mathematica.State::new()
+  for pos in 0..<3 {
+    assert_eq(state.read_for_editor("___", pos), (pos + 1, Some("operator")))
+  }
+  assert_eq(state.read_for_editor("___Integer", 0), (10, Some("variable-2")))
+  assert_eq(state.read_for_editor("____", 0), (1, Some("operator")))
+  assert_eq(state.read_for_editor("___x", 1), (4, Some("variable-2")))
+}
+
+///|
+test "a long bare underscore run produces single-unit spans" {
+  let state = @mathematica.State::new()
+  let n = 16384
+  let spans = state.tokenize_line("_".repeat(n))
+  assert_eq(spans.length(), n)
+  for pos in 0..<n {
+    assert_eq(spans[pos], { start: pos, end: pos + 1, style: Some("operator"), })
+  }
+}

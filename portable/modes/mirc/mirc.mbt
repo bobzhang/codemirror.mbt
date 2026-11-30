@@ -86,7 +86,8 @@ fn State::unparsed(
 }
 
 ///|
-fn State::read(
+/// Read one editor token and return its end offset in UTF-16 code units.
+pub fn State::read_token(
   self : State,
   line : String,
   pos : Int32,
@@ -218,7 +219,7 @@ pub fn State::tokenize_line(
   line : String,
 ) -> Array[@tokenizer.Span] {
   @lexer.spans_from_code_units(line, pos => {
-    self.read(line, pos, (start, end) => {
+    self.read_token(line, pos, (start, end) => {
       // The dictionary is ASCII. A word containing half a scalar cannot match.
       if line[start].is_trailing_surrogate() ||
         (end < line.length() && line[end].is_trailing_surrogate()) {
@@ -243,4 +244,9 @@ pub fn State::tokenize_line(
 pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
   let state = State::new()
   @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
+}
+
+///|
+pub fn State::copy(self : State) -> State {
+  { ..self, }
 }

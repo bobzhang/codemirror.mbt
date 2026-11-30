@@ -104,7 +104,7 @@ fn named_pattern_end(line : String, pos : Int32) -> Int32? {
 }
 
 ///|
-fn State::read_token(
+fn State::read(
   self : State,
   line : String,
   pos : Int32,
@@ -238,7 +238,7 @@ pub fn State::tokenize_line(
   let result : Array[@tokenizer.Span] = []
   for
     span in @tokenizer.spans(line, pos => {
-      self.read_token(line, pos, @tokenizer.scalar_width)
+      self.read(line, pos, @tokenizer.scalar_width)
     }) {
     if span.style == Some("operator") && span.end - span.start > 1 {
       for start in span.start..<span.end {
@@ -262,4 +262,26 @@ pub fn State::tokenize_line(
 pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
   let state = State::new()
   @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
+}
+
+///|
+pub fn State::copy(self : State) -> State {
+  { ..self, }
+}
+
+///|
+/// Read the browser editor's single-code-unit transition.
+/// Standalone callers can tokenize an immutable line with `tokenize_line`.
+#cfg(target="js")
+pub fn State::read_for_editor(
+  self : State,
+  line : String,
+  pos : Int32,
+) -> (Int32, String?) {
+  let (end, style) = self.read(line, pos, _ => 1)
+  if style == Some("operator") && end > pos && end - pos > 1 {
+    (pos + 1, style)
+  } else {
+    (end, style)
+  }
 }

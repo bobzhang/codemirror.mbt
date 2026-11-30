@@ -1,28 +1,32 @@
 ///|
-impl @mode.ModeState for State with fn copy(self) {
-  { ..self, }
+priv struct Editor {
+  state : State
 }
 
 ///|
-impl @mode.ModeState for State with fn token(self, stream) {
-  let (end, style) = self.read(stream.string, stream.pos)
+impl @mode.ModeState for Editor with fn copy(self) {
+  { state: self.state.copy(), }
+}
+
+///|
+impl @mode.ModeState for Editor with fn token(self, stream) {
+  let (end, style) = self.state.read_token(stream.string, stream.pos)
   stream.pos = end
   style
 }
 
 ///|
-impl @mode.ModeState for State with fn indent(self, after, _) {
-  Some(self.indentation(after))
+impl @mode.ModeState for Editor with fn indent(self, after, _) {
+  Some(self.state.indentation(after))
 }
 
 ///|
 pub fn register() -> Unit {
   @mode.define_mode("oz", (config, _) => {
-    let all_closings = middle.copy()
-    all_closings.push("end")
+    let all_closings = @shared.closing_keywords()
     @mode.Mode::new(
       "oz",
-      _ => State::new(indent_unit=config.indent_unit),
+      _ => Editor::{ state: State::new(indent_unit=config.indent_unit), },
       has_indent=true,
       electric_input=@js.RegExp::new(
         "[\\[\\]]|(" + all_closings.join("|") + ")$",

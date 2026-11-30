@@ -61,7 +61,7 @@ impl @mode.ModeState for CypherState with fn token(self, stream) {
     return None
   }
   let start = stream.pos
-  let (end, style) = read_nonspace(stream.string, start, stream.start, _ => 1)
+  let (end, style) = @shared.read_token(stream.string, start, stream.start)
   stream.pos = end
   if style == Some("comment") {
     return style

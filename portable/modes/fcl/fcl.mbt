@@ -93,7 +93,8 @@ fn is_operator(c : UInt16) -> Bool {
 }
 
 ///|
-fn State::read_token(
+/// Read one editor token and return its end offset in UTF-16 code units.
+pub fn State::read_token(
   self : State,
   line : String,
   pos : Int32,
@@ -270,4 +271,10 @@ pub fn tokenize(
   @tokenizer.lines(text)
   .map(line => state.tokenize_line(line, tab_size~))
   .collect()
+}
+
+///|
+/// Copy the editor state, sharing the pending alignment of open blocks.
+pub fn State::copy_for_editor(self : State) -> State {
+  { ..self, }
 }

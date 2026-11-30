@@ -42,3 +42,12 @@ test "nested comments, triple quotes and embedded GLSL continue across lines" {
   assert_eq(tokens(st, "λ|] end")[0], ("λ|]", Some("string")))
   assert_eq(@elm.tokenize("\r\nmodule\r").length(), 3)
 }
+
+///|
+test "the editor copy shares the current nested-comment depth" {
+  let original = @elm.State::new()
+  ignore(original.tokenize_line("{-"))
+  let copy = original.copy_for_editor()
+  ignore(copy.tokenize_line("-}"))
+  assert_eq(tokens(original, "-}x"), [("-}x", Some("comment"))])
+}

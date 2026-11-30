@@ -1,6 +1,5 @@
 import {
-  "bobzhang/codemirror/internal/lexer",
-  "bobzhang/codemirror/tokenizer",
+  "bobzhang/codemirror-lang/modes/elm" @shared,
 }
 
 #cfg(target="js")

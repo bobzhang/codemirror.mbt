@@ -98,3 +98,13 @@ pub fn tokenize_line(line : String) -> Array[@tokenizer.Span] {
 pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
   @tokenizer.lines(text).map(tokenize_line).collect()
 }
+
+///|
+/// Read one non-whitespace token at the supplied editor cursor.
+pub fn read_token(
+  line : String,
+  pos : Int32,
+  start : Int32,
+) -> (Int32, String?) {
+  read_nonspace(line, pos, start, _ => 1)
+}

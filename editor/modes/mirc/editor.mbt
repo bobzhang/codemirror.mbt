@@ -1,11 +1,16 @@
 ///|
-impl @mode.ModeState for State with fn copy(self) {
-  { ..self, }
+priv struct Editor {
+  state : State
 }
 
 ///|
-impl @mode.ModeState for State with fn token(self, stream) {
-  let (end, style) = self.read(stream.string, stream.pos, (_, end) => {
+impl @mode.ModeState for Editor with fn copy(self) {
+  { state: self.state.copy(), }
+}
+
+///|
+impl @mode.ModeState for Editor with fn token(self, stream) {
+  let (end, style) = self.state.read_token(stream.string, stream.pos, (_, end) => {
     @js.to_lower(@js.str_slice(stream.string, stream.start, end))
   })
   stream.pos = end
@@ -15,7 +20,9 @@ impl @mode.ModeState for State with fn token(self, stream) {
 ///|
 pub fn register() -> Unit {
   @mode.define_mime("text/mirc", @mode.ModeSpec::new("mirc"))
-  @mode.define_mode("mirc", (_, _) => @mode.Mode::new("mirc", _ => State::new()))
+  @mode.define_mode("mirc", (_, _) => {
+    @mode.Mode::new("mirc", _ => Editor::{ state: State::new(), })
+  })
 }
 
 ///|
