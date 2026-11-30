@@ -1,25 +1,29 @@
 ///|
-impl @mode.ModeState for State with fn copy(self) {
-  { ..self, }
+priv struct Editor {
+  state : State
 }
 
 ///|
-impl @mode.ModeState for State with fn token(self, stream) {
-  let cursor : Cursor = {
-    line: stream.string,
-    start: stream.start,
-    pos: stream.pos,
-    origin: stream.line_start,
-    column: () => stream.column(),
-  }
-  let style = self.read(cursor)
-  stream.pos = cursor.pos
+impl @mode.ModeState for Editor with fn copy(self) {
+  { state: self.state.copy(), }
+}
+
+///|
+impl @mode.ModeState for Editor with fn token(self, stream) {
+  let (end, style) = self.state.read_code_unit(
+    stream.string,
+    stream.pos,
+    start=stream.start,
+    origin=stream.line_start,
+    column=() => stream.column(),
+  )
+  stream.pos = end
   style
 }
 
 ///|
-impl @mode.ModeState for State with fn indent(self, _, _) {
-  Some(self.indent())
+impl @mode.ModeState for Editor with fn indent(self, _, _) {
+  Some(self.state.indent())
 }
 
 ///|
@@ -27,7 +31,7 @@ pub fn register() -> Unit {
   @mode.define_mode("commonlisp", (config, _) => {
     @mode.Mode::new(
       "commonlisp",
-      _ => State::new(indent_unit=config.indent_unit),
+      _ => Editor::{ state: State::new(indent_unit=config.indent_unit), },
       has_indent=true,
       line_comment=";;",
       block_comment_start="#|",

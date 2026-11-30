@@ -1,33 +1,24 @@
 ///|
-impl @mode.ModeState for State with fn copy(self) {
-  { ..self, pending: self.pending.copy(), word_hint: None, }
+priv struct Editor {
+  state : State
 }
 
 ///|
-impl @mode.ModeState for State with fn token(self, stream) {
-  let (end, style) = self.read_token(
-    stream.string,
-    stream.pos,
-    immutable_line=false,
-  )
+impl @mode.ModeState for Editor with fn copy(self) {
+  { state: self.state.copy(), }
+}
+
+///|
+impl @mode.ModeState for Editor with fn token(self, stream) {
+  let (end, style) = self.state.read_code_unit(stream.string, stream.pos)
   stream.pos = end
   style
 }
 
 ///|
-impl @mode.ModeState for State with fn get(self, key) {
+impl @mode.ModeState for Editor with fn get(self, key) {
   match key {
-    "state" =>
-      Json::string(
-        match self.phase {
-          Start => "start"
-          Vocabulary => "vocabulary"
-          StringLiteral => "string"
-          StringBlock => "string2"
-          TripleString => "string3"
-          Stack => "stack"
-        },
-      )
+    "state" => Json::string(self.state.phase_name())
     "stack" => Json::array([])
     _ => Json::null()
   }
@@ -38,7 +29,7 @@ pub fn register() -> Unit {
   @mode.define_mode("factor", (_, _) => {
     @mode.Mode::new(
       "factor",
-      _ => State::new(),
+      _ => Editor::{ state: State::new(), },
       has_indent=true,
       has_inner_mode=true,
       line_comment="!",

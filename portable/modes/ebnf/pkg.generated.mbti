@@ -1,0 +1,25 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "bobzhang/codemirror-lang/modes/ebnf"
+
+import {
+  "bobzhang/codemirror-lang/tokenizer",
+}
+
+// Values
+pub fn tokenize(String, braces_mode? : (@tokenizer.Line) -> (Int32) -> (Int32, String?), tab_size? : Int32) -> Array[Array[@tokenizer.Span]]
+
+// Errors
+
+// Types and methods
+pub struct State {
+  // private fields
+}
+pub fn State::copy(Self, braces_mode~ : ((@tokenizer.Line) -> ((Int32) -> (Int32, String?)))?) -> Self
+pub fn State::new(braces_mode? : (@tokenizer.Line) -> (Int32) -> (Int32, String?)) -> Self
+pub fn State::read_code_unit(Self, String, Int32, nested? : (Int32) -> (Int32, String?, StringView)) -> (Int32, String?)
+pub fn State::tokenize_line(Self, String, tab_size? : Int32) -> Array[@tokenizer.Span]
+
+// Type aliases
+pub type BracesMode = (@tokenizer.Line) -> (Int32) -> (Int32, String?)
+
+// Traits

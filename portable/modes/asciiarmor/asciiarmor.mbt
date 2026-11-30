@@ -43,7 +43,8 @@ fn boundary_label(line : String, pos : Int32, prefix : String) -> String? {
 }
 
 ///|
-fn State::blank(self : State) -> Unit {
+/// Apply the blank-line transition at the end of a header section.
+pub fn State::blank(self : State) -> Unit {
   if self.phase is Headers(label) {
     self.phase = Body(label)
   }
@@ -151,4 +152,21 @@ pub fn State::tokenize_line(
 pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
   let state = State::new()
   @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
+}
+
+///|
+/// Copy the lexical state at the current token.
+pub fn State::copy(self : State) -> State {
+  { ..self, }
+}
+
+///|
+/// Read one editor token. The host supplies its virtual start-of-line flag.
+pub fn State::read_code_unit(
+  self : State,
+  line : String,
+  pos : Int32,
+  sol~ : Bool,
+) -> (Int32, String?) {
+  self.read_token(line, pos, sol, _ => 1)
 }

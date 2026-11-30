@@ -368,3 +368,32 @@ pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
   let s = State::new()
   @tokenizer.lines(text).map(line => s.tokenize_line(line)).collect()
 }
+
+///|
+/// Copy the lexical state at the current token.
+pub fn State::copy(self : State) -> State {
+  { ..self, pending: self.pending.copy(), word_hint: None, }
+}
+
+///|
+/// Read one token from an editor line which may be replaced between callbacks.
+pub fn State::read_code_unit(
+  self : State,
+  line : String,
+  pos : Int32,
+) -> (Int32, String?) {
+  self.read_token(line, pos, immutable_line=false)
+}
+
+///|
+/// Name of the current Factor tokenizer state, as used by embedded modes.
+pub fn State::phase_name(self : State) -> String {
+  match self.phase {
+    Start => "start"
+    Vocabulary => "vocabulary"
+    StringLiteral => "string"
+    StringBlock => "string2"
+    TripleString => "string3"
+    Stack => "stack"
+  }
+}

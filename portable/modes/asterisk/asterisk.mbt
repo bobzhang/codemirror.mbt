@@ -208,3 +208,21 @@ pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
   let state = State::new()
   @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }
+
+///|
+/// Copy the lexical state at the current token.
+pub fn State::copy(self : State) -> State {
+  { ..self, }
+}
+
+///|
+/// Read one editor token with the host's current-token spelling and case mapping.
+pub fn State::read_code_unit(
+  self : State,
+  line : String,
+  pos : Int32,
+  current~ : (Int32) -> String,
+  lower~ : (String) -> String,
+) -> (Int32, String?) {
+  self.read_token(line, pos, _ => 1, current, lower)
+}

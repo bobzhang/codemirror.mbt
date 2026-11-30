@@ -406,3 +406,24 @@ pub fn tokenize(
   .map(line => st.tokenize_line(line, tab_size~))
   .collect()
 }
+
+///|
+/// Copy the lexical state at the current token.
+pub fn State::copy(self : State) -> State {
+  { ..self, }
+}
+
+///|
+/// Read one UTF-16 token using the editor's token start, hidden origin, and column.
+pub fn State::read_code_unit(
+  self : State,
+  line : String,
+  pos : Int32,
+  start~ : Int32,
+  origin~ : Int32,
+  column~ : () -> Int32,
+) -> (Int32, String?) {
+  let cursor : Cursor = { line, pos, start, origin, column, }
+  let style = self.read(cursor)
+  (cursor.pos, style)
+}

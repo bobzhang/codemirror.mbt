@@ -6,7 +6,7 @@ priv struct EditorState {
 
 ///|
 impl @mode.ModeState for EditorState with fn copy(self) {
-  { ..self, scanner: { ..self.scanner, }, }
+  { ..self, scanner: self.scanner.copy(), }
 }
 
 ///|
@@ -14,7 +14,7 @@ impl @mode.ModeState for EditorState with fn token(self, stream) {
   if stream.sol() {
     self.indentation = 6
   }
-  let (end, style) = self.scanner.read_token(
+  let (end, style) = self.scanner.read_code_unit(
     stream.string,
     stream.pos,
     stream.start,

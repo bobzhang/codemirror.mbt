@@ -13,13 +13,10 @@ pub fn tokenize(String, braces_mode? : (@tokenizer.Line) -> (Int32) -> (Int32, S
 // Errors
 
 // Types and methods
-pub struct State {
-  // private fields
-}
-pub fn State::new(braces_mode? : (@tokenizer.Line) -> (Int32) -> (Int32, String?)) -> Self
-pub fn State::tokenize_line(Self, String, tab_size? : Int32) -> Array[@tokenizer.Span]
 
 // Type aliases
 pub type BracesMode = (@tokenizer.Line) -> (Int32) -> (Int32, String?)
+
+pub using @bobzhang/codemirror-lang/modes/ebnf {type State}
 
 // Traits

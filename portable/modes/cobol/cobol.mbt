@@ -81,7 +81,8 @@ fn slice_index(line : String, pos : Int32) -> Int32 {
 }
 
 ///|
-fn State::read_token(
+/// Read a fixed-format token using the host's token start and visual column.
+pub fn State::read_code_unit(
   self : State,
   line : String,
   pos : Int32,
@@ -171,7 +172,7 @@ pub fn State::tokenize_line(
   @lexer.spans_from_code_units(line, pos => {
     // Only columns 0 through 79 have special meaning. Keep the running
     // column wide so tabs can cross the 32-bit boundary in either direction.
-    let (end, style) = self.read_token(line, pos, pos, () => {
+    let (end, style) = self.read_code_unit(line, pos, pos, () => {
       col.clamp(min=-0x8000_0000L, max=80L).to_int()
     })
     for i in pos..<end {
@@ -195,4 +196,10 @@ pub fn tokenize(
 ) -> Array[Array[@tokenizer.Span]] {
   let s = State::new()
   @tokenizer.lines(text).map(line => s.tokenize_line(line, tab_size~)).collect()
+}
+
+///|
+/// Copy the lexical state at the current token.
+pub fn State::copy(self : State) -> State {
+  { ..self, }
 }
