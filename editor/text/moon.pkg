@@ -1,0 +1,7 @@
+import {
+  "moonbitlang/core/deque",
+  "bobzhang/codemirror/selection",
+  "bobzhang/codemirror/internal/text" @line_text,
+}
+
+supported_targets = "js+native+wasm-gc"

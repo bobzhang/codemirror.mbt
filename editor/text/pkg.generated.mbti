@@ -1,0 +1,32 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "bobzhang/codemirror/text"
+
+import {
+  "bobzhang/codemirror/selection",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+pub struct Document {
+  // private fields
+}
+pub fn Document::get_line(Self, Int32) -> String?
+pub fn Document::get_range(Self, @selection.Pos, @selection.Pos, line_sep? : String) -> String
+pub fn Document::get_selection(Self, line_sep? : String) -> String
+pub fn Document::get_value(Self, line_sep? : String) -> String
+pub fn Document::line_count(Self) -> Int32
+pub fn Document::new(String) -> Self
+pub fn Document::redo(Self) -> Unit
+pub fn Document::replace_range(Self, String, @selection.Pos, to? : @selection.Pos) -> Unit
+pub fn Document::replace_selection(Self, String) -> Unit
+pub fn Document::selection(Self) -> @selection.Range
+pub fn Document::set_selection(Self, @selection.Pos, head? : @selection.Pos) -> Unit
+pub fn Document::undo(Self) -> Unit
+pub fn Document::with_undo_depth(String, Int32) -> Self
+
+// Type aliases
+
+// Traits

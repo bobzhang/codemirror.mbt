@@ -27,21 +27,12 @@ pub fn get_line(doc : Doc, n : Int32) -> Line {
 /// Get the part of a document between two positions, as an array of
 /// strings.
 pub fn get_between(doc : Doc, start : Pos, end : Pos) -> Array[String] {
-  let out = []
-  let mut n = start.line
-  doc.iter_range(start.line, end.line + 1, line => {
-    let mut text = line.text
-    if n == end.line {
-      text = slice(text, 0, end=end.ch)
-    }
-    if n == start.line {
-      text = slice(text, start.ch)
-    }
-    out.push(text)
-    n += 1
-    false
-  })
-  out
+  @line_text.range_text(
+    get_lines(doc, start.line, end.line + 1),
+    start,
+    end,
+    @js.str_slice,
+  )
 }
 
 ///|

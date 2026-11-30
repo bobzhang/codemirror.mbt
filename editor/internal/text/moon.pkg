@@ -1,0 +1,5 @@
+import {
+  "bobzhang/codemirror/selection",
+}
+
+supported_targets = "js+native+wasm-gc"
