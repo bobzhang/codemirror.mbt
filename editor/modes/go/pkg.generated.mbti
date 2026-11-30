@@ -2,8 +2,8 @@
 package "bobzhang/codemirror/modes/go"
 
 import {
+  "bobzhang/codemirror-lang/tokenizer",
   "bobzhang/codemirror/mode",
-  "moonbitlang/core/debug",
 }
 
 // Values
@@ -11,26 +11,17 @@ pub fn go_mode(@mode.ModeConfig, @mode.ModeSpec) -> @mode.Mode
 
 pub fn register() -> Unit
 
-pub fn tokenize(String, tab_size? : Int32) -> Array[Array[Token]]
+pub fn tokenize(String, tab_size? : Int32) -> Array[Array[@bobzhang/codemirror-lang/modes/go.Token]]
+
+pub fn tokenize_spans(String, tab_size? : Int32) -> Array[Array[@tokenizer.Span]]
 
 // Errors
 
 // Types and methods
-pub struct State {
-  // private fields
-}
-pub fn State::indent(Self, String) -> Int32?
-pub fn State::new(indent_unit? : Int32, base? : Int32) -> Self
-pub fn State::tokenize_line(Self, String, tab_size? : Int32) -> Array[Token]
-
-#derive(Eq, @debug.Debug)
-pub(all) struct Token {
-  start : Int32
-  end : Int32
-  text : String
-  style : String?
-}
 
 // Type aliases
+pub using @bobzhang/codemirror-lang/modes/go {type State}
+
+pub using @bobzhang/codemirror-lang/modes/go {type Token}
 
 // Traits

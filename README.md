@@ -188,7 +188,8 @@ backends in a checkout, run:
 git grep -l 'supported_targets = "js+native+wasm-gc"' -- 'editor/modes/*/moon.pkg'
 ```
 
-Import `bobzhang/codemirror/modes/go` in your `moon.pkg` to tokenize Go source:
+Import `bobzhang/codemirror-lang/modes/go` in your `moon.pkg` to tokenize Go
+source. The original `bobzhang/codemirror/modes/go` path also exports this API.
 
 ```moonbit
 let lines = @go.tokenize("package main\r\n变量😀x++")
