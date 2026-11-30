@@ -1,6 +1,6 @@
 ///|
 priv struct Editor {
-  grammar : Grammar
+  grammar : @shared.Grammar
   js_mode : @mode.Mode
   mut local_state : &@mode.ModeState?
 }
@@ -8,7 +8,7 @@ priv struct Editor {
 ///|
 impl @mode.ModeState for Editor with fn copy(self) {
   // The pin shares an already-started JavaScript state across grammar copies.
-  { ..self, grammar: { ..self.grammar, }, }
+  { ..self, grammar: self.grammar.copy(), }
 }
 
 ///|
@@ -25,9 +25,7 @@ impl @mode.ModeState for Editor with fn token(self, stream) {
     stream.pos = pos
     let result = js_state.token(stream)
     let text = stream.string
-    let from = offset(text, stream.start)
-    let end = offset(text, stream.pos).max(from)
-    (stream.pos, result, text.unsafe_view(start=from, end~))
+    (stream.pos, result, @lexer.token_view(text[:], stream.start, stream.pos))
   })
   stream.pos = end
   style
@@ -38,7 +36,11 @@ pub fn register() -> Unit {
   @mode.define_mode("pegjs", (config, _) => {
     let js_mode = @mode.get_mode(config, @mode.ModeSpec::new("javascript"))
     @mode.Mode::new("pegjs", _ => {
-      let e : Editor = { grammar: Grammar::new(), js_mode, local_state: None, }
+      let e : Editor = {
+        grammar: @shared.Grammar::new(),
+        js_mode,
+        local_state: None,
+      }
       e
     })
   })

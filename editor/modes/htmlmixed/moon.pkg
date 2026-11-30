@@ -1,18 +1,19 @@
 import {
-  "moonbit-community/unicode-data/case_mapping",
-  "bobzhang/codemirror/internal/lexer",
-  "bobzhang/codemirror/tokenizer",
-  "moonbitlang/core/list",
-  "bobzhang/codemirror/modes/xml",
-  "bobzhang/codemirror/modes/javascript",
-  "bobzhang/codemirror/modes/css",
+  "bobzhang/codemirror-lang/modes/htmlmixed" @shared,
 }
 
 #cfg(target="js")
 import {
+  "bobzhang/codemirror/modes/xml",
+  "bobzhang/codemirror/modes/javascript",
+  "bobzhang/codemirror/modes/css",
   "bobzhang/codemirror/js",
   "bobzhang/codemirror/mode",
 }
+
+// Child editor modes register themselves during initialization.
+
+warnings = "-unused_package"
 
 supported_targets = "js+native+wasm-gc"
 

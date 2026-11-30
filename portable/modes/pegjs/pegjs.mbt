@@ -6,14 +6,16 @@ priv enum Literal {
 }
 
 ///|
-priv struct Grammar {
-  mut literal : Literal
-  mut character_class : Bool
-  mut braced : Int32
+/// The outer PEG grammar when the host supplies the JavaScript action reader.
+pub struct Grammar {
+  priv mut literal : Literal
+  priv mut character_class : Bool
+  priv mut braced : Int32
 }
 
 ///|
-fn Grammar::new() -> Grammar {
+/// Start a grammar without allocating an embedded JavaScript state.
+pub fn Grammar::new() -> Grammar {
   { literal: Normal, character_class: false, braced: 0, }
 }
 
@@ -117,7 +119,9 @@ fn Grammar::class_end(self : Grammar, line : String, pos : Int32) -> Int32 {
 }
 
 ///|
-fn Grammar::read(
+/// Read the next grammar token. JavaScript supplies the style and raw token text
+/// from its own callback so nested action braces count the same as in the host.
+pub fn Grammar::read(
   self : Grammar,
   line : String,
   pos : Int32,
@@ -225,4 +229,10 @@ pub fn tokenize(
   @tokenizer.lines(text)
   .map(line => state.tokenize_line(line, tab_size~))
   .collect()
+}
+
+///|
+/// Copy the outer grammar independently of the host's JavaScript state.
+pub fn Grammar::copy(self : Grammar) -> Grammar {
+  { ..self, }
 }

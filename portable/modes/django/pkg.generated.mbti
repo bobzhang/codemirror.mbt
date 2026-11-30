@@ -1,0 +1,30 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "bobzhang/codemirror-lang/modes/django"
+
+import {
+  "bobzhang/codemirror-lang/tokenizer",
+}
+
+// Values
+pub fn tokenize(String, inner_only? : Bool, tab_size? : Int32) -> Array[Array[@tokenizer.Span]]
+
+// Errors
+
+// Types and methods
+pub struct Overlay {
+  // private fields
+}
+pub fn Overlay::copy(Self) -> Self
+pub fn Overlay::new() -> Self
+pub fn Overlay::read(Self, String, Int32) -> (Int32, String?)
+
+pub struct State {
+  // private fields
+}
+pub fn State::indent(Self, String, full_line? : String) -> Int32?
+pub fn State::new(inner_only? : Bool, indent_unit? : Int32) -> Self
+pub fn State::tokenize_line(Self, String, tab_size? : Int32) -> Array[@tokenizer.Span]
+
+// Type aliases
+
+// Traits

@@ -146,3 +146,9 @@ pub fn tokenize(
   .map(line => state.tokenize_line(line, tab_size~))
   .collect()
 }
+
+///|
+/// Supply the XML settings used for embedded JSX tags.
+pub fn default_xml_options() -> Map[String, Json] {
+  xml_options.copy()
+}

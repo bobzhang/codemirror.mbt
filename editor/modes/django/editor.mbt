@@ -1,11 +1,14 @@
 ///|
-impl @mode.ModeState for DjangoState with fn copy(self) {
-  { ..self, }
+priv struct Editor(@shared.Overlay)
+
+///|
+impl @mode.ModeState for Editor with fn copy(self) {
+  Editor(self.0.copy())
 }
 
 ///|
-impl @mode.ModeState for DjangoState with fn token(self, stream) {
-  let (end, style) = self.read(stream.string, stream.pos)
+impl @mode.ModeState for Editor with fn token(self, stream) {
+  let (end, style) = self.0.read(stream.string, stream.pos)
   stream.pos = end
   style
 }
@@ -15,7 +18,7 @@ pub fn register() -> Unit {
   @mode.define_mode("django:inner", (_, _) => {
     @mode.Mode::new(
       "django:inner",
-      _ => DjangoState::new(),
+      _ => Editor(@shared.Overlay::new()),
       block_comment_start="{% comment %}",
       block_comment_end="{% endcomment %}",
     )

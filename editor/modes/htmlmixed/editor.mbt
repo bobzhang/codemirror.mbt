@@ -67,18 +67,18 @@ fn find_matching_mode(tag_info : Array[TagSpec], tag_text : String) -> String? {
 }
 
 ///|
-fn closing_for(name : String) -> Closing {
-  if default_tag(name) {
-    return Closing::named(name)
+fn closing_for(name : String) -> @shared.Closing {
+  if @shared.default_tag(name) {
+    return @shared.Closing::named(name)
   }
   // Custom registered tags may contain JS regexp syntax.
   let anchored = get_tag_regexp(name, true)
   let anywhere = get_tag_regexp(name, false)
-  {
-    at: (line, from, limit) => {
+  @shared.Closing::new(
+    at=(line, from, limit) => {
       anchored.search(@js.str_slice(line, from, limit)) == 0
     },
-    find: (line, from, limit) => {
+    find=(line, from, limit) => {
       let index = anywhere.search(@js.str_slice(line, from, limit))
       if index < 0 {
         None
@@ -86,7 +86,7 @@ fn closing_for(name : String) -> Closing {
         Some(from + index)
       }
     },
-  }
+  )
 }
 
 ///|
@@ -99,8 +99,8 @@ priv struct Conf {
 ///|
 priv struct HtmlState {
   conf : Conf
-  routing : Routing
-  mut close : Closing?
+  routing : @shared.Routing
+  mut close : @shared.Closing?
   mut local_mode : @mode.Mode?
   mut local_state : &@mode.ModeState?
   html_state : &@mode.ModeState
@@ -121,14 +121,14 @@ fn html(stream : @mode.StringStream, st : HtmlState) -> String? {
     stream.current(),
     tag,
     stream.eol(),
-    n => default_tag(n) || conf.tags.contains(n),
+    n => @shared.default_tag(n) || conf.tags.contains(n),
     (name, attrs) => {
       if conf.tags.get(name) is Some(rules) &&
         find_matching_mode(rules, attrs) is Some(mode) {
         return mode
       }
-      if default_tag(name) {
-        default_mode(name, attrs)
+      if @shared.default_tag(name) {
+        @shared.default_mode(name, attrs)
       } else {
         "null"
       }
@@ -150,7 +150,7 @@ fn html(stream : @mode.StringStream, st : HtmlState) -> String? {
 impl @mode.ModeState for HtmlState with fn copy(self) {
   {
     ..self,
-    routing: { in_tag: self.routing.in_tag, },
+    routing: self.routing.copy(),
     local_state: self.local_state.map(s => s.copy()),
     html_state: self.html_state.copy(),
   }
@@ -164,7 +164,7 @@ impl @mode.ModeState for HtmlState with fn token(self, stream) {
     } else {
       stream.pos.min(stream.string.length())
     }
-    if (close.at)(stream.string, pos, stream.string.length()) {
+    if close.matches(stream.string, pos, stream.string.length()) {
       self.close = None
       self.local_state = None
       self.local_mode = None
@@ -180,7 +180,7 @@ impl @mode.ModeState for HtmlState with fn token(self, stream) {
 ///|
 impl @mode.ModeState for HtmlState with fn indent(self, text_after, line) {
   match (self.local_mode, self.local_state) {
-    (Some(m), Some(ls)) if !closing_indent(text_after) =>
+    (Some(m), Some(ls)) if !@shared.closing_indent(text_after) =>
       if m.has_indent {
         ls.indent(text_after, line)
       } else {
@@ -202,8 +202,8 @@ impl @mode.ModeState for HtmlState with fn inner_mode(self) {
 impl @mode.ModeState for HtmlState with fn get(self, key) {
   match key {
     "inTag" =>
-      match self.routing.in_tag {
-        Some(t) => Json::string(t.name + " " + t.attributes())
+      match self.routing.pending_tag() {
+        Some(t) => Json::string(t)
         None => Json::null()
       }
     "localMode" =>
@@ -323,7 +323,7 @@ pub fn htmlmixed_mode(
       let st : HtmlState = {
         conf,
         close: None,
-        routing: { in_tag: None, },
+        routing: @shared.Routing::new(),
         local_mode: None,
         local_state: None,
         html_state: @mode.start_state(html_mode),
