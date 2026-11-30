@@ -30,8 +30,17 @@ fn read_token(
   sol : Bool,
   width : (UInt16) -> Int32,
 ) -> (Int32, String?) {
+  if pos < 0 {
+    // StringStream.next consumes an empty code unit before the line. Its
+    // following eatWhile can see the first word when the cursor reaches zero.
+    let next = pos + 1
+    return (if next == 0 { word_end(line, 0) } else { next }, None)
+  }
+  if pos >= line.length() {
+    return (pos, None)
+  }
   let end = @tokenizer.whitespace_end(line, pos)
-  if end > pos || pos >= line.length() {
+  if end > pos {
     return (end, None)
   }
   let c = line[pos]
