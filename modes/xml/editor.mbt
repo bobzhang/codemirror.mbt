@@ -12,6 +12,7 @@ impl @mode.ModeState for State with fn token(self, stream) {
     physical: stream.string[:],
     line: stream.string,
     trailing_slashes_end: 0,
+    text_stop: None,
     start: stream.start,
     pos: stream.pos,
     column: () => stream.column(),
@@ -69,9 +70,7 @@ impl @mode.ModeState for State with fn get(self, key) {
       }
     // Side-effecting accessor backing the mode's `skipAttribute` helper.
     "skipAttribute" => {
-      if self.state is AttrValue {
-        self.state = Attr
-      }
+      self.skip_attribute()
       Json::null()
     }
     "inText" => Json::boolean(self.tokenize is InText)
