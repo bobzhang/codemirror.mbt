@@ -23,6 +23,14 @@ pub(all) enum Dialect {
   JsonLd
 }
 
+pub struct ExpressionBoundary {
+  // private fields
+}
+pub fn ExpressionBoundary::can_end(Self) -> Bool
+pub fn ExpressionBoundary::copy(Self) -> Self
+pub fn ExpressionBoundary::new() -> Self
+pub fn ExpressionBoundary::push(Self, StringView, String?) -> Unit
+
 pub struct State {
   // private fields
 }

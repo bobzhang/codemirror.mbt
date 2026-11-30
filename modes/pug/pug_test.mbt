@@ -1,0 +1,61 @@
+///|
+fn style_at(spans : Array[@tokenizer.Span], at : Int32) -> String? {
+  for span in spans {
+    if span.start <= at && at < span.end {
+      return span.style
+    }
+  }
+  None
+}
+
+///|
+test "a complete JavaScript value lets Pug read the next attribute" {
+  for
+    value in [
+      "left + right", "flag ? yes : no", "import(\"x\")", "/\\p{Script=Greek}/u",
+      "`hi ${name}`", "\"🌍\"", "fn({ a: [1, 2] })",
+    ] {
+    let before = "div(a=" + value + " "
+    let line = before + "next=done)"
+    let spans = @pug.tokenize(line)[0]
+    assert_eq(style_at(spans, before.length()), Some("attribute"), msg=line)
+    assert_eq(style_at(spans, before.length() + 5), Some("variable"), msg=line)
+  }
+  let spans = @pug.tokenize("div(a=left + right next=done)")[0]
+  assert_eq(style_at(spans, "div(a=left + ".length()), Some("variable"))
+}
+
+///|
+test "embedded JavaScript shares state across indented physical lines" {
+  let state = @pug.State::new()
+  ignore(state.tokenize_line("script."))
+  let first = state.tokenize_line("  /* unfinished")
+  assert_eq(style_at(first, 4), Some("comment"))
+  let next = state.tokenize_line("  done */ const n = 2")
+  assert_eq(style_at(next, 2), Some("comment"))
+  assert_eq(style_at(next, "  done */ ".length()), Some("keyword"))
+  assert_eq(style_at(state.tokenize_line("p Hello"), 0), Some("tag"))
+}
+
+///|
+test "a custom filter sees the physical line and UTF-16 content offset" {
+  let seen = []
+  let state = @pug.State::new(resolve_filter=name => {
+    guard name == "custom" else { return None }
+    Some(
+      @pug.Filter::new(line => {
+        seen.push((line.text, line.start))
+        (_, _) => (line.text.length(), Some("custom"))
+      }),
+    )
+  })
+  ignore(state.tokenize_line(":custom"))
+  let tokens = state.tokenize_line("\t😀", tab_size=4)
+  assert_eq(seen, [("\t😀", 1)])
+  assert_eq(tokens.length(), 1)
+  assert_eq(
+    (tokens[0].start, tokens[0].end, tokens[0].style),
+    (0, 3, Some("custom")),
+  )
+  assert_eq(style_at(state.tokenize_line("p"), 0), Some("tag"))
+}
