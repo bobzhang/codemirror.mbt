@@ -1,4 +1,5 @@
 import {
+  "moonbit-community/unicode-data/case_mapping",
   "bobzhang/codemirror/internal/lexer",
   "bobzhang/codemirror/tokenizer",
   "moonbitlang/core/list",

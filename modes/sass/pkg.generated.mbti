@@ -16,6 +16,7 @@ pub fn tokenize(String, tab_size? : Int32) -> Array[Array[@tokenizer.Span]]
 pub struct State {
   // private fields
 }
+pub fn State::indentation(Self) -> Int32?
 pub fn State::new(indent_unit? : Int32) -> Self
 pub fn State::raw_line_reader(Self, @tokenizer.Line) -> (Int32, Int32) -> (Int32, String?)
 pub fn State::tokenize_line(Self, String, tab_size? : Int32) -> Array[@tokenizer.Span]

@@ -133,6 +133,7 @@ fn html(stream : @mode.StringStream, st : HtmlState) -> String? {
         "null"
       }
     },
+    "null",
   )
   if enter is Some((name, mode_spec)) {
     let mode = @mode.get_mode(conf.config, @mode.ModeSpec::new(mode_spec))

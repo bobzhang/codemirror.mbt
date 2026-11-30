@@ -133,15 +133,16 @@ fn tag_style(style : String?) -> Bool {
 }
 
 ///|
-fn Routing::observe(
+fn[T] Routing::observe(
   self : Routing,
   style : String?,
   current : String,
   tag_name : () -> String?,
   at_eol : Bool,
   known : (String) -> Bool,
-  select : (String, String) -> String,
-) -> (String, String)? {
+  select : (String, String) -> T,
+  empty : T,
+) -> (String, T)? {
   // All tag styles from XML contain a separate "tag" class. XML obtains
   // its tagName from the full token, including in a closing tag.
   let tag = tag_style(style)
@@ -170,7 +171,7 @@ fn Routing::observe(
       let mode = if current == ">" {
         select(name, attrs[:end].to_owned())
       } else {
-        "null"
+        empty
       }
       return Some((name, mode))
     }
@@ -185,6 +186,32 @@ fn Routing::observe(
     })
   }
   None
+}
+
+///|
+/// Legacy ECMAScript /i compares UTF-16 units, accepts only single-unit
+/// uppercase mappings, and keeps non-ASCII characters distinct from ASCII.
+fn canonical_unit(c : UInt16) -> UInt16 {
+  if c is (0xD800..<=0xDFFF) {
+    return c
+  }
+  let upper = @case_mapping.full_uppercase(c.to_int().unsafe_to_char())
+  if upper.length() == 1 && upper[0] >= 128 {
+    upper[0]
+  } else {
+    c
+  }
+}
+
+///|
+fn tag_unit_equal(c : UInt16, lower : UInt16) -> Bool {
+  if c == lower {
+    return true
+  }
+  if c < 128 || lower < 128 {
+    return c is ('A'..<='Z') && c + 32 == lower
+  }
+  canonical_unit(c) == canonical_unit(lower)
 }
 
 ///|
@@ -207,7 +234,7 @@ fn closing_at(
   guard name.length() <= limit - i else { return false }
   for j in 0..<name.length() {
     let c = line[i + j]
-    if c != name[j] && !(c is ('A'..<='Z') && c + 32 == name[j]) {
+    if !tag_unit_equal(c, name[j]) {
       return false
     }
   }

@@ -464,3 +464,9 @@ pub fn tokenize(
   .map(line => state.tokenize_line(line, tab_size~))
   .collect()
 }
+
+///|
+/// Indentation of the active Sass scope.
+pub fn State::indentation(self : State) -> Int32? {
+  self.scopes.last()
+}

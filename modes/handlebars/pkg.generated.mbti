@@ -8,6 +8,8 @@ import {
 // Values
 pub fn register() -> Unit
 
+pub fn tag_reader() -> (@tokenizer.Line) -> (Int32, Int32) -> (Int32, String?)
+
 pub fn tokenize(String, base? : (@tokenizer.Line) -> (Int32) -> (Int32, String?), tab_size? : Int32) -> Array[Array[@tokenizer.Span]]
 
 // Errors

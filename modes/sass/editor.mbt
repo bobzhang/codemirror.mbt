@@ -21,7 +21,7 @@ impl @mode.ModeState for State with fn token(self, stream) {
 
 ///|
 impl @mode.ModeState for State with fn indent(self, _, _) {
-  self.scopes.last()
+  self.indentation()
 }
 
 ///|
