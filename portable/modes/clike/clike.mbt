@@ -212,7 +212,11 @@ fn token_base(stream : Cursor, state : State) -> String? {
   }
   if (conf.number_start)(stream.line, first) {
     stream.back_up(1)
-    if stream.matches(conf.number) {
+    let offset = slice_index(stream.line, stream.pos)
+    if (conf.number)(stream.line, offset) is Some(n) &&
+      n >= stream.min_number_length &&
+      n <= stream.line.length() - offset {
+      stream.pos += n
       return Some("number")
     }
     ignore(stream.next())

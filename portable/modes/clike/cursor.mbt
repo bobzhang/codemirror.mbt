@@ -7,6 +7,8 @@ pub(all) enum HookCall {
 
 ///|
 priv struct Cursor {
+  // A raw editor can finish a zero-width numeric match in its token hook.
+  min_number_length : Int32
   whitespace_start : (Int32) -> Int32
   physical : StringView
   line : String

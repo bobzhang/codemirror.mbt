@@ -187,16 +187,7 @@ pub fn editor_state_factory(
       d.is_punctuation_char,
     ),
     number_start: units("numberStart").unwrap_or(d.number_start),
-    number: match number {
-      Some(rule) =>
-        (line, pos) => {
-          match rule(line, pos) {
-            Some(n) if n > 0 && n <= line.length() - pos => Some(n)
-            _ => None
-          }
-        }
-      None => d.number
-    },
+    number: number.unwrap_or(d.number),
     is_operator_char: units("isOperatorChar").unwrap_or(d.is_operator_char),
     is_identifier_char: units("isIdentifierChar").unwrap_or(
       d.is_identifier_char,
@@ -236,6 +227,7 @@ pub fn State::read_code_unit(
   hook? : (HookCall, Int32, Int32) -> (Int32, Int32, String??),
 ) -> (Int32, Int32, String?) {
   let c : Cursor = {
+    min_number_length: 0,
     line,
     physical: line[:],
     start,

@@ -187,3 +187,32 @@ test "custom number rules must consume a nonempty prefix of the input" {
   })
   assert_eq(start(0).tokenize_line(".")[0].style, Some("number"))
 }
+
+///|
+test "an editor token hook can consume a zero-width number match" {
+  let state = @clike.editor_state_factory(
+    "c",
+    indent_unit=2,
+    number=(_, _) => Some(0),
+    hook_names=["token"],
+  )(0)
+  let line = "0x2a"
+  let token = state.read_code_unit(
+    line,
+    0,
+    0,
+    line_start=0,
+    slice=(a, b) => line[a:b].to_owned(),
+    indentation=() => 0,
+    column=() => 0,
+    whitespace_start=i => i,
+    hook=(call, start, pos) => {
+      match call {
+        After(Some("number")) if pos == start =>
+          (start, line.length(), Some(Some("number")))
+        _ => (start, pos, None)
+      }
+    },
+  )
+  assert_eq(token, (0, 4, Some("number")))
+}
