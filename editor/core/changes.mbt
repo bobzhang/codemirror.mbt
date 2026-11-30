@@ -471,13 +471,54 @@ fn rebase_hist_sel_single(
   from : Int32,
   to : Int32,
   diff : Int32,
-) -> Unit {
-  if to < pos.line {
-    pos.line += diff
-  } else if from < pos.line {
-    pos.line = from
-    pos.ch = 0
+  copy~ : Bool,
+) -> Pos {
+  if to < pos.line && diff != 0 {
+    Pos::new(pos.line + diff, pos.ch)
+  } else if from < pos.line && pos.line <= to {
+    Pos::new(from, 0)
+  } else if copy {
+    copy_pos(pos)
+  } else {
+    pos
   }
+}
+
+///|
+fn rebase_hist_selection(
+  sub : Selection,
+  from : Int32,
+  to : Int32,
+  diff : Int32,
+) -> Selection {
+  fn rebase(pos : Pos, copy : Bool) {
+    rebase_hist_sel_single(pos, from, to, diff, copy~)
+  }
+  if !sub.copied {
+    let ranges = sub.ranges.map(r => {
+      Range::new(rebase(r.anchor, true), rebase(r.head, true))
+    })
+    return { ranges, prim_index: sub.prim_index, copied: true, }
+  }
+  if from == to && diff == 0 {
+    return sub
+  }
+  let mut ranges = sub.ranges
+  for k, range in sub.ranges {
+    let anchor = rebase(range.anchor, false)
+    let head = rebase(range.head, false)
+    if !physical_equal(anchor, range.anchor) ||
+      !physical_equal(head, range.head) {
+      if physical_equal(ranges, sub.ranges) {
+        ranges = ranges.copy()
+      }
+      ranges[k] = { ..range, anchor, head, }
+    }
+  }
+  if physical_equal(ranges, sub.ranges) {
+    return sub
+  }
+  { ..sub, ranges, }
 }
 
 ///|
@@ -494,17 +535,9 @@ fn rebase_hist_array(
   while i < array.length() {
     match array[i] {
       Sel(sub) => {
-        let sub = if !sub.copied {
-          let c = sub.deep_copy()
-          c.copied = true
-          array[i] = Sel(c)
-          c
-        } else {
-          sub
-        }
-        for r in sub.ranges {
-          rebase_hist_sel_single(r.anchor, from, to, diff)
-          rebase_hist_sel_single(r.head, from, to, diff)
+        let saved = rebase_hist_selection(sub, from, to, diff)
+        if !physical_equal(saved, sub) {
+          array[i] = Sel(saved)
         }
         i += 1
       }

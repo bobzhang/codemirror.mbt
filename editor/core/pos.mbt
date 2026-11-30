@@ -1,42 +1,12 @@
-// Positions.
-
 ///|
-/// Compare two positions: 0 if equal, negative if a < b, positive otherwise.
-pub fn cmp(a : Pos, b : Pos) -> Int32 {
-  let d = a.line - b.line
-  if d != 0 {
-    d
-  } else {
-    a.ch - b.ch
-  }
-}
-
-///|
-pub fn equal_cursor_pos(a : Pos, b : Pos) -> Bool {
-  a.sticky == b.sticky && cmp(a, b) == 0
-}
-
-///|
-pub fn copy_pos(x : Pos) -> Pos {
-  Pos::new(x.line, x.ch)
-}
-
-///|
-pub fn max_pos(a : Pos, b : Pos) -> Pos {
-  if cmp(a, b) < 0 {
-    b
-  } else {
-    a
-  }
-}
-
-///|
-pub fn min_pos(a : Pos, b : Pos) -> Pos {
-  if cmp(a, b) < 0 {
-    a
-  } else {
-    b
-  }
+pub using @selection {
+  type Pos,
+  type Sticky,
+  cmp,
+  equal_cursor_pos,
+  copy_pos,
+  max_pos,
+  min_pos,
 }
 
 ///|
