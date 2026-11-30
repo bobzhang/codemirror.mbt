@@ -308,6 +308,7 @@ pub fn State::raw_line_reader(
     let reader_id : Ref[Unit] = { val: (), }
     let cursor : Cursor[Child] = {
       string: text,
+      host_line: None,
       line_start: source.start + offset,
       pos: 0,
       start: 0,
