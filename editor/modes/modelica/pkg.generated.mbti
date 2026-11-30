@@ -13,13 +13,8 @@ pub fn tokenize(String) -> Array[Array[@tokenizer.Span]]
 // Errors
 
 // Types and methods
-pub struct State {
-  // private fields
-}
-pub fn State::indent(Self, String) -> Int32?
-pub fn State::new(indent_unit? : Int32, word_styles? : Map[String, String]) -> Self
-pub fn State::tokenize_line(Self, String) -> Array[@tokenizer.Span]
 
 // Type aliases
+pub using @bobzhang/codemirror-lang/modes/modelica {type State}
 
 // Traits

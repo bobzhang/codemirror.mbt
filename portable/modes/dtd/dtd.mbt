@@ -178,7 +178,7 @@ fn State::base_token(
 }
 
 ///|
-fn State::read_token(
+fn State::read(
   self : State,
   line : String,
   pos : Int32,
@@ -252,7 +252,7 @@ pub fn State::tokenize_line(
   line : String,
 ) -> Array[@tokenizer.Span] {
   @tokenizer.spans(line, pos => {
-    self.read_token(line, pos, pos, @tokenizer.scalar_width)
+    self.read(line, pos, pos, @tokenizer.scalar_width)
   }).collect()
 }
 
@@ -267,4 +267,33 @@ pub fn State::tokenize_line(
 pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
   let state = State::new()
   @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
+}
+
+///|
+/// Copy this editor state, sharing the last token kind used for indentation.
+pub fn State::copy_for_editor(self : State) -> State {
+  { ..self, }
+}
+
+///|
+/// Read one editor token and return its end offset in UTF-16 code units.
+pub fn State::read_token(
+  self : State,
+  line : String,
+  pos : Int32,
+  start : Int32,
+) -> (Int32, String?) {
+  self.read(line, pos, start, _ => 1)
+}
+
+///|
+/// Start another document in this mode instance, sharing its last token kind.
+pub fn State::new_document(self : State, base~ : Int32) -> State {
+  {
+    indent_unit: self.indent_unit,
+    base,
+    last: self.last,
+    context: Base,
+    depth: 0,
+  }
 }

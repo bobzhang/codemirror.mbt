@@ -149,7 +149,8 @@ fn State::base_token(
 }
 
 ///|
-fn State::read_token(
+/// Read one editor token and return its end offset in UTF-16 code units.
+pub fn State::read_token(
   self : State,
   line : String,
   pos : Int32,
@@ -211,4 +212,19 @@ pub fn State::tokenize_line(
 pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
   let state = State::new()
   @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
+}
+
+///|
+pub fn State::copy(self : State) -> State {
+  { ..self, stack: self.stack.copy(), }
+}
+
+///|
+pub fn State::indent_depth(self : State, text_after : String) -> Int32 {
+  let depth = self.stack.length()
+  if text_after.get(0) == Some('}') {
+    depth - (if self.stack.last() is Some(Rule) { 2 } else { 1 })
+  } else {
+    depth
+  }
 }

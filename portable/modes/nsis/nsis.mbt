@@ -87,7 +87,8 @@ fn word_at(line : String, from : Int32, start : Int32) -> (Int32, Word)? {
 }
 
 ///|
-fn State::read_token(
+/// Read one editor token and return its end offset in UTF-16 code units.
+pub fn State::read_token(
   self : State,
   line : String,
   pos : Int32,
@@ -243,4 +244,19 @@ pub fn State::indent(self : State, text_after : String) -> Int32 {
     from = end
   }
   self.indent_stack.get(depth - 1).unwrap_or(0)
+}
+
+///|
+pub fn State::copy(self : State) -> State {
+  { ..self, indent_stack: self.indent_stack.copy(), }
+}
+
+///|
+pub fn State::in_comment(self : State) -> Bool {
+  self.comment
+}
+
+///|
+pub fn State::indent_levels(self : State) -> Array[Int32] {
+  self.indent_stack.copy()
 }

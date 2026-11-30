@@ -1,11 +1,16 @@
 ///|
-impl @mode.ModeState for State with fn copy(self) {
-  { ..self, }
+priv struct Editor {
+  state : State
 }
 
 ///|
-impl @mode.ModeState for State with fn token(self, stream) {
-  let (end, style) = self.read(stream.string, stream.pos, _ => 1, end => {
+impl @mode.ModeState for Editor with fn copy(self) {
+  { state: self.state.copy(), }
+}
+
+///|
+impl @mode.ModeState for Editor with fn token(self, stream) {
+  let (end, style) = self.state.read_token(stream.string, stream.pos, end => {
     @js.str_slice(stream.string, stream.start, end)
   })
   stream.pos = end
@@ -15,17 +20,19 @@ impl @mode.ModeState for State with fn token(self, stream) {
 ///|
 pub fn register() -> Unit {
   @mode.define_mode("asn.1", (_, spec) => {
-    let styles = styles_from_spec(spec.options)
-    let multiline = spec.get_bool("multiLineStrings")
+    let template = State::from_options(
+      spec.options,
+      multi_line_strings=spec.get_bool("multiLineStrings"),
+    )
     @mode.Mode::new(
       "asn.1",
-      _ => State::{ styles, multiline, quote: None, },
+      _ => Editor::{ state: template.copy(), },
       electric_chars="{}",
       line_comment="--",
       props={ "fold": Json::string("brace") },
     )
   })
-  for (mime, text) in mime_specs {
+  for (mime, text) in @shared.mime_definitions() {
     @mode.define_mime(
       mime,
       @mode.ModeSpec::from_json(@json.parse(text) catch { _ => Json::null() }),

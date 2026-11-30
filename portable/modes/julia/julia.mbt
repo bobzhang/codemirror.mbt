@@ -385,3 +385,34 @@ pub fn tokenize(text : String) -> Array[Array[@tokenizer.Span]] {
   let state = State::new()
   @tokenizer.lines(text).map(line => state.tokenize_line(line)).collect()
 }
+
+///|
+pub fn State::copy(self : State) -> State {
+  { ..self, scopes: self.scopes.copy(), }
+}
+
+///|
+/// Read one editor token and return its end offset in UTF-16 code units.
+pub fn State::read_token(
+  self : State,
+  line : String,
+  pos : Int32,
+  start : Int32,
+  line_start : Int32,
+) -> (Int32, String?) {
+  let cursor : Cursor = {
+    line,
+    pos,
+    start,
+    line_start,
+    lookahead: None,
+    width: _ => 1,
+  }
+  let style = self.read(cursor)
+  (cursor.pos, style)
+}
+
+///|
+pub fn hint_words() -> Array[String] {
+  keywords_list + builtins_list
+}
