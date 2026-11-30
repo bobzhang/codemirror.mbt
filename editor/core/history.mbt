@@ -245,7 +245,7 @@ fn attach_local_spans(
   from : Int32,
   to : Int32,
 ) -> Unit {
-  let mut n = 0
+  let mut n = imax(doc.first, from) - from
   doc.iter_range(imax(doc.first, from), imin(doc.first + doc.size(), to), line => {
     match line.marked_spans {
       Some(spans) => {
@@ -283,8 +283,37 @@ fn remove_cleared_spans(spans : Array[MarkedSpan]?) -> Array[MarkedSpan]? {
 
 ///|
 /// Retrieve and filter the old marked spans stored in a change event.
-fn get_old_spans(doc : Doc, change : HistChange) -> Array[Array[MarkedSpan]?]? {
+fn get_old_spans(
+  doc : Doc,
+  change : HistChange,
+  from_ch : Int32,
+  clip_left~ : Bool,
+  clip_right~ : Bool,
+) -> Array[Array[MarkedSpan]?]? {
   guard change.spans.get(doc.id) is Some(found) else { return None }
+  if clip_left || clip_right {
+    let i = if clip_left { change.text.length() - 1 } else { 0 }
+    let spans = remove_cleared_spans(found.get(i))
+    // Only this boundary line is restored in the slice. Close any span
+    // whose original endpoint was on a line outside the recipient.
+    return Some([
+      spans.map(items => {
+        items.map(span => {
+          ..span,
+          from: if clip_left && span.from is None {
+            Some(0)
+          } else {
+            span.from
+          },
+          to: if clip_right && span.to is None {
+            Some(from_ch + change.text[i].length())
+          } else {
+            span.to
+          },
+        })
+      }),
+    ])
+  }
   let nw = []
   for i in 0..<change.text.length() {
     nw.push(remove_cleared_spans(found.get(i)))
@@ -300,8 +329,11 @@ fn merge_old_spans(
   doc : Doc,
   change : HistChange,
   stretched : Array[Array[MarkedSpan]?]?,
+  from_ch : Int32,
+  clip_left~ : Bool,
+  clip_right~ : Bool,
 ) -> Array[Array[MarkedSpan]?]? {
-  let old = get_old_spans(doc, change)
+  let old = get_old_spans(doc, change, from_ch, clip_left~, clip_right~)
   guard old is Some(old) else { return stretched }
   guard stretched is Some(stretched) else { return Some(old) }
   for i in 0..<old.length() {

@@ -107,16 +107,102 @@ test "a shared parent marker remains visible across a replaced slice" {
     @core.Pos::new(8, 1),
     options=@core.MarkOptions::new(shared=true),
   )
-  let local = slice.mark_text(
+  let slice_marker = slice.mark_text(
     @core.Pos::new(6, 0),
     @core.Pos::new(7, 3),
     options=@core.MarkOptions::new(inclusive_left=true, inclusive_right=true),
   )
-  for value in ["X\nY\nZ", "abc", "long\nagain"] {
+  for value in ["X\nY\nZ", "", "abc", "long\nagain"] {
     slice.set_value(value)
     let point = @core.Pos::new(6, 1)
     assert_true(parent.find_marks_at(point).any(m => physical_equal(m, shared)))
     assert_true(slice.find_marks_at(point).any(m => physical_equal(m, shared)))
-    assert_true(local.find_range() is None)
+    assert_true(slice_marker.find_range() is None)
   }
+}
+
+///|
+test "independent undo keeps the shared marker on a sibling slice" {
+  let doc = @core.Doc::new("top\nline\nend")
+  let edit = doc.linked_doc(from=1, to=2)
+  let sibling = doc.linked_doc(from=1, to=2)
+  let p = (line, ch) => @core.Pos::new(line, ch)
+  let mark = doc.mark_text(
+    p(0, 1),
+    p(2, 1),
+    options=@core.MarkOptions::new(shared=true),
+  )
+  edit.set_value("x")
+  edit.undo()
+  assert_eq(sibling.get_value(), "line")
+  assert_true(sibling.find_marks_at(p(1, 2)).any(m => physical_equal(m, mark)))
+  edit.redo()
+  assert_true(sibling.find_marks_at(p(1, 1)).any(m => physical_equal(m, mark)))
+}
+
+///|
+test "an inclusive fold start recovers its height on edit and clear" {
+  let doc = @core.Doc::new("aaa\nbbb\nccc")
+  let p = (line, ch) => @core.Pos::new(line, ch)
+  let opts = @core.MarkOptions::new(
+    collapsed=true,
+    inclusive_left=true,
+    inclusive_right=true,
+  )
+  let _ = doc.mark_text(p(0, 0), p(1, 3), options=opts)
+  doc.linked_doc(from=1, to=3).set_value("XX")
+  assert_eq(doc.height(), 1.0)
+  let one = @core.Doc::new("abc")
+  let fold = one.mark_text(p(0, 1), p(0, 3), options=opts)
+  one.replace_range("", p(0, 0), to=p(0, 1))
+  assert_eq(one.height(), 0.0)
+  fold.clear()
+  assert_eq(one.height(), 1.0)
+}
+
+///|
+test "shared marks keep their extent in overlapping and exactly covered slices" {
+  let p = (line, ch) => @core.Pos::new(line, ch)
+  let parent = @core.Doc::new("top\none\ntwo\nend")
+  let a = parent.linked_doc(from=1, to=3)
+  let b = parent.linked_doc(from=2, to=4)
+  let crossing = parent.mark_text(
+    p(0, 1),
+    p(3, 1),
+    options=@core.MarkOptions::new(shared=true),
+  )
+  let exact = parent.mark_text(
+    p(1, 0),
+    p(2, 3),
+    options=@core.MarkOptions::new(
+      shared=true,
+      inclusive_left=true,
+      inclusive_right=true,
+    ),
+  )
+  a.set_value("A\nBB")
+  for d in [parent, a, b] {
+    let marks = d.find_marks_at(p(2, 1))
+    assert_true(marks.any(m => physical_equal(m, crossing)))
+    assert_true(marks.any(m => physical_equal(m, exact)))
+  }
+}
+
+///|
+test "shared undo clips a saved fold to the line restored in the slice" {
+  let parent = @core.Doc::new("aaa\nbbb\nccc")
+  let slice = parent.linked_doc(from=1, to=3, shared_hist=true)
+  let fold = slice.mark_text(
+    @core.Pos::new(1, 0),
+    @core.Pos::new(2, 1),
+    options=@core.MarkOptions::new(inclusive_left=true, collapsed=true),
+  )
+  parent.set_value("X\nY")
+  parent.undo()
+  assert_eq(parent.get_value(), "aaa\nbbb\nccc")
+  assert_eq(slice.get_value(), "ccc")
+  assert_eq(fold.find_side(-1).map(p => (p.line, p.ch)), Some((2, 0)))
+  assert_eq(fold.find_side(1).map(p => (p.line, p.ch)), Some((2, 1)))
+  parent.redo()
+  assert_eq(slice.get_value(), "Y")
 }

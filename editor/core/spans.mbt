@@ -57,15 +57,21 @@ fn marked_spans_before(
   old : Array[MarkedSpan]?,
   start_ch : Int32,
   is_insert : Bool,
+  full : Bool,
+  shared_edges : Map[Int32, (Bool, Bool)]?,
 ) -> Array[MarkedSpan]? {
   guard old is Some(old) else { return None }
   let nw = []
   for span in old {
     let marker = span.marker
+    let (left, right) = marker_edges(marker, shared_edges)
+    if full && !left {
+      continue
+    }
     let starts_before = match span.from {
       None => true
       Some(f) =>
-        if marker.opts.inclusive_left {
+        if marker.opts.inclusive_left || left {
           f <= start_ch
         } else {
           f < start_ch
@@ -80,7 +86,7 @@ fn marked_spans_before(
       let ends_after = match span.to {
         None => true
         Some(t) =>
-          if marker.opts.inclusive_right {
+          if marker.opts.inclusive_right || right {
             t >= start_ch
           } else {
             t > start_ch
@@ -109,15 +115,21 @@ fn marked_spans_after(
   old : Array[MarkedSpan]?,
   end_ch : Int32,
   is_insert : Bool,
+  full : Bool,
+  shared_edges : Map[Int32, (Bool, Bool)]?,
 ) -> Array[MarkedSpan]? {
   guard old is Some(old) else { return None }
   let nw = []
   for span in old {
     let marker = span.marker
+    let (left, right) = marker_edges(marker, shared_edges)
+    if full && !right {
+      continue
+    }
     let ends_after = match span.to {
       None => true
       Some(t) =>
-        if marker.opts.inclusive_right {
+        if marker.opts.inclusive_right || right {
           t >= end_ch
         } else {
           t > end_ch
@@ -132,7 +144,7 @@ fn marked_spans_after(
       let starts_before = match span.from {
         None => true
         Some(f) =>
-          if marker.opts.inclusive_left {
+          if marker.opts.inclusive_left || left {
             f <= end_ch
           } else {
             f < end_ch
@@ -159,11 +171,14 @@ fn marked_spans_after(
 ///|
 /// A shared marker is clipped when it is copied into a linked document.
 /// Capture its actual extent before updating any of the linked copies.
-fn shared_edges_for_full_change(
+fn shared_marker_edges(
   doc : Doc,
   change : ChangeObj,
 ) -> Map[Int32, (Bool, Bool)]? {
-  let edges = {}
+  if doc.linked.is_empty() {
+    return None
+  }
+  let edges = Map([])
   fn collect(line : Line) {
     guard line.marked_spans is Some(spans) else { return }
     for span in spans {
@@ -171,16 +186,25 @@ fn shared_edges_for_full_change(
       guard marker.find_range() is Some((from, to)) else { continue }
       let left = cmp(from, change.from)
       let right = cmp(to, change.to)
-      if left < 0 || right > 0 {
-        edges[marker.id] = (
-          left < 0 || (left == 0 && marker.opts.inclusive_left),
-          right > 0 || (right == 0 && marker.opts.inclusive_right),
-        )
+      let primary = marker.primary.unwrap().doc
+      if change.full &&
+        primary.first_line() == change.from.line &&
+        primary.last_line() == change.to.line {
+        continue
+      }
+      let keep_left = left < 0 || (left == 0 && marker.opts.inclusive_left)
+      let keep_right = right > 0 || (right == 0 && marker.opts.inclusive_right)
+      if left < 0 ||
+        right > 0 ||
+        (keep_left && keep_right && !(change.text is [""])) {
+        edges[marker.id] = (keep_left, keep_right)
       }
     }
   }
-  collect(get_line(doc, change.from.line))
-  if change.from.line != change.to.line {
+  if is_line(doc, change.from.line) {
+    collect(get_line(doc, change.from.line))
+  }
+  if change.from.line != change.to.line && is_line(doc, change.to.line) {
     collect(get_line(doc, change.to.line))
   }
   if edges.is_empty() {
@@ -191,28 +215,16 @@ fn shared_edges_for_full_change(
 }
 
 ///|
-/// Supply the clipped endpoints of surviving shared markers to the ordinary
-/// span-stretching rules. Slice-local markers disappear on a full change.
-fn shared_edge_spans(
-  spans : Array[MarkedSpan]?,
-  edges : Map[Int32, (Bool, Bool)],
-  left~ : Bool,
-) -> Array[MarkedSpan]? {
-  guard spans is Some(spans) else { return None }
-  let kept = []
-  for span in spans {
-    guard span.marker.parent is Some(parent) else { continue }
-    guard edges.get(parent.id) is Some((before, after)) else { continue }
-    if left && before {
-      kept.push({ marker: span.marker, from: Some(0), to: None, })
-    } else if !left && after {
-      kept.push({ marker: span.marker, from: None, to: Some(0), })
-    }
-  }
-  if kept.is_empty() {
-    None
+fn marker_edges(
+  marker : TextMarker,
+  edges : Map[Int32, (Bool, Bool)]?,
+) -> (Bool, Bool) {
+  if edges is Some(edges) &&
+    marker.parent is Some(shared) &&
+    edges.get(shared.id) is Some(pair) {
+    pair
   } else {
-    Some(kept)
+    (false, false)
   }
 }
 
@@ -245,16 +257,20 @@ fn stretch_spans_over_change(
   let end_ch = change.to.ch
   let is_insert = cmp(change.from, change.to) == 0
   // Get the spans that 'stick out' on both sides
-  let mut first = if change.full && shared_edges is Some(edges) {
-    shared_edge_spans(old_first, edges, left=true)
-  } else {
-    marked_spans_before(old_first, start_ch, is_insert)
-  }
-  let mut last = if change.full && shared_edges is Some(edges) {
-    shared_edge_spans(old_last, edges, left=false)
-  } else {
-    marked_spans_after(old_last, end_ch, is_insert)
-  }
+  let mut first = marked_spans_before(
+    old_first,
+    start_ch,
+    is_insert,
+    change.full,
+    shared_edges,
+  )
+  let mut last = marked_spans_after(
+    old_last,
+    end_ch,
+    is_insert,
+    change.full,
+    shared_edges,
+  )
 
   // Next, merge those two ends
   let same_line = change.text.length() == 1
@@ -309,7 +325,7 @@ fn stretch_spans_over_change(
   }
   // Make sure we didn't create any zero-length spans
   let first_cleared = match first {
-    Some(f) => clear_empty_spans(f)
+    Some(f) => clear_empty_spans(f, shared_edges)
     None => None
   }
   let same_arrays = match (first, last) {
@@ -318,7 +334,7 @@ fn stretch_spans_over_change(
   }
   if !same_arrays {
     last = match last {
-      Some(l) => clear_empty_spans(l)
+      Some(l) => clear_empty_spans(l, shared_edges)
       None => None
     }
   } else {
@@ -356,13 +372,20 @@ fn stretch_spans_over_change(
 ///|
 /// Remove spans that are empty and don't have a clearWhenEmpty option of
 /// false.
-fn clear_empty_spans(spans : Array[MarkedSpan]) -> Array[MarkedSpan]? {
+fn clear_empty_spans(
+  spans : Array[MarkedSpan],
+  shared_edges : Map[Int32, (Bool, Bool)]?,
+) -> Array[MarkedSpan]? {
   let mut i = 0
   while i < spans.length() {
     let span = spans[i]
     if span.from is Some(f) &&
       span.to == Some(f) &&
-      span.marker.opts.clear_when_empty {
+      span.marker.opts.clear_when_empty &&
+      // A shared range can project to a single position in an empty slice.
+      !(shared_edges is Some(edges) &&
+      span.marker.parent is Some(p) &&
+      edges.contains(p.id)) {
       spans.remove(i) |> ignore
     } else {
       i += 1

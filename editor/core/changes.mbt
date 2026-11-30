@@ -141,11 +141,7 @@ fn make_change_inner(doc : Doc, change : ChangeObj) -> Unit {
       None => -1
     },
   )
-  let shared_edges = if change.full && !doc.linked.is_empty() {
-    shared_edges_for_full_change(doc, change)
-  } else {
-    None
-  }
+  let shared_edges = shared_marker_edges(doc, change)
   make_change_single_doc(doc, change, Some(sel_after), shared_edges?)
   let rebased : Array[History] = []
   linked_docs(doc, (d, shared_hist) => {
@@ -247,7 +243,8 @@ fn make_change_from_history(
         _ => None
       }
     }
-    make_change_single_doc(doc, change, after, history=hchange)
+    let shared_edges = shared_marker_edges(doc, change)
+    make_change_single_doc(doc, change, after, history=hchange, shared_edges?)
     if i == 0 {
       match doc.cm {
         Some(cm) => cm.scroll_range_into_view(change.from, change_end(change))
@@ -262,7 +259,7 @@ fn make_change_from_history(
         rebase_hist(d.history, change)
         rebased.push(d.history)
       }
-      make_change_single_doc(d, change, None, history=hchange)
+      make_change_single_doc(d, change, None, history=hchange, shared_edges?)
     })
   }
 }
@@ -339,7 +336,8 @@ fn make_change_single_doc(
     change
   }
   // Clip the change to the size of this doc
-  if change.from.line < doc.first {
+  let clip_left = change.from.line < doc.first
+  if clip_left {
     let shift = change.text.length() - 1 - (doc.first - change.from.line)
     shift_doc(doc, shift)
     change = ChangeObj::new(
@@ -351,7 +349,8 @@ fn make_change_single_doc(
     )
   }
   let last = doc.last_line()
-  if change.to.line > last {
+  let clip_right = change.to.line > last
+  if clip_right {
     change = ChangeObj::new(
       change.from,
       Pos::new(last, get_line(doc, last).text.length()),
@@ -363,7 +362,15 @@ fn make_change_single_doc(
   change.removed = Some(get_between(doc, change.from, change.to))
   let stretched = stretch_spans_over_change(doc, change, shared_edges?)
   let spans = match history {
-    Some(event) => merge_old_spans(doc, event, stretched)
+    Some(event) =>
+      merge_old_spans(
+        doc,
+        event,
+        stretched,
+        change.from.ch,
+        clip_left~,
+        clip_right~,
+      )
     None => stretched
   }
   let sel_after = match sel_after {
@@ -373,7 +380,30 @@ fn make_change_single_doc(
   match doc.cm {
     Some(cm) => make_change_single_doc_in_editor(cm, change, spans)
     None => {
+      // A fold ending in the edit can change the visibility of its starting
+      // line above the edited range.
+      let visual_start = if saw_collapsed_spans.val {
+        let start = get_line(doc, change.from.line)
+        let visual = visual_line(start)
+        if physical_equal(visual, start) {
+          None
+        } else {
+          Some(visual)
+        }
+      } else {
+        None
+      }
       update_doc(doc, change, spans, None)
+      if visual_start is Some(line) {
+        update_line_height(
+          line,
+          if line_is_hidden(doc, line) {
+            0.0
+          } else {
+            1.0
+          },
+        )
+      }
       if spans is Some(_) && saw_collapsed_spans.val {
         doc.iter_range(
           change.from.line,

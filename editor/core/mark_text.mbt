@@ -93,8 +93,8 @@ pub fn TextMarker::clear(self : TextMarker) -> Unit {
       None => ()
     }
     line.marked_spans = remove_marked_span(line.marked_spans.unwrap(), span)
-    if span.from is None &&
-      self.opts.collapsed &&
+    if self.opts.collapsed &&
+      line.height == 0.0 &&
       !line_is_hidden(self.doc, line) {
       match cm {
         Some(cm) => update_line_height(line, text_height(cm.display))
