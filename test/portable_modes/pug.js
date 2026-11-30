@@ -44,6 +44,8 @@ ADDON_CASES.runmode_pug = async () => {
     read(embedded, "  fork")
     read(state, "  original")
     read(state, "p outside")
+    read(state, "script(\u00a0TyPe\ufeff='text/plain').")
+    read(state, "  const n = 2")
   }
   return JSON.stringify(result)
 }

@@ -277,6 +277,17 @@ fn[T] attrs(stream : Stream[T], state : PugState[T]) -> String? {
 }
 
 ///|
+fn is_script_type_name(name : StringView) -> Bool {
+  let start = @lexer.take_while_view(name, 0, @tokenizer.is_space)
+  guard name.length() - start >= 4 else { return false }
+  name[start] is ('t' | 'T') &&
+  name[start + 1] is ('y' | 'Y') &&
+  name[start + 2] is ('p' | 'P') &&
+  name[start + 3] is ('e' | 'E') &&
+  @lexer.take_while_view(name, start + 4, @tokenizer.is_space) == name.length()
+}
+
+///|
 fn[T] attrs_continued(stream : Stream[T], state : PugState[T]) -> String? {
   if state.is_attrs {
     match attrs_nest(stream.peek()) {
@@ -294,7 +305,7 @@ fn[T] attrs_continued(stream : Stream[T], state : PugState[T]) -> String? {
         state.in_attribute_name = false
         state.js_state = (state.fresh_js)()
         state.attribute_is_type = state.last_tag == "script" &&
-          stream.current().trim().to_owned().to_lower() == "type"
+          is_script_type_name(stream.current_view())
       }
       return Some("attribute")
     }

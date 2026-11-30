@@ -71,3 +71,15 @@ test "a Markdown filter sees the following physical line for a SETEXT heading" {
   let paragraph = @pug.tokenize(":markdown\n  Title\n  text")
   assert_eq(style_at(paragraph[1], 2), None)
 }
+
+///|
+test "script type attribute names follow ECMAScript whitespace" {
+  for space in ["\u{00a0}", "\u{000c}", "\u{feff}", "\u{2003}"] {
+    let doc = @pug.tokenize(
+      "script(" + space + "TyPe" + space + "='text/plain').\n  const n = 2",
+    )
+    assert_eq(style_at(doc[1], 2), Some("string"))
+  }
+  let doc = @pug.tokenize("script(\u{0085}type='text/plain').\n  const n = 2")
+  assert_eq(style_at(doc[1], 2), Some("keyword"))
+}
