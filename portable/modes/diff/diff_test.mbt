@@ -18,3 +18,10 @@ test "upstream Diff styles, trailing whitespace, and line endings" {
     { start: 0, end: 5, style: Some("positive"), },
   ])
 }
+
+///|
+test "embedded diff cursor at a logical start in trailing whitespace" {
+  assert_eq(@diff.step_cursor("x  ", 1, sol=true), (1, None))
+  assert_eq(@diff.step_cursor("x  ", 2, sol=true), (1, None))
+  assert_eq(@diff.step_cursor("x  ", 2, sol=false), (3, Some("error")))
+}

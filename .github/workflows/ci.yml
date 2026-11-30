@@ -41,11 +41,18 @@ jobs:
           moon test --target native
           moon test --target wasm-gc
 
-      - name: Check the standalone language module outside the workspace
+      - name: Verify both module archives and test the packaged language library
         run: |
-          cp -R portable "$RUNNER_TEMP/codemirror-lang"
-          cd "$RUNNER_TEMP/codemirror-lang"
           moon package
+          moon -C portable package
+          unzip -Z1 _build/publish/bobzhang-codemirror-[0-9]*.zip > "$RUNNER_TEMP/editor-files"
+          grep -Fx moon.mod "$RUNNER_TEMP/editor-files"
+          grep -Fx bundle/moon.pkg "$RUNNER_TEMP/editor-files"
+          if grep -E '^(moon\.work$|portable/)' "$RUNNER_TEMP/editor-files"; then exit 1; fi
+          unzip _build/publish/bobzhang-codemirror-lang-*.zip -d "$RUNNER_TEMP/codemirror-lang"
+          cd "$RUNNER_TEMP/codemirror-lang"
+          test -f moon.mod && test -f tokenizer/tokenizer.mbt && test -f modes/diff/diff.mbt
+          for backend in js native wasm-gc; do moon test --target "$backend"; done
 
       - name: Build
         run: moon build --target js

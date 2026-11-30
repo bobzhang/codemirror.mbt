@@ -233,8 +233,8 @@ returns one span from 2 to 4 for the emoji. The JS editor preserves CodeMirror
 moon build --target js
 ```
 
-This produces `_build/js/debug/build/bobzhang/codemirror/bundle/bundle.js` (the
-`window.CodeMirror` replacement) and `_build/js/debug/build/bobzhang/codemirror/demo/demo.js`.
+The build prints the paths to `bundle.js` (the `window.CodeMirror` replacement)
+and `demo.js`. The demo and test pages support both workspace and single-module builds.
 Serve the repository root (e.g. `python3 -m http.server`) and open
 `demo/index.html` or `test/index.html`. The test pages load upstream
 sources from `.repos/codemirror5` (a checkout of the upstream repository).

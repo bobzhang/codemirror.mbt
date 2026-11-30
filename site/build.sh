@@ -5,9 +5,10 @@ set -e
 out=_site
 rm -rf "$out"
 mkdir -p "$out/css/theme"
-moon build --target js --release
+artifacts=$(moon build bundle --target js --release --output-json)
+bundle=$(printf '%s\n' "$artifacts" | jq -er 'select(.["$message_type"] == "artifact" and .package == "bobzhang/codemirror/bundle") | .path')
 cp site/index.html site/unicode-data-LICENSE.txt "$out/"
-cp _build/js/release/build/bobzhang/codemirror/bundle/bundle.js "$out/codemirror.js"
+cp "$bundle" "$out/codemirror.js"
 cp css/codemirror.css "$out/css/"
 cp css/theme/*.css "$out/css/theme/"
 for f in fold/foldgutter.css hint/show-hint.css dialog/dialog.css \

@@ -1,0 +1,6 @@
+# The editor archive skips portable/. Include this module when packaging it directly.
+!/[!.]*
+_build/
+target/
+node_modules/
+*.log

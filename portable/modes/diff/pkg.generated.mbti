@@ -6,7 +6,7 @@ import {
 }
 
 // Values
-pub fn read_token(String, Int32, sol~ : Bool) -> (Int32, String?)
+pub fn step_cursor(String, Int32, sol~ : Bool) -> (Int32, String?)
 
 pub fn tokenize(String) -> Array[Array[@tokenizer.Span]]
 

@@ -96,6 +96,10 @@
 </div>
 <div id="editor"></div>
 <div id="status">Move the cursor to see token information.</div>
-<script>document.write('<script src="../_build/js/debug/build/bobzhang/codemirror/demo/demo.js?v=' + Date.now() + '"><\/script>')</script>
+<script src="../_build/js/debug/build/bobzhang/codemirror/demo/demo.js" onerror="this.dataset.missing = 'true'"></script>
+<script>
+  if (document.currentScript.previousElementSibling.dataset.missing)
+    document.write('<script src="../_build/js/debug/build/demo/demo.js"><\/script>')
+</script>
 </body>
 </html>
