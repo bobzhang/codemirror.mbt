@@ -51,3 +51,14 @@ test "multiline strings and comments and whole-scalar symbol ranges" {
   assert_eq(first(st, "😀)"), ("😀", Some("variable")))
   assert_eq(@commonlisp.tokenize("a\r\n\r").length(), 3)
 }
+
+///|
+test "editor copies share indentation for an already open list" {
+  let original = @commonlisp.State::new(indent_unit=4)
+  ignore(original.tokenize_line("("))
+  let copy = original.copy()
+  assert_eq(original.indent(), 1)
+  ignore(copy.read_code_unit("(defun", 1, start=1, origin=0, column=() => 1))
+  assert_eq(copy.indent(), 4)
+  assert_eq(original.indent(), 4)
+}
