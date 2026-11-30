@@ -20,6 +20,7 @@ impl @mode.ModeState for State with fn token(self, stream) {
       .find(needle[:])
       .map(i => from + i)
     },
+    block_trivia_end: pos => @tokenizer.block_trivia_end(stream.string, pos),
     whitespace_end: () => @tokenizer.whitespace_end(stream.string, 0),
     column: () => stream.column(),
     indentation: () => stream.indentation(),

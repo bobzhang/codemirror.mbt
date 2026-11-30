@@ -250,20 +250,15 @@ fn Closing::named(name : String) -> Closing {
 ///|
 fn Closing::clip(
   self : Closing,
-  line : String,
+  fragment : StringView,
   start : Int32,
   end : Int32,
 ) -> Int32 {
-  // CodeMirror's current() uses String.slice for custom/overlaid streams.
-  let index = (i : Int32) => {
-    if i < 0 {
-      (line.length() + i).max(0)
-    } else {
-      i.min(line.length())
-    }
-  }
-  let limit = index(end)
-  let from = index(start).min(limit)
+  let line = fragment.data()
+  let right = fragment.start_offset() + fragment.length()
+  let token = @lexer.token_view(fragment, start, end)
+  let from = token.start_offset()
+  let limit = from + token.length()
   if (self.find)(line, from, limit) is Some(close) {
     return end - (limit - close)
   }
@@ -276,7 +271,11 @@ fn Closing::clip(
   // After rewinding, StringStream.match(current) restores the cursor only
   // if it can match the same slice. Both slices end at limit, so their
   // starting offsets must agree. An out-of-buffer cursor can change that.
-  if partial && (index(back) != from || (self.at)(line, from, line.length())) {
+  if partial &&
+    (
+      @lexer.token_view(fragment, back, back).start_offset() != from ||
+      (self.at)(line, from, right)
+    ) {
     back
   } else {
     end

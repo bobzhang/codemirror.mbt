@@ -121,3 +121,28 @@ test "lookahead and actual readers can alternate among several distant hits" {
     )
   }
 }
+
+///|
+test "a visible fragment can end inside the physical leading indentation" {
+  let line = @tokenizer.Line::new(" \t\ttext", tab_size=4, start=1)
+  assert_eq(line.segment(0, 2).indentation(), 3)
+  assert_eq(line.segment(0, 2).whitespace_end(), 2)
+  assert_eq(line.segment(1, 2).indentation(), 3)
+  assert_eq(line.segment(2, 5).indentation(), 7)
+}
+
+///|
+test "block comment lookahead respects every clipped edge and nested start" {
+  let text = " /* one */ /* two /* nested */ \t /*missing"
+  let source = @tokenizer.Line::new(text)
+  for limit in [text.length(), 12, 10, 15, 25, text.length()] {
+    for from in [0, 10, 17, 20] {
+      let from = from.min(limit)
+      let part = source.segment(from, limit)
+      assert_eq(
+        part.block_trivia_end(0),
+        @tokenizer.block_trivia_end(part.text, 0),
+      )
+    }
+  }
+}

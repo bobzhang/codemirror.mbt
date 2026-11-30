@@ -144,3 +144,47 @@ pub fn overlay_spans(
     )
   })
 }
+
+///|
+/// The current token in a bounded fragment. The host's token start may fall
+/// before the fragment. Negative physical positions follow String.slice,
+/// using the visible right edge of the input.
+pub fn token_view(
+  fragment : StringView,
+  start : Int32,
+  end : Int32,
+) -> StringView {
+  let offset = fragment.start_offset()
+  let limit = offset + fragment.length()
+  let resolve = (relative : Int32) => {
+    let raw = offset + relative.min(fragment.length())
+    if raw < 0 {
+      (limit + raw).max(0)
+    } else {
+      raw
+    }
+  }
+  let last = resolve(end)
+  fragment.data().unsafe_view(start=resolve(start).min(last), end=last)
+}
+
+///|
+/// The physical token text with any unmatched UTF-16 boundary units replaced.
+pub fn token_text(fragment : StringView, start : Int32, end : Int32) -> String {
+  let token = token_view(fragment, start, end)
+  let from = token.start_offset()
+  scalar_slice(token.data(), from, from + token.length())
+}
+
+///|
+/// Column for a raw token start on an editor-clipped line. Each position past
+/// the visible right edge has width one, even if the hidden suffix has tabs.
+pub fn token_column(line : @tokenizer.Line, start : Int32) -> Int32 {
+  let column = line.column(start)
+  if start > line.text.length() {
+    let extra = start - line.text.length()
+    column.min(@int.MAX_VALUE - extra) + extra
+  } else {
+    column
+  }
+}

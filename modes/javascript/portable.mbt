@@ -145,6 +145,11 @@ fn State::reader(
     find_literal: (needle, from) => {
       source.find_literal(needle, from, shared=raw)
     },
+    block_trivia_end: if raw {
+      pos => source.block_trivia_end(pos)
+    } else {
+      pos => @tokenizer.block_trivia_end(line, pos)
+    },
     whitespace_end: () => source.whitespace_end(),
     width: if raw {
       _ => 1
@@ -152,7 +157,7 @@ fn State::reader(
       @tokenizer.scalar_width
     },
     indentation: () => source.indentation(),
-    column: () => source.column(pos),
+    column: () => @lexer.token_column(source, pos),
   }
   (start, at) => {
     pos = start
@@ -217,6 +222,7 @@ fn Cursor::empty() -> Cursor {
     physical: ""[:],
     find_literal: (_, _) => None,
     closing_delimiter: (_, _) => (None, false),
+    block_trivia_end: _ => 0,
     pos: 0,
     start: 0,
     line_start: 0,

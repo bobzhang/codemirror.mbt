@@ -527,12 +527,13 @@ fn State::reader(
   let line = source.text
   let mut pos = 0
   let stream : Cursor = {
+    physical: source.physical_view(),
     line,
     trailing_slashes_end: 0,
     text_stop,
     start: 0,
     pos: 0,
-    column: () => source.column(pos),
+    column: () => @lexer.token_column(source, pos),
   }
   (start, i) => {
     if i == source.start && self.tag_name is None {

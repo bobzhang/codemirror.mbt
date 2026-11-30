@@ -181,15 +181,8 @@ fn read_regexp(stream : Cursor) -> Unit {
 
 ///|
 fn async_follows(stream : Cursor, pos : Int32) -> Bool {
-  let line = stream.string
-  let mut i = @tokenizer.whitespace_end(line, pos)
-  while starts_at(line, i, "/*") {
-    match (stream.find_literal)("*/", i + 2) {
-      Some(end) => i = @tokenizer.whitespace_end(line, end + 2)
-      None => return false
-    }
-  }
-  line.get(i) is Some(c) && (c is ('[' | '(') || @lexer.ascii_word(c))
+  let i = (stream.block_trivia_end)(pos)
+  stream.string.get(i) is Some(c) && (c is ('[' | '(') || @lexer.ascii_word(c))
 }
 
 ///|
@@ -318,7 +311,8 @@ fn token_base(stream : Cursor, st : State) -> String? {
     (
       c == Some('-') &&
       stream.eat_prefix("->") &&
-      (stream.whitespace_end)() >= slice_index(line, stream.start)
+      stream.physical.start_offset() + (stream.whitespace_end)() >=
+      @lexer.token_view(stream.physical, stream.start, stream.start).start_offset()
     ) {
     stream.pos = line.length()
     return ret(st, "comment", style="comment")

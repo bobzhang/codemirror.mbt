@@ -482,6 +482,14 @@ impl @mode.ModeState for Editor with fn copy(self) {
 impl @mode.ModeState for Editor with fn token(self, editor) {
   let c : Cursor = {
     line: editor.string,
+    physical: editor.string[:],
+    whitespace_start: end => {
+      let mut i = end
+      while i > 0 && @tokenizer.is_space(editor.string[i - 1]) {
+        i -= 1
+      }
+      i
+    },
     start: editor.start,
     pos: editor.pos,
     line_start: editor.line_start,
