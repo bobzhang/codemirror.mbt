@@ -112,6 +112,22 @@ test "mutating a retained selection array cannot change linked undo or redo" {
 }
 
 ///|
+test "undo restores a vertical goal set on the live range before editing" {
+  let doc = @core.Doc::new("abcdef")
+  doc.set_cursor(@core.Pos::new(0, 2))
+  doc.selection().primary().set_goal_column(45)
+  doc.replace_range("Q", @core.Pos::new(0, 0))
+  assert_eq(doc.selection().primary().goal_column, None)
+  doc.selection().primary().set_goal_column(60)
+  doc.undo()
+  assert_eq(doc.get_cursor().ch, 2)
+  assert_eq(doc.selection().primary().goal_column, Some(45))
+  doc.redo()
+  assert_eq(doc.get_cursor().ch, 3)
+  assert_eq(doc.selection().primary().goal_column, Some(60))
+}
+
+///|
 test "empty change-object text retains the supplied end position" {
   let from = @core.Pos::new(1, 2)
   let to = @core.Pos::new(4, 3, sticky=After)

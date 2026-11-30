@@ -254,10 +254,10 @@ fn install_doc(b : BridgeBuilder) -> Unit {
   b.add(
     "docGetHistory",
     w1(mb => {
-      let (done, undone) = doc_of(mb).get_history()
+      let history = doc_of(mb).history()
       let o = JsVal::object()
-      o.set("done", hist_events_to(done))
-      o.set("undone", hist_events_to(undone))
+      o.set("done", hist_events_to(history.done()))
+      o.set("undone", hist_events_to(history.undone()))
       o
     }),
   )

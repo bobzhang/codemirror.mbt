@@ -197,6 +197,9 @@ fn make_change_from_history(
   if i == source.length() {
     return
   }
+  if source.last() is Some(Sel(_)) {
+    push_selection_to_history(doc.sel, source, keep_previous=true)
+  }
   hist.last_origin = None
   hist.last_sel_origin = None
   let mut event : ChangeEvent? = None
@@ -466,34 +469,43 @@ fn replace_range_inner(
 // Rebasing/resetting history to deal with externally-sourced changes
 
 ///|
+fn rebase_saved_position(
+  pos : Pos,
+  from : Int32,
+  to : Int32,
+  diff : Int32,
+) -> Pos {
+  if pos.line > from {
+    if pos.line <= to {
+      return Pos::new(from, 0)
+    }
+    if diff != 0 {
+      return Pos::new(pos.line + diff, pos.ch)
+    }
+  }
+  // Saved positions discard cursor affinity and coordinate measurements.
+  if pos.sticky is Some(_) ||
+    pos.outside != 0 ||
+    pos.x_rel != 0.0 ||
+    pos.hit_side {
+    return copy_pos(pos)
+  }
+  pos
+}
+
+///|
 fn rebase_saved_selection(
   selection : Selection,
   from : Int32,
   to : Int32,
   diff : Int32,
 ) -> Selection {
-  fn rebase(pos : Pos) -> Pos {
-    if pos.line > to && diff != 0 {
-      return Pos::new(pos.line + diff, pos.ch)
-    }
-    if from < pos.line && pos.line <= to {
-      return Pos::new(from, 0)
-    }
-    // Saved positions discard cursor affinity and coordinate measurements.
-    if pos.sticky is Some(_) ||
-      pos.outside != 0 ||
-      pos.x_rel != 0.0 ||
-      pos.hit_side {
-      return copy_pos(pos)
-    }
-    pos
-  }
   // Copy the array on the first changed range. Exported history snapshots
   // have their own range objects and can keep their original coordinates.
   let mut ranges = selection.ranges
   for i, range in selection.ranges {
-    let anchor = rebase(range.anchor)
-    let head = rebase(range.head)
+    let anchor = rebase_saved_position(range.anchor, from, to, diff)
+    let head = rebase_saved_position(range.head, from, to, diff)
     if !physical_equal(anchor, range.anchor) ||
       !physical_equal(head, range.head) ||
       range.goal_column is Some(_) {

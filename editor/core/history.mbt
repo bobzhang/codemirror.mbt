@@ -138,10 +138,7 @@ fn add_change_to_history(
     }
     None => {
       // Can not be merged, start a new event.
-      match hist.done.last() {
-        Some(Sel(_)) => ()
-        _ => push_selection_to_history(doc.sel, hist.done)
-      }
+      push_selection_to_history(doc.sel, hist.done, keep_previous=true)
       hist.done.push(
         Changes({
           changes: [history_change_from_change(doc, change)],
@@ -236,15 +233,25 @@ fn snapshot_selection(sel : Selection) -> Selection {
 }
 
 ///|
-fn push_selection_to_history(sel : Selection, dest : Array[HistEvent]) -> Unit {
-  if dest.last() is Some(Sel(top)) && top.equals(sel) {
-    for i, range in sel.ranges {
-      if range.goal_column != top.ranges[i].goal_column {
-        dest[dest.length() - 1] = Sel(snapshot_selection(sel))
-        break
+fn push_selection_to_history(
+  sel : Selection,
+  dest : Array[HistEvent],
+  keep_previous~ : Bool = false,
+) -> Unit {
+  if dest.last() is Some(Sel(top)) {
+    if top.equals(sel) {
+      for i, range in sel.ranges {
+        if range.goal_column != top.ranges[i].goal_column {
+          dest[dest.length() - 1] = Sel(snapshot_selection(sel))
+          break
+        }
       }
+      return
     }
-    return
+    // Before a text change, preserve a distinct selection already in history.
+    if keep_previous {
+      return
+    }
   }
   dest.push(Sel(snapshot_selection(sel)))
 }
