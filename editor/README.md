@@ -18,3 +18,9 @@ Use `doc.replace_range(text, from, to~)` to replace a range or omit `to` to
 insert. Reversed endpoints are accepted. The standalone document stores an
 array of lines. An edit that changes the line count moves the following line
 references. The browser keeps its existing line tree.
+
+A standalone document starts with one cursor at the beginning. Use
+`doc.set_selection(anchor, head~)` to select text in either direction, or
+`doc.set_selection(pos)` to place the cursor. After a replacement,
+`doc.selection()` gives the updated anchor and head. An endpoint within the
+replaced range, including either edge, moves to the end of the inserted text.

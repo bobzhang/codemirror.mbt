@@ -77,3 +77,45 @@ test "successive insertions and deletions keep scalars and the empty document in
   doc.replace_range("\r", p(0, 20))
   assert_eq(doc.get_value(), "\n")
 }
+
+///|
+test "a cursor advances by UTF-16 units and snaps to a whole character" {
+  let doc = @text.Document::new("a😀z")
+  let p = ch => @selection.Pos::new(0, ch)
+  assert_true(doc.selection().anchor == p(0))
+  assert_true(doc.selection().empty())
+  doc.set_selection(p(2))
+  assert_true(doc.selection().head == p(1))
+  doc.replace_range("🍐", p(2))
+  assert_eq(doc.get_value(), "a🍐😀z")
+  assert_true(doc.selection().head == p(3))
+  assert_true(doc.selection().empty())
+  doc.replace_range("", p(2), to=p(1))
+  assert_true(doc.selection().head == p(3))
+  doc.replace_range("", p(5), to=p(2))
+  assert_eq(doc.get_value(), "az")
+  assert_true(doc.selection().head == p(1))
+}
+
+///|
+test "a backwards selection tracks edits to either side and across its endpoints" {
+  let doc = @text.Document::new("ab\ncd\nef")
+  let p = (line, ch) => @selection.Pos::new(line, ch)
+  doc.set_selection(p(2, 1), head=p(0, 1))
+  doc.replace_range("X\r\n😀", p(0, 0))
+  assert_true(doc.selection().anchor == p(3, 1))
+  assert_true(doc.selection().head == p(1, 3))
+  doc.replace_range("!", p(3, 2))
+  assert_true(doc.selection().anchor == p(3, 1))
+  assert_true(doc.selection().head == p(1, 3))
+  doc.replace_range("尾", p(3, 2), to=p(2, 0))
+  assert_true(doc.selection().anchor == p(2, 1))
+  assert_true(doc.selection().head == p(1, 3))
+  doc.set_selection(p(9, 5), head=p(-1, 5))
+  assert_true(doc.selection().anchor == p(2, 2))
+  assert_true(doc.selection().head == p(0, 0))
+  doc.replace_range("", p(9, 0), to=p(-1, 0))
+  assert_eq(doc.get_value(), "")
+  assert_true(doc.selection().head == p(0, 0))
+  assert_true(doc.selection().empty())
+}

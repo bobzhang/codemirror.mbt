@@ -42,6 +42,10 @@ test "tree and standalone documents agree through a sequence of multiline edits"
   let input = "a😀z\n\nlast"
   let tree = @core.Doc::new(input)
   let text = @text.Document::new(input)
+  let anchor = @core.Pos::new(2, 2)
+  let head = @core.Pos::new(0, 1)
+  tree.set_selection(anchor, head~)
+  text.set_selection(anchor, head~)
   for
     (first, a, last, b, replacement) in [
       (0, 1, 0, 3, "中"),
@@ -56,6 +60,8 @@ test "tree and standalone documents agree through a sequence of multiline edits"
     let to = @core.Pos::new(last, b)
     tree.replace_range(replacement, from, to~)
     text.replace_range(replacement, from, to~)
+    assert_true(text.selection().anchor == tree.get_cursor(which="anchor"))
+    assert_true(text.selection().head == tree.get_cursor())
     assert_eq(text.line_count(), tree.line_count())
     assert_eq(text.get_value(), tree.get_value())
     for n in 0..<text.line_count() {
