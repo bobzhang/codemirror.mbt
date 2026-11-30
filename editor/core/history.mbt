@@ -3,7 +3,7 @@
 ///|
 fn HistoryEntry::to_event(self : HistoryEntry) -> HistEvent {
   match self {
-    Saved(s, _) => Sel(s)
+    Saved(s, _, ..) => Sel(s)
     Edit(c) => Changes(c)
   }
 }
@@ -11,7 +11,7 @@ fn HistoryEntry::to_event(self : HistoryEntry) -> HistEvent {
 ///|
 fn HistoryEntry::from_event(event : HistEvent) -> HistoryEntry {
   match event {
-    Sel(s) => Saved(s, Snapshot)
+    Sel(s) => Saved(s, Snapshot, owner=None)
     Changes(c) => Edit(c)
   }
 }
@@ -72,7 +72,7 @@ fn HistChange::to_change(self : HistChange) -> ChangeObj {
 /// Pop all selection events off the end of a history array.
 fn clear_selection_events(array : Array[HistoryEntry]) -> Unit {
   while array.length() > 0 {
-    if lst(array) is Saved(_, _) {
+    if lst(array) is Saved(_, _, ..) {
       array.pop() |> ignore
     } else {
       break
@@ -155,8 +155,8 @@ fn add_change_to_history(
     None => {
       // Can not be merged, start a new event.
       match hist.done.last() {
-        Some(Saved(_, _)) => ()
-        _ => hist.done.push(Saved(doc.sel, Live(doc.id)))
+        Some(Saved(_, _, ..)) => ()
+        _ => hist.done.push(Saved(doc.sel, Live, owner=Some(doc.id)))
       }
       freeze_pending_selection(hist.done)
       hist.done.push(
@@ -173,7 +173,7 @@ fn add_change_to_history(
       }
     }
   }
-  hist.done.push(Saved(sel_after, Live(doc.id)))
+  hist.done.push(Saved(sel_after, Live, owner=Some(doc.id)))
   hist.max_generation += 1
   hist.generation = hist.max_generation
   hist.last_mod_time = time
@@ -199,7 +199,7 @@ fn selection_event_can_be_merged(
   (
     ch == "+" &&
     (match prev {
-      Some(Saved(prev, _)) =>
+      Some(Saved(prev, _, ..)) =>
         prev.ranges.length() == sel.ranges.length() &&
         prev.something_selected() == sel.something_selected() &&
         @js.now() - doc.history.last_sel_time <= history_event_delay(doc)
@@ -235,9 +235,9 @@ fn add_selection_to_history(
       _ => false
     })
   if merge && hist.done.length() > 0 {
-    hist.done[hist.done.length() - 1] = Saved(sel, Live(doc.id))
+    hist.done[hist.done.length() - 1] = Saved(sel, Live, owner=Some(doc.id))
   } else {
-    push_selection_to_history(sel, Live(doc.id), hist.done)
+    push_selection_to_history(sel, Live, hist.done, owner=Some(doc.id))
   }
   hist.last_sel_time = @js.now()
   hist.last_sel_origin = origin
@@ -274,8 +274,8 @@ fn same_saved_selection(a : Selection, b : Selection) -> Bool {
 /// Only a trailing selection can follow a live range. Capture that exact
 /// selection before appending another event.
 fn freeze_pending_selection(stack : Array[HistoryEntry]) -> Unit {
-  if stack.last() is Some(Saved(sel, Live(_))) {
-    stack[stack.length() - 1] = Saved(snapshot_selection(sel), Snapshot)
+  if stack.last() is Some(Saved(sel, Live, owner~)) {
+    stack[stack.length() - 1] = Saved(snapshot_selection(sel), Snapshot, owner~)
   }
 }
 
@@ -284,17 +284,17 @@ fn Doc::update_pending_selection(
   self : Doc,
   stack : Array[HistoryEntry],
 ) -> Unit {
-  if stack.last() is Some(Saved(last, Live(owner))) &&
-    owner == self.id &&
+  if stack.last() is Some(Saved(last, Live, owner~)) &&
+    owner == Some(self.id) &&
     !physical_equal(last, self.sel) {
-    stack[stack.length() - 1] = Saved(self.sel, Live(owner))
+    stack[stack.length() - 1] = Saved(self.sel, Live, owner~)
   }
 }
 
 ///|
 fn Doc::release_pending_selection(self : Doc) -> Unit {
   fn release(stack : Array[HistoryEntry]) {
-    if stack.last() is Some(Saved(_, Live(owner))) && owner == self.id {
+    if stack.last() is Some(Saved(_, Live, owner~)) && owner == Some(self.id) {
       freeze_pending_selection(stack)
     }
   }
@@ -307,14 +307,15 @@ fn push_selection_to_history(
   sel : Selection,
   state : SavedState,
   dest : Array[HistoryEntry],
+  owner~ : Int32?,
 ) -> Unit {
-  if dest.last() is Some(Saved(top, _)) && top.equals(sel) {
+  if dest.last() is Some(Saved(top, _, ..)) && top.equals(sel) {
     // Coalesce the coordinates while retaining the newest cursor state.
-    dest[dest.length() - 1] = Saved(sel, state)
+    dest[dest.length() - 1] = Saved(sel, state, owner~)
     return
   }
   freeze_pending_selection(dest)
-  dest.push(Saved(sel, state))
+  dest.push(Saved(sel, state, owner~))
 }
 
 ///|
@@ -412,46 +413,53 @@ fn merge_old_spans(
 }
 
 ///|
-/// Used both to provide a copy in getHistory, and, when detaching a
-/// document, to split the history in two.
-fn copy_history_array(
-  events : Array[HistEvent],
-  new_group? : Array[Int32],
-) -> Array[HistEvent] {
-  let copy = []
-  for event in events {
+/// Copy the externally visible history without sharing mutable selections or text.
+fn copy_history_array(events : Array[HistEvent]) -> Array[HistEvent] {
+  events.map(event => {
     match event {
-      Sel(s) => copy.push(Sel(snapshot_selection(s)))
-      Changes(ev) => {
-        let new_changes = []
-        for change in ev.changes {
-          let nc : HistChange = {
-            from: change.from,
-            to: change.to,
-            text: change.text,
-            origin: None,
-            spans: Map([]),
-          }
-          match new_group {
-            Some(group) => {
-              let to_remove = []
-              for id, sp in change.spans {
-                if group.contains(id) {
-                  nc.spans[id] = sp
-                  to_remove.push(id)
-                }
-              }
-              for id in to_remove {
-                change.spans.remove(id)
-              }
-            }
-            None => ()
-          }
-          new_changes.push(nc)
+      Sel(s) => Sel(snapshot_selection(s))
+      Changes(ev) => Changes(copy_change_event(ev))
+    }
+  })
+}
+
+///|
+fn copy_change_event(
+  event : ChangeEvent,
+  new_group? : Array[Int32],
+) -> ChangeEvent {
+  let changes = event.changes.map(change => {
+    let spans = Map([])
+    if new_group is Some(group) {
+      for id in group {
+        if change.spans.get(id) is Some(marked) {
+          spans[id] = marked
+          change.spans.remove(id)
         }
-        copy.push(Changes({ changes: new_changes, generation: ev.generation, }))
       }
     }
-  }
-  copy
+    { ..change, text: change.text.copy(), origin: None, spans, }
+  })
+  { ..event, changes, }
+}
+
+///|
+fn split_history_entries(
+  entries : Array[HistoryEntry],
+  group : Array[Int32],
+) -> Array[HistoryEntry] {
+  entries.mapi((i, entry) => {
+    match entry {
+      Edit(ev) => Edit(copy_change_event(ev, new_group=group))
+      Saved(sel, state, owner~) => {
+        let copy = snapshot_selection(sel)
+        if state is Live && owner is Some(id) && group.contains(id) {
+          entries[i] = Saved(copy, Snapshot, owner~)
+          entry
+        } else {
+          Saved(copy, if state is Live { Snapshot } else { state }, owner~)
+        }
+      }
+    }
+  })
 }

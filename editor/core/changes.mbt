@@ -178,6 +178,7 @@ fn make_change_from_history(
   }
   let hist = doc.history
   let mut sel_after = doc.sel
+  let mut sel_owner = Some(doc.id)
   let source = if type_ == "undo" { hist.done } else { hist.undone }
   let dest = if type_ == "undo" { hist.undone } else { hist.done }
 
@@ -186,7 +187,7 @@ fn make_change_from_history(
   let mut i = 0
   while i < source.length() {
     let ok = match source[i] {
-      Saved(s, _) => allow_selection_only && !s.equals(doc.sel)
+      Saved(s, _, ..) => allow_selection_only && !s.equals(doc.sel)
       Edit(_) => !allow_selection_only
     }
     if ok {
@@ -202,13 +203,17 @@ fn make_change_from_history(
   let mut event : ChangeEvent? = None
   while true {
     match source.pop() {
-      Some(Saved(s, _)) => {
-        push_selection_to_history(snapshot_selection(s), Snapshot, dest)
+      Some(Saved(s, _, owner~)) => {
+        push_selection_to_history(snapshot_selection(s), Snapshot, dest, owner~)
         if allow_selection_only && !s.equals(doc.sel) {
           set_selection(doc, s, clear_redo=false)
+          if dest.last() is Some(Saved(last, _, ..)) && last.equals(doc.sel) {
+            dest[dest.length() - 1] = Saved(doc.sel, Live, owner=Some(doc.id))
+          }
           return
         }
         sel_after = s
+        sel_owner = owner
       }
       Some(Edit(c)) =>
         if suppress {
@@ -226,7 +231,12 @@ fn make_change_from_history(
   // Build up a reverse change object to add to the opposite history stack
   // (redo when undoing, and vice versa).
   let anti_changes = []
-  push_selection_to_history(snapshot_selection(sel_after), Snapshot, dest)
+  push_selection_to_history(
+    snapshot_selection(sel_after),
+    Snapshot,
+    dest,
+    owner=sel_owner,
+  )
   dest.push(Edit({ changes: anti_changes, generation: hist.generation, }))
   hist.generation = if event.generation != 0 {
     event.generation
@@ -248,7 +258,7 @@ fn make_change_from_history(
       Some(compute_sel_after_change(doc, change))
     } else {
       match source.last() {
-        Some(Saved(s, _)) => Some(snapshot_selection(s))
+        Some(Saved(s, _, ..)) => Some(snapshot_selection(s))
         _ => None
       }
     }
@@ -274,6 +284,16 @@ fn make_change_from_history(
         rebased.push(d.history)
       }
       make_change_single_doc(d, change, None, merge_old_spans(d, hchange))
+      // A clipped undo may leave the saved cursor in another linked document.
+      if i == 0 &&
+        shared_hist &&
+        physical_equal(d.history, hist) &&
+        source.last() is Some(Saved(saved, state, owner~)) &&
+        !(state is Live) &&
+        owner == Some(d.id) &&
+        saved.equals(d.sel) {
+        source[source.length() - 1] = Saved(d.sel, Live, owner~)
+      }
     })
   }
 }
@@ -376,8 +396,8 @@ fn make_change_single_doc(
     scroll=false,
     restore_selection=restore_from is Some(_),
   )
-  if restore_from is Some(stack) && stack.last() is Some(Saved(_, _)) {
-    stack[stack.length() - 1] = Saved(doc.sel, Live(doc.id))
+  if restore_from is Some(stack) && stack.last() is Some(Saved(_, _, ..)) {
+    stack[stack.length() - 1] = Saved(doc.sel, Live, owner=Some(doc.id))
   }
   if doc.cant_edit &&
     skip_atomic(doc, Pos::new(doc.first_line(), 0), None, 0, false) is Some(_) {
@@ -551,12 +571,11 @@ fn rebase_hist_array(
   let mut i = 0
   while i < array.length() {
     match array[i] {
-      Saved(sub, state) => {
-        if !(state is Live(_)) &&
-          (!(state is Rebased) || from != to || diff != 0) {
+      Saved(sub, state, owner~) => {
+        if !(state is Live) && (!(state is Rebased) || from != to || diff != 0) {
           let rebased = rebase_saved_selection(sub, from, to, diff)
           if !(state is Rebased) || !physical_equal(rebased, sub) {
-            array[i] = Saved(rebased, Rebased)
+            array[i] = Saved(rebased, Rebased, owner~)
           }
         }
         i += 1

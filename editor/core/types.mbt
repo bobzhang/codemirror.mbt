@@ -256,14 +256,14 @@ pub(all) enum HistEvent {
 
 ///|
 priv enum HistoryEntry {
-  Saved(Selection, SavedState)
+  Saved(Selection, SavedState, owner~ : Int32?)
   Edit(ChangeEvent)
 }
 
 ///|
 priv enum SavedState {
   /// The tail follows the selection of this document until it moves.
-  Live(Int32)
+  Live
   Snapshot
   /// An external edit has already discarded the saved cursor measurements.
   Rebased

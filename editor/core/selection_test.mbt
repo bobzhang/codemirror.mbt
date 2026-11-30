@@ -409,3 +409,95 @@ test "a redo cursor survives history import and detaches with its owning documen
   }
   assert_eq(saved.primary().goal_column, Some(15))
 }
+
+///|
+test "every direction change in selection and text history retains the last live goal" {
+  for text_history in [false, true] {
+    for path in 0..<64 {
+      let doc = @core.Doc::new("abcdef")
+      let goals = [0.0, 1.0, 2.0, 3.0]
+      for i in 0..<4 {
+        if text_history && i > 0 {
+          doc.replace_range("X", @core.Pos::new(0, 0))
+        } else {
+          doc.set_cursor(@core.Pos::new(0, i))
+        }
+        doc.selection().primary().set_goal_column(goals[i])
+      }
+      let mut index = 3
+      for step in 0..<6 {
+        let forward = ((path >> step) & 1) == 1
+        if text_history {
+          if forward {
+            doc.redo()
+          } else {
+            doc.undo()
+          }
+        } else if forward {
+          doc.redo_selection()
+        } else {
+          doc.undo_selection()
+        }
+        index = if forward { (index + 1).min(3) } else { (index - 1).max(0) }
+        assert_eq(
+          (
+            text_history,
+            path,
+            step,
+            doc.get_cursor().ch,
+            doc.selection().primary().goal_column,
+          ),
+          (text_history, path, step, index, Some(goals[index])),
+        )
+        goals[index] = (10 + step).to_double()
+        doc.selection().primary().set_goal_column(goals[index])
+      }
+    }
+  }
+}
+
+///|
+test "undo outside a linked view keeps the saved cursor attached to its owner" {
+  for split_first in [false, true] {
+    let root = @core.Doc::new("first\nsecond")
+    let owner = root.linked_doc(shared_hist=true)
+    let view = owner.linked_doc(to=1, shared_hist=true)
+    let pos = @core.Pos::new(1, 2)
+    root.set_cursor(pos)
+    owner.set_cursor(pos)
+    owner.selection().primary().set_goal_column(15)
+    let edit = @core.Pos::new(1, 4)
+    owner.replace_range("X", edit)
+    if split_first {
+      root.unlink_doc(owner)
+    }
+    view.undo()
+    assert_eq(owner.get_value(), "first\nsecond")
+    owner.selection().primary().set_goal_column(45)
+    owner.replace_range("Y", edit)
+    owner.undo()
+    assert_eq(
+      (owner.get_cursor().ch, owner.selection().primary().goal_column),
+      (2, Some(45)),
+    )
+    assert_eq(root.selection().primary().goal_column, None)
+  }
+}
+
+///|
+test "exporting or importing undo text keeps its lines independent" {
+  let original = @core.Doc::new("abc")
+  original.replace_range("x", @core.Pos::new(0, 0), to=@core.Pos::new(0, 1))
+  let (done, undone) = original.get_history()
+  let imported = @core.Doc::new("xbc")
+  imported.set_history(done, undone)
+  for event in done {
+    if event is Changes(change) {
+      change.changes[0].text[0] = "corrupt"
+    }
+  }
+  for doc in [original, imported] {
+    doc.undo()
+    assert_eq(doc.get_value(), "abc")
+  }
+}
