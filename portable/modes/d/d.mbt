@@ -132,6 +132,8 @@ pub fn State::read_after_char(
 }
 
 ///|
+/// Read a non-whitespace token using raw UTF-16 cursor positions. The editor
+/// consumes whitespace first and uses the punctuation result for indentation.
 pub fn State::read_token(
   self : State,
   line : String,
