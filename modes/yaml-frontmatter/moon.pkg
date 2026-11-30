@@ -1,6 +1,23 @@
 import {
-  "bobzhang/codemirror/js",
+  "bobzhang/codemirror/internal/lexer",
+  "bobzhang/codemirror/tokenizer",
+  "bobzhang/codemirror/modes/yaml",
+  "bobzhang/codemirror/modes/gfm",
+}
+
+#cfg(target="js")
+import {
   "bobzhang/codemirror/mode",
 }
 
-supported_targets = "js"
+supported_targets = "js+native+wasm-gc"
+
+options(
+  targets: { "editor.mbt": [ "js" ] },
+)
+
+import {
+  "bobzhang/codemirror/modes/yaml-frontmatter" @yaml_frontmatter,
+  "bobzhang/codemirror/modes/markdown",
+  "bobzhang/codemirror/modes/http",
+} for "test"

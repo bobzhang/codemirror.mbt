@@ -6,7 +6,7 @@ priv struct OverlayConf {
 
 ///|
 priv struct GfmOverlay {
-  mut hostname : Hostname?
+  hostname : Ref[Hostname?]
   conf : OverlayConf
   mut code : Bool
   mut code_block : Bool
@@ -21,7 +21,7 @@ fn slug(c : UInt16) -> Bool {
 }
 
 ///|
-fn sha(line : String, start : Int32) -> Int32? {
+fn sha(line : StringView, start : Int32) -> Int32? {
   let mut digit_seen = false
   let mut i = start
   while i < line.length() &&
@@ -42,9 +42,9 @@ fn sha(line : String, start : Int32) -> Int32? {
 }
 
 ///|
-fn issue(line : String, pos : Int32) -> Int32? {
+fn issue(line : StringView, pos : Int32) -> Int32? {
   guard line.get(pos) == Some('#') else { return None }
-  let end = @lexer.take_while(line, pos + 1, number)
+  let end = @lexer.take_while_view(line, pos + 1, number)
   if end > pos + 1 && !(line.get(end) is Some(c) && @lexer.ascii_word(c)) {
     Some(end)
   } else {
@@ -53,8 +53,8 @@ fn issue(line : String, pos : Int32) -> Int32? {
 }
 
 ///|
-fn reference(line : String, pos : Int32) -> Int32? {
-  let end = @lexer.take_while(line, pos, slug)
+fn reference(line : StringView, pos : Int32) -> Int32? {
+  let end = @lexer.take_while_view(line, pos, slug)
   let project = if end > pos && line.get(end) == Some('/') {
     end + 1
   } else {
@@ -63,7 +63,7 @@ fn reference(line : String, pos : Int32) -> Int32? {
   let last = if project == pos {
     end
   } else {
-    @lexer.take_while(line, project, slug)
+    @lexer.take_while_view(line, project, slug)
   }
   if last > project &&
     line.get(last) == Some('@') &&
@@ -80,7 +80,7 @@ fn reference(line : String, pos : Int32) -> Int32? {
 }
 
 ///|
-fn slice_at(line : String, offset : Int32) -> Int32 {
+fn slice_at(line : StringView, offset : Int32) -> Int32 {
   if offset < 0 {
     (line.length() + offset).max(0)
   } else {
@@ -91,21 +91,22 @@ fn slice_at(line : String, offset : Int32) -> Int32 {
 ///|
 fn GfmOverlay::read(
   self : GfmOverlay,
-  line : String,
+  line : StringView,
   pos : Int32,
   start : Int32,
   sol : Bool,
-  immutable~ : Bool = false,
+  reader_cache? : Ref[Hostname?],
 ) -> (Int32, String?) {
+  let hostname = reader_cache.unwrap_or(self.hostname)
   self.combine_tokens = false
-  let hint = match self.hostname {
+  let hint = match hostname.val {
     Some(saved) if !sol && pos == saved.next => Some(saved)
     _ => None
   }
-  self.hostname = None
+  hostname.val = None
   let from = slice_at(line, pos)
   let ticks = if line.get(from) == Some('`') {
-    @lexer.take_while(line, from + 1, c => c == '`') - from
+    @lexer.take_while_view(line, from + 1, c => c == '`') - from
   } else {
     0
   }
@@ -136,7 +137,11 @@ fn GfmOverlay::read(
   if self.code {
     return (next, None)
   }
-  let ws = if pos >= 0 { @tokenizer.whitespace_end(line, pos) } else { pos }
+  let ws = if pos >= 0 {
+    @lexer.take_while_view(line, pos, @tokenizer.is_space)
+  } else {
+    pos
+  }
   if ws > pos {
     self.ate_space = true
     return (ws, None)
@@ -148,8 +153,8 @@ fn GfmOverlay::read(
       return (pos + (end - from), Some("link"))
     }
   }
-  if self.url_end(line, from, hint, immutable) is Some(end) {
-    self.hostname = None
+  if url_end(line, from, hint, reader_cache is Some(_), hostname) is Some(end) {
+    hostname.val = None
     let before = slice_at(line, start - 2)
     let stop = slice_at(line, start)
     let inline_link = stop - before == 2 &&
@@ -191,6 +196,7 @@ fn markdown_options(base : Map[String, Json]) -> Map[String, Json] {
 pub struct State {
   priv markdown : @markdown.State
   priv overlay : GfmOverlay
+  priv mut current_reader : Ref[Int32?]?
 }
 
 ///|
@@ -204,6 +210,7 @@ pub fn State::new(
     code_depth: { val: 0, },
   }
   {
+    current_reader: None,
     markdown: @markdown.State::new(
       options=markdown_options(options),
       indent_unit~,
@@ -214,7 +221,7 @@ pub fn State::new(
       code: false,
       code_block: false,
       ate_space: false,
-      hostname: None,
+      hostname: { val: None, },
       combine_tokens: false,
     },
   }
@@ -236,37 +243,25 @@ pub fn State::tokenize_line(
   next_line? : String,
   tab_size~ : Int32 = 8,
 ) -> Array[@tokenizer.Span] {
-  let base = self.markdown.tokenize_line(line, next_line?, tab_size~)
-  if line.is_empty() {
-    self.overlay.code = false
-    return []
+  if @tokenizer.whitespace_end(line, 0) == line.length() {
+    // A line-oriented custom fence observes blank content even when no
+    // token is requested. The overlay contributes no style to whitespace.
+    if !line.is_empty() {
+      self.current_reader = None
+    }
+    let spans = self.markdown.tokenize_line(line, next_line?, tab_size~)
+    if line.is_empty() {
+      self.overlay.code = false
+    } else {
+      ignore(self.overlay.read(line[:], 0, 0, true))
+    }
+    return spans
   }
-  self.overlay.hostname = None
-  let shade = @lexer.spans_from_code_units(line, pos => {
-    self.overlay.read(line, pos, pos, pos == 0, immutable=true)
-  })
-  let out : Array[@tokenizer.Span] = []
-  let mut b = 0
-  let mut o = 0
-  for start = 0; start < line.length(); {
-    let m = base[b]
-    let g = shade[o]
-    let end = m.end.min(g.end)
-    let style = match (m.style, g.style) {
-      (Some(a), Some(link)) => Some(a + " " + link)
-      (_, Some(link)) => Some(link)
-      (original, None) => original
-    }
-    out.push({ start, end, style, })
-    if m.end == end {
-      b += 1
-    }
-    if g.end == end {
-      o += 1
-    }
-    continue end
-  }
-  out
+  let read = self.raw_line_reader(
+    @tokenizer.Line::new(line, tab_size~),
+    next_line?,
+  )
+  @lexer.spans_from_raw_tokens(line, read)
 }
 
 ///|
@@ -281,4 +276,72 @@ pub fn tokenize(
   lines.mapi((i, line) => {
     state.tokenize_line(line, next_line?=lines.get(i + 1), tab_size~)
   })
+}
+
+///|
+/// Read one raw GFM callback at fragment-relative UTF-16 positions. Both
+/// Markdown and its overlay see the physical prefix through the visible end.
+pub fn State::raw_line_reader(
+  self : State,
+  source : @tokenizer.Line,
+  next_line? : String,
+) -> (Int32, Int32) -> (Int32, String?) {
+  let base = self.markdown.raw_line_reader(source, next_line?)
+  // Each retained reader scans one immutable visible prefix. The editor
+  // separately validates its cached run against a replaceable stream.string.
+  let hostname : Ref[Hostname?] = { val: None, }
+  let overlay = @lexer.absolute_line_reader(source, (line, offset) => {
+    let origin = source.start + offset
+    (start, _) => {
+      self.overlay.read(
+        line,
+        start,
+        start,
+        start == origin,
+        reader_cache=hostname,
+      )
+    }
+  })
+  let last_start : Ref[Int32?] = { val: None, }
+  let mut base_pos = 0
+  let mut overlay_pos = 0
+  let mut base_style = None
+  let mut overlay_token = (None, false)
+  (start, pos) => {
+    let resumed = match self.current_reader {
+      Some(previous) => physical_equal(previous, last_start)
+      None => false
+    }
+    if !resumed {
+      // As in the editor overlay, switching streams invalidates both positions.
+      self.current_reader = Some(last_start)
+      base_pos = start
+      overlay_pos = start
+    } else if last_start.val == Some(start) {
+      // A child can rewind before the current token and then retry it. The
+      // other side has already advanced its own state for this interval.
+      base_pos = base_pos.max(start)
+      overlay_pos = overlay_pos.max(start)
+    } else if base_pos.min(overlay_pos) < start {
+      base_pos = start
+      overlay_pos = start
+    }
+    last_start.val = Some(start)
+    if start == base_pos {
+      let (end, style) = base(start, pos)
+      base_pos = end
+      base_style = style
+    }
+    if start == overlay_pos {
+      let (end, style) = overlay(start, start)
+      overlay_pos = end
+      overlay_token = (style, self.overlay.combine_tokens)
+    }
+    let style = match (base_style, overlay_token) {
+      (Some(a), (Some(b), true)) => Some(a + " " + b)
+      (_, (Some(b), _)) => Some(b)
+      (a, (None, _)) => a
+    }
+    (base_pos.min(overlay_pos), style)
+  }
 }

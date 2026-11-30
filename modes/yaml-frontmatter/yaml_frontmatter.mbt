@@ -9,114 +9,164 @@ priv enum Section {
 }
 
 ///|
-priv struct FmState {
-  yaml_mode : @mode.Mode
-  inner_mode : @mode.Mode
-  mut state : Section
-  mut yaml : &@mode.ModeState?
-  inner : &@mode.ModeState
+priv struct Routing[Y] {
+  mut section : Section
+  mut yaml : Y?
 }
 
 ///|
-fn FmState::local(self : FmState) -> (@mode.Mode, &@mode.ModeState) {
-  match (self.state, self.yaml) {
-    (Frontmatter, Some(y)) => (self.yaml_mode, y)
-    _ => (self.inner_mode, self.inner)
-  }
-}
-
-///|
-let end_re : @js.RegExp = @js.RegExp::new("(---|\\.\\.\\.)")
-
-///|
-impl @mode.ModeState for FmState with fn copy(self) {
-  { ..self, yaml: self.yaml.map(y => y.copy()), inner: self.inner.copy(), }
-}
-
-///|
-impl @mode.ModeState for FmState with fn token(self, stream) {
-  let state = self
-  match state.state {
-    Start =>
-      if stream.match_str("---", consume=false) {
-        state.state = Frontmatter
-        let y = @mode.start_state(state.yaml_mode)
-        state.yaml = Some(y)
-        y.token(stream)
-      } else {
-        state.state = Body
-        state.inner.token(stream)
-      }
-    Frontmatter => {
-      let end = stream.sol() && stream.matches(end_re, consume=false)
-      let style = state.yaml.unwrap().token(stream)
-      if end {
-        state.state = Body
-        state.yaml = None
-      }
-      style
-    }
-    Body => state.inner.token(stream)
-  }
-}
-
-///|
-impl @mode.ModeState for FmState with fn inner_mode(self) {
-  Some(self.local())
-}
-
-///|
-impl @mode.ModeState for FmState with fn indent(self, a, b) {
-  let (m, s) = self.local()
-  if m.has_indent {
-    s.indent(a, b)
+fn index_at(line : String, pos : Int32) -> Int32 {
+  if pos < 0 {
+    (line.length() + pos).max(0)
   } else {
-    None
+    pos.min(line.length())
   }
 }
 
 ///|
-impl @mode.ModeState for FmState with fn blank_line(self) {
-  let (_, s) = self.local()
-  s.blank_line()
+fn triple(line : String, start : Int32, c : UInt16) -> Bool {
+  line.get(start) == Some(c) &&
+  line.get(start + 1) == Some(c) &&
+  line.get(start + 2) == Some(c)
 }
 
 ///|
-pub fn yaml_frontmatter_mode(
-  config : @mode.ModeConfig,
-  spec : @mode.ModeSpec,
-) -> @mode.Mode {
-  let yaml_mode = @mode.get_mode(config, @mode.ModeSpec::new("yaml"))
-  let inner_mode = @mode.get_mode(
-    config,
-    match spec.get("base") {
-      Some(Null) | None => @mode.ModeSpec::new("gfm")
-      Some(b) => @mode.ModeSpec::from_json(b)
-    },
-  )
-  @mode.Mode::new(
-    "yaml-frontmatter",
-    _ => {
-      let st : FmState = {
-        yaml_mode,
-        inner_mode,
-        state: Start,
-        yaml: None,
-        inner: @mode.start_state(inner_mode),
+fn[Y, R] Routing::read(
+  self : Routing[Y],
+  line : String,
+  pos : Int32,
+  sol : Bool,
+  start_yaml : () -> Y,
+  read_yaml : (Y) -> R,
+  read_body : () -> R,
+) -> R {
+  match self.section {
+    Start => {
+      let from = index_at(line, pos)
+      if triple(line, from, '-') {
+        self.section = Frontmatter
+        let yaml = start_yaml()
+        self.yaml = Some(yaml)
+        read_yaml(yaml)
+      } else {
+        self.section = Body
+        read_body()
       }
-      st
-    },
-    has_inner_mode=true,
-    has_indent=true,
-  )
+    }
+    Frontmatter => {
+      let from = index_at(line, pos)
+      let close = sol && (triple(line, from, '-') || triple(line, from, '.'))
+      let token = read_yaml(self.yaml.unwrap())
+      if close {
+        self.section = Body
+        self.yaml = None
+      }
+      token
+    }
+    Body => read_body()
+  }
 }
 
 ///|
-pub fn register() -> Unit {
-  @mode.define_mode("yaml-frontmatter", yaml_frontmatter_mode)
+/// A stateful body highlighter, with physical-line lookahead for SETEXT headings.
+pub struct BodyMode {
+  priv read : (@tokenizer.Line, String?) -> (Int32, Int32) -> (Int32, String?)
+  priv blank : (Int32) -> Unit
+  priv indent : (String, String?) -> Int32?
 }
 
 ///|
-fn init {
-  register()
+pub fn BodyMode::new(
+  read : (@tokenizer.Line, String?) -> (Int32, Int32) -> (Int32, String?),
+  blank~ : (Int32) -> Unit = _ => (),
+  indent~ : (String, String?) -> Int32? = (_, _) => None,
+) -> BodyMode {
+  { read, blank, indent, }
+}
+
+///|
+pub struct State {
+  priv routing : Routing[@yaml.State]
+  priv body : BodyMode
+}
+
+///|
+/// A document starts in GFM unless its first token opens a YAML header.
+pub fn State::new(body? : BodyMode, indent_unit~ : Int32 = 2) -> State {
+  let body = body.unwrap_or_else(() => {
+    let gfm = @gfm.State::new(indent_unit~)
+    BodyMode::new(
+      (source, next) => gfm.raw_line_reader(source, next_line?=next),
+      blank=tab_size => ignore(gfm.tokenize_line("", tab_size~)),
+      indent=(after, line) => gfm.indent(after, full_line?=line),
+    )
+  })
+  { routing: { section: Start, yaml: None, }, body, }
+}
+
+///|
+pub fn State::indent(
+  self : State,
+  after : String,
+  full_line? : String,
+) -> Int32? {
+  match self.routing.section {
+    Frontmatter => None
+    _ => (self.body.indent)(after, full_line)
+  }
+}
+
+///|
+pub fn State::tokenize_line(
+  self : State,
+  line : String,
+  next_line? : String,
+  tab_size~ : Int32 = 8,
+) -> Array[@tokenizer.Span] {
+  if line.is_empty() {
+    if !(self.routing.section is Frontmatter) {
+      (self.body.blank)(tab_size)
+    }
+    return []
+  }
+  let source = @tokenizer.Line::new(line, tab_size~)
+  let mut yaml_read : ((Int32, Int32) -> (Int32, String?))? = None
+  let mut body_read : ((Int32, Int32) -> (Int32, String?))? = None
+  @lexer.spans_from_raw_tokens(line, (start, pos) => {
+    self.routing.read(
+      line,
+      pos,
+      pos == 0,
+      @yaml.State::new,
+      yaml => {
+        let read = yaml_read.unwrap_or_else(() => {
+          let read = yaml.raw_line_reader(source)
+          yaml_read = Some(read)
+          read
+        })
+        read(start, pos)
+      },
+      () => {
+        let read = body_read.unwrap_or_else(() => {
+          let read = (self.body.read)(source, next_line)
+          body_read = Some(read)
+          read
+        })
+        read(start, pos)
+      },
+    )
+  })
+}
+
+///|
+pub fn tokenize(
+  text : String,
+  body? : BodyMode,
+  tab_size~ : Int32 = 8,
+) -> Array[Array[@tokenizer.Span]] {
+  let state = State::new(body?)
+  let lines = @tokenizer.lines(text).collect()
+  lines.mapi((i, line) => {
+    state.tokenize_line(line, next_line?=lines.get(i + 1), tab_size~)
+  })
 }

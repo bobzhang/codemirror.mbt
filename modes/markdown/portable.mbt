@@ -92,6 +92,7 @@ fn html_child(indent_unit : Int32) -> Child {
 ///|
 pub struct State {
   priv markdown : MdState[Child]
+  priv mut current_reader : Ref[Unit]?
   priv mut heading : (String, Int32?)?
   priv mut definition : (String, Int32, (Int32, Int32)?)?
 }
@@ -221,6 +222,7 @@ pub fn State::new(
   {
     heading: None,
     definition: None,
+    current_reader: None,
     markdown: MdState::new(
       Conf::new(
         options,
@@ -271,26 +273,39 @@ pub fn State::raw_line_reader(
   @lexer.absolute_line_reader(source, (text, offset) => {
     let mut raw : (Builtin, (Int32, Int32) -> (Int32, String?))? = None
     let mut expanded : @tokenizer.Line? = None
-    let mut fenced : ((Int32, Int32) -> (Int32, String?))? = None
+    let mut fenced : (FencedMode, (Int32, Int32) -> (Int32, String?))? = None
     // Detached streams share the immutable line but reset the Markdown paragraph
     // on each callback. Keep the three whole-line predicates with this reader.
     let leading = source.whitespace_end() + offset
     let blank = leading == text.length()
-    if self.markdown.local_state is Some(Custom(child)) &&
-      child.raw is None &&
-      blank {
-      // The line-oriented child owns white space too. A host can create a
-      // reader before delegating; advance state only when it actually calls us.
-      let reader = @lazy.Lazy(() => {
-        ignore(blank_line(self.markdown))
-        child.line_reader(text.to_owned(), source.tab_size())
-      })
-      return (_, pos) => reader.force()(pos)
+    fn custom_reader(mode : FencedMode) -> (Int32, Int32) -> (Int32, String?) {
+      if fenced is Some((saved, read)) && physical_equal(saved, mode) {
+        return read
+      }
+      let read = match mode.raw {
+        Some(open_) => {
+          // Preserve the callback's pending state when a retry rewinds.
+          let read = open_(source)
+          (start, pos) => {
+            let (end, style) = read(start - offset, pos - offset)
+            (end + offset, style)
+          }
+        }
+        None => {
+          if blank {
+            ignore(blank_line(self.markdown))
+          }
+          let read = mode.line_reader(text.to_owned(), source.tab_size())
+          (_, pos) => read(pos)
+        }
+      }
+      fenced = Some((mode, read))
+      read
     }
     let ahead = Lookahead::new(text)
     let definition = @lazy.Lazy(() => self.has_definition(text, leading))
     let heading = @lazy.Lazy(() => self.heading_after(next_line))
-    let mut same_line = false
+    let reader_id : Ref[Unit] = { val: (), }
     let cursor : Cursor[Child] = {
       string: text,
       line_start: source.start + offset,
@@ -332,42 +347,28 @@ pub fn State::raw_line_reader(
             (start, end + first, style)
           }
           Custom(mode) => {
-            let read = match fenced {
-              Some(cached) => cached
-              None => {
-                let reader = match mode.raw {
-                  Some(open_) => {
-                    // Retain this exact callback even if a retry rewinds to a
-                    // negative local position. A child may keep pending state in it.
-                    let read = open_(source)
-                    (start, pos) => {
-                      let (end, style) = read(start - offset, pos - offset)
-                      (end + offset, style)
-                    }
-                  }
-                  None => {
-                    let read = mode.line_reader(
-                      text.to_owned(),
-                      source.tab_size(),
-                    )
-                    (_, pos) => read(pos)
-                  }
-                }
-                fenced = Some(reader)
-                reader
-              }
-            }
-            let (end, style) = read(start, pos)
+            let (end, style) = custom_reader(mode)(start, pos)
             (start, end, style)
           }
         }
       },
     }
     (start, pos) => {
+      if blank &&
+        self.markdown.local_state is Some(Custom(child)) &&
+        child.raw is None {
+        // A whole-line custom child owns whitespace too, including an empty line.
+        self.current_reader = None
+        return custom_reader(child)(start, pos)
+      }
       cursor.start = start
       cursor.pos = pos
+      let same_line = !detached_stream &&
+        self.markdown.this_line.is_blank is Some(_) &&
+        self.current_reader is Some(previous) &&
+        physical_equal(previous, reader_id)
+      self.current_reader = Some(reader_id)
       let style = self.markdown.read(cursor, same_line)
-      same_line = !detached_stream
       (cursor.pos, style)
     }
   })

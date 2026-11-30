@@ -2,7 +2,7 @@
 
 ///|
 pub struct State {
-  priv mut key_search : KeySearch?
+  priv editor_key_search : Ref[KeySearch?]
   priv mut pair : Bool
   priv mut pair_start : Bool
   priv mut key_col : Int32
@@ -16,7 +16,7 @@ pub struct State {
 /// Start highlighting a YAML document.
 pub fn State::new() -> State {
   {
-    key_search: None,
+    editor_key_search: { val: None, },
     pair: false,
     pair_start: false,
     key_col: 0,
@@ -31,7 +31,7 @@ pub fn State::new() -> State {
 // Plain scalar fallback emits one token at a time. Remember the two runs a
 // key probe crosses so following tokens can reuse the same lookahead.
 priv struct KeySearch {
-  line : String
+  line : StringView
   mut space_start : Int32
   mut space_end : Int32
   mut delimiter_start : Int32
@@ -39,9 +39,10 @@ priv struct KeySearch {
 }
 
 ///|
-fn State::key_end(self : State, line : String, start : Int32) -> Int32? {
-  let scan = match self.key_search {
-    Some(scan) if physical_equal(scan.line, line) => scan
+fn key_end(cache : Ref[KeySearch?], line : StringView, start : Int32) -> Int32? {
+  let scan = match cache.val {
+    Some(scan) if scan.line.length() == line.length() &&
+      physical_equal(scan.line.data(), line.data()) => scan
     _ => {
       let scan = {
         line,
@@ -50,7 +51,7 @@ fn State::key_end(self : State, line : String, start : Int32) -> Int32? {
         delimiter_start: -1,
         delimiter_end: -1,
       }
-      self.key_search = Some(scan)
+      cache.val = Some(scan)
       scan
     }
   }
@@ -58,7 +59,7 @@ fn State::key_end(self : State, line : String, start : Int32) -> Int32? {
     scan.space_end
   } else if line.get(start) is Some(c) && @tokenizer.is_space(c) {
     scan.space_start = start
-    scan.space_end = @tokenizer.whitespace_end(line, start)
+    scan.space_end = @lexer.take_while_view(line, start, @tokenizer.is_space)
     scan.space_end
   } else {
     start
@@ -93,7 +94,9 @@ fn State::key_end(self : State, line : String, start : Int32) -> Int32? {
   // the line contains no valid key separator.
   if rest < scan.delimiter_start || rest > scan.delimiter_end {
     scan.delimiter_start = rest
-    scan.delimiter_end = @lexer.take_while(line, rest, c => c != '#' && c != ':')
+    scan.delimiter_end = @lexer.take_while_view(line, rest, c => {
+      c != '#' && c != ':'
+    })
   }
   let end = scan.delimiter_end
   if line.get(end) == Some(':') &&
@@ -105,7 +108,7 @@ fn State::key_end(self : State, line : String, start : Int32) -> Int32? {
 }
 
 ///|
-fn reference_end(line : String, first : Int32) -> Int32? {
+fn reference_end(line : StringView, first : Int32) -> Int32? {
   let mut end = first + 1
   let mut word_end = end
   while line.get(end) is Some(c) {
@@ -124,7 +127,7 @@ fn reference_end(line : String, first : Int32) -> Int32? {
 }
 
 ///|
-fn number_end(line : String, first : Int32, inline : Bool) -> Int32? {
+fn number_end(line : StringView, first : Int32, inline : Bool) -> Int32? {
   let start = if line.get(first) == Some('-') { first + 1 } else { first }
   let mut end = start
   let mut last_comma = None
@@ -153,7 +156,7 @@ fn number_end(line : String, first : Int32, inline : Bool) -> Int32? {
 }
 
 ///|
-fn keyword(line : String, pos : Int32) -> Bool {
+fn keyword(line : StringView, pos : Int32) -> Bool {
   guard (line.length() - pos) is (2..<=5) &&
     line[pos] is ('a'..<='z' | 'A'..<='Z') else {
     return false
@@ -167,11 +170,12 @@ fn keyword(line : String, pos : Int32) -> Bool {
 ///|
 fn State::read_token(
   self : State,
-  line : String,
+  line : StringView,
   pos : Int32,
   sol : Bool,
   indentation : () -> Int32,
   width : (UInt16) -> Int32,
+  reader_cache? : Ref[KeySearch?],
 ) -> (Int32, String?) {
   // Embedded modes may back up before offset zero. StringStream.match reads
   // a suffix from the end in that case, while peek/next use the raw cursor.
@@ -187,7 +191,7 @@ fn State::read_token(
   if first is Some('\'' | '"' as quote) {
     // CodeMirror's quoted-string pattern consumes up to the first matching
     // quote, including when a backslash immediately precedes it.
-    let close = @lexer.take_while(line, start + 1, c => c != quote)
+    let close = @lexer.take_while_view(line, start + 1, c => c != quote)
     let end = if close < line.length() { close + 1 } else { close }
     return (pos + (end - start), Some("string"))
   }
@@ -206,9 +210,9 @@ fn State::read_token(
       line.get(start + 2) == first {
       return (pos + 3, Some("def"))
     }
-    let nonspace = @tokenizer.whitespace_end(line, start)
+    let nonspace = @lexer.take_while_view(line, start, @tokenizer.is_space)
     if line.get(nonspace) == Some('-') {
-      let end = @tokenizer.whitespace_end(line, nonspace + 1)
+      let end = @lexer.take_while_view(line, nonspace + 1, @tokenizer.is_space)
       if end > nonspace + 1 {
         return (pos + (end - start), Some("meta"))
       }
@@ -235,11 +239,15 @@ fn State::read_token(
     }
   }
   if self.pair_start {
-    let nonspace = @tokenizer.whitespace_end(line, start)
+    let nonspace = @lexer.take_while_view(line, start, @tokenizer.is_space)
     match line.get(nonspace) {
       Some('|' | '>') => {
         self.literal = true
-        let end = @tokenizer.whitespace_end(line, nonspace + 1)
+        let end = @lexer.take_while_view(
+          line,
+          nonspace + 1,
+          @tokenizer.is_space,
+        )
         return (pos + (end - start), Some("meta"))
       }
       Some('&' | '*') =>
@@ -258,14 +266,15 @@ fn State::read_token(
     }
   }
   if !self.pair {
-    if self.key_end(line, start) is Some(end) {
+    if key_end(reader_cache.unwrap_or(self.editor_key_search), line, start)
+      is Some(end) {
       self.pair = true
       self.key_col = indentation()
       return (pos + (end - start), Some("atom"))
     }
   } else if first == Some(':') {
     self.pair_start = true
-    let end = @tokenizer.whitespace_end(line, start + 1)
+    let end = @lexer.take_while_view(line, start + 1, @tokenizer.is_space)
     return (pos + (end - start), Some("meta"))
   }
   self.pair_start = false
@@ -305,11 +314,18 @@ pub fn State::tokenize_line(
 ) -> Array[@tokenizer.Span] {
   let size = if tab_size == 0 { 8 } else { tab_size }
   let column = indentation(line, size)
-  let spans = @tokenizer.spans(line, pos => {
-    self.read_token(line, pos, pos == 0, () => column, @tokenizer.scalar_width)
+  let text = line[:]
+  let key_search : Ref[KeySearch?] = { val: None, }
+  @tokenizer.spans(line, pos => {
+    self.read_token(
+      text,
+      pos,
+      pos == 0,
+      () => column,
+      @tokenizer.scalar_width,
+      reader_cache=key_search,
+    )
   }).collect()
-  self.key_search = None
-  spans
 }
 
 ///|
@@ -328,4 +344,27 @@ pub fn tokenize(
   @tokenizer.lines(text)
   .map(line => state.tokenize_line(line, tab_size~))
   .collect()
+}
+
+///|
+/// Read one YAML editor token with fragment-relative UTF-16 offsets and
+/// access to the physical prefix through the visible end.
+pub fn State::raw_line_reader(
+  self : State,
+  source : @tokenizer.Line,
+) -> (Int32, Int32) -> (Int32, String?) {
+  let key_search : Ref[KeySearch?] = { val: None, }
+  @lexer.absolute_line_reader(source, (line, offset) => {
+    let origin = source.start + offset
+    (_, pos) => {
+      self.read_token(
+        line,
+        pos,
+        pos == origin,
+        () => source.indentation(),
+        _ => 1,
+        reader_cache=key_search,
+      )
+    }
+  })
 }
