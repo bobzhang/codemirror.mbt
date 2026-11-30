@@ -6,17 +6,16 @@ priv struct EditorState {
 
 ///|
 impl @mode.ModeState for EditorState with fn copy(self) {
-  { ..self, tokens: { ..self.tokens, }, }
+  { ..self, tokens: self.tokens.copy(), }
 }
 
 ///|
 impl @mode.ModeState for EditorState with fn token(self, stream) {
-  let (end, style) = self.tokens.read_token(
+  let (end, style) = self.tokens.read_code_unit(
     stream.string,
     stream.pos,
     stream.start,
     stream.sol(),
-    _ => 1,
   )
   stream.pos = end
   style
@@ -24,9 +23,7 @@ impl @mode.ModeState for EditorState with fn token(self, stream) {
 
 ///|
 impl @mode.ModeState for EditorState with fn indent(self, text_after, _line) {
-  let depth = self.tokens.depth -
-    (if text_after.get(0) == Some('}') { 1 } else { 0 })
-  Some(depth.max(0) * self.indent_unit)
+  Some(self.tokens.indent(text_after, self.indent_unit))
 }
 
 ///|

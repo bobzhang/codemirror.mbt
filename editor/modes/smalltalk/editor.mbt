@@ -7,7 +7,7 @@ priv struct EditorState {
 
 ///|
 impl @mode.ModeState for EditorState with fn copy(self) {
-  { ..self, tokens: { ..self.tokens, }, }
+  { ..self, tokens: self.tokens.copy(), }
 }
 
 ///|
@@ -15,15 +15,14 @@ impl @mode.ModeState for EditorState with fn token(self, stream) {
   let indentation = stream.indentation()
   self.user_indent_delta = if indentation > 0 {
     indentation.to_double() / self.indent_unit.to_double() -
-    self.tokens.bracket_depth.to_double()
+    self.tokens.depth().to_double()
   } else {
     0.0
   }
-  let (end, style) = self.tokens.read_token(
+  let (end, style) = self.tokens.read_code_unit(
     stream.string,
     stream.pos,
     stream.start,
-    _ => 1,
   )
   stream.pos = end
   style
@@ -37,14 +36,13 @@ impl @mode.ModeState for EditorState with fn blank_line(self) {
 
 ///|
 impl @mode.ModeState for EditorState with fn indent(self, text_after, _line) {
-  let delta = if self.tokens.phase is Main && text_after.get(0) == Some(']') {
+  let delta = if self.tokens.closing_bracket(text_after) {
     -1.0
   } else {
     self.user_indent_delta
   }
   Some(
-    ((self.tokens.bracket_depth.to_double() + delta) *
-    self.indent_unit.to_double())
+    ((self.tokens.depth().to_double() + delta) * self.indent_unit.to_double())
     .round()
     .to_int(),
   )

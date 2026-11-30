@@ -8,29 +8,30 @@ fn word_object(s : String) -> Json {
 }
 
 ///|
-fn spec_set(spec : @mode.ModeSpec, key : String) -> Set[String] {
+fn spec_words(spec : @mode.ModeSpec, key : String) -> Array[String] {
   match spec.get(key) {
-    Some(Object(o)) => {
-      let m = Set([])
-      for k, _ in o {
-        m.insert(k)
-      }
-      m
-    }
-    _ => Set([])
+    Some(Object(o)) => o.keys().collect()
+    _ => []
   }
 }
 
 ///|
-impl @mode.ModeState for State with fn copy(self) {
-  { ..self, }
+priv struct Editor {
+  state : State
 }
 
 ///|
-impl @mode.ModeState for State with fn token(self, stream) {
-  let (end, style) = self.read_token(stream.string, stream.pos, stream.start, _ => {
-    1
-  })
+impl @mode.ModeState for Editor with fn copy(self) {
+  { state: self.state.copy(), }
+}
+
+///|
+impl @mode.ModeState for Editor with fn token(self, stream) {
+  let (end, style) = self.state.read_code_unit(
+    stream.string,
+    stream.pos,
+    stream.start,
+  )
   stream.pos = end
   style
 }
@@ -38,27 +39,28 @@ impl @mode.ModeState for State with fn token(self, stream) {
 ///|
 pub fn register() -> Unit {
   @mode.define_mode("pig", (_, spec) => {
-    let conf : Config = {
-      keywords: spec_set(spec, "keywords"),
-      builtins: spec_set(spec, "builtins"),
-      types: spec_set(spec, "types"),
-      multi_line_strings: spec.get_bool("multiLineStrings"),
-    }
-    @mode.Mode::new("pig", _ => {
-      let st : State = { conf, phase: Base, }
-      st
-    })
+    let initial = State::new(
+      keywords=spec_words(spec, "keywords"),
+      builtins=spec_words(spec, "builtins"),
+      types=spec_words(spec, "types"),
+      multi_line_strings=spec.get_bool("multiLineStrings"),
+    )
+    @mode.Mode::new("pig", _ => Editor::{ state: initial.copy(), })
   })
   @mode.define_mime("text/x-pig", {
     name: "pig",
     options: {
-      "builtins": word_object(p_builtins),
-      "keywords": word_object(p_keywords),
-      "types": word_object(p_types),
+      "builtins": word_object(@shared.builtins_text),
+      "keywords": word_object(@shared.keywords_text),
+      "types": word_object(@shared.types_text),
     },
   })
   let hint = @js.JsVal::array()
-  for w in @js.str_split(p_builtins + p_types + p_keywords, " ") {
+  for
+    w in @js.str_split(
+      @shared.builtins_text + @shared.types_text + @shared.keywords_text,
+      " ",
+    ) {
     hint.push(@js.JsVal::from_string(w))
   }
   @mode.register_helper("hintWords", "pig", hint)

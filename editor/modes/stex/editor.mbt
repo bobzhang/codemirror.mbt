@@ -1,19 +1,27 @@
 ///|
-impl @mode.ModeState for State with fn copy(self) {
-  // CodeMirror copies the stack but shares the command plugins' argument counters.
-  { stack: self.stack.copy(), phase: self.phase, }
+priv struct Editor {
+  state : State
 }
 
 ///|
-impl @mode.ModeState for State with fn token(self, stream) {
-  let (end, style) = self.read(stream.string, stream.pos, stream.start)
+impl @mode.ModeState for Editor with fn copy(self) {
+  { state: self.state.copy_for_editor(), }
+}
+
+///|
+impl @mode.ModeState for Editor with fn token(self, stream) {
+  let (end, style) = self.state.read_code_unit(
+    stream.string,
+    stream.pos,
+    stream.start,
+  )
   stream.pos = end
   style
 }
 
 ///|
-impl @mode.ModeState for State with fn blank_line(self) {
-  self.blank()
+impl @mode.ModeState for Editor with fn blank_line(self) {
+  self.state.blank()
   None
 }
 
@@ -23,7 +31,11 @@ pub fn stex_mode(
   spec : @mode.ModeSpec,
 ) -> @mode.Mode {
   let math = spec.get_bool("inMathMode")
-  @mode.Mode::new("stex", _ => State::new(in_math_mode=math), line_comment="%")
+  @mode.Mode::new(
+    "stex",
+    _ => Editor::{ state: State::new(in_math_mode=math), },
+    line_comment="%",
+  )
 }
 
 ///|

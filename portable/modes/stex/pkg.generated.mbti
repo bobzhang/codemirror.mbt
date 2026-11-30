@@ -1,0 +1,26 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "bobzhang/codemirror-lang/modes/stex"
+
+import {
+  "bobzhang/codemirror-lang/tokenizer",
+}
+
+// Values
+pub fn tokenize(String, in_math_mode? : Bool) -> Array[Array[@tokenizer.Span]]
+
+// Errors
+
+// Types and methods
+pub struct State {
+  // private fields
+}
+pub fn State::blank(Self) -> Unit
+pub fn State::copy_for_editor(Self) -> Self
+pub fn State::line_reader(Self, String) -> (Int32) -> (Int32, String?)
+pub fn State::new(in_math_mode? : Bool) -> Self
+pub fn State::read_code_unit(Self, String, Int32, Int32) -> (Int32, String?)
+pub fn State::tokenize_line(Self, String) -> Array[@tokenizer.Span]
+
+// Type aliases
+
+// Traits

@@ -1,7 +1,5 @@
 import {
-  "bobzhang/codemirror/internal/lexer",
-  "moonbit-community/unicode-data/case_mapping",
-  "bobzhang/codemirror/tokenizer",
+  "bobzhang/codemirror-lang/modes/tcl" @shared,
 }
 
 #cfg(target="js")

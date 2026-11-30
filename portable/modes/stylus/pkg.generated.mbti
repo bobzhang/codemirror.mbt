@@ -1,0 +1,28 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "bobzhang/codemirror-lang/modes/stylus"
+
+import {
+  "bobzhang/codemirror-lang/tokenizer",
+}
+
+// Values
+pub fn editor_state_factory(Int32) -> (Int32) -> State
+
+pub fn tokenize(String, tab_size? : Int32) -> Array[Array[@tokenizer.Span]]
+
+// Errors
+
+// Types and methods
+pub struct State {
+  // private fields
+}
+pub fn State::copy_for_editor(Self) -> Self
+pub fn State::indent(Self, String, line? : String) -> Int32?
+pub fn State::new(indent_unit? : Int32, base? : Int32) -> Self
+pub fn State::raw_line_reader(Self, @tokenizer.Line) -> (Int32, Int32) -> (Int32, String?)
+pub fn State::read_code_unit(Self, StringView, Int32, Int32, Int32, () -> Int32, (Int32, Int32) -> String) -> (Int32, String?)
+pub fn State::tokenize_line(Self, String, tab_size? : Int32) -> Array[@tokenizer.Span]
+
+// Type aliases
+
+// Traits

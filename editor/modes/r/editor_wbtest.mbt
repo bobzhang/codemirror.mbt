@@ -21,3 +21,20 @@ test "editor lookups use the raw signed token start and copy context" {
     assert_eq(s.pos, end)
   }
 }
+
+///|
+test "R indentation uses the configured root and the opening token's column" {
+  let mode = @mode.get_mode(
+    @mode.ModeConfig::new(indent_unit=3),
+    @mode.ModeSpec::new("r"),
+  )
+  let state = (mode.start_state)(0)
+  assert_eq(state.indent("x", "x"), Some(0))
+  let stream = @mode.StringStream::new("\tfoo(x,", tab_size=4)
+  while !stream.eol() {
+    stream.start = stream.pos
+    ignore(state.token(stream))
+  }
+  assert_eq(state.indent("x", "x"), Some(8))
+  assert_eq(state.indent(")", ")"), Some(7))
+}
