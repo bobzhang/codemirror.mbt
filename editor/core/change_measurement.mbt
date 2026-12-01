@@ -15,7 +15,7 @@ pub fn change_end(change : ChangeObj) -> Pos {
 fn compute_sel_after_change(doc : Doc, change : ChangeObj) -> Selection {
   let edit = @selection.Replacement::new(change.from, change.to, change.text)
   let out = doc.sel.ranges.map(range => edit.map_range(range))
-  normalize_selection(doc.cm, out, doc.sel.prim_index)
+  doc.normalize_selection(out, doc.sel.prim_index)
 }
 
 ///|

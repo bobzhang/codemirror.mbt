@@ -86,6 +86,17 @@ pub fn normalize_selection(
     Some(cm) => cm.options.selections_may_touch
     None => false
   }
+  normalize_ranges(ranges, prim_index, may_touch)
+}
+
+///|
+/// `normalize_selection` with the editor's `selectionsMayTouch` option given
+/// directly.
+fn normalize_ranges(
+  ranges : Array[Range],
+  prim_index : Int32,
+  may_touch : Bool,
+) -> Selection {
   let primary = @selection.normalize_ranges_in_place(
     ranges,
     primary_index=prim_index,

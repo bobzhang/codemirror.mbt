@@ -59,13 +59,13 @@ pub fn TextMarker::clear(self : TextMarker) -> Unit {
     }
     None => ()
   }
-  let cm = self.doc.cm
-  let with_op = match cm {
-    Some(cm) => cm.cur_op is None
+  let host = self.doc.host()
+  let with_op = match host {
+    Some(host) => !host.in_operation()
     None => false
   }
   if with_op {
-    start_operation(cm.unwrap())
+    host.unwrap().start_operation()
   }
   if self.emitter.has_handler("clear") {
     match self.find_range() {
@@ -78,10 +78,10 @@ pub fn TextMarker::clear(self : TextMarker) -> Unit {
   let mut max : Int32? = None
   for line in self.lines {
     let span = get_marked_span_for(line.marked_spans, self).unwrap()
-    match cm {
-      Some(cm) =>
+    match host {
+      Some(host) =>
         if !self.opts.collapsed {
-          reg_line_change(cm, line_no_(line), "text")
+          host.line_changed(line_no_(line), "text")
         } else {
           if span.to is Some(_) {
             max = line_no(line)
@@ -96,31 +96,23 @@ pub fn TextMarker::clear(self : TextMarker) -> Unit {
     if span.from is None &&
       self.opts.collapsed &&
       !line_is_hidden(self.doc, line) {
-      match cm {
-        Some(cm) => update_line_height(line, text_height(cm.display))
+      match host {
+        Some(host) => update_line_height(line, host.text_height())
         None => ()
       }
     }
   }
-  match cm {
-    Some(cm) =>
-      if self.opts.collapsed && !cm.options.line_wrapping {
-        for l in self.lines {
-          let visual = visual_line(l)
-          let len = line_length(visual)
-          if len > cm.display.max_line_length {
-            cm.display.max_line = Some(visual)
-            cm.display.max_line_length = len
-            cm.display.max_line_changed = true
-          }
-        }
+  match host {
+    Some(host) =>
+      if self.opts.collapsed {
+        host.collapsed_lines_revealed(self.lines)
       }
     None => ()
   }
-  match (min, cm) {
-    (Some(min), Some(cm)) =>
+  match (min, host) {
+    (Some(min), Some(host)) =>
       if self.opts.collapsed {
-        reg_change(cm, from=min, to=max.unwrap_or(min) + 1)
+        host.lines_changed(min, max.unwrap_or(min) + 1)
       }
     _ => ()
   }
@@ -128,29 +120,17 @@ pub fn TextMarker::clear(self : TextMarker) -> Unit {
   self.explicitly_cleared = true
   if self.opts.is_atomic && self.doc.cant_edit {
     self.doc.cant_edit = false
-    match cm {
-      Some(cm) => re_check_selection(cm.doc)
+    match host {
+      Some(host) => host.recheck_selection()
       None => ()
     }
   }
-  match cm {
-    Some(cm) =>
-      signal_later(cm.emitter, "markerCleared", [
-        Ed(cm),
-        Marker(self),
-        match min {
-          Some(m) => IntArg(m)
-          None => Null
-        },
-        match max {
-          Some(m) => IntArg(m)
-          None => Null
-        },
-      ])
+  match host {
+    Some(host) => host.signal_marker_cleared(self, min, max)
     None => ()
   }
   if with_op {
-    end_operation(cm.unwrap())
+    host.unwrap().end_operation()
   }
   match self.parent {
     Some(p) => p.clear()
@@ -253,28 +233,8 @@ fn TextMarker::find_line_range(
 /// should be recomputed.
 pub fn TextMarker::changed(self : TextMarker) -> Unit {
   guard self.find_line_obj(-1) is Some((line, _)) else { return }
-  guard self.doc.cm is Some(cm) else { return }
-  run_in_op(cm, () => {
-    let line_n = line_no_(line)
-    match find_view_for_line(cm, line_n) {
-      Some(view) => {
-        clear_line_measurement_cache_for(view)
-        let op = cm.cur_op.unwrap()
-        op.selection_changed = true
-        op.force_update = true
-      }
-      None => ()
-    }
-    cm.cur_op.unwrap().update_max_line = true
-    if !line_is_hidden(self.doc, line) && self.widget_height is Some(old_height) {
-      self.widget_height = None
-      let d_height = marker_widget_height(self) - old_height
-      if d_height != 0.0 {
-        update_line_height(line, line.height + d_height)
-      }
-    }
-    signal_later(cm.emitter, "markerChanged", [Ed(cm), Marker(self)])
-  })
+  guard self.doc.host() is Some(host) else { return }
+  host.marker_changed(self, line)
 }
 
 ///|
@@ -393,17 +353,12 @@ fn mark_text(
     )
   }
   let mut cur_line = from.line
-  let cm = doc.cm
+  let host = doc.host()
   let mut update_max_line = false
   doc.iter_range(cur_line, to.line + 1, line => {
-    match cm {
-      Some(cm) =>
-        if options.collapsed &&
-          !cm.options.line_wrapping &&
-          (match cm.display.max_line {
-            Some(ml) => physical_equal(visual_line(line), ml)
-            None => false
-          }) {
+    match host {
+      Some(host) =>
+        if options.collapsed && host.is_longest_line(line) {
           update_max_line = true
         }
       None => ()
@@ -451,14 +406,14 @@ fn mark_text(
     marker.id = next_marker_id.val
     options.is_atomic = true
   }
-  match cm {
-    Some(cm) => {
+  match host {
+    Some(host) => {
       // Sync editor state
       if update_max_line {
-        cm.cur_op.unwrap().update_max_line = true
+        host.longest_line_may_change()
       }
       if options.collapsed {
-        reg_change(cm, from=from.line, to=to.line + 1)
+        host.lines_changed(from.line, to.line + 1)
       } else if options.class_name is Some(_) ||
         options.start_style is Some(_) ||
         options.end_style is Some(_) ||
@@ -466,13 +421,13 @@ fn mark_text(
         options.attributes is Some(_) ||
         options.title is Some(_) {
         for i in from.line..<=to.line {
-          reg_line_change(cm, i, "text")
+          host.line_changed(i, "text")
         }
       }
       if options.is_atomic {
-        re_check_selection(cm.doc)
+        host.recheck_selection()
       }
-      signal_later(cm.emitter, "markerAdded", [Ed(cm), Marker(marker)])
+      host.signal_marker_added(marker)
     }
     None => ()
   }
