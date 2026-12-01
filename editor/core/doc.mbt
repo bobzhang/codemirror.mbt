@@ -715,7 +715,7 @@ pub fn Doc::add_line_class(
         match line_class_get(line, where_) {
           None => line_class_set(line, where_, Some(cls))
           Some(cur) => {
-            if class_test(cls).matches(cur) {
+            if line_class_has(cur, cls) {
               return false
             }
             line_class_set(line, where_, Some(cur + " " + cls))
@@ -749,11 +749,7 @@ pub fn Doc::remove_line_class(
         match cls {
           None => line_class_set(line, where_, None)
           Some(cls) => {
-            guard class_test(cls).exec(cur) is Some(found) else { return false }
-            let end = found.index + found.text().length()
-            let v = js_slice(cur, 0, found.index) +
-              (if found.index == 0 || end == cur.length() { "" } else { " " }) +
-              js_slice(cur, end, cur.length())
+            guard line_class_remove(cur, cls) is Some(v) else { return false }
             line_class_set(line, where_, if v == "" { None } else { Some(v) })
           }
         }
