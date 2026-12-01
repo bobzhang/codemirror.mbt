@@ -184,6 +184,44 @@ pub fn set_selection(
 }
 
 ///|
+/// After unlinking, an independent history can retain parent selections
+/// whose lines no longer exist in this document.
+fn clip_history_selection(doc : Doc, selection : Selection) -> Selection {
+  if doc.linked.iter().any(link => link.shared_hist) {
+    return selection
+  }
+  let last = doc.last_line()
+  fn clip_missing_line(pos : Pos) -> Pos {
+    if pos.line < doc.first || pos.line > last {
+      clip_pos(doc, pos)
+    } else {
+      pos
+    }
+  }
+  let mut ranges = selection.ranges
+  for i, range in selection.ranges {
+    let anchor = clip_missing_line(range.anchor)
+    let head = clip_missing_line(range.head)
+    if !physical_equal(anchor, range.anchor) ||
+      !physical_equal(head, range.head) {
+      if physical_equal(ranges, selection.ranges) {
+        ranges = ranges.copy()
+      }
+      let clipped = Range::new(anchor, head)
+      if range.goal_column is Some(column) {
+        clipped.set_goal_column(column)
+      }
+      ranges[i] = clipped
+    }
+  }
+  if physical_equal(ranges, selection.ranges) {
+    selection
+  } else {
+    normalize_selection(doc.cm, ranges, selection.prim_index)
+  }
+}
+
+///|
 fn set_selection_no_undo(
   doc : Doc,
   sel : Selection,

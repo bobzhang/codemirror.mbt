@@ -252,7 +252,13 @@ fn make_change_from_history(
         _ => None
       }
     }
-    make_change_single_doc(doc, change, after, merge_old_spans(doc, hchange))
+    make_change_single_doc(
+      doc,
+      change,
+      after,
+      merge_old_spans(doc, hchange),
+      clip_saved_selection=i == 0 && after is Some(_),
+    )
     if i == 0 {
       match doc.cm {
         Some(cm) => cm.scroll_range_into_view(change.from, change_end(change))
@@ -309,12 +315,19 @@ fn make_change_single_doc(
   change : ChangeObj,
   sel_after : Selection?,
   spans : Array[Array[MarkedSpan]?]?,
+  clip_saved_selection~ : Bool = false,
 ) -> Unit {
   match doc.cm {
     Some(cm) =>
       if cm.cur_op is None {
         return run_in_op(cm, () => {
-          make_change_single_doc(doc, change, sel_after, spans)
+          make_change_single_doc(
+            doc,
+            change,
+            sel_after,
+            spans,
+            clip_saved_selection~,
+          )
         })
       }
     None => ()
@@ -359,7 +372,12 @@ fn make_change_single_doc(
     Some(cm) => make_change_single_doc_in_editor(cm, change, spans)
     None => update_doc(doc, change, spans, None)
   }
-  set_selection_no_undo(doc, sel_after, scroll=false)
+  let selection = if clip_saved_selection {
+    clip_history_selection(doc, sel_after)
+  } else {
+    sel_after
+  }
+  set_selection_no_undo(doc, selection, scroll=false)
   if doc.cant_edit &&
     skip_atomic(doc, Pos::new(doc.first_line(), 0), None, 0, false) is Some(_) {
     doc.cant_edit = false
