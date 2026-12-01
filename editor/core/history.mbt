@@ -105,7 +105,7 @@ fn add_change_to_history(
 ) -> Unit {
   let hist = doc.history
   hist.undone.clear()
-  let time = @js.now()
+  let time = now_ms()
   let mut merged = false
   let same_op = op_id != -1 && hist.last_op == op_id
   let can_merge = same_op ||
@@ -114,10 +114,10 @@ fn add_change_to_history(
         lo == o &&
         (
           (
-            char_at(o, 0) == "+" &&
+            js_slice(o, 0, 1) == "+" &&
             hist.last_mod_time > time - history_event_delay(doc)
           ) ||
-          char_at(o, 0) == "*"
+          js_slice(o, 0, 1) == "*"
         )
       _ => false
     })
@@ -177,7 +177,7 @@ fn selection_event_can_be_merged(
   prev : HistEvent?,
   sel : Selection,
 ) -> Bool {
-  let ch = char_at(origin, 0)
+  let ch = js_slice(origin, 0, 1)
   ch == "*" ||
   (
     ch == "+" &&
@@ -185,7 +185,7 @@ fn selection_event_can_be_merged(
       Some(Sel(prev)) =>
         prev.ranges.length() == sel.ranges.length() &&
         prev.something_selected() == sel.something_selected() &&
-        @js.now() - doc.history.last_sel_time <= history_event_delay(doc)
+        now_ms() - doc.history.last_sel_time <= history_event_delay(doc)
       _ => false
     })
   )
@@ -221,7 +221,7 @@ fn add_selection_to_history(
   } else {
     push_selection_to_history(sel, hist.done)
   }
-  hist.last_sel_time = @js.now()
+  hist.last_sel_time = now_ms()
   hist.last_sel_origin = origin
   hist.last_sel_op = op_id
   if clear_redo {
@@ -375,4 +375,10 @@ fn copy_history_array(
     }
   }
   copy
+}
+
+///|
+/// Wall-clock time in milliseconds, for grouping edits into history events.
+fn now_ms() -> Double {
+  @env.now().to_double()
 }

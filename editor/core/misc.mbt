@@ -206,11 +206,3 @@ pub fn find_first(pred : (Int32) -> Bool, from : Int32, to : Int32) -> Int32 {
   }
   from
 }
-
-///|
-let split_lines_re : @js.RegExp = @js.RegExp::new("\\r\\n?|\\n")
-
-///|
-pub fn split_lines_auto(s : String) -> Array[String] {
-  split_lines_re.split(s)
-}

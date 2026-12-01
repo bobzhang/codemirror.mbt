@@ -442,7 +442,7 @@ fn mark_text_shared(
   linked_docs(doc, (d, _) => {
     let opts = options.copy()
     match widget {
-      Some(w) => opts.replaced_with = Some(clone_node(w))
+      Some(w) => opts.replaced_with = Some(clone_view_node(w))
       None => ()
     }
     let m = mark_text(d, clip_pos(d, from), clip_pos(d, to), opts, type_)
@@ -464,7 +464,6 @@ fn mark_text_shared(
 }
 
 ///|
-extern "js" fn clone_node(n : @js.Node) -> @js.Node = "(n) => n.cloneNode(true)"
 
 ///|
 fn find_shared_markers(doc : Doc) -> Array[TextMarker] {
