@@ -60,7 +60,7 @@ pub fn LineWidget::changed(self : LineWidget) -> Unit {
 }
 
 ///|
-pub fn LineWidget::node(self : LineWidget) -> @js.Node {
+pub fn LineWidget::node(self : LineWidget) -> ViewNode {
   self.node
 }
 
@@ -92,7 +92,7 @@ fn adjust_scroll_when_above_visible(
 fn add_line_widget(
   doc : Doc,
   handle : LineRef,
-  node : @js.Node,
+  node : ViewNode,
   cover_gutter~ : Bool = false,
   no_h_scroll~ : Bool = false,
   above~ : Bool = false,

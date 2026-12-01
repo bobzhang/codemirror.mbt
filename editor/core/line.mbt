@@ -57,7 +57,7 @@ pub fn Line::widgets(self : Line) -> Array[LineWidget] {
 }
 
 ///|
-pub fn Line::gutter_markers(self : Line) -> Map[String, @js.Node]? {
+pub fn Line::gutter_markers(self : Line) -> Map[String, ViewNode]? {
   self.gutter_markers
 }
 
