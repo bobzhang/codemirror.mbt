@@ -147,11 +147,14 @@ test "link joined while mark was hidden" {
 }
 
 ///|
-#skip("Expects draft #160 linked-document behaviour; not yet checked against upstream CodeMirror 5")
 test "coalesced shared insertions retain the full multiline redo payload" {
+  // Expected values from upstream CodeMirror 5's src/model/Doc.js in Node.
+  // The parent's cursor starts inside the slice: with the default cursor on
+  // line 0, undoing from the slice throws in upstream too.
   let p = (l, c) => @core.Pos::new(l, c)
   let parent = @core.Doc::new("a\nb")
   let slice = parent.linked_doc(from=1, to=2, shared_hist=true)
+  parent.set_cursor(p(1, 0))
   parent.replace_range("x", p(1, 1), origin="+input")
   parent.replace_range("\ny", p(1, 2), origin="+input")
   parent.replace_range("z", p(2, 1), origin="+input")
@@ -401,7 +404,11 @@ test "matching text does not imply matching saved read-only ranges" {
   assert_eq(view.get_value(), root.get_value())
   assert_true(view.get_all_marks().is_empty())
   root.replace_range("!", p(0, 3))
+  assert_eq(root.get_value(), "aaa!a")
+  assert_eq(view.get_value(), "aaa!a")
   root.undo()
+  assert_eq(root.get_value(), "aaaa")
+  assert_eq(view.get_value(), "aaaa")
   // Upstream (src/model/Doc.js in Node): the root keeps its own read-only
   // range and the view still has none.
   assert_true(view.get_all_marks().is_empty())

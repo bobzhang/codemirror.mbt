@@ -558,8 +558,33 @@ test "undo restores a shared mark into a slice that grows upward" {
 }
 
 ///|
-#skip("Expects draft #160 linked-document behaviour; not yet checked against upstream CodeMirror 5")
-test "copying a disjoint shared read-only range preserves the undo stack" {
+test "linking a slice disjoint from a shared read-only range keeps the undo stack" {
+  // Expected values from upstream CodeMirror 5's src/model/Doc.js in Node.
+  let parent = shared_read_only_parent()
+  let slice = parent.linked_doc(from=1, to=2, shared_hist=true)
+  assert_true(slice.get_all_marks().is_empty())
+  parent.undo()
+  assert_eq(parent.get_value(), "aa\nbb\ncc")
+  assert_eq(slice.get_value(), "bb")
+}
+
+///|
+test "linking a slice that contains a shared read-only range clears the undo stack" {
+  // Expected values from upstream CodeMirror 5's src/model/Doc.js in Node:
+  // copying the read-only range into the new link clears the shared history,
+  // so the parent's undo does nothing.
+  let p = (l, c) => @core.Pos::new(l, c)
+  let parent = shared_read_only_parent()
+  let containing = parent.linked_doc(from=2, to=3, shared_hist=true)
+  assert_eq([0, 1, 2].map(c => containing.find_marks_at(p(2, c)).length()), [
+    1, 1, 1,
+  ])
+  parent.undo()
+  assert_eq(parent.get_value(), "Xaa\nbb\ncc")
+}
+
+///|
+fn shared_read_only_parent() -> @core.Doc {
   let p = (l, c) => @core.Pos::new(l, c)
   let parent = @core.Doc::new("aa\nbb\ncc")
   let _ = parent.mark_text(
@@ -572,12 +597,7 @@ test "copying a disjoint shared read-only range preserves the undo stack" {
     ),
   )
   parent.replace_range("X", p(0, 0))
-  let slice = parent.linked_doc(from=1, to=2, shared_hist=true)
-  assert_true(slice.get_all_marks().is_empty())
-  let containing = parent.linked_doc(from=2, to=3, shared_hist=true)
-  assert_eq(containing.get_all_marks().length(), 1)
-  parent.undo()
-  assert_eq(parent.get_value(), "aa\nbb\ncc")
+  parent
 }
 
 ///|
