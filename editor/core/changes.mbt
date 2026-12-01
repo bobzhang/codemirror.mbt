@@ -177,7 +177,6 @@ fn make_change_from_history(
     return
   }
   let hist = doc.history
-  let mut sel_after = doc.sel
   let source = if type_ == "undo" { hist.done } else { hist.undone }
   let dest = if type_ == "undo" { hist.undone } else { hist.done }
 
@@ -200,6 +199,7 @@ fn make_change_from_history(
   hist.last_origin = None
   hist.last_sel_origin = None
   let mut event : ChangeEvent? = None
+  let transfers_selection = source.last() is Some(Sel(_))
   while true {
     match source.pop() {
       Some(Sel(s)) => {
@@ -208,7 +208,6 @@ fn make_change_from_history(
           set_selection(doc, s, clear_redo=false)
           return
         }
-        sel_after = s
       }
       Some(Changes(c)) =>
         if suppress {
@@ -226,7 +225,15 @@ fn make_change_from_history(
   // Build up a reverse change object to add to the opposite history stack
   // (redo when undoing, and vice versa).
   let anti_changes = []
-  push_selection_to_history(sel_after, dest)
+  if !transfers_selection {
+    // The destination can still hold the parent cursor from the previous
+    // replay. A slice displaying its clipped form keeps that original entry.
+    match dest.last() {
+      Some(Sel(saved)) if saved.equals(doc.sel) ||
+        clip_history_selection(doc, saved).equals(doc.sel) => ()
+      _ => push_selection_to_history(doc.sel, dest)
+    }
+  }
   dest.push(Changes({ changes: anti_changes, generation: hist.generation, }))
   hist.generation = if event.generation != 0 {
     event.generation

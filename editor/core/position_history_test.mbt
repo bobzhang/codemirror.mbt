@@ -118,7 +118,7 @@ test "clipping a parent selection coalesces duplicate cursors and keeps the back
 }
 
 ///|
-test "the parent can redo a shared edit with its original selection after the slice undoes it" {
+test "a slice replaying a shared edit retains the parent's saved line" {
   let p = (line, column) => @core.Pos::new(line, column)
   let root = @core.Doc::new("abc\ndef")
   let slice = root.linked_doc(from=1, shared_hist=true)
@@ -127,7 +127,30 @@ test "the parent can redo a shared edit with its original selection after the sl
   slice.undo()
   assert_eq(root.get_value(), "abc\ndef")
   assert_true(slice.get_cursor() == p(1, 0))
+  slice.redo()
+  assert_eq(slice.get_value(), "def!")
+  root.undo()
+  assert_eq(root.get_value(), "abc\ndef")
+  assert_true(root.get_cursor() == p(0, 2))
   root.redo()
   assert_eq(slice.get_value(), "def!")
   assert_true(root.get_cursor() == p(0, 2))
+}
+
+///|
+test "a shared edit retains the parent's saved column when a slice has a shorter first line" {
+  let p = (line, column) => @core.Pos::new(line, column)
+  let root = @core.Doc::new("prefix\nabc\ndef")
+  let slice = root.linked_doc(from=1, shared_hist=true)
+  root.replace_range("", p(0, 6), to=p(1, 0))
+  assert_eq(slice.get_value(), "abc\ndef")
+  root.set_cursor(p(0, 7))
+  root.clear_history()
+  root.replace_range("!", p(1, 3))
+  slice.undo()
+  assert_true(slice.get_cursor() == p(0, 3))
+  slice.redo()
+  root.undo()
+  assert_eq(root.get_value(), "prefixabc\ndef")
+  assert_true(root.get_cursor() == p(0, 7))
 }
