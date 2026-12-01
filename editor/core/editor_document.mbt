@@ -198,6 +198,13 @@ pub fn normalize_selection(
 }
 
 ///|
-pub fn Doc::get_editor(self : Doc) -> Editor? {
-  self.cm
+/// The editor displaying `doc`, if any. A function rather than a `Doc`
+/// method, since `Doc` moves to the model and the model cannot name `Editor`.
+pub fn doc_editor(doc : Doc) -> Editor? {
+  doc.cm
+}
+
+///|
+fn line_number_for(options : Options, i : Int32) -> String {
+  (options.line_number_formatter)(i + options.first_line_number)
 }

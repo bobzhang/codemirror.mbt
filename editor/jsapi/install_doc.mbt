@@ -425,7 +425,7 @@ fn install_doc(b : BridgeBuilder) -> Unit {
   b.add(
     "docGetEditor",
     w1(mb => {
-      match doc_of(mb).get_editor() {
+      match @core.doc_editor(doc_of(mb)) {
         Some(cm) => ed_to(cm)
         None => JsVal::null()
       }
