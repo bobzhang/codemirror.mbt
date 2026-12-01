@@ -53,9 +53,15 @@ const EDITOR = [
 // caught. A package can also be named by its full path (`@bobzhang/codemirror/js`).
 function aliasOf(pkgPath) {
   const pkg = fs.readFileSync(path.join(core, "moon.pkg"), "utf8")
-  const m = pkg.match(new RegExp('"' + pkgPath.replace(/\//g, "\\/") + '"(?:\\s+@(\\w+))?'))
-  if (!m) return null
-  return m[1] || pkgPath.split("/").pop()
+    .split("\n").map(l => l.replace(/\/\/.*$/, "")).join("\n")
+  // Production import blocks only: skip `import { ... } for "test"`.
+  for (const block of pkg.matchAll(/import\s*\{([^}]*)\}(\s*for\s*"[^"]*")?/g)) {
+    if (block[2]) continue
+    for (const entry of block[1].matchAll(/"([^"]+)"(?:\s+@(\w+))?/g)) {
+      if (entry[1] === pkgPath) return entry[2] || pkgPath.split("/").pop()
+    }
+  }
+  return null
 }
 function packageRef(pkgPath) {
   const names = [pkgPath.replace(/\//g, "\\/")]
@@ -77,12 +83,13 @@ const EDITOR_TOKENS = {
   "LineView": /\bLineView\b/g,
   "EvArg": /\bEvArg\b/g,
   "Handler": /\bHandler\b/g,
-  ".cm": /\.cm\b/g,
+  ".cm": /\.cm\b|\bcm\s*:/g,
   "@mode": packageRef("bobzhang/codemirror/mode"),
 }
 const JS_TOKENS = {
   "@js": packageRef("bobzhang/codemirror/js"),
-  'extern "js"': /\bextern\s+"js"/g,
+  // `extern "js" fn ...` and `fn f() -> T = "module" "name"`.
+  'extern "js"': /\bextern\s+"js"|=\s*\uE000\s+\uE000/g,
 }
 // Document files may use neither; adapters may use JavaScript but not editor
 // types, since they move with the document code.
@@ -91,37 +98,58 @@ const FORBIDDEN_ADAPTER = EDITOR_TOKENS
 
 // Known uses, with exact counts and the plan that removes them.
 const ALLOWED = {
-  "doc.mbt": { "@mode": 8 },
+  "doc.mbt": { "@mode": 8, ".cm": 1 },
   "line.mbt": { "@mode": 1 },
-  "doc_types.mbt": { "@mode": 3, "Editor": 1 },
+  "doc_types.mbt": { "@mode": 3, "Editor": 1, ".cm": 1 },
   "doc_host.mbt": { ".cm": 1 },
 }
 // Why: `@mode` is the mode dependency (Doc.mode, Doc.mode_option,
-// Line.state_after) to decide before Phase B. `Editor` is the `Doc.cm` field
-// and `.cm` is `Doc::host` reading it; both become a stored host plus a
-// core-side editor lookup when Doc moves.
+// Line.state_after), to be removed by making the mode contract portable. The
+// `Doc.cm` field accounts for the rest: its declaration (`Editor` and `cm :`
+// in doc_types.mbt), its `cm: None` initializer in doc.mbt, and `Doc::host`
+// reading it. They become a stored host plus a core-side editor lookup when
+// Doc moves.
 
-// The code in a string literal starting at `i` (just after the opening
-// quote): the expressions of its `\{...}` interpolations. Returns the code and
-// the index after the closing quote (or the end of the line).
-function interpolations(line, i, quote) {
+// A string literal's text becomes this placeholder (so two adjacent literals,
+// as in a foreign import `= "module" "name"`, stay visible); the expressions
+// in its `\{...}` interpolations are kept as code.
+const STR = "\uE000"
+
+// Scan a string literal starting just after its opening `quote`. Returns the
+// code of its interpolations and the index after the closing quote (or the
+// end of the line).
+function stringLiteral(line, i, quote) {
   let code = ""
   while (i < line.length && line[i] !== quote) {
     if (line[i] === "\\" && line[i + 1] === "{") {
-      let depth = 1, j = i + 2
-      while (j < line.length && depth > 0) {
-        if (line[j] === "{") depth++
-        else if (line[j] === "}") depth--
-        if (depth > 0) code += line[j]
-        j++
-      }
-      code += " "
-      i = j
+      const [inner, next] = expression(line, i + 2)
+      code += " " + inner + " "
+      i = next
     } else {
       i += line[i] === "\\" ? 2 : 1
     }
   }
   return [code, i + 1]
+}
+
+// Scan an interpolated expression up to its closing brace, respecting nested
+// string and character literals. Returns its code and the index after it.
+function expression(line, i) {
+  let depth = 1, code = ""
+  while (i < line.length) {
+    const c = line[i]
+    if (c === '"' || c === "'") {
+      const [inner, next] = stringLiteral(line, i + 1, c)
+      code += " " + STR + " " + inner
+      i = next
+      continue
+    }
+    if (c === "{") depth++
+    else if (c === "}" && --depth === 0) return [code, i + 1]
+    code += c
+    i++
+  }
+  return [code, i]
 }
 
 // Keep only code: drop comments and string text, but keep the expressions in
@@ -133,7 +161,7 @@ function codeOnly(src) {
     if (/^\s*#\|/.test(line)) { out += "\n"; continue }
     const dollar = line.match(/^(\s*)\$\|/)
     if (dollar) {
-      out += interpolations(line + "\n", dollar[0].length, "\n")[0] + "\n"
+      out += stringLiteral(line, dollar[0].length, "\n")[0] + "\n"
       continue
     }
     let i = 0, code = ""
@@ -142,13 +170,14 @@ function codeOnly(src) {
       if (c === "/" && line[i + 1] === "/") break
       if (c === '"' && /\bextern\s*$/.test(code)) {
         const close = line.indexOf('"', i + 1)
+        if (close === -1) { code += line.slice(i); break }
         code += line.slice(i, close + 1)
         i = close + 1
         continue
       }
       if (c === '"' || c === "'") {
-        const [inner, next] = interpolations(line, i + 1, c)
-        code += " " + inner + " "
+        const [inner, next] = stringLiteral(line, i + 1, c)
+        code += " " + STR + " " + inner + " "
         i = next
         continue
       }
@@ -164,16 +193,23 @@ function count(code, re) {
   return (code.match(re) || []).length
 }
 
-// The checker checks itself first: each sample must give these counts.
+// The checker checks itself first: each sample must give these counts. The
+// samples use the JS package's current alias.
+const JS = "@" + (aliasOf("bobzhang/codemirror/js") || "js")
 const SELF_TEST = [
   ['fn f(cm : Editor) -> Unit { () }', "Editor", 1],
-  ['// an Editor in a comment\nlet s = "Editor @js .cm"', "Editor", 0],
-  ['let s = "Editor @js .cm"', "@js", 0],
+  ['// an Editor in a comment\nlet s = "Editor ' + JS + ' .cm"', "Editor", 0],
+  ['let s = "Editor ' + JS + ' .cm"', "@js", 0],
   ['extern "js" fn now() -> Double = "() => Date.now()"', 'extern "js"', 1],
-  ['let s = "time: \\{@js.now()}"', "@js", 1],
-  ['let s =\n  $|time: \\{@js.now()}\n  #|raw \\{@js.now()}', "@js", 1],
+  ['fn clock() -> Double = "Date" "now"', 'extern "js"', 1],
+  ['let s = "time: \\{' + JS + '.now()}"', "@js", 1],
+  ['let s = "\\{f("Editor")}"', "Editor", 0],
+  ["let s = \"\\{if c == '}' { " + JS + ".now() } else { 0.0 }}\"", "@js", 1],
+  ['let s =\n  $|time: \\{' + JS + '.now()}\n  #|raw \\{' + JS + '.now()}', "@js", 1],
   ['let t = @bobzhang/codemirror/js.now()', "@js", 1],
   ['fn g(h : DocHandler) -> Unit { () }', "Handler", 0],
+  ['if doc is { cm: Some(_), .. } { () }', ".cm", 1],
+  ['extern "js', 'extern "js"', 0],
 ]
 
 const problems = []
