@@ -45,14 +45,13 @@ fn filter_change(doc : Doc, change : ChangeObj, update : Bool) -> ChangeObj? {
     doc,
   }
   doc.emitter.signal("beforeChange", [DocArg(doc), BeforeChangeArg(obj)])
-  match doc.cm {
-    Some(cm) =>
-      cm.emitter.signal("beforeChange", [Ed(cm), BeforeChangeArg(obj)])
+  match doc.host() {
+    Some(host) => host.signal_before_change(obj)
     None => ()
   }
   if obj.canceled {
-    match doc.cm {
-      Some(cm) => cm.cur_op.unwrap().update_input = 2
+    match doc.host() {
+      Some(host) => host.change_canceled()
       None => ()
     }
     return None
@@ -63,8 +62,8 @@ fn filter_change(doc : Doc, change : ChangeObj, update : Bool) -> ChangeObj? {
 ///|
 fn has_before_change(doc : Doc) -> Bool {
   doc.emitter.has_handler("beforeChange") ||
-  (match doc.cm {
-    Some(cm) => cm.emitter.has_handler("beforeChange")
+  (match doc.host() {
+    Some(host) => host.has_handler("beforeChange")
     None => false
   })
 }
@@ -77,12 +76,14 @@ fn make_change(
   change : ChangeObj,
   ignore_read_only~ : Bool = false,
 ) -> Unit {
-  match doc.cm {
-    Some(cm) => {
-      if cm.cur_op is None {
-        return run_in_op(cm, () => make_change(doc, change, ignore_read_only~))
+  match doc.host() {
+    Some(host) => {
+      if !host.in_operation() {
+        return host.run_in_operation(() => {
+          make_change(doc, change, ignore_read_only~)
+        })
       }
-      if cm.state.suppress_edits {
+      if host.suppress_edits() {
         return
       }
     }
@@ -136,8 +137,8 @@ fn make_change_inner(doc : Doc, change : ChangeObj) -> Unit {
     doc,
     change,
     sel_after,
-    match doc.cm {
-      Some(cm) => cm.cur_op.unwrap().id
+    match doc.host() {
+      Some(host) => host.operation_id().unwrap()
       None => -1
     },
   )
@@ -169,8 +170,8 @@ fn make_change_from_history(
   type_ : String,
   allow_selection_only~ : Bool = false,
 ) -> Unit {
-  let suppress = match doc.cm {
-    Some(cm) => cm.state.suppress_edits
+  let suppress = match doc.host() {
+    Some(host) => host.suppress_edits()
     None => false
   }
   if suppress && !allow_selection_only {
@@ -317,10 +318,10 @@ fn make_change_single_doc(
   spans : Array[Array[MarkedSpan]?]?,
   clip_saved_selection~ : Bool = false,
 ) -> Unit {
-  match doc.cm {
-    Some(cm) =>
-      if cm.cur_op is None {
-        return run_in_op(cm, () => {
+  match doc.host() {
+    Some(host) =>
+      if !host.in_operation() {
+        return host.run_in_operation(() => {
           make_change_single_doc(
             doc,
             change,

@@ -131,9 +131,8 @@ fn filter_selection_change(
 ) -> Selection {
   let obj : BeforeSelectionChange = { ranges: sel.ranges, origin, doc, }
   doc.emitter.signal("beforeSelectionChange", [DocArg(doc), BeforeSel(obj)])
-  match doc.cm {
-    Some(cm) =>
-      cm.emitter.signal("beforeSelectionChange", [Ed(cm), BeforeSel(obj)])
+  match doc.host() {
+    Some(host) => host.signal_before_selection_change(obj)
     None => ()
   }
   if !physical_equal(obj.ranges, sel.ranges) {
@@ -174,8 +173,8 @@ pub fn set_selection(
   add_selection_to_history(
     doc,
     doc.sel,
-    match doc.cm {
-      Some(cm) => cm.cur_op.map(o => o.id).unwrap_or(-1)
+    match doc.host() {
+      Some(host) => host.operation_id().unwrap_or(-1)
       None => -1
     },
     origin,
@@ -231,8 +230,8 @@ fn set_selection_no_undo(
 ) -> Unit {
   let mut sel = sel
   if doc.emitter.has_handler("beforeSelectionChange") ||
-    (match doc.cm {
-      Some(cm) => cm.emitter.has_handler("beforeSelectionChange")
+    (match doc.host() {
+      Some(host) => host.has_handler("beforeSelectionChange")
       None => false
     }) {
     sel = filter_selection_change(doc, sel, origin)
@@ -264,13 +263,8 @@ fn set_selection_inner(doc : Doc, sel : Selection) -> Unit {
     return
   }
   doc.sel = sel
-  match doc.cm {
-    Some(cm) => {
-      let op = cm.cur_op.unwrap()
-      op.update_input = 1
-      op.selection_changed = true
-      signal_cursor_activity(cm)
-    }
+  match doc.host() {
+    Some(host) => host.selection_changed()
     None => ()
   }
   signal_later(doc.emitter, "cursorActivity", [DocArg(doc)])

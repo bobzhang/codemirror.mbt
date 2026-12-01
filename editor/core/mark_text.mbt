@@ -280,20 +280,8 @@ pub fn TextMarker::changed(self : TextMarker) -> Unit {
 ///|
 fn TextMarker::attach_line(self : TextMarker, line : Line) -> Unit {
   if self.lines.length() == 0 {
-    match self.doc.cm {
-      Some(cm) =>
-        match cm.cur_op {
-          Some(op) => {
-            let hidden = op.maybe_hidden_markers
-            if hidden is None || index_of_phys(hidden.unwrap(), self) == -1 {
-              match op.maybe_unhidden_markers {
-                Some(arr) => arr.push(self)
-                None => op.maybe_unhidden_markers = Some([self])
-              }
-            }
-          }
-          None => ()
-        }
+    match self.doc.host() {
+      Some(host) => host.marker_maybe_unhidden(self)
       None => ()
     }
   }
@@ -307,16 +295,8 @@ fn TextMarker::detach_line(self : TextMarker, line : Line) -> Unit {
     self.lines.remove(i) |> ignore
   }
   if self.lines.length() == 0 {
-    match self.doc.cm {
-      Some(cm) =>
-        match cm.cur_op {
-          Some(op) =>
-            match op.maybe_hidden_markers {
-              Some(arr) => arr.push(self)
-              None => op.maybe_hidden_markers = Some([self])
-            }
-          None => ()
-        }
+    match self.doc.host() {
+      Some(host) => host.marker_maybe_hidden(self)
       None => ()
     }
   }
@@ -364,10 +344,12 @@ fn mark_text(
     return mark_text_shared(doc, from, to, options, type_)
   }
   // Ensure we are in an operation.
-  match doc.cm {
-    Some(cm) =>
-      if cm.cur_op is None {
-        return run_in_op(cm, () => mark_text(doc, from, to, options, type_))
+  match doc.host() {
+    Some(host) =>
+      if !host.in_operation() {
+        return doc.ensure_operation_val(() => {
+          mark_text(doc, from, to, options, type_)
+        })
       }
     None => ()
   }
