@@ -245,7 +245,7 @@ fn mode_of_js(js_mode : JsVal, fresh~ : Bool = false) -> @mode.Mode {
     has_indent=has_method(js_mode, "indent"),
     electric_chars?=js_prop_str(js_mode, "electricChars"),
     electric_input?=if ei.is_regexp() {
-      Some(@js.RegExp::from_jsval(ei))
+      Some(@mode.ElectricInput::from_regexp(@js.RegExp::from_jsval(ei)))
     } else {
       None
     },
@@ -287,11 +287,15 @@ fn state_to_js(st : &@mode.ModeState) -> JsVal {
     raw,
     k => {
       match st.get_foreign(k) {
-        Some(v) => v
+        Some(v) => v.to_jsval()
         None => js_of_json(st.get(k))
       }
     },
-    (k, v) => if !st.set_foreign(k, v) { st.set(k, json_of(v)) },
+    (k, v) => {
+      if !st.set_foreign(k, @mode.Foreign::from_jsval(v)) {
+        st.set(k, json_of(v))
+      }
+    },
   )
 }
 
@@ -416,7 +420,7 @@ fn mode_to_js(m : @mode.Mode) -> JsVal {
   }
   set_opt("electricChars", m.electric_chars)
   match m.electric_input {
-    Some(re) => facade.set("electricInput", re.to_jsval())
+    Some(re) => facade.set("electricInput", re.to_regexp().to_jsval())
     None => ()
   }
   set_opt("lineComment", m.line_comment)

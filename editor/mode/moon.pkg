@@ -8,6 +8,7 @@ supported_targets = "js"
 options(
   targets: {
     "foreign_js.mbt": [ "js" ],
+    "handles_js.mbt": [ "js" ],
     "helpers_js.mbt": [ "js" ],
     "multiplex_js.mbt": [ "js" ],
     "stream_regexp_js.mbt": [ "js" ],

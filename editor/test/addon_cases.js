@@ -908,6 +908,43 @@ ADDON_CASES.mode_addons = async place => {
   return out.join(" | ")
 }
 ADDON_UPSTREAM.push('addon/mode/overlay.js', 'addon/mode/multiplex.js', 'addon/mode/simple.js', 'addon/mode/loadmode.js')
+// A mode's electricInput is the regexp object the mode supplied, and typing
+// text that completes it re-indents the line.
+ADDON_CASES.electric_input_identity = place => {
+  const out = []
+  const simpleRe = /^\s*\}$/
+  CodeMirror.defineSimpleMode("addontest-electric-simple", {
+    start: [{regex: /\{/, indent: true}, {regex: /\}/, dedent: true}, {regex: /./, token: "variable"}],
+    meta: {electricInput: simpleRe}
+  })
+  const jsRe = /^\s*end$/g
+  CodeMirror.defineMode("addontest-electric-js", config => ({
+    startState: () => ({depth: 0}),
+    token(stream, state) {
+      if (stream.match(/^begin\b/)) { state.depth++; return "keyword" }
+      if (stream.match(/^end\b/)) { state.depth = Math.max(0, state.depth - 1); return "keyword" }
+      stream.next(); return null
+    },
+    indent(state, textAfter) { return config.indentUnit * (state.depth - (/^\s*end/.test(textAfter) ? 1 : 0)) },
+    electricInput: jsRe
+  }))
+  for (const [name, re, value, keys] of [
+    ["addontest-electric-simple", simpleRe, "{\n  x\n      ", ["}"]],
+    ["addontest-electric-js", jsRe, "begin\n  x\n      en", ["d", {key: "Enter"}, "e", "n", "d"]],
+  ]) {
+    const cm = CodeMirror(place, {value, mode: name, indentUnit: 2})
+    const mode = cm.getMode()
+    out.push([name, mode.electricInput === re, mode.electricInput === CodeMirror.getMode({}, name).electricInput])
+    cm.setCursor(2, value.split("\n")[2].length)
+    const steps = []
+    for (const k of keys) { press(cm, [k]); steps.push(JSON.stringify(cm.getValue())) }
+    out.push(steps.join(" "), re.lastIndex)
+    cm.getWrapperElement().remove()
+  }
+  const js = CodeMirror.getMode({}, "javascript").electricInput
+  out.push(js instanceof RegExp, js.source, js === CodeMirror.getMode({}, "javascript").electricInput)
+  return JSON.stringify(out)
+}
 
 // ---- merge ----
 // A small deterministic stand-in for the diff_match_patch library (character

@@ -20,7 +20,7 @@ pub fn register() -> Unit {
       tlv=spec.get_string("dialect") == Some("tlv"),
       no_indent_keywords=disabled,
     )
-    let electric_input = @js.RegExp::new(
+    let electric_input = @mode.ElectricInput::new(
       "[{}()\\[\\]]|(" + template.closing_keywords().join("|") + ")$",
     )
     @mode.Mode::new(

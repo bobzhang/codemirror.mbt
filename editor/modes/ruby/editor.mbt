@@ -39,7 +39,9 @@ pub fn ruby_mode(
     "ruby",
     _ => EditorState(@shared.State::new(indent_unit=config.indent_unit)),
     has_indent=true,
-    electric_input=@js.RegExp::new("^\\s*(?:end|rescue|elsif|else|\\})$"),
+    electric_input=@mode.ElectricInput::new(
+      "^\\s*(?:end|rescue|elsif|else|\\})$",
+    ),
     line_comment="#",
     props={ "fold": Json::string("indent") },
   )

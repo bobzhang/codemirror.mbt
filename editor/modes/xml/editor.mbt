@@ -47,7 +47,7 @@ pub fn xml_mode(config : @mode.ModeConfig, spec : @mode.ModeSpec) -> @mode.Mode 
     "xml",
     base => EditorState(template.start_for_editor(base_indent=base)),
     has_indent=true,
-    electric_input=@js.RegExp::new("<\\/[\\s\\w:]+>$"),
+    electric_input=@mode.ElectricInput::new("<\\/[\\s\\w:]+>$"),
     block_comment_start="<!--",
     block_comment_end="-->",
     helper_type=if html { "html" } else { "xml" },

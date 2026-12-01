@@ -68,7 +68,9 @@ pub fn javascript_mode(
     "javascript",
     base => EditorState(start(base)),
     has_indent=true,
-    electric_input=@js.RegExp::new("^\\s*(?:case .*?:|default:|\\{|\\})$"),
+    electric_input=@mode.ElectricInput::new(
+      "^\\s*(?:case .*?:|default:|\\{|\\})$",
+    ),
     block_comment_start?=if json { None } else { Some("/*") },
     block_comment_end?=if json { None } else { Some("*/") },
     block_comment_continue?=if json { None } else { Some(" * ") },

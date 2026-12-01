@@ -19,12 +19,11 @@ pub(open) trait ModeState {
   fn get(Self, String) -> Json = _
   /// Update a named field of the state (for foreign code that writes state).
   fn set(Self, String, Json) -> Unit = _
-  /// Read a field holding a JavaScript value (such as a tokenizer function
+  /// Read a field holding a foreign value (such as a tokenizer function
   /// installed by a JavaScript hook). `None` falls back to `get`.
-  fn get_foreign(Self, String) -> @js.JsVal? = _
-  /// Store a JavaScript value in a field. Returns false to fall back to
-  /// `set`.
-  fn set_foreign(Self, String, @js.JsVal) -> Bool = _
+  fn get_foreign(Self, String) -> Foreign? = _
+  /// Store a foreign value in a field. Returns false to fall back to `set`.
+  fn set_foreign(Self, String, Foreign) -> Bool = _
 }
 
 ///|
@@ -61,6 +60,19 @@ impl ModeState with fn inner_mode(_) {
 impl ModeState with fn get(_, _) {
   Json::null()
 }
+
+///|
+/// A value owned by the host language, such as a JavaScript function that a
+/// hook stores in a mode state. The mode package only passes it through.
+#external
+pub type Foreign
+
+///|
+/// The pattern that, matched against the text before the cursor, makes typing
+/// re-indent the line (the mode's `electricInput`). On JavaScript it is a
+/// `RegExp`.
+#external
+pub type ElectricInput
 
 ///|
 /// Configuration passed to mode factories (a subset of the editor options).
@@ -180,7 +192,7 @@ pub(all) struct Mode {
   /// Whether the mode can compute indentation.
   has_indent : Bool
   mut electric_chars : String?
-  mut electric_input : @js.RegExp?
+  mut electric_input : ElectricInput?
   mut line_comment : String?
   mut block_comment_start : String?
   mut block_comment_end : String?
@@ -205,7 +217,7 @@ pub fn Mode::new(
   has_inner_mode~ : Bool = false,
   has_indent~ : Bool = false,
   electric_chars? : String,
-  electric_input? : @js.RegExp,
+  electric_input? : ElectricInput,
   line_comment? : String,
   block_comment_start? : String,
   block_comment_end? : String,

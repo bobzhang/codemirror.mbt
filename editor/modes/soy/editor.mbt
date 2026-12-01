@@ -128,7 +128,7 @@ pub fn register() -> Unit {
       },
       has_indent=true,
       has_inner_mode=true,
-      electric_input=@js.RegExp::new(
+      electric_input=@mode.ElectricInput::new(
         "^\\s*\\{(\\/|\\/template|\\/deltemplate|\\/switch|fallbackmsg|elseif|else|case|default|ifempty|\\/literal\\})$",
       ),
       line_comment="//",

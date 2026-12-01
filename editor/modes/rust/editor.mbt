@@ -46,7 +46,7 @@ pub fn register() -> Unit {
       _ => Editor::{ state: State::new(indent_unit=config.indent_unit), },
       has_inner_mode=true,
       has_indent=true,
-      electric_input=@js.RegExp::new("^\\s*\\}$"),
+      electric_input=@mode.ElectricInput::new("^\\s*\\}$"),
       line_comment="//",
       block_comment_start="/*",
       block_comment_end="*/",

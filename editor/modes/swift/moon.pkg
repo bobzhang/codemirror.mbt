@@ -6,7 +6,6 @@ import {
 import {
   "bobzhang/codemirror/internal/lexer",
   "bobzhang/codemirror/tokenizer",
-  "bobzhang/codemirror/js",
   "bobzhang/codemirror/mode",
 }
 
