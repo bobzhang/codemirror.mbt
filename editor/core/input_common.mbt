@@ -153,7 +153,9 @@ fn trigger_electric(cm : Editor, inserted : String) -> Unit {
       None =>
         match mode.electric_input {
           Some(re) =>
-            if re.matches(
+            if re
+              .to_regexp()
+              .matches(
                 slice(
                   get_line(cm.doc, range.head.line).text,
                   0,

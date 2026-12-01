@@ -37,7 +37,7 @@ pub fn register() -> Unit {
       "julia",
       _ => Editor::{ state: State::new(indent_unit=config.indent_unit), },
       has_indent=true,
-      electric_input=@js.RegExp::new("\\b(end|else|catch|finally)\\b"),
+      electric_input=@mode.ElectricInput::new("\\b(end|else|catch|finally)\\b"),
       block_comment_start="#=",
       block_comment_end="=#",
       line_comment="#",

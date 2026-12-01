@@ -28,7 +28,7 @@ pub fn register() -> Unit {
       "oz",
       _ => Editor::{ state: State::new(indent_unit=config.indent_unit), },
       has_indent=true,
-      electric_input=@js.RegExp::new(
+      electric_input=@mode.ElectricInput::new(
         "[\\[\\]]|(" + all_closings.join("|") + ")$",
       ),
       line_comment="%",

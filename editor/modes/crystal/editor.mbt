@@ -33,7 +33,7 @@ pub fn register() -> Unit {
       "crystal",
       _ => Editor::{ lex: @shared.State::new(), unit: config.indent_unit, },
       has_indent=true,
-      electric_input=@js.RegExp::new(
+      electric_input=@mode.ElectricInput::new(
         "(?:\\)|\\}|\\]|end|else|elsif|rescue|ensure)$",
       ),
       line_comment="#",

@@ -124,7 +124,7 @@ pub fn swift_mode(
       st
     },
     has_indent=true,
-    electric_input=@js.RegExp::new("^\\s*[\\)\\}\\]]$"),
+    electric_input=@mode.ElectricInput::new("^\\s*[\\)\\}\\]]$"),
     line_comment="//",
     block_comment_start="/*",
     block_comment_end="*/",

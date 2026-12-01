@@ -118,7 +118,7 @@ pub fn python_mode(
     "python",
     base => EditorState(start(base)),
     has_indent=true,
-    electric_input=@js.RegExp::new(
+    electric_input=@mode.ElectricInput::new(
       "^\\s*([\\}\\]\\)]|else:|elif |except |finally:)$",
     ),
     line_comment="#",

@@ -57,7 +57,7 @@ pub fn lua_mode(config : @mode.ModeConfig, spec : @mode.ModeSpec) -> @mode.Mode 
       editor
     },
     has_indent=true,
-    electric_input=@js.RegExp::new("^\\s*(?:end|until|else|\\)|\\})$"),
+    electric_input=@mode.ElectricInput::new("^\\s*(?:end|until|else|\\)|\\})$"),
     line_comment="--",
     block_comment_start="--[[",
     block_comment_end="]]",

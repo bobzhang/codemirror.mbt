@@ -31,19 +31,24 @@ let native_keys : Array[String] = [
 ///|
 impl @mode.ModeState for Editor with fn get_foreign(self, key) {
   if key == "tokenize" {
-    return if self.state.has_continuation() { self.continuation } else { None }
+    return if self.state.has_continuation() {
+      self.continuation.map(@mode.Foreign::from_jsval)
+    } else {
+      None
+    }
   }
   if native_keys.contains(key) {
     return None
   }
   match self.extra {
-    Some(e) => Some(e.get(key))
-    None => Some(JsVal::undefined())
+    Some(e) => Some(@mode.Foreign::from_jsval(e.get(key)))
+    None => Some(@mode.Foreign::from_jsval(JsVal::undefined()))
   }
 }
 
 ///|
 impl @mode.ModeState for Editor with fn set_foreign(self, key, value) {
+  let value = value.to_jsval()
   if key == "tokenize" {
     let active = value.is_function()
     self.state.set_continuation(active)
@@ -115,12 +120,14 @@ fn spec_function(spec : @mode.ModeSpec, key : String) -> JsVal? {
 }
 
 ///|
-let electric_switch_re : @js.RegExp = @js.RegExp::new(
+let electric_switch_re : @mode.ElectricInput = @mode.ElectricInput::new(
   "^\\s*(?:case .*?:|default:|\\{\\}?|\\})$",
 )
 
 ///|
-let electric_brace_re : @js.RegExp = @js.RegExp::new("^\\s*[{}]$")
+let electric_brace_re : @mode.ElectricInput = @mode.ElectricInput::new(
+  "^\\s*[{}]$",
+)
 
 ///|
 /// Create a clike mode. The `dialect` option selects one of the built-in

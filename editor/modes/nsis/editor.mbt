@@ -46,7 +46,7 @@ pub fn register() -> Unit {
       "nsis",
       _ => Editor::{ state: State::new(indent_unit=config.indent_unit), },
       has_indent=true,
-      electric_input=@js.RegExp::new(
+      electric_input=@mode.ElectricInput::new(
         "^\\s*((Function|PageEx|Section|Section(Group)?)End|(\\!(endif|macroend))|\\$\\{(End(If|Unless|While)|Loop(Until)|Next)\\})$",
         flags="i",
       ),

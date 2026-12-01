@@ -452,7 +452,7 @@ pub fn simple_mode(
     },
     has_inner_mode=true,
     has_indent=true,
-    electric_input?=meta.electric_input,
+    electric_input?=meta.electric_input.map(@mode.ElectricInput::from_regexp),
     electric_chars?=meta.electric_chars,
     line_comment?=meta.line_comment,
     block_comment_start?=meta.block_comment_start,

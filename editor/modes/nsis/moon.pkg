@@ -6,7 +6,6 @@ import {
 import {
   "bobzhang/codemirror-lang/tokenizer",
   "bobzhang/codemirror/mode",
-  "bobzhang/codemirror/js",
 }
 
 supported_targets = "js+native+wasm-gc"

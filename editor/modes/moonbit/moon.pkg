@@ -6,7 +6,6 @@ import {
 #cfg(target="js")
 import {
   "bobzhang/codemirror/mode",
-  "bobzhang/codemirror/js",
 }
 
 supported_targets = "js+native+wasm-gc"

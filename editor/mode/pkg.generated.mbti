@@ -69,6 +69,17 @@ pub(all) enum Delim {
   Re(@js.RegExp)
 }
 
+#external
+pub type ElectricInput
+pub fn ElectricInput::from_regexp(@js.RegExp) -> Self
+pub fn ElectricInput::new(String, flags? : String) -> Self
+pub fn ElectricInput::to_regexp(Self) -> @js.RegExp
+
+#external
+pub type Foreign
+pub fn Foreign::from_jsval(@js.JsVal) -> Self
+pub fn Foreign::to_jsval(Self) -> @js.JsVal
+
 pub(all) struct ForeignBridge {
   deref : (@json.Json) -> @js.JsVal?
   call : (@js.JsVal, StringStream, &ModeState, Array[@js.JsVal]) -> @js.JsVal
@@ -91,7 +102,7 @@ pub(all) struct Mode {
   has_inner_mode : Bool
   has_indent : Bool
   mut electric_chars : String?
-  mut electric_input : @js.RegExp?
+  mut electric_input : ElectricInput?
   mut line_comment : String?
   mut block_comment_start : String?
   mut block_comment_end : String?
@@ -104,7 +115,7 @@ pub(all) struct Mode {
   stream_funcs : Map[String, (StringStream, &ModeState) -> @json.Json]
 }
 pub fn Mode::get_prop(Self, String) -> @json.Json?
-pub fn Mode::new(String, (Int32) -> &ModeState, has_state? : Bool, has_inner_mode? : Bool, has_indent? : Bool, electric_chars? : String, electric_input? : @js.RegExp, line_comment? : String, block_comment_start? : String, block_comment_end? : String, block_comment_lead? : String, block_comment_continue? : String, flatten_spans? : Bool, helper_type? : String, props? : Map[String, @json.Json]) -> Self
+pub fn Mode::new(String, (Int32) -> &ModeState, has_state? : Bool, has_inner_mode? : Bool, has_indent? : Bool, electric_chars? : String, electric_input? : ElectricInput, line_comment? : String, block_comment_start? : String, block_comment_end? : String, block_comment_lead? : String, block_comment_continue? : String, flatten_spans? : Bool, helper_type? : String, props? : Map[String, @json.Json]) -> Self
 pub fn Mode::stateless(String, (StringStream) -> String?) -> Self
 
 pub(all) struct ModeConfig {
@@ -180,6 +191,6 @@ pub(open) trait ModeState {
   fn inner_mode(Self) -> (Mode, &ModeState)? = _
   fn get(Self, String) -> @json.Json = _
   fn set(Self, String, @json.Json) -> Unit = _
-  fn get_foreign(Self, String) -> @js.JsVal? = _
-  fn set_foreign(Self, String, @js.JsVal) -> Bool = _
+  fn get_foreign(Self, String) -> Foreign? = _
+  fn set_foreign(Self, String, Foreign) -> Bool = _
 }
