@@ -57,7 +57,7 @@ function aliasOf(pkgPath) {
   // Production import blocks only: skip `import { ... } for "test"`.
   for (const block of pkg.matchAll(/import\s*\{([^}]*)\}(\s*for\s*"[^"]*")?/g)) {
     if (block[2]) continue
-    for (const entry of block[1].matchAll(/"([^"]+)"(?:\s+@(\w+))?/g)) {
+    for (const entry of block[1].matchAll(/"([^"]+)"(?:\s+@([\w-]+))?/g)) {
       if (entry[1] === pkgPath) return entry[2] || pkgPath.split("/").pop()
     }
   }
@@ -67,7 +67,7 @@ function packageRef(pkgPath) {
   const names = [pkgPath.replace(/\//g, "\\/")]
   const alias = aliasOf(pkgPath)
   if (alias) names.push(alias)
-  return new RegExp("@(?:" + names.join("|") + ")\\b", "g")
+  return new RegExp("@(?:" + names.join("|") + ")(?![\\w-])", "g")
 }
 
 // Identifiers document code must not use (as whole words, in code). Editor
@@ -83,13 +83,14 @@ const EDITOR_TOKENS = {
   "LineView": /\bLineView\b/g,
   "EvArg": /\bEvArg\b/g,
   "Handler": /\bHandler\b/g,
-  ".cm": /\.cm\b|\bcm\s*:/g,
+  // `.cm`, `{ cm: ... }` and the shorthand `{ cm, .. }`.
+  ".cm": /\.cm\b|\bcm\s*:|[{,]\s*cm\s*(?=[,}])/g,
   "@mode": packageRef("bobzhang/codemirror/mode"),
 }
 const JS_TOKENS = {
   "@js": packageRef("bobzhang/codemirror/js"),
   // `extern "js" fn ...` and `fn f() -> T = "module" "name"`.
-  'extern "js"': /\bextern\s+"js"|=\s*\uE000\s+\uE000/g,
+  'extern "js"': /\bextern\s+"js"|\bfn\b[^\n{]*?=[ \t]*\uE000[ \t]+\uE000/g,
 }
 // Document files may use neither; adapters may use JavaScript but not editor
 // types, since they move with the document code.
@@ -210,6 +211,9 @@ const SELF_TEST = [
   ['fn g(h : DocHandler) -> Unit { () }', "Handler", 0],
   ['if doc is { cm: Some(_), .. } { () }', ".cm", 1],
   ['extern "js', 'extern "js"', 0],
+  ['let { cm, .. } = doc', ".cm", 1],
+  ['let prefix = "line"\n"\\{prefix}:"', 'extern "js"', 0],
+  ['let u = ' + JS + '-utils.f()', "@js", 0],
 ]
 
 const problems = []
@@ -228,6 +232,15 @@ for (const f of classified) {
 }
 for (const f of present) {
   if (!seen.has(f)) problems.push(`${f} is not classified as document, adapter or editor code`)
+}
+
+// Every allowance must belong to a scanned file and one of its tokens.
+for (const [f, tokens] of Object.entries(ALLOWED)) {
+  const forbidden = DOCUMENT.includes(f) ? FORBIDDEN_DOCUMENT : f in ADAPTERS ? FORBIDDEN_ADAPTER : null
+  if (!forbidden) { problems.push(`ALLOWED lists ${f}, which is not a scanned file`); continue }
+  for (const name of Object.keys(tokens)) {
+    if (!(name in forbidden)) problems.push(`ALLOWED lists ${name} for ${f}, which is not checked there`)
+  }
 }
 
 const scans = [
