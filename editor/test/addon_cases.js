@@ -932,7 +932,9 @@ ADDON_CASES.electric_input_identity = place => {
     ["addontest-electric-simple", simpleRe, "{\n  x\n      ", ["}"]],
     ["addontest-electric-js", jsRe, "begin\n  x\n      en", ["d", {key: "Enter"}, "e", "n", "d"]],
   ]) {
-    const cm = CodeMirror(place, {value, mode: name, indentUnit: 2})
+    // With contenteditable input, a keypress goes through applyTextInput,
+    // which checks electricInput; the textarea's synthetic keypress does not.
+    const cm = CodeMirror(place, {value, mode: name, indentUnit: 2, inputStyle: "contenteditable"})
     const mode = cm.getMode()
     out.push([name, mode.electricInput === re, mode.electricInput === CodeMirror.getMode({}, name).electricInput])
     cm.setCursor(2, value.split("\n")[2].length)
