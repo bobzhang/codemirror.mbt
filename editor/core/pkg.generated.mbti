@@ -4,6 +4,7 @@ package "bobzhang/codemirror/core"
 import {
   "bobzhang/codemirror/js",
   "bobzhang/codemirror/mode",
+  "bobzhang/codemirror/model",
   "bobzhang/codemirror/selection",
   "moonbitlang/core/debug",
   "moonbitlang/core/json",
@@ -96,7 +97,7 @@ pub fn get_line(Doc, Int32) -> Line
 
 pub fn get_lines(Doc, Int32, Int32) -> Array[String]
 
-pub fn get_order(Line, String) -> BidiOrder
+pub fn get_order(Line, String) -> @model.BidiOrder
 
 pub fn get_registered_helper(String, String) -> @js.JsVal?
 
@@ -239,19 +240,6 @@ pub struct BeforeSelectionChange {
 pub fn BeforeSelectionChange::origin(Self) -> String?
 pub fn BeforeSelectionChange::ranges(Self) -> Array[@selection.Range]
 pub fn BeforeSelectionChange::update(Self, Array[@selection.Range]) -> Unit
-
-pub(all) enum BidiOrder {
-  NotComputed
-  Ltr
-  Parts(Array[BidiSpan])
-}
-
-#derive(@debug.Debug)
-pub struct BidiSpan {
-  level : Int32
-  mut from : Int32
-  mut to : Int32
-}
 
 pub struct ChangeEvent {
   changes : Array[HistChange]
@@ -808,7 +796,7 @@ pub struct Line {
   mut state_after : SavedContext?
   mut styles : LineStyles?
   mut style_classes : StyleClasses?
-  mut order : BidiOrder
+  mut order : @model.BidiOrder
   mut gutter_markers : Map[String, @js.Node]?
   mut text_class : String?
   mut bg_class : String?
@@ -1225,6 +1213,10 @@ pub struct VisibleLines {
 }
 
 // Type aliases
+pub using @model {type BidiOrder}
+
+pub using @model {type BidiSpan}
+
 pub type Command = (Editor) -> Unit raise
 
 pub type Handler = (Array[EvArg]) -> Unit

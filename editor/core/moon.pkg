@@ -2,6 +2,7 @@ import {
   "bobzhang/codemirror/js",
   "bobzhang/codemirror/mode",
   "bobzhang/codemirror/selection",
+  "bobzhang/codemirror/model",
   "bobzhang/codemirror/internal/text" @line_text,
 }
 

@@ -21,22 +21,6 @@ pub struct Line {
 }
 
 ///|
-/// Cached bidi ordering of a line.
-pub(all) enum BidiOrder {
-  NotComputed
-  Ltr
-  Parts(Array[BidiSpan])
-}
-
-///|
-#derive(Debug)
-pub struct BidiSpan {
-  level : Int32
-  mut from : Int32
-  mut to : Int32
-}
-
-///|
 /// The highlighting info for a line: a mode generation followed by
 /// (end, style) pairs.
 pub struct LineStyles {
