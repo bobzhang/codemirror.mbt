@@ -10,7 +10,7 @@ pub struct Line {
   mut state_after : SavedContext?
   mut styles : LineStyles?
   mut style_classes : StyleClasses?
-  mut order : BidiOrder
+  mut order : @model.BidiOrder
   mut gutter_markers : Map[String, @js.Node]?
   mut text_class : String?
   mut bg_class : String?
@@ -18,22 +18,6 @@ pub struct Line {
   mut gutter_class : String?
   mut widgets : Array[LineWidget]?
   mut emitter : Emitter?
-}
-
-///|
-/// Cached bidi ordering of a line.
-pub(all) enum BidiOrder {
-  NotComputed
-  Ltr
-  Parts(Array[BidiSpan])
-}
-
-///|
-#derive(Debug)
-pub struct BidiSpan {
-  level : Int32
-  mut from : Int32
-  mut to : Int32
 }
 
 ///|

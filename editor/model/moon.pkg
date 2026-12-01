@@ -1,0 +1,10 @@
+import {
+  "bobzhang/codemirror/selection",
+  "bobzhang/codemirror-lang/tokenizer",
+}
+
+supported_targets = "js+native+wasm-gc"
+
+options(
+  targets: { "rtl_js.mbt": [ "js" ], "rtl.mbt": [ "native", "wasm-gc" ] },
+)

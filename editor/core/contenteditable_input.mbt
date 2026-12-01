@@ -708,7 +708,7 @@ fn pos_to_dom(cm : Editor, pos : Pos) -> (@js.Node, Int32)? {
   let info = map_from_line_view(view, line, pos.line)
   let side = match get_order(line, cm.doc.direction) {
     Parts(order) => {
-      let part_pos = get_bidi_part_at(order, pos.ch, None).unwrap_or(0)
+      let part_pos = @model.get_bidi_part_at(order, pos.ch, None).unwrap_or(0)
       if part_pos % 2 != 0 {
         "right"
       } else {

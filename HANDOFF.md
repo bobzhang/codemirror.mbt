@@ -1,6 +1,6 @@
 # Cross-platform editor handoff
 
-**Resume from `main`. The next PR is a live, read-only range view over one MoonBit text document.** As of 2026-12-01, the implementation baseline is `8d1b92d`. Standalone document editing and undo/redo have landed. The range-view design is agreed and implementation is open. [Baseline commit](https://github.com/bobzhang/codemirror.mbt/commit/8d1b92d44f6272c7e74b23c4f94ce9a260478ac9)
+**Resume from `main`. The plan changed on 2026-12-01: extract the browser editor's existing document model into the portable `bobzhang/codemirror/model` package, instead of growing the standalone `text.Document` until it can replace it.** The browser editor keeps running on the extracted code at every step, so upstream's browser suite keeps checking it and CodeMirror 5's semantics (including linked documents) are preserved. Work in two phases: first reshape `editor/core` in place with semantics-preserving refactors, then move whole files. `editor/model` exists and holds the bidi algorithm. The next PR is phase A step 1 below.
 
 ## What has landed
 
@@ -8,38 +8,61 @@
 | --- | --- | --- |
 | Language modes | The browser and standalone callers share MoonBit tokenizers. The language module exposes 121 modes by name on JS, Wasm-GC and Native. | [Language library](portable/README.md) · [Mode lookup](portable/highlight.mbt) |
 | Positions and selections | Both document implementations use the cross-platform selection package. It exposes UTF-16 positions, directed ranges, replacement mapping, clipping and offset conversion. | [Selection guide](editor/selection/README.mbt.md) · [Public API](editor/selection/pkg.generated.mbti) |
-| Standalone document | `bobzhang/codemirror/text` owns the lines, one selection and a bounded text history. It supports reading, editing, undo and redo on all three backends. It lives in the editor workspace module. | [Public API](editor/text/pkg.generated.mbti) · [Document](editor/text/document.mbt) · [History](editor/text/history.mbt) · [PR #165](https://github.com/bobzhang/codemirror.mbt/pull/165) |
-| Browser editor | The JS-targeted editor still uses its own line tree, linked documents and history. Rendering, DOM input and measurement live on this side. The browser already shares lower-level editing operations with the standalone document. | [Browser document](editor/core/doc.mbt) · [Change application](editor/core/changes.mbt) · [Shared replacement work](https://github.com/bobzhang/codemirror.mbt/pull/162) |
+| Document model | `bobzhang/codemirror/model` runs on JS, Wasm-GC and Native. It holds the bidi ordering algorithm, tested against upstream's `bidi.js`. `core` uses it as `@model.…`. On JS the RTL check stays a regexp, which V8 runs without scanning one-byte strings. | [Model package](editor/model/bidi.mbt) · [Tests](editor/model/bidi_test.mbt) |
+| Standalone document | `bobzhang/codemirror/text` owns the lines, one selection and a bounded text history on all three backends. Once the model can host a document, it should become a thin layer over it, keeping its API and tests. | [Public API](editor/text/pkg.generated.mbti) · [Document](editor/text/document.mbt) |
+| Browser editor | `editor/core` (JS only, about 20,000 lines) holds the line tree, linked documents, history, marks, rendering, input and measurement. | [Browser document](editor/core/doc.mbt) · [Change application](editor/core/changes.mbt) |
 
-## Design decision
+## Extraction plan
 
-One document owns the text. Each view identifies a range in that document and can own its selection. All views use the same zero-based line numbers and UTF-16 columns. Assume well-formed UTF-16 editor text. Preserve the standalone document’s rule that an offset inside a surrogate pair snaps to the start of that character.
+Each step is one small PR, checked by the JS unit tests, the model tests on three backends, and the browser comparison with pinned upstream. Two rules apply throughout:
 
-The deliberate difference from CodeMirror 5 shows up when joining lines. Start with `ab\ncdef` and a child showing the second line. Delete the newline in the parent. Upstream can expose `abcdef` in the parent and `cdef` in the child, both as line 0. In the portable model the child shows the whole joined row, so both read `abcdef` and find `c` at column 2. This gives edits, undo and future read-only ranges one coordinate system. [Decision and upstream cases](https://github.com/bobzhang/codemirror.mbt/pull/160)
+- **No re-exports or compatibility shims.** When code moves, update every caller to use the origin package (`@model.BidiOrder`) in the same PR. There are no external users yet; bump the version instead. Constructors need no qualification where the type is known.
+- **Check behaviour against upstream.** For expected values, run upstream's own source in Node. `src/util/bidi.js` runs as is; `src/model/Doc.js` runs with a tiny `navigator`/`document` shim.
 
-## Next PR and acceptance tests
+**Phase A: semantics-preserving refactors inside `editor/core`** (nothing changes package):
 
-1. Add the smallest public way to open and read a live, whole-line range over `@text.Document`. Start with the half-open line interval `[from, to)`. Read through the owning document so later edits are visible. Keep text storage and undo history on the document.
-2. Add a public-API test for the join above. Open the view before editing, keep the same view through the join, and assert the row text and absolute position of `c`. Repeat with `a😀\ncdef`, where the joined `c` is at UTF-16 column 3.
-3. Open `[1, 2)` on the row `B` in `A\nB\nC`. Insert `X\n` at `(0, 0)` in the parent. The same view should still show `B`, now at absolute line 2. Undo moves it back to line 1 and redo returns it to line 2. Also edit within the visible row and check that both readers see the change.
-4. Specify in tests which rows the view includes after insertion exactly at either boundary and after deleting its entire range. Boundary ownership and empty-range behavior are open design details for this PR. [Existing document tests](editor/text/document_test.mbt) · [History tests](editor/text/history_test.mbt)
+1. **Name the DOM payloads.** The model stores DOM nodes in only a few places: `Line.gutter_markers : Map[String, @js.Node]`, `LineWidget.node` and marks' replacement widgets. Give them one alias type so model data mentions DOM nodes only through it. Later, moving `Line` only requires making that alias target-specific: `@js.Node` through a `#cfg(target="js")` file, abstract elsewhere.
+2. **Add a host interface for the document.** Route `Doc`'s `mut cm : Editor?` (about 30 uses in the document-side files) through a host trait the editor implements: change notification, signalling and display invalidation.
+3. **Split the event arguments.** Events raised by documents, lines and markers carry only model values. `Ed(Editor)`, DOM events and `NodeArg(Node)` stay on the view side.
+4. **Replace JS helpers in document-side files.** Swap `@js.str_*` and regexes for portable code, keeping a JS-specific fast path where V8 is measurably faster (as `has_rtl_char` does).
+5. **Separate document code from view code inside mixed files.** Examples: applying a change versus invalidating the display in `changes.mbt`, and mark data versus widget rendering in `mark_text.mbt`.
+6. **Remove the old `pub using @selection {...}` re-exports from `core`** and point callers at `@selection`.
+7. **Add an architecture check.** CI should fail if a document-side file mentions `Editor`, `@js` or view types, so each step's progress stays locked in.
 
-Suggested follow-ups are independent view selections and editing through a view, then connecting a browser caller to the shared model. Keep each step small enough to review and test separately. Leave DOM input and rendering in the browser.
+**Phase B: moves** (whole files, callers updated to the new package):
+
+8. Move `Line`, the line tree (`chunk.mbt`), `line.mbt` and `line_utils.mbt` into `editor/model`.
+9. Move the document engine (changes, history, marks, line widgets as data, selection updates, `doc.mbt`; about 4,400 lines). Keep the JS `getHistory`/`setHistory` format round-tripping.
+
+**Phase C: beyond the document:**
+
+10. Make the mode contract portable. Move the stream, state trait, metadata and registry from the JS-only `editor/mode` into the language module, with predicate-based matching instead of JS `RegExp`. Then adapt the 120 mode adapters. `editor/mode` keeps JS-defined modes and helpers.
+11. Move highlight state (per-line state frontier, line styles) with an injected scheduler.
+12. Rebase `text.Document` on the model. If the shared-row range view below is still wanted, add it as a new feature next to `linkedDoc`.
+13. Prove it off the browser with a headless host on Native or Wasm-GC.
+
+A package cannot add methods to another package's types, so methods that `core` defines on moved types move with them or become functions.
+
+## Range views (deferred design)
+
+The agreed shared-row semantics remain the design for a future range view: one document owns the text, and every view uses the same zero-based lines and UTF-16 columns. Start with `ab\ncdef` and a child showing the second line, then delete the newline in the parent. Upstream's `linkedDoc` gives the parent `abcdef` and the child `cdef`, both as line 0. The range view shows the joined row `abcdef` in both, with `c` at column 2. Build it on the model as a separate API so `linkedDoc` keeps CodeMirror 5's behaviour. [Decision and upstream cases](https://github.com/bobzhang/codemirror.mbt/pull/160)
 
 ## Legacy cases to carry forward
 
-- **Fixed in #166.** After a slice detached from shared history, text undo could restore a parent cursor on a missing row and abort. Text replay now clips missing rows when the receiving document has no remaining link marked as sharing history. Regression tests cover undo/redo, UTF-16 line ends and backward primary selections. [Fix](https://github.com/bobzhang/codemirror.mbt/pull/166) · [Tests](editor/core/position_history_test.mbt)
-- **Still open in browser code.** On `aa\nbb\ncc`, open a shared-history child for `[1, 2)`. Move its cursor to `(1, 1)`, then `(1, 0)`. Move the parent cursor to `(0, 1)` and call `undo_selection()` on the child. It can abort trying to visit line 0. Draft #160 also records fold and read-only marker cases. Use it as a regression reference. Start portable work on `main`; the draft implements the older linked-document semantics. [Draft #160](https://github.com/bobzhang/codemirror.mbt/pull/160)
+- **Harvested from #160 in #168 (open, not yet merged).** Once it lands, 21 of #160's public-API tests run as regression tests. Two more are skipped as real divergences from upstream: the unlink history generation, and a shared bookmark copied into a slice it is outside of. Fix them in their own PRs. Another 41 are skipped because they assert #160's behaviour, which has not been compared with upstream; triage them with the Node harness. [PR #168](https://github.com/bobzhang/codemirror.mbt/pull/168)
+- **Fixed in #166.** After a slice detached from shared history, text undo could restore a parent cursor on a missing row and abort. [Fix](https://github.com/bobzhang/codemirror.mbt/pull/166)
+- **Still open in browser code.** On `aa\nbb\ncc`, open a shared-history child for `[1, 2)`. Move its cursor to `(1, 1)`, then `(1, 0)`. Move the parent cursor to `(0, 1)` and call `undo_selection()` on the child. It can abort trying to visit line 0.
 
 ## Verify and merge
 
-From the workspace root, iterate on the text package with the same tests on both backends.
+From the workspace root, run the model tests on all three backends.
 
 ```sh
-moon test --target js editor/text
-moon test --target wasm-gc editor/text
+moon test --target js -p bobzhang/codemirror/model
+moon test --target wasm-gc -p bobzhang/codemirror/model
+moon test --target native -p bobzhang/codemirror/model
 ```
 
-Before submitting a code change, run `moon fmt`, `moon check --target js`, and `moon info --target js`. Inspect any generated interface changes. Use a fresh Codex CLI review at `xhigh` against the PR base. Merge into `main` after findings are resolved and GitHub CI passes. CI also exercises Native, packaged modules and browser comparisons. [CI workflow](.github/workflows/ci.yml)
+Before submitting a code change, run `moon fmt`, `moon check --target js`, and `moon info --target js`. Inspect any generated interface changes. Run the browser comparison with `PW_CHANNEL=chrome node test/ci.mjs` (or Playwright's Chromium). For behaviour taken from upstream, compute expected values by running upstream's own source in Node, as the bidi tests do. Use a fresh Codex CLI review at `xhigh` against the PR base. Merge into `main` after findings are resolved and GitHub CI passes. CI also exercises Native, packaged modules and browser comparisons. [CI workflow](.github/workflows/ci.yml)
 
-At the baseline commit, 1,047 JS tests and 853 Wasm-GC tests passed. Each browser suite ran 1,485 cases. Local Chrome had four failures per suite and CI had five. In each environment the two port runs matched pinned upstream, and all 184 add-on cases matched. Compare against upstream in the same browser when investigating a new failure. CI smoke-tested the locally built demo. The separate Pages deployment succeeded. [Baseline CI job](https://github.com/bobzhang/codemirror.mbt/actions/runs/46552648135/job/142319693296) · [Pages deployment](https://github.com/bobzhang/codemirror.mbt/actions/runs/46552648193)
+On the model branch, 1,050 JS unit tests passed, and the model's 3 tests passed on each backend. Each browser suite ran 1,485 cases. Local Chrome had four failures per suite and CI has five. In each environment the port runs match pinned upstream, and all add-on cases match.

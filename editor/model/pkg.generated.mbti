@@ -1,0 +1,38 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "bobzhang/codemirror/model"
+
+import {
+  "bobzhang/codemirror/selection",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/ref",
+}
+
+// Values
+pub fn bidi_ordering(String, String) -> BidiOrder
+
+pub let bidi_other : @ref.Ref[Int32?]
+
+pub fn get_bidi_part_at(Array[BidiSpan], Int32, @selection.Sticky?) -> Int32?
+
+pub fn iterate_bidi_sections(BidiOrder, Int32, Int32, (Int32, Int32, String, Int32) -> Unit) -> Unit
+
+// Errors
+
+// Types and methods
+pub(all) enum BidiOrder {
+  NotComputed
+  Ltr
+  Parts(Array[BidiSpan])
+}
+
+#derive(@debug.Debug)
+pub struct BidiSpan {
+  level : Int32
+  mut from : Int32
+  mut to : Int32
+}
+pub fn BidiSpan::new(Int32, Int32, Int32) -> Self
+
+// Type aliases
+
+// Traits

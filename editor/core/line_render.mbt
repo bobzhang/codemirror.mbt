@@ -339,7 +339,7 @@ fn build_token_bad_bidi(
     String?,
     Map[String, String]?,
   ) -> Unit,
-  order : Array[BidiSpan],
+  order : Array[@model.BidiSpan],
 ) -> (
   LineBuilder,
   String,
