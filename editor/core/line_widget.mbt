@@ -51,25 +51,6 @@ pub fn LineWidget::line(self : LineWidget) -> Line? {
 }
 
 ///|
-fn adjust_scroll_when_above_visible(
-  cm : Editor,
-  line : Line,
-  diff : Double,
-) -> Unit {
-  let top = match cm.cur_op {
-    Some(op) =>
-      match op.scroll_top {
-        Some(t) => t
-        None => cm.doc.scroll_top
-      }
-    None => cm.doc.scroll_top
-  }
-  if height_at_line(line) < top {
-    add_to_scroll_top(cm, diff)
-  }
-}
-
-///|
 fn add_line_widget(
   doc : Doc,
   handle : LineRef,
@@ -152,35 +133,4 @@ fn widget_height(widget : LineWidget) -> Double {
       h
     }
   }
-}
-
-///|
-/// Return true when the given mouse event happened in a widget.
-fn event_in_widget(display : Display, e : @js.Event) -> Bool {
-  if !e.has_target() {
-    return true
-  }
-  let mut n : @js.Node? = Some(e.target())
-  while true {
-    match n {
-      None => return true
-      Some(node) => {
-        if node == display.wrapper {
-          return false
-        }
-        if (
-            node.node_type() == 1 &&
-            node.get_attribute("cm-ignore-events") == Some("true")
-          ) ||
-          (match node.parent_node() {
-            Some(p) => p == display.sizer && !(node == display.mover)
-            None => false
-          }) {
-          return true
-        }
-        n = node.parent_node()
-      }
-    }
-  }
-  false
 }

@@ -691,22 +691,3 @@ fn line_length(line : Line) -> Int32 {
   }
   len
 }
-
-///|
-/// Find the longest line in the document.
-fn find_max_line(cm : Editor) -> Unit {
-  let d = cm.display
-  let doc = cm.doc
-  let first = get_line(doc, doc.first)
-  d.max_line = Some(first)
-  d.max_line_length = line_length(first)
-  d.max_line_changed = true
-  doc.iter_all(line => {
-    let len = line_length(line)
-    if len > d.max_line_length {
-      d.max_line_length = len
-      d.max_line = Some(line)
-    }
-    false
-  })
-}

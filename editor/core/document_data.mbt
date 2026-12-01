@@ -114,20 +114,3 @@ fn linked_docs(
 
   propagate(doc, None, true)
 }
-
-///|
-fn set_direction_class(cm : Editor) -> Unit {
-  if cm.doc.direction == "rtl" {
-    add_class(cm.display.line_div, "CodeMirror-rtl")
-  } else {
-    rm_class(cm.display.line_div, "CodeMirror-rtl")
-  }
-}
-
-///|
-fn direction_changed(cm : Editor) -> Unit {
-  run_in_op(cm, () => {
-    set_direction_class(cm)
-    reg_change(cm)
-  })
-}

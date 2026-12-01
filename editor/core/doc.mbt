@@ -1043,11 +1043,6 @@ pub fn Doc::get_mode(self : Doc) -> @mode.Mode {
 }
 
 ///|
-pub fn Doc::get_editor(self : Doc) -> Editor? {
-  self.cm
-}
-
-///|
 pub fn Doc::id(self : Doc) -> Int32 {
   self.id
 }
