@@ -64,8 +64,9 @@ priv trait DocHost {
   fn direction_changed(Self) -> Unit
   /// The height of a line of plain text.
   fn text_height(Self) -> Double
-  /// Whether `line` (a visual line) is the longest one shown. Always false
-  /// when lines wrap.
+  /// Whether `line`'s visual line is the longest one shown. Always false
+  /// when lines wrap; the visual line is only looked up when needed, since
+  /// that can scan collapsed markers.
   fn is_longest_line(Self, Line) -> Bool
   /// The longest line may have changed.
   fn longest_line_may_change(Self) -> Unit
@@ -243,7 +244,7 @@ impl DocHost for Editor with fn text_height(self) {
 impl DocHost for Editor with fn is_longest_line(self, line) {
   !self.options.line_wrapping &&
   (match self.display.max_line {
-    Some(ml) => physical_equal(line, ml)
+    Some(ml) => physical_equal(visual_line(line), ml)
     None => false
   })
 }

@@ -358,7 +358,7 @@ fn mark_text(
   doc.iter_range(cur_line, to.line + 1, line => {
     match host {
       Some(host) =>
-        if options.collapsed && host.is_longest_line(visual_line(line)) {
+        if options.collapsed && host.is_longest_line(line) {
           update_max_line = true
         }
       None => ()
