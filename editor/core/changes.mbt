@@ -364,8 +364,8 @@ fn make_change_single_doc(
     Some(s) => s
     None => compute_sel_after_change(doc, change)
   }
-  match doc.cm {
-    Some(cm) => make_change_single_doc_in_editor(cm, change, spans)
+  match doc.host() {
+    Some(host) => host.apply_change(change, spans)
     None => update_doc(doc, change, spans, None)
   }
   let selection = if clip_saved_selection {

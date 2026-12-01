@@ -83,6 +83,26 @@ priv trait DocHost {
   /// Signal `markerCleared` on the editor with the marker's former first and
   /// last line.
   fn signal_marker_cleared(Self, TextMarker, Int32?, Int32?) -> Unit
+  // Changes and widgets
+  /// Apply a change to the document and update the editor for it: line
+  /// heights, the longest line, highlighting, the display, and the `change`
+  /// and `changes` events.
+  fn apply_change(Self, ChangeObj, Array[Array[MarkedSpan]?]?) -> Unit
+  /// Measure the height of a mark's replacement widget.
+  fn measure_marker_widget(Self, ViewNode) -> Double
+  /// Measure the height of a line widget.
+  fn measure_line_widget(Self, LineWidget) -> Double
+  /// A line widget of `height` was removed from line `n` (`line`).
+  fn line_widget_cleared(Self, LineWidget, Line, Int32, Double) -> Unit
+  /// A line widget on `line` changed height by `diff`.
+  fn line_widget_changed(Self, LineWidget, Line, Double) -> Unit
+  /// A line widget that ignores horizontal scrolling was added.
+  fn widgets_need_alignment(Self) -> Unit
+  /// A line widget added `added` height to a line, which lies above the
+  /// visible area if `above_visible`.
+  fn line_widget_added(Self, Double, Bool) -> Unit
+  /// Signal `lineWidgetAdded` on the editor.
+  fn signal_line_widget_added(Self, LineWidget, Int32) -> Unit
 }
 
 ///|
@@ -319,6 +339,129 @@ impl DocHost for Editor with fn signal_marker_cleared(self, marker, min, max) {
       None => Null
     },
   ])
+}
+
+///|
+impl DocHost for Editor with fn apply_change(self, change, spans) {
+  make_change_single_doc_in_editor(self, change, spans)
+}
+
+///|
+impl DocHost for Editor with fn measure_marker_widget(self, node) {
+  if !contains(@js.document().body().unwrap(), node) {
+    ignore(
+      remove_children_and_add(
+        self.display.measure,
+        elt("div", children=[node], style="position: relative;"),
+      ),
+    )
+  }
+  match node.parent_node() {
+    Some(p) => p.offset_height()
+    None => 0.0
+  }
+}
+
+///|
+impl DocHost for Editor with fn measure_line_widget(self, widget) {
+  if !contains(@js.document().body().unwrap(), widget.node) {
+    let mut parent_style = "position: relative;"
+    if widget.cover_gutter {
+      parent_style = parent_style +
+        "margin-left: -" +
+        px(self.display.gutters.offset_width()) +
+        ";"
+    }
+    if widget.no_h_scroll {
+      parent_style = parent_style +
+        "width: " +
+        px(self.display.wrapper.client_width()) +
+        ";"
+    }
+    ignore(
+      remove_children_and_add(
+        self.display.measure,
+        elt("div", children=[widget.node], style=parent_style),
+      ),
+    )
+  }
+  match widget.node.parent_node() {
+    Some(p) => p.offset_height()
+    None => 0.0
+  }
+}
+
+///|
+impl DocHost for Editor with fn line_widget_cleared(
+  self,
+  widget,
+  line,
+  no,
+  height,
+) {
+  run_in_op(self, () => {
+    adjust_scroll_when_above_visible(self, line, -height)
+    reg_line_change(self, no, "widget")
+  })
+  signal_later(self.emitter, "lineWidgetCleared", [
+    Ed(self),
+    Widget(widget),
+    IntArg(no),
+  ])
+}
+
+///|
+impl DocHost for Editor with fn line_widget_changed(self, widget, line, diff) {
+  run_in_op(self, () => {
+    self.cur_op.unwrap().force_update = true
+    adjust_scroll_when_above_visible(self, line, diff)
+    signal_later(self.emitter, "lineWidgetChanged", [
+      Ed(self),
+      Widget(widget),
+      IntArg(line_no_(line)),
+    ])
+  })
+}
+
+///|
+impl DocHost for Editor with fn widgets_need_alignment(self) {
+  self.display.align_widgets = true
+}
+
+///|
+impl DocHost for Editor with fn line_widget_added(self, added, above_visible) {
+  if above_visible {
+    add_to_scroll_top(self, added)
+  }
+  self.cur_op.unwrap().force_update = true
+}
+
+///|
+impl DocHost for Editor with fn signal_line_widget_added(self, widget, no) {
+  signal_later(self.emitter, "lineWidgetAdded", [
+    Ed(self),
+    Widget(widget),
+    IntArg(no),
+  ])
+}
+
+///|
+/// Attach a document to an editor.
+fn attach_doc(cm : Editor, doc : Doc) -> Unit {
+  if doc.cm is Some(_) {
+    abort("This document is already in use.")
+  }
+  cm.doc = doc
+  doc.cm = Some(cm)
+  estimate_line_heights(cm)
+  load_mode(cm)
+  set_direction_class(cm)
+  cm.options.direction = doc.direction
+  if !cm.options.line_wrapping {
+    find_max_line(cm)
+  }
+  cm.options.mode = doc.mode_option
+  reg_change(cm)
 }
 
 ///|
