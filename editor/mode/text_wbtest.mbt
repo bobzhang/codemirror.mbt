@@ -53,7 +53,7 @@ test "charAt, indexOf and slice match JavaScript at every offset" {
 ///|
 test "space_at and first_non_space match JavaScript's \\s" {
   for c in 0..<0x10000 {
-    let s = String::from_array([c.unsafe_to_char()])
+    let s = @js.str_from_code(c)
     assert_eq(space_at_portable(s, 0), space_at(s, 0), msg="\{c}")
   }
   for s in samples {
@@ -76,15 +76,14 @@ test "lowercasing matches JavaScript for every code point" {
       differ.push(c)
     }
   }
-  // Characters assigned after the JavaScript engine's Unicode version (Node
-  // 25 has Unicode 17, the portable tables 18): it leaves them unchanged,
-  // while the portable tables lowercase them. Node 25 differs on 20.
-  assert_true(differ.length() < 100)
-  let unknown = differ.filter(c => {
+  // The portable tables (Unicode 18) may be newer than the JavaScript
+  // engine's (Node 25 has Unicode 17 and differs on 20 code points). Every
+  // difference must be a code point the engine does not know yet.
+  let unassigned = @js.RegExp::new("^\\p{Cn}$", flags="u")
+  for c in differ {
     let s = String::from_array([c.unsafe_to_char()])
-    @js.to_lower(s) == s
-  })
-  assert_eq(unknown.length(), differ.length())
+    assert_true(unassigned.matches(s), msg="U+\{c.to_string(radix=16)}")
+  }
   for s in samples {
     assert_eq(lower_portable(s), @js.to_lower(s), msg=s)
   }
