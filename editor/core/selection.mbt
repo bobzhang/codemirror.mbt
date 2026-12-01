@@ -75,21 +75,6 @@ pub fn Selection::contains(self : Selection, pos : Pos, end? : Pos) -> Int32 {
 }
 
 ///|
-/// Take an unsorted, potentially overlapping set of ranges, and build a
-/// selection out of it. Consumes the ranges array.
-pub fn normalize_selection(
-  cm : Editor?,
-  ranges : Array[Range],
-  prim_index : Int32,
-) -> Selection {
-  let may_touch = match cm {
-    Some(cm) => cm.options.selections_may_touch
-    None => false
-  }
-  normalize_ranges(ranges, prim_index, may_touch)
-}
-
-///|
 /// `normalize_selection` with the editor's `selectionsMayTouch` option given
 /// directly.
 fn normalize_ranges(

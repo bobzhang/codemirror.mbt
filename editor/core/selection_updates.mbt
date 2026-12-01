@@ -506,12 +506,3 @@ fn move_pos(doc : Doc, pos : Pos, dir : Int32, line : Line?) -> Pos? {
     Some(Pos::new(pos.line, pos.ch + dir))
   }
 }
-
-///|
-pub fn select_all(cm : Editor) -> Unit {
-  cm.set_selection(
-    Pos::new(cm.doc.first_line(), 0),
-    head=line_end_pos(cm.doc, cm.doc.last_line()),
-    scroll=false,
-  )
-}
