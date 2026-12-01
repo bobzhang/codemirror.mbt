@@ -24,7 +24,7 @@ pub fn Doc::new(
 ///|
 fn split_lines_with(text : String, sep : String?) -> Array[String] {
   match sep {
-    Some(s) if s != "" => @js.str_split(text, s)
+    Some(s) if s != "" => js_split(text, s)
     _ => split_lines_auto(text)
   }
 }
@@ -751,9 +751,9 @@ pub fn Doc::remove_line_class(
           Some(cls) => {
             guard class_test(cls).exec(cur) is Some(found) else { return false }
             let end = found.index + found.text().length()
-            let v = slice(cur, 0, end=found.index) +
+            let v = js_slice(cur, 0, found.index) +
               (if found.index == 0 || end == cur.length() { "" } else { " " }) +
-              slice(cur, end)
+              js_slice(cur, end, cur.length())
             line_class_set(line, where_, if v == "" { None } else { Some(v) })
           }
         }

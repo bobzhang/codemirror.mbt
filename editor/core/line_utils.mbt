@@ -31,7 +31,7 @@ pub fn get_between(doc : Doc, start : Pos, end : Pos) -> Array[String] {
     get_lines(doc, start.line, end.line + 1),
     start,
     end,
-    @js.str_slice,
+    js_slice,
   )
 }
 

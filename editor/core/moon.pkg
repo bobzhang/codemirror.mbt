@@ -4,6 +4,7 @@ import {
   "bobzhang/codemirror/selection",
   "bobzhang/codemirror/model",
   "bobzhang/codemirror/internal/text" @line_text,
+  "moonbitlang/core/env",
 }
 
 import {

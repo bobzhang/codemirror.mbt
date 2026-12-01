@@ -64,8 +64,8 @@ fn update_doc(
     }
   } else {
     let (first, last) = @line_text.replacement_edges(
-      @js.str_slice(first_line.text, 0, from.ch),
-      @js.str_slice(last_line.text, to.ch, last_line.text.length()),
+      js_slice(first_line.text, 0, from.ch),
+      js_slice(last_line.text, to.ch, last_line.text.length()),
       text,
     )
     if text.length() == 1 {
