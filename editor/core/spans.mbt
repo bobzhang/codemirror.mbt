@@ -376,8 +376,13 @@ fn stretch_spans_over_change(
     None => ()
   }
   // Make sure we didn't create any zero-length spans
+  let empty_view_edges = if change.text is [""] && change.covers_doc(doc) {
+    shared_edges
+  } else {
+    None
+  }
   let first_cleared = match first {
-    Some(f) => clear_empty_spans(f, shared_edges)
+    Some(f) => clear_empty_spans(f, empty_view_edges)
     None => None
   }
   let same_arrays = match (first, last) {
@@ -386,7 +391,7 @@ fn stretch_spans_over_change(
   }
   if !same_arrays {
     last = match last {
-      Some(l) => clear_empty_spans(l, shared_edges)
+      Some(l) => clear_empty_spans(l, empty_view_edges)
       None => None
     }
   } else {

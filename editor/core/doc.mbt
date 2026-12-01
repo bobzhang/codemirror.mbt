@@ -1016,7 +1016,7 @@ pub fn Doc::linked_doc(
   }
   self.linked.push({ doc: copy, shared_hist, is_parent: false, })
   copy.linked = [{ doc: self, is_parent: true, shared_hist, }]
-  copy_shared_markers(copy, find_shared_markers(self))
+  copy_shared_markers(copy, self)
   self.inherit_view_history(copy)
   copy
 }
@@ -1028,27 +1028,38 @@ pub fn Doc::unlink_doc(self : Doc, other : Doc) -> Unit {
     return
   }
   let child = if edge.is_parent { self } else { other }
+  let parent = if edge.is_parent { other } else { self }
+  let markers = self.linked_shared_markers()
   self.linked.retain(link => !physical_equal(link.doc, other))
   other.linked.retain(link => !physical_equal(link.doc, self))
-  if physical_equal(other.history, self.history) {
-    let old = child.history
-    let split_ids = [child.id]
-    let sharing = [child]
-    linked_docs(child, (view, _) => {
-      split_ids.push(view.id)
+  let detached = [child]
+  linked_docs(child, (view, _) => detached.push(view))
+  let split_ids = detached.map(view => view.id)
+  let remaining = [parent.history]
+  linked_docs(parent, (view, _) => {
+    if index_of_phys(remaining, view.history) < 0 {
+      remaining.push(view.history)
+    }
+  })
+  for member in detached {
+    let old = member.history
+    guard index_of_phys(remaining, old) >= 0 else { continue }
+    let split : History = {
+      ..old,
+      done: copy_history_array(old.done, new_group=split_ids),
+      undone: copy_history_array(old.undone, new_group=split_ids),
+      last_op: -1,
+      last_sel_op: -1,
+      last_origin: None,
+      last_sel_origin: None,
+    }
+    for view in detached {
       if physical_equal(view.history, old) {
-        sharing.push(view)
+        view.history = split
       }
-    })
-    let split = History::new(None)
-    split.done = copy_history_array(old.done, new_group=split_ids)
-    split.undone = copy_history_array(old.undone, new_group=split_ids)
-    for view in sharing {
-      view.history = split
     }
   }
-  detach_shared_markers(find_shared_markers(self))
-  detach_shared_markers(find_shared_markers(other))
+  detach_shared_markers(markers)
   self.prune_view_history()
   other.prune_view_history()
 }

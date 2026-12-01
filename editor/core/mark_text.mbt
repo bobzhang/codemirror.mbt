@@ -558,8 +558,26 @@ fn mark_text_shared(
 extern "js" fn clone_node(n : @js.Node) -> @js.Node = "(n) => n.cloneNode(true)"
 
 ///|
-fn find_shared_markers(doc : Doc) -> Array[TextMarker] {
-  doc.get_all_marks().filter_map(m => m.parent)
+fn Doc::linked_shared_markers(self : Doc) -> Array[TextMarker] {
+  let markers = Map([])
+  fn collect(marker : TextMarker) {
+    if marker.parent is Some(shared) {
+      markers[shared.id] = shared
+    }
+  }
+  self.get_all_marks().each(collect)
+  linked_docs(self, (view, _) => view.get_all_marks().each(collect))
+  // A temporarily hidden marker can still be restored by either history.
+  self.each_linked_history_change(change => {
+    for _, rows in change.spans {
+      for _, spans in rows {
+        for span in spans {
+          collect(span.marker)
+        }
+      }
+    }
+  })
+  markers.values().collect()
 }
 
 ///|
@@ -613,14 +631,15 @@ fn TextMarker::history_copy(self : TextMarker, doc : Doc) -> TextMarker? {
 }
 
 ///|
-fn copy_shared_markers(doc : Doc, markers : Array[TextMarker]) -> Unit {
-  for marker in markers {
-    guard marker.find_range() is Some((from, to)) else { continue }
-    let sub = marker.primary
-      .unwrap()
-      .copy_to(doc, from, to, record_history=false)
-    marker.shared_markers.unwrap().push(sub)
-    sub.parent = Some(marker)
+fn copy_shared_markers(doc : Doc, source : Doc) -> Unit {
+  for marker in source.get_all_marks() {
+    guard marker.parent is Some(shared) &&
+      marker.find_range() is Some((from, to)) else {
+      continue
+    }
+    let sub = marker.copy_to(doc, from, to, record_history=false)
+    shared.shared_markers.unwrap().push(sub)
+    sub.parent = Some(shared)
   }
 }
 
@@ -631,14 +650,24 @@ fn detach_shared_markers(markers : Array[TextMarker]) -> Unit {
     let linked = [primary.doc]
     linked_docs(primary.doc, (d, _) => linked.push(d))
     let subs = marker.shared_markers.unwrap()
-    let mut j = 0
-    while j < subs.length() {
-      let sub = subs[j]
-      if index_of_phys(linked, sub.doc) == -1 {
-        sub.parent = None
-        subs.remove(j) |> ignore
-      } else {
-        j += 1
+    let detached = subs.filter(sub => index_of_phys(linked, sub.doc) < 0)
+    if detached.is_empty() {
+      continue
+    }
+    subs.retain(sub => index_of_phys(linked, sub.doc) >= 0)
+    if detached is [only] {
+      only.parent = None
+    } else {
+      let root = detached[0].doc.link_root()
+      let first = detached
+        .iter()
+        .find_first(sub => physical_equal(sub.doc, root))
+        .unwrap_or(detached[0])
+      let shared = TextMarker::new(root, marker.type_, marker.opts)
+      shared.primary = Some(first)
+      shared.shared_markers = Some(detached)
+      for sub in detached {
+        sub.parent = Some(shared)
       }
     }
   }

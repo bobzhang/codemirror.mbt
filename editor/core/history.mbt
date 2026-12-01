@@ -628,6 +628,41 @@ fn merge_old_spans(
 }
 
 ///|
+/// Live entries use the root's edit by default. In an export each child
+/// inherits from its immediate parent, including children opened later.
+fn HistChange::export_for(self : HistChange, caller : Doc) -> HistChange {
+  if self.view_edits.is_empty() {
+    return self
+  }
+  let base : ViewHistoryEdit = {
+    from_ch: self.from.ch,
+    to_ch: self.to.ch,
+    text: self.text,
+  }
+  let exported = self.view_edits.get(caller.history_key).unwrap_or(base)
+  let edits = Map([])
+  fn visit(view : Doc, inherited : ViewHistoryEdit) {
+    let edit = self.view_edits.get(view.history_key).unwrap_or(base)
+    if edit != inherited {
+      edits[view.history_key] = edit
+    }
+    for link in view.linked {
+      if !link.is_parent {
+        visit(link.doc, edit)
+      }
+    }
+  }
+  visit(caller.link_root(), exported)
+  {
+    ..self,
+    from: Pos::new(self.from.line, exported.from_ch),
+    to: Pos::new(self.to.line, exported.to_ch),
+    text: exported.text,
+    view_edits: edits,
+  }
+}
+
+///|
 /// The export's default is the caller's version. Any view added after
 /// export inherits its parent's version of that history entry.
 fn HistChange::import_for(self : HistChange, caller : Doc) -> HistChange {
@@ -684,11 +719,6 @@ fn copy_history_array(
   instantiate_sel~ : Bool = false,
 ) -> Array[HistEvent] {
   let copy = []
-  let linked_ids = []
-  if default_for is Some(doc) && !doc.linked.is_empty() {
-    linked_ids.push(doc.history_key)
-    linked_docs(doc, (view, _) => linked_ids.push(view.history_key))
-  }
   for event in events {
     match event {
       Sel(s) => copy.push(Sel(if instantiate_sel { s.deep_copy() } else { s }))
@@ -709,26 +739,8 @@ fn copy_history_array(
           }
           if imported_into is Some(doc) {
             nc = nc.import_for(doc)
-          } else if default_for is Some(doc) &&
-            nc.view_edits.get(doc.history_key) is Some(view_edit) {
-            // The exported default must also work when imported into a fresh
-            // standalone document with the same text and a new identity.
-            let previous : ViewHistoryEdit = {
-              from_ch: nc.from.ch,
-              to_ch: nc.to.ch,
-              text: nc.text,
-            }
-            for id in linked_ids {
-              if !nc.view_edits.contains(id) {
-                nc.view_edits[id] = previous
-              }
-            }
-            nc = {
-              ..nc,
-              from: Pos::new(nc.from.line, view_edit.from_ch),
-              to: Pos::new(nc.to.line, view_edit.to_ch),
-              text: view_edit.text,
-            }
+          } else if default_for is Some(doc) {
+            nc = nc.export_for(doc)
           }
           match new_group {
             Some(group) => {

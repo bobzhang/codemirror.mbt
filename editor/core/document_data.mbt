@@ -22,6 +22,13 @@ fn update_doc(
   marked_spans : Array[Array[MarkedSpan]?]?,
   estimate_height : ((Line) -> Double)?,
 ) -> Unit {
+  // Measuring a folded line follows its marker to the other endpoint.
+  // During a replacement that endpoint may still belong to the old tree.
+  let inline_height = if saw_collapsed_spans.val && marked_spans is Some(_) {
+    None
+  } else {
+    estimate_height
+  }
   let spans_for = (n : Int32) => {
     match marked_spans {
       Some(ms) => if n < ms.length() { ms[n] } else { None }
@@ -29,14 +36,14 @@ fn update_doc(
     }
   }
   let update = (line : Line, text : String, spans : Array[MarkedSpan]?) => {
-    update_line(line, text, spans, estimate_height)
+    update_line(line, text, spans, inline_height)
     signal_later_line(line, "change", [LineArg(line), Change(change)])
   }
   let text = change.text
   let lines_for = (start : Int32, end : Int32) => {
     let result = []
     for i in start..<end {
-      result.push(Line::new(text[i], spans_for(i), estimate_height))
+      result.push(Line::new(text[i], spans_for(i), inline_height))
     }
     result
   }
@@ -76,7 +83,7 @@ fn update_doc(
       }
     } else if physical_equal(first_line, last_line) {
       let added = lines_for(1, text.length() - 1)
-      added.push(Line::new(last, last_spans, estimate_height))
+      added.push(Line::new(last, last_spans, inline_height))
       update(first_line, first, spans_for(0))
       doc.insert(from.line + 1, added)
     } else {
@@ -88,6 +95,15 @@ fn update_doc(
       }
       doc.insert(from.line + 1, added)
     }
+  }
+  if inline_height is None && estimate_height is Some(measure) {
+    doc.iter_range(from.line, from.line + text.length(), line => {
+      let height = measure(line)
+      if line.height != height {
+        update_line_height(line, height)
+      }
+      false
+    })
   }
   signal_later(doc.emitter, "change", [DocArg(doc), Change(change)])
 }

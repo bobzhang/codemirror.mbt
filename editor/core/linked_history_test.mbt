@@ -427,3 +427,128 @@ test "unlinking removes each departed view's data from the remaining histories" 
     }
   }
 }
+
+///|
+test "export preserves a nested view whose edit matches the root" {
+  let p = (l, c) => @core.Pos::new(l, c)
+  for roundtrip in [false, true] {
+    let root = @core.Doc::new("A\nB\nBAB")
+    let mid = root.linked_doc(from=1, to=3, shared_hist=true)
+    let leaf = mid.linked_doc(from=2, to=3, shared_hist=true)
+    root.replace_range("", p(0, 1), to=p(1, 0))
+    root.replace_range("", p(0, 2), to=p(1, 0))
+    assert_eq([root.get_value(), mid.get_value(), leaf.get_value()], [
+      "ABBAB", "BBAB", "BAB",
+    ])
+    root.replace_range("Q", p(0, 2), to=p(0, 3))
+    if roundtrip {
+      let (done, undone) = root.get_history()
+      root.set_history(done, undone)
+    }
+    root.undo()
+    assert_eq([root.get_value(), mid.get_value(), leaf.get_value()], [
+      "ABBAB", "BBAB", "BAB",
+    ])
+  }
+}
+
+///|
+test "a newly linked child inherits its immediate parent's marker columns" {
+  let p = (l, c) => @core.Pos::new(l, c)
+  let root = @core.Doc::new("aaa\nbbb")
+  let mid = root.linked_doc(from=1, shared_hist=true)
+  let _ = root.mark_text(
+    p(1, 1),
+    p(1, 3),
+    options=@core.MarkOptions::new(shared=true, read_only=true),
+  )
+  root.replace_range("XY", p(0, 1), to=p(1, 1))
+  assert_eq(mid.get_value(), "XYbb")
+  let leaf = mid.linked_doc(shared_hist=true)
+  assert_true(mid.get_all_marks()[0].find_range() == Some((p(0, 2), p(0, 4))))
+  assert_true(
+    leaf.get_all_marks()[0].find_range() == mid.get_all_marks()[0].find_range(),
+  )
+}
+
+///|
+test "deleting a local range on a nonempty line clears its shared copy" {
+  let p = (l, c) => @core.Pos::new(l, c)
+  let root = @core.Doc::new("aaa\nbbb")
+  let view = root.linked_doc(from=1)
+  let mark = root.mark_text(
+    p(0, 0),
+    p(1, 1),
+    options=@core.MarkOptions::new(shared=true),
+  )
+  root.replace_range("", p(1, 0), to=p(1, 1))
+  assert_eq(view.get_value(), "bb")
+  assert_true(mark.find_side(1) == Some(p(1, 0)))
+  assert_eq(view.get_all_marks().length(), 0)
+}
+
+///|
+test "unlink preserves the generation of the copied undo stack" {
+  let doc = @core.Doc::new("a")
+  let child = doc.linked_doc(shared_hist=true)
+  child.mark_clean()
+  doc.replace_range("X", @core.Pos::new(0, 1))
+  assert_false(child.is_clean())
+  child.unlink_doc(doc)
+  assert_false(child.is_clean())
+  child.undo()
+  assert_true(child.is_clean())
+  assert_eq(doc.get_value(), "aX")
+}
+
+///|
+test "later child restoring a hidden mark after unlink cannot clear the parent" {
+  let p = c => @core.Pos::new(0, c)
+  let root = @core.Doc::new("abc")
+  let view = root.linked_doc(shared_hist=true)
+  let mark = root.mark_text(
+    p(0),
+    p(2),
+    options=@core.MarkOptions::new(shared=true, read_only=true),
+  )
+  root.set_value("xyz")
+  let child = view.linked_doc(shared_hist=true)
+  view.unlink_doc(child)
+  child.undo()
+  assert_eq(child.get_value(), "abc")
+  assert_eq(child.get_all_marks().length(), 1)
+  child.get_all_marks()[0].clear()
+  root.undo()
+  assert_true(!mark.explicitly_cleared())
+  assert_eq(root.get_all_marks().length(), 1)
+}
+
+///|
+test "unlink separates a shared stack across a view with imported history" {
+  let p = (l, c) => @core.Pos::new(l, c)
+  let root = @core.Doc::new("aaa\nbbb")
+  let mid = root.linked_doc(shared_hist=true)
+  let leaf = mid.linked_doc(from=1, shared_hist=true)
+  root.replace_range("XY", p(0, 2), to=p(1, 1))
+  root.replace_range("Z", p(0, 0), to=p(0, 4))
+  let (done, undone) = mid.get_history()
+  mid.set_history(done, undone)
+  root.unlink_doc(mid)
+  let size = root.history_size()
+  leaf.undo()
+  assert_eq(leaf.get_value(), "XYbb")
+  assert_eq(root.history_size(), size)
+}
+
+///|
+test "a nested bookmark is copied at the immediate parent's column" {
+  let p = (l, c) => @core.Pos::new(l, c)
+  let root = @core.Doc::new("aaa\nbbb")
+  let view = root.linked_doc(from=1)
+  let _ = root.set_bookmark(p(1, 1), shared=true)
+  root.replace_range("XY", p(0, 1), to=p(1, 1))
+  let child = view.linked_doc()
+  assert_true(root.get_all_marks()[0].find_side(1) == Some(p(0, 3)))
+  assert_true(view.get_all_marks()[0].find_side(1) == Some(p(0, 2)))
+  assert_true(child.get_all_marks()[0].find_side(1) == Some(p(0, 2)))
+}
