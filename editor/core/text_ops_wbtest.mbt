@@ -1,6 +1,7 @@
 ///|
-/// On JS, compare the portable helpers with the real `slice` and `split`.
-test "js_slice and js_split match JavaScript" {
+/// Compare the portable helpers with the real JavaScript `slice` and
+/// `split`.
+test "js_slice and split_portable match JavaScript" {
   let high = (0xd83d).unsafe_to_char().to_string()
   let low = (0xde00).unsafe_to_char().to_string()
   let s = "a" + high + low + "bc"
@@ -12,18 +13,18 @@ test "js_slice and js_split match JavaScript" {
   }
   for text in ["", "a,b", ",a,,b,", "abc", "a\r\nb\r\n", ",,"] {
     for sep in [",", "\r\n", "abc", "zz"] {
-      assert_eq(js_split(text, sep), @js.str_split(text, sep))
+      assert_eq(split_portable(text, sep), @js.str_split(text, sep))
     }
   }
 }
 
 ///|
-test "split_lines_auto matches the JavaScript regexp split" {
+test "split_lines_portable matches the JavaScript regexp split" {
   let re = @js.RegExp::new("\\r\\n?|\\n")
   for
     text in [
       "", "a", "a\nb", "a\r\nb", "a\rb", "\n", "\r\n\r\n", "a\n\rb\r", "x\r\r\ny\n",
     ] {
-    assert_eq(split_lines_auto(text), re.split(text))
+    assert_eq(split_lines_portable(text), re.split(text))
   }
 }
