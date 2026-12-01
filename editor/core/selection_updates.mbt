@@ -184,6 +184,33 @@ pub fn set_selection(
 }
 
 ///|
+/// Shared history can contain a selection saved by a larger document.
+/// Clip after its corresponding text change, then merge overlapping ranges.
+fn clip_history_selection(doc : Doc, selection : Selection) -> Selection {
+  let mut ranges = selection.ranges
+  for i, range in selection.ranges {
+    let anchor = clip_pos(doc, range.anchor)
+    let head = clip_pos(doc, range.head)
+    if !physical_equal(anchor, range.anchor) ||
+      !physical_equal(head, range.head) {
+      if physical_equal(ranges, selection.ranges) {
+        ranges = ranges.copy()
+      }
+      let clipped = Range::new(anchor, head)
+      if range.goal_column is Some(column) {
+        clipped.set_goal_column(column)
+      }
+      ranges[i] = clipped
+    }
+  }
+  if physical_equal(ranges, selection.ranges) {
+    selection
+  } else {
+    normalize_selection(doc.cm, ranges, selection.prim_index)
+  }
+}
+
+///|
 fn set_selection_no_undo(
   doc : Doc,
   sel : Selection,

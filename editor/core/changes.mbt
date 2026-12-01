@@ -183,18 +183,30 @@ fn make_change_from_history(
 
   // Verify that there is a useable event (so that ctrl-z won't needlessly
   // clear selection events)
-  let mut i = 0
-  while i < source.length() {
+  let mut i = source.length() - 1
+  let mut crossed_change = false
+  while i >= 0 {
     let ok = match source[i] {
-      Sel(s) => allow_selection_only && !s.equals(doc.sel)
-      Changes(_) => !allow_selection_only
+      // A selection behind a text change belongs to an earlier document
+      // state. Its columns can become valid again when we replay the change.
+      Sel(s) =>
+        allow_selection_only &&
+        (if crossed_change {
+          !s.equals(doc.sel)
+        } else {
+          !clip_history_selection(doc, s).equals(doc.sel)
+        })
+      Changes(_) => {
+        crossed_change = true
+        !allow_selection_only
+      }
     }
     if ok {
       break
     }
-    i += 1
+    i -= 1
   }
-  if i == source.length() {
+  if i < 0 {
     return
   }
   hist.last_origin = None
@@ -204,9 +216,12 @@ fn make_change_from_history(
     match source.pop() {
       Some(Sel(s)) => {
         push_selection_to_history(s, dest)
-        if allow_selection_only && !s.equals(doc.sel) {
-          set_selection(doc, s, clear_redo=false)
-          return
+        if allow_selection_only {
+          let clipped = clip_history_selection(doc, s)
+          if !clipped.equals(doc.sel) {
+            set_selection(doc, clipped, clear_redo=false)
+            return
+          }
         }
         sel_after = s
       }
@@ -252,7 +267,13 @@ fn make_change_from_history(
         _ => None
       }
     }
-    make_change_single_doc(doc, change, after, merge_old_spans(doc, hchange))
+    make_change_single_doc(
+      doc,
+      change,
+      after,
+      merge_old_spans(doc, hchange),
+      restore_selection=true,
+    )
     if i == 0 {
       match doc.cm {
         Some(cm) => cm.scroll_range_into_view(change.from, change_end(change))
@@ -309,12 +330,19 @@ fn make_change_single_doc(
   change : ChangeObj,
   sel_after : Selection?,
   spans : Array[Array[MarkedSpan]?]?,
+  restore_selection~ : Bool = false,
 ) -> Unit {
   match doc.cm {
     Some(cm) =>
       if cm.cur_op is None {
         return run_in_op(cm, () => {
-          make_change_single_doc(doc, change, sel_after, spans)
+          make_change_single_doc(
+            doc,
+            change,
+            sel_after,
+            spans,
+            restore_selection~,
+          )
         })
       }
     None => ()
@@ -359,7 +387,12 @@ fn make_change_single_doc(
     Some(cm) => make_change_single_doc_in_editor(cm, change, spans)
     None => update_doc(doc, change, spans, None)
   }
-  set_selection_no_undo(doc, sel_after, scroll=false)
+  let selection = if restore_selection {
+    clip_history_selection(doc, sel_after)
+  } else {
+    sel_after
+  }
+  set_selection_no_undo(doc, selection, scroll=false)
   if doc.cant_edit &&
     skip_atomic(doc, Pos::new(doc.first_line(), 0), None, 0, false) is Some(_) {
     doc.cant_edit = false

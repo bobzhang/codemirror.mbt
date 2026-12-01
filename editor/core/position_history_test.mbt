@@ -76,3 +76,43 @@ test "empty change-object text retains the supplied end position" {
     physical_equal(@core.change_end(@core.ChangeObj::new(from, to, [])), to),
   )
 }
+
+///|
+test "a detached slice clips the saved parent cursor on undo and redo" {
+  let p = (line, column) => @core.Pos::new(line, column)
+  let root = @core.Doc::new("a\nb")
+  let slice = root.linked_doc(from=1, shared_hist=true)
+  root.replace_range("!", p(1, 1))
+  root.unlink_doc(slice)
+  slice.undo()
+  assert_eq(slice.get_value(), "b")
+  assert_true(slice.get_cursor() == p(1, 0))
+  slice.redo()
+  assert_eq(slice.get_value(), "b!")
+  assert_true(slice.get_cursor() == p(1, 0))
+  assert_eq(root.get_value(), "a\nb!")
+}
+
+///|
+test "selection undo skips parent cursors that clip to the current cursor" {
+  let p = (l, c) => @core.Pos::new(l, c)
+  let root = @core.Doc::new("aa\nbb\ncc")
+  let slice = root.linked_doc(from=1, to=2, shared_hist=true)
+  slice.set_cursor(p(1, 1))
+  slice.set_cursor(p(1, 0))
+  root.set_cursor(p(0, 1))
+  slice.undo_selection()
+  assert_true(slice.get_cursor() == p(1, 1))
+}
+
+///|
+test "selection undo restores a cursor in text restored by the same undo" {
+  let root = @core.Doc::new("abc")
+  let _ = root.linked_doc()
+  root.set_cursor(@core.Pos::new(0, 3))
+  root.clear_history()
+  root.replace_range("", @core.Pos::new(0, 0), to=@core.Pos::new(0, 3))
+  root.undo_selection()
+  assert_eq(root.get_value(), "abc")
+  assert_true(root.get_cursor() == @core.Pos::new(0, 3))
+}
