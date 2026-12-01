@@ -1,7 +1,9 @@
 // Linked-document regression cases harvested from draft PR #160
-// (https://github.com/bobzhang/codemirror.mbt/pull/160). Cases that
-// fail on main are skipped: they assert #160's behaviour, which has not
-// been compared with upstream CodeMirror 5 yet.
+// (https://github.com/bobzhang/codemirror.mbt/pull/160). Cases marked
+// "Expects draft #160" assert #160's behaviour, which has not been compared
+// with upstream CodeMirror 5 yet. Cases marked "Port differs from upstream"
+// assert upstream's behaviour, checked by running its src/model/Doc.js in
+// Node, and fail on main.
 
 ///|
 #skip("Expects draft #160 linked-document behaviour; not yet checked against upstream CodeMirror 5")
@@ -203,6 +205,8 @@ test "a detached or copied slice redoes against its own boundary text" {
   for doc in [slice, copy] {
     assert_eq(doc.get_value(), "XYbb")
     doc.undo()
+    // Undo must change the slice, so the redo below is really exercised.
+    assert_true(doc.get_value() != "XYbb")
     doc.redo()
     assert_eq(doc.get_value(), "XYbb")
   }
@@ -480,17 +484,25 @@ test "deleting a local range on a nonempty line clears its shared copy" {
 }
 
 ///|
-test "unlink preserves the generation of the copied undo stack" {
+#skip("Port differs from upstream CodeMirror 5: after unlinking and one undo, the document holding the copied history still reports clean")
+test "unlinking gives the other document a fresh history generation" {
+  // Expected values from upstream CodeMirror 5's src/model/Doc.js in Node.
   let doc = @core.Doc::new("a")
   let child = doc.linked_doc(shared_hist=true)
   child.mark_clean()
   doc.replace_range("X", @core.Pos::new(0, 1))
   assert_false(child.is_clean())
+  // `child.unlink_doc(doc)` keeps the original history on `child` and gives
+  // `doc` a copy that starts a new generation.
   child.unlink_doc(doc)
   assert_false(child.is_clean())
+  assert_true(doc.is_clean())
+  doc.undo()
+  assert_eq(doc.get_value(), "a")
+  assert_false(doc.is_clean())
   child.undo()
+  assert_eq(child.get_value(), "a")
   assert_true(child.is_clean())
-  assert_eq(doc.get_value(), "aX")
 }
 
 ///|

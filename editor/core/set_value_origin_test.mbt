@@ -1,7 +1,9 @@
 // Linked-document regression cases harvested from draft PR #160
-// (https://github.com/bobzhang/codemirror.mbt/pull/160). Cases that
-// fail on main are skipped: they assert #160's behaviour, which has not
-// been compared with upstream CodeMirror 5 yet.
+// (https://github.com/bobzhang/codemirror.mbt/pull/160). Cases marked
+// "Expects draft #160" assert #160's behaviour, which has not been compared
+// with upstream CodeMirror 5 yet. Cases marked "Port differs from upstream"
+// assert upstream's behaviour, checked by running its src/model/Doc.js in
+// Node, and fail on main.
 
 ///|
 #skip("Expects draft #160 linked-document behaviour; not yet checked against upstream CodeMirror 5")
@@ -222,7 +224,8 @@ test "shared undo clips a saved fold to the line restored in the slice" {
 }
 
 ///|
-test "a clipped edit preserves real marker boundaries and bookmark affinity" {
+test "a clipped edit preserves real marker boundaries" {
+  // Expected values from upstream CodeMirror 5's src/model/Doc.js in Node.
   let p = (line, ch) => @core.Pos::new(line, ch)
   let parent = @core.Doc::new("aaa\nbbb\nccc")
   let slice = parent.linked_doc(from=1, to=3)
@@ -232,16 +235,27 @@ test "a clipped edit preserves real marker boundaries and bookmark affinity" {
     options=@core.MarkOptions::new(shared=true, inclusive_left=true),
   )
   parent.replace_range("X\nYZ", p(0, 1), to=p(1, 1))
-  assert_true(parent.find_marks_at(p(1, 1)).is_empty())
-  assert_true(slice.find_marks_at(p(1, 1)).is_empty())
+  assert_eq(parent.get_value(), "aX\nYZbb\nccc")
+  assert_eq(slice.get_value(), "YZbb\nccc")
+  let probes = [(1, 0), (1, 1), (1, 2), (1, 3), (2, 0), (2, 1), (2, 2)]
+  let counts = (doc : @core.Doc) => {
+    probes.map(c => doc.find_marks_at(p(c.0, c.1)).length())
+  }
+  assert_eq(counts(parent), [0, 0, 1, 1, 1, 1, 1])
+  assert_eq(counts(slice), [0, 0, 0, 0, 1, 1, 1])
+}
+
+///|
+#skip("Port differs from upstream CodeMirror 5: the slice gains a copy of a shared bookmark on a line outside it")
+test "a shared bookmark outside a slice is not copied into it" {
+  // Expected values from upstream CodeMirror 5's src/model/Doc.js in Node.
+  let p = (line, ch) => @core.Pos::new(line, ch)
   let other = @core.Doc::new("aaa\nbbb\nccc")
   let middle = other.linked_doc(from=1, to=2)
   let bookmark = other.set_bookmark(p(2, 1), shared=true)
   middle.replace_range("YZ", p(1, 3))
-  assert_eq(middle.get_all_marks().length(), 1)
-  assert_true(
-    physical_equal(middle.get_all_marks()[0].parent().unwrap(), bookmark),
-  )
+  assert_eq(middle.get_all_marks().length(), 0)
+  assert_true(bookmark.find().map(r => r.0) == Some(p(2, 1)))
 }
 
 ///|
@@ -501,7 +515,7 @@ test "shared folds close on the restored slice's last line" {
 }
 
 ///|
-test "a growing slice projects the entire saved shared mark" {
+test "undo restores a shared mark into a slice that grows upward" {
   let p = (l, c) => @core.Pos::new(l, c)
   let parent = @core.Doc::new("aa\nbb\ncc")
   let slice = parent.linked_doc(from=1, to=2, shared_hist=true)
@@ -516,10 +530,18 @@ test "a growing slice projects the entire saved shared mark" {
   )
   parent.replace_range("", p(0, 0), to=p(1, 1))
   parent.undo()
+  // Expected values from upstream CodeMirror 5's src/model/Doc.js in Node:
+  // after undo the slice starts at line 0 and its copy of the mark covers
+  // only the first line, while the parent's mark spans both lines.
   assert_eq(slice.get_value(), "aa\nbb")
-  let copy = slice.get_all_marks()[0]
-  assert_true(copy.find_side(-1) == Some(p(0, 0)))
-  assert_true(copy.find_side(1) == Some(p(1, 2)))
+  assert_eq(slice.first_line(), 0)
+  let ranges = (doc : @core.Doc) => {
+    doc
+    .get_all_marks()
+    .map(m => m.find().map(r => (r.0.line, r.0.ch, r.1.line, r.1.ch)))
+  }
+  assert_eq(ranges(slice), [Some((0, 0, 0, 2))])
+  assert_eq(ranges(parent), [Some((0, 0, 1, 2))])
 }
 
 ///|
