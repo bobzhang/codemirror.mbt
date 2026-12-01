@@ -6,21 +6,32 @@
 // Node, and fail on main.
 
 ///|
-#skip("Expects draft #160 linked-document behaviour; not yet checked against upstream CodeMirror 5")
-test "set_value replaces exactly the document at its own line origin" {
-  for first in [-4, 0, 7] {
-    let doc = @core.Doc::new("one\ntwo", first_line=first)
-    doc.set_value("甲😀\n\nend")
-    assert_eq(doc.get_value_lines(), ["甲😀", "", "end"])
-    assert_eq((doc.first_line(), doc.last_line()), (first, first + 2))
-    doc.set_value("")
-    assert_eq(doc.get_value_lines(), [""])
-    assert_eq((doc.first_line(), doc.last_line()), (first, first))
-    doc.undo()
-    assert_eq(doc.get_value_lines(), ["甲😀", "", "end"])
-    doc.redo()
-    assert_eq(doc.get_value_lines(), [""])
+test "set_value replaces a document starting at line 0" {
+  // Expected values from upstream CodeMirror 5's src/model/Doc.js in Node.
+  check_set_value_at_origin(0)
+}
+
+///|
+#skip("Expects draft #160 behaviour: upstream CodeMirror 5 throws in setValue when the document's first line is not 0")
+test "set_value replaces exactly the document at a nonzero line origin" {
+  for first in [-4, 7] {
+    check_set_value_at_origin(first)
   }
+}
+
+///|
+fn check_set_value_at_origin(first : Int32) -> Unit raise {
+  let doc = @core.Doc::new("one\ntwo", first_line=first)
+  doc.set_value("甲😀\n\nend")
+  assert_eq(doc.get_value_lines(), ["甲😀", "", "end"])
+  assert_eq((doc.first_line(), doc.last_line()), (first, first + 2))
+  doc.set_value("")
+  assert_eq(doc.get_value_lines(), [""])
+  assert_eq((doc.first_line(), doc.last_line()), (first, first))
+  doc.undo()
+  assert_eq(doc.get_value_lines(), ["甲😀", "", "end"])
+  doc.redo()
+  assert_eq(doc.get_value_lines(), [""])
 }
 
 ///|
@@ -544,8 +555,9 @@ test "undo restores a shared mark into a slice that grows upward" {
   parent.replace_range("", p(0, 0), to=p(1, 1))
   parent.undo()
   // Expected values from upstream CodeMirror 5's src/model/Doc.js in Node:
-  // after undo the slice starts at line 0 and its copy of the mark covers
-  // only the first line, while the parent's mark spans both lines.
+  // after undo the slice starts at line 0. Its copy of the mark reports the
+  // range (0, 0)-(0, 2), yet position lookups find the mark on both restored
+  // lines; the parent's mark spans both lines.
   assert_eq(slice.get_value(), "aa\nbb")
   assert_eq(slice.first_line(), 0)
   let ranges = (doc : @core.Doc) => {
@@ -555,6 +567,11 @@ test "undo restores a shared mark into a slice that grows upward" {
   }
   assert_eq(ranges(slice), [Some((0, 0, 0, 2))])
   assert_eq(ranges(parent), [Some((0, 0, 1, 2))])
+  let found = (line : Int32) => {
+    [0, 1, 2].map(c => slice.find_marks_at(p(line, c)).length())
+  }
+  assert_eq(found(0), [1, 1, 1])
+  assert_eq(found(1), [1, 1, 1])
 }
 
 ///|

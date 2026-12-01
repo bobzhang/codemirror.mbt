@@ -150,14 +150,15 @@ test "link joined while mark was hidden" {
 test "coalesced shared insertions retain the full multiline redo payload" {
   // Expected values from upstream CodeMirror 5's src/model/Doc.js in Node.
   // The parent's cursor starts inside the slice: with the default cursor on
-  // line 0, undoing from the slice throws in upstream too.
+  // line 0, undoing from the slice throws in upstream too. A `*` origin
+  // merges the edits regardless of timing.
   let p = (l, c) => @core.Pos::new(l, c)
   let parent = @core.Doc::new("a\nb")
   let slice = parent.linked_doc(from=1, to=2, shared_hist=true)
   parent.set_cursor(p(1, 0))
-  parent.replace_range("x", p(1, 1), origin="+input")
-  parent.replace_range("\ny", p(1, 2), origin="+input")
-  parent.replace_range("z", p(2, 1), origin="+input")
+  parent.replace_range("x", p(1, 1), origin="*insert")
+  parent.replace_range("\ny", p(1, 2), origin="*insert")
+  parent.replace_range("z", p(2, 1), origin="*insert")
   assert_eq(parent.history_size().0, 1)
   slice.undo()
   assert_eq(parent.get_value(), "a\nb")
