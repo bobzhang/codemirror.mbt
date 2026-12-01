@@ -28,6 +28,9 @@ jobs:
       - name: Type check
         run: moon check --target js
 
+      - name: Document code stays free of editor and browser dependencies
+        run: node editor/test/check_doc_boundary.mjs
+
       - name: Interfaces are up to date
         run: |
           moon info --target js
