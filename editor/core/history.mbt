@@ -98,6 +98,7 @@ fn history_change_from_change(
     }
     attach_local_spans(
       view,
+      root,
       hist_change,
       change.from.line,
       change.to.line + 1,
@@ -327,9 +328,36 @@ fn push_selection_to_history(sel : Selection, dest : Array[HistEvent]) -> Unit {
 }
 
 ///|
+/// A new slice starts with its parent's version of each line, including
+/// divergent boundary text. Older undo and redo entries must follow it too.
+fn Doc::inherit_view_edits(self : Doc, child : Doc) -> Unit {
+  let seen = []
+  fn visit(history : History) {
+    if index_of_phys(seen, history) != -1 {
+      return
+    }
+    seen.push(history)
+    for stack in [history.done, history.undone] {
+      for event in stack {
+        if event is Changes(group) {
+          for change in group.changes {
+            if change.view_edits.get(self.id) is Some(edit) {
+              change.view_edits[child.id] = edit
+            }
+          }
+        }
+      }
+    }
+  }
+  visit(self.history)
+  linked_docs(self, (view, _) => visit(view.history))
+}
+
+///|
 /// Used to store marked span information in the history.
 fn attach_local_spans(
   doc : Doc,
+  root : Doc,
   change : HistChange,
   from : Int32,
   to : Int32,
@@ -337,26 +365,35 @@ fn attach_local_spans(
 ) -> Unit {
   let mut n = imax(doc.first, from) - from
   doc.iter_range(imax(doc.first, from), imin(doc.first + doc.size(), to), line => {
-    match line.marked_spans {
-      Some(spans) => {
-        let spans = if shared_only {
-          spans.filter(s => s.marker.parent is Some(_))
-        } else {
-          spans
-        }
-        if !spans.is_empty() {
-          let existing = match change.spans.get(doc.id) {
-            Some(e) => e
-            None => {
-              let e = Map([])
-              change.spans[doc.id] = e
-              e
-            }
-          }
-          existing[n] = spans
+    let spans = line.marked_spans.map(items => {
+      if shared_only {
+        items.filter(s => s.marker.parent is Some(_))
+      } else {
+        items
+      }
+    })
+    // A mark on a parent's discarded prefix was never present in the slice.
+    // Preserve that absence even when the slice has no other marks to save.
+    let root_line = if !physical_equal(root, doc) && is_line(root, from + n) {
+      Some(get_line(root, from + n))
+    } else {
+      None
+    }
+    if (spans is Some(items) && !items.is_empty()) ||
+      (
+        root_line is Some(source) &&
+        source.marked_spans is Some(_) &&
+        source.text != line.text
+      ) {
+      let existing = match change.spans.get(doc.id) {
+        Some(e) => e
+        None => {
+          let e = Map([])
+          change.spans[doc.id] = e
+          e
         }
       }
-      None => ()
+      existing[n] = spans.unwrap_or([])
     }
     n += 1
     false
@@ -450,6 +487,9 @@ fn get_old_spans(
       }
     }
     for _, span in primary_spans {
+      if own_line is Some(_) {
+        break
+      }
       guard span.marker.parent is Some(shared) &&
         shared.history_copy(doc) is Some(copy) else {
         continue
@@ -554,6 +594,7 @@ fn copy_history_array(
   events : Array[HistEvent],
   new_group? : Array[Int32],
   default_for? : Doc,
+  imported_into? : Doc,
   instantiate_sel~ : Bool = false,
 ) -> Array[HistEvent] {
   let copy = []
@@ -579,6 +620,15 @@ fn copy_history_array(
               text: v.text.copy(),
             }),
             spans: Map([]),
+          }
+          if imported_into is Some(doc) {
+            // setHistory requires the caller's text to match the exported
+            // document. The export's default is authoritative for this caller.
+            if doc.linked.is_empty() {
+              nc.view_edits.clear()
+            } else {
+              nc.view_edits.remove(doc.id)
+            }
           }
           if default_for is Some(doc) &&
             nc.view_edits.get(doc.id) is Some(view_edit) {

@@ -243,13 +243,14 @@ fn make_change_from_history(
     let hchange = event.changes[i]
     hchange.origin = Some(type_)
     let change = hchange.to_change()
-    if filter && filter_change(doc, change, false) is None {
+    let view_change = hchange.change_for(doc, change)
+    if filter && filter_change(doc, view_change, false) is None {
       source.clear()
       return
     }
     anti_changes.push(history_change_from_change(doc, change, replay=hchange))
     let after = if i != 0 {
-      Some(compute_sel_after_change(doc, change))
+      Some(compute_sel_after_change(doc, view_change))
     } else {
       match source.last() {
         Some(Sel(s)) => Some(s)

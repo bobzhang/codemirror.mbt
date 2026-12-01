@@ -588,11 +588,13 @@ pub fn Doc::set_history(
     done.copy(),
     instantiate_sel=true,
     default_for=root,
+    imported_into=self,
   )
   hist.undone = copy_history_array(
     undone.copy(),
     instantiate_sel=true,
     default_for=root,
+    imported_into=self,
   )
 }
 
@@ -1014,6 +1016,7 @@ pub fn Doc::linked_doc(
   if shared_hist {
     copy.history = self.history
   }
+  self.inherit_view_edits(copy)
   self.linked.push({ doc: copy, shared_hist, is_parent: false, })
   copy.linked = [{ doc: self, is_parent: true, shared_hist, }]
   copy_shared_markers(copy, find_shared_markers(self))

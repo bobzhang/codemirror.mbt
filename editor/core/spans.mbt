@@ -57,16 +57,18 @@ fn marked_spans_before(
   old : Array[MarkedSpan]?,
   start_ch : Int32,
   is_insert : Bool,
-  shared_only : Bool,
-  clipped : Bool,
+  clip_left : Bool,
+  clip_right : Bool,
   shared_edges : Map[Int32, SharedMarkerEdges]?,
 ) -> Array[MarkedSpan]? {
   guard old is Some(old) else { return None }
   let nw = []
   for span in old {
     let marker = span.marker
-    let (left, right) = marker_edges(marker, shared_edges, clipped)
-    if shared_only && !left {
+    let (left, right) = marker_edges(
+      marker, shared_edges, clip_left, clip_right,
+    )
+    if clip_left && !left {
       continue
     }
     let starts_before = match span.from {
@@ -117,16 +119,18 @@ fn marked_spans_after(
   old : Array[MarkedSpan]?,
   end_ch : Int32,
   is_insert : Bool,
-  shared_only : Bool,
-  clipped : Bool,
+  clip_left : Bool,
+  clip_right : Bool,
   shared_edges : Map[Int32, SharedMarkerEdges]?,
 ) -> Array[MarkedSpan]? {
   guard old is Some(old) else { return None }
   let nw = []
   for span in old {
     let marker = span.marker
-    let (left, right) = marker_edges(marker, shared_edges, clipped)
-    if shared_only && !right {
+    let (left, right) = marker_edges(
+      marker, shared_edges, clip_left, clip_right,
+    )
+    if clip_right && !right {
       continue
     }
     let ends_after = match span.to {
@@ -257,16 +261,24 @@ fn shared_marker_edges(
 fn marker_edges(
   marker : TextMarker,
   edges : Map[Int32, SharedMarkerEdges]?,
-  clipped : Bool,
+  clip_left : Bool,
+  clip_right : Bool,
 ) -> (Bool, Bool) {
   if edges is Some(edges) &&
     marker.parent is Some(shared) &&
     edges.get(shared.id) is Some(pair) {
-    if clipped {
-      (pair.keep_left, pair.keep_right)
-    } else {
-      (pair.crosses_start_line, pair.crosses_end_line)
-    }
+    (
+      if clip_left {
+        pair.keep_left
+      } else {
+        pair.crosses_start_line
+      },
+      if clip_right {
+        pair.keep_right
+      } else {
+        pair.crosses_end_line
+      },
+    )
   } else {
     (false, false)
   }
@@ -302,23 +314,14 @@ fn stretch_spans_over_change(
   }
   let start_ch = change.from.ch
   let end_ch = change.to.ch
-  let clipped = change.full || clip_left || clip_right
+  let clip_left = change.full || clip_left
+  let clip_right = change.full || clip_right
   // Get the spans that 'stick out' on both sides
   let mut first = marked_spans_before(
-    old_first,
-    start_ch,
-    is_insert,
-    change.full || clip_left,
-    clipped,
-    shared_edges,
+    old_first, start_ch, is_insert, clip_left, clip_right, shared_edges,
   )
   let mut last = marked_spans_after(
-    old_last,
-    end_ch,
-    is_insert,
-    change.full || clip_right,
-    clipped,
-    shared_edges,
+    old_last, end_ch, is_insert, clip_left, clip_right, shared_edges,
   )
 
   // Next, merge those two ends

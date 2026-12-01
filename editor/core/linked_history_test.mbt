@@ -287,3 +287,77 @@ test "undo of a crossing edit restores the divergent part visible in a slice" {
   assert_eq(root.get_value(), "T\nUc")
   assert_eq(view.get_value(), "T")
 }
+
+///|
+test "later child and beforeChange receive the parent's own undo text" {
+  let p = (l, c) => @core.Pos::new(l, c)
+  let root = @core.Doc::new("aaa\nbbb")
+  let view = root.linked_doc(from=1, to=2, shared_hist=true)
+  root.replace_range("XY", p(0, 2), to=p(1, 1))
+  view.replace_range("Z", p(0, 0), to=p(0, 4))
+  let child = view.linked_doc(shared_hist=true)
+  let seen = []
+  let _ = view.on("beforeChange", args => {
+    if args[1] is BeforeChangeArg(change) {
+      seen.push(change.text().join("\n"))
+    }
+  })
+  view.undo()
+  assert_eq(seen, ["XYbb"])
+  assert_eq(view.get_value(), "XYbb")
+  assert_eq(child.get_value(), "XYbb")
+  assert_eq(root.get_value(), "aaXYbb")
+}
+
+///|
+test "an imported slice history uses the exported text in a former parent" {
+  let p = (l, c) => @core.Pos::new(l, c)
+  let root = @core.Doc::new("aaa\nbbb")
+  let view = root.linked_doc(from=1, to=2, shared_hist=true)
+  root.replace_range("XY", p(0, 2), to=p(1, 1))
+  view.set_value("Z")
+  let (done, undone) = view.get_history()
+  root.unlink_doc(view)
+  root.set_value("Z")
+  root.set_history(done, undone)
+  root.undo()
+  assert_eq(root.get_value(), "XYbb")
+}
+
+///|
+test "undo preserves the absence of a read-only range on a divergent prefix" {
+  let p = (l, c) => @core.Pos::new(l, c)
+  let root = @core.Doc::new("aaa\nbbb")
+  let view = root.linked_doc(from=1, to=2, shared_hist=true)
+  let _ = root.mark_text(
+    p(0, 0),
+    p(0, 1),
+    options=@core.MarkOptions::new(
+      shared=true,
+      read_only=true,
+      inclusive_left=true,
+    ),
+  )
+  root.replace_range("XY", p(0, 2), to=p(1, 1))
+  root.replace_range("!", p(0, 3))
+  root.undo()
+  assert_eq(view.get_value(), "XYbb")
+  assert_true(view.get_all_marks().is_empty())
+}
+
+///|
+test "clipping one side of an edit preserves the other side's local affinity" {
+  let p = (l, c) => @core.Pos::new(l, c)
+  let root = @core.Doc::new("000\naaa\nbbb")
+  let view = root.linked_doc(from=2, to=3, shared_hist=true)
+  root.replace_range("XY", p(1, 2), to=p(2, 1))
+  let _ = root.mark_text(
+    p(1, 2),
+    p(1, 6),
+    options=@core.MarkOptions::new(shared=true),
+  )
+  view.replace_range("ZZ", p(1, 4))
+  root.replace_range("Q", p(0, 0), to=p(1, 4))
+  assert_eq(view.get_value(), "QZZ")
+  assert_true(view.get_all_marks().is_empty())
+}
