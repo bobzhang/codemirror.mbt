@@ -237,24 +237,28 @@ test "a clipped edit preserves real marker boundaries" {
   parent.replace_range("X\nYZ", p(0, 1), to=p(1, 1))
   assert_eq(parent.get_value(), "aX\nYZbb\nccc")
   assert_eq(slice.get_value(), "YZbb\nccc")
-  let probes = [(1, 0), (1, 1), (1, 2), (1, 3), (2, 0), (2, 1), (2, 2)]
+  let probes = [(1, 0), (1, 1), (1, 2), (1, 3), (2, 0), (2, 1), (2, 2), (2, 3)]
   let counts = (doc : @core.Doc) => {
     probes.map(c => doc.find_marks_at(p(c.0, c.1)).length())
   }
-  assert_eq(counts(parent), [0, 0, 1, 1, 1, 1, 1])
-  assert_eq(counts(slice), [0, 0, 0, 0, 1, 1, 1])
+  assert_eq(counts(parent), [0, 0, 1, 1, 1, 1, 1, 0])
+  assert_eq(counts(slice), [0, 0, 0, 0, 1, 1, 1, 0])
 }
 
 ///|
-#skip("Port differs from upstream CodeMirror 5: the slice gains a copy of a shared bookmark on a line outside it")
-test "a shared bookmark outside a slice is not copied into it" {
+test "a shared bookmark outside a slice is clipped into it and keeps its column" {
   // Expected values from upstream CodeMirror 5's src/model/Doc.js in Node.
+  // The slice's copy of the bookmark sits at the end of its only line and
+  // stays at column 3 when text is inserted there.
   let p = (line, ch) => @core.Pos::new(line, ch)
   let other = @core.Doc::new("aaa\nbbb\nccc")
   let middle = other.linked_doc(from=1, to=2)
   let bookmark = other.set_bookmark(p(2, 1), shared=true)
   middle.replace_range("YZ", p(1, 3))
-  assert_eq(middle.get_all_marks().length(), 0)
+  assert_eq(middle.get_value(), "bbbYZ")
+  let at = (c : Int32) => middle.find_marks_at(p(1, c))
+  assert_eq([0, 1, 2, 3, 4, 5].map(c => at(c).length()), [0, 0, 0, 1, 0, 0])
+  assert_true(physical_equal(at(3)[0], bookmark))
   assert_true(bookmark.find().map(r => r.0) == Some(p(2, 1)))
 }
 
@@ -292,7 +296,7 @@ test "redo clears an inclusive marker in a fully replaced linked slice" {
 }
 
 ///|
-test "clearing the last fold in a chain restores the visible start line" {
+test "an edit restores a folded line's height; clearing the fold without an editor does not" {
   let doc = @core.Doc::new("aaa\nbbb\nccc")
   let p = (line, ch) => @core.Pos::new(line, ch)
   let _ = doc.mark_text(
@@ -309,9 +313,16 @@ test "clearing the last fold in a chain restores the visible start line" {
       inclusive_right=true,
     ),
   )
+  // Expected values from upstream CodeMirror 5's src/model/Doc.js in Node:
+  // the edit restores the folded line's height, and clearing the fold
+  // without an editor leaves the heights as they are.
+  let heights = () => [0, 1, 2].map(i => doc.get_line_handle(i).unwrap().height)
   assert_eq(doc.height(), 1.0)
+  assert_eq(heights(), [1.0, 0.0, 0.0])
   doc.replace_range("", p(2, 2), to=p(2, 3))
+  assert_eq(heights(), [1.0, 0.0, 1.0])
   last.clear()
+  assert_eq(heights(), [1.0, 0.0, 1.0])
   assert_eq(doc.height(), 2.0)
 }
 
@@ -339,8 +350,10 @@ test "undo of set_value retains the current first line handle" {
   doc.set_value("new")
   let line = doc.get_line_handle(0).unwrap()
   doc.undo()
+  assert_eq(doc.get_value(), "old")
   assert_true(physical_equal(line, doc.get_line_handle(0).unwrap()))
   doc.redo()
+  assert_eq(doc.get_value(), "new")
   assert_true(physical_equal(line, doc.get_line_handle(0).unwrap()))
 }
 

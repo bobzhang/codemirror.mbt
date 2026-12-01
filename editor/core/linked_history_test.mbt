@@ -402,7 +402,13 @@ test "matching text does not imply matching saved read-only ranges" {
   assert_true(view.get_all_marks().is_empty())
   root.replace_range("!", p(0, 3))
   root.undo()
+  // Upstream (src/model/Doc.js in Node): the root keeps its own read-only
+  // range and the view still has none.
   assert_true(view.get_all_marks().is_empty())
+  let ranges = root
+    .get_all_marks()
+    .map(m => m.find().map(r => (r.0.line, r.0.ch, r.1.line, r.1.ch)))
+  assert_eq(ranges, [Some((0, 0, 0, 1))])
 }
 
 ///|
