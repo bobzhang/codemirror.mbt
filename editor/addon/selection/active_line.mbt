@@ -1,7 +1,10 @@
 // Styling the lines with a cursor (port of addon/selection/active-line.js).
 
 ///|
-using @core {type Editor, type Pos, type Line, type TextMarker}
+using @core {type Editor, type Line, type TextMarker}
+
+///|
+using @position {type Pos}
 
 ///|
 using @js {type JsVal, type Node, type Event}
@@ -55,7 +58,7 @@ fn clear_active_lines(cm : Editor, st : ActiveLines) -> Unit {
 fn update_active_lines(
   cm : Editor,
   st : ActiveLines,
-  ranges : Array[@core.Range],
+  ranges : Array[@position.Range],
 ) -> Unit {
   let active : Array[Line] = []
   let non_empty = match cm.get_option("styleActiveLine") {

@@ -1,7 +1,10 @@
 // Annotations on the scrollbar (port of addon/scroll/annotatescrollbar.js).
 
 ///|
-using @core {type Editor, type Pos}
+using @core {type Editor}
+
+///|
+using @selection {type Pos}
 
 ///|
 using @js {type Node, type JsVal, type Event}

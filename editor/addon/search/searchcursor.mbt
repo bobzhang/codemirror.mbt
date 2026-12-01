@@ -4,7 +4,10 @@
 using @js {type RegExp, type JsVal}
 
 ///|
-using @core {type Pos, type Doc}
+using @core {type Doc}
+
+///|
+using @selection {type Pos}
 
 ///|
 fn regexp_flags(re : RegExp) -> String {
@@ -531,14 +534,14 @@ pub fn SearchCursor::find(self : SearchCursor, reverse : Bool) -> Bool {
       }
     }
     head = Pos::new(line, ch)
-    if @core.cmp(head, self.doc.clip_pos(head)) != 0 {
+    if @selection.cmp(head, self.doc.clip_pos(head)) != 0 {
       self.at_occurrence = false
       return false
     }
   }
   let result = self.matches(reverse, head)
   self.after_empty_match = match result {
-    Some(r) => @core.cmp(r.from, r.to) == 0
+    Some(r) => @selection.cmp(r.from, r.to) == 0
     None => false
   }
   match result {
@@ -663,10 +666,11 @@ pub fn select_matches(cm : @core.Editor, query : Query) -> Unit {
     pos=cm.get_doc().get_cursor(which="from"),
   )
   while cur.find_next() {
-    if @core.cmp(cur.to().unwrap(), cm.get_doc().get_cursor(which="to")) > 0 {
+    if @selection.cmp(cur.to().unwrap(), cm.get_doc().get_cursor(which="to")) >
+      0 {
       break
     }
-    ranges.push(@core.Range::new(cur.from().unwrap(), cur.to().unwrap()))
+    ranges.push(@selection.Range::new(cur.from().unwrap(), cur.to().unwrap()))
   }
   if ranges.length() > 0 {
     cm.get_doc().set_selections(ranges, primary=0)

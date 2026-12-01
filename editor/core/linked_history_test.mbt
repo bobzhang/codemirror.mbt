@@ -8,7 +8,7 @@
 ///|
 #skip("Expects draft #160 linked-document behaviour; not yet checked against upstream CodeMirror 5")
 test "undo own marker on divergent boundary" {
-  let p = (l, c) => @core.Pos::new(l, c)
+  let p = (l, c) => @selection.Pos::new(l, c)
   let parent = @core.Doc::new("aaa\nbbb")
   let slice = parent.linked_doc(from=1, to=2, shared_hist=true)
   let _ = parent.mark_text(
@@ -28,7 +28,7 @@ test "undo own marker on divergent boundary" {
 ///|
 #skip("Expects draft #160 linked-document behaviour; not yet checked against upstream CodeMirror 5")
 test "nested disjoint link regains mark" {
-  let p = (l, c) => @core.Pos::new(l, c)
+  let p = (l, c) => @selection.Pos::new(l, c)
   let parent = @core.Doc::new("aaa\nbbb\nccc")
   let _ = parent.mark_text(
     p(2, 0),
@@ -48,7 +48,7 @@ test "nested disjoint link regains mark" {
 ///|
 #skip("Expects draft #160 linked-document behaviour; not yet checked against upstream CodeMirror 5")
 test "reactivated dormant mark clears on enter" {
-  let p = (l, c) => @core.Pos::new(l, c)
+  let p = (l, c) => @selection.Pos::new(l, c)
   let parent = @core.Doc::new("aaa\nbbb\nccc")
   let slice = parent.linked_doc(from=1, to=2, shared_hist=true)
   let mark = parent.mark_text(
@@ -66,7 +66,7 @@ test "reactivated dormant mark clears on enter" {
 ///|
 #skip("Expects draft #160 linked-document behaviour; not yet checked against upstream CodeMirror 5")
 test "partial line full replace roundtrip" {
-  let p = (l, c) => @core.Pos::new(l, c)
+  let p = (l, c) => @selection.Pos::new(l, c)
   let parent = @core.Doc::new("aaa\nbbb")
   let slice = parent.linked_doc(from=0, to=1, shared_hist=true)
   parent.replace_range("X", p(0, 1), to=p(1, 2))
@@ -79,7 +79,7 @@ test "partial line full replace roundtrip" {
 
 ///|
 test "clipped recipient keeps its own last-line suffix" {
-  let p = (l, c) => @core.Pos::new(l, c)
+  let p = (l, c) => @selection.Pos::new(l, c)
   let parent = @core.Doc::new("aaa\nbbb\nccc")
   let edit = parent.linked_doc(from=0, to=2, shared_hist=true)
   let other = parent.linked_doc(from=1, to=3, shared_hist=true)
@@ -93,7 +93,7 @@ test "clipped recipient keeps its own last-line suffix" {
 ///|
 #skip("Expects draft #160 linked-document behaviour; not yet checked against upstream CodeMirror 5")
 test "project from the history group's root" {
-  let p = (l, c) => @core.Pos::new(l, c)
+  let p = (l, c) => @selection.Pos::new(l, c)
   let root = @core.Doc::new("aaa\nbbb\nccc")
   let parent = root.linked_doc()
   let slice = parent.linked_doc(from=1, to=2, shared_hist=true)
@@ -113,7 +113,7 @@ test "project from the history group's root" {
 ///|
 #skip("Expects draft #160 linked-document behaviour; not yet checked against upstream CodeMirror 5")
 test "independent history preserves shared range on undo" {
-  let p = (l, c) => @core.Pos::new(l, c)
+  let p = (l, c) => @selection.Pos::new(l, c)
   let root = @core.Doc::new("abc")
   let view = root.linked_doc()
   let mark = root.mark_text(
@@ -132,7 +132,7 @@ test "independent history preserves shared range on undo" {
 ///|
 #skip("Expects draft #160 linked-document behaviour; not yet checked against upstream CodeMirror 5")
 test "link joined while mark was hidden" {
-  let p = (l, c) => @core.Pos::new(l, c)
+  let p = (l, c) => @selection.Pos::new(l, c)
   let root = @core.Doc::new("abc")
   let _ = root.mark_text(
     p(0, 0),
@@ -152,7 +152,7 @@ test "coalesced shared insertions retain the full multiline redo payload" {
   // The parent's cursor starts inside the slice: with the default cursor on
   // line 0, undoing from the slice throws in upstream too. A `*` origin
   // merges the edits regardless of timing.
-  let p = (l, c) => @core.Pos::new(l, c)
+  let p = (l, c) => @selection.Pos::new(l, c)
   let parent = @core.Doc::new("a\nb")
   let slice = parent.linked_doc(from=1, to=2, shared_hist=true)
   parent.set_cursor(p(1, 0))
@@ -170,7 +170,7 @@ test "coalesced shared insertions retain the full multiline redo payload" {
 test "undoing and redoing a shared-history marker leaves its text in place" {
   let doc = @core.Doc::new("text")
   let view = doc.linked_doc(shared_hist=true)
-  let p = c => @core.Pos::new(0, c)
+  let p = c => @selection.Pos::new(0, c)
   let mark = doc.mark_text(
     p(1),
     p(3),
@@ -188,7 +188,7 @@ test "undoing and redoing a shared-history marker leaves its text in place" {
 test "redo retains text after the original view moves away from its edit" {
   let parent = @core.Doc::new("aaa\nbbb\nccc")
   let slice = parent.linked_doc(from=1, to=2, shared_hist=true)
-  slice.replace_range("X", @core.Pos::new(1, 1))
+  slice.replace_range("X", @selection.Pos::new(1, 1))
   parent.set_value("Y\nZ")
   parent.undo()
   assert_eq(slice.get_value(), "ccc")
@@ -200,7 +200,7 @@ test "redo retains text after the original view moves away from its edit" {
 
 ///|
 test "a detached or copied slice redoes against its own boundary text" {
-  let p = (l, c) => @core.Pos::new(l, c)
+  let p = (l, c) => @selection.Pos::new(l, c)
   let root = @core.Doc::new("aaa\nbbb")
   let slice = root.linked_doc(from=1, to=2, shared_hist=true)
   root.replace_range("XY", p(0, 2), to=p(1, 1))
@@ -219,7 +219,7 @@ test "a detached or copied slice redoes against its own boundary text" {
 ///|
 #skip("Expects draft #160 linked-document behaviour; not yet checked against upstream CodeMirror 5")
 test "a shared mark keeps its real exclusive endpoint on a divergent line" {
-  let p = (l, c) => @core.Pos::new(l, c)
+  let p = (l, c) => @selection.Pos::new(l, c)
   let root = @core.Doc::new("aaa\nbbb")
   let slice = root.linked_doc(from=1, to=2, shared_hist=true)
   let _ = root.mark_text(
@@ -238,7 +238,7 @@ test "a shared mark keeps its real exclusive endpoint on a divergent line" {
 ///|
 #skip("Expects draft #160 linked-document behaviour; not yet checked against upstream CodeMirror 5")
 test "both documents recover the text removed by a divergent slice edit" {
-  let p = (l, c) => @core.Pos::new(l, c)
+  let p = (l, c) => @selection.Pos::new(l, c)
   for shared_hist in [true, false] {
     let root = @core.Doc::new("aaa\nbbb")
     let view = root.linked_doc(from=1, to=2, shared_hist~)
@@ -262,7 +262,7 @@ test "both documents recover the text removed by a divergent slice edit" {
 ///|
 #skip("Expects draft #160 linked-document behaviour; not yet checked against upstream CodeMirror 5")
 test "independent linked histories preserve each shared range's own columns" {
-  let p = (l, c) => @core.Pos::new(l, c)
+  let p = (l, c) => @selection.Pos::new(l, c)
   let root = @core.Doc::new("aaa\nbbb")
   let view = root.linked_doc(from=1, to=2)
   let _ = root.mark_text(
@@ -286,19 +286,23 @@ test "selection undo can restore the text that contained the previous cursor" {
     if linked {
       ignore(doc.linked_doc())
     }
-    doc.set_cursor(@core.Pos::new(0, 3))
+    doc.set_cursor(@selection.Pos::new(0, 3))
     doc.clear_history()
-    doc.replace_range("", @core.Pos::new(0, 0), to=@core.Pos::new(0, 3))
+    doc.replace_range(
+      "",
+      @selection.Pos::new(0, 0),
+      to=@selection.Pos::new(0, 3),
+    )
     doc.undo_selection()
     assert_eq(doc.get_value(), "abc")
-    assert_true(doc.get_cursor() == @core.Pos::new(0, 3))
+    assert_true(doc.get_cursor() == @selection.Pos::new(0, 3))
   }
 }
 
 ///|
 #skip("Expects draft #160 linked-document behaviour; not yet checked against upstream CodeMirror 5")
 test "undo of a crossing edit restores the divergent part visible in a slice" {
-  let p = (l, c) => @core.Pos::new(l, c)
+  let p = (l, c) => @selection.Pos::new(l, c)
   let root = @core.Doc::new("aaa\nbbb\nccc")
   let view = root.linked_doc(from=1, to=2, shared_hist=true)
   root.replace_range("XY", p(0, 2), to=p(1, 1))
@@ -316,7 +320,7 @@ test "undo of a crossing edit restores the divergent part visible in a slice" {
 ///|
 #skip("Expects draft #160 linked-document behaviour; not yet checked against upstream CodeMirror 5")
 test "later child and beforeChange receive the parent's own undo text" {
-  let p = (l, c) => @core.Pos::new(l, c)
+  let p = (l, c) => @selection.Pos::new(l, c)
   let root = @core.Doc::new("aaa\nbbb")
   let view = root.linked_doc(from=1, to=2, shared_hist=true)
   root.replace_range("XY", p(0, 2), to=p(1, 1))
@@ -337,7 +341,7 @@ test "later child and beforeChange receive the parent's own undo text" {
 
 ///|
 test "an imported slice history uses the exported text in a former parent" {
-  let p = (l, c) => @core.Pos::new(l, c)
+  let p = (l, c) => @selection.Pos::new(l, c)
   let root = @core.Doc::new("aaa\nbbb")
   let view = root.linked_doc(from=1, to=2, shared_hist=true)
   root.replace_range("XY", p(0, 2), to=p(1, 1))
@@ -352,7 +356,7 @@ test "an imported slice history uses the exported text in a former parent" {
 
 ///|
 test "undo preserves the absence of a read-only range on a divergent prefix" {
-  let p = (l, c) => @core.Pos::new(l, c)
+  let p = (l, c) => @selection.Pos::new(l, c)
   let root = @core.Doc::new("aaa\nbbb")
   let view = root.linked_doc(from=1, to=2, shared_hist=true)
   let _ = root.mark_text(
@@ -375,7 +379,7 @@ test "undo preserves the absence of a read-only range on a divergent prefix" {
 
 ///|
 test "clipping one side of an edit preserves the other side's local affinity" {
-  let p = (l, c) => @core.Pos::new(l, c)
+  let p = (l, c) => @selection.Pos::new(l, c)
   let root = @core.Doc::new("000\naaa\nbbb")
   let view = root.linked_doc(from=2, to=3, shared_hist=true)
   root.replace_range("XY", p(1, 2), to=p(2, 1))
@@ -392,7 +396,7 @@ test "clipping one side of an edit preserves the other side's local affinity" {
 
 ///|
 test "matching text does not imply matching saved read-only ranges" {
-  let p = (l, c) => @core.Pos::new(l, c)
+  let p = (l, c) => @selection.Pos::new(l, c)
   let root = @core.Doc::new("aaa\naaa")
   let view = root.linked_doc(from=1, to=2, shared_hist=true)
   let _ = root.mark_text(
@@ -422,7 +426,7 @@ test "matching text does not imply matching saved read-only ranges" {
 ///|
 #skip("Expects draft #160 linked-document behaviour; not yet checked against upstream CodeMirror 5")
 test "links created between history export and import inherit their parent's edit" {
-  let p = (l, c) => @core.Pos::new(l, c)
+  let p = (l, c) => @selection.Pos::new(l, c)
   let root = @core.Doc::new("aaa\nbbb")
   let view = root.linked_doc(from=1, to=2, shared_hist=true)
   root.replace_range("XY", p(0, 2), to=p(1, 1))
@@ -439,7 +443,7 @@ test "links created between history export and import inherit their parent's edi
 ///|
 #skip("Expects draft #160 linked-document behaviour; not yet checked against upstream CodeMirror 5")
 test "export preserves a nested view whose edit matches the root" {
-  let p = (l, c) => @core.Pos::new(l, c)
+  let p = (l, c) => @selection.Pos::new(l, c)
   for roundtrip in [false, true] {
     let root = @core.Doc::new("A\nB\nBAB")
     let mid = root.linked_doc(from=1, to=3, shared_hist=true)
@@ -464,7 +468,7 @@ test "export preserves a nested view whose edit matches the root" {
 ///|
 #skip("Expects draft #160 linked-document behaviour; not yet checked against upstream CodeMirror 5")
 test "a newly linked child inherits its immediate parent's marker columns" {
-  let p = (l, c) => @core.Pos::new(l, c)
+  let p = (l, c) => @selection.Pos::new(l, c)
   let root = @core.Doc::new("aaa\nbbb")
   let mid = root.linked_doc(from=1, shared_hist=true)
   let _ = root.mark_text(
@@ -483,7 +487,7 @@ test "a newly linked child inherits its immediate parent's marker columns" {
 
 ///|
 test "deleting a local range on a nonempty line clears its shared copy" {
-  let p = (l, c) => @core.Pos::new(l, c)
+  let p = (l, c) => @selection.Pos::new(l, c)
   let root = @core.Doc::new("aaa\nbbb")
   let view = root.linked_doc(from=1)
   let mark = root.mark_text(
@@ -504,7 +508,7 @@ test "unlinking gives the other document a fresh history generation" {
   let doc = @core.Doc::new("a")
   let child = doc.linked_doc(shared_hist=true)
   child.mark_clean()
-  doc.replace_range("X", @core.Pos::new(0, 1))
+  doc.replace_range("X", @selection.Pos::new(0, 1))
   assert_false(child.is_clean())
   // `child.unlink_doc(doc)` keeps the original history on `child` and gives
   // `doc` a copy that starts a new generation.
@@ -522,7 +526,7 @@ test "unlinking gives the other document a fresh history generation" {
 ///|
 #skip("Expects draft #160 linked-document behaviour; not yet checked against upstream CodeMirror 5")
 test "later child restoring a hidden mark after unlink cannot clear the parent" {
-  let p = c => @core.Pos::new(0, c)
+  let p = c => @selection.Pos::new(0, c)
   let root = @core.Doc::new("abc")
   let view = root.linked_doc(shared_hist=true)
   let mark = root.mark_text(
@@ -545,7 +549,7 @@ test "later child restoring a hidden mark after unlink cannot clear the parent" 
 ///|
 #skip("Expects draft #160 linked-document behaviour; not yet checked against upstream CodeMirror 5")
 test "unlink separates a shared stack across a view with imported history" {
-  let p = (l, c) => @core.Pos::new(l, c)
+  let p = (l, c) => @selection.Pos::new(l, c)
   let root = @core.Doc::new("aaa\nbbb")
   let mid = root.linked_doc(shared_hist=true)
   let leaf = mid.linked_doc(from=1, shared_hist=true)
@@ -563,7 +567,7 @@ test "unlink separates a shared stack across a view with imported history" {
 ///|
 #skip("Expects draft #160 linked-document behaviour; not yet checked against upstream CodeMirror 5")
 test "a nested bookmark is copied at the immediate parent's column" {
-  let p = (l, c) => @core.Pos::new(l, c)
+  let p = (l, c) => @selection.Pos::new(l, c)
   let root = @core.Doc::new("aaa\nbbb")
   let view = root.linked_doc(from=1)
   let _ = root.set_bookmark(p(1, 1), shared=true)
@@ -577,7 +581,7 @@ test "a nested bookmark is copied at the immediate parent's column" {
 ///|
 #skip("Expects draft #160 linked-document behaviour; not yet checked against upstream CodeMirror 5")
 test "saved history through a detached mirror" {
-  let p = (l, c) => @core.Pos::new(l, c)
+  let p = (l, c) => @selection.Pos::new(l, c)
   for restore in [false, true] {
     let root = @core.Doc::new("aaa\nbbb")
     let mirror = root.linked_doc(shared_hist=true)
@@ -596,7 +600,7 @@ test "saved history through a detached mirror" {
 
 ///|
 test "detached slice undo" {
-  let p = (l, c) => @core.Pos::new(l, c)
+  let p = (l, c) => @selection.Pos::new(l, c)
   let root = @core.Doc::new("a\nb")
   let view = root.linked_doc(from=1, shared_hist=true)
   root.replace_range("!", p(1, 1))
@@ -608,7 +612,7 @@ test "detached slice undo" {
 ///|
 #skip("Expects draft #160 linked-document behaviour; not yet checked against upstream CodeMirror 5")
 test "unlink child directly from root with root-only saved marker" {
-  let p = c => @core.Pos::new(0, c)
+  let p = c => @selection.Pos::new(0, c)
   for cut in [false, true] {
     let root = @core.Doc::new("abc")
     let _ = root.mark_text(
@@ -630,7 +634,7 @@ test "unlink child directly from root with root-only saved marker" {
 
 ///|
 test "shared range ending on empty slice boundary" {
-  let p = (l, c) => @core.Pos::new(l, c)
+  let p = (l, c) => @selection.Pos::new(l, c)
   let root = @core.Doc::new("aaa\nb")
   let child = root.linked_doc(from=1)
   let mark = root.mark_text(
@@ -648,7 +652,7 @@ test "shared range ending on empty slice boundary" {
 ///|
 #skip("Expects draft #160 linked-document behaviour; not yet checked against upstream CodeMirror 5")
 test "fresh nested view keeps interior of a shared read-only range" {
-  let p = (l, c) => @core.Pos::new(l, c)
+  let p = (l, c) => @selection.Pos::new(l, c)
   let root = @core.Doc::new("top\none\nbottom")
   let view = root.linked_doc(from=1, to=2)
   let _ = root.mark_text(

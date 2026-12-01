@@ -140,7 +140,7 @@ fn install_doc(b : BridgeBuilder) -> Unit {
     w4((mb, pairs, primary, opts) => {
       let ranges = Array::makei(pairs.length(), i => {
         let p = pairs.index(i)
-        @core.Range::new(pos_of(p.index(0)), pos_of(p.index(1)))
+        @selection.Range::new(pos_of(p.index(0)), pos_of(p.index(1)))
       })
       doc_of(mb).set_selections(
         ranges,

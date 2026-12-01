@@ -29,17 +29,17 @@ pub fn is_js_editor(v : JsVal) -> Bool {
 }
 
 ///|
-pub fn pos_to_js(p : @core.Pos) -> JsVal {
+pub fn pos_to_js(p : @selection.Pos) -> JsVal {
   pos_to(p)
 }
 
 ///|
-pub fn pos_of_js(v : JsVal) -> @core.Pos {
+pub fn pos_of_js(v : JsVal) -> @selection.Pos {
   pos_of(v)
 }
 
 ///|
-pub fn range_to_js(r : @core.Range) -> JsVal {
+pub fn range_to_js(r : @selection.Range) -> JsVal {
   range_to(r)
 }
 

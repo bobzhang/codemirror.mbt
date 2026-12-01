@@ -3,7 +3,7 @@
 // indicates which one is the primary selection.
 
 ///|
-pub using @selection {type Range}
+using @selection {type Range}
 
 ///|
 pub fn Selection::new(ranges : Array[Range], prim_index : Int32) -> Selection {

@@ -78,12 +78,12 @@ fn opt_int_of(v : JsVal) -> Int32? {
 }
 
 ///|
-fn pos_of(v : JsVal) -> @core.Pos {
+fn pos_of(v : JsVal) -> @selection.Pos {
   let line = v.get("line").as_int()
   let chv = v.get("ch")
   let ch = if chv.is_nullish() { 1 << 30 } else { chv.as_int() }
   let st = v.get("sticky")
-  let sticky : @core.Sticky? = if st.is_string() {
+  let sticky : @selection.Sticky? = if st.is_string() {
     match st.as_string() {
       "before" => Some(Before)
       "after" => Some(After)
@@ -92,11 +92,11 @@ fn pos_of(v : JsVal) -> @core.Pos {
   } else {
     None
   }
-  @core.Pos::new(line, ch, sticky?)
+  @selection.Pos::new(line, ch, sticky?)
 }
 
 ///|
-fn pos_to(p : @core.Pos) -> JsVal {
+fn pos_to(p : @selection.Pos) -> JsVal {
   // Preserve identity: the same MoonBit position maps to the same JS object.
   let holder = JsVal::wrap(p)
   let cached = holder.get("__js")
@@ -111,7 +111,7 @@ fn pos_to(p : @core.Pos) -> JsVal {
 }
 
 ///|
-fn pos_to_fresh(p : @core.Pos) -> JsVal {
+fn pos_to_fresh(p : @selection.Pos) -> JsVal {
   let sticky = match p.sticky() {
     Some(Before) => js_str("before")
     Some(After) => js_str("after")
@@ -131,7 +131,7 @@ fn pos_to_fresh(p : @core.Pos) -> JsVal {
 }
 
 ///|
-fn range_to(r : @core.Range) -> JsVal {
+fn range_to(r : @selection.Range) -> JsVal {
   let holder = JsVal::wrap(r)
   let cached = holder.get("__js")
   if !cached.is_nullish() {
@@ -289,7 +289,7 @@ extern "js" fn make_before_sel(
   #|}
 
 ///|
-fn ranges_of(v : JsVal) -> Array[@core.Range] {
+fn ranges_of(v : JsVal) -> Array[@selection.Range] {
   Array::makei(v.length(), i => {
     let r = v.index(i)
     let anchor = pos_of(r.get("anchor"))
@@ -298,7 +298,7 @@ fn ranges_of(v : JsVal) -> Array[@core.Range] {
     } else {
       pos_of(r.get("head"))
     }
-    @core.Range::new(anchor, head)
+    @selection.Range::new(anchor, head)
   })
 }
 

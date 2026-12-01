@@ -1,7 +1,10 @@
 // Hard-wrapping paragraphs (port of addon/wrap/hardwrap.js).
 
 ///|
-using @core {type Editor, type Pos}
+using @core {type Editor}
+
+///|
+using @selection {type Pos}
 
 ///|
 using @js {type RegExp, type JsVal}

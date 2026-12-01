@@ -3,7 +3,10 @@
 // addon/display/rulers.js).
 
 ///|
-using @core {type Editor, type Pos}
+using @core {type Editor}
+
+///|
+using @selection {type Pos}
 
 ///|
 using @js {type JsVal, type Node, type Event}

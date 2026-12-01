@@ -1,7 +1,10 @@
 // Code folding (port of addon/fold/foldcode.js).
 
 ///|
-using @core {type Pos, type Editor, type TextMarker}
+using @core {type Editor, type TextMarker}
+
+///|
+using @selection {type Pos}
 
 ///|
 using @js {type JsVal, type Node}

@@ -13,8 +13,11 @@ fn selection_snapshot(
 test "cross-line replacement maps multiple selections and undo restores their direction" {
   let original = "a😀bc\nsecond\n尾😀end\nlast"
   let doc = @core.Doc::new(original, first_line=10)
-  fn range(line : Int32, anchor : Int32, head : Int32) -> @core.Range {
-    @core.Range::new(@core.Pos::new(line, anchor), @core.Pos::new(line, head))
+  fn range(line : Int32, anchor : Int32, head : Int32) -> @selection.Range {
+    @selection.Range::new(
+      @selection.Pos::new(line, anchor),
+      @selection.Pos::new(line, head),
+    )
   }
   doc.set_selections(
     [range(13, 2, 1), range(10, 1, 0), range(11, 2, 4), range(12, 6, 5)],
@@ -31,8 +34,8 @@ test "cross-line replacement maps multiple selections and undo restores their di
   assert_eq(selection_snapshot(doc), before)
   doc.replace_range(
     "甲\n😀",
-    @core.Pos::new(10, 3),
-    to=@core.Pos::new(12, 3),
+    @selection.Pos::new(10, 3),
+    to=@selection.Pos::new(12, 3),
   )
   assert_eq(doc.get_value(), "a😀甲\n😀end\nlast")
   assert_eq(selection_snapshot(doc), after)
@@ -49,18 +52,24 @@ test "undo in a linked document restores the saved multi-selection after two ext
   let linked = doc.linked_doc()
   linked.set_selections(
     [
-      @core.Range::new(@core.Pos::new(2, 1), @core.Pos::new(2, 0)),
-      @core.Range::new(@core.Pos::new(3, 2), @core.Pos::new(3, 2)),
+      @selection.Range::new(
+        @selection.Pos::new(2, 1),
+        @selection.Pos::new(2, 0),
+      ),
+      @selection.Range::new(
+        @selection.Pos::new(3, 2),
+        @selection.Pos::new(3, 2),
+      ),
     ],
     primary=0,
   )
-  linked.replace_range("X", @core.Pos::new(3, 1))
-  doc.replace_range("prefix\n", @core.Pos::new(0, 0))
+  linked.replace_range("X", @selection.Pos::new(3, 1))
+  doc.replace_range("prefix\n", @selection.Pos::new(0, 0))
   let (done, _) = linked.get_history()
   guard done.last() is Some(Sel(saved)) else { fail("missing saved selection") }
   let head = saved.primary().head
   assert_eq((head.line, head.ch), (3, 0))
-  doc.replace_range("one more\n", @core.Pos::new(0, 0))
+  doc.replace_range("one more\n", @selection.Pos::new(0, 0))
   assert_true(physical_equal(saved.primary().head, head))
   assert_eq((head.line, head.ch), (3, 0))
   linked.undo()
@@ -70,8 +79,8 @@ test "undo in a linked document restores the saved multi-selection after two ext
 
 ///|
 test "empty change-object text retains the supplied end position" {
-  let from = @core.Pos::new(1, 2)
-  let to = @core.Pos::new(4, 3, sticky=After)
+  let from = @selection.Pos::new(1, 2)
+  let to = @selection.Pos::new(4, 3, sticky=After)
   assert_true(
     physical_equal(@core.change_end(@core.ChangeObj::new(from, to, [])), to),
   )
@@ -79,7 +88,7 @@ test "empty change-object text retains the supplied end position" {
 
 ///|
 test "a detached slice clips the saved parent cursor on undo and redo" {
-  let p = (line, column) => @core.Pos::new(line, column)
+  let p = (line, column) => @selection.Pos::new(line, column)
   let root = @core.Doc::new("a\nb")
   let slice = root.linked_doc(from=1, shared_hist=true)
   root.replace_range("!", p(1, 1))
@@ -95,7 +104,7 @@ test "a detached slice clips the saved parent cursor on undo and redo" {
 
 ///|
 test "independent history clips a missing last line to the UTF-16 end restored by undo" {
-  let p = (line, column) => @core.Pos::new(line, column)
+  let p = (line, column) => @selection.Pos::new(line, column)
   let root = @core.Doc::new("before\nz😀\nafter", first_line=-1)
   let slice = root.linked_doc(from=0, to=1, shared_hist=true)
   root.set_cursor(p(1, 1))
@@ -114,14 +123,14 @@ test "independent history clips a missing last line to the UTF-16 end restored b
 
 ///|
 test "clipping a parent selection coalesces duplicate cursors and keeps the backward primary" {
-  let p = (l, c) => @core.Pos::new(l, c)
+  let p = (l, c) => @selection.Pos::new(l, c)
   let root = @core.Doc::new("aaa\nbbb\nccc")
   let slice = root.linked_doc(from=1, to=2, shared_hist=true)
   root.set_selections(
     [
-      @core.Range::new(p(0, 0), p(0, 0)),
-      @core.Range::new(p(0, 2), p(0, 2)),
-      @core.Range::new(p(1, 3), p(1, 1)),
+      @selection.Range::new(p(0, 0), p(0, 0)),
+      @selection.Range::new(p(0, 2), p(0, 2)),
+      @selection.Range::new(p(1, 3), p(1, 1)),
     ],
     primary=2,
   )
@@ -138,7 +147,7 @@ test "clipping a parent selection coalesces duplicate cursors and keeps the back
 
 ///|
 test "an active shared history retains the parent's original column across a slice with an atomic marker" {
-  let p = (line, column) => @core.Pos::new(line, column)
+  let p = (line, column) => @selection.Pos::new(line, column)
   let root = @core.Doc::new("prefix\nabc\ndef")
   let slice = root.linked_doc(from=1, shared_hist=true)
   root.replace_range("", p(0, 6), to=p(1, 0))

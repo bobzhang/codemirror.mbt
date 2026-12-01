@@ -1,4 +1,5 @@
 import {
+  "bobzhang/codemirror/selection",
   "bobzhang/codemirror/js",
   "bobzhang/codemirror/core",
   "bobzhang/codemirror/jsapi",

@@ -3,7 +3,10 @@
 // since linters are (mostly) JavaScript libraries.
 
 ///|
-using @core {type Editor, type Pos, type TextMarker}
+using @core {type Editor, type TextMarker}
+
+///|
+using @selection {type Pos}
 
 ///|
 using @js {type JsVal, type Node, type Event, type RegExp}
