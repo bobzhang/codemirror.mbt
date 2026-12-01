@@ -16,7 +16,7 @@
 
 Each step is one small PR, checked by the JS unit tests, the model tests on three backends, and the browser comparison with pinned upstream. Two rules apply throughout:
 
-- **No re-exports or compatibility shims.** When code moves, update every caller to use the origin package (`@model.BidiOrder`) in the same PR. There are no external users yet; bump the version instead. Constructors need no qualification where the type is known.
+- **No re-exports or compatibility shims.** When code moves, update every caller to use the origin package (`@model.BidiOrder`) in the same PR. There are no external users yet. Bump the module version once per release instead: the latest published editor release is 0.3.0, and `main` is 0.4.0, so further breaking changes before the next release stay in 0.4.0. Constructors need no qualification where the type is known.
 - **Check behaviour against upstream.** For expected values, run upstream's own source in Node. `src/util/bidi.js` runs as is; `src/model/Doc.js` runs with a tiny `navigator`/`document` shim.
 
 **Phase A: semantics-preserving refactors inside `editor/core`** (nothing changes package):
