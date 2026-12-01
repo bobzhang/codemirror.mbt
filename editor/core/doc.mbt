@@ -74,18 +74,12 @@ pub fn Doc::from_lines(
 
 ///|
 fn Doc::op(self : Doc, f : () -> Unit) -> Unit {
-  match self.cm {
-    Some(cm) => if cm.cur_op is None { run_in_op(cm, f) } else { f() }
-    None => f()
-  }
+  self.ensure_operation(f)
 }
 
 ///|
 fn[T] Doc::op_val(self : Doc, f : () -> T) -> T {
-  match self.cm {
-    Some(cm) => if cm.cur_op is None { run_in_op(cm, f) } else { f() }
-    None => f()
-  }
+  self.ensure_operation_val(f)
 }
 
 ///|
