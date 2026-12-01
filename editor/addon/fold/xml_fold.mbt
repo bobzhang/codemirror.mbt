@@ -348,7 +348,7 @@ fn xml_find(cm : Editor, start : Pos) -> (FoldRange?, Bool) {
     if !open_tag.closing && !(end is SelfClose) {
       let start_pos = Pos::new(iter.line, iter.ch)
       return match find_matching_close(iter, Some(open_tag.name)) {
-        Some(end_pos) if @core.cmp(end_pos.from, start_pos) > 0 =>
+        Some(end_pos) if @selection.cmp(end_pos.from, start_pos) > 0 =>
           (Some({ from: start_pos, to: end_pos.from, }), false)
         _ => (None, true)
       }

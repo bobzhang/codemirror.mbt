@@ -168,15 +168,15 @@ fn move_sel(cm : Editor, dir : Int32) -> Unit {
     } else {
       Pos::new(head.line - 1, 1 << 30)
     }
-    new_ranges.push(@core.Range::new(pos, pos))
+    new_ranges.push(@selection.Range::new(pos, pos))
   }
   cm.set_selections(new_ranges, primary~)
 }
 
 ///|
-fn contract_selection(sel : @core.Range) -> @core.Range {
-  let inverted = @core.cmp(sel.anchor(), sel.head()) > 0
-  @core.Range::new(
+fn contract_selection(sel : @selection.Range) -> @selection.Range {
+  let inverted = @selection.cmp(sel.anchor(), sel.head()) > 0
+  @selection.Range::new(
     Pos::new(
       sel.anchor().line,
       sel.anchor().ch + (if inverted { -1 } else { 1 }),

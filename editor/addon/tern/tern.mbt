@@ -3,7 +3,10 @@
 // touches CodeMirror. Tern's requests and responses are kept as JS values.
 
 ///|
-using @core {type Editor, type Doc, type Pos, type Handler, type DocHandler}
+using @core {type Editor, type Doc, type Handler, type DocHandler}
+
+///|
+using @selection {type Pos}
 
 ///|
 using @js {type JsVal, type Node, type RegExp}
@@ -413,7 +416,7 @@ fn track_change(
   let data = find_doc(ts, doc, None)
   match ts.cached_arg_hints {
     Some(arg_hints) if physical_equal(arg_hints.doc, doc) &&
-      @core.cmp(arg_hints.start, to) >= 0 => ts.cached_arg_hints = None
+      @selection.cmp(arg_hints.start, to) >= 0 => ts.cached_arg_hints = None
     _ => ()
   }
   let changed = match data.changed {
@@ -688,7 +691,7 @@ fn update_arg_hints(ts : TernServer, cm : Editor) -> Unit {
   let start = Pos::new(line, ch)
   match ts.cached_arg_hints {
     Some(cache) if physical_equal(cache.doc, cm.get_doc()) &&
-      @core.cmp(start, cache.start) == 0 =>
+      @selection.cmp(start, cache.start) == 0 =>
       return show_arg_hints(ts, cm, arg_pos)
     _ => ()
   }
@@ -1094,8 +1097,9 @@ fn select_name(ts : TernServer, cm : Editor) -> Unit {
         if js_string_of(ref_.get("file")) == name {
           let start = pos_of(ref_.get("start"))
           let end = pos_of(ref_.get("end"))
-          ranges.push(@core.Range::new(start, end))
-          if @core.cmp(cur_pos, start) >= 0 && @core.cmp(cur_pos, end) <= 0 {
+          ranges.push(@selection.Range::new(start, end))
+          if @selection.cmp(cur_pos, start) >= 0 &&
+            @selection.cmp(cur_pos, end) <= 0 {
             cur = ranges.length() - 1
           }
         }
@@ -1127,7 +1131,7 @@ fn apply_changes(ts : TernServer, changes : JsVal) -> Unit {
     for ch in chs {
       let p = pos_of(ch.get("start"))
       let mut j = sorted.length()
-      while j > 0 && @core.cmp(pos_of(sorted[j - 1].get("start")), p) < 0 {
+      while j > 0 && @selection.cmp(pos_of(sorted[j - 1].get("start")), p) < 0 {
         j -= 1
       }
       sorted.insert(j, ch)

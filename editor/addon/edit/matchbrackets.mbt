@@ -1,7 +1,10 @@
 // Highlighting matching brackets (port of addon/edit/matchbrackets.js).
 
 ///|
-using @core {type Pos, type Editor}
+using @core {type Editor}
+
+///|
+using @selection {type Pos}
 
 ///|
 using @js {type RegExp, type JsVal}

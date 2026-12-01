@@ -7,19 +7,22 @@ test "browser and standalone documents read the same ranges at scalar boundaries
     for (end_line, end_ch) in [(-1, 0), (0, 1), (0, 3), (2, 1), (3, 20), (8, 0)] {
       assert_eq(
         browser.get_range(
-          @core.Pos::new(line + 8, ch),
-          @core.Pos::new(end_line + 8, end_ch),
+          @selection.Pos::new(line + 8, ch),
+          @selection.Pos::new(end_line + 8, end_ch),
           line_sep="|",
         ),
         standalone.get_range(
-          @core.Pos::new(line, ch),
-          @core.Pos::new(end_line, end_ch),
+          @selection.Pos::new(line, ch),
+          @selection.Pos::new(end_line, end_ch),
           line_sep="|",
         ),
       )
     }
   }
-  let half = browser.get_range(@core.Pos::new(8, 1), @core.Pos::new(8, 2))
+  let half = browser.get_range(
+    @selection.Pos::new(8, 1),
+    @selection.Pos::new(8, 2),
+  )
   assert_eq(half.length(), 1)
   assert_true(half[0].is_leading_surrogate())
 }
@@ -27,19 +30,29 @@ test "browser and standalone documents read the same ranges at scalar boundaries
 ///|
 test "raw JS code units do not move a neighbouring scalar boundary" {
   let source = @core.Doc::new("😀")
-  let low = source.get_range(@core.Pos::new(0, 1), @core.Pos::new(0, 2))
+  let low = source.get_range(
+    @selection.Pos::new(0, 1),
+    @selection.Pos::new(0, 2),
+  )
   let doc = @text.Document::new("A" + low + "B")
-  assert_eq(doc.get_range(@core.Pos::new(0, 0), @core.Pos::new(0, 1)), "A")
+  assert_eq(
+    doc.get_range(@selection.Pos::new(0, 0), @selection.Pos::new(0, 1)),
+    "A",
+  )
   let raw = @core.Doc::new("abcdef")
   assert_eq(
-    @core.get_between(raw, @core.Pos::new(0, -2), @core.Pos::new(0, 4)),
+    @core.get_between(
+      raw,
+      @selection.Pos::new(0, -2),
+      @selection.Pos::new(0, 4),
+    ),
     ["cd"],
   )
 }
 
 ///|
 test "a selection stays on a scalar boundary when an edit joins JS surrogate halves" {
-  let p = ch => @core.Pos::new(0, ch)
+  let p = ch => @selection.Pos::new(0, ch)
   let raw = @core.Doc::new("😀")
   let high = raw.get_range(p(0), p(1))
   let low = raw.get_range(p(1), p(2))
@@ -63,7 +76,7 @@ test "a selection stays on a scalar boundary when an edit joins JS surrogate hal
 
 ///|
 test "history preserves raw JS code units in both text fragments" {
-  let p = ch => @core.Pos::new(0, ch)
+  let p = ch => @selection.Pos::new(0, ch)
   let raw = @core.Doc::new("😀")
   let high = raw.get_range(p(0), p(1))
   let low = raw.get_range(p(1), p(2))
@@ -80,8 +93,8 @@ test "tree and standalone documents agree through a sequence of multiline edits"
   let input = "a😀z\n\nlast"
   let tree = @core.Doc::new(input)
   let text = @text.Document::new(input)
-  let anchor = @core.Pos::new(2, 2)
-  let head = @core.Pos::new(0, 1)
+  let anchor = @selection.Pos::new(2, 2)
+  let head = @selection.Pos::new(0, 1)
   tree.set_selection(anchor, head~)
   text.set_selection(anchor, head~)
   for
@@ -94,8 +107,8 @@ test "tree and standalone documents agree through a sequence of multiline edits"
       (0, 0, 0, 0, "x\r😀\r\n"),
       (2, 0, 0, 0, "\n"),
     ] {
-    let from = @core.Pos::new(first, a)
-    let to = @core.Pos::new(last, b)
+    let from = @selection.Pos::new(first, a)
+    let to = @selection.Pos::new(last, b)
     tree.replace_range(replacement, from, to~)
     text.replace_range(replacement, from, to~)
     assert_true(text.selection().anchor == tree.get_cursor(which="anchor"))
@@ -110,7 +123,7 @@ test "tree and standalone documents agree through a sequence of multiline edits"
 
 ///|
 test "browser and standalone documents agree on selected text and its replacement" {
-  let p = (line, ch) => @core.Pos::new(line, ch)
+  let p = (line, ch) => @selection.Pos::new(line, ch)
   let input = "ab\r\n\n😀cd"
   let browser = @core.Doc::new(input)
   let standalone = @text.Document::new(input)
@@ -148,8 +161,8 @@ test "single document history agrees with separate browser editing operations" {
     assert_true(doc.selection().anchor == browser.get_cursor(which="anchor"))
     assert_true(doc.selection().head == browser.get_cursor())
   }
-  let anchor = @core.Pos::new(2, 1)
-  let head = @core.Pos::new(0, 1)
+  let anchor = @selection.Pos::new(2, 1)
+  let head = @selection.Pos::new(0, 1)
   doc.set_selection(anchor, head~)
   browser.set_selection(anchor, head~)
   for (text, origin) in [("X\r\n🍐", "paste"), ("!", "typing")] {

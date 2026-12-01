@@ -2,7 +2,10 @@
 // continuing comments on Enter (port of addon/comment/continuecomment.js).
 
 ///|
-using @core {type Pos, type Editor}
+using @core {type Editor}
+
+///|
+using @selection {type Pos}
 
 ///|
 /// Options for the comment functions; unset fields fall back to the mode.
@@ -269,7 +272,7 @@ pub fn block_comment(
         None => ()
       }
     } else {
-      let at_cursor = @core.cmp(doc.get_cursor(which="to"), to) == 0
+      let at_cursor = @selection.cmp(doc.get_cursor(which="to"), to) == 0
       let empty = !doc.something_selected()
       cm.replace_range(end_string, to)
       if at_cursor {

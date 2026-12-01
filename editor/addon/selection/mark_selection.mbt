@@ -22,7 +22,7 @@ fn cover_range(
   to : Pos,
   add_at? : Int32,
 ) -> Unit {
-  if @core.cmp(from, to) == 0 {
+  if @selection.cmp(from, to) == 0 {
     return
   }
   let mut add_at = add_at
@@ -84,12 +84,12 @@ fn update_marked(cm : Editor, st : MarkedSelection) -> Unit {
   let mut cover_end = st.marks[st.marks.length() - 1].find()
   guard (cover_start, cover_end) is (Some(cs), Some(ce)) &&
     to.line - from.line > chunk_size &&
-    @core.cmp(from, ce.1) < 0 &&
-    @core.cmp(to, cs.0) > 0 else {
+    @selection.cmp(from, ce.1) < 0 &&
+    @selection.cmp(to, cs.0) > 0 else {
     return reset_marked(cm, st)
   }
   ignore(ce)
-  while cover_start is Some(cs) && @core.cmp(from, cs.0) > 0 {
+  while cover_start is Some(cs) && @selection.cmp(from, cs.0) > 0 {
     st.marks.remove(0).clear()
     cover_start = match st.marks.get(0) {
       Some(m) => m.find()
@@ -97,7 +97,7 @@ fn update_marked(cm : Editor, st : MarkedSelection) -> Unit {
     }
   }
   match cover_start {
-    Some(cs) if @core.cmp(from, cs.0) < 0 =>
+    Some(cs) if @selection.cmp(from, cs.0) < 0 =>
       if cs.1.line - from.line < chunk_size {
         st.marks.remove(0).clear()
         cover_range(cm, st, from, cs.1, add_at=0)
@@ -106,7 +106,7 @@ fn update_marked(cm : Editor, st : MarkedSelection) -> Unit {
       }
     _ => ()
   }
-  while cover_end is Some(ce) && @core.cmp(to, ce.1) < 0 {
+  while cover_end is Some(ce) && @selection.cmp(to, ce.1) < 0 {
     ignore(st.marks.pop().map(m => m.clear()))
     cover_end = match st.marks.last() {
       Some(m) => m.find()
@@ -114,7 +114,7 @@ fn update_marked(cm : Editor, st : MarkedSelection) -> Unit {
     }
   }
   match cover_end {
-    Some(ce) if @core.cmp(to, ce.1) > 0 =>
+    Some(ce) if @selection.cmp(to, ce.1) > 0 =>
       if to.line - ce.0.line < chunk_size {
         ignore(st.marks.pop().map(m => m.clear()))
         cover_range(cm, st, ce.0, to)

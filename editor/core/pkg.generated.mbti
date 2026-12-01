@@ -35,13 +35,9 @@ pub let chrome_version : Int32
 
 pub fn clip_pos(Doc, @selection.Pos) -> @selection.Pos
 
-pub fn cmp(@selection.Pos, @selection.Pos) -> Int32
-
 pub fn command_names() -> Array[String]
 
 pub fn contains(@js.Node, @js.Node) -> Bool
-
-pub fn copy_pos(@selection.Pos) -> @selection.Pos
 
 pub fn current_binding_pos() -> @selection.Pos?
 
@@ -72,8 +68,6 @@ pub fn elt_p(String, children? : Array[@js.Node], text? : String, class_name? : 
 pub fn end_operation(Editor) -> Unit
 
 pub fn ensure_core_initialized() -> Unit
-
-pub fn equal_cursor_pos(@selection.Pos, @selection.Pos) -> Bool
 
 pub fn ev_arg_of_doc(DocEvArg) -> EvArg
 
@@ -138,10 +132,6 @@ pub fn line_no(Line) -> Int32?
 pub let mac : Bool
 
 pub let mac_ge_mountain_lion : Bool
-
-pub fn max_pos(@selection.Pos, @selection.Pos) -> @selection.Pos
-
-pub fn min_pos(@selection.Pos, @selection.Pos) -> @selection.Pos
 
 pub let mobile : Bool
 
@@ -1235,13 +1225,7 @@ pub type InputStyleFactory = (Editor) -> &InputStyle
 
 pub type OptionHandler = (Editor, @json.Json, @json.Json?) -> Unit
 
-pub using @selection {type Pos}
-
-pub using @selection {type Range}
-
 pub type ScrollbarModel = (Editor, (@js.Node) -> Unit, (Double, String) -> Unit) -> &Scrollbars
-
-pub using @selection {type Sticky}
 
 // Traits
 pub(open) trait InputStyle {

@@ -66,7 +66,7 @@ test "a parent fold crossing a linked set_value retains both endpoints" {
     ] {
     let parent = @core.Doc::new("top\none\ntwo\nbottom", first_line=5)
     let slice = parent.linked_doc(from=6, to=8, shared_hist=true)
-    let pos = (p : (Int32, Int32)) => @core.Pos::new(p.0, p.1)
+    let pos = (p : (Int32, Int32)) => @selection.Pos::new(p.0, p.1)
     let marker = parent.mark_text(
       pos(start),
       pos(end),
@@ -104,8 +104,8 @@ test "overlapping linked slices clip the replacement and fold together" {
   let left = parent.linked_doc(from=0, to=2)
   let right = parent.linked_doc(from=1, to=3)
   let fold = right.mark_text(
-    @core.Pos::new(1, 1),
-    @core.Pos::new(2, 2),
+    @selection.Pos::new(1, 1),
+    @selection.Pos::new(2, 2),
     options=@core.MarkOptions::new(collapsed=true),
   )
   left.set_value("X\nY")
@@ -126,18 +126,18 @@ test "a shared parent marker remains visible across a replaced slice" {
   let parent = @core.Doc::new("top\none\ntwo\nbottom", first_line=5)
   let slice = parent.linked_doc(from=6, to=8, shared_hist=true)
   let shared = parent.mark_text(
-    @core.Pos::new(5, 1),
-    @core.Pos::new(8, 1),
+    @selection.Pos::new(5, 1),
+    @selection.Pos::new(8, 1),
     options=@core.MarkOptions::new(shared=true),
   )
   let slice_marker = slice.mark_text(
-    @core.Pos::new(6, 0),
-    @core.Pos::new(7, 3),
+    @selection.Pos::new(6, 0),
+    @selection.Pos::new(7, 3),
     options=@core.MarkOptions::new(inclusive_left=true, inclusive_right=true),
   )
   for value in ["X\nY\nZ", "", "abc", "long\nagain"] {
     slice.set_value(value)
-    let point = @core.Pos::new(6, 1)
+    let point = @selection.Pos::new(6, 1)
     assert_true(parent.find_marks_at(point).any(m => physical_equal(m, shared)))
     assert_true(slice.find_marks_at(point).any(m => physical_equal(m, shared)))
     assert_true(slice_marker.find_range() is None)
@@ -150,7 +150,7 @@ test "independent undo keeps the shared marker on a sibling slice" {
   let doc = @core.Doc::new("top\nline\nend")
   let edit = doc.linked_doc(from=1, to=2)
   let sibling = doc.linked_doc(from=1, to=2)
-  let p = (line, ch) => @core.Pos::new(line, ch)
+  let p = (line, ch) => @selection.Pos::new(line, ch)
   let mark = doc.mark_text(
     p(0, 1),
     p(2, 1),
@@ -168,7 +168,7 @@ test "independent undo keeps the shared marker on a sibling slice" {
 #skip("Expects draft #160 linked-document behaviour; not yet checked against upstream CodeMirror 5")
 test "an inclusive fold start recovers its height on edit and clear" {
   let doc = @core.Doc::new("aaa\nbbb\nccc")
-  let p = (line, ch) => @core.Pos::new(line, ch)
+  let p = (line, ch) => @selection.Pos::new(line, ch)
   let opts = @core.MarkOptions::new(
     collapsed=true,
     inclusive_left=true,
@@ -188,7 +188,7 @@ test "an inclusive fold start recovers its height on edit and clear" {
 ///|
 #skip("Expects draft #160 linked-document behaviour; not yet checked against upstream CodeMirror 5")
 test "shared marks keep their extent in overlapping and exactly covered slices" {
-  let p = (line, ch) => @core.Pos::new(line, ch)
+  let p = (line, ch) => @selection.Pos::new(line, ch)
   let parent = @core.Doc::new("top\none\ntwo\nend")
   let a = parent.linked_doc(from=1, to=3)
   let b = parent.linked_doc(from=2, to=4)
@@ -220,8 +220,8 @@ test "shared undo clips a saved fold to the line restored in the slice" {
   let parent = @core.Doc::new("aaa\nbbb\nccc")
   let slice = parent.linked_doc(from=1, to=3, shared_hist=true)
   let fold = slice.mark_text(
-    @core.Pos::new(1, 0),
-    @core.Pos::new(2, 1),
+    @selection.Pos::new(1, 0),
+    @selection.Pos::new(2, 1),
     options=@core.MarkOptions::new(inclusive_left=true, collapsed=true),
   )
   parent.set_value("X\nY")
@@ -237,7 +237,7 @@ test "shared undo clips a saved fold to the line restored in the slice" {
 ///|
 test "a clipped edit preserves real marker boundaries" {
   // Expected values from upstream CodeMirror 5's src/model/Doc.js in Node.
-  let p = (line, ch) => @core.Pos::new(line, ch)
+  let p = (line, ch) => @selection.Pos::new(line, ch)
   let parent = @core.Doc::new("aaa\nbbb\nccc")
   let slice = parent.linked_doc(from=1, to=3)
   let _ = parent.mark_text(
@@ -261,7 +261,7 @@ test "a shared bookmark outside a slice is clipped into it and keeps its column"
   // Expected values from upstream CodeMirror 5's src/model/Doc.js in Node.
   // The slice's copy of the bookmark sits at the end of its only line and
   // stays at column 3 when text is inserted there.
-  let p = (line, ch) => @core.Pos::new(line, ch)
+  let p = (line, ch) => @selection.Pos::new(line, ch)
   let other = @core.Doc::new("aaa\nbbb\nccc")
   let middle = other.linked_doc(from=1, to=2)
   let bookmark = other.set_bookmark(p(2, 1), shared=true)
@@ -278,8 +278,8 @@ test "undo drops a fold with an empty intersection in the restored slice" {
   let parent = @core.Doc::new("aaa\nbbb\nddd\nccc")
   let slice = parent.linked_doc(from=1, to=4, shared_hist=true)
   let fold = slice.mark_text(
-    @core.Pos::new(2, 1),
-    @core.Pos::new(3, 0),
+    @selection.Pos::new(2, 1),
+    @selection.Pos::new(3, 0),
     options=@core.MarkOptions::new(collapsed=true),
   )
   parent.set_value("X\nY")
@@ -292,7 +292,7 @@ test "undo drops a fold with an empty intersection in the restored slice" {
 test "redo clears an inclusive marker in a fully replaced linked slice" {
   let parent = @core.Doc::new("aaa\nbbb")
   let slice = parent.linked_doc(from=1, to=2, shared_hist=true)
-  let pos = c => @core.Pos::new(1, c)
+  let pos = c => @selection.Pos::new(1, c)
   let mark = slice.mark_text(
     pos(0),
     pos(3),
@@ -309,7 +309,7 @@ test "redo clears an inclusive marker in a fully replaced linked slice" {
 ///|
 test "an edit restores a folded line's height; clearing the fold without an editor does not" {
   let doc = @core.Doc::new("aaa\nbbb\nccc")
-  let p = (line, ch) => @core.Pos::new(line, ch)
+  let p = (line, ch) => @selection.Pos::new(line, ch)
   let _ = doc.mark_text(
     p(0, 0),
     p(1, 1),
@@ -343,8 +343,8 @@ test "redo from the parent repeats the slice's original full replacement" {
   let parent = @core.Doc::new("aaa\nbbb\nccc")
   let slice = parent.linked_doc(from=1, to=2, shared_hist=true)
   let mark = slice.mark_text(
-    @core.Pos::new(1, 0),
-    @core.Pos::new(1, 3),
+    @selection.Pos::new(1, 0),
+    @selection.Pos::new(1, 3),
     options=@core.MarkOptions::new(inclusive_left=true, inclusive_right=true),
   )
   slice.set_value("X")
@@ -373,7 +373,7 @@ test "undo of set_value retains the current first line handle" {
 test "undo restores a single fold start when a linked slice grows upwards" {
   let parent = @core.Doc::new("aaa\nbbb\nccc")
   let slice = parent.linked_doc(from=1, to=2, shared_hist=true)
-  let p = (line, ch) => @core.Pos::new(line, ch)
+  let p = (line, ch) => @selection.Pos::new(line, ch)
   let fold = slice.mark_text(
     p(1, 0),
     p(1, 3),
@@ -393,7 +393,7 @@ test "undo restores a single fold start when a linked slice grows upwards" {
 
 ///|
 test "shared undo protects the parent's restored line when edited through a moved slice" {
-  let p = (line, ch) => @core.Pos::new(line, ch)
+  let p = (line, ch) => @selection.Pos::new(line, ch)
   let parent = @core.Doc::new("aaa\nbbb\nccc")
   let slice = parent.linked_doc(from=1, to=2, shared_hist=true)
   let mark = parent.mark_text(
@@ -414,7 +414,7 @@ test "shared undo protects the parent's restored line when edited through a move
 ///|
 #skip("Expects draft #160 linked-document behaviour; not yet checked against upstream CodeMirror 5")
 test "a projected shared range keeps its own endpoints and clear is final" {
-  let p = (line, ch) => @core.Pos::new(line, ch)
+  let p = (line, ch) => @selection.Pos::new(line, ch)
   let parent = @core.Doc::new("aaa\nbbb\nc😀c", first_line=5)
   let slice = parent.linked_doc(from=6, to=7, shared_hist=true)
   let mark = parent.mark_text(
@@ -455,7 +455,7 @@ test "shared history can undo a parent replacement from the slice and redo it" {
 
 ///|
 test "shared bookmarks follow the original replacement even when the slice sees an insertion" {
-  let p = (line, ch) => @core.Pos::new(line, ch)
+  let p = (line, ch) => @selection.Pos::new(line, ch)
   for insert_left in [false, true] {
     let parent = @core.Doc::new("aaa\nbbb")
     let slice = parent.linked_doc(from=1, shared_hist=true)
@@ -473,7 +473,7 @@ test "shared bookmarks follow the original replacement even when the slice sees 
 ///|
 #skip("Expects draft #160 linked-document behaviour; not yet checked against upstream CodeMirror 5")
 test "a slice replacement keeps shared bookmarks at both surviving boundaries" {
-  let p = (line, ch) => @core.Pos::new(line, ch)
+  let p = (line, ch) => @selection.Pos::new(line, ch)
   let parent = @core.Doc::new("aaa\nbbb")
   let slice = parent.linked_doc(from=1, shared_hist=true)
   let start = parent.set_bookmark(p(1, 0), shared=true)
@@ -489,7 +489,7 @@ test "a slice replacement keeps shared bookmarks at both surviving boundaries" {
 test "undo a full replacement preserves a later boundary bookmark" {
   let doc = @core.Doc::new("old")
   doc.set_value("new")
-  let pos = @core.Pos::new(0, 0)
+  let pos = @selection.Pos::new(0, 0)
   let mark = doc.set_bookmark(pos)
   doc.undo()
   assert_eq(doc.get_value(), "old")
@@ -500,7 +500,7 @@ test "undo a full replacement preserves a later boundary bookmark" {
 #skip("Expects draft #160 linked-document behaviour; not yet checked against upstream CodeMirror 5")
 test "a link created after a shared mark can regain the mark when its slice moves" {
   let parent = @core.Doc::new("aaa\nbbb\nccc")
-  let p = (l, c) => @core.Pos::new(l, c)
+  let p = (l, c) => @selection.Pos::new(l, c)
   let mark = parent.mark_text(
     p(2, 0),
     p(2, 2),
@@ -518,7 +518,7 @@ test "a link created after a shared mark can regain the mark when its slice move
 ///|
 #skip("Expects draft #160 linked-document behaviour; not yet checked against upstream CodeMirror 5")
 test "shared folds close on the restored slice's last line" {
-  let p = (l, c) => @core.Pos::new(l, c)
+  let p = (l, c) => @selection.Pos::new(l, c)
   let parent = @core.Doc::new("aaa\nbbb\nccc\nddd")
   let slice = parent.linked_doc(from=1, to=2, shared_hist=true)
   let _ = parent.mark_text(
@@ -540,7 +540,7 @@ test "shared folds close on the restored slice's last line" {
 
 ///|
 test "undo restores a shared mark into a slice that grows upward" {
-  let p = (l, c) => @core.Pos::new(l, c)
+  let p = (l, c) => @selection.Pos::new(l, c)
   let parent = @core.Doc::new("aa\nbb\ncc")
   let slice = parent.linked_doc(from=1, to=2, shared_hist=true)
   let _ = parent.mark_text(
@@ -590,7 +590,7 @@ test "linking a slice that contains a shared read-only range clears the undo sta
   // Expected values from upstream CodeMirror 5's src/model/Doc.js in Node:
   // copying the read-only range into the new link clears the shared history,
   // so the parent's undo does nothing.
-  let p = (l, c) => @core.Pos::new(l, c)
+  let p = (l, c) => @selection.Pos::new(l, c)
   let parent = shared_read_only_parent()
   let containing = parent.linked_doc(from=2, to=3, shared_hist=true)
   assert_eq([0, 1, 2].map(c => containing.find_marks_at(p(2, c)).length()), [
@@ -602,7 +602,7 @@ test "linking a slice that contains a shared read-only range clears the undo sta
 
 ///|
 fn shared_read_only_parent() -> @core.Doc {
-  let p = (l, c) => @core.Pos::new(l, c)
+  let p = (l, c) => @selection.Pos::new(l, c)
   let parent = @core.Doc::new("aa\nbb\ncc")
   let _ = parent.mark_text(
     p(2, 0),
@@ -620,7 +620,7 @@ fn shared_read_only_parent() -> @core.Doc {
 ///|
 #skip("Expects draft #160 linked-document behaviour; not yet checked against upstream CodeMirror 5")
 test "selection undo skips entries clipping to the current cursor" {
-  let p = (l, c) => @core.Pos::new(l, c)
+  let p = (l, c) => @selection.Pos::new(l, c)
   let parent = @core.Doc::new("aa\nbb\ncc")
   let slice = parent.linked_doc(from=1, to=2, shared_hist=true)
   slice.set_cursor(p(1, 1))
@@ -633,7 +633,7 @@ test "selection undo skips entries clipping to the current cursor" {
 ///|
 #skip("Expects draft #160 linked-document behaviour; not yet checked against upstream CodeMirror 5")
 test "redo reads the original source when linked boundary lines have different prefixes" {
-  let p = (l, c) => @core.Pos::new(l, c)
+  let p = (l, c) => @selection.Pos::new(l, c)
   let parent = @core.Doc::new("aaa\nbbb")
   let slice = parent.linked_doc(from=1, to=2, shared_hist=true)
   parent.replace_range("XY", p(0, 2), to=p(1, 1))

@@ -259,8 +259,8 @@ fn find_table_by_alias(ctx : SqlCtx, alias : String) -> String {
   let mut valid_start : Pos? = Some(Pos::new(0, 0))
   let mut valid_end = Pos::new(editor.last_line(), 1 << 30)
   for sep in separator {
-    if (prev_item is None || @core.cmp(current, prev_item.unwrap()) > 0) &&
-      @core.cmp(current, sep) <= 0 {
+    if (prev_item is None || @selection.cmp(current, prev_item.unwrap()) > 0) &&
+      @selection.cmp(current, sep) <= 0 {
       valid_start = prev_item
       valid_end = sep
       break

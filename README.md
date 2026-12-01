@@ -259,7 +259,7 @@ let cm = @core.Editor::create(
   config={ "value": "let x = 1", "mode": "javascript", "lineNumbers": true },
 )
 cm.on("change", _ => println(cm.get_value()))
-cm.replace_range("// hi\n", @core.Pos::new(0, 0))
+cm.replace_range("// hi\n", @selection.Pos::new(0, 0))
 ```
 
 Options are given as JSON, using CodeMirror's option names. Function-valued
@@ -282,6 +282,8 @@ fully qualified constructor name, such as `@javascript.Dialect::TypeScript`, in
 expressions and patterns. This replaces `@javascript.TypeScript`. The old and
 new package paths refer to the same `Dialect` type.
 
-The editor re-exports [document positions](editor/selection/README.mbt.md) from
-the cross-platform `bobzhang/codemirror/selection` package. Qualify cursor
-affinity as `@core.Sticky::Before` or `@core.Sticky::After`.
+Document positions and ranges come from the cross-platform
+[`bobzhang/codemirror/selection`](editor/selection/README.mbt.md) package, which
+callers import directly (`@selection.Pos`, `@selection.Range`,
+`@selection.Sticky::Before`, `@selection.cmp`). The editor does not re-export
+them.

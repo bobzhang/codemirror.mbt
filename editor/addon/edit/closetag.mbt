@@ -150,7 +150,7 @@ fn auto_close_gt(cm : Editor) -> Unit raise {
       origin="+insert",
     )
     let sel = cm.list_selections().copy()
-    sel[i] = @core.Range::new(new_pos, new_pos)
+    sel[i] = @selection.Range::new(new_pos, new_pos)
     cm.set_selections(sel)
     if !dont_indent && indent {
       let dir = default_indent_dir(cm)

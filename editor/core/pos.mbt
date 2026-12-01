@@ -1,5 +1,5 @@
 ///|
-pub using @selection {
+using @selection {
   type Pos,
   type Sticky,
   cmp,
