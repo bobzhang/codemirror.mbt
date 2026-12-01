@@ -94,25 +94,40 @@ test "a detached slice clips the saved parent cursor on undo and redo" {
 }
 
 ///|
-test "selection undo skips parent cursors that clip to the current cursor" {
+test "clipping a parent selection coalesces duplicate cursors and keeps the backward primary" {
   let p = (l, c) => @core.Pos::new(l, c)
-  let root = @core.Doc::new("aa\nbb\ncc")
+  let root = @core.Doc::new("aaa\nbbb\nccc")
   let slice = root.linked_doc(from=1, to=2, shared_hist=true)
-  slice.set_cursor(p(1, 1))
-  slice.set_cursor(p(1, 0))
-  root.set_cursor(p(0, 1))
-  slice.undo_selection()
-  assert_true(slice.get_cursor() == p(1, 1))
+  root.set_selections(
+    [
+      @core.Range::new(p(0, 0), p(0, 0)),
+      @core.Range::new(p(0, 2), p(0, 2)),
+      @core.Range::new(p(1, 3), p(1, 1)),
+    ],
+    primary=2,
+  )
+  root.clear_history()
+  root.replace_range("!", p(1, 3))
+  root.unlink_doc(slice)
+  slice.undo()
+  assert_eq(slice.get_value(), "bbb")
+  assert_eq(selection_snapshot(slice), (1, [(1, 0, 1, 0), (1, 3, 1, 1)]))
+  slice.redo()
+  assert_eq(slice.get_value(), "bbb!")
+  assert_eq(selection_snapshot(slice), (1, [(1, 0, 1, 0), (1, 4, 1, 1)]))
 }
 
 ///|
-test "selection undo restores a cursor in text restored by the same undo" {
-  let root = @core.Doc::new("abc")
-  let _ = root.linked_doc()
-  root.set_cursor(@core.Pos::new(0, 3))
-  root.clear_history()
-  root.replace_range("", @core.Pos::new(0, 0), to=@core.Pos::new(0, 3))
-  root.undo_selection()
-  assert_eq(root.get_value(), "abc")
-  assert_true(root.get_cursor() == @core.Pos::new(0, 3))
+test "the parent can redo a shared edit with its original selection after the slice undoes it" {
+  let p = (line, column) => @core.Pos::new(line, column)
+  let root = @core.Doc::new("abc\ndef")
+  let slice = root.linked_doc(from=1, shared_hist=true)
+  root.set_cursor(p(0, 2))
+  root.replace_range("!", p(1, 3))
+  slice.undo()
+  assert_eq(root.get_value(), "abc\ndef")
+  assert_true(slice.get_cursor() == p(1, 0))
+  root.redo()
+  assert_eq(slice.get_value(), "def!")
+  assert_true(root.get_cursor() == p(0, 2))
 }

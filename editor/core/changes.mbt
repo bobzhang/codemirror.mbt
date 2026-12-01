@@ -183,30 +183,18 @@ fn make_change_from_history(
 
   // Verify that there is a useable event (so that ctrl-z won't needlessly
   // clear selection events)
-  let mut i = source.length() - 1
-  let mut crossed_change = false
-  while i >= 0 {
+  let mut i = 0
+  while i < source.length() {
     let ok = match source[i] {
-      // A selection behind a text change belongs to an earlier document
-      // state. Its columns can become valid again when we replay the change.
-      Sel(s) =>
-        allow_selection_only &&
-        (if crossed_change {
-          !s.equals(doc.sel)
-        } else {
-          !clip_history_selection(doc, s).equals(doc.sel)
-        })
-      Changes(_) => {
-        crossed_change = true
-        !allow_selection_only
-      }
+      Sel(s) => allow_selection_only && !s.equals(doc.sel)
+      Changes(_) => !allow_selection_only
     }
     if ok {
       break
     }
-    i -= 1
+    i += 1
   }
-  if i < 0 {
+  if i == source.length() {
     return
   }
   hist.last_origin = None
@@ -216,12 +204,9 @@ fn make_change_from_history(
     match source.pop() {
       Some(Sel(s)) => {
         push_selection_to_history(s, dest)
-        if allow_selection_only {
-          let clipped = clip_history_selection(doc, s)
-          if !clipped.equals(doc.sel) {
-            set_selection(doc, clipped, clear_redo=false)
-            return
-          }
+        if allow_selection_only && !s.equals(doc.sel) {
+          set_selection(doc, s, clear_redo=false)
+          return
         }
         sel_after = s
       }
@@ -272,7 +257,7 @@ fn make_change_from_history(
       change,
       after,
       merge_old_spans(doc, hchange),
-      restore_selection=true,
+      clip_saved_selection=i == 0 && after is Some(_),
     )
     if i == 0 {
       match doc.cm {
@@ -330,7 +315,7 @@ fn make_change_single_doc(
   change : ChangeObj,
   sel_after : Selection?,
   spans : Array[Array[MarkedSpan]?]?,
-  restore_selection~ : Bool = false,
+  clip_saved_selection~ : Bool = false,
 ) -> Unit {
   match doc.cm {
     Some(cm) =>
@@ -341,7 +326,7 @@ fn make_change_single_doc(
             change,
             sel_after,
             spans,
-            restore_selection~,
+            clip_saved_selection~,
           )
         })
       }
@@ -387,7 +372,7 @@ fn make_change_single_doc(
     Some(cm) => make_change_single_doc_in_editor(cm, change, spans)
     None => update_doc(doc, change, spans, None)
   }
-  let selection = if restore_selection {
+  let selection = if clip_saved_selection {
     clip_history_selection(doc, sel_after)
   } else {
     sel_after
