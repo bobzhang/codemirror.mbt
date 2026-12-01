@@ -57,6 +57,15 @@ ADDON_CASES.linked_readonly_after_undo = place => {
   return JSON.stringify([parent.getValue(), child.firstLine(), child.getValue()])
 }
 
+ADDON_CASES.empty_widget_preserves_dom_parent = place => {
+  const cm = CodeMirror(place, {value: "abc"})
+  const holder = document.createElement("div")
+  const widget = holder.appendChild(document.createElement("span"))
+  const pos = CodeMirror.Pos(0, 1)
+  const mark = cm.markText(pos, pos, {replacedWith: widget})
+  return JSON.stringify([widget.parentNode === holder, Boolean(mark.find())])
+}
+
 ADDON_CASES.document_utf16_offsets = () => {
   const out = []
   for (const sep of ["\n", "\r\n", "😀!"]) {

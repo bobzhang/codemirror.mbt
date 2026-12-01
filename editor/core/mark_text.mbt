@@ -411,12 +411,12 @@ fn mark_text(
       }
     None => ()
   }
-  let marker = new_local_marker(doc, type_, options)
   let diff = cmp(from, to)
   // Don't connect empty markers unless clearWhenEmpty is false
   if diff > 0 || (diff == 0 && options.clear_when_empty) {
-    return marker
+    return TextMarker::new(doc, type_, options)
   }
+  let marker = new_local_marker(doc, type_, options)
   if options.collapsed {
     if conflicting_collapsed_range(doc, from.line, from, to, marker) ||
       (
@@ -577,14 +577,12 @@ fn TextMarker::copy_to(
     (to.line < doc.first || from.line > doc.last_line()) {
     return new_local_marker(doc, self.type_, opts)
   }
-  mark_text(
-    doc,
-    clip_pos(doc, from),
-    clip_pos(doc, to),
-    opts,
-    self.type_,
-    record_history~,
-  )
+  let from = clip_pos(doc, from)
+  let to = clip_pos(doc, to)
+  if from == to && opts.clear_when_empty {
+    return new_local_marker(doc, self.type_, opts)
+  }
+  mark_text(doc, from, to, opts, self.type_, record_history~)
 }
 
 ///|

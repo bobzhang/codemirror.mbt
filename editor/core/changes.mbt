@@ -174,19 +174,28 @@ fn make_change_from_history(
 
   // Verify that there is a useable event (so that ctrl-z won't needlessly
   // clear selection events)
-  let mut i = 0
-  while i < source.length() {
+  let mut i = source.length() - 1
+  let mut crossed_change = false
+  while i >= 0 {
     let ok = match source[i] {
       Sel(s) =>
-        allow_selection_only && !clip_history_selection(doc, s).equals(doc.sel)
-      Changes(_) => !allow_selection_only
+        allow_selection_only &&
+        (if crossed_change {
+          !s.equals(doc.sel)
+        } else {
+          !clip_history_selection(doc, s).equals(doc.sel)
+        })
+      Changes(_) => {
+        crossed_change = true
+        !allow_selection_only
+      }
     }
     if ok {
       break
     }
-    i += 1
+    i -= 1
   }
-  if i == source.length() {
+  if i < 0 {
     return
   }
   hist.last_origin = None
@@ -255,7 +264,13 @@ fn make_change_from_history(
       change
     }
     let shared_edges = shared_marker_edges(doc, change)
-    make_change_single_doc(doc, change, after, history=hchange, shared_edges?)
+    make_change_single_doc(
+      doc,
+      hchange.change_for(doc, change),
+      after,
+      history=hchange,
+      shared_edges?,
+    )
     if i == 0 {
       match doc.cm {
         Some(cm) => cm.scroll_range_into_view(change.from, change_end(change))
@@ -270,7 +285,13 @@ fn make_change_from_history(
         rebase_hist(d.history, change)
         rebased.push(d.history)
       }
-      make_change_single_doc(d, change, None, history=hchange, shared_edges?)
+      make_change_single_doc(
+        d,
+        hchange.change_for(d, change),
+        None,
+        history=hchange,
+        shared_edges?,
+      )
     })
   }
 }
@@ -312,7 +333,7 @@ fn make_change_single_doc(
   change : ChangeObj,
   sel_after : Selection?,
   history? : HistChange,
-  shared_edges? : Map[Int32, (Bool, Bool)],
+  shared_edges? : Map[Int32, SharedMarkerEdges],
 ) -> Unit {
   match doc.cm {
     Some(cm) =>
@@ -369,6 +390,11 @@ fn make_change_single_doc(
       origin?=change.origin,
       full=change.full,
     )
+  }
+  change = {
+    ..change,
+    from: clip_pos(doc, change.from),
+    to: clip_pos(doc, change.to),
   }
   change.removed = Some(get_between(doc, change.from, change.to))
   let stretched = stretch_spans_over_change(

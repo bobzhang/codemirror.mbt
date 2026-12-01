@@ -246,10 +246,18 @@ pub struct HistChange {
   text : Array[String]
   mut origin : String?
   full : Bool
-  /// The opposite replacement when a linked view may not contain the text.
-  inverse_text : Array[String]?
+  /// Overrides on shared line numbers where the views contain different text.
+  view_edits : Map[Int32, ViewHistoryEdit]
   /// Marked spans by document id, then by line offset.
   spans : Map[Int32, Map[Int32, Array[MarkedSpan]]]
+}
+
+///|
+#derive(Eq)
+pub(all) struct ViewHistoryEdit {
+  from_ch : Int32
+  to_ch : Int32
+  text : Array[String]
 }
 
 ///|

@@ -151,8 +151,17 @@ fn hist_events_to(evs : Array[@core.HistEvent]) -> JsVal {
                 x.set("from", pos_to(ch.from()))
                 x.set("to", pos_to(ch.to()))
                 x.set("text", js_str_array(ch.text()))
-                if ch.inverse_text is Some(text) {
-                  x.set("inverseText", js_str_array(text))
+                if !ch.view_edits.is_empty() {
+                  let views = []
+                  for id, edit in ch.view_edits {
+                    let view = JsVal::object()
+                    view.set("id", js_int(id))
+                    view.set("fromCh", js_int(edit.from_ch))
+                    view.set("toCh", js_int(edit.to_ch))
+                    view.set("text", js_str_array(edit.text))
+                    views.push(view)
+                  }
+                  x.set("views", js_array(views))
                 }
                 if ch.full {
                   x.set("full", js_bool(true))
@@ -190,16 +199,24 @@ fn hist_events_of(v : JsVal) -> Array[@core.HistEvent] {
         @core.ChangeEvent::new(
           Array::makei(cs.length(), k => {
             let c = cs.index(k)
+            let views = c.get("views")
+            let view_edits = Map([])
+            if views.is_array() {
+              for i in 0..<views.length() {
+                let view = views.index(i)
+                view_edits[view.get("id").as_int()] = @core.ViewHistoryEdit::{
+                  from_ch: view.get("fromCh").as_int(),
+                  to_ch: view.get("toCh").as_int(),
+                  text: str_array_of(view.get("text")),
+                }
+              }
+            }
             @core.HistChange::new(
               pos_of(c.get("from")),
               pos_of(c.get("to")),
               str_array_of(c.get("text")),
               full=c.get("full").truthy(),
-              inverse_text?=if c.get("inverseText").is_array() {
-                Some(str_array_of(c.get("inverseText")))
-              } else {
-                None
-              },
+              view_edits~,
             )
           }),
         ),

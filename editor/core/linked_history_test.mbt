@@ -178,3 +178,112 @@ test "redo retains text after the original view moves away from its edit" {
   parent.redo()
   assert_eq(parent.get_value(), "aaa\nbXbb\nccc")
 }
+
+///|
+test "a detached or copied slice redoes against its own boundary text" {
+  let p = (l, c) => @core.Pos::new(l, c)
+  let root = @core.Doc::new("aaa\nbbb")
+  let slice = root.linked_doc(from=1, to=2, shared_hist=true)
+  root.replace_range("XY", p(0, 2), to=p(1, 1))
+  let copy = slice.copy(copy_history=true)
+  root.unlink_doc(slice)
+  for doc in [slice, copy] {
+    assert_eq(doc.get_value(), "XYbb")
+    doc.undo()
+    doc.redo()
+    assert_eq(doc.get_value(), "XYbb")
+  }
+}
+
+///|
+test "a shared mark keeps its real exclusive endpoint on a divergent line" {
+  let p = (l, c) => @core.Pos::new(l, c)
+  let root = @core.Doc::new("aaa\nbbb")
+  let slice = root.linked_doc(from=1, to=2, shared_hist=true)
+  let _ = root.mark_text(
+    p(1, 1),
+    p(1, 3),
+    options=@core.MarkOptions::new(shared=true, read_only=true),
+  )
+  root.replace_range("XY", p(0, 1), to=p(1, 1))
+  let mark = slice.get_all_marks()[0]
+  assert_true(mark.find_range() == Some((p(0, 2), p(0, 4))))
+  slice.replace_range("z", p(0, 4))
+  assert_eq(slice.get_value(), "XYbbz")
+  assert_true(mark.find_range() == Some((p(0, 2), p(0, 4))))
+}
+
+///|
+test "both documents recover the text removed by a divergent slice edit" {
+  let p = (l, c) => @core.Pos::new(l, c)
+  for shared_hist in [true, false] {
+    let root = @core.Doc::new("aaa\nbbb")
+    let view = root.linked_doc(from=1, to=2, shared_hist~)
+    root.replace_range("XY", p(0, 2), to=p(1, 1))
+    view.set_value("Z")
+    let history = if shared_hist { root } else { view }
+    let copy = view.copy(copy_history=true)
+    copy.undo()
+    assert_eq(copy.get_value(), "XYbb")
+    for _ in 0..<2 {
+      history.undo()
+      assert_eq(root.get_value(), "aaXYbb")
+      assert_eq(view.get_value(), "XYbb")
+      view.redo()
+      assert_eq(root.get_value(), "Zbb")
+      assert_eq(view.get_value(), "Z")
+    }
+  }
+}
+
+///|
+test "independent linked histories preserve each shared range's own columns" {
+  let p = (l, c) => @core.Pos::new(l, c)
+  let root = @core.Doc::new("aaa\nbbb")
+  let view = root.linked_doc(from=1, to=2)
+  let _ = root.mark_text(
+    p(1, 1),
+    p(1, 3),
+    options=@core.MarkOptions::new(shared=true, read_only=true),
+  )
+  root.replace_range("XY", p(0, 1), to=p(1, 1))
+  let mark = view.get_all_marks()[0]
+  root.replace_range("!", p(0, 0))
+  root.undo()
+  assert_true(mark.find_range() == Some((p(0, 2), p(0, 4))))
+  view.replace_range("z", p(0, 3))
+  assert_eq(view.get_value(), "XYbb")
+}
+
+///|
+test "selection undo can restore the text that contained the previous cursor" {
+  for linked in [true, false] {
+    let doc = @core.Doc::new("abc")
+    if linked {
+      ignore(doc.linked_doc())
+    }
+    doc.set_cursor(@core.Pos::new(0, 3))
+    doc.clear_history()
+    doc.replace_range("", @core.Pos::new(0, 0), to=@core.Pos::new(0, 3))
+    doc.undo_selection()
+    assert_eq(doc.get_value(), "abc")
+    assert_true(doc.get_cursor() == @core.Pos::new(0, 3))
+  }
+}
+
+///|
+test "undo of a crossing edit restores the divergent part visible in a slice" {
+  let p = (l, c) => @core.Pos::new(l, c)
+  let root = @core.Doc::new("aaa\nbbb\nccc")
+  let view = root.linked_doc(from=1, to=2, shared_hist=true)
+  root.replace_range("XY", p(0, 2), to=p(1, 1))
+  assert_eq(view.get_value(), "XYbb")
+  root.replace_range("T\nU", p(0, 0), to=p(1, 2))
+  assert_eq(view.get_value(), "T")
+  view.undo()
+  assert_eq(root.get_value(), "aaXYbb\nccc")
+  assert_eq(view.get_value(), "XYbb")
+  view.redo()
+  assert_eq(root.get_value(), "T\nUc")
+  assert_eq(view.get_value(), "T")
+}

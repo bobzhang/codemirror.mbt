@@ -45,3 +45,28 @@ test "JavaScript history preserves inverse edits across divergent linked views" 
   slice.redo()
   assert_eq(parent.get_value(), "aaXYbb")
 }
+
+///|
+test "exported view history restores divergent text in the linked group and a fresh copy" {
+  let p = (l, c) => @core.Pos::new(l, c)
+  let root = @core.Doc::new("aaa\nbbb")
+  let view = root.linked_doc(from=1, to=2, shared_hist=true)
+  root.replace_range("XY", p(0, 2), to=p(1, 1))
+  view.set_value("Z")
+  let (done, undone) = view.get_history()
+  let done = hist_events_to(done)
+  let undone = hist_events_to(undone)
+  let copy = @core.Doc::new("Z", first_line=view.first_line())
+  for doc in [view, copy] {
+    doc.set_history(hist_events_of(done), hist_events_of(undone))
+    doc.undo()
+    assert_eq(doc.get_value(), "XYbb")
+    assert_eq(root.get_value(), "aaXYbb")
+    doc.redo()
+    assert_eq(doc.get_value(), "Z")
+    if physical_equal(doc, view) {
+      assert_eq(root.get_value(), "Zbb")
+      view.undo()
+    }
+  }
+}

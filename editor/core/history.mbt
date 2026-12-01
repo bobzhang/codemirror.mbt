@@ -34,63 +34,97 @@ fn history_change_from_change(
   replay? : HistChange,
 ) -> HistChange {
   // Linked views can disagree on the prefix of the same numbered line.
-  // Keep both replacements in shared history so replay is independent of
-  // the view that asks to undo, including after a JSON round-trip.
-  let shared = doc.linked.any(link => link.shared_hist)
-  let removed = match replay.bind(event => event.inverse_text) {
-    Some(text) => text
-    None => {
-      let source = if replay is Some(_) && shared {
-        doc.link_root()
-      } else {
-        doc
-      }
-      get_between(
-        source,
-        clip_pos(source, change.from),
-        clip_pos(source, change.to),
-      )
+  // Store the root edit once. A linked view only needs its own inverse if
+  // it loses different text or edits a different column on a shared line.
+  let root = doc.link_root()
+  fn inverse(view : Doc) -> ViewHistoryEdit {
+    let edit = match replay {
+      Some(event) => event.change_for(view, change)
+      None => change
     }
+    let from = clip_pos(view, edit.from)
+    let to = clip_pos(view, edit.to)
+    let end = if edit.text.is_empty() {
+      to
+    } else {
+      from.after_insert(edit.text)
+    }
+    { from_ch: from.ch, to_ch: end.ch, text: get_between(view, from, to), }
   }
+  let base = inverse(root)
   let hist_change : HistChange = {
-    from: copy_pos(change.from),
-    to: change_end(change),
-    text: removed,
+    from: Pos::new(change.from.line, base.from_ch),
+    to: Pos::new(change_end(change).line, base.to_ch),
+    text: base.text,
     origin: None,
     full: change.full,
-    inverse_text: if shared {
-      // Marker-only events leave the document text in place.
-      Some(
-        if change.text.is_empty() {
-          removed.copy()
-        } else {
-          change.text.copy()
-        },
-      )
-    } else {
-      None
-    },
+    view_edits: Map([]),
     spans: Map([]),
   }
-  attach_local_spans(doc, hist_change, change.from.line, change.to.line + 1)
-  linked_docs(
-    doc,
-    (d, _) => {
-      attach_local_spans(d, hist_change, change.from.line, change.to.line + 1)
-    },
-    shared_hist_only=true,
-  )
-  let root = doc.link_root()
-  if !physical_equal(root.history, doc.history) {
+  fn capture(view : Doc, shared : Bool) {
+    if !physical_equal(root, view) &&
+      change.from.line <= view.last_line() &&
+      change.to.line >= view.first {
+      let visible = inverse(view)
+      let offset = imax(view.first, change.from.line) -
+        imax(root.first, change.from.line)
+      // Keep global line offsets so normal clipping still chooses the right
+      // row when undo moves the slice. Only substitute rows it actually held.
+      let mut rows = base.text
+      for i, line in visible.text {
+        let j = offset + i
+        if j >= 0 && j < rows.length() && rows[j] != line {
+          if physical_equal(rows, base.text) {
+            rows = rows.copy()
+          }
+          rows[j] = line
+        }
+      }
+      let from_ch = if is_line(view, change.from.line) {
+        visible.from_ch
+      } else {
+        base.from_ch
+      }
+      let to_ch = if is_line(view, change.from.line) || change.text.length() > 1 {
+        visible.to_ch
+      } else {
+        base.to_ch
+      }
+      if !physical_equal(rows, base.text) ||
+        base.from_ch != from_ch ||
+        base.to_ch != to_ch {
+        hist_change.view_edits[view.id] = { from_ch, to_ch, text: rows, }
+      }
+    }
     attach_local_spans(
-      root,
+      view,
       hist_change,
       change.from.line,
       change.to.line + 1,
-      shared_only=true,
+      shared_only=!shared,
     )
   }
+  capture(doc, true)
+  linked_docs(doc, capture)
   hist_change
+}
+
+///|
+fn HistChange::change_for(
+  self : HistChange,
+  doc : Doc,
+  change : ChangeObj,
+) -> ChangeObj {
+  if self.view_edits.get(doc.id) is Some(edit) {
+    {
+      ..change,
+      from: Pos::new(change.from.line, edit.from_ch),
+      to: Pos::new(change.to.line, edit.to_ch),
+      text: edit.text,
+    }
+  } else {
+    change
+  }
 }
 
 ///|
@@ -181,21 +215,11 @@ fn add_change_to_history(
       merged = true
       if cmp(change.from, change.to) == 0 &&
         cmp(change.from, last.to) == 0 &&
-        (
-          last.inverse_text is Some(_) ||
-          !doc.linked.any(link => link.shared_hist)
-        ) {
+        doc.linked.is_empty() &&
+        last.view_edits.is_empty() {
         // Optimized case for simple insertion -- don't want to add new
         // changesets for every character typed
         last.to = change_end(change)
-        if last.inverse_text is Some(text) &&
-          !text.is_empty() &&
-          !change.text.is_empty() {
-          text[text.length() - 1] += change.text[0]
-          for i in 1..<change.text.length() {
-            text.push(change.text[i])
-          }
-        }
       } else {
         // Add new sub-event
         cur.changes.push(history_change_from_change(doc, change))
@@ -529,23 +553,54 @@ fn merge_old_spans(
 fn copy_history_array(
   events : Array[HistEvent],
   new_group? : Array[Int32],
+  default_for? : Doc,
   instantiate_sel~ : Bool = false,
 ) -> Array[HistEvent] {
   let copy = []
+  let linked_ids = []
+  if default_for is Some(doc) && !doc.linked.is_empty() {
+    linked_ids.push(doc.id)
+    linked_docs(doc, (view, _) => linked_ids.push(view.id))
+  }
   for event in events {
     match event {
       Sel(s) => copy.push(Sel(if instantiate_sel { s.deep_copy() } else { s }))
       Changes(ev) => {
         let new_changes = []
         for change in ev.changes {
-          let nc : HistChange = {
+          let mut nc : HistChange = {
             from: change.from,
             to: change.to,
             text: change.text,
             origin: None,
             full: change.full,
-            inverse_text: change.inverse_text.map(text => text.copy()),
+            view_edits: change.view_edits.map((_, v) => {
+              ..v,
+              text: v.text.copy(),
+            }),
             spans: Map([]),
+          }
+          if default_for is Some(doc) &&
+            nc.view_edits.get(doc.id) is Some(view_edit) {
+            // The exported default must also work when imported into a fresh
+            // standalone document with the same text and a new identity.
+            let previous : ViewHistoryEdit = {
+              from_ch: nc.from.ch,
+              to_ch: nc.to.ch,
+              text: nc.text,
+            }
+            for id in linked_ids {
+              if !nc.view_edits.contains(id) {
+                nc.view_edits[id] = previous
+              }
+            }
+            nc.view_edits.remove(doc.id)
+            nc = {
+              ..nc,
+              from: Pos::new(nc.from.line, view_edit.from_ch),
+              to: Pos::new(nc.to.line, view_edit.to_ch),
+              text: view_edit.text,
+            }
           }
           match new_group {
             Some(group) => {

@@ -58,13 +58,14 @@ fn marked_spans_before(
   start_ch : Int32,
   is_insert : Bool,
   shared_only : Bool,
-  shared_edges : Map[Int32, (Bool, Bool)]?,
+  clipped : Bool,
+  shared_edges : Map[Int32, SharedMarkerEdges]?,
 ) -> Array[MarkedSpan]? {
   guard old is Some(old) else { return None }
   let nw = []
   for span in old {
     let marker = span.marker
-    let (left, right) = marker_edges(marker, shared_edges)
+    let (left, right) = marker_edges(marker, shared_edges, clipped)
     if shared_only && !left {
       continue
     }
@@ -117,13 +118,14 @@ fn marked_spans_after(
   end_ch : Int32,
   is_insert : Bool,
   shared_only : Bool,
-  shared_edges : Map[Int32, (Bool, Bool)]?,
+  clipped : Bool,
+  shared_edges : Map[Int32, SharedMarkerEdges]?,
 ) -> Array[MarkedSpan]? {
   guard old is Some(old) else { return None }
   let nw = []
   for span in old {
     let marker = span.marker
-    let (left, right) = marker_edges(marker, shared_edges)
+    let (left, right) = marker_edges(marker, shared_edges, clipped)
     if shared_only && !right {
       continue
     }
@@ -170,12 +172,20 @@ fn marked_spans_after(
 }
 
 ///|
+priv struct SharedMarkerEdges {
+  keep_left : Bool
+  keep_right : Bool
+  crosses_start_line : Bool
+  crosses_end_line : Bool
+}
+
+///|
 /// A shared marker is clipped when it is copied into a linked document.
 /// Capture its actual extent before updating any of the linked copies.
 fn shared_marker_edges(
   doc : Doc,
   change : ChangeObj,
-) -> Map[Int32, (Bool, Bool)]? {
+) -> Map[Int32, SharedMarkerEdges]? {
   if doc.linked.is_empty() {
     return None
   }
@@ -210,10 +220,12 @@ fn shared_marker_edges(
   for id, pair in ends {
     let (marker, left, right) = pair
     if marker.type_ == "bookmark" {
-      edges[id] = (
-        left is Some(_) && (!insert || !marker.opts.insert_left),
-        right is Some(_) && (!insert || marker.opts.insert_left),
-      )
+      edges[id] = {
+        keep_left: left is Some(_) && (!insert || !marker.opts.insert_left),
+        keep_right: right is Some(_) && (!insert || marker.opts.insert_left),
+        crosses_start_line: false,
+        crosses_end_line: false,
+      }
       continue
     }
     let before = left is Some(s) &&
@@ -226,7 +238,12 @@ fn shared_marker_edges(
       after ||
       (keep_left && keep_right && !(change.text is [""])) ||
       (!marker.opts.clear_when_empty && (keep_left || keep_right)) {
-      edges[id] = (keep_left, keep_right)
+      edges[id] = {
+        keep_left,
+        keep_right,
+        crosses_start_line: left is Some({ from: None, .. }),
+        crosses_end_line: right is Some({ to: None, .. }),
+      }
     }
   }
   if edges.is_empty() {
@@ -239,12 +256,17 @@ fn shared_marker_edges(
 ///|
 fn marker_edges(
   marker : TextMarker,
-  edges : Map[Int32, (Bool, Bool)]?,
+  edges : Map[Int32, SharedMarkerEdges]?,
+  clipped : Bool,
 ) -> (Bool, Bool) {
   if edges is Some(edges) &&
     marker.parent is Some(shared) &&
     edges.get(shared.id) is Some(pair) {
-    pair
+    if clipped {
+      (pair.keep_left, pair.keep_right)
+    } else {
+      (pair.crosses_start_line, pair.crosses_end_line)
+    }
   } else {
     (false, false)
   }
@@ -260,7 +282,7 @@ fn stretch_spans_over_change(
   is_insert~ : Bool,
   clip_left~ : Bool,
   clip_right~ : Bool,
-  shared_edges? : Map[Int32, (Bool, Bool)],
+  shared_edges? : Map[Int32, SharedMarkerEdges],
 ) -> Array[Array[MarkedSpan]?]? {
   if change.full && shared_edges is None {
     return None
@@ -280,12 +302,14 @@ fn stretch_spans_over_change(
   }
   let start_ch = change.from.ch
   let end_ch = change.to.ch
+  let clipped = change.full || clip_left || clip_right
   // Get the spans that 'stick out' on both sides
   let mut first = marked_spans_before(
     old_first,
     start_ch,
     is_insert,
     change.full || clip_left,
+    clipped,
     shared_edges,
   )
   let mut last = marked_spans_after(
@@ -293,6 +317,7 @@ fn stretch_spans_over_change(
     end_ch,
     is_insert,
     change.full || clip_right,
+    clipped,
     shared_edges,
   )
 
@@ -398,7 +423,7 @@ fn stretch_spans_over_change(
 /// false.
 fn clear_empty_spans(
   spans : Array[MarkedSpan],
-  shared_edges : Map[Int32, (Bool, Bool)]?,
+  shared_edges : Map[Int32, SharedMarkerEdges]?,
 ) -> Array[MarkedSpan]? {
   let mut i = 0
   while i < spans.length() {

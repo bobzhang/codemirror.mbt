@@ -570,8 +570,8 @@ pub fn Doc::is_clean(self : Doc, gen? : Int32) -> Bool {
 /// A copy of the history: (done, undone).
 pub fn Doc::get_history(self : Doc) -> (Array[HistEvent], Array[HistEvent]) {
   (
-    copy_history_array(self.history.done),
-    copy_history_array(self.history.undone),
+    copy_history_array(self.history.done, default_for=self),
+    copy_history_array(self.history.undone, default_for=self),
   )
 }
 
@@ -583,8 +583,17 @@ pub fn Doc::set_history(
 ) -> Unit {
   let hist = History::new(Some(self.history))
   self.history = hist
-  hist.done = copy_history_array(done.copy(), instantiate_sel=true)
-  hist.undone = copy_history_array(undone.copy(), instantiate_sel=true)
+  let root = self.link_root()
+  hist.done = copy_history_array(
+    done.copy(),
+    instantiate_sel=true,
+    default_for=root,
+  )
+  hist.undone = copy_history_array(
+    undone.copy(),
+    instantiate_sel=true,
+    default_for=root,
+  )
 }
 
 ///|

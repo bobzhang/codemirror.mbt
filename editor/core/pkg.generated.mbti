@@ -738,11 +738,11 @@ pub struct HistChange {
   text : Array[String]
   mut origin : String?
   full : Bool
-  inverse_text : Array[String]?
+  view_edits : Map[Int32, ViewHistoryEdit]
   spans : Map[Int32, Map[Int32, Array[MarkedSpan]]]
 }
 pub fn HistChange::from(Self) -> @selection.Pos
-pub fn HistChange::new(@selection.Pos, @selection.Pos, Array[String], full? : Bool, inverse_text? : Array[String]) -> Self
+pub fn HistChange::new(@selection.Pos, @selection.Pos, Array[String], full? : Bool, view_edits? : Map[Int32, ViewHistoryEdit]) -> Self
 pub fn HistChange::text(Self) -> Array[String]
 pub fn HistChange::to(Self) -> @selection.Pos
 
@@ -1213,6 +1213,13 @@ pub struct Touch {
   mut left : Double?
   mut top : Double?
   mut end : Double
+}
+
+#derive(Eq)
+pub(all) struct ViewHistoryEdit {
+  from_ch : Int32
+  to_ch : Int32
+  text : Array[String]
 }
 
 pub struct Viewport {
