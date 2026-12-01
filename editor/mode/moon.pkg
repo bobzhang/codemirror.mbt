@@ -1,9 +1,15 @@
 import {
-  "bobzhang/codemirror/js",
+  "bobzhang/codemirror-lang/tokenizer",
+  "moonbit-community/unicode-data/case_mapping",
   "moonbitlang/core/cmp",
 }
 
-supported_targets = "js"
+#cfg(target="js")
+import {
+  "bobzhang/codemirror/js",
+}
+
+supported_targets = "js+native+wasm-gc"
 
 options(
   targets: {
@@ -12,5 +18,8 @@ options(
     "helpers_js.mbt": [ "js" ],
     "multiplex_js.mbt": [ "js" ],
     "stream_regexp_js.mbt": [ "js" ],
+    "text_js.mbt": [ "js" ],
+    "text_native.mbt": [ "native", "wasm-gc" ],
+    "text_wbtest.mbt": [ "js" ],
   },
 )

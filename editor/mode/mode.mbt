@@ -355,14 +355,6 @@ pub fn mime_spec(mime : String) -> ModeSpec? {
 }
 
 ///|
-let xml_mime_re : @js.RegExp = @js.RegExp::new("^[\\w\\-]+\\/[\\w\\-]+\\+xml$")
-
-///|
-let json_mime_re : @js.RegExp = @js.RegExp::new(
-  "^[\\w\\-]+\\/[\\w\\-]+\\+json$",
-)
-
-///|
 /// Given a MIME type or a spec, return a resolved mode spec.
 pub fn resolve_mode(spec : ModeSpec) -> ModeSpec {
   match mime_modes.get(spec.name) {
@@ -377,9 +369,9 @@ pub fn resolve_mode(spec : ModeSpec) -> ModeSpec {
       { name: found.name, options, }
     }
     None =>
-      if spec.options.is_empty() && xml_mime_re.matches(spec.name) {
+      if spec.options.is_empty() && is_xml_mime(spec.name) {
         resolve_mode(ModeSpec::new("application/xml"))
-      } else if spec.options.is_empty() && json_mime_re.matches(spec.name) {
+      } else if spec.options.is_empty() && is_json_mime(spec.name) {
         resolve_mode(ModeSpec::new("application/json"))
       } else {
         spec
