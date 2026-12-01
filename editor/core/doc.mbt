@@ -592,7 +592,7 @@ pub fn Doc::set_gutter_marker(
   self : Doc,
   line : LineRef,
   gutter_id : String,
-  value : @js.Node?,
+  value : ViewNode?,
 ) -> Line? {
   self.op_val(() => {
     change_line(self, line, "gutter", (line, _) => {
@@ -645,7 +645,7 @@ pub struct LineInfo {
   line : Int32
   handle : Line
   text : String
-  gutter_markers : Map[String, @js.Node]?
+  gutter_markers : Map[String, ViewNode]?
   text_class : String?
   bg_class : String?
   wrap_class : String?
@@ -773,7 +773,7 @@ pub fn Doc::remove_line_class(
 pub fn Doc::add_line_widget(
   self : Doc,
   handle : LineRef,
-  node : @js.Node,
+  node : ViewNode,
   cover_gutter~ : Bool = false,
   no_h_scroll~ : Bool = false,
   above~ : Bool = false,
@@ -817,7 +817,7 @@ pub fn Doc::mark_text(
 pub fn Doc::set_bookmark(
   self : Doc,
   pos : Pos,
-  widget? : @js.Node,
+  widget? : ViewNode,
   insert_left~ : Bool = false,
   shared~ : Bool = false,
   handle_mouse_events~ : Bool = false,

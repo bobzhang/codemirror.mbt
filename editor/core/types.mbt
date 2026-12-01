@@ -11,7 +11,7 @@ pub struct Line {
   mut styles : LineStyles?
   mut style_classes : StyleClasses?
   mut order : @model.BidiOrder
-  mut gutter_markers : Map[String, @js.Node]?
+  mut gutter_markers : Map[String, ViewNode]?
   mut text_class : String?
   mut bg_class : String?
   mut wrap_class : String?
@@ -79,8 +79,8 @@ pub struct MarkOptions {
   mut collapsed : Bool
   mut clear_on_enter : Bool
   mut clear_when_empty : Bool
-  mut replaced_with : @js.Node?
-  mut widget_node : @js.Node?
+  mut replaced_with : ViewNode?
+  mut widget_node : ViewNode?
   mut handle_mouse_events : Bool
   mut read_only : Bool
   mut add_to_history : Bool
@@ -104,7 +104,7 @@ pub fn MarkOptions::new(
   collapsed~ : Bool = false,
   clear_on_enter~ : Bool = false,
   clear_when_empty~ : Bool = true,
-  replaced_with? : @js.Node,
+  replaced_with? : ViewNode,
   handle_mouse_events~ : Bool = false,
   read_only~ : Bool = false,
   add_to_history~ : Bool = false,
@@ -162,7 +162,7 @@ pub struct TextMarker {
 /// A block widget displayed above or below a line.
 pub struct LineWidget {
   doc : Doc
-  node : @js.Node
+  node : ViewNode
   mut line : Line?
   mut height : Double?
   cover_gutter : Bool

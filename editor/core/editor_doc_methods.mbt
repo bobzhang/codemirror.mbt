@@ -193,7 +193,7 @@ pub fn Editor::mark_text(
 pub fn Editor::set_bookmark(
   self : Editor,
   pos : Pos,
-  widget? : @js.Node,
+  widget? : ViewNode,
   insert_left~ : Bool = false,
 ) -> TextMarker {
   self.doc.set_bookmark(pos, widget?, insert_left~)
@@ -234,7 +234,7 @@ pub fn Editor::set_gutter_marker(
   self : Editor,
   line : LineRef,
   gutter_id : String,
-  value : @js.Node?,
+  value : ViewNode?,
 ) -> Line? {
   self.doc.set_gutter_marker(line, gutter_id, value)
 }
@@ -253,7 +253,7 @@ pub fn Editor::line_info(self : Editor, line : LineRef) -> LineInfo? {
 pub fn Editor::add_line_widget(
   self : Editor,
   line : LineRef,
-  node : @js.Node,
+  node : ViewNode,
   cover_gutter~ : Bool = false,
   no_h_scroll~ : Bool = false,
   above~ : Bool = false,
