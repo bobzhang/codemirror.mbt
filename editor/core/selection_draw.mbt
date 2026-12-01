@@ -184,7 +184,7 @@ fn draw_selection_range(cm : Editor, range : Range, output : @js.Node) -> Unit {
       Parts(p) => p.length()
       _ => 0
     }
-    iterate_bidi_sections(
+    @model.iterate_bidi_sections(
       order,
       from_arg.unwrap_or(0),
       to_arg.unwrap_or(line_len),

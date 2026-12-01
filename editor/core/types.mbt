@@ -10,7 +10,7 @@ pub struct Line {
   mut state_after : SavedContext?
   mut styles : LineStyles?
   mut style_classes : StyleClasses?
-  mut order : BidiOrder
+  mut order : @model.BidiOrder
   mut gutter_markers : Map[String, @js.Node]?
   mut text_class : String?
   mut bg_class : String?

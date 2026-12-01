@@ -1213,10 +1213,6 @@ pub struct VisibleLines {
 }
 
 // Type aliases
-pub using @model {type BidiOrder}
-
-pub using @model {type BidiSpan}
-
 pub type Command = (Editor) -> Unit raise
 
 pub type Handler = (Array[EvArg]) -> Unit

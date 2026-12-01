@@ -4,3 +4,7 @@ import {
 }
 
 supported_targets = "js+native+wasm-gc"
+
+options(
+  targets: { "rtl_js.mbt": [ "js" ], "rtl.mbt": [ "native", "wasm-gc" ] },
+)

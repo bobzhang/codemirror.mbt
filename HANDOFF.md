@@ -1,6 +1,6 @@
 # Cross-platform editor handoff
 
-**Resume from `main`. The plan changed on 2026-12-01: extract the browser editor's existing document model into the portable `bobzhang/codemirror/model` package, instead of growing the standalone `text.Document` until it can replace it.** The browser editor keeps running on the extracted code at every step, so upstream's browser suite keeps checking it and CodeMirror 5's semantics (including linked documents) are preserved. The first extraction PR creates `editor/model` with the bidi algorithm. The next decision is how to split `Line` (see below).
+**Resume from `main`. The plan changed on 2026-12-01: extract the browser editor's existing document model into the portable `bobzhang/codemirror/model` package, instead of growing the standalone `text.Document` until it can replace it.** The browser editor keeps running on the extracted code at every step, so upstream's browser suite keeps checking it and CodeMirror 5's semantics (including linked documents) are preserved. Work in two phases: first reshape `editor/core` in place with semantics-preserving refactors, then move whole files. `editor/model` exists and holds the bidi algorithm. The next PR is phase A step 1 below.
 
 ## What has landed
 
@@ -8,24 +8,40 @@
 | --- | --- | --- |
 | Language modes | The browser and standalone callers share MoonBit tokenizers. The language module exposes 121 modes by name on JS, Wasm-GC and Native. | [Language library](portable/README.md) · [Mode lookup](portable/highlight.mbt) |
 | Positions and selections | Both document implementations use the cross-platform selection package. It exposes UTF-16 positions, directed ranges, replacement mapping, clipping and offset conversion. | [Selection guide](editor/selection/README.mbt.md) · [Public API](editor/selection/pkg.generated.mbti) |
-| Document model | `bobzhang/codemirror/model` runs on JS, Wasm-GC and Native. It holds the bidi ordering algorithm, tested against upstream's `bidi.js`. `core` re-exports its types, so callers are unchanged. | [Model package](editor/model/bidi.mbt) · [Tests](editor/model/bidi_test.mbt) |
+| Document model | `bobzhang/codemirror/model` runs on JS, Wasm-GC and Native. It holds the bidi ordering algorithm, tested against upstream's `bidi.js`. `core` uses it as `@model.…`. On JS the RTL check stays a regexp, which V8 runs without scanning one-byte strings. | [Model package](editor/model/bidi.mbt) · [Tests](editor/model/bidi_test.mbt) |
 | Standalone document | `bobzhang/codemirror/text` owns the lines, one selection and a bounded text history on all three backends. Once the model can host a document, it should become a thin layer over it, keeping its API and tests. | [Public API](editor/text/pkg.generated.mbti) · [Document](editor/text/document.mbt) |
 | Browser editor | `editor/core` (JS only, about 20,000 lines) holds the line tree, linked documents, history, marks, rendering, input and measurement. | [Browser document](editor/core/doc.mbt) · [Change application](editor/core/changes.mbt) |
 
 ## Extraction plan
 
-Each step is one small PR, checked by the model tests on three backends, the JS unit tests, and the browser comparison with pinned upstream.
+Each step is one small PR, checked by the JS unit tests, the model tests on three backends, and the browser comparison with pinned upstream. Two rules apply throughout:
 
-1. **Done.** Close draft #160 and harvest its tests (#168). Create `editor/model` with the bidi algorithm.
-2. **Split `Line`** (open design, next). The line tree (`core/chunk.mbt`) cannot move alone: `Line` also carries browser data, such as `gutter_markers : Map[String, @js.Node]`, DOM line widgets, CSS class fields, an event emitter and highlight caches. Proposal: move `Line` into the model with its model fields (text, height, parent, marked spans, bidi order, highlight state, class names) and give view-only payloads an opaque handle type. On JS, that type aliases `@js.Node` through a `#cfg(target="js")` file, so `core` keeps direct access. Elsewhere it is abstract. Then move `chunk.mbt`, `line.mbt` and `line_utils.mbt`.
-3. **Cut the document→editor link.** Replace `Doc`'s `mut cm : Editor?` (about 30 uses in the document-side files) with a host trait the editor implements: change notification, signalling and display invalidation. Split the event-argument enum, which mixes `Ed(Editor)` and `NodeArg(Node)` with model values.
-4. **Move the document engine.** That covers changes, history, marks, line widgets as data, selection updates and `doc.mbt` (about 4,400 lines). Keep the JS `getHistory`/`setHistory` format round-tripping.
-5. **Make the mode contract portable.** Move the stream, state trait, metadata and registry from the JS-only `editor/mode` into the language module, with predicate-based matching instead of JS `RegExp`. Then adapt the 120 mode adapters. `editor/mode` keeps JS-defined modes and helpers.
-6. **Move highlight state** (per-line state frontier, line styles) with an injected scheduler.
-7. **Rebase `text.Document` on the model.** If the shared-row range view below is still wanted, add it as a new feature next to `linkedDoc`.
-8. **Prove it off the browser** with a headless host on Native or Wasm-GC.
+- **No re-exports or compatibility shims.** When code moves, update every caller to use the origin package (`@model.BidiOrder`) in the same PR. There are no external users yet; bump the version instead. Constructors need no qualification where the type is known.
+- **Check behaviour against upstream.** For expected values, run upstream's own source in Node. `src/util/bidi.js` runs as is; `src/model/Doc.js` runs with a tiny `navigator`/`document` shim.
 
-Watch for methods that `core` defines on types it no longer owns. A package cannot add methods to another package's types, so they move with the type or become functions.
+**Phase A: semantics-preserving refactors inside `editor/core`** (nothing changes package):
+
+1. **Name the DOM payloads.** The model stores DOM nodes in only a few places: `Line.gutter_markers : Map[String, @js.Node]`, `LineWidget.node` and marks' replacement widgets. Give them one alias type so model data mentions DOM nodes only through it. Later, moving `Line` only requires making that alias target-specific: `@js.Node` through a `#cfg(target="js")` file, abstract elsewhere.
+2. **Add a host interface for the document.** Route `Doc`'s `mut cm : Editor?` (about 30 uses in the document-side files) through a host trait the editor implements: change notification, signalling and display invalidation.
+3. **Split the event arguments.** Events raised by documents, lines and markers carry only model values. `Ed(Editor)`, DOM events and `NodeArg(Node)` stay on the view side.
+4. **Replace JS helpers in document-side files.** Swap `@js.str_*` and regexes for portable code, keeping a JS-specific fast path where V8 is measurably faster (as `has_rtl_char` does).
+5. **Separate document code from view code inside mixed files.** Examples: applying a change versus invalidating the display in `changes.mbt`, and mark data versus widget rendering in `mark_text.mbt`.
+6. **Remove the old `pub using @selection {...}` re-exports from `core`** and point callers at `@selection`.
+7. **Add an architecture check.** CI should fail if a document-side file mentions `Editor`, `@js` or view types, so each step's progress stays locked in.
+
+**Phase B: moves** (whole files, callers updated to the new package):
+
+8. Move `Line`, the line tree (`chunk.mbt`), `line.mbt` and `line_utils.mbt` into `editor/model`.
+9. Move the document engine (changes, history, marks, line widgets as data, selection updates, `doc.mbt`; about 4,400 lines). Keep the JS `getHistory`/`setHistory` format round-tripping.
+
+**Phase C: beyond the document:**
+
+10. Make the mode contract portable. Move the stream, state trait, metadata and registry from the JS-only `editor/mode` into the language module, with predicate-based matching instead of JS `RegExp`. Then adapt the 120 mode adapters. `editor/mode` keeps JS-defined modes and helpers.
+11. Move highlight state (per-line state frontier, line styles) with an injected scheduler.
+12. Rebase `text.Document` on the model. If the shared-row range view below is still wanted, add it as a new feature next to `linkedDoc`.
+13. Prove it off the browser with a headless host on Native or Wasm-GC.
+
+A package cannot add methods to another package's types, so methods that `core` defines on moved types move with them or become functions.
 
 ## Range views (deferred design)
 
@@ -33,7 +49,7 @@ The agreed shared-row semantics remain the design for a future range view: one d
 
 ## Legacy cases to carry forward
 
-- **Harvested from #160 in #168.** Its 22 public-API tests that pass on `main` run as regression tests. The other 41 are `#skip`ped. They assert #160's behaviour, which has not been compared with upstream CodeMirror 5. Triage them against upstream before treating a failure as a bug. Its two browser cases match pinned upstream. [Tests](editor/core/linked_history_test.mbt) · [More tests](editor/core/set_value_origin_test.mbt)
+- **Harvested from #160 in #168 (open, not yet merged).** Once it lands, 21 of #160's public-API tests run as regression tests. Two more are skipped as real divergences from upstream: the unlink history generation, and a shared bookmark copied into a slice it is outside of. Fix them in their own PRs. Another 41 are skipped because they assert #160's behaviour, which has not been compared with upstream; triage them with the Node harness. [PR #168](https://github.com/bobzhang/codemirror.mbt/pull/168)
 - **Fixed in #166.** After a slice detached from shared history, text undo could restore a parent cursor on a missing row and abort. [Fix](https://github.com/bobzhang/codemirror.mbt/pull/166)
 - **Still open in browser code.** On `aa\nbb\ncc`, open a shared-history child for `[1, 2)`. Move its cursor to `(1, 1)`, then `(1, 0)`. Move the parent cursor to `(0, 1)` and call `undo_selection()` on the child. It can abort trying to visit line 0.
 

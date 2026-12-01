@@ -667,8 +667,8 @@ fn cursor_coords(
     let right = part.level == 1
     get(if invert { ch - 1 } else { ch }, right != invert)
   }
-  let part_pos = get_bidi_part_at(order, ch, sticky).unwrap_or(0)
-  let other = bidi_other.val
+  let part_pos = @model.get_bidi_part_at(order, ch, sticky).unwrap_or(0)
+  let other = @model.bidi_other.val
   let val = get_bidi(ch, part_pos, sticky == Some(Before))
   match other {
     Some(o) => val.other = Some(get_bidi(ch, o, sticky != Some(Before)))
@@ -914,10 +914,10 @@ fn coords_bidi_part(
   line_obj : Line,
   line_no : Int32,
   prepared_measure : PreparedMeasure,
-  order : Array[BidiSpan],
+  order : Array[@model.BidiSpan],
   x : Double,
   y : Double,
-) -> BidiSpan {
+) -> @model.BidiSpan {
   // Bidi parts are sorted left-to-right, and in a non-line-wrapping
   // situation, we can take this ordering to correspond to the visual
   // ordering. This finds the first part whose end is after the given
@@ -987,10 +987,10 @@ fn coords_bidi_part_wrapped(
   line_obj : Line,
   _line_no : Int32,
   prepared_measure : PreparedMeasure,
-  order : Array[BidiSpan],
+  order : Array[@model.BidiSpan],
   x : Double,
   y : Double,
-) -> BidiSpan {
+) -> @model.BidiSpan {
   // In a wrapped line, rtl text on wrapping boundaries can do things that
   // don't correspond to the ordering in our `order` array at all, so we
   // first find the extent of the wrapped line, and then do a flat search.
@@ -999,7 +999,7 @@ fn coords_bidi_part_wrapped(
   if space_char_re.matches(char_at(line_obj.text, end - 1)) {
     end -= 1
   }
-  let mut part : BidiSpan? = None
+  let mut part : @model.BidiSpan? = None
   let mut closest_dist = 0.0
   for p in order {
     if p.from >= end || p.to <= begin {
@@ -1029,10 +1029,10 @@ fn coords_bidi_part_wrapped(
   }
   // Clip the part to the wrapped line.
   if part.from < begin {
-    part = { from: begin, to: part.to, level: part.level, }
+    part = @model.BidiSpan::new(part.level, begin, part.to)
   }
   if part.to > end {
-    part = { from: part.from, to: end, level: part.level, }
+    part = @model.BidiSpan::new(part.level, part.from, end)
   }
   part
 }

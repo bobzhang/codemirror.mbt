@@ -628,7 +628,9 @@ fn bidi_simplify(cm : Editor, range : Range) -> Range {
   guard get_order(anchor_line, cm.doc.direction) is Parts(order) else {
     return range
   }
-  let index = get_bidi_part_at(order, anchor.ch, anchor.sticky).unwrap_or(0)
+  let index = @model.get_bidi_part_at(order, anchor.ch, anchor.sticky).unwrap_or(
+    0,
+  )
   let part = order[index]
   if part.from != anchor.ch && part.to != anchor.ch {
     return range
@@ -644,7 +646,9 @@ fn bidi_simplify(cm : Editor, range : Range) -> Range {
     (head.line - anchor.line) * (if cm.doc.direction == "ltr" { 1 } else { -1 }) >
     0
   } else {
-    let head_index = get_bidi_part_at(order, head.ch, head.sticky).unwrap_or(0)
+    let head_index = @model.get_bidi_part_at(order, head.ch, head.sticky).unwrap_or(
+      0,
+    )
     let d = head_index - index
     let dir = if d != 0 {
       d

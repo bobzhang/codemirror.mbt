@@ -13,10 +13,18 @@ pub(all) enum BidiOrder {
 
 ///|
 #derive(Debug)
-pub(all) struct BidiSpan {
+pub struct BidiSpan {
   level : Int32
   mut from : Int32
   mut to : Int32
+}
+
+///|
+/// A span of bidi `level` (0 left-to-right, 1 right-to-left, 2 numbers) over
+/// `[from, to)`. Spans returned by `bidi_ordering` are cached on lines, so
+/// callers that need different bounds build a new span.
+pub fn BidiSpan::new(level : Int32, from : Int32, to : Int32) -> BidiSpan {
+  { level, from, to, }
 }
 
 ///|
@@ -113,21 +121,6 @@ fn char_type(code : Int32) -> String {
   } else {
     "L"
   }
-}
-
-///|
-/// Whether the text contains a right-to-left character (Hebrew, Arabic,
-/// Syriac, Thaana, NKo, Samaritan, Mandaic and extended Arabic).
-fn has_rtl_char(str : String) -> Bool {
-  for i in 0..<str.length() {
-    let c = str[i].to_int()
-    if (c >= 0x0590 && c <= 0x05f4) ||
-      (c >= 0x0600 && c <= 0x06ff) ||
-      (c >= 0x0700 && c <= 0x08ac) {
-      return true
-    }
-  }
-  false
 }
 
 ///|

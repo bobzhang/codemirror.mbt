@@ -26,11 +26,12 @@ pub(all) enum BidiOrder {
 }
 
 #derive(@debug.Debug)
-pub(all) struct BidiSpan {
+pub struct BidiSpan {
   level : Int32
   mut from : Int32
   mut to : Int32
 }
+pub fn BidiSpan::new(Int32, Int32, Int32) -> Self
 
 // Type aliases
 

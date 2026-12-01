@@ -90,7 +90,9 @@ fn move_visually(cm : Editor, line : Line, start : Pos, dir : Int32) -> Pos? {
   } else {
     start
   }
-  let part_pos = get_bidi_part_at(bidi, start.ch, start.sticky).unwrap_or(0)
+  let part_pos = @model.get_bidi_part_at(bidi, start.ch, start.sticky).unwrap_or(
+    0,
+  )
   let part = bidi[part_pos]
   if cm.doc.direction == "ltr" &&
     part.level % 2 == 0 &&
