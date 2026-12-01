@@ -3,8 +3,10 @@
 //
 // Every production file in editor/core is classified as document code, a
 // backend adapter (allowed to use JavaScript), or editor code. Document files
-// must not mention editor or browser identifiers in code (comments and string
-// literals are ignored). The remaining known uses are listed in ALLOWED with
+// must not mention editor or browser identifiers in code, and adapters must
+// not mention editor ones. Comments and string text are ignored, but the
+// expressions in `\{...}` interpolations and `extern "js"` tags are checked,
+// as are full package paths. The checker runs a self-test of samples first. The remaining known uses are listed in ALLOWED with
 // exact counts: a new use fails, and so does removing one without updating
 // the list, so the allowances only shrink.
 //
@@ -47,8 +49,24 @@ const EDITOR = [
   "update_lines.mbt", "view_tracking.mbt",
 ]
 
-// Identifiers document code must not use (as whole words, in code).
-const FORBIDDEN = {
+// Package aliases, read from core's moon.pkg so a renamed import is still
+// caught. A package can also be named by its full path (`@bobzhang/codemirror/js`).
+function aliasOf(pkgPath) {
+  const pkg = fs.readFileSync(path.join(core, "moon.pkg"), "utf8")
+  const m = pkg.match(new RegExp('"' + pkgPath.replace(/\//g, "\\/") + '"(?:\\s+@(\\w+))?'))
+  if (!m) return null
+  return m[1] || pkgPath.split("/").pop()
+}
+function packageRef(pkgPath) {
+  const names = [pkgPath.replace(/\//g, "\\/")]
+  const alias = aliasOf(pkgPath)
+  if (alias) names.push(alias)
+  return new RegExp("@(?:" + names.join("|") + ")\\b", "g")
+}
+
+// Identifiers document code must not use (as whole words, in code). Editor
+// types stay in core; the JS and mode packages are JavaScript-only.
+const EDITOR_TOKENS = {
   "Editor": /\bEditor\b/g,
   "EditorState": /\bEditorState\b/g,
   "Display": /\bDisplay\b/g,
@@ -59,11 +77,17 @@ const FORBIDDEN = {
   "LineView": /\bLineView\b/g,
   "EvArg": /\bEvArg\b/g,
   "Handler": /\bHandler\b/g,
-  "@js": /@js\b/g,
-  "@mode": /@mode\b/g,
   ".cm": /\.cm\b/g,
+  "@mode": packageRef("bobzhang/codemirror/mode"),
+}
+const JS_TOKENS = {
+  "@js": packageRef("bobzhang/codemirror/js"),
   'extern "js"': /\bextern\s+"js"/g,
 }
+// Document files may use neither; adapters may use JavaScript but not editor
+// types, since they move with the document code.
+const FORBIDDEN_DOCUMENT = { ...EDITOR_TOKENS, ...JS_TOKENS }
+const FORBIDDEN_ADAPTER = EDITOR_TOKENS
 
 // Known uses, with exact counts and the plan that removes them.
 const ALLOWED = {
@@ -77,21 +101,55 @@ const ALLOWED = {
 // and `.cm` is `Doc::host` reading it; both become a stored host plus a
 // core-side editor lookup when Doc moves.
 
-// Blank out comments and string literals, keeping line structure.
+// The code in a string literal starting at `i` (just after the opening
+// quote): the expressions of its `\{...}` interpolations. Returns the code and
+// the index after the closing quote (or the end of the line).
+function interpolations(line, i, quote) {
+  let code = ""
+  while (i < line.length && line[i] !== quote) {
+    if (line[i] === "\\" && line[i + 1] === "{") {
+      let depth = 1, j = i + 2
+      while (j < line.length && depth > 0) {
+        if (line[j] === "{") depth++
+        else if (line[j] === "}") depth--
+        if (depth > 0) code += line[j]
+        j++
+      }
+      code += " "
+      i = j
+    } else {
+      i += line[i] === "\\" ? 2 : 1
+    }
+  }
+  return [code, i + 1]
+}
+
+// Keep only code: drop comments and string text, but keep the expressions in
+// `\{...}` interpolations and the backend tag of `extern "js"`.
 function codeOnly(src) {
   let out = ""
   for (const line of src.split("\n")) {
-    // Multiline string lines (#| raw, $| interpolated) are string content.
-    if (/^\s*[#$]\|/.test(line)) { out += "\n"; continue }
+    // #| raw string lines have no code; $| lines can interpolate.
+    if (/^\s*#\|/.test(line)) { out += "\n"; continue }
+    const dollar = line.match(/^(\s*)\$\|/)
+    if (dollar) {
+      out += interpolations(line + "\n", dollar[0].length, "\n")[0] + "\n"
+      continue
+    }
     let i = 0, code = ""
     while (i < line.length) {
       const c = line[i]
       if (c === "/" && line[i + 1] === "/") break
+      if (c === '"' && /\bextern\s*$/.test(code)) {
+        const close = line.indexOf('"', i + 1)
+        code += line.slice(i, close + 1)
+        i = close + 1
+        continue
+      }
       if (c === '"' || c === "'") {
-        let j = i + 1
-        while (j < line.length && line[j] !== c) j += line[j] === "\\" ? 2 : 1
-        code += " "
-        i = j + 1
+        const [inner, next] = interpolations(line, i + 1, c)
+        code += " " + inner + " "
+        i = next
         continue
       }
       code += c
@@ -102,7 +160,27 @@ function codeOnly(src) {
   return out
 }
 
+function count(code, re) {
+  return (code.match(re) || []).length
+}
+
+// The checker checks itself first: each sample must give these counts.
+const SELF_TEST = [
+  ['fn f(cm : Editor) -> Unit { () }', "Editor", 1],
+  ['// an Editor in a comment\nlet s = "Editor @js .cm"', "Editor", 0],
+  ['let s = "Editor @js .cm"', "@js", 0],
+  ['extern "js" fn now() -> Double = "() => Date.now()"', 'extern "js"', 1],
+  ['let s = "time: \\{@js.now()}"', "@js", 1],
+  ['let s =\n  $|time: \\{@js.now()}\n  #|raw \\{@js.now()}', "@js", 1],
+  ['let t = @bobzhang/codemirror/js.now()', "@js", 1],
+  ['fn g(h : DocHandler) -> Unit { () }', "Handler", 0],
+]
+
 const problems = []
+for (const [sample, name, expected] of SELF_TEST) {
+  const got = count(codeOnly(sample), FORBIDDEN_DOCUMENT[name])
+  if (got !== expected) problems.push(`self-test: ${JSON.stringify(sample)} has ${got} use(s) of ${name}, expected ${expected}`)
+}
 const isProduction = f => f.endsWith(".mbt") && !f.endsWith("_test.mbt") && !f.endsWith("_wbtest.mbt")
 const present = fs.readdirSync(core).filter(isProduction).sort()
 const classified = [...DOCUMENT, ...Object.keys(ADAPTERS), ...EDITOR]
@@ -116,15 +194,19 @@ for (const f of present) {
   if (!seen.has(f)) problems.push(`${f} is not classified as document, adapter or editor code`)
 }
 
-for (const f of DOCUMENT) {
+const scans = [
+  ...DOCUMENT.map(f => [f, FORBIDDEN_DOCUMENT]),
+  ...Object.keys(ADAPTERS).map(f => [f, FORBIDDEN_ADAPTER]),
+]
+for (const [f, forbidden] of scans) {
   if (!present.includes(f)) continue
   const code = codeOnly(fs.readFileSync(path.join(core, f), "utf8"))
   const allowed = ALLOWED[f] || {}
-  for (const [name, re] of Object.entries(FORBIDDEN)) {
-    const count = (code.match(re) || []).length
+  for (const [name, re] of Object.entries(forbidden)) {
+    const n = count(code, re)
     const limit = allowed[name] || 0
-    if (count > limit) problems.push(`${f}: ${count} use(s) of ${name}, ${limit} allowed`)
-    else if (count < limit) problems.push(`${f}: ${count} use(s) of ${name}, but ${limit} allowed; lower the allowance`)
+    if (n > limit) problems.push(`${f}: ${n} use(s) of ${name}, ${limit} allowed`)
+    else if (n < limit) problems.push(`${f}: ${n} use(s) of ${name}, but ${limit} allowed; lower the allowance`)
   }
 }
 
