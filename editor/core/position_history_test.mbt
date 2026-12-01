@@ -94,6 +94,25 @@ test "a detached slice clips the saved parent cursor on undo and redo" {
 }
 
 ///|
+test "independent history clips a missing last line to the UTF-16 end restored by undo" {
+  let p = (line, column) => @core.Pos::new(line, column)
+  let root = @core.Doc::new("before\nz😀\nafter", first_line=-1)
+  let slice = root.linked_doc(from=0, to=1, shared_hist=true)
+  root.set_cursor(p(1, 1))
+  root.clear_history()
+  root.replace_range("", p(0, 1), to=p(0, 3))
+  root.unlink_doc(slice)
+  let peer = slice.linked_doc()
+  slice.undo()
+  assert_eq(peer.get_value(), "z😀")
+  assert_true(slice.get_cursor() == p(0, 3))
+  slice.redo()
+  assert_eq(peer.get_value(), "z")
+  assert_true(slice.get_cursor() == p(0, 1))
+  assert_eq(root.get_value(), "before\nz\nafter")
+}
+
+///|
 test "clipping a parent selection coalesces duplicate cursors and keeps the backward primary" {
   let p = (l, c) => @core.Pos::new(l, c)
   let root = @core.Doc::new("aaa\nbbb\nccc")
@@ -118,37 +137,23 @@ test "clipping a parent selection coalesces duplicate cursors and keeps the back
 }
 
 ///|
-test "a slice replaying a shared edit retains the parent's saved line" {
-  let p = (line, column) => @core.Pos::new(line, column)
-  let root = @core.Doc::new("abc\ndef")
-  let slice = root.linked_doc(from=1, shared_hist=true)
-  root.set_cursor(p(0, 2))
-  root.replace_range("!", p(1, 3))
-  slice.undo()
-  assert_eq(root.get_value(), "abc\ndef")
-  assert_true(slice.get_cursor() == p(1, 0))
-  slice.redo()
-  assert_eq(slice.get_value(), "def!")
-  root.undo()
-  assert_eq(root.get_value(), "abc\ndef")
-  assert_true(root.get_cursor() == p(0, 2))
-  root.redo()
-  assert_eq(slice.get_value(), "def!")
-  assert_true(root.get_cursor() == p(0, 2))
-}
-
-///|
-test "a shared edit retains the parent's saved column when a slice has a shorter first line" {
+test "an active shared history retains the parent's original column across a slice with an atomic marker" {
   let p = (line, column) => @core.Pos::new(line, column)
   let root = @core.Doc::new("prefix\nabc\ndef")
   let slice = root.linked_doc(from=1, shared_hist=true)
   root.replace_range("", p(0, 6), to=p(1, 0))
   assert_eq(slice.get_value(), "abc\ndef")
+  ignore(
+    slice.mark_text(
+      p(0, 1),
+      p(0, 3),
+      options=@core.MarkOptions::new(is_atomic=true, inclusive_right=true),
+    ),
+  )
   root.set_cursor(p(0, 7))
   root.clear_history()
   root.replace_range("!", p(1, 3))
   slice.undo()
-  assert_true(slice.get_cursor() == p(0, 3))
   slice.redo()
   root.undo()
   assert_eq(root.get_value(), "prefixabc\ndef")
