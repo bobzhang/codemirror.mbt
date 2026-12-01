@@ -75,6 +75,7 @@ fn push_operation(op : Operation) -> Unit {
     None => {
       let g = { ops: [op], delayed_callbacks: [], }
       operation_group.val = Some(g)
+      deferred_batch.val = Some(g.delayed_callbacks)
       op.owns_group = Some(g)
     }
   }
@@ -113,54 +114,9 @@ fn finish_operation(op : Operation, end_cb : (OpGroup) -> Unit) -> Unit {
   guard op.owns_group is Some(group) else { return }
   @js.try_finally(() => fire_callbacks_for_ops(group), () => {
     operation_group.val = None
+    deferred_batch.val = None
     end_cb(group)
   })
-}
-
-///|
-let orphan_delayed_callbacks : Ref[Array[() -> Unit]?] = { val: None, }
-
-///|
-/// Schedule handlers to be run when the current operation ends (or on a
-/// timeout when no operation is active).
-pub fn[A] signal_later(
-  emitter : Emitter[A],
-  ty : String,
-  args : Array[A],
-) -> Unit {
-  let arr = emitter.get_handlers(ty)
-  if arr.length() == 0 {
-    return
-  }
-  let list = match operation_group.val {
-    Some(g) => g.delayed_callbacks
-    None =>
-      match orphan_delayed_callbacks.val {
-        Some(l) => l
-        None => {
-          let l = []
-          orphan_delayed_callbacks.val = Some(l)
-          ignore(@js.set_timeout(fire_orphan_delayed, 0))
-          l
-        }
-      }
-  }
-  for h in arr {
-    list.push(() => h(args))
-  }
-}
-
-///|
-fn fire_orphan_delayed() -> Unit {
-  match orphan_delayed_callbacks.val {
-    Some(delayed) => {
-      orphan_delayed_callbacks.val = None
-      for f in delayed {
-        f()
-      }
-    }
-    None => ()
-  }
 }
 
 ///|

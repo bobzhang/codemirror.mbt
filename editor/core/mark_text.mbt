@@ -312,14 +312,9 @@ fn mark_text(
     Some(w) => {
       // Showing up as a widget implies collapsed (widget replaces text)
       options.collapsed = true
-      let wn = elt_p("span", children=[w], class_name="CodeMirror-widget")
-      if !options.handle_mouse_events {
-        wn.set_attribute("cm-ignore-events", "true")
-      }
-      if options.insert_left {
-        wn.set_bool_prop("insertLeft", true)
-      }
-      options.widget_node = Some(wn)
+      options.widget_node = Some(
+        make_widget_wrapper(w, options.handle_mouse_events, options.insert_left),
+      )
     }
     None => ()
   }

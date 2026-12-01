@@ -5,6 +5,7 @@ import {
   "bobzhang/codemirror/model",
   "bobzhang/codemirror/internal/text" @line_text,
   "moonbitlang/core/env",
+  "bobzhang/codemirror-lang/tokenizer",
 }
 
 import {
