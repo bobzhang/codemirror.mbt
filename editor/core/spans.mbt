@@ -442,7 +442,7 @@ fn clear_empty_spans(
       // A shared range can project to a single position in an empty slice.
       !(shared_edges is Some(edges) &&
       span.marker.parent is Some(p) &&
-      edges.contains(p.id)) {
+      edges.get(p.id) is Some({ keep_left: true, keep_right: true, .. })) {
       spans.remove(i) |> ignore
     } else {
       i += 1

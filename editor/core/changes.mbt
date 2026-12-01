@@ -451,7 +451,7 @@ fn make_change_single_doc(
       }
     }
   }
-  let selection = if history is Some(_) && !doc.linked.is_empty() {
+  let selection = if history is Some(_) {
     clip_history_selection(doc, sel_after)
   } else {
     sel_after

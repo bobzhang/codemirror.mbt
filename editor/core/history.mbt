@@ -335,12 +335,11 @@ fn push_selection_to_history(sel : Selection, dest : Array[HistEvent]) -> Unit {
 /// A new slice starts with its parent's version of each line, including
 /// divergent boundary text. Older undo and redo entries must follow it too.
 fn Doc::inherit_view_history(self : Doc, child : Doc) -> Unit {
-  let nested = !physical_equal(self, self.link_root())
   self.each_linked_history_change(change => {
     if change.view_edits.get(self.history_key) is Some(edit) {
       change.view_edits[child.history_key] = edit
     }
-    if nested && change.spans.get(self.id) is Some(rows) {
+    if change.spans.get(self.id) is Some(rows) {
       change.spans[child.id] = rows.map((_, spans) => {
         spans.filter_map(span => {
           guard span.marker.parent is Some(shared) &&
@@ -628,8 +627,8 @@ fn merge_old_spans(
 }
 
 ///|
-/// Live entries use the root's edit by default. In an export each child
-/// inherits from its immediate parent, including children opened later.
+/// A saved group may be split before import. Keep the version of every
+/// existing instance for divergent events, even when it matches its parent.
 fn HistChange::export_for(self : HistChange, caller : Doc) -> HistChange {
   if self.view_edits.is_empty() {
     return self
@@ -641,18 +640,13 @@ fn HistChange::export_for(self : HistChange, caller : Doc) -> HistChange {
   }
   let exported = self.view_edits.get(caller.history_key).unwrap_or(base)
   let edits = Map([])
-  fn visit(view : Doc, inherited : ViewHistoryEdit) {
-    let edit = self.view_edits.get(view.history_key).unwrap_or(base)
-    if edit != inherited {
-      edits[view.history_key] = edit
-    }
-    for link in view.linked {
-      if !link.is_parent {
-        visit(link.doc, edit)
-      }
-    }
+  fn record(view : Doc) {
+    edits[view.history_key] = self.view_edits
+      .get(view.history_key)
+      .unwrap_or(base)
   }
-  visit(caller.link_root(), exported)
+  record(caller)
+  linked_docs(caller, (view, _) => record(view))
   {
     ..self,
     from: Pos::new(self.from.line, exported.from_ch),

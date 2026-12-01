@@ -552,3 +552,90 @@ test "a nested bookmark is copied at the immediate parent's column" {
   assert_true(view.get_all_marks()[0].find_side(1) == Some(p(0, 2)))
   assert_true(child.get_all_marks()[0].find_side(1) == Some(p(0, 2)))
 }
+
+///|
+test "saved history through a detached mirror" {
+  let p = (l, c) => @core.Pos::new(l, c)
+  for restore in [false, true] {
+    let root = @core.Doc::new("aaa\nbbb")
+    let mirror = root.linked_doc(shared_hist=true)
+    let slice = mirror.linked_doc(from=1, shared_hist=true)
+    root.replace_range("XY", p(0, 2), to=p(1, 1))
+    root.set_value("Z")
+    let (done, undone) = slice.get_history()
+    root.unlink_doc(mirror)
+    if restore {
+      slice.set_history(done, undone)
+    }
+    slice.undo()
+    assert_eq([mirror.get_value(), slice.get_value()], ["aaXYbb", "XYbb"])
+  }
+}
+
+///|
+test "detached slice undo" {
+  let p = (l, c) => @core.Pos::new(l, c)
+  let root = @core.Doc::new("a\nb")
+  let view = root.linked_doc(from=1, shared_hist=true)
+  root.replace_range("!", p(1, 1))
+  root.unlink_doc(view)
+  view.undo()
+  assert_eq(view.get_value(), "b")
+}
+
+///|
+test "unlink child directly from root with root-only saved marker" {
+  let p = c => @core.Pos::new(0, c)
+  for cut in [false, true] {
+    let root = @core.Doc::new("abc")
+    let _ = root.mark_text(
+      p(0),
+      p(2),
+      options=@core.MarkOptions::new(shared=true, read_only=true),
+    )
+    root.set_value("xyz")
+    let child = root.linked_doc(shared_hist=true)
+    if cut {
+      root.unlink_doc(child)
+    }
+    child.undo()
+    assert_eq(child.get_value(), "abc")
+    child.replace_range("!", p(1))
+    assert_eq(child.get_value(), "abc")
+  }
+}
+
+///|
+test "shared range ending on empty slice boundary" {
+  let p = (l, c) => @core.Pos::new(l, c)
+  let root = @core.Doc::new("aaa\nb")
+  let child = root.linked_doc(from=1)
+  let mark = root.mark_text(
+    p(0, 0),
+    p(1, 1),
+    options=@core.MarkOptions::new(shared=true),
+  )
+  root.replace_range("", p(1, 0), to=p(1, 1))
+  assert_true(mark.find_side(1) == Some(p(1, 0)))
+  let fresh = root.linked_doc(from=1)
+  assert_eq(fresh.get_all_marks().length(), 0)
+  assert_eq(child.get_all_marks().length(), 0)
+}
+
+///|
+test "fresh nested view keeps interior of a shared read-only range" {
+  let p = (l, c) => @core.Pos::new(l, c)
+  let root = @core.Doc::new("top\none\nbottom")
+  let view = root.linked_doc(from=1, to=2)
+  let _ = root.mark_text(
+    p(0, 1),
+    p(2, 2),
+    options=@core.MarkOptions::new(shared=true, read_only=true),
+  )
+  view.set_value("")
+  assert_eq(view.get_all_marks().length(), 1)
+  let child = view.linked_doc()
+  view.set_value("XX")
+  child.replace_range("!", p(1, 1))
+  assert_eq(root.get_value(), "top\nXX\nbottom")
+}

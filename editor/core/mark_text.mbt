@@ -396,6 +396,7 @@ fn mark_text(
   options : MarkOptions,
   type_ : String,
   record_history~ : Bool = true,
+  connect_empty~ : Bool = false,
 ) -> TextMarker {
   // Shared markers (across linked documents) are handled separately.
   if options.shared {
@@ -406,14 +407,22 @@ fn mark_text(
     Some(cm) =>
       if cm.cur_op is None {
         return run_in_op(cm, () => {
-          mark_text(doc, from, to, options, type_, record_history~)
+          mark_text(
+            doc,
+            from,
+            to,
+            options,
+            type_,
+            record_history~,
+            connect_empty~,
+          )
         })
       }
     None => ()
   }
   let diff = cmp(from, to)
   // Don't connect empty markers unless clearWhenEmpty is false
-  if diff > 0 || (diff == 0 && options.clear_when_empty) {
+  if diff > 0 || (diff == 0 && options.clear_when_empty && !connect_empty) {
     return TextMarker::new(doc, type_, options)
   }
   let marker = new_local_marker(doc, type_, options)
@@ -597,10 +606,14 @@ fn TextMarker::copy_to(
   }
   let from = clip_pos(doc, from)
   let to = clip_pos(doc, to)
-  if from == to && opts.clear_when_empty {
+  let connect_empty = from == to &&
+    self.parent.unwrap_or(self).find_range() is Some((start, end)) &&
+    cmp(start, from) < 0 &&
+    cmp(from, end) < 0
+  if from == to && opts.clear_when_empty && !connect_empty {
     return new_local_marker(doc, self.type_, opts)
   }
-  mark_text(doc, from, to, opts, self.type_, record_history~)
+  mark_text(doc, from, to, opts, self.type_, record_history~, connect_empty~)
 }
 
 ///|
