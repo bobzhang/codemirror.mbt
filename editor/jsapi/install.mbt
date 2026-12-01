@@ -281,7 +281,7 @@ fn doc_prop(d : @core.Doc, prop : String) -> JsVal {
     "sel" => sel_to(d.selection())
     "linked" => js_array([])
     "cm" =>
-      match d.get_editor() {
+      match @core.doc_editor(d) {
         Some(cm) => ed_to(cm)
         None => JsVal::null()
       }

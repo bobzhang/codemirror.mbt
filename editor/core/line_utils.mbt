@@ -125,8 +125,3 @@ pub fn line_at_height(doc : Doc, h : Double) -> Int32 {
 pub fn is_line(doc : Doc, l : Int32) -> Bool {
   l >= doc.first && l < doc.first + doc.size()
 }
-
-///|
-fn line_number_for(options : Options, i : Int32) -> String {
-  (options.line_number_formatter)(i + options.first_line_number)
-}

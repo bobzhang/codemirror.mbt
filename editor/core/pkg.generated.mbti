@@ -61,6 +61,8 @@ pub fn define_scrollbar_model(String, (Editor, (@js.Node) -> Unit, (Double, Stri
 
 pub fn delete_near_selection(Editor, (@selection.Range) -> (@selection.Pos, @selection.Pos)) -> Unit
 
+pub fn doc_editor(Doc) -> Editor?
+
 pub fn editor_of_wrapper(@js.Node) -> Editor?
 
 pub fn elt(String, children? : Array[@js.Node], text? : String, class_name? : String, style? : String) -> @js.Node
@@ -72,6 +74,8 @@ pub fn end_operation(Editor) -> Unit
 pub fn ensure_core_initialized() -> Unit
 
 pub fn equal_cursor_pos(@selection.Pos, @selection.Pos) -> Bool
+
+pub fn ev_arg_of_doc(DocEvArg) -> EvArg
 
 pub fn ext_option_names() -> Array[String]
 
@@ -446,7 +450,6 @@ pub fn Doc::first_line(Self) -> Int32
 pub fn Doc::from_lines(Array[String], mode? : @mode.ModeSpec, first_line? : Int32, line_sep? : String, direction? : String) -> Self
 pub fn Doc::get_all_marks(Self) -> Array[TextMarker]
 pub fn Doc::get_cursor(Self, which? : String) -> @selection.Pos
-pub fn Doc::get_editor(Self) -> Editor?
 pub fn Doc::get_extending(Self) -> Bool
 pub fn Doc::get_history(Self) -> (Array[HistEvent], Array[HistEvent])
 pub fn Doc::get_line(Self, Int32) -> String?
@@ -516,7 +519,6 @@ pub(all) enum DocEvArg {
   LineArg(Line)
   PosArg(@selection.Pos)
 }
-pub fn DocEvArg::to_ev_arg(Self) -> EvArg
 
 pub struct DocLink {
   doc : Doc
