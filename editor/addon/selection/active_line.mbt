@@ -4,7 +4,7 @@
 using @core {type Editor, type Line, type TextMarker}
 
 ///|
-using @selection {type Pos}
+using @position {type Pos}
 
 ///|
 using @js {type JsVal, type Node, type Event}
@@ -58,7 +58,7 @@ fn clear_active_lines(cm : Editor, st : ActiveLines) -> Unit {
 fn update_active_lines(
   cm : Editor,
   st : ActiveLines,
-  ranges : Array[@selection.Range],
+  ranges : Array[@position.Range],
 ) -> Unit {
   let active : Array[Line] = []
   let non_empty = match cm.get_option("styleActiveLine") {
