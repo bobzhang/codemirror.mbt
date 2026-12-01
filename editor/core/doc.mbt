@@ -159,8 +159,8 @@ pub fn Doc::set_value(self : Doc, code : String) -> Unit {
       ),
       ignore_read_only=true,
     )
-    match self.cm {
-      Some(cm) => scroll_to_coords(cm, Some(0.0), Some(0.0))
+    match self.host() {
+      Some(host) => host.scroll_to_top()
       None => ()
     }
     set_selection(self, simple_selection(top), scroll=false)
@@ -381,7 +381,7 @@ pub fn Doc::set_selections(
     }
     set_selection(
       self,
-      normalize_selection(self.cm, out, primary),
+      self.normalize_selection(out, primary),
       scroll~,
       origin?,
     )
@@ -403,7 +403,7 @@ pub fn Doc::add_selection(
     )
     set_selection(
       self,
-      normalize_selection(self.cm, ranges, ranges.length() - 1),
+      self.normalize_selection(ranges, ranges.length() - 1),
       scroll~,
       origin?,
     )
@@ -473,8 +473,8 @@ pub fn Doc::replace_selections(
     match new_sel {
       Some(s) => set_selection_replace_history(self, s)
       None =>
-        match self.cm {
-          Some(cm) => ensure_cursor_visible(cm)
+        match self.host() {
+          Some(host) => host.ensure_cursor_visible()
           None => ()
         }
     }
@@ -1082,8 +1082,8 @@ pub fn Doc::set_direction(self : Doc, dir : String) -> Unit {
       line.order = NotComputed
       false
     })
-    match self.cm {
-      Some(cm) => direction_changed(cm)
+    match self.host() {
+      Some(host) => host.direction_changed()
       None => ()
     }
   })

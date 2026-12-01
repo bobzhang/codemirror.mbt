@@ -87,8 +87,8 @@ fn last_change_event(hist : History, force : Bool) -> ChangeEvent? {
 
 ///|
 fn history_event_delay(doc : Doc) -> Double {
-  match doc.cm {
-    Some(cm) => cm.options.history_event_delay.to_double()
+  match doc.host() {
+    Some(host) => host.history_event_delay()
     None => 500.0
   }
 }

@@ -33,8 +33,8 @@ pub fn extend_range(
 
 ///|
 fn doc_extend_flag(doc : Doc) -> Bool {
-  match doc.cm {
-    Some(cm) => cm.display.shift || doc.extending
+  match doc.host() {
+    Some(host) => host.shift_held() || doc.extending
     None => doc.extending
   }
 }
@@ -75,7 +75,7 @@ pub fn extend_selections(
   for i, r in doc.sel.ranges {
     out.push(extend_range(r, heads[i], None, extend_))
   }
-  let new_sel = normalize_selection(doc.cm, out, doc.sel.prim_index)
+  let new_sel = doc.normalize_selection(out, doc.sel.prim_index)
   set_selection(doc, new_sel, scroll~, origin?, bias?)
 }
 
@@ -92,7 +92,7 @@ pub fn replace_one_selection(
   ranges[i] = range
   set_selection(
     doc,
-    normalize_selection(doc.cm, ranges, doc.sel.prim_index),
+    doc.normalize_selection(ranges, doc.sel.prim_index),
     scroll~,
     origin?,
   )
@@ -136,7 +136,7 @@ fn filter_selection_change(
     None => ()
   }
   if !physical_equal(obj.ranges, sel.ranges) {
-    normalize_selection(doc.cm, obj.ranges, obj.ranges.length() - 1)
+    doc.normalize_selection(obj.ranges, obj.ranges.length() - 1)
   } else {
     sel
   }
@@ -216,7 +216,7 @@ fn clip_history_selection(doc : Doc, selection : Selection) -> Selection {
   if physical_equal(ranges, selection.ranges) {
     selection
   } else {
-    normalize_selection(doc.cm, ranges, selection.prim_index)
+    doc.normalize_selection(ranges, selection.prim_index)
   }
 }
 
@@ -247,11 +247,8 @@ fn set_selection_no_undo(
   }
   set_selection_inner(doc, skip_atomic_in_selection(doc, sel, bias, true))
   if scroll {
-    match doc.cm {
-      Some(cm) =>
-        if cm.options.read_only != "nocursor" {
-          ensure_cursor_visible(cm)
-        }
+    match doc.host() {
+      Some(host) => if !host.cursor_hidden() { host.ensure_cursor_visible() }
       None => ()
     }
   }
@@ -325,7 +322,7 @@ fn skip_atomic_in_selection(
     }
   }
   match out {
-    Some(o) => normalize_selection(doc.cm, o, sel.prim_index)
+    Some(o) => doc.normalize_selection(o, sel.prim_index)
     None => sel
   }
 }

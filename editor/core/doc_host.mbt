@@ -30,6 +30,58 @@ priv trait DocHost {
   /// A marker lost its last line during the operation, so it may have become
   /// hidden.
   fn marker_maybe_hidden(Self, TextMarker) -> Unit
+  /// Start an operation; pair with `end_operation`.
+  fn start_operation(Self) -> Unit
+  /// End the operation started by `start_operation`.
+  fn end_operation(Self) -> Unit
+  // Options and input state
+  /// The `selectionsMayTouch` option.
+  fn selections_may_touch(Self) -> Bool
+  /// The `historyEventDelay` option, in milliseconds.
+  fn history_event_delay(Self) -> Double
+  /// The `wholeLineUpdateBefore` option.
+  fn whole_line_update_before(Self) -> Bool
+  /// Whether Shift is held, which extends selections.
+  fn shift_held(Self) -> Bool
+  /// Whether the cursor is hidden (`readOnly: "nocursor"`).
+  fn cursor_hidden(Self) -> Bool
+  // Scrolling
+  /// Scroll so that the range is visible.
+  fn scroll_range_into_view(Self, Pos, Pos) -> Unit
+  /// Scroll so that the cursor is visible.
+  fn ensure_cursor_visible(Self) -> Unit
+  /// Scroll to the top left.
+  fn scroll_to_top(Self) -> Unit
+  // Display
+  /// Line `n` changed in the given way ("text", "gutter", "widget", ...).
+  fn line_changed(Self, Int32, String) -> Unit
+  /// Lines `[from, to)` changed.
+  fn lines_changed(Self, Int32, Int32) -> Unit
+  /// The document's lines moved by `distance` without changing, starting at
+  /// line `first`.
+  fn lines_shifted(Self, Int32, Int32) -> Unit
+  /// The document's text direction changed.
+  fn direction_changed(Self) -> Unit
+  /// The height of a line of plain text.
+  fn text_height(Self) -> Double
+  /// Whether `line` (a visual line) is the longest one shown. Always false
+  /// when lines wrap.
+  fn is_longest_line(Self, Line) -> Bool
+  /// The longest line may have changed.
+  fn longest_line_may_change(Self) -> Unit
+  /// Collapsed ranges on `lines` were removed, so their visual lines may now
+  /// be the longest. Ignored when lines wrap.
+  fn collapsed_lines_revealed(Self, Array[Line]) -> Unit
+  /// Re-check the selection against atomic ranges.
+  fn recheck_selection(Self) -> Unit
+  /// A marker's widget changed: remeasure its line and signal
+  /// `markerChanged`.
+  fn marker_changed(Self, TextMarker, Line) -> Unit
+  /// Signal `markerAdded` on the editor.
+  fn signal_marker_added(Self, TextMarker) -> Unit
+  /// Signal `markerCleared` on the editor with the marker's former first and
+  /// last line.
+  fn signal_marker_cleared(Self, TextMarker, Int32?, Int32?) -> Unit
 }
 
 ///|
@@ -109,6 +161,166 @@ impl DocHost for Editor with fn marker_maybe_hidden(self, marker) {
 }
 
 ///|
+impl DocHost for Editor with fn start_operation(self) {
+  start_operation(self)
+}
+
+///|
+impl DocHost for Editor with fn end_operation(self) {
+  end_operation(self)
+}
+
+///|
+impl DocHost for Editor with fn selections_may_touch(self) {
+  self.options.selections_may_touch
+}
+
+///|
+impl DocHost for Editor with fn history_event_delay(self) {
+  self.options.history_event_delay.to_double()
+}
+
+///|
+impl DocHost for Editor with fn whole_line_update_before(self) {
+  self.options.whole_line_update_before
+}
+
+///|
+impl DocHost for Editor with fn shift_held(self) {
+  self.display.shift
+}
+
+///|
+impl DocHost for Editor with fn cursor_hidden(self) {
+  self.options.read_only == "nocursor"
+}
+
+///|
+impl DocHost for Editor with fn scroll_range_into_view(self, from, to) {
+  self.scroll_range_into_view(from, to)
+}
+
+///|
+impl DocHost for Editor with fn ensure_cursor_visible(self) {
+  ensure_cursor_visible(self)
+}
+
+///|
+impl DocHost for Editor with fn scroll_to_top(self) {
+  scroll_to_coords(self, Some(0.0), Some(0.0))
+}
+
+///|
+impl DocHost for Editor with fn line_changed(self, n, ty) {
+  reg_line_change(self, n, ty)
+}
+
+///|
+impl DocHost for Editor with fn lines_changed(self, from, to) {
+  reg_change(self, from~, to~)
+}
+
+///|
+impl DocHost for Editor with fn lines_shifted(self, first, distance) {
+  reg_change(self, from=first, to=first - distance, lendiff=distance)
+  let d = self.display
+  for l in d.view_from..<d.view_to {
+    reg_line_change(self, l, "gutter")
+  }
+}
+
+///|
+impl DocHost for Editor with fn direction_changed(self) {
+  direction_changed(self)
+}
+
+///|
+impl DocHost for Editor with fn text_height(self) {
+  text_height(self.display)
+}
+
+///|
+impl DocHost for Editor with fn is_longest_line(self, line) {
+  !self.options.line_wrapping &&
+  (match self.display.max_line {
+    Some(ml) => physical_equal(line, ml)
+    None => false
+  })
+}
+
+///|
+impl DocHost for Editor with fn longest_line_may_change(self) {
+  self.cur_op.unwrap().update_max_line = true
+}
+
+///|
+impl DocHost for Editor with fn collapsed_lines_revealed(self, lines) {
+  if !self.options.line_wrapping {
+    for l in lines {
+      let visual = visual_line(l)
+      let len = line_length(visual)
+      if len > self.display.max_line_length {
+        self.display.max_line = Some(visual)
+        self.display.max_line_length = len
+        self.display.max_line_changed = true
+      }
+    }
+  }
+}
+
+///|
+impl DocHost for Editor with fn recheck_selection(self) {
+  re_check_selection(self.doc)
+}
+
+///|
+impl DocHost for Editor with fn marker_changed(self, marker, line) {
+  run_in_op(self, () => {
+    let line_n = line_no_(line)
+    match find_view_for_line(self, line_n) {
+      Some(view) => {
+        clear_line_measurement_cache_for(view)
+        let op = self.cur_op.unwrap()
+        op.selection_changed = true
+        op.force_update = true
+      }
+      None => ()
+    }
+    self.cur_op.unwrap().update_max_line = true
+    if !line_is_hidden(marker.doc, line) &&
+      marker.widget_height is Some(old_height) {
+      marker.widget_height = None
+      let d_height = marker_widget_height(marker) - old_height
+      if d_height != 0.0 {
+        update_line_height(line, line.height + d_height)
+      }
+    }
+    signal_later(self.emitter, "markerChanged", [Ed(self), Marker(marker)])
+  })
+}
+
+///|
+impl DocHost for Editor with fn signal_marker_added(self, marker) {
+  signal_later(self.emitter, "markerAdded", [Ed(self), Marker(marker)])
+}
+
+///|
+impl DocHost for Editor with fn signal_marker_cleared(self, marker, min, max) {
+  signal_later(self.emitter, "markerCleared", [
+    Ed(self),
+    Marker(marker),
+    match min {
+      Some(m) => IntArg(m)
+      None => Null
+    },
+    match max {
+      Some(m) => IntArg(m)
+      None => Null
+    },
+  ])
+}
+
+///|
 /// The editor displaying this document, as seen by document-side code.
 fn Doc::host(self : Doc) -> &DocHost? {
   self.cm.map(cm => cm as &DocHost)
@@ -143,4 +355,19 @@ fn[T] Doc::ensure_operation_val(self : Doc, f : () -> T) -> T {
       }
     None => f()
   }
+}
+
+///|
+/// Normalize ranges into a selection, letting them touch if the editor
+/// displaying the document allows it.
+fn Doc::normalize_selection(
+  self : Doc,
+  ranges : Array[Range],
+  prim_index : Int32,
+) -> Selection {
+  let may_touch = match self.host() {
+    Some(host) => host.selections_may_touch()
+    None => false
+  }
+  normalize_ranges(ranges, prim_index, may_touch)
 }

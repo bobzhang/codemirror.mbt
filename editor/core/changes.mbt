@@ -261,8 +261,9 @@ fn make_change_from_history(
       clip_saved_selection=i == 0 && after is Some(_),
     )
     if i == 0 {
-      match doc.cm {
-        Some(cm) => cm.scroll_range_into_view(change.from, change_end(change))
+      match doc.host() {
+        Some(host) =>
+          host.scroll_range_into_view(change.from, change_end(change))
         None => ()
       }
     }
@@ -296,14 +297,8 @@ fn shift_doc(doc : Doc, distance : Int32) -> Unit {
     }),
     doc.sel.prim_index,
   )
-  match doc.cm {
-    Some(cm) => {
-      reg_change(cm, from=doc.first, to=doc.first - distance, lendiff=distance)
-      let d = cm.display
-      for l in d.view_from..<d.view_to {
-        reg_line_change(cm, l, "gutter")
-      }
-    }
+  match doc.host() {
+    Some(host) => host.lines_shifted(doc.first, distance)
     None => ()
   }
 }
@@ -616,8 +611,8 @@ fn change_line(
   }
   guard no is Some(no) else { return None }
   if op(line, no) {
-    match doc.cm {
-      Some(cm) => reg_line_change(cm, no, change_type)
+    match doc.host() {
+      Some(host) => host.line_changed(no, change_type)
       None => ()
     }
   }
