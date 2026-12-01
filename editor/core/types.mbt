@@ -17,7 +17,7 @@ pub struct Line {
   mut wrap_class : String?
   mut gutter_class : String?
   mut widgets : Array[LineWidget]?
-  mut emitter : Emitter?
+  mut emitter : Emitter[DocEvArg]?
 }
 
 ///|
@@ -155,7 +155,7 @@ pub struct TextMarker {
   /// For shared markers spanning linked documents.
   mut shared_markers : Array[TextMarker]?
   mut primary : TextMarker?
-  emitter : Emitter
+  emitter : Emitter[DocEvArg]
 }
 
 ///|
@@ -171,7 +171,7 @@ pub struct LineWidget {
   handle_mouse_events : Bool
   insert_at : Int32?
   class_name : String?
-  emitter : Emitter
+  emitter : Emitter[DocEvArg]
 }
 
 ///|
@@ -288,7 +288,7 @@ pub struct Doc {
   mut extending : Bool
   mut cm : Editor?
   mut linked : Array[DocLink]
-  emitter : Emitter
+  emitter : Emitter[DocEvArg]
 }
 
 // ---- Events -----------------------------------------------------------------
@@ -316,11 +316,30 @@ pub(all) enum EvArg {
 }
 
 ///|
+/// Arguments of events signalled by documents, lines, markers and line
+/// widgets. These carry only model values; the editor's own events use
+/// `EvArg`, which can also carry the editor, DOM events and nodes.
+pub(all) enum DocEvArg {
+  DocArg(Doc)
+  Change(ChangeObj)
+  BeforeChangeArg(BeforeChange)
+  BeforeSel(BeforeSelectionChange)
+  LineArg(Line)
+  PosArg(Pos)
+}
+
+///|
+/// A handler for the editor's events.
 pub type Handler = (Array[EvArg]) -> Unit
 
 ///|
-pub struct Emitter {
-  handlers : Map[String, Array[Handler]]
+/// A handler for the events of documents, lines, markers and line widgets.
+pub type DocHandler = (Array[DocEvArg]) -> Unit
+
+///|
+/// Event handlers by event type, called with arguments of type `A`.
+pub struct Emitter[A] {
+  handlers : Map[String, Array[(Array[A]) -> Unit]]
 }
 
 // ---- Display ------------------------------------------------------------------
@@ -526,7 +545,7 @@ pub struct Display {
   mut current_wheel_target : @js.Node?
   mut detecting_select_all : Int32
   mut drag_cursor : @js.Node?
-  emitter : Emitter
+  emitter : Emitter[EvArg]
 }
 
 ///|
@@ -568,7 +587,7 @@ pub struct DisplayUpdate {
   old_display_width : Double
   mut force : Bool
   mut dims : Dimensions
-  events : Array[(Emitter, String, Array[EvArg])]
+  events : Array[(Emitter[EvArg], String, Array[EvArg])]
 }
 
 ///|
@@ -820,5 +839,5 @@ pub struct Editor {
   display : Display
   state : EditorState
   mut cur_op : Operation?
-  emitter : Emitter
+  emitter : Emitter[EvArg]
 }

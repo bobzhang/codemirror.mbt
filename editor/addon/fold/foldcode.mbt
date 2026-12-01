@@ -234,7 +234,7 @@ pub fn fold_code(
   ignore(
     my_range.on("clear", args => {
       let all = [@core.EvArg::Ed(cm)]
-      all.append(args)
+      all.append(args.map(a => a.to_ev_arg()))
       cm.signal("unfold", all)
     }),
   )
