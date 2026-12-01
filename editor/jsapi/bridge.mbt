@@ -458,9 +458,10 @@ fn export_key_map(name : String) -> JsVal {
 let listeners_key : String = "__mbListeners"
 
 ///|
-fn emitter_of(kind : String, mb : JsVal) -> @core.Emitter {
+/// The emitter of a document, line, marker or line widget (`kind` is not
+/// "editor").
+fn doc_emitter_of(kind : String, mb : JsVal) -> @core.Emitter[@core.DocEvArg] {
   match kind {
-    "editor" => ed_of(mb).emitter()
     "doc" => doc_of(mb).emitter()
     "marker" => marker_of(mb).emitter()
     "widget" => widget_of(mb).emitter()
@@ -471,10 +472,8 @@ fn emitter_of(kind : String, mb : JsVal) -> @core.Emitter {
 ///|
 fn listen(kind : String, mb : JsVal, ty : String) -> Unit {
   let wrapper = mb.get("__js")
-  let handler : @core.Handler = args => {
-    ignore(
-      j("dispatch").call3(wrapper, js_str(ty), js_array(args.map(ev_arg_to))),
-    )
+  let dispatch = (args : JsVal) => {
+    ignore(j("dispatch").call3(wrapper, js_str(ty), args))
   }
   let store = match mb.get(listeners_key) {
     v if v.is_nullish() => {
@@ -484,8 +483,19 @@ fn listen(kind : String, mb : JsVal, ty : String) -> Unit {
     }
     v => v
   }
-  store.set(ty, JsVal::wrap(handler))
-  emitter_of(kind, mb).on(ty, handler)
+  if kind == "editor" {
+    let handler : @core.Handler = args => {
+      dispatch(js_array(args.map(ev_arg_to)))
+    }
+    store.set(ty, JsVal::wrap(handler))
+    ed_of(mb).emitter().on(ty, handler)
+  } else {
+    let handler : @core.DocHandler = args => {
+      dispatch(js_array(args.map(doc_ev_arg_to)))
+    }
+    store.set(ty, JsVal::wrap(handler))
+    doc_emitter_of(kind, mb).on(ty, handler)
+  }
 }
 
 ///|
@@ -494,8 +504,13 @@ fn unlisten(kind : String, mb : JsVal, ty : String) -> Unit {
   if store.is_nullish() || store.get(ty).is_nullish() {
     return
   }
-  let handler : @core.Handler = store.get(ty).unsafe_cast()
-  emitter_of(kind, mb).off(ty, handler)
+  if kind == "editor" {
+    let handler : @core.Handler = store.get(ty).unsafe_cast()
+    ed_of(mb).emitter().off(ty, handler)
+  } else {
+    let handler : @core.DocHandler = store.get(ty).unsafe_cast()
+    doc_emitter_of(kind, mb).off(ty, handler)
+  }
   store.delete(ty)
 }
 

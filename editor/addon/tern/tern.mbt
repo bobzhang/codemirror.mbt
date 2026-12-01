@@ -3,7 +3,7 @@
 // touches CodeMirror. Tern's requests and responses are kept as JS values.
 
 ///|
-using @core {type Editor, type Doc, type Pos, type Handler}
+using @core {type Editor, type Doc, type Pos, type Handler, type DocHandler}
 
 ///|
 using @js {type JsVal, type Node, type RegExp}
@@ -64,7 +64,7 @@ priv struct TernServer {
   mut cached_arg_hints : ArgHints?
   mut active_arg_hints : Tooltip?
   jump_stack : JsVal
-  mut track_change : Handler
+  mut track_change : DocHandler
   mut get_hint : JsVal
 }
 

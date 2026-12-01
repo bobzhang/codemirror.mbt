@@ -1,27 +1,27 @@
 // Accessors used by the JavaScript API layer and addons.
 
 ///|
-pub fn Editor::emitter(self : Editor) -> Emitter {
+pub fn Editor::emitter(self : Editor) -> Emitter[EvArg] {
   self.emitter
 }
 
 ///|
-pub fn Doc::emitter(self : Doc) -> Emitter {
+pub fn Doc::emitter(self : Doc) -> Emitter[DocEvArg] {
   self.emitter
 }
 
 ///|
-pub fn TextMarker::emitter(self : TextMarker) -> Emitter {
+pub fn TextMarker::emitter(self : TextMarker) -> Emitter[DocEvArg] {
   self.emitter
 }
 
 ///|
-pub fn LineWidget::emitter(self : LineWidget) -> Emitter {
+pub fn LineWidget::emitter(self : LineWidget) -> Emitter[DocEvArg] {
   self.emitter
 }
 
 ///|
-pub fn Line::emitter(self : Line) -> Emitter {
+pub fn Line::emitter(self : Line) -> Emitter[DocEvArg] {
   self.get_emitter()
 }
 

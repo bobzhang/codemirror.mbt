@@ -23,7 +23,7 @@ fn DisplayUpdate::new(
 ///|
 fn DisplayUpdate::signal(
   self : DisplayUpdate,
-  emitter : Emitter,
+  emitter : Emitter[EvArg],
   ty : String,
   args : Array[EvArg],
 ) -> Unit {

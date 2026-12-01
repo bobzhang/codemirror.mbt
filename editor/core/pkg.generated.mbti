@@ -187,7 +187,7 @@ pub fn signal_dom_event(Editor, @js.Event, override_? : String) -> Bool
 
 pub fn signal_dom_event_name(Editor, String) -> Bool
 
-pub fn signal_later(Emitter, String, Array[EvArg]) -> Unit
+pub fn[A] signal_later(Emitter[A], String, Array[A]) -> Unit
 
 pub fn simple_selection(@selection.Pos, head? : @selection.Pos) -> Selection
 
@@ -365,7 +365,7 @@ pub struct Display {
   mut current_wheel_target : @js.Node?
   mut detecting_select_all : Int32
   mut drag_cursor : @js.Node?
-  emitter : Emitter
+  emitter : Emitter[EvArg]
 }
 pub fn Display::bar_height(Self) -> Double
 pub fn Display::bar_width(Self) -> Double
@@ -402,7 +402,7 @@ pub struct DisplayUpdate {
   old_display_width : Double
   mut force : Bool
   mut dims : Dimensions
-  events : Array[(Emitter, String, Array[EvArg])]
+  events : Array[(Emitter[EvArg], String, Array[EvArg])]
 }
 
 pub struct Doc {
@@ -424,7 +424,7 @@ pub struct Doc {
   mut extending : Bool
   mut cm : Editor?
   mut linked : Array[DocLink]
-  emitter : Emitter
+  emitter : Emitter[DocEvArg]
 }
 pub fn Doc::add_line_class(Self, LineRef, String, String) -> Line?
 pub fn Doc::add_line_widget(Self, LineRef, @js.Node, cover_gutter? : Bool, no_h_scroll? : Bool, above? : Bool, handle_mouse_events? : Bool, insert_at? : Int32, class_name? : String, height? : Double) -> LineWidget
@@ -436,7 +436,7 @@ pub fn Doc::clip_pos(Self, @selection.Pos) -> @selection.Pos
 pub fn Doc::copy(Self, copy_history? : Bool) -> Self
 pub fn Doc::direction(Self) -> String
 pub fn Doc::each_line(Self, (Line) -> Unit) -> Unit
-pub fn Doc::emitter(Self) -> Emitter
+pub fn Doc::emitter(Self) -> Emitter[DocEvArg]
 pub fn Doc::extend_selection(Self, @selection.Pos, other? : @selection.Pos, scroll? : Bool, origin? : String) -> Unit
 pub fn Doc::extend_selections(Self, Array[@selection.Pos], scroll? : Bool, origin? : String) -> Unit
 pub fn Doc::extend_selections_by(Self, (@selection.Range) -> @selection.Pos, scroll? : Bool, origin? : String, bias? : Int32) -> Unit
@@ -479,8 +479,8 @@ pub fn Doc::mark_clean(Self) -> Unit
 pub fn Doc::mark_text(Self, @selection.Pos, @selection.Pos, options? : MarkOptions) -> TextMarker
 pub fn Doc::mode_option(Self) -> @mode.ModeSpec
 pub fn Doc::new(String, mode? : @mode.ModeSpec, first_line? : Int32, line_sep? : String, direction? : String) -> Self
-pub fn Doc::off(Self, String, (Array[EvArg]) -> Unit) -> Unit
-pub fn Doc::on(Self, String, (Array[EvArg]) -> Unit) -> (Array[EvArg]) -> Unit
+pub fn Doc::off(Self, String, (Array[DocEvArg]) -> Unit) -> Unit
+pub fn Doc::on(Self, String, (Array[DocEvArg]) -> Unit) -> (Array[DocEvArg]) -> Unit
 pub fn Doc::pos_from_index(Self, Int32) -> @selection.Pos
 pub fn Doc::redo(Self) -> Unit
 pub fn Doc::redo_selection(Self) -> Unit
@@ -508,6 +508,16 @@ pub fn Doc::undo(Self) -> Unit
 pub fn Doc::undo_selection(Self) -> Unit
 pub fn Doc::unlink_doc(Self, Self) -> Unit
 
+pub(all) enum DocEvArg {
+  DocArg(Doc)
+  Change(ChangeObj)
+  BeforeChangeArg(BeforeChange)
+  BeforeSel(BeforeSelectionChange)
+  LineArg(Line)
+  PosArg(@selection.Pos)
+}
+pub fn DocEvArg::to_ev_arg(Self) -> EvArg
+
 pub struct DocLink {
   doc : Doc
   shared_hist : Bool
@@ -534,7 +544,7 @@ pub struct Editor {
   display : Display
   state : EditorState
   mut cur_op : Operation?
-  emitter : Emitter
+  emitter : Emitter[EvArg]
 }
 pub fn Editor::add_key_map(Self, KeyMap, bottom? : Bool) -> Unit
 pub fn Editor::add_key_map_named(Self, String, bottom? : Bool) -> Unit
@@ -555,7 +565,7 @@ pub fn Editor::default_char_width(Self) -> Double
 pub fn Editor::default_text_height(Self) -> Double
 pub fn Editor::delete_h(Self, Int32, String) -> Unit
 pub fn Editor::display(Self) -> Display
-pub fn Editor::emitter(Self) -> Emitter
+pub fn Editor::emitter(Self) -> Emitter[EvArg]
 pub fn Editor::end_operation(Self) -> Unit
 pub fn Editor::exec_command(Self, String) -> Unit raise
 pub fn Editor::extend_selection(Self, @selection.Pos, other? : @selection.Pos, scroll? : Bool, origin? : String) -> Unit
@@ -684,15 +694,15 @@ pub fn EditorState::key_seq(Self) -> String?
 pub fn EditorState::overlays(Self) -> Array[Overlay]
 pub fn EditorState::overwrite(Self) -> Bool
 
-pub struct Emitter {
-  handlers : Map[String, Array[(Array[EvArg]) -> Unit]]
+pub struct Emitter[A] {
+  handlers : Map[String, Array[(Array[A]) -> Unit]]
 }
-pub fn Emitter::get_handlers(Self, String) -> Array[(Array[EvArg]) -> Unit]
-pub fn Emitter::has_handler(Self, String) -> Bool
-pub fn Emitter::new() -> Self
-pub fn Emitter::off(Self, String, (Array[EvArg]) -> Unit) -> Unit
-pub fn Emitter::on(Self, String, (Array[EvArg]) -> Unit) -> Unit
-pub fn Emitter::signal(Self, String, Array[EvArg]) -> Unit
+pub fn[A] Emitter::get_handlers(Self[A], String) -> Array[(Array[A]) -> Unit]
+pub fn[A] Emitter::has_handler(Self[A], String) -> Bool
+pub fn[A] Emitter::new() -> Self[A]
+pub fn[A] Emitter::off(Self[A], String, (Array[A]) -> Unit) -> Unit
+pub fn[A] Emitter::on(Self[A], String, (Array[A]) -> Unit) -> Unit
+pub fn[A] Emitter::signal(Self[A], String, Array[A]) -> Unit
 
 pub(all) enum EvArg {
   Ed(Editor)
@@ -803,17 +813,17 @@ pub struct Line {
   mut wrap_class : String?
   mut gutter_class : String?
   mut widgets : Array[LineWidget]?
-  mut emitter : Emitter?
+  mut emitter : Emitter[DocEvArg]?
 }
 pub fn Line::bg_class(Self) -> String?
-pub fn Line::emitter(Self) -> Emitter
+pub fn Line::emitter(Self) -> Emitter[DocEvArg]
 pub fn Line::gutter_class(Self) -> String?
 pub fn Line::gutter_markers(Self) -> Map[String, @js.Node]?
 pub fn Line::height(Self) -> Double
 pub fn Line::line_no(Self) -> Int32?
 pub fn Line::marked_spans(Self) -> Array[MarkedSpan]
-pub fn Line::off(Self, String, (Array[EvArg]) -> Unit) -> Unit
-pub fn Line::on(Self, String, (Array[EvArg]) -> Unit) -> (Array[EvArg]) -> Unit
+pub fn Line::off(Self, String, (Array[DocEvArg]) -> Unit) -> Unit
+pub fn Line::on(Self, String, (Array[DocEvArg]) -> Unit) -> (Array[DocEvArg]) -> Unit
 pub fn Line::state_after(Self) -> &@mode.ModeState?
 pub fn Line::styles_array(Self) -> (Int32, Array[Int32], Array[String?])?
 pub fn Line::text(Self) -> String
@@ -903,7 +913,7 @@ pub struct LineWidget {
   handle_mouse_events : Bool
   insert_at : Int32?
   class_name : String?
-  emitter : Emitter
+  emitter : Emitter[DocEvArg]
 }
 pub fn LineWidget::above(Self) -> Bool
 pub fn LineWidget::changed(Self) -> Unit
@@ -911,15 +921,15 @@ pub fn LineWidget::class_name(Self) -> String?
 pub fn LineWidget::clear(Self) -> Unit
 pub fn LineWidget::cover_gutter(Self) -> Bool
 pub fn LineWidget::doc(Self) -> Doc
-pub fn LineWidget::emitter(Self) -> Emitter
+pub fn LineWidget::emitter(Self) -> Emitter[DocEvArg]
 pub fn LineWidget::handle_mouse_events(Self) -> Bool
 pub fn LineWidget::height(Self) -> Double?
 pub fn LineWidget::insert_at(Self) -> Int32?
 pub fn LineWidget::line(Self) -> Line?
 pub fn LineWidget::no_h_scroll(Self) -> Bool
 pub fn LineWidget::node(Self) -> @js.Node
-pub fn LineWidget::off(Self, String, (Array[EvArg]) -> Unit) -> Unit
-pub fn LineWidget::on(Self, String, (Array[EvArg]) -> Unit) -> (Array[EvArg]) -> Unit
+pub fn LineWidget::off(Self, String, (Array[DocEvArg]) -> Unit) -> Unit
+pub fn LineWidget::on(Self, String, (Array[DocEvArg]) -> Unit) -> (Array[DocEvArg]) -> Unit
 
 pub struct MarkOptions {
   mut class_name : String?
@@ -1156,12 +1166,12 @@ pub struct TextMarker {
   mut parent : TextMarker?
   mut shared_markers : Array[TextMarker]?
   mut primary : TextMarker?
-  emitter : Emitter
+  emitter : Emitter[DocEvArg]
 }
 pub fn TextMarker::changed(Self) -> Unit
 pub fn TextMarker::clear(Self) -> Unit
 pub fn TextMarker::doc(Self) -> Doc
-pub fn TextMarker::emitter(Self) -> Emitter
+pub fn TextMarker::emitter(Self) -> Emitter[DocEvArg]
 pub fn TextMarker::explicitly_cleared(Self) -> Bool
 pub fn TextMarker::find(Self) -> (@selection.Pos, @selection.Pos)?
 pub fn TextMarker::find_line(Self, Int32) -> (Line, Int32)?
@@ -1170,8 +1180,8 @@ pub fn TextMarker::find_side(Self, Int32) -> @selection.Pos?
 pub fn TextMarker::id(Self) -> Int32
 pub fn TextMarker::is_shared(Self) -> Bool
 pub fn TextMarker::lines(Self) -> Array[Line]
-pub fn TextMarker::off(Self, String, (Array[EvArg]) -> Unit) -> Unit
-pub fn TextMarker::on(Self, String, (Array[EvArg]) -> Unit) -> (Array[EvArg]) -> Unit
+pub fn TextMarker::off(Self, String, (Array[DocEvArg]) -> Unit) -> Unit
+pub fn TextMarker::on(Self, String, (Array[DocEvArg]) -> Unit) -> (Array[DocEvArg]) -> Unit
 pub fn TextMarker::options(Self) -> MarkOptions
 pub fn TextMarker::parent(Self) -> Self?
 pub fn TextMarker::primary(Self) -> Self?
@@ -1214,6 +1224,8 @@ pub struct VisibleLines {
 
 // Type aliases
 pub type Command = (Editor) -> Unit raise
+
+pub type DocHandler = (Array[DocEvArg]) -> Unit
 
 pub type Handler = (Array[EvArg]) -> Unit
 

@@ -312,6 +312,18 @@ fn before_sel_to(bs : @core.BeforeSelectionChange) -> JsVal {
 }
 
 ///|
+fn doc_ev_arg_to(a : @core.DocEvArg) -> JsVal {
+  match a {
+    DocArg(d) => doc_to(d)
+    Change(c) => change_to(c)
+    BeforeChangeArg(bc) => before_change_to(bc)
+    BeforeSel(bs) => before_sel_to(bs)
+    LineArg(l) => line_to(l)
+    PosArg(p) => pos_to(p)
+  }
+}
+
+///|
 fn ev_arg_to(a : @core.EvArg) -> JsVal {
   match a {
     Ed(cm) => ed_to(cm)

@@ -1,12 +1,16 @@
 // EVENT HANDLING: a lightweight event framework for editor objects.
 
 ///|
-pub fn Emitter::new() -> Emitter {
+pub fn[A] Emitter::new() -> Emitter[A] {
   { handlers: Map([]), }
 }
 
 ///|
-pub fn Emitter::on(self : Emitter, ty : String, f : Handler) -> Unit {
+pub fn[A] Emitter::on(
+  self : Emitter[A],
+  ty : String,
+  f : (Array[A]) -> Unit,
+) -> Unit {
   match self.handlers.get(ty) {
     Some(arr) => {
       // Copy on write, so that signalling while handlers change is safe.
@@ -19,7 +23,11 @@ pub fn Emitter::on(self : Emitter, ty : String, f : Handler) -> Unit {
 }
 
 ///|
-pub fn Emitter::off(self : Emitter, ty : String, f : Handler) -> Unit {
+pub fn[A] Emitter::off(
+  self : Emitter[A],
+  ty : String,
+  f : (Array[A]) -> Unit,
+) -> Unit {
   match self.handlers.get(ty) {
     Some(arr) => {
       let index = index_of_phys(arr, f)
@@ -34,7 +42,10 @@ pub fn Emitter::off(self : Emitter, ty : String, f : Handler) -> Unit {
 }
 
 ///|
-pub fn Emitter::get_handlers(self : Emitter, ty : String) -> Array[Handler] {
+pub fn[A] Emitter::get_handlers(
+  self : Emitter[A],
+  ty : String,
+) -> Array[(Array[A]) -> Unit] {
   match self.handlers.get(ty) {
     Some(arr) => arr
     None => []
@@ -42,15 +53,15 @@ pub fn Emitter::get_handlers(self : Emitter, ty : String) -> Array[Handler] {
 }
 
 ///|
-pub fn Emitter::has_handler(self : Emitter, ty : String) -> Bool {
+pub fn[A] Emitter::has_handler(self : Emitter[A], ty : String) -> Bool {
   self.get_handlers(ty).length() > 0
 }
 
 ///|
-pub fn Emitter::signal(
-  self : Emitter,
+pub fn[A] Emitter::signal(
+  self : Emitter[A],
   ty : String,
-  args : Array[EvArg],
+  args : Array[A],
 ) -> Unit {
   let handlers = self.get_handlers(ty)
   for h in handlers {
@@ -59,7 +70,7 @@ pub fn Emitter::signal(
 }
 
 ///|
-fn opt_emitter_has(e : Emitter?, ty : String) -> Bool {
+fn[A] opt_emitter_has(e : Emitter[A]?, ty : String) -> Bool {
   match e {
     Some(e) => e.has_handler(ty)
     None => false
@@ -67,7 +78,7 @@ fn opt_emitter_has(e : Emitter?, ty : String) -> Bool {
 }
 
 ///|
-fn Line::get_emitter(self : Line) -> Emitter {
+fn Line::get_emitter(self : Line) -> Emitter[DocEvArg] {
   match self.emitter {
     Some(e) => e
     None => {
@@ -92,46 +103,54 @@ pub fn Editor::off(self : Editor, ty : String, f : Handler) -> Unit {
 }
 
 ///|
-pub fn Doc::on(self : Doc, ty : String, f : Handler) -> Handler {
+pub fn Doc::on(self : Doc, ty : String, f : DocHandler) -> DocHandler {
   self.emitter.on(ty, f)
   f
 }
 
 ///|
-pub fn Doc::off(self : Doc, ty : String, f : Handler) -> Unit {
+pub fn Doc::off(self : Doc, ty : String, f : DocHandler) -> Unit {
   self.emitter.off(ty, f)
 }
 
 ///|
-pub fn Line::on(self : Line, ty : String, f : Handler) -> Handler {
+pub fn Line::on(self : Line, ty : String, f : DocHandler) -> DocHandler {
   self.get_emitter().on(ty, f)
   f
 }
 
 ///|
-pub fn Line::off(self : Line, ty : String, f : Handler) -> Unit {
+pub fn Line::off(self : Line, ty : String, f : DocHandler) -> Unit {
   self.get_emitter().off(ty, f)
 }
 
 ///|
-pub fn TextMarker::on(self : TextMarker, ty : String, f : Handler) -> Handler {
+pub fn TextMarker::on(
+  self : TextMarker,
+  ty : String,
+  f : DocHandler,
+) -> DocHandler {
   self.emitter.on(ty, f)
   f
 }
 
 ///|
-pub fn TextMarker::off(self : TextMarker, ty : String, f : Handler) -> Unit {
+pub fn TextMarker::off(self : TextMarker, ty : String, f : DocHandler) -> Unit {
   self.emitter.off(ty, f)
 }
 
 ///|
-pub fn LineWidget::on(self : LineWidget, ty : String, f : Handler) -> Handler {
+pub fn LineWidget::on(
+  self : LineWidget,
+  ty : String,
+  f : DocHandler,
+) -> DocHandler {
   self.emitter.on(ty, f)
   f
 }
 
 ///|
-pub fn LineWidget::off(self : LineWidget, ty : String, f : Handler) -> Unit {
+pub fn LineWidget::off(self : LineWidget, ty : String, f : DocHandler) -> Unit {
   self.emitter.off(ty, f)
 }
 
@@ -245,10 +264,10 @@ let orphan_delayed_callbacks : Ref[Array[() -> Unit]?] = { val: None, }
 ///|
 /// Schedule handlers to be run when the current operation ends (or on a
 /// timeout when no operation is active).
-pub fn signal_later(
-  emitter : Emitter,
+pub fn[A] signal_later(
+  emitter : Emitter[A],
   ty : String,
-  args : Array[EvArg],
+  args : Array[A],
 ) -> Unit {
   let arr = emitter.get_handlers(ty)
   if arr.length() == 0 {
@@ -286,9 +305,23 @@ fn fire_orphan_delayed() -> Unit {
 }
 
 ///|
-fn signal_later_line(line : Line, ty : String, args : Array[EvArg]) -> Unit {
+fn signal_later_line(line : Line, ty : String, args : Array[DocEvArg]) -> Unit {
   match line.emitter {
     Some(e) => signal_later(e, ty, args)
     None => ()
+  }
+}
+
+///|
+/// The same argument as one of the editor's event arguments, for forwarding
+/// a document-side event to the editor.
+pub fn DocEvArg::to_ev_arg(self : DocEvArg) -> EvArg {
+  match self {
+    DocArg(d) => DocArg(d)
+    Change(c) => Change(c)
+    BeforeChangeArg(bc) => BeforeChangeArg(bc)
+    BeforeSel(bs) => BeforeSel(bs)
+    LineArg(l) => LineArg(l)
+    PosArg(p) => PosArg(p)
   }
 }
