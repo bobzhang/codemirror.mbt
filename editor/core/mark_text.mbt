@@ -268,20 +268,9 @@ fn marker_widget_height(m : TextMarker) -> Double {
   match m.widget_height {
     Some(h) => h
     None =>
-      match (m.doc.cm, m.opts.widget_node) {
-        (Some(cm), Some(node)) => {
-          if !contains(@js.document().body().unwrap(), node) {
-            ignore(
-              remove_children_and_add(
-                cm.display.measure,
-                elt("div", children=[node], style="position: relative;"),
-              ),
-            )
-          }
-          let h = match node.parent_node() {
-            Some(p) => p.offset_height()
-            None => 0.0
-          }
+      match (m.doc.host(), m.opts.widget_node) {
+        (Some(host), Some(node)) => {
+          let h = host.measure_marker_widget(node)
           m.widget_height = Some(h)
           h
         }

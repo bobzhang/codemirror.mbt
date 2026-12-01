@@ -116,25 +116,6 @@ fn linked_docs(
 }
 
 ///|
-/// Attach a document to an editor.
-fn attach_doc(cm : Editor, doc : Doc) -> Unit {
-  if doc.cm is Some(_) {
-    abort("This document is already in use.")
-  }
-  cm.doc = doc
-  doc.cm = Some(cm)
-  estimate_line_heights(cm)
-  load_mode(cm)
-  set_direction_class(cm)
-  cm.options.direction = doc.direction
-  if !cm.options.line_wrapping {
-    find_max_line(cm)
-  }
-  cm.options.mode = doc.mode_option
-  reg_change(cm)
-}
-
-///|
 fn set_direction_class(cm : Editor) -> Unit {
   if cm.doc.direction == "rtl" {
     add_class(cm.display.line_div, "CodeMirror-rtl")
