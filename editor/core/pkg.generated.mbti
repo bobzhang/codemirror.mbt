@@ -429,6 +429,7 @@ pub struct Doc {
   mut sel : Selection
   mut history : History
   id : Int32
+  history_key : String
   mut mode_option : @mode.ModeSpec
   mut mode : @mode.Mode
   mut line_sep : String?
@@ -738,11 +739,11 @@ pub struct HistChange {
   text : Array[String]
   mut origin : String?
   full : Bool
-  view_edits : Map[Int32, ViewHistoryEdit]
+  view_edits : Map[String, ViewHistoryEdit]
   spans : Map[Int32, Map[Int32, Array[MarkedSpan]]]
 }
 pub fn HistChange::from(Self) -> @selection.Pos
-pub fn HistChange::new(@selection.Pos, @selection.Pos, Array[String], full? : Bool, view_edits? : Map[Int32, ViewHistoryEdit]) -> Self
+pub fn HistChange::new(@selection.Pos, @selection.Pos, Array[String], full? : Bool, view_edits? : Map[String, ViewHistoryEdit]) -> Self
 pub fn HistChange::text(Self) -> Array[String]
 pub fn HistChange::to(Self) -> @selection.Pos
 

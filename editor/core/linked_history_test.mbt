@@ -340,9 +340,11 @@ test "undo preserves the absence of a read-only range on a divergent prefix" {
   )
   root.replace_range("XY", p(0, 2), to=p(1, 1))
   root.replace_range("!", p(0, 3))
+  let child = view.linked_doc(shared_hist=true)
   root.undo()
   assert_eq(view.get_value(), "XYbb")
   assert_true(view.get_all_marks().is_empty())
+  assert_true(child.get_all_marks().is_empty())
 }
 
 ///|
@@ -360,4 +362,68 @@ test "clipping one side of an edit preserves the other side's local affinity" {
   root.replace_range("Q", p(0, 0), to=p(1, 4))
   assert_eq(view.get_value(), "QZZ")
   assert_true(view.get_all_marks().is_empty())
+}
+
+///|
+test "matching text does not imply matching saved read-only ranges" {
+  let p = (l, c) => @core.Pos::new(l, c)
+  let root = @core.Doc::new("aaa\naaa")
+  let view = root.linked_doc(from=1, to=2, shared_hist=true)
+  let _ = root.mark_text(
+    p(0, 0),
+    p(0, 1),
+    options=@core.MarkOptions::new(shared=true, read_only=true),
+  )
+  root.replace_range("aa", p(0, 2), to=p(1, 1))
+  root.replace_range("", p(0, 4), to=p(0, 6))
+  assert_eq(view.get_value(), root.get_value())
+  assert_true(view.get_all_marks().is_empty())
+  root.replace_range("!", p(0, 3))
+  root.undo()
+  assert_true(view.get_all_marks().is_empty())
+}
+
+///|
+test "links created between history export and import inherit their parent's edit" {
+  let p = (l, c) => @core.Pos::new(l, c)
+  let root = @core.Doc::new("aaa\nbbb")
+  let view = root.linked_doc(from=1, to=2, shared_hist=true)
+  root.replace_range("XY", p(0, 2), to=p(1, 1))
+  root.replace_range("Z", p(0, 0), to=p(0, 4))
+  let (done, undone) = view.get_history()
+  let root_copy = root.linked_doc(shared_hist=true)
+  let view_copy = view.linked_doc(shared_hist=true)
+  view.set_history(done, undone)
+  view.undo()
+  assert_eq(root_copy.get_value(), "aaXYbb")
+  assert_eq(view_copy.get_value(), "XYbb")
+}
+
+///|
+test "unlinking removes each departed view's data from the remaining histories" {
+  let p = (l, c) => @core.Pos::new(l, c)
+  for shared_hist in [true, false] {
+    let root = @core.Doc::new("aaa\nbbb")
+    let view = root.linked_doc(from=1, to=2, shared_hist=true)
+    root.replace_range("XY", p(0, 2), to=p(1, 1))
+    root.replace_range("Z", p(0, 0), to=p(0, 4))
+    let temp = view.linked_doc(shared_hist~)
+    let nested = temp.linked_doc(shared_hist=true)
+    view.unlink_doc(temp)
+    let (done, _) = root.get_history()
+    for event in done {
+      if event is Changes(group) {
+        for edit in group.changes() {
+          assert_false(edit.view_edits.contains(temp.history_key))
+          assert_false(edit.view_edits.contains(nested.history_key))
+        }
+      }
+    }
+    if shared_hist {
+      nested.undo()
+      assert_eq(temp.get_value(), "XYbb")
+      assert_eq(nested.get_value(), "XYbb")
+      assert_eq(root.get_value(), "Zbb")
+    }
+  }
 }

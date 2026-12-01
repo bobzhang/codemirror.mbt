@@ -93,7 +93,11 @@ fn history_change_from_change(
       if !physical_equal(rows, base.text) ||
         base.from_ch != from_ch ||
         base.to_ch != to_ch {
-        hist_change.view_edits[view.id] = { from_ch, to_ch, text: rows, }
+        hist_change.view_edits[view.history_key] = {
+          from_ch,
+          to_ch,
+          text: rows,
+        }
       }
     }
     attach_local_spans(
@@ -116,7 +120,7 @@ fn HistChange::change_for(
   doc : Doc,
   change : ChangeObj,
 ) -> ChangeObj {
-  if self.view_edits.get(doc.id) is Some(edit) {
+  if self.view_edits.get(doc.history_key) is Some(edit) {
     {
       ..change,
       from: Pos::new(change.from.line, edit.from_ch),
@@ -330,7 +334,31 @@ fn push_selection_to_history(sel : Selection, dest : Array[HistEvent]) -> Unit {
 ///|
 /// A new slice starts with its parent's version of each line, including
 /// divergent boundary text. Older undo and redo entries must follow it too.
-fn Doc::inherit_view_edits(self : Doc, child : Doc) -> Unit {
+fn Doc::inherit_view_history(self : Doc, child : Doc) -> Unit {
+  let nested = !physical_equal(self, self.link_root())
+  self.each_linked_history_change(change => {
+    if change.view_edits.get(self.history_key) is Some(edit) {
+      change.view_edits[child.history_key] = edit
+    }
+    if nested && change.spans.get(self.id) is Some(rows) {
+      change.spans[child.id] = rows.map((_, spans) => {
+        spans.filter_map(span => {
+          guard span.marker.parent is Some(shared) &&
+            shared.history_copy(child) is Some(marker) else {
+            return None
+          }
+          Some({ ..span, marker, })
+        })
+      })
+    }
+  })
+}
+
+///|
+fn Doc::each_linked_history_change(
+  self : Doc,
+  f : (HistChange) -> Unit,
+) -> Unit {
   let seen = []
   fn visit(history : History) {
     if index_of_phys(seen, history) != -1 {
@@ -341,9 +369,7 @@ fn Doc::inherit_view_edits(self : Doc, child : Doc) -> Unit {
       for event in stack {
         if event is Changes(group) {
           for change in group.changes {
-            if change.view_edits.get(self.id) is Some(edit) {
-              change.view_edits[child.id] = edit
-            }
+            f(change)
           }
         }
       }
@@ -351,6 +377,20 @@ fn Doc::inherit_view_edits(self : Doc, child : Doc) -> Unit {
   }
   visit(self.history)
   linked_docs(self, (view, _) => visit(view.history))
+}
+
+///|
+fn Doc::prune_view_history(self : Doc) -> Unit {
+  let ids : Set[Int32] = Set::from_array([self.id])
+  let keys : Set[String] = Set::from_array([self.history_key])
+  linked_docs(self, (view, _) => {
+    ids.insert(view.id)
+    keys.insert(view.history_key)
+  })
+  self.each_linked_history_change(change => {
+    change.view_edits.retain((key, _) => keys.contains(key))
+    change.spans.retain((id, _) => ids.contains(id))
+  })
 }
 
 ///|
@@ -380,11 +420,7 @@ fn attach_local_spans(
       None
     }
     if (spans is Some(items) && !items.is_empty()) ||
-      (
-        root_line is Some(source) &&
-        source.marked_spans is Some(_) &&
-        source.text != line.text
-      ) {
+      (root_line is Some(source) && source.marked_spans is Some(_)) {
       let existing = match change.spans.get(doc.id) {
         Some(e) => e
         None => {
@@ -487,8 +523,12 @@ fn get_old_spans(
       }
     }
     for _, span in primary_spans {
-      if own_line is Some(_) {
-        break
+      // An empty intersection can become the closing/opening endpoint of
+      // a range when the restored view gains the adjacent line.
+      if own_line is Some(_) &&
+        !(span.from is None && span.to == Some(0) && line != doc.first) &&
+        !(span.to is None && span.from == Some(size) && line != last) {
+        continue
       }
       guard span.marker.parent is Some(shared) &&
         shared.history_copy(doc) is Some(copy) else {
@@ -588,6 +628,52 @@ fn merge_old_spans(
 }
 
 ///|
+/// The export's default is the caller's version. Any view added after
+/// export inherits its parent's version of that history entry.
+fn HistChange::import_for(self : HistChange, caller : Doc) -> HistChange {
+  if self.view_edits.is_empty() {
+    return self
+  }
+  if caller.linked.is_empty() {
+    return { ..self, view_edits: Map([]), }
+  }
+  let exported : ViewHistoryEdit = {
+    from_ch: self.from.ch,
+    to_ch: self.to.ch,
+    text: self.text,
+  }
+  let root = caller.link_root()
+  fn version(view : Doc, parent : ViewHistoryEdit) -> ViewHistoryEdit {
+    if physical_equal(view, caller) {
+      exported
+    } else {
+      self.view_edits.get(view.history_key).unwrap_or(parent)
+    }
+  }
+  let base = version(root, exported)
+  let edits = Map([])
+  fn descend(parent : Doc, parent_edit : ViewHistoryEdit) {
+    for link in parent.linked {
+      if !link.is_parent {
+        let edit = version(link.doc, parent_edit)
+        if edit != base {
+          edits[link.doc.history_key] = edit
+        }
+        descend(link.doc, edit)
+      }
+    }
+  }
+  descend(root, base)
+  {
+    ..self,
+    from: Pos::new(self.from.line, base.from_ch),
+    to: Pos::new(self.to.line, base.to_ch),
+    text: base.text,
+    view_edits: edits,
+  }
+}
+
+///|
 /// Used both to provide a copy in getHistory, and, when detaching a
 /// document, to split the history in two.
 fn copy_history_array(
@@ -600,8 +686,8 @@ fn copy_history_array(
   let copy = []
   let linked_ids = []
   if default_for is Some(doc) && !doc.linked.is_empty() {
-    linked_ids.push(doc.id)
-    linked_docs(doc, (view, _) => linked_ids.push(view.id))
+    linked_ids.push(doc.history_key)
+    linked_docs(doc, (view, _) => linked_ids.push(view.history_key))
   }
   for event in events {
     match event {
@@ -622,16 +708,9 @@ fn copy_history_array(
             spans: Map([]),
           }
           if imported_into is Some(doc) {
-            // setHistory requires the caller's text to match the exported
-            // document. The export's default is authoritative for this caller.
-            if doc.linked.is_empty() {
-              nc.view_edits.clear()
-            } else {
-              nc.view_edits.remove(doc.id)
-            }
-          }
-          if default_for is Some(doc) &&
-            nc.view_edits.get(doc.id) is Some(view_edit) {
+            nc = nc.import_for(doc)
+          } else if default_for is Some(doc) &&
+            nc.view_edits.get(doc.history_key) is Some(view_edit) {
             // The exported default must also work when imported into a fresh
             // standalone document with the same text and a new identity.
             let previous : ViewHistoryEdit = {
@@ -644,7 +723,6 @@ fn copy_history_array(
                 nc.view_edits[id] = previous
               }
             }
-            nc.view_edits.remove(doc.id)
             nc = {
               ..nc,
               from: Pos::new(nc.from.line, view_edit.from_ch),

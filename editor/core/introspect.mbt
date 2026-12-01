@@ -193,7 +193,7 @@ pub fn HistChange::new(
   to : Pos,
   text : Array[String],
   full~ : Bool = false,
-  view_edits~ : Map[Int32, ViewHistoryEdit] = Map([]),
+  view_edits~ : Map[String, ViewHistoryEdit] = Map([]),
 ) -> HistChange {
   { from, to, text, origin: None, full, view_edits, spans: Map([]), }
 }

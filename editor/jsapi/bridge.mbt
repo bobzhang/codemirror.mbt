@@ -155,7 +155,7 @@ fn hist_events_to(evs : Array[@core.HistEvent]) -> JsVal {
                   let views = []
                   for id, edit in ch.view_edits {
                     let view = JsVal::object()
-                    view.set("id", js_int(id))
+                    view.set("id", js_str(id))
                     view.set("fromCh", js_int(edit.from_ch))
                     view.set("toCh", js_int(edit.to_ch))
                     view.set("text", js_str_array(edit.text))
@@ -204,7 +204,8 @@ fn hist_events_of(v : JsVal) -> Array[@core.HistEvent] {
             if views.is_array() {
               for i in 0..<views.length() {
                 let view = views.index(i)
-                view_edits[view.get("id").as_int()] = @core.ViewHistoryEdit::{
+                guard view.get("id").is_string() else { continue }
+                view_edits[view.get("id").as_string()] = @core.ViewHistoryEdit::{
                   from_ch: view.get("fromCh").as_int(),
                   to_ch: view.get("toCh").as_int(),
                   text: str_array_of(view.get("text")),

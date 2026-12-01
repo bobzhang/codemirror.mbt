@@ -247,7 +247,7 @@ pub struct HistChange {
   mut origin : String?
   full : Bool
   /// Overrides on shared line numbers where the views contain different text.
-  view_edits : Map[Int32, ViewHistoryEdit]
+  view_edits : Map[String, ViewHistoryEdit]
   /// Marked spans by document id, then by line offset.
   spans : Map[Int32, Map[Int32, Array[MarkedSpan]]]
 }
@@ -308,6 +308,8 @@ pub struct Doc {
   mut sel : Selection
   mut history : History
   id : Int32
+  /// An opaque instance key for optional linked-view data in a history export.
+  history_key : String
   mut mode_option : @mode.ModeSpec
   mut mode : @mode.Mode
   mut line_sep : String?

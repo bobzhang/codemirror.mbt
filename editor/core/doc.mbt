@@ -53,6 +53,7 @@ pub fn Doc::from_lines(
     sel: simple_selection(start),
     history: History::new(None),
     id: next_doc_id.val,
+    history_key: "\{@js.math_random()}-\{@js.math_random()}-\{next_doc_id.val}",
     mode_option: mode,
     mode: @mode.null_mode(),
     line_sep,
@@ -583,17 +584,14 @@ pub fn Doc::set_history(
 ) -> Unit {
   let hist = History::new(Some(self.history))
   self.history = hist
-  let root = self.link_root()
   hist.done = copy_history_array(
     done.copy(),
     instantiate_sel=true,
-    default_for=root,
     imported_into=self,
   )
   hist.undone = copy_history_array(
     undone.copy(),
     instantiate_sel=true,
-    default_for=root,
     imported_into=self,
   )
 }
@@ -1016,38 +1014,43 @@ pub fn Doc::linked_doc(
   if shared_hist {
     copy.history = self.history
   }
-  self.inherit_view_edits(copy)
   self.linked.push({ doc: copy, shared_hist, is_parent: false, })
   copy.linked = [{ doc: self, is_parent: true, shared_hist, }]
   copy_shared_markers(copy, find_shared_markers(self))
+  self.inherit_view_history(copy)
   copy
 }
 
 ///|
 pub fn Doc::unlink_doc(self : Doc, other : Doc) -> Unit {
-  for i, link in self.linked {
-    if !physical_equal(link.doc, other) {
-      continue
-    }
-    self.linked.remove(i) |> ignore
-    other.unlink_doc(self)
-    detach_shared_markers(find_shared_markers(self))
-    break
+  guard self.linked.iter().find_first(link => physical_equal(link.doc, other))
+    is Some(edge) else {
+    return
   }
-  // If the histories were shared, split them again
+  let child = if edge.is_parent { self } else { other }
+  self.linked.retain(link => !physical_equal(link.doc, other))
+  other.linked.retain(link => !physical_equal(link.doc, self))
   if physical_equal(other.history, self.history) {
-    let split_ids = [other.id]
-    linked_docs(other, (d, _) => split_ids.push(d.id), shared_hist_only=true)
-    other.history = History::new(None)
-    other.history.done = copy_history_array(
-      self.history.done,
-      new_group=split_ids,
-    )
-    other.history.undone = copy_history_array(
-      self.history.undone,
-      new_group=split_ids,
-    )
+    let old = child.history
+    let split_ids = [child.id]
+    let sharing = [child]
+    linked_docs(child, (view, _) => {
+      split_ids.push(view.id)
+      if physical_equal(view.history, old) {
+        sharing.push(view)
+      }
+    })
+    let split = History::new(None)
+    split.done = copy_history_array(old.done, new_group=split_ids)
+    split.undone = copy_history_array(old.undone, new_group=split_ids)
+    for view in sharing {
+      view.history = split
+    }
   }
+  detach_shared_markers(find_shared_markers(self))
+  detach_shared_markers(find_shared_markers(other))
+  self.prune_view_history()
+  other.prune_view_history()
 }
 
 ///|
