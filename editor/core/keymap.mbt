@@ -198,23 +198,38 @@ fn init_default_keymaps() -> Unit {
 }
 
 ///|
-let modifier_split_re : @js.RegExp = @js.RegExp::new("-(?!$)")
+/// Split a key name at each `-` except a final one (`Ctrl--` is Ctrl and the
+/// minus key), as `/-(?!$)/` does.
+fn split_key_name(name : String) -> Array[String] {
+  let parts = []
+  let mut start = 0
+  for i in 0..<name.length() {
+    if name.code_unit_at(i) == '-' && i != name.length() - 1 {
+      parts.push(name.unsafe_view(start~, end=i).to_owned())
+      start = i + 1
+    }
+  }
+  parts.push(name.unsafe_view(start~, end=name.length()).to_owned())
+  parts
+}
 
 ///|
-let cmd_re : @js.RegExp = @js.RegExp::new("^(cmd|meta|m)$", flags="i")
-
-///|
-let alt_re : @js.RegExp = @js.RegExp::new("^a(lt)?$", flags="i")
-
-///|
-let ctrl_re : @js.RegExp = @js.RegExp::new("^(c|ctrl|control)$", flags="i")
-
-///|
-let shift_re : @js.RegExp = @js.RegExp::new("^s(hift)?$", flags="i")
+/// A modifier name in lower case (ASCII only; the regexps upstream uses also
+/// fold a few non-ASCII letters, which do not occur in key names).
+fn modifier_is(m : String, names : Array[String]) -> Bool {
+  let lower = StringBuilder()
+  for i in 0..<m.length() {
+    let c = m.code_unit_at(i)
+    lower.write_char(
+      (if c >= 'A' && c <= 'Z' { c.to_int() + 32 } else { c.to_int() }).unsafe_to_char(),
+    )
+  }
+  names.contains(lower.to_string())
+}
 
 ///|
 fn normalize_key_name(name : String) -> String {
-  let parts = modifier_split_re.split(name)
+  let parts = split_key_name(name)
   let mut name = lst(parts)
   let mut alt = false
   let mut ctrl = false
@@ -222,13 +237,13 @@ fn normalize_key_name(name : String) -> String {
   let mut cmd = false
   for i in 0..<(parts.length() - 1) {
     let m = parts[i]
-    if cmd_re.matches(m) {
+    if modifier_is(m, ["cmd", "meta", "m"]) {
       cmd = true
-    } else if alt_re.matches(m) {
+    } else if modifier_is(m, ["a", "alt"]) {
       alt = true
-    } else if ctrl_re.matches(m) {
+    } else if modifier_is(m, ["c", "ctrl", "control"]) {
       ctrl = true
-    } else if shift_re.matches(m) {
+    } else if modifier_is(m, ["s", "shift"]) {
       shift = true
     } else {
       abort("Unrecognized modifier name: " + m)
@@ -256,7 +271,10 @@ fn normalize_key_name(name : String) -> String {
 pub fn normalize_key_map(keymap : KeyMap) -> KeyMap {
   let copy : Map[String, KeyBinding] = Map([])
   for keyname, value in keymap.bindings {
-    let keys = @js.str_split(keyname, " ").map(normalize_key_name)
+    let keys = keyname
+      .split(" ")
+      .map(k => normalize_key_name(k.to_owned()))
+      .collect()
     for i in 0..<keys.length() {
       let (name, v) = if i == keys.length() - 1 {
         (keys.join(" "), value)
