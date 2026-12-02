@@ -91,7 +91,7 @@ fn trigger_electric(cm : Editor, inserted : String) -> Unit {
   @model.reindent_electric(
     cm.doc,
     inserted,
-    indent_options(cm),
+    () => indent_options(cm),
     highlight_config(cm),
     line => signal_later(cm.emitter, "electricInput", [Ed(cm), IntArg(line)]),
   )

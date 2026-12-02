@@ -17,7 +17,7 @@ fn electric_doc(text : String, chars? : String) -> @model.Doc {
 ///|
 fn electric(doc : @model.Doc, inserted : String) -> String {
   let lines = []
-  @model.reindent_electric(doc, inserted, spaces(), config(), line => {
+  @model.reindent_electric(doc, inserted, () => spaces(), config(), line => {
     lines.push(line)
   })
   "\{Repr(lines)} \{doc.get_value()}"

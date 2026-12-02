@@ -18,10 +18,11 @@ pub fn mode_at(doc : Doc, cfg : HighlightConfig, pos : Pos) -> @mode.Mode {
 /// electricChars and smartIndent options are both on). The cursors are
 /// visited last to first, skipping one past column 100 and all but the first
 /// on a line. `on_indent(line)` is called for each line that changed.
+/// `options` is read as `indent_line` reads it.
 pub fn reindent_electric(
   doc : Doc,
   inserted : String,
-  options : IndentOptions,
+  options : () -> IndentOptions,
   highlight : HighlightConfig,
   on_indent : (Int32) -> Unit,
 ) -> Unit {
