@@ -13,12 +13,15 @@ const COMMAND_KEY_CODES = {Backspace: 8, Tab: 9, Enter: 13, Esc: 27, PageUp: 33,
 
 // A step is one of:
 //   "Ctrl-Shift-Left"        a key chord (modifiers spelled like CodeMirror key names)
-//   {type: "abc"}            typed text, character by character
-//   {cmd: "goDocEnd"}        a command, through execCommand
+//   {type: "abc"}            typed text, one UTF-16 unit per keypress
+//   {cmd: "goDocEnd"}        a command, through execCommand (unknown names fail)
+//   {moveH: [1, "codepoint"]}  cm.moveH(dir, unit)
 //   {sel: [[al, ac, hl, hc], ...], primary}  set the selections
 //   {mark: [fl, fc, tl, tc], options}        mark text
 //   {keyMap: {...}}          add a key map (values: command names, false, or "pass")
 //   "undo" / "redo"
+// Returns, for a key chord, whether the editor prevented the browser's
+// default action (a disabled binding stops lookup without preventing it).
 function commandStep(cm, step) {
   if (step === "undo") return cm.undo()
   if (step === "redo") return cm.redo()
@@ -26,19 +29,27 @@ function commandStep(cm, step) {
     const parts = step.split("-"), name = parts.pop()
     const mods = new Set(parts)
     const keyCode = COMMAND_KEY_CODES[name] || name.toUpperCase().charCodeAt(0)
-    return cm.triggerOnKeyDown({type: "keydown", keyCode, target: cm.getInputField(),
+    const e = {type: "keydown", keyCode, target: cm.getInputField(), defaultPrevented: false,
       shiftKey: mods.has("Shift"), ctrlKey: mods.has("Ctrl"), altKey: mods.has("Alt"), metaKey: mods.has("Cmd"),
-      preventDefault() { this.defaultPrevented = true }, stopPropagation() {}})
+      preventDefault() { this.defaultPrevented = true }, stopPropagation() {}}
+    cm.triggerOnKeyDown(e)
+    return e.defaultPrevented
   }
   if (step.type !== undefined) {
-    for (const ch of step.type) {
-      const e = {type: "keypress", charCode: ch.charCodeAt(0), keyCode: ch.charCodeAt(0), target: cm.getInputField(),
+    // One keypress per UTF-16 unit, so an astral character arrives whole.
+    for (let i = 0; i < step.type.length; i++) {
+      const code = step.type.charCodeAt(i)
+      const e = {type: "keypress", charCode: code, keyCode: code, target: cm.getInputField(),
         preventDefault() { this.defaultPrevented = true }, stopPropagation() {}}
       cm.triggerOnKeyPress(e)
     }
     return
   }
-  if (step.cmd) return cm.execCommand(step.cmd)
+  if (step.cmd) {
+    if (typeof CodeMirror.commands[step.cmd] != "function") throw new Error("unknown command " + step.cmd)
+    return cm.execCommand(step.cmd)
+  }
+  if (step.moveH) return cm.moveH(step.moveH[0], step.moveH[1])
   if (step.sel) {
     const ranges = step.sel.map(([al, ac, hl, hc]) => ({anchor: CodeMirror.Pos(al, ac), head: CodeMirror.Pos(hl, hc)}))
     return cm.setSelections(ranges, step.primary || 0)
@@ -59,20 +70,28 @@ function commandStep(cm, step) {
   throw new Error("unknown step " + JSON.stringify(step))
 }
 
-function commandState(cm) {
-  const head = cm.getCursor("head")
+// Upstream's code-point motion stores the number -dir as a position's
+// sticky side instead of "before"/"after"; nothing distinguishes it from no
+// sticky side, so other values are recorded as null.
+const stickySide = s => s == "before" || s == "after" ? s : null
+
+function commandState(cm, prevented) {
   const ranges = cm.listSelections()
-  return {
+  const state = {
     value: cm.getValue(),
-    sel: ranges.map(r => [r.anchor.line, r.anchor.ch, r.anchor.sticky || null, r.head.line, r.head.ch, r.head.sticky || null]),
-    primary: ranges.findIndex(r => r.head.line == head.line && r.head.ch == head.ch),
+    sel: ranges.map(r => [r.anchor.line, r.anchor.ch, stickySide(r.anchor.sticky), r.head.line, r.head.ch, stickySide(r.head.sticky)]),
+    primary: cm.getDoc().sel.primIndex,
     history: [cm.historySize().undo, cm.historySize().redo],
   }
+  if (prevented !== undefined) state.prevented = prevented
+  return state
 }
 
 function commandCase(fixture) {
   return place => {
-    const cm = CodeMirror(place, Object.assign({value: fixture.value, keyMap: "pcDefault",
+    // Plain text unless the fixture names a mode available on every backend,
+    // so the transcripts can be replayed headlessly.
+    const cm = CodeMirror(place, Object.assign({value: fixture.value, mode: "text/plain", keyMap: "pcDefault",
       inputStyle: "contenteditable", indentUnit: 2, tabSize: 4}, fixture.options || {}))
     const wrapper = cm.getWrapperElement()
     wrapper.style.fontFamily = "monospace"
@@ -84,8 +103,8 @@ function commandCase(fixture) {
     if (fixture.setup) for (const s of fixture.setup) commandStep(cm, s)
     const out = [commandState(cm)]
     for (const step of fixture.steps) {
-      commandStep(cm, step)
-      out.push(commandState(cm))
+      const prevented = commandStep(cm, step)
+      out.push(commandState(cm, typeof step == "string" && step != "undo" && step != "redo" ? prevented : undefined))
     }
     wrapper.remove()
     return JSON.stringify(out)
@@ -101,14 +120,15 @@ window.COMMAND_FIXTURES = {
     steps: ["Right", "Ctrl-Right", "Ctrl-Right", "Ctrl-Right", "Ctrl-Right", "Ctrl-Right", "Ctrl-Right",
       "Right", "Right", "Ctrl-Left", "Ctrl-Left", "Shift-Ctrl-Left", "Shift-Right", "Left",
       {cmd: "goWordRight"}, {cmd: "goWordRight"}, {cmd: "goWordLeft"}, {cmd: "goCharRight"},
-      {cmd: "goCodePointRight"}, "End", "Right", "Home", "Left", "Ctrl-End", "Ctrl-Home"],
+      {sel: [[0, 13, 0, 13]]}, {moveH: [1, "codepoint"]}, {moveH: [-1, "codepoint"]}, {moveH: [1, "char"]}, "End", "Right", "Home", "Left", "Ctrl-End", "Ctrl-Home"],
   },
   // Deleting by character and group, with a selection and across lines.
   horizontal_delete: {
     value: "alpha beta.gamma\n\tdelta 😀 eps",
     setup: [{sel: [[0, 11, 0, 11]]}],
-    steps: ["Backspace", "Ctrl-Backspace", "Delete", "Ctrl-Delete", "End", "Delete", "Ctrl-Backspace",
-      "Backspace", {sel: [[1, 1, 1, 4]]}, "Backspace", "End", "Backspace", "Backspace", "undo", "undo", "redo"],
+    steps: ["Backspace", "Ctrl-Backspace", "Delete", "Ctrl-Delete", {sel: [[1, 1, 1, 4]]}, "Backspace",
+      {sel: [[0, 0, 0, 0]]}, "End", "Delete", "Ctrl-Backspace", "Backspace", "End", "Backspace", "Backspace",
+      "undo", "undo", "redo"],
   },
   // Vertical motion keeps the goal column across a short line, also with
   // several cursors; document start and end.
@@ -134,7 +154,8 @@ window.COMMAND_FIXTURES = {
   // Typing, Enter (newlineAndIndent), Tab and Shift-Tab, and undo grouping:
   // typed text merges, cursor motion splits history.
   editing_and_history: {
-    value: "function f() {\n  return 1\n}",
+    value: "func f() {\n  return 1\n}",
+    options: {mode: "text/x-go"},
     setup: [{sel: [[0, 14, 0, 14]]}],
     steps: ["Enter", {type: "let x"}, {type: " = 2"}, "Left", {type: "y"}, "undo", "undo", "redo",
       "End", "Enter", {type: "z"}, "Tab", {sel: [[1, 0, 2, 5]]}, "Tab", "Shift-Tab", "Shift-Tab", "undo", "redo"],
@@ -143,7 +164,7 @@ window.COMMAND_FIXTURES = {
   multi_cursor_editing: {
     value: "one\ntwo\nthree",
     setup: [{sel: [[0, 3, 0, 3], [1, 0, 1, 0], [2, 2, 2, 2]], primary: 1}],
-    steps: [{type: "X"}, "Backspace", "Backspace", "Enter", {type: "ab"}, "Ctrl-Backspace", "undo", "undo", "redo",
+    steps: [{type: "X"}, "Backspace", "Backspace", "Enter", {type: "ab😀"}, "Ctrl-Backspace", "undo", "undo", "redo",
       "Shift-Right", {type: "Q"}],
   },
   // An atomic mark is skipped as a unit by motion and deleted whole.
@@ -169,6 +190,9 @@ window.COMMAND_FIXTURES = {
     steps: ["Ctrl-L", "Ctrl-Left", "Ctrl-Right", "Ctrl-K", "Ctrl-D", "Ctrl-Home", "Ctrl-K", "Right"],
   },
 }
+
+// Upstream needs the Go mode script for the editing fixture.
+ADDON_UPSTREAM.push('mode/go/go.js')
 
 for (const name in COMMAND_FIXTURES)
   ADDON_CASES["command_" + name] = commandCase(COMMAND_FIXTURES[name])
