@@ -217,6 +217,7 @@ pub fn Doc::clip_pos(Self, @selection.Pos) -> @selection.Pos
 pub fn Doc::copy(Self, copy_history? : Bool) -> Self
 pub fn Doc::detach_host(Self) -> Unit
 pub fn Doc::direction(Self) -> String
+pub fn Doc::dispose(Self) -> Unit
 pub fn Doc::each_line(Self, (Line) -> Unit) -> Unit
 pub fn Doc::emitter(Self) -> Emitter[DocEvArg]
 pub fn Doc::extend_selection(Self, @selection.Pos, other? : @selection.Pos, scroll? : Bool, origin? : String) -> Unit
