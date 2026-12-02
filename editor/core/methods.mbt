@@ -948,7 +948,7 @@ pub fn Editor::refresh(self : Editor) -> Unit {
 pub fn Editor::swap_doc(self : Editor, doc : Doc) -> Doc {
   self.op(() => {
     let old = self.doc
-    old.set_host(None)
+    old.detach_host()
     set_doc_editor(old, None)
     // Cancel the current text selection if any (#5821)
     match self.state.selecting_text {

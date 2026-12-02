@@ -346,11 +346,8 @@ impl DocHost for Editor with fn signal_line_widget_added(self, widget, no) {
 ///|
 /// Attach a document to an editor.
 fn attach_doc(cm : Editor, doc : Doc) -> Unit {
-  if doc.host is Some(_) {
-    abort("This document is already in use.")
-  }
+  doc.attach_host(cm)
   cm.doc = doc
-  doc.set_host(Some(cm))
   set_doc_editor(doc, Some(cm))
   estimate_line_heights(cm)
   load_mode(cm)

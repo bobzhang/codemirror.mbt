@@ -4,9 +4,22 @@
 // are the editor's only write paths once the document model leaves core.
 
 ///|
-/// Attach the document to an editor, or detach it with `None`.
-pub fn Doc::set_host(self : Doc, host : &DocHost?) -> Unit {
-  self.host = host
+/// Part of an editor's attachment protocol: record `host` as the editor that
+/// displays this document. Aborts if another editor displays it. Applications
+/// switch documents with `Editor::swap_doc`, which keeps the editor's side of
+/// the link in step.
+pub fn Doc::attach_host(self : Doc, host : &DocHost) -> Unit {
+  if self.host is Some(_) {
+    abort("This document is already in use.")
+  }
+  self.host = Some(host)
+}
+
+///|
+/// Part of an editor's attachment protocol: the editor no longer displays this
+/// document. Applications use `Editor::swap_doc`.
+pub fn Doc::detach_host(self : Doc) -> Unit {
+  self.host = None
 }
 
 ///|

@@ -423,11 +423,13 @@ pub struct Doc {
 pub fn Doc::add_line_class(Self, LineRef, String, String) -> Line?
 pub fn Doc::add_line_widget(Self, LineRef, ViewNode, cover_gutter? : Bool, no_h_scroll? : Bool, above? : Bool, handle_mouse_events? : Bool, insert_at? : Int32, class_name? : String, height? : Double) -> LineWidget
 pub fn Doc::add_selection(Self, @selection.Pos, head? : @selection.Pos, scroll? : Bool, origin? : String) -> Unit
+pub fn Doc::attach_host(Self, &DocHost) -> Unit
 pub fn Doc::change_generation(Self, force_split? : Bool) -> Int32
 pub fn Doc::clear_gutter(Self, String) -> Unit
 pub fn Doc::clear_history(Self) -> Unit
 pub fn Doc::clip_pos(Self, @selection.Pos) -> @selection.Pos
 pub fn Doc::copy(Self, copy_history? : Bool) -> Self
+pub fn Doc::detach_host(Self) -> Unit
 pub fn Doc::direction(Self) -> String
 pub fn Doc::each_line(Self, (Line) -> Unit) -> Unit
 pub fn Doc::emitter(Self) -> @model.Emitter[DocEvArg]
@@ -492,7 +494,6 @@ pub fn Doc::set_extending(Self, Bool) -> Unit
 pub fn Doc::set_gutter_marker(Self, LineRef, String, ViewNode?) -> Line?
 pub fn Doc::set_highlight_frontier(Self, Int32) -> Unit
 pub fn Doc::set_history(Self, Array[HistEvent], Array[HistEvent]) -> Unit
-pub fn Doc::set_host(Self, &DocHost?) -> Unit
 pub fn Doc::set_line_sep(Self, String?) -> Unit
 pub fn Doc::set_mode(Self, @mode.Mode) -> Unit
 pub fn Doc::set_mode_frontier(Self, Int32) -> Unit
