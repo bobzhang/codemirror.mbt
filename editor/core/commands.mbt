@@ -44,34 +44,35 @@ pub fn command_names() -> Array[String] {
 }
 
 ///|
-fn line_start(cm : Editor, line_n : Int32) -> Pos {
-  let line = get_line(cm.doc, line_n)
+fn line_start(host : &CommandHost, line_n : Int32) -> Pos {
+  let line = get_line(host.doc(), line_n)
   let visual = visual_line(line)
   let line_n = if !physical_equal(visual, line) {
     line_no_(visual)
   } else {
     line_n
   }
-  end_of_line(true, cm, visual, line_n, 1)
+  end_of_line(true, host, visual, line_n, 1)
 }
 
 ///|
-fn line_end(cm : Editor, line_n : Int32) -> Pos {
-  let line = get_line(cm.doc, line_n)
+fn line_end(host : &CommandHost, line_n : Int32) -> Pos {
+  let line = get_line(host.doc(), line_n)
   let visual = visual_line_end(line)
   let line_n = if !physical_equal(visual, line) {
     line_no_(visual)
   } else {
     line_n
   }
-  end_of_line(true, cm, line, line_n, -1)
+  end_of_line(true, host, line, line_n, -1)
 }
 
 ///|
-fn line_start_smart(cm : Editor, pos : Pos) -> Pos {
-  let start = line_start(cm, pos.line)
-  let line = get_line(cm.doc, start.line)
-  let order = get_order(line, cm.doc.direction)
+fn line_start_smart(host : &CommandHost, pos : Pos) -> Pos {
+  let doc = host.doc()
+  let start = line_start(host, pos.line)
+  let line = get_line(doc, start.line)
+  let order = get_order(line, doc.direction)
   match order {
     Parts(o) if o[0].level != 0 => start
     _ => {
@@ -131,18 +132,18 @@ fn init_commands() -> Unit {
   })
   define_command("delWrappedLineLeft", cm => {
     delete_near_selection(cm, range => {
-      let top = cm.char_coords(range.head, mode="div").top + 5.0
-      let left_pos = cm.coords_char(0.0, top, mode="div")
+      let top = CommandHost::char_box(cm, range.head).top + 5.0
+      let left_pos = CommandHost::hit_test(cm, 0.0, top)
       (left_pos, range.from())
     })
   })
   define_command("delWrappedLineRight", cm => {
     delete_near_selection(cm, range => {
-      let top = cm.char_coords(range.head, mode="div").top + 5.0
-      let right_pos = cm.coords_char(
-        cm.display.line_div.offset_width() + 100.0,
+      let top = CommandHost::char_box(cm, range.head).top + 5.0
+      let right_pos = CommandHost::hit_test(
+        cm,
+        CommandHost::line_right_edge(cm),
         top,
-        mode="div",
       )
       (range.from(), right_pos)
     })
@@ -181,12 +182,8 @@ fn init_commands() -> Unit {
   define_command("goLineRight", cm => {
     cm.extend_selections_by(
       range => {
-        let top = cm.cursor_coords(pos=range.head, mode="div").top + 5.0
-        cm.coords_char(
-          cm.display.line_div.offset_width() + 100.0,
-          top,
-          mode="div",
-        )
+        let top = CommandHost::cursor_box(cm, range.head).top + 5.0
+        CommandHost::hit_test(cm, CommandHost::line_right_edge(cm), top)
       },
       origin="+move",
     )
@@ -194,8 +191,8 @@ fn init_commands() -> Unit {
   define_command("goLineLeft", cm => {
     cm.extend_selections_by(
       range => {
-        let top = cm.cursor_coords(pos=range.head, mode="div").top + 5.0
-        cm.coords_char(0.0, top, mode="div")
+        let top = CommandHost::cursor_box(cm, range.head).top + 5.0
+        CommandHost::hit_test(cm, 0.0, top)
       },
       origin="+move",
     )
@@ -203,8 +200,8 @@ fn init_commands() -> Unit {
   define_command("goLineLeftSmart", cm => {
     cm.extend_selections_by(
       range => {
-        let top = cm.cursor_coords(pos=range.head, mode="div").top + 5.0
-        let pos = cm.coords_char(0.0, top, mode="div")
+        let top = CommandHost::cursor_box(cm, range.head).top + 5.0
+        let pos = CommandHost::hit_test(cm, 0.0, top)
         if pos.ch < non_ws_re.search(cm.doc.get_line(pos.line).unwrap_or("")) {
           line_start_smart(cm, range.head)
         } else {

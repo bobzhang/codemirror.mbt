@@ -231,10 +231,11 @@ fn move_visually(
 /// Helper for deleting text near the selection(s), used to implement
 /// backspace, delete, and similar functionality.
 pub fn delete_near_selection(
-  cm : Editor,
+  host : &CommandHost,
   compute : (Range) -> (Pos, Pos),
 ) -> Unit {
-  let ranges = cm.doc.sel.ranges
+  let doc = host.doc()
+  let ranges = doc.sel.ranges
   let kill : Array[(Pos, Pos)] = []
   // Build up a set of ranges to kill first, merging overlapping ranges.
   for r in ranges {
@@ -249,11 +250,11 @@ pub fn delete_near_selection(
     kill.push(to_kill)
   }
   // Next, remove those actual ranges.
-  run_in_op(cm, () => {
+  host.run_op(() => {
     for i = kill.length() - 1; i >= 0; i = i - 1 {
-      replace_range_inner(cm.doc, [""], kill[i].0, kill[i].1, Some("+delete"))
+      replace_range_inner(doc, [""], kill[i].0, kill[i].1, Some("+delete"))
     }
-    ensure_cursor_visible(cm)
+    host.ensure_cursor_visible()
   })
 }
 
@@ -265,15 +266,27 @@ pub fn Editor::find_pos_h(
   unit : String,
   visually~ : Bool = false,
 ) -> Pos {
+  find_pos_h_by(self, from, amount, unit, visually)
+}
+
+///|
+/// `amount` steps of horizontal motion (negative to go left).
+fn find_pos_h_by(
+  host : &CommandHost,
+  from : Pos,
+  amount : Int32,
+  unit : String,
+  visually : Bool,
+) -> Pos {
   let mut dir = 1
   let mut amount = amount
   if amount < 0 {
     dir = -1
     amount = -amount
   }
-  let mut cur = clip_pos(self.doc, from)
+  let mut cur = clip_pos(host.doc(), from)
   for _ in 0..<amount {
-    cur = find_pos_h(self, cur, dir, unit, visually)
+    cur = find_pos_h(host, cur, dir, unit, visually)
     if cur.hit_side {
       break
     }
@@ -283,17 +296,18 @@ pub fn Editor::find_pos_h(
 
 ///|
 pub fn Editor::move_h(self : Editor, dir : Int32, unit : String) -> Unit {
-  self.op(() => {
-    self.extend_selections_by(
+  move_h(self, dir, unit)
+}
+
+///|
+/// Move each cursor horizontally, or collapse each selection to its side.
+fn move_h(host : &CommandHost, dir : Int32, unit : String) -> Unit {
+  host.run_op(() => {
+    let doc = host.doc()
+    doc.extend_selections_by(
       range => {
-        if self.display.shift || self.doc.extending || range.empty() {
-          find_pos_h(
-            self,
-            range.head,
-            dir,
-            unit,
-            self.options.rtl_move_visually,
-          )
+        if host.shift_held() || doc.extending || range.empty() {
+          find_pos_h(host, range.head, dir, unit, host.rtl_move_visually())
         } else if dir < 0 {
           range.from()
         } else {
@@ -307,14 +321,20 @@ pub fn Editor::move_h(self : Editor, dir : Int32, unit : String) -> Unit {
 
 ///|
 pub fn Editor::delete_h(self : Editor, dir : Int32, unit : String) -> Unit {
-  self.op(() => {
-    let sel = self.doc.sel
-    let doc = self.doc
+  delete_h(self, dir, unit)
+}
+
+///|
+/// Delete the selections, or from each cursor by one unit.
+fn delete_h(host : &CommandHost, dir : Int32, unit : String) -> Unit {
+  host.run_op(() => {
+    let doc = host.doc()
+    let sel = doc.sel
     if sel.something_selected() {
       doc.replace_selection("", origin="+delete")
     } else {
-      delete_near_selection(self, range => {
-        let other = find_pos_h(self, range.head, dir, unit, false)
+      delete_near_selection(host, range => {
+        let other = find_pos_h(host, range.head, dir, unit, false)
         if dir < 0 {
           (other, range.head)
         } else {
@@ -333,6 +353,19 @@ pub fn Editor::find_pos_v(
   unit : String,
   goal_column? : Double,
 ) -> Pos {
+  find_pos_v_by(self, from, amount, unit, goal_column)
+}
+
+///|
+/// `amount` steps of vertical motion (negative to go up), keeping the goal
+/// column if given.
+fn find_pos_v_by(
+  host : &CommandHost,
+  from : Pos,
+  amount : Int32,
+  unit : String,
+  goal_column : Double?,
+) -> Pos {
   let mut dir = 1
   let mut x = goal_column
   let mut amount = amount
@@ -340,14 +373,14 @@ pub fn Editor::find_pos_v(
     dir = -1
     amount = -amount
   }
-  let mut cur = clip_pos(self.doc, from)
+  let mut cur = clip_pos(host.doc(), from)
   for _ in 0..<amount {
-    let coords = cursor_coords(self, cur, "div")
+    let coords = host.cursor_box(cur)
     match x {
       None => x = Some(coords.left)
       Some(xv) => coords.left = xv
     }
-    cur = find_pos_v(self, coords, dir, unit)
+    cur = find_pos_v(host, coords, dir, unit)
     if cur.hit_side {
       break
     }
@@ -357,10 +390,17 @@ pub fn Editor::find_pos_v(
 
 ///|
 pub fn Editor::move_v(self : Editor, dir : Int32, unit : String) -> Unit {
-  self.op(() => {
-    let doc = self.doc
+  move_v(self, dir, unit)
+}
+
+///|
+/// Move each cursor vertically, keeping goal columns, or collapse each
+/// selection to its side.
+fn move_v(host : &CommandHost, dir : Int32, unit : String) -> Unit {
+  host.run_op(() => {
+    let doc = host.doc()
     let goals = []
-    let collapse = !self.display.shift &&
+    let collapse = !host.shift_held() &&
       !doc.extending &&
       doc.sel.something_selected()
     doc.extend_selections_by(
@@ -368,18 +408,15 @@ pub fn Editor::move_v(self : Editor, dir : Int32, unit : String) -> Unit {
         if collapse {
           return if dir < 0 { range.from() } else { range.to() }
         }
-        let head_pos = cursor_coords(self, range.head, "div")
+        let head_pos = host.cursor_box(range.head)
         match range.goal_column {
           Some(g) => head_pos.left = g
           None => ()
         }
         goals.push(head_pos.left)
-        let pos = find_pos_v(self, head_pos, dir, unit)
+        let pos = find_pos_v(host, head_pos, dir, unit)
         if unit == "page" && physical_equal(range, doc.sel.primary()) {
-          add_to_scroll_top(
-            self,
-            char_coords(self, pos, "div").top - head_pos.top,
-          )
+          host.scroll_by(host.char_box(pos).top - head_pos.top)
         }
         pos
       },
@@ -398,20 +435,26 @@ pub fn Editor::move_v(self : Editor, dir : Int32, unit : String) -> Unit {
 ///|
 /// Find the word at the given position (as returned by coordsChar).
 pub fn Editor::find_word_at(self : Editor, pos : Pos) -> Range {
-  let doc = self.doc
+  find_word_at(self, pos)
+}
+
+///|
+/// The word (or run of whitespace or punctuation) around a position.
+fn find_word_at(host : &CommandHost, pos : Pos) -> Range {
+  let doc = host.doc()
   let line = get_line(doc, pos.line).text
   let mut start = pos.ch
   let mut end = pos.ch
   if line != "" {
-    let helper = self.get_helper(pos, "wordChars").map(@js.RegExp::from_jsval)
+    let word_char = host.word_char(pos)
     if (pos.sticky == Some(Before) || end == line.length()) && start != 0 {
       start -= 1
     } else {
       end += 1
     }
     let start_char = char_at(line, start)
-    let check : (String) -> Bool = if is_word_char(start_char, helper?) {
-      ch => is_word_char(ch, helper?)
+    let check : (String) -> Bool = if word_char(start_char) {
+      word_char
     } else if space_char_re.matches(start_char) {
       ch => space_char_re.matches(ch)
     } else {

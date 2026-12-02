@@ -73,6 +73,31 @@ pub impl CommandHost for Editor with fn scroll_by(self, dy) {
 }
 
 ///|
+pub impl CommandHost for Editor with fn line_right_edge(self) {
+  self.display.line_div.offset_width() + 100.0
+}
+
+///|
+pub impl CommandHost for Editor with fn run_op(self, f) {
+  self.op(f)
+}
+
+///|
+pub impl CommandHost for Editor with fn shift_held(self) {
+  self.display.shift
+}
+
+///|
+pub impl CommandHost for Editor with fn rtl_move_visually(self) {
+  self.options.rtl_move_visually
+}
+
+///|
+pub impl CommandHost for Editor with fn ensure_cursor_visible(self) {
+  ensure_cursor_visible(self)
+}
+
+///|
 pub impl CommandHost for Editor with fn layout_line(self, line) {
   { cm: self, line, prepared: prepare_measure_for_line(self, line), }
 }
