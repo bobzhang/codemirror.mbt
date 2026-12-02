@@ -486,11 +486,14 @@ fn handle_js(widget : Widget) -> JsVal {
 }
 
 ///|
-fn build_key_map(completion : Completion, widget : Widget) -> @core.KeyMap {
+fn build_key_map(
+  completion : Completion,
+  widget : Widget,
+) -> @core.KeyMap[@core.Editor] {
   let move_focus = (n : Int32, avoid_wrap : Bool) => {
     widget.change_active(widget.selected_hint + n, avoid_wrap~)
   }
-  let base : Map[String, @core.KeyBinding] = {
+  let base : Map[String, @core.KeyBinding[@core.Editor]] = {
     "Up": Fn(_ => move_focus(-1, false)),
     "Down": Fn(_ => move_focus(1, false)),
     "PageUp": Fn(_ => move_focus(-widget.screen_amount() + 1, true)),
@@ -506,14 +509,14 @@ fn build_key_map(completion : Completion, widget : Widget) -> @core.KeyMap {
     base["Ctrl-N"] = Fn(_ => move_focus(1, false))
   }
   let custom = opt(completion.options, "customKeys")
-  let ours : Map[String, @core.KeyBinding] = if custom.truthy() {
+  let ours : Map[String, @core.KeyBinding[@core.Editor]] = if custom.truthy() {
     Map([])
   } else {
     base
   }
   let handle = handle_js(widget)
   let add_binding = (key : String, val : JsVal) => {
-    let bound : @core.KeyBinding = if !val.is_string() {
+    let bound : @core.KeyBinding[@core.Editor] = if !val.is_string() {
       Fn(cm => {
         let r = val.call2(ed(cm), handle)
         if r.strict_eq(@jsapi.js_pass()) {

@@ -219,47 +219,53 @@ pub fn EditorState::ext(self : EditorState) -> Map[String, @js.JsVal] {
 }
 
 ///|
-pub fn EditorState::key_maps(self : EditorState) -> Array[KeyMap] {
+pub fn EditorState::key_maps(self : EditorState) -> Array[KeyMap[Editor]] {
   self.key_maps
 }
 
 ///|
-pub fn KeyMap::bindings(self : KeyMap) -> Map[String, KeyBinding] {
+pub fn[H] KeyMap::bindings(self : KeyMap[H]) -> Map[String, KeyBinding[H]] {
   self.bindings
 }
 
 ///|
-pub fn KeyMap::fallthrough(self : KeyMap) -> Array[KeyMapRef] {
+pub fn[H] KeyMap::fallthrough(self : KeyMap[H]) -> Array[KeyMapRef[H]] {
   self.fallthrough
 }
 
 ///|
-pub fn KeyMap::set_call(
-  self : KeyMap,
-  f : (String, Editor) -> KeyBinding?,
+pub fn[H] KeyMap::set_call(
+  self : KeyMap[H],
+  f : (String, H) -> KeyBinding[H]?,
 ) -> Unit {
   self.call = Some(f)
 }
 
 ///|
-pub fn KeyMap::set_dyn_fallthrough(
-  self : KeyMap,
-  f : () -> Array[KeyMapRef],
+pub fn[H] KeyMap::set_dyn_fallthrough(
+  self : KeyMap[H],
+  f : () -> Array[KeyMapRef[H]],
 ) -> Unit {
   self.dyn_fallthrough = Some(f)
 }
 
 ///|
-pub fn KeyMap::set_attach(self : KeyMap, f : (Editor, KeyMap?) -> Unit) -> Unit {
+pub fn[H] KeyMap::set_attach(
+  self : KeyMap[H],
+  f : (H, KeyMap[H]?) -> Unit,
+) -> Unit {
   self.attach = Some(f)
 }
 
 ///|
-pub fn KeyMap::set_detach(self : KeyMap, f : (Editor, KeyMap?) -> Unit) -> Unit {
+pub fn[H] KeyMap::set_detach(
+  self : KeyMap[H],
+  f : (H, KeyMap[H]?) -> Unit,
+) -> Unit {
   self.detach = Some(f)
 }
 
 ///|
-pub fn KeyMap::name(self : KeyMap) -> String? {
+pub fn[H] KeyMap::name(self : KeyMap[H]) -> String? {
   self.name
 }

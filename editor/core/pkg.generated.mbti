@@ -45,7 +45,7 @@ pub fn define_init_hook((Editor) -> Unit) -> Unit
 
 pub fn define_input_style(String, (Editor) -> &InputStyle) -> Unit
 
-pub fn define_key_map(String, KeyMap) -> Unit
+pub fn define_key_map(String, KeyMap[Editor]) -> Unit
 
 pub fn define_option(String, @json.Json, handler? : (Editor, @json.Json, @json.Json?) -> Unit, not_on_init? : Bool) -> Unit
 
@@ -77,7 +77,7 @@ pub let gecko : Bool
 
 pub fn get_command(String) -> ((Editor) -> Unit raise)?
 
-pub fn get_key_map_by_name(String) -> KeyMap?
+pub fn get_key_map_by_name(String) -> KeyMap[Editor]?
 
 pub fn get_registered_helper(String, String) -> @js.JsVal?
 
@@ -107,7 +107,7 @@ pub let mac_ge_mountain_lion : Bool
 
 pub let mobile : Bool
 
-pub fn normalize_key_map(KeyMap) -> KeyMap
+pub fn[H] normalize_key_map(KeyMap[H]) -> KeyMap[H]
 
 pub fn normalize_selection(Editor?, Array[@selection.Range], Int32) -> @model.Selection
 
@@ -141,7 +141,7 @@ pub fn select_input(@js.Node) -> Unit
 
 pub fn set_command_resolver((String) -> ((Editor) -> Unit raise)?) -> Unit
 
-pub fn set_keymap_resolver((String) -> KeyMap?) -> Unit
+pub fn set_keymap_resolver((String) -> KeyMap[Editor]?) -> Unit
 
 pub fn signal_dom_event(Editor, @js.Event, override_? : String) -> Bool
 
@@ -163,6 +163,17 @@ pub let windows : Bool
 pub(all) suberror Pass
 
 // Types and methods
+pub struct CommandTable[H] {
+  commands : Map[String, (H) -> Unit raise]
+  mut resolver : ((String) -> ((H) -> Unit raise)?)?
+}
+pub fn[H] CommandTable::find(Self[H], String) -> ((H) -> Unit raise)?
+pub fn[H] CommandTable::get(Self[H], String) -> ((H) -> Unit raise)?
+pub fn[H] CommandTable::names(Self[H]) -> Array[String]
+pub fn[H] CommandTable::new() -> Self[H]
+pub fn[H] CommandTable::set(Self[H], String, (H) -> Unit raise) -> Unit
+pub fn[H] CommandTable::set_resolver(Self[H], (String) -> ((H) -> Unit raise)?) -> Unit
+
 pub struct Composing {
   start : @selection.Pos
   mut range : @model.TextMarker
@@ -317,7 +328,7 @@ pub struct Editor {
   mut cur_op : Operation?
   emitter : @model.Emitter[EvArg]
 }
-pub fn Editor::add_key_map(Self, KeyMap, bottom? : Bool) -> Unit
+pub fn Editor::add_key_map(Self, KeyMap[Self], bottom? : Bool) -> Unit
 pub fn Editor::add_key_map_named(Self, String, bottom? : Bool) -> Unit
 pub fn Editor::add_line_class(Self, @model.LineRef, String, String) -> @model.Line?
 pub fn Editor::add_line_widget(Self, @model.LineRef, @js.Node, cover_gutter? : Bool, no_h_scroll? : Bool, above? : Bool, handle_mouse_events? : Bool, insert_at? : Int32, class_name? : String, height? : Double) -> @model.LineWidget
@@ -397,7 +408,7 @@ pub fn Editor::phrase(Self, String) -> String
 pub fn Editor::pos_from_index(Self, Int32) -> @selection.Pos
 pub fn Editor::redo(Self) -> Unit
 pub fn Editor::refresh(Self) -> Unit
-pub fn Editor::remove_key_map(Self, KeyMap) -> Bool
+pub fn Editor::remove_key_map(Self, KeyMap[Self]) -> Bool
 pub fn Editor::remove_key_map_named(Self, String) -> Bool
 pub fn Editor::remove_line_class(Self, @model.LineRef, String, cls? : String) -> @model.Line?
 pub fn Editor::remove_overlay(Self, @mode.Mode) -> Unit
@@ -414,7 +425,7 @@ pub fn Editor::scroll_to(Self, x? : Double, y? : Double) -> Unit
 pub fn Editor::set_bookmark(Self, @selection.Pos, widget? : @js.Node, insert_left? : Bool) -> @model.TextMarker
 pub fn Editor::set_configure_mouse(Self, ((Self, String, @js.Event) -> MouseConfig)?) -> Unit
 pub fn Editor::set_cursor(Self, @selection.Pos, scroll? : Bool, origin? : String) -> Unit
-pub fn Editor::set_extra_keys(Self, KeyMap?) -> Unit
+pub fn Editor::set_extra_keys(Self, KeyMap[Self]?) -> Unit
 pub fn Editor::set_gutter_marker(Self, @model.LineRef, String, @js.Node?) -> @model.Line?
 pub fn Editor::set_line_number_formatter(Self, (Int32) -> String) -> Unit
 pub fn Editor::set_option(Self, String, @json.Json) -> Unit
@@ -441,7 +452,7 @@ pub fn Editor::win(Self) -> @js.Window
 pub impl CommandHost for Editor
 
 pub struct EditorState {
-  key_maps : Array[KeyMap]
+  key_maps : Array[KeyMap[Editor]]
   overlays : Array[@model.Overlay]
   mut mode_gen : Int32
   mut overwrite : Bool
@@ -461,7 +472,7 @@ pub struct EditorState {
 }
 pub fn EditorState::ext(Self) -> Map[String, @js.JsVal]
 pub fn EditorState::focused(Self) -> Bool
-pub fn EditorState::key_maps(Self) -> Array[KeyMap]
+pub fn EditorState::key_maps(Self) -> Array[KeyMap[Editor]]
 pub fn EditorState::key_seq(Self) -> String?
 pub fn EditorState::overlays(Self) -> Array[@model.Overlay]
 pub fn EditorState::overwrite(Self) -> Bool
@@ -492,37 +503,48 @@ pub struct GutterSpec {
 }
 pub fn GutterSpec::class_name(Self) -> String
 
-pub(all) enum KeyBinding {
+pub(all) enum KeyBinding[H] {
   Cmd(String)
-  Fn((Editor) -> Unit raise)
+  Fn((H) -> Unit raise)
   Disabled
   Multi
 }
 
-pub struct KeyMap {
-  bindings : Map[String, KeyBinding]
-  mut fallthrough : Array[KeyMapRef]
-  mut dyn_fallthrough : (() -> Array[KeyMapRef])?
-  mut attach : ((Editor, KeyMap?) -> Unit)?
-  mut detach : ((Editor, KeyMap?) -> Unit)?
-  mut call : ((String, Editor) -> KeyBinding?)?
+pub struct KeyMap[H] {
+  bindings : Map[String, KeyBinding[H]]
+  mut fallthrough : Array[KeyMapRef[H]]
+  mut dyn_fallthrough : (() -> Array[KeyMapRef[H]])?
+  mut attach : ((H, KeyMap[H]?) -> Unit)?
+  mut detach : ((H, KeyMap[H]?) -> Unit)?
+  mut call : ((String, H) -> KeyBinding[H]?)?
   mut name : String?
 }
-pub fn KeyMap::bindings(Self) -> Map[String, KeyBinding]
-pub fn KeyMap::fallthrough(Self) -> Array[KeyMapRef]
-pub fn KeyMap::from_json(@json.Json) -> Self?
-pub fn KeyMap::name(Self) -> String?
-pub fn KeyMap::new(Map[String, KeyBinding], fallthrough? : Array[KeyMapRef], name? : String) -> Self
-pub fn KeyMap::of_commands(Array[(String, String)], fallthrough? : Array[String]) -> Self
-pub fn KeyMap::set_attach(Self, (Editor, Self?) -> Unit) -> Unit
-pub fn KeyMap::set_call(Self, (String, Editor) -> KeyBinding?) -> Unit
-pub fn KeyMap::set_detach(Self, (Editor, Self?) -> Unit) -> Unit
-pub fn KeyMap::set_dyn_fallthrough(Self, () -> Array[KeyMapRef]) -> Unit
+pub fn[H] KeyMap::bindings(Self[H]) -> Map[String, KeyBinding[H]]
+pub fn[H] KeyMap::fallthrough(Self[H]) -> Array[KeyMapRef[H]]
+pub fn[H] KeyMap::from_json(@json.Json) -> Self[H]?
+pub fn[H] KeyMap::name(Self[H]) -> String?
+pub fn[H] KeyMap::new(Map[String, KeyBinding[H]], fallthrough? : Array[KeyMapRef[H]], name? : String) -> Self[H]
+pub fn[H] KeyMap::of_commands(Array[(String, String)], fallthrough? : Array[String]) -> Self[H]
+pub fn[H] KeyMap::set_attach(Self[H], (H, Self[H]?) -> Unit) -> Unit
+pub fn[H] KeyMap::set_call(Self[H], (String, H) -> KeyBinding[H]?) -> Unit
+pub fn[H] KeyMap::set_detach(Self[H], (H, Self[H]?) -> Unit) -> Unit
+pub fn[H] KeyMap::set_dyn_fallthrough(Self[H], () -> Array[KeyMapRef[H]]) -> Unit
 
-pub(all) enum KeyMapRef {
+pub(all) enum KeyMapRef[H] {
   Named(String)
-  Inline(KeyMap)
+  Inline(KeyMap[H])
 }
+
+pub struct KeyMapTable[H] {
+  maps : Map[String, KeyMap[H]]
+  mut resolver : ((String) -> KeyMap[H]?)?
+}
+pub fn[H] KeyMapTable::get(Self[H], String) -> KeyMap[H]?
+pub fn[H] KeyMapTable::names(Self[H]) -> Array[String]
+pub fn[H] KeyMapTable::new() -> Self[H]
+pub fn[H] KeyMapTable::resolve(Self[H], KeyMapRef[H]) -> KeyMap[H]?
+pub fn[H] KeyMapTable::set(Self[H], String, KeyMap[H]) -> Unit
+pub fn[H] KeyMapTable::set_resolver(Self[H], (String) -> KeyMap[H]?) -> Unit
 
 pub struct LineBuilder {
   pre : @js.Node
@@ -648,7 +670,7 @@ pub(all) struct Options {
   mut whole_line_update_before : Bool
   mut theme : String
   mut key_map : String
-  mut extra_keys : KeyMap?
+  mut extra_keys : KeyMap[Editor]?
   mut configure_mouse : ((Editor, String, @js.Event) -> MouseConfig)?
   mut line_wrapping : Bool
   mut gutters : Array[GutterSpec]
@@ -750,7 +772,7 @@ pub struct VisibleLines {
 }
 
 // Type aliases
-pub type Command = (Editor) -> Unit raise
+pub type Command[H] = (H) -> Unit raise
 
 pub type Handler = (Array[EvArg]) -> Unit
 

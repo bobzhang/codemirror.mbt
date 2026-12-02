@@ -44,7 +44,7 @@ pub fn Editor::cur_op(self : Editor) -> Operation? {
 ///|
 pub fn Editor::add_key_map(
   self : Editor,
-  map : KeyMap,
+  map : KeyMap[Editor],
   bottom~ : Bool = false,
 ) -> Unit {
   if bottom {
@@ -67,7 +67,7 @@ pub fn Editor::add_key_map_named(
 }
 
 ///|
-pub fn Editor::remove_key_map(self : Editor, map : KeyMap) -> Bool {
+pub fn Editor::remove_key_map(self : Editor, map : KeyMap[Editor]) -> Bool {
   let maps = self.state.key_maps
   for i, m in maps {
     if physical_equal(m, map) {

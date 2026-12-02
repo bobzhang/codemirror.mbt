@@ -187,7 +187,7 @@ fn init {
           }
         _ => "Enter"
       }
-      let bindings : Map[String, @core.KeyBinding] = Map([])
+      let bindings : Map[String, @core.KeyBinding[@core.Editor]] = Map([])
       bindings[key] = Fn(continue_comment)
       cm.add_key_map(@core.KeyMap::new(bindings, name="continueComment"))
     }
