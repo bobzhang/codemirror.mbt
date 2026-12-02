@@ -306,7 +306,7 @@ pub fn match_brackets(
         cm.mark_text(
           m.from,
           Pos::new(m.from.line, m.from.ch + 1),
-          options=@core.MarkOptions::new(class_name=style),
+          options=@model.MarkOptions::new(class_name=style),
         ),
       )
       match m.to {
@@ -316,7 +316,7 @@ pub fn match_brackets(
             cm.mark_text(
               to,
               Pos::new(to.line, to.ch + 1),
-              options=@core.MarkOptions::new(class_name=style),
+              options=@model.MarkOptions::new(class_name=style),
             ),
           )
         _ => ()

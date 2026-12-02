@@ -71,7 +71,7 @@ fn has_before_change(doc : Doc) -> Bool {
 ///|
 /// Apply a change to a document, and add it to the document's history, and
 /// propagate it to all linked documents.
-fn make_change(
+pub fn make_change(
   doc : Doc,
   change : ChangeObj,
   ignore_read_only~ : Bool = false,
@@ -381,7 +381,7 @@ fn make_change_single_doc(
 }
 
 ///|
-fn replace_range_inner(
+pub fn replace_range_inner(
   doc : Doc,
   code : Array[String],
   from : Pos,

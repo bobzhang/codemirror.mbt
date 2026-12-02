@@ -24,12 +24,12 @@ fn reg_change(
   cm.cur_op.unwrap().view_changed = true
   if from >= display.view_to {
     // Change after
-    if saw_collapsed_spans.val && visual_line_no(cm.doc, from) < display.view_to {
+    if saw_collapsed_spans() && visual_line_no(cm.doc, from) < display.view_to {
       reset_view(cm)
     }
   } else if to <= display.view_from {
     // Change before
-    if saw_collapsed_spans.val &&
+    if saw_collapsed_spans() &&
       visual_line_end_no(cm.doc, to + lendiff) > display.view_from {
       reset_view(cm)
     } else {
@@ -143,7 +143,7 @@ fn view_cutting_point(
 ) -> (Int32, Int32)? {
   let mut index = find_view_index(cm, old_n)
   let view = cm.display.view
-  if !saw_collapsed_spans.val || new_n == cm.doc.first + cm.doc.size() {
+  if !saw_collapsed_spans() || new_n == cm.doc.first + cm.doc.size() {
     return Some((index, new_n))
   }
   let mut old_n = old_n

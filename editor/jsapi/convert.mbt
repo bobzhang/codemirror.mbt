@@ -165,22 +165,22 @@ fn coords_to(c : @core.Coords) -> JsVal {
 }
 
 ///|
-fn line_to(l : @core.Line) -> JsVal {
+fn line_to(l : @model.Line) -> JsVal {
   j("wrapLine").call1(JsVal::wrap(l))
 }
 
 ///|
-fn line_of(v : JsVal) -> @core.Line {
+fn line_of(v : JsVal) -> @model.Line {
   v.unsafe_cast()
 }
 
 ///|
-fn doc_to(d : @core.Doc) -> JsVal {
+fn doc_to(d : @model.Doc) -> JsVal {
   j("wrapDoc").call1(JsVal::wrap(d))
 }
 
 ///|
-fn doc_of(v : JsVal) -> @core.Doc {
+fn doc_of(v : JsVal) -> @model.Doc {
   v.unsafe_cast()
 }
 
@@ -195,27 +195,27 @@ fn ed_to(cm : @core.Editor) -> JsVal {
 }
 
 ///|
-fn marker_to(m : @core.TextMarker) -> JsVal {
+fn marker_to(m : @model.TextMarker) -> JsVal {
   j("wrapMarker").call1(JsVal::wrap(m))
 }
 
 ///|
-fn marker_of(v : JsVal) -> @core.TextMarker {
+fn marker_of(v : JsVal) -> @model.TextMarker {
   v.unsafe_cast()
 }
 
 ///|
-fn widget_to(w : @core.LineWidget) -> JsVal {
+fn widget_to(w : @model.LineWidget) -> JsVal {
   j("wrapWidget").call1(JsVal::wrap(w))
 }
 
 ///|
-fn widget_of(v : JsVal) -> @core.LineWidget {
+fn widget_of(v : JsVal) -> @model.LineWidget {
   v.unsafe_cast()
 }
 
 ///|
-fn change_to(c : @core.ChangeObj) -> JsVal {
+fn change_to(c : @model.ChangeObj) -> JsVal {
   let o = JsVal::object()
   o.set("from", pos_to(c.from()))
   o.set("to", pos_to(c.to()))
@@ -252,7 +252,7 @@ extern "js" fn make_before_change(
   #|}
 
 ///|
-fn before_change_to(bc : @core.BeforeChange) -> JsVal {
+fn before_change_to(bc : @model.BeforeChange) -> JsVal {
   make_before_change(
     pos_to(bc.from()),
     pos_to(bc.to()),
@@ -303,7 +303,7 @@ fn ranges_of(v : JsVal) -> Array[@selection.Range] {
 }
 
 ///|
-fn before_sel_to(bs : @core.BeforeSelectionChange) -> JsVal {
+fn before_sel_to(bs : @model.BeforeSelectionChange) -> JsVal {
   make_before_sel(
     js_array(bs.ranges().map(range_to)),
     js_opt_str(bs.origin()),
@@ -312,7 +312,7 @@ fn before_sel_to(bs : @core.BeforeSelectionChange) -> JsVal {
 }
 
 ///|
-fn doc_ev_arg_to(a : @core.DocEvArg) -> JsVal {
+fn doc_ev_arg_to(a : @model.DocEvArg) -> JsVal {
   match a {
     DocArg(d) => doc_to(d)
     Change(c) => change_to(c)

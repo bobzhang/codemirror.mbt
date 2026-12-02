@@ -10,9 +10,6 @@ pub struct Selection {
 }
 
 ///|
-using @selection {type Pos, type Range, cmp, copy_pos, equal_cursor_pos}
-
-///|
 pub fn Selection::new(ranges : Array[Range], prim_index : Int32) -> Selection {
   { ranges, prim_index, copied: false, }
 }

@@ -5,7 +5,7 @@ fn install_doc(b : BridgeBuilder) -> Unit {
   b.add(
     "newDoc",
     w5((text, mode, first, sep, dir) => {
-      let d = @core.Doc::new(
+      let d = @model.Doc::new(
         text.as_string(),
         mode=@mode.ModeSpec::from_json(mode_json_of(mode)),
         first_line=first.as_int(),
@@ -19,7 +19,7 @@ fn install_doc(b : BridgeBuilder) -> Unit {
     "docIter",
     w4((mb, from, to, op) => {
       let d = doc_of(mb)
-      let f = (l : @core.Line) => op.call1(line_to(l)).truthy()
+      let f = (l : @model.Line) => op.call1(line_to(l)).truthy()
       if from.is_nullish() {
         d.iter_all(f)
       } else {
@@ -281,7 +281,7 @@ fn install_doc(b : BridgeBuilder) -> Unit {
           if value.is_nullish() {
             None
           } else {
-            Some(@core.ViewNode::of_node(@js.Node::from_jsval(value)))
+            Some(@model.ViewNode::of_node(@js.Node::from_jsval(value)))
           },
         ),
       )
@@ -318,7 +318,7 @@ fn install_doc(b : BridgeBuilder) -> Unit {
       let bo = (k : String) => opts.get(k).truthy()
       let w = doc_of(mb).add_line_widget(
         line_ref_of(n, h),
-        @core.ViewNode::of_node(@js.Node::from_jsval(node)),
+        @model.ViewNode::of_node(@js.Node::from_jsval(node)),
         cover_gutter=bo("coverGutter"),
         no_h_scroll=bo("noHScroll"),
         above=bo("above"),

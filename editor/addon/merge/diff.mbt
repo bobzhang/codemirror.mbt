@@ -2,7 +2,10 @@
 // from the diff_match_patch library (`window.diff_match_patch`).
 
 ///|
-using @core {type Editor, type TextMarker, type Line, type LineWidget}
+using @core {type Editor}
+
+///|
+using @model {type TextMarker, type Line, type LineWidget}
 
 ///|
 using @selection {type Pos}

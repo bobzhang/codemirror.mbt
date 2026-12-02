@@ -1,9 +1,6 @@
 // Unicode bidirectional ordering (part of the port of src/util/bidi.js).
 
 ///|
-using @selection {type Sticky}
-
-///|
 /// Cached bidi ordering of a line.
 pub(all) enum BidiOrder {
   NotComputed
@@ -335,4 +332,17 @@ pub fn bidi_ordering(str : String, direction : String) -> BidiOrder {
     order.rev_in_place()
   }
   Parts(order)
+}
+
+///|
+/// Get the bidi ordering for the given line (and cache it).
+pub fn get_order(line : Line, direction : String) -> BidiOrder {
+  match line.order {
+    NotComputed => {
+      let o = bidi_ordering(line.text, direction)
+      line.order = o
+      o
+    }
+    o => o
+  }
 }

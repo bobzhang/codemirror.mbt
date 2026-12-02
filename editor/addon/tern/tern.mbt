@@ -3,7 +3,10 @@
 // touches CodeMirror. Tern's requests and responses are kept as JS values.
 
 ///|
-using @core {type Editor, type Doc, type Handler, type DocHandler}
+using @core {type Editor, type Handler}
+
+///|
+using @model {type Doc, type DocHandler}
 
 ///|
 using @selection {type Pos}

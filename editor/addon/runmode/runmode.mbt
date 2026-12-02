@@ -20,7 +20,7 @@ pub fn run_mode(
   state? : &@mode.ModeState,
 ) -> Unit {
   let mode = @mode.get_mode(config, spec)
-  let lines = @core.split_lines_auto(text)
+  let lines = @model.split_lines_auto(text)
   let state = match state {
     Some(s) => s
     None => @mode.start_state(mode)

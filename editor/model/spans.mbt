@@ -4,7 +4,14 @@
 let saw_read_only_spans : Ref[Bool] = { val: false, }
 
 ///|
-let saw_collapsed_spans : Ref[Bool] = { val: false, }
+let collapsed_spans_seen : Ref[Bool] = { val: false, }
+
+///|
+/// Whether any document has had a collapsed marker, which makes lines hidden
+/// or joined. Until then, the visual-line queries can skip the span scan.
+pub fn saw_collapsed_spans() -> Bool {
+  collapsed_spans_seen.val
+}
 
 ///|
 fn get_marked_span_for(
@@ -398,7 +405,7 @@ fn extra_right(marker : TextMarker) -> Int32 {
 ///|
 /// Returns a number indicating which of two overlapping collapsed spans is
 /// larger (and thus includes the other).
-fn compare_collapsed_markers(a : TextMarker, b : TextMarker) -> Int32 {
+pub fn compare_collapsed_markers(a : TextMarker, b : TextMarker) -> Int32 {
   let len_diff = a.lines.length() - b.lines.length()
   if len_diff != 0 {
     return len_diff
@@ -424,7 +431,7 @@ fn compare_collapsed_markers(a : TextMarker, b : TextMarker) -> Int32 {
 
 ///|
 fn collapsed_span_at_side(line : Line, start : Bool) -> TextMarker? {
-  if !saw_collapsed_spans.val {
+  if !collapsed_spans_seen.val {
     return None
   }
   guard line.marked_spans is Some(sps) else { return None }
@@ -453,8 +460,8 @@ fn collapsed_span_at_end(line : Line) -> TextMarker? {
 }
 
 ///|
-fn collapsed_span_around(line : Line, ch : Int32) -> TextMarker? {
-  if !saw_collapsed_spans.val {
+pub fn collapsed_span_around(line : Line, ch : Int32) -> TextMarker? {
+  if !collapsed_spans_seen.val {
     return None
   }
   guard line.marked_spans is Some(sps) else { return None }
@@ -490,7 +497,7 @@ fn conflicting_collapsed_range(
   marker : TextMarker,
 ) -> Bool {
   let line = get_line(doc, line_no)
-  if !saw_collapsed_spans.val {
+  if !collapsed_spans_seen.val {
     return false
   }
   guard line.marked_spans is Some(sps) else { return false }
@@ -547,7 +554,7 @@ pub fn visual_line_end(line : Line) -> Line {
 ///|
 /// Returns the logical lines that continue the visual line started by the
 /// argument, or None.
-fn visual_line_continued(line : Line) -> Array[Line]? {
+pub fn visual_line_continued(line : Line) -> Array[Line]? {
   let mut line = line
   let lines = []
   while collapsed_span_at_end(line) is Some(merged) {
@@ -564,7 +571,7 @@ fn visual_line_continued(line : Line) -> Array[Line]? {
 ///|
 /// Get the line number of the start of the visual line that the given line
 /// number is part of.
-fn visual_line_no(doc : Doc, line_n : Int32) -> Int32 {
+pub fn visual_line_no(doc : Doc, line_n : Int32) -> Int32 {
   let line = get_line(doc, line_n)
   let vis = visual_line(line)
   if physical_equal(line, vis) {
@@ -577,7 +584,7 @@ fn visual_line_no(doc : Doc, line_n : Int32) -> Int32 {
 ///|
 /// Get the line number of the start of the next visual line after the
 /// given line.
-fn visual_line_end_no(doc : Doc, line_n : Int32) -> Int32 {
+pub fn visual_line_end_no(doc : Doc, line_n : Int32) -> Int32 {
   if line_n > doc.last_line() {
     return line_n
   }
@@ -593,8 +600,8 @@ fn visual_line_end_no(doc : Doc, line_n : Int32) -> Int32 {
 
 ///|
 /// Compute whether a line is hidden.
-fn line_is_hidden(doc : Doc, line : Line) -> Bool {
-  if !saw_collapsed_spans.val {
+pub fn line_is_hidden(doc : Doc, line : Line) -> Bool {
+  if !collapsed_spans_seen.val {
     return false
   }
   guard line.marked_spans is Some(sps) else { return false }
@@ -671,7 +678,7 @@ pub fn height_at_line(line_obj : Line) -> Double {
 ///|
 /// Compute the character length of a line, taking into account collapsed
 /// ranges that might hide parts, and join other lines onto it.
-fn line_length(line : Line) -> Int32 {
+pub fn line_length(line : Line) -> Int32 {
   if line.height == 0.0 {
     return 0
   }

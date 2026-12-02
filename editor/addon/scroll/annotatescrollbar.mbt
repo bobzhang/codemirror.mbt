@@ -176,7 +176,7 @@ pub fn Annotation::redraw(self : Annotation, compute~ : Bool = true) -> Unit {
     0.0
   }
   let mut cur_line : Int32? = None
-  let mut cur_line_obj : @core.Line? = None
+  let mut cur_line_obj : @model.Line? = None
   let get_y = (pos : Pos, top : Bool) => {
     if cur_line != Some(pos.line) {
       cur_line = Some(pos.line)

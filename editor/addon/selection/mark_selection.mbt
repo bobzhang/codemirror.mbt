@@ -35,7 +35,7 @@ fn cover_range(
     let mark = cm.mark_text(
       start,
       end,
-      options=@core.MarkOptions::new(class_name=st.style),
+      options=@model.MarkOptions::new(class_name=st.style),
     )
     match add_at {
       None => st.marks.push(mark)

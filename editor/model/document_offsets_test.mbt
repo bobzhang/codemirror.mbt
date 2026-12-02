@@ -1,6 +1,6 @@
 ///|
 test "document offsets follow a nonzero first line through edits and undo" {
-  let doc = @core.Doc::new("a😀\r\n\r\n尾", first_line=7, line_sep="\r\n")
+  let doc = @model.Doc::new("a😀\r\n\r\n尾", first_line=7, line_sep="\r\n")
   fn check(offset : Int32, line : Int32, ch : Int32, canonical : Int32) raise {
     let pos = doc.pos_from_index(offset)
     assert_eq((pos.line, pos.ch), (line, ch))
@@ -24,7 +24,7 @@ test "document offsets follow a nonzero first line through edits and undo" {
 ///|
 test "offsets traverse multiple leaves of the document tree" {
   let lines = Array::makei(1500, i => if i % 3 == 0 { "😀" } else { "" })
-  let doc = @core.Doc::from_lines(lines, first_line=70)
+  let doc = @model.Doc::from_lines(lines, first_line=70)
   let mut start = 0
   for i, line in lines {
     let pos = doc.pos_from_index(start)
@@ -40,7 +40,7 @@ test "offsets traverse multiple leaves of the document tree" {
 ///|
 test "tree-backed clipping agrees with standalone lines after an edit" {
   let lines = Array::makei(180, i => if i % 3 == 0 { "a😀" } else { "" })
-  let doc = @core.Doc::from_lines(lines, first_line=7)
+  let doc = @model.Doc::from_lines(lines, first_line=7)
   doc.replace_range(
     "尾😀\n中",
     @selection.Pos::new(7, 1),

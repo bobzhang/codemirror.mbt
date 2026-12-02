@@ -51,7 +51,7 @@ fn unit() -> JsVal {
 }
 
 ///|
-fn line_ref_of(n : JsVal, handle : JsVal) -> @core.LineRef {
+fn line_ref_of(n : JsVal, handle : JsVal) -> @model.LineRef {
   if n.is_number() {
     Num(n.as_int())
   } else {
@@ -60,7 +60,7 @@ fn line_ref_of(n : JsVal, handle : JsVal) -> @core.LineRef {
 }
 
 ///|
-fn mark_options_of(o : JsVal) -> @core.MarkOptions {
+fn mark_options_of(o : JsVal) -> @model.MarkOptions {
   let b = (k : String, d : Bool) => {
     let v = o.get(k)
     if v.is_nullish() {
@@ -79,7 +79,7 @@ fn mark_options_of(o : JsVal) -> @core.MarkOptions {
   }
   let attrs = o.get("attributes")
   let rw = o.get("replacedWith")
-  @core.MarkOptions::new(
+  @model.MarkOptions::new(
     class_name?=opt_str_of(o.get("className")),
     css?=opt_str_of(o.get("css")),
     start_style?=opt_str_of(o.get("startStyle")),
@@ -105,7 +105,7 @@ fn mark_options_of(o : JsVal) -> @core.MarkOptions {
     replaced_with?=if rw.is_nullish() {
       None
     } else {
-      Some(@core.ViewNode::of_node(@js.Node::from_jsval(rw)))
+      Some(@model.ViewNode::of_node(@js.Node::from_jsval(rw)))
     },
     handle_mouse_events=b("handleMouseEvents", false),
     read_only=b("readOnly", false),
@@ -116,12 +116,12 @@ fn mark_options_of(o : JsVal) -> @core.MarkOptions {
 }
 
 ///|
-fn markers_to(ms : Array[@core.TextMarker]) -> JsVal {
+fn markers_to(ms : Array[@model.TextMarker]) -> JsVal {
   js_array(ms.map(marker_to))
 }
 
 ///|
-fn opt_line_to(l : @core.Line?) -> JsVal {
+fn opt_line_to(l : @model.Line?) -> JsVal {
   match l {
     Some(l) => line_to(l)
     None => JsVal::null()
@@ -129,7 +129,7 @@ fn opt_line_to(l : @core.Line?) -> JsVal {
 }
 
 ///|
-fn hist_events_to(evs : Array[@core.HistEvent]) -> JsVal {
+fn hist_events_to(evs : Array[@model.HistEvent]) -> JsVal {
   js_array(
     evs.map(e => {
       match e {
@@ -163,7 +163,7 @@ fn hist_events_to(evs : Array[@core.HistEvent]) -> JsVal {
 }
 
 ///|
-fn hist_events_of(v : JsVal) -> Array[@core.HistEvent] {
+fn hist_events_of(v : JsVal) -> Array[@model.HistEvent] {
   Array::makei(v.length(), i => {
     let e = v.index(i)
     if !e.get("ranges").is_nullish() {
@@ -181,10 +181,10 @@ fn hist_events_of(v : JsVal) -> Array[@core.HistEvent] {
     } else {
       let cs = e.get("changes")
       Changes(
-        @core.ChangeEvent::new(
+        @model.ChangeEvent::new(
           Array::makei(cs.length(), k => {
             let c = cs.index(k)
-            @core.HistChange::new(
+            @model.HistChange::new(
               pos_of(c.get("from")),
               pos_of(c.get("to")),
               str_array_of(c.get("text")),
@@ -460,7 +460,7 @@ let listeners_key : String = "__mbListeners"
 ///|
 /// The emitter of a document, line, marker or line widget (`kind` is not
 /// "editor").
-fn doc_emitter_of(kind : String, mb : JsVal) -> @model.Emitter[@core.DocEvArg] {
+fn doc_emitter_of(kind : String, mb : JsVal) -> @model.Emitter[@model.DocEvArg] {
   match kind {
     "doc" => doc_of(mb).emitter()
     "marker" => marker_of(mb).emitter()
@@ -490,7 +490,7 @@ fn listen(kind : String, mb : JsVal, ty : String) -> Unit {
     store.set(ty, JsVal::wrap(handler))
     ed_of(mb).emitter().on(ty, handler)
   } else {
-    let handler : @core.DocHandler = args => {
+    let handler : @model.DocHandler = args => {
       dispatch(js_array(args.map(doc_ev_arg_to)))
     }
     store.set(ty, JsVal::wrap(handler))
@@ -508,7 +508,7 @@ fn unlisten(kind : String, mb : JsVal, ty : String) -> Unit {
     let handler : @core.Handler = store.get(ty).unsafe_cast()
     ed_of(mb).emitter().off(ty, handler)
   } else {
-    let handler : @core.DocHandler = store.get(ty).unsafe_cast()
+    let handler : @model.DocHandler = store.get(ty).unsafe_cast()
     doc_emitter_of(kind, mb).off(ty, handler)
   }
   store.delete(ty)

@@ -173,7 +173,7 @@ fn update_display_if_needed(cm : Editor, update : DisplayUpdate) -> Bool {
   if display.view_to > to && display.view_to - to < 20 {
     to = imin(end, display.view_to)
   }
-  if saw_collapsed_spans.val {
+  if saw_collapsed_spans() {
     from = visual_line_no(cm.doc, from)
     to = visual_line_end_no(cm.doc, to)
   }

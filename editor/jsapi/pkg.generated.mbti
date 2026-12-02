@@ -5,6 +5,7 @@ import {
   "bobzhang/codemirror/core",
   "bobzhang/codemirror/js",
   "bobzhang/codemirror/mode",
+  "bobzhang/codemirror/model",
   "bobzhang/codemirror/selection",
   "moonbitlang/core/json",
 }
@@ -16,9 +17,9 @@ pub fn define_doc_extension(String, (@js.JsVal, @js.JsVal) -> @js.JsVal) -> Unit
 
 pub fn define_extension(String, (@js.JsVal, @js.JsVal) -> @js.JsVal) -> Unit
 
-pub fn doc_of_js(@js.JsVal) -> @core.Doc
+pub fn doc_of_js(@js.JsVal) -> @model.Doc
 
-pub fn doc_to_js(@core.Doc) -> @js.JsVal
+pub fn doc_to_js(@model.Doc) -> @js.JsVal
 
 pub fn editor_of_js(@js.JsVal) -> @core.Editor
 
@@ -54,15 +55,15 @@ pub fn js_to_json(@js.JsVal) -> @json.Json
 
 pub fn json_value_to_js(@json.Json) -> @js.JsVal
 
-pub fn line_of_js(@js.JsVal) -> @core.Line
+pub fn line_of_js(@js.JsVal) -> @model.Line
 
-pub fn line_to_js(@core.Line) -> @js.JsVal
+pub fn line_to_js(@model.Line) -> @js.JsVal
 
-pub fn mark_options_of_js(@js.JsVal) -> @core.MarkOptions
+pub fn mark_options_of_js(@js.JsVal) -> @model.MarkOptions
 
-pub fn marker_of_js(@js.JsVal) -> @core.TextMarker
+pub fn marker_of_js(@js.JsVal) -> @model.TextMarker
 
-pub fn marker_to_js(@core.TextMarker) -> @js.JsVal
+pub fn marker_to_js(@model.TextMarker) -> @js.JsVal
 
 pub fn mode_config_of_js(@js.JsVal) -> @mode.ModeConfig
 
@@ -86,7 +87,7 @@ pub fn rich_json_to_js(@json.Json) -> @js.JsVal
 
 pub fn token_to_js(@core.Token) -> @js.JsVal
 
-pub fn widget_to_js(@core.LineWidget) -> @js.JsVal
+pub fn widget_to_js(@model.LineWidget) -> @js.JsVal
 
 // Errors
 

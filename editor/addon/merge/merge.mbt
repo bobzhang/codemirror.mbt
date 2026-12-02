@@ -647,7 +647,7 @@ fn mark_changes(
               editor.mark_text(
                 Pos::new(a.line, a.ch),
                 Pos::new(b.line, b.ch),
-                options=@core.MarkOptions::new(class_name=cls),
+                options=@model.MarkOptions::new(class_name=cls),
               ),
             ),
           )
@@ -1205,10 +1205,10 @@ fn collapse_single(
   let mark = cm.mark_text(
     Pos::new(from, 0),
     cm.clip_pos(Pos::new(to - 1, 1 << 30)),
-    options=@core.MarkOptions::new(
+    options=@model.MarkOptions::new(
       inclusive_left=true,
       inclusive_right=true,
-      replaced_with=@core.ViewNode::of_node(widget),
+      replaced_with=@model.ViewNode::of_node(widget),
       clear_on_enter=true,
     ),
   )

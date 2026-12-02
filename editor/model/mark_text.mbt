@@ -264,7 +264,7 @@ fn TextMarker::detach_line(self : TextMarker, line : Line) -> Unit {
 
 ///|
 /// The height of a replacing widget.
-fn marker_widget_height(m : TextMarker) -> Double {
+pub fn marker_widget_height(m : TextMarker) -> Double {
   match m.widget_height {
     Some(h) => h
     None =>
@@ -326,7 +326,7 @@ fn mark_text(
       ) {
       abort("Inserting collapsed marker partially overlapping an existing one")
     }
-    saw_collapsed_spans.val = true
+    collapsed_spans_seen.val = true
   }
   if options.add_to_history {
     add_change_to_history(
