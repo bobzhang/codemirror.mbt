@@ -47,12 +47,12 @@ fn highlight_worker(cm : Editor) -> Unit {
           Some(r) => context.state = r
           None => ()
         }
-        line.styles = Some(highlighted.styles)
+        line.set_styles(Some(highlighted.styles))
         let old_cls = line.style_classes
         let new_cls = highlighted.classes
         match new_cls {
-          Some(_) => line.style_classes = new_cls
-          None => if old_cls is Some(_) { line.style_classes = None }
+          Some(_) => line.set_style_classes(new_cls)
+          None => if old_cls is Some(_) { line.set_style_classes(None) }
         }
         let cls_changed = match (old_cls, new_cls) {
           (None, None) => false
@@ -68,17 +68,19 @@ fn highlight_worker(cm : Editor) -> Unit {
         if ischange {
           changed_lines.push(context.line)
         }
-        line.state_after = Some(context.save())
+        line.set_state_after(Some(context.save()))
         context.next_line()
       } else {
         if line.text.length() <= cm.options.max_highlight_length {
           process_line(cm, line.text, context)
         }
-        line.state_after = if context.line % 5 == 0 {
-          Some(context.save())
-        } else {
-          None
-        }
+        line.set_state_after(
+          if context.line % 5 == 0 {
+            Some(context.save())
+          } else {
+            None
+          },
+        )
         context.next_line()
       }
       if @js.now() > end {
@@ -88,8 +90,8 @@ fn highlight_worker(cm : Editor) -> Unit {
       false
     },
   )
-  doc.highlight_frontier = context.line
-  doc.mode_frontier = imax(doc.mode_frontier, context.line)
+  doc.set_highlight_frontier(context.line)
+  doc.set_mode_frontier(imax(doc.mode_frontier, context.line))
   if changed_lines.length() > 0 {
     run_in_op(cm, () => {
       for l in changed_lines {
@@ -103,19 +105,19 @@ fn highlight_worker(cm : Editor) -> Unit {
 /// Used to get the editor into a consistent state again when options
 /// change.
 fn load_mode(cm : Editor) -> Unit {
-  cm.doc.mode = @mode.get_mode(cm.mode_config(), cm.doc.mode_option)
+  cm.doc.set_mode(@mode.get_mode(cm.mode_config(), cm.doc.mode_option))
   reset_mode_state(cm)
 }
 
 ///|
 fn reset_mode_state(cm : Editor) -> Unit {
   cm.doc.iter_all(line => {
-    line.state_after = None
-    line.styles = None
+    line.set_state_after(None)
+    line.set_styles(None)
     false
   })
-  cm.doc.mode_frontier = cm.doc.first
-  cm.doc.highlight_frontier = cm.doc.first
+  cm.doc.set_mode_frontier(cm.doc.first)
+  cm.doc.set_highlight_frontier(cm.doc.first)
   start_worker(cm, 100)
   cm.state.mode_gen += 1
   if cm.cur_op is Some(_) {

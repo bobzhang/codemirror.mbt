@@ -29,7 +29,7 @@ pub fn indent_line(
   let tab_size = cm.options.tab_size
   let line = get_line(doc, n)
   let cur_space = @mode.count_column(line.text, tab_size)
-  line.state_after = None
+  line.set_state_after(None)
   let cur_space_string = leading_ws_re2.match_str(line.text).unwrap().text()
   let mut indentation = 0
   if !aggressive && !non_ws_re.matches(line.text) {
@@ -86,7 +86,7 @@ pub fn indent_line(
       Pos::new(n, cur_space_string.length()),
       Some("+input"),
     )
-    line.state_after = None
+    line.set_state_after(None)
     true
   } else {
     // Ensure that, if the cursor was in the whitespace at the start of the

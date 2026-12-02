@@ -314,7 +314,7 @@ fn set_scroll_top(cm : Editor, val : Double, force_scroll : Bool) -> Unit {
   if cm.display.scroller.scroll_top() == val && !force_scroll {
     return
   }
-  cm.doc.scroll_top = val
+  cm.doc.set_scroll_top(val)
   match cm.display.scrollbars {
     Some(s) => s.set_scroll_top(val)
     None => ()
@@ -347,7 +347,7 @@ fn set_scroll_left(
     !force_scroll {
     return
   }
-  cm.doc.scroll_left = val
+  cm.doc.set_scroll_left(val)
   align_horizontally(cm)
   if cm.display.scroller.scroll_left() != val {
     cm.display.scroller.set_scroll_left(val)

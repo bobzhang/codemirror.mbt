@@ -303,7 +303,7 @@ pub fn Editor::new(
   let doc = match doc {
     Some(d) => {
       if config is Object(o) && o.contains("mode") {
-        d.mode_option = options.mode
+        d.set_mode_option(options.mode)
       }
       d
     }

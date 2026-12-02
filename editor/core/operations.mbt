@@ -258,7 +258,7 @@ fn end_operation_finish(op : Operation) -> Unit {
     None => ()
   }
   if display.wrapper.offset_height() != 0.0 {
-    doc.scroll_top = cm.display.scroller.scroll_top()
+    doc.set_scroll_top(cm.display.scroller.scroll_top())
   }
 
   // Fire change events, and delayed event handlers

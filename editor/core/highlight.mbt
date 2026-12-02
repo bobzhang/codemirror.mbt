@@ -209,17 +209,16 @@ fn get_line_styles(
       Some(r) => context.state = r
       None => ()
     }
-    line.state_after = Some(context.save(copy=reset_state is None))
-    line.styles = Some(result.styles)
+    line.set_state_after(Some(context.save(copy=reset_state is None)))
+    line.set_styles(Some(result.styles))
     match result.classes {
-      Some(c) => line.style_classes = Some(c)
-      None => line.style_classes = None
+      Some(c) => line.set_style_classes(Some(c))
+      None => line.set_style_classes(None)
     }
     if update_frontier == Some(cm.doc.highlight_frontier) {
-      cm.doc.highlight_frontier += 1
-      cm.doc.mode_frontier = imax(
-        cm.doc.mode_frontier,
-        cm.doc.highlight_frontier,
+      cm.doc.set_highlight_frontier(cm.doc.highlight_frontier + 1)
+      cm.doc.set_mode_frontier(
+        imax(cm.doc.mode_frontier, cm.doc.highlight_frontier),
       )
     }
   }
@@ -250,18 +249,20 @@ fn get_context_before(
   doc.iter_range(start, n, line => {
     process_line(cm, line.text, context)
     let pos = context.line
-    line.state_after = if pos == n - 1 ||
-      pos % 5 == 0 ||
-      (pos >= display.view_from && pos < display.view_to) {
-      Some(context.save())
-    } else {
-      None
-    }
+    line.set_state_after(
+      if pos == n - 1 ||
+        pos % 5 == 0 ||
+        (pos >= display.view_from && pos < display.view_to) {
+        Some(context.save())
+      } else {
+        None
+      },
+    )
     context.next_line()
     false
   })
   if precise {
-    doc.mode_frontier = context.line
+    doc.set_mode_frontier(context.line)
   }
   context
 }
@@ -569,7 +570,7 @@ fn find_start_line(cm : Editor, n : Int32, precise : Bool) -> Int32 {
 
 ///|
 fn retreat_frontier(doc : Doc, n : Int32) -> Unit {
-  doc.mode_frontier = imin(doc.mode_frontier, n)
+  doc.set_mode_frontier(imin(doc.mode_frontier, n))
   if doc.highlight_frontier < n - 10 {
     return
   }
@@ -586,5 +587,5 @@ fn retreat_frontier(doc : Doc, n : Int32) -> Unit {
     }
     line -= 1
   }
-  doc.highlight_frontier = imin(doc.highlight_frontier, start)
+  doc.set_highlight_frontier(imin(doc.highlight_frontier, start))
 }

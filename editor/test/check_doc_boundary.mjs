@@ -21,7 +21,7 @@ const core = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "core
 // Document code: moves to editor/model in Phase B.
 const DOCUMENT = [
   "bidi.mbt", "change_measurement.mbt", "changes.mbt", "chunk.mbt", "doc.mbt",
-  "doc_events.mbt", "doc_host.mbt", "doc_introspect.mbt", "doc_types.mbt",
+  "doc_events.mbt", "doc_host.mbt", "doc_introspect.mbt", "doc_types.mbt", "doc_updates.mbt",
   "doc_util.mbt", "document_data.mbt", "history.mbt", "line.mbt",
   "line_utils.mbt", "line_widget.mbt", "mark_text.mbt", "pos.mbt",
   "selection_updates.mbt", "spans.mbt",
@@ -102,6 +102,7 @@ const ALLOWED = {
   "doc.mbt": { "@mode": 8 },
   "line.mbt": { "@mode": 1 },
   "doc_types.mbt": { "@mode": 2 },
+  "doc_updates.mbt": { "@mode": 2 },
 }
 // Why: `@mode` is the mode dependency (Doc.mode, Doc.mode_option,
 // Line.state_after). `editor/mode` builds on every target, so the model can
