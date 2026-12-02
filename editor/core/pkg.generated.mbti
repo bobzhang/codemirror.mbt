@@ -54,7 +54,7 @@ pub fn define_scrollbar_model(String, (Editor, (@js.Node) -> Unit, (Double, Stri
 
 pub fn delete_near_selection(&CommandHost, (@selection.Range) -> (@selection.Pos, @selection.Pos)) -> Unit
 
-pub fn dispatch_key_name(@ref.Ref[String?], String, (String) -> LookupResult?) -> KeyDispatchResult
+pub fn dispatch_key_name(@ref.Ref[String?], String, (String) -> Unit, (String) -> LookupResult?) -> KeyDispatchResult
 
 pub fn doc_editor(@model.Doc) -> Editor?
 
@@ -84,9 +84,9 @@ pub fn get_key_map_by_name(String) -> KeyMap[Editor]?
 
 pub fn get_registered_helper(String, String) -> @js.JsVal?
 
-pub fn[H] handle_char_name(@ref.Ref[String?], String, (String, (KeyBinding[H]) -> Bool) -> LookupResult?, (KeyBinding[H], Bool) -> Bool) -> KeyDispatchResult
+pub fn[H] handle_char_name(@ref.Ref[String?], String, (String) -> Unit, (String, (KeyBinding[H]) -> Bool) -> LookupResult?, (KeyBinding[H], Bool) -> Bool) -> KeyDispatchResult
 
-pub fn[H] handle_key_name(@ref.Ref[String?], String, Bool, (String, (KeyBinding[H]) -> Bool) -> LookupResult?, (KeyBinding[H], Bool) -> Bool) -> KeyDispatchResult
+pub fn[H] handle_key_name(@ref.Ref[String?], String, Bool, (String) -> Unit, (String, (KeyBinding[H]) -> Bool) -> LookupResult?, (KeyBinding[H], Bool) -> Bool) -> KeyDispatchResult
 
 pub let ie : Bool
 
@@ -114,7 +114,7 @@ pub fn key_name_of_code(Int32) -> String?
 
 pub fn[H] lookup_key(KeyMapTable[H], String, KeyMapRef[H], (KeyBinding[H]) -> Bool, H) -> LookupResult?
 
-pub fn[H] lookup_key_stack(KeyMapTable[H], Array[KeyMap[H]], KeyMap[H]?, String, String, (KeyBinding[H]) -> Bool, H) -> LookupResult?
+pub fn[H] lookup_key_stack(KeyMapTable[H], Array[KeyMap[H]], () -> KeyMap[H]?, () -> String, String, (KeyBinding[H]) -> Bool, H) -> LookupResult?
 
 pub let mac : Bool
 
@@ -531,7 +531,6 @@ pub(all) struct KeyDispatchResult {
   outcome : LookupResult?
   matched : String
   swallowed : Bool
-  reset_after_pause : String?
 }
 pub fn KeyDispatchResult::consumed(Self) -> Bool
 pub fn KeyDispatchResult::found(Self) -> Bool

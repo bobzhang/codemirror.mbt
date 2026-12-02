@@ -38,8 +38,8 @@ fn lookup_key_for_editor(
   lookup_key_stack(
     key_maps,
     cm.state.key_maps,
-    cm.options.extra_keys,
-    cm.options.key_map,
+    () => cm.options.extra_keys,
+    () => cm.options.key_map,
     name,
     handle,
     cm,
@@ -50,20 +50,22 @@ fn lookup_key_for_editor(
 let stop_seq : Delayed = Delayed::new()
 
 ///|
-/// Act on a dispatch for the browser: drop a pending sequence after a pause,
-/// and for a handled key or a sequence prefix, suppress the event's default
-/// action and restart the cursor blink; report handled keys.
+/// Drop the pending sequence `seq` after a pause, unless another key has
+/// changed it by then.
+fn schedule_seq_reset(cm : Editor, seq : String) -> Unit {
+  stop_seq.set(50, () => {
+    if cm.state.key_seq.val == Some(seq) {
+      cm.state.key_seq.val = None
+      cm.display.input.reset(false)
+    }
+  })
+}
+
+///|
+/// Act on a dispatch for the browser: for a handled key or a sequence prefix,
+/// suppress the event's default action and restart the cursor blink; report
+/// handled keys.
 fn finish_dispatch(cm : Editor, r : KeyDispatchResult, e : @js.Event) -> Bool {
-  match r.reset_after_pause {
-    Some(seq) =>
-      stop_seq.set(50, () => {
-        if cm.state.key_seq.val == Some(seq) {
-          cm.state.key_seq.val = None
-          cm.display.input.reset(false)
-        }
-      })
-    None => ()
-  }
   if r.outcome is Some(Handled) {
     signal_later(cm.emitter, "keyHandled", [Ed(cm), Str(r.matched), Ev(e)])
   }
@@ -84,9 +86,12 @@ fn dispatch_key(
   e : @js.Event,
   handle : (KeyBinding[Editor]) -> Bool,
 ) -> Bool {
-  let r = dispatch_key_name(cm.state.key_seq, name, n => {
-    lookup_key_for_editor(cm, n, handle)
-  })
+  let r = dispatch_key_name(
+    cm.state.key_seq,
+    name,
+    seq => schedule_seq_reset(cm, seq),
+    n => lookup_key_for_editor(cm, n, handle),
+  )
   finish_dispatch(cm, r, e)
 }
 
@@ -98,6 +103,7 @@ fn handle_key_binding(cm : Editor, e : @js.Event) -> Bool {
     cm.state.key_seq,
     name,
     e.shift_key(),
+    seq => schedule_seq_reset(cm, seq),
     (n, handle) => lookup_key_for_editor(cm, n, handle),
     (b, drop_shift) => do_handle_binding(cm, b, drop_shift),
   )
@@ -110,6 +116,7 @@ fn handle_char_binding(cm : Editor, e : @js.Event, ch : String) -> Bool {
   let r = handle_char_name(
     cm.state.key_seq,
     ch,
+    seq => schedule_seq_reset(cm, seq),
     (n, handle) => lookup_key_for_editor(cm, n, handle),
     (b, drop_shift) => do_handle_binding(cm, b, drop_shift),
   )

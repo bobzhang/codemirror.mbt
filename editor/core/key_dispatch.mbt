@@ -7,23 +7,27 @@
 
 ///|
 /// Look a key up in a host's key maps, in order: the maps added at run time,
-/// the extra keys, then the configured map (by name).
+/// the extra keys, then the configured map (by name). Each tier is read only
+/// when the lookup reaches it, so a binding that declines after changing the
+/// maps (say, setting new extra keys) hands the key to the maps as they are
+/// then.
 pub fn[H] lookup_key_stack(
   table : KeyMapTable[H],
   added : Array[KeyMap[H]],
-  extra : KeyMap[H]?,
-  configured : String,
+  extra : () -> KeyMap[H]?,
+  configured : () -> String,
   name : String,
   handle : (KeyBinding[H]) -> Bool,
   host : H,
 ) -> LookupResult? {
-  for m in added {
-    match lookup_key(table, name, Inline(m), handle, host) {
+  // Indexed, as `added` may change while its bindings run.
+  for i = 0; i < added.length(); i = i + 1 {
+    match lookup_key(table, name, Inline(added[i]), handle, host) {
       Some(r) => return Some(r)
       None => ()
     }
   }
-  match extra {
+  match extra() {
     Some(ek) =>
       match lookup_key(table, name, Inline(ek), handle, host) {
         Some(r) => return Some(r)
@@ -31,7 +35,7 @@ pub fn[H] lookup_key_stack(
       }
     None => ()
   }
-  lookup_key(table, name, Named(configured), handle, host)
+  lookup_key(table, name, Named(configured()), handle, host)
 }
 
 ///|
@@ -46,9 +50,6 @@ pub(all) struct KeyDispatchResult {
   /// A modifier key pressed during a pending sequence: swallowed, with no
   /// outcome, and the sequence still pending.
   swallowed : Bool
-  /// The pending sequence to drop after a short pause (CodeMirror waits
-  /// 50 ms), unless another key has changed it by then.
-  reset_after_pause : String?
 }
 
 ///|
@@ -71,26 +72,28 @@ pub fn KeyDispatchResult::found(self : KeyDispatchResult) -> Bool {
 /// next key: with a sequence pending, try the sequence extended by this key,
 /// then the key alone. A key that starts or extends a sequence becomes the
 /// pending one.
+///
+/// A key other than a character key (`'c'`) leaves the sequence pending:
+/// `schedule_reset(seq)` is called first, before any binding runs, and the
+/// host should drop `seq` after a short pause (CodeMirror waits 50 ms) if it
+/// is still the pending one, replacing any reset scheduled earlier. A
+/// binding that dispatches further keys schedules later resets, which then
+/// win.
 pub fn dispatch_key_name(
   pending : Ref[String?],
   name : String,
+  schedule_reset : (String) -> Unit,
   lookup : (String) -> LookupResult?,
 ) -> KeyDispatchResult {
-  let mut reset_after_pause = None
   match pending.val {
     Some(seq) => {
       if is_modifier_key_name(name) {
-        return {
-          outcome: None,
-          matched: name,
-          swallowed: true,
-          reset_after_pause: None,
-        }
+        return { outcome: None, matched: name, swallowed: true, }
       }
       if name.has_suffix("'") {
         pending.val = None
       } else {
-        reset_after_pause = Some(seq)
+        schedule_reset(seq)
       }
       let full = seq + " " + name
       let r = lookup(full)
@@ -98,12 +101,7 @@ pub fn dispatch_key_name(
         if r is Some(MultiKey) {
           pending.val = Some(full)
         }
-        return {
-          outcome: r,
-          matched: full,
-          swallowed: false,
-          reset_after_pause,
-        }
+        return { outcome: r, matched: full, swallowed: false, }
       }
     }
     None => ()
@@ -112,7 +110,7 @@ pub fn dispatch_key_name(
   if r is Some(MultiKey) {
     pending.val = Some(name)
   }
-  { outcome: r, matched: name, swallowed: false, reset_after_pause, }
+  { outcome: r, matched: name, swallowed: false, }
 }
 
 ///|
@@ -120,22 +118,24 @@ pub fn dispatch_key_name(
 /// sequence pending, an explicit "Shift-" binding runs with Shift released;
 /// failing that, a cursor-motion command bound to the plain key runs with
 /// Shift held, so it extends the selection. `run(binding, drop_shift)` runs
-/// a binding and says whether it handled the key.
+/// a binding and says whether it handled the key; `schedule_reset` is as
+/// for `dispatch_key_name`.
 pub fn[H] handle_key_name(
   pending : Ref[String?],
   name : String,
   shift : Bool,
+  schedule_reset : (String) -> Unit,
   lookup : (String, (KeyBinding[H]) -> Bool) -> LookupResult?,
   run : (KeyBinding[H], Bool) -> Bool,
 ) -> KeyDispatchResult {
   if shift && pending.val is None {
-    let r = dispatch_key_name(pending, "Shift-" + name, n => {
+    let r = dispatch_key_name(pending, "Shift-" + name, schedule_reset, n => {
       lookup(n, b => run(b, true))
     })
     if r.found() {
       return r
     }
-    dispatch_key_name(pending, name, n => {
+    dispatch_key_name(pending, name, schedule_reset, n => {
       lookup(n, b => {
         match b {
           Cmd(c) if is_motion_command(c) => run(b, false)
@@ -144,7 +144,9 @@ pub fn[H] handle_key_name(
       })
     })
   } else {
-    dispatch_key_name(pending, name, n => lookup(n, b => run(b, false)))
+    dispatch_key_name(pending, name, schedule_reset, n => {
+      lookup(n, b => run(b, false))
+    })
   }
 }
 
@@ -153,10 +155,13 @@ pub fn[H] handle_key_name(
 pub fn[H] handle_char_name(
   pending : Ref[String?],
   ch : String,
+  schedule_reset : (String) -> Unit,
   lookup : (String, (KeyBinding[H]) -> Bool) -> LookupResult?,
   run : (KeyBinding[H], Bool) -> Bool,
 ) -> KeyDispatchResult {
-  dispatch_key_name(pending, "'" + ch + "'", n => lookup(n, b => run(b, true)))
+  dispatch_key_name(pending, "'" + ch + "'", schedule_reset, n => {
+    lookup(n, b => run(b, true))
+  })
 }
 
 ///|

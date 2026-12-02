@@ -1,6 +1,6 @@
 ///|
-/// A host that records the commands it runs and whether Shift was released
-/// for them.
+/// A host that records the commands it runs, whether Shift was released for
+/// them, and the sequence resets it was asked to schedule.
 priv struct LogHost {
   log : Array[String]
 }
@@ -13,14 +13,10 @@ fn describe(r : @core.KeyDispatchResult) -> String {
     Some(Nothing) => "nothing"
     None => "none"
   }
-  let reset = match r.reset_after_pause {
-    Some(seq) => " reset=" + seq
-    None => ""
-  }
   let flags = (if r.swallowed { " swallowed" } else { "" }) +
     (if r.found() { " found" } else { "" }) +
     (if r.consumed() { " consumed" } else { "" })
-  "\{outcome} \{r.matched}\{flags}\{reset}"
+  "\{outcome} \{r.matched}\{flags}"
 }
 
 ///|
@@ -59,8 +55,7 @@ fn Fixture::new() -> Fixture {
         "Ctrl-K": @core.Cmd("fails"),
         "Ctrl-D": @core.Disabled,
         "'a'": @core.Cmd("comment"),
-        "Ctrl-E": @core.Cmd("extra"),
-        "Ctrl-A": @core.Cmd("extra"),
+        "Ctrl-E": @core.Cmd("newline"),
       }),
     ),
   )
@@ -83,8 +78,8 @@ fn Fixture::lookup(
   @core.lookup_key_stack(
     self.key_maps,
     self.added,
-    self.extra,
-    "base",
+    () => self.extra,
+    () => "base",
     name,
     handle,
     self.host,
@@ -108,12 +103,18 @@ fn Fixture::run(
 }
 
 ///|
+fn Fixture::schedule_reset(self : Fixture, seq : String) -> Unit {
+  self.host.log.push("reset " + seq)
+}
+
+///|
 fn Fixture::key(self : Fixture, name : String, shift~ : Bool = false) -> String {
   describe(
     @core.handle_key_name(
       self.pending,
       name,
       shift,
+      seq => self.schedule_reset(seq),
       (n, h) => self.lookup(n, h),
       (b, d) => self.run(b, d),
     ),
@@ -123,9 +124,13 @@ fn Fixture::key(self : Fixture, name : String, shift~ : Bool = false) -> String 
 ///|
 fn Fixture::char(self : Fixture, ch : String) -> String {
   describe(
-    @core.handle_char_name(self.pending, ch, (n, h) => self.lookup(n, h), (b, d) => {
-      self.run(b, d)
-    }),
+    @core.handle_char_name(
+      self.pending,
+      ch,
+      seq => self.schedule_reset(seq),
+      (n, h) => self.lookup(n, h),
+      (b, d) => self.run(b, d),
+    ),
   )
 }
 
@@ -140,18 +145,34 @@ fn Fixture::take_log(self : Fixture) -> String {
 test "keys dispatch through the host's maps: added, extra, then configured" {
   let f = Fixture::new()
   inspect(f.key("Ctrl-E"), content="handled Ctrl-E found consumed")
-  inspect(f.take_log(), content="extra")
-  f.extra = Some(@core.KeyMap::new({ "Ctrl-E": @core.Cmd("added") }))
-  f.added.push(@core.KeyMap::new({ "Ctrl-A": @core.Cmd("added") }))
+  inspect(f.take_log(), content="newline")
+  f.extra = Some(@core.KeyMap::new({ "Ctrl-E": @core.Cmd("extra") }))
   inspect(f.key("Ctrl-E"), content="handled Ctrl-E found consumed")
-  inspect(f.key("Ctrl-A"), content="handled Ctrl-A found consumed")
-  inspect(f.take_log(), content="added, added")
+  inspect(f.take_log(), content="extra")
+  f.added.push(@core.KeyMap::new({ "Ctrl-E": @core.Cmd("added") }))
+  inspect(f.key("Ctrl-E"), content="handled Ctrl-E found consumed")
+  inspect(f.take_log(), content="added")
   // A disabled key stops the lookup without being consumed; an unbound key
   // and a command that fails are not found.
   inspect(f.key("Ctrl-D"), content="nothing Ctrl-D found")
   inspect(f.key("Ctrl-Q"), content="none Ctrl-Q")
   inspect(f.key("Ctrl-K"), content="none Ctrl-K")
   inspect(f.take_log(), content="")
+}
+
+///|
+test "lower tiers are read when the lookup reaches them" {
+  let f = Fixture::new()
+  // An added binding that installs new extra keys and then declines hands
+  // the key to the new extra keys.
+  f.commands.set("swap", host => {
+    host.log.push("swap")
+    f.extra = Some(@core.KeyMap::new({ "Ctrl-E": @core.Cmd("extra") }))
+    fail("declined")
+  })
+  f.added.push(@core.KeyMap::new({ "Ctrl-E": @core.Cmd("swap") }))
+  inspect(f.key("Ctrl-E"), content="handled Ctrl-E found consumed")
+  inspect(f.take_log(), content="swap, extra")
 }
 
 ///|
@@ -172,21 +193,19 @@ test "multi-key sequences wait for their next key" {
       #|Some("Ctrl-X")
     ),
   )
-  // The sequence matches; it stays pending until the pause resets it.
-  inspect(
-    f.key("Ctrl-S"),
-    content="handled Ctrl-X Ctrl-S found consumed reset=Ctrl-X",
-  )
+  // The sequence matches. The reset is scheduled before the command runs,
+  // and the sequence stays pending until it fires.
+  inspect(f.key("Ctrl-S"), content="handled Ctrl-X Ctrl-S found consumed")
   debug_inspect(
     f.pending.val,
     content=(
       #|Some("Ctrl-X")
     ),
   )
-  inspect(f.take_log(), content="save")
+  inspect(f.take_log(), content="reset Ctrl-X, save")
   // An unmatched continuation falls back to the key alone.
-  inspect(f.key("Enter"), content="handled Enter found consumed reset=Ctrl-X")
-  inspect(f.take_log(), content="newline")
+  inspect(f.key("Enter"), content="handled Enter found consumed")
+  inspect(f.take_log(), content="reset Ctrl-X, newline")
   // A character key ends the sequence at once, with Shift released.
   f.pending.val = Some("Ctrl-X")
   inspect(f.char("q"), content="handled Ctrl-X 'q' found consumed")
@@ -222,9 +241,6 @@ test "Shift prefers a Shift- binding, then extends a motion" {
   inspect(f.take_log(), content="")
   // With a sequence pending, Shift gets no special treatment.
   f.pending.val = Some("Ctrl-X")
-  inspect(
-    f.key("Enter", shift=true),
-    content="handled Enter found consumed reset=Ctrl-X",
-  )
-  inspect(f.take_log(), content="newline")
+  inspect(f.key("Enter", shift=true), content="handled Enter found consumed")
+  inspect(f.take_log(), content="reset Ctrl-X, newline")
 }
