@@ -51,7 +51,7 @@ pub fn define_option(String, @json.Json, handler? : (Editor, @json.Json, @json.J
 
 pub fn define_scrollbar_model(String, (Editor, (@js.Node) -> Unit, (Double, String) -> Unit) -> &Scrollbars) -> Unit
 
-pub fn delete_near_selection(Editor, (@selection.Range) -> (@selection.Pos, @selection.Pos)) -> Unit
+pub fn delete_near_selection(&CommandHost, (@selection.Range) -> (@selection.Pos, @selection.Pos)) -> Unit
 
 pub fn doc_editor(@model.Doc) -> Editor?
 
@@ -772,6 +772,11 @@ pub(open) trait CommandHost {
   fn text_height(Self) -> Double
   fn scroll_by(Self, Double) -> Unit
   fn layout_line(Self, @model.Line) -> &LineLayout
+  fn line_right_edge(Self) -> Double
+  fn run_op(Self, () -> Unit) -> Unit
+  fn shift_held(Self) -> Bool
+  fn rtl_move_visually(Self) -> Bool
+  fn ensure_cursor_visible(Self) -> Unit
 }
 
 pub(open) trait InputStyle {

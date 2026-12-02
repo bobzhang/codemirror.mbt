@@ -45,4 +45,16 @@ pub(open) trait CommandHost {
   fn scroll_by(Self, Double) -> Unit
   /// Prepare a line's layout for queries.
   fn layout_line(Self, Line) -> &LineLayout
+  /// The x coordinate past the end of any line, for finding a visual line's
+  /// end.
+  fn line_right_edge(Self) -> Double
+  /// Run `f` as one editor operation (one display update, one history event
+  /// per origin).
+  fn run_op(Self, () -> Unit) -> Unit
+  /// Whether Shift is held, so motion extends the selection.
+  fn shift_held(Self) -> Bool
+  /// Whether horizontal motion in right-to-left text follows the screen.
+  fn rtl_move_visually(Self) -> Bool
+  /// Scroll so that the primary cursor is visible.
+  fn ensure_cursor_visible(Self) -> Unit
 }
