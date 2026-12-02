@@ -94,7 +94,8 @@ pub impl CommandHost for Editor with fn rtl_move_visually(self) {
 
 ///|
 pub impl CommandHost for Editor with fn ensure_cursor_visible(self) {
-  ensure_cursor_visible(self)
+  // Scrolling is resolved at the end of an operation.
+  self.op(() => ensure_cursor_visible(self))
 }
 
 ///|
