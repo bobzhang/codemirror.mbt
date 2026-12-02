@@ -110,6 +110,18 @@ pub fn set_deferred_batch(batch : Array[() -> Unit]?) -> Unit {
 }
 
 ///|
+let operation_ids : Ref[Int32] = { val: 0, }
+
+///|
+/// A new operation id, unique among every host of every document: a history
+/// event joins the previous one when their ids match, and linked documents
+/// shown by different hosts share one history.
+pub fn next_operation_id() -> Int32 {
+  operation_ids.val += 1
+  operation_ids.val
+}
+
+///|
 /// The batch `signal_later` currently collects into, if an operation set
 /// one: a host starting an operation inside another host's joins it.
 pub fn current_deferred_batch() -> Array[() -> Unit]? {

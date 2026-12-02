@@ -137,16 +137,29 @@ pub impl @commands.CommandHost for Editor with fn hit_test(self, x, y) {
       let left = col.to_double() * w
       let right = (col + cells).to_double() * w
       if x < right {
+        // With the offset from the chosen boundary, as coordsChar gives it.
         return if x < (left + right) / 2.0 {
-          @selection.Pos::new(line, i, sticky=After)
+          @selection.Pos::measured(line, i, Some(After), 0, x - left)
         } else {
-          @selection.Pos::new(line, next_boundary(text, i), sticky=Before)
+          @selection.Pos::measured(
+            line,
+            next_boundary(text, i),
+            Some(Before),
+            0,
+            x - right,
+          )
         }
       }
     }
     col += cells
   }
-  @selection.Pos::new(line, text.length(), sticky=Before)
+  @selection.Pos::measured(
+    line,
+    text.length(),
+    Some(Before),
+    0,
+    x - col.to_double() * w,
+  )
 }
 
 ///|
@@ -222,7 +235,7 @@ pub impl @commands.CommandHost for Editor with fn tab_size(self) {
 ///|
 pub impl @commands.CommandHost for Editor with fn indent_selection(self, how) {
   @model.indent_selection(self.doc(), how, () => self.indent_options(), () => {
-    self.session.highlight_config()
+    self.highlight_config()
   })
 }
 
@@ -243,7 +256,7 @@ pub impl @commands.CommandHost for Editor with fn indent_line(
       n,
       how,
       () => self.indent_options(),
-      self.session.highlight_config(),
+      self.highlight_config(),
       aggressive~,
     ),
   )

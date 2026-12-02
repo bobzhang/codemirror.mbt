@@ -3,9 +3,27 @@
 // Nothing is displayed, so the display hooks do nothing.
 
 ///|
+/// Headless operations that run together, as the browser editor's operation
+/// group: the first to start owns it; editors whose operations start inside
+/// it stay in it (one history event each) until the owner ends it, when the
+/// deferred document events are delivered.
+priv struct Group {
+  batch : Array[() -> Unit]
+  members : Array[Ops]
+}
+
+///|
+let current_group : Ref[Group?] = { val: None, }
+
+///|
 struct Ops {
-  /// Nesting depth of the operation in progress (0 when none).
+  /// Nesting depth of this host's own operation calls (0 when none).
   mut depth : Int32
+  /// Whether this host is in an open group (its operation lasts until the
+  /// group ends, even after its own calls return).
+  mut in_group : Bool
+  /// Whether this host owns the open group.
+  mut owner : Bool
   /// The id of the operation in progress, or the last one.
   mut id : Int32
   /// Whether Shift is held (motion extends the selection).
@@ -16,9 +34,6 @@ struct Ops {
   mut doc : @model.Doc?
   /// The height of a line.
   line_height : Double
-  /// Document events deferred to the end of the outermost operation, when
-  /// this host's operation owns the batch (not when it joined another's).
-  mut batch : Array[() -> Unit]?
   /// Markers that may have lost or regained their last line this operation.
   maybe_hidden : Array[@model.TextMarker]
   maybe_unhidden : Array[@model.TextMarker]
@@ -28,15 +43,21 @@ struct Ops {
 fn Ops::new(line_height : Double) -> Ops {
   {
     depth: 0,
+    in_group: false,
+    owner: false,
     id: 0,
     shift: false,
     suppress: false,
     doc: None,
     line_height,
-    batch: None,
     maybe_hidden: [],
     maybe_unhidden: [],
   }
+}
+
+///|
+fn Ops::active(self : Ops) -> Bool {
+  self.depth > 0 || self.in_group
 }
 
 ///|
@@ -50,73 +71,106 @@ fn Ops::run(self : Ops, f : () -> Unit) -> Unit {
 ///|
 /// `run` for work that may raise; the operation ends either way.
 fn Ops::run_raise(self : Ops, f : () -> Unit raise) -> Unit raise {
-  if self.depth > 0 {
-    f()
-  } else {
-    self.start()
-    defer self.finish()
-    f()
-  }
+  self.start()
+  defer self.finish()
+  f()
 }
 
 ///|
-/// Start an operation. The outermost one gets a new id (one history event)
-/// and collects the document's deferred events.
+/// Start (or nest) an operation. A new one gets a new id, shared by all
+/// hosts so that linked documents' histories cannot confuse them, and joins
+/// the open group or opens one.
 fn Ops::start(self : Ops) -> Unit {
-  if self.depth == 0 {
-    self.id += 1
-    // Inside another host's operation, its batch collects the events.
-    if @model.current_deferred_batch() is None {
-      let batch = []
-      self.batch = Some(batch)
-      @model.set_deferred_batch(Some(batch))
+  if !self.active() {
+    self.id = @model.next_operation_id()
+    match current_group.val {
+      Some(group) => {
+        group.members.push(self)
+        self.in_group = true
+      }
+      None =>
+        // Inside a browser editor's operation, its batch collects the events
+        // (it ends them; this host does not join its group otherwise).
+        if @model.current_deferred_batch() is None {
+          let group = { batch: [], members: [self], }
+          current_group.val = Some(group)
+          @model.set_deferred_batch(Some(group.batch))
+          self.in_group = true
+          self.owner = true
+        }
     }
   }
   self.depth += 1
 }
 
 ///|
-/// End an operation. The outermost one delivers the deferred events first,
-/// still inside the operation, so that events they cause join the batch.
+/// End an operation call. When the owner's outermost call ends, the group
+/// delivers the deferred events (still inside the operation, so events they
+/// cause join it), then reports markers the edits hid or showed, and every
+/// host's operation ends.
 fn Ops::finish(self : Ops) -> Unit {
-  if self.depth == 1 {
-    // Markers hidden or shown by the operation's edits, as the browser
-    // editor reports them.
-    for m in self.maybe_hidden {
-      if m.lines().length() == 0 {
-        m.emitter().signal("hide", [])
-      }
+  if self.depth == 1 && self.owner {
+    guard current_group.val is Some(group) else { abort("no group") }
+    let batch = group.batch
+    let mut i = 0
+    while i < batch.length() {
+      batch[i]()
+      i += 1
     }
-    for m in self.maybe_unhidden {
-      if m.lines().length() > 0 {
-        m.emitter().signal("unhide", [])
-      }
+    for host in group.members {
+      host.report_markers()
     }
-    self.maybe_hidden.clear()
-    self.maybe_hidden.shrink_to_fit()
-    self.maybe_unhidden.clear()
-    self.maybe_unhidden.shrink_to_fit()
-    match self.batch {
-      Some(batch) => {
-        let mut i = 0
-        while i < batch.length() {
-          batch[i]()
-          i += 1
-        }
-      }
-      None => ()
+    for host in group.members {
+      host.in_group = false
     }
-    if self.batch is Some(_) {
-      self.batch = None
-      @model.set_deferred_batch(None)
-    }
+    self.owner = false
+    current_group.val = None
+    @model.set_deferred_batch(None)
   }
   self.depth -= 1
 }
 
 ///|
+/// Signal `hide` and `unhide` on markers whose last line the operation
+/// removed or restored, as the browser editor does.
+fn Ops::report_markers(self : Ops) -> Unit {
+  for m in self.maybe_hidden {
+    if m.lines().length() == 0 {
+      m.emitter().signal("hide", [])
+    }
+  }
+  for m in self.maybe_unhidden {
+    if m.lines().length() > 0 {
+      m.emitter().signal("unhide", [])
+    }
+  }
+  self.maybe_hidden.clear()
+  self.maybe_hidden.shrink_to_fit()
+  self.maybe_unhidden.clear()
+  self.maybe_unhidden.shrink_to_fit()
+}
+
+///|
+/// The height of `line` in the layout: none when folded away, otherwise a
+/// line and its widgets.
+fn Ops::line_height_of(
+  self : Ops,
+  doc : @model.Doc,
+  line : @model.Line,
+) -> Double {
+  if @model.line_is_hidden(doc, line) {
+    return 0.0
+  }
+  let mut h = self.line_height
+  for w in line.widgets() {
+    h += @model.widget_height(w)
+  }
+  h
+}
+
+///|
 impl @model.DocHost for Ops with fn in_operation(self) {
-  self.depth > 0
+  self.active()
 }
 
 ///|
@@ -128,7 +182,7 @@ impl @model.DocHost for Ops with fn run_in_operation(self, f) {
 
 ///|
 impl @model.DocHost for Ops with fn operation_id(self) {
-  if self.depth > 0 {
+  if self.active() {
     Some(self.id)
   } else {
     None
@@ -167,7 +221,7 @@ impl @model.DocHost for Ops with fn selection_changed(_) {
 
 ///|
 impl @model.DocHost for Ops with fn marker_maybe_unhidden(self, marker) {
-  if self.depth > 0 &&
+  if self.active() &&
     !self.maybe_hidden.iter().any(m => physical_equal(m, marker)) {
     self.maybe_unhidden.push(marker)
   }
@@ -175,7 +229,7 @@ impl @model.DocHost for Ops with fn marker_maybe_unhidden(self, marker) {
 
 ///|
 impl @model.DocHost for Ops with fn marker_maybe_hidden(self, marker) {
-  if self.depth > 0 {
+  if self.active() {
     self.maybe_hidden.push(marker)
   }
 }
@@ -267,8 +321,14 @@ impl @model.DocHost for Ops with fn longest_line_may_change(_) {
 }
 
 ///|
-impl @model.DocHost for Ops with fn collapsed_lines_revealed(_, _) {
-  ()
+impl @model.DocHost for Ops with fn collapsed_lines_revealed(self, lines) {
+  match self.doc {
+    Some(doc) =>
+      for line in lines {
+        @model.update_line_height(line, self.line_height_of(doc, line))
+      }
+    None => ()
+  }
 }
 
 ///|
@@ -299,19 +359,14 @@ impl @model.DocHost for Ops with fn signal_marker_cleared(_, _, _, _) {
 /// and move the highlighting frontier back to the change.
 impl @model.DocHost for Ops with fn apply_change(self, change, spans) {
   guard self.doc is Some(doc) else { return }
-  // New lines are a line high, or nothing inside a collapsed range.
-  @model.update_doc(
-    doc,
-    change,
-    spans,
-    Some(line => {
-      if @model.line_is_hidden(doc, line) {
-        0.0
-      } else {
-        self.line_height
-      }
-    }),
-  )
+  @model.update_doc(doc, change, spans, Some(_ => self.line_height))
+  // Then the changed lines' real heights, once every restored mark is
+  // attached again (a fold is only known whole then).
+  let from = change.from.line
+  doc.iter_range(from, from + change.text.length(), line => {
+    @model.update_line_height(line, self.line_height_of(doc, line))
+    false
+  })
   @model.retreat_frontier(doc, change.from.line)
 }
 

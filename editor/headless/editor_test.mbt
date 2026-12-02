@@ -546,3 +546,167 @@ test "a key-sequence prefix alone stays pending through a pause" {
     ),
   )
 }
+
+///|
+test "undoing a deleted fold restores it without failing" {
+  let ed = @headless.Editor::new("a\nb\nc\nd")
+  ignore(
+    ed
+    .doc()
+    .mark_text(
+      @selection.Pos::new(1, 0),
+      @selection.Pos::new(2, 1),
+      options=@model.MarkOptions::new(collapsed=true, inclusive_left=true),
+    ),
+  )
+  let before = ed.doc().height()
+  ed.operation(() => {
+    ed
+    .doc()
+    .replace_range("", @selection.Pos::new(1, 0), to=@selection.Pos::new(3, 0))
+  })
+  ed.operation(() => ed.doc().undo())
+  debug_inspect(
+    (before, ed.doc().height(), ed.doc().get_value()),
+    content=(
+      #|(48, 48, "a\nb\nc\nd")
+    ),
+  )
+}
+
+///|
+test "a read-only editor's multi-cursor openLine leaves the document" {
+  let ed = @headless.Editor::new("ab\ncd")
+  ed
+  .doc()
+  .set_selections([
+    @selection.Range::new(@selection.Pos::new(0, 1), @selection.Pos::new(0, 1)),
+    @selection.Range::new(@selection.Pos::new(1, 1), @selection.Pos::new(1, 1)),
+  ])
+  ed.options().read_only = true
+  ed.exec_command("openLine")
+  inspect(
+    state(ed),
+    content=(
+      #|ab/cd [0:1-0:1 1:1-1:1]
+    ),
+  )
+}
+
+///|
+test "clearing a whole-line fold restores the line's height" {
+  let ed = @headless.Editor::new("a\nb\nc")
+  let m = ed
+    .doc()
+    .mark_text(
+      @selection.Pos::new(1, 0),
+      @selection.Pos::new(2, 0),
+      options=@model.MarkOptions::new(
+        collapsed=true,
+        inclusive_left=true,
+        inclusive_right=true,
+      ),
+    )
+  let folded = ed.doc().height()
+  ed.operation(() => m.clear())
+  debug_inspect(
+    (folded, ed.doc().height()),
+    content=(
+      #|(32, 48)
+    ),
+  )
+}
+
+///|
+test "a nested editor's edits are one history event until the group ends" {
+  let a = @headless.Editor::new("a")
+  let b = @headless.Editor::new("b")
+  a.operation(() => {
+    b.doc().replace_range("1", @selection.Pos::new(0, 0))
+    b.doc().replace_range("2", @selection.Pos::new(0, 2))
+  })
+  b.operation(() => b.doc().undo())
+  inspect(
+    b.doc().get_value(),
+    content=(
+      #|b
+    ),
+  )
+}
+
+///|
+test "a hide caused by a change handler is reported in the same operation" {
+  let ed = @headless.Editor::new("ab\ncd\nef")
+  let m = ed
+    .doc()
+    .mark_text(@selection.Pos::new(2, 0), @selection.Pos::new(2, 1))
+  let log = []
+  ignore(m.on("hide", _ => log.push("hide")))
+  let removed : Ref[Bool] = { val: false, }
+  ignore(
+    ed
+    .doc()
+    .on("change", _ => {
+      if !removed.val {
+        removed.val = true
+        ed
+        .doc()
+        .replace_range(
+          "",
+          @selection.Pos::new(1, 2),
+          to=@selection.Pos::new(2, 2),
+        )
+      }
+    }),
+  )
+  ed.insert_text("x")
+  debug_inspect(
+    log,
+    content=(
+      #|["hide"]
+    ),
+  )
+}
+
+///|
+test "setting the same key map again runs no hooks; hits carry x_rel" {
+  let log = []
+  let map : @commands.KeyMap[@headless.Editor] = @commands.KeyMap::new({})
+  map.set_attach((_, _) => log.push("attach"))
+  map.set_detach((_, _) => log.push("detach"))
+  @headless.define_key_map("test-same", map)
+  let ed = @headless.Editor::new("abc")
+  ed.set_key_map("test-same")
+  ed.set_key_map("test-same")
+  debug_inspect(
+    log,
+    content=(
+      #|["attach"]
+    ),
+  )
+  let left = @commands.CommandHost::hit_test(ed, 6.0, 1.0)
+  let right = @commands.CommandHost::hit_test(ed, 9.0, 1.0)
+  debug_inspect(
+    ((left.ch, left.x_rel), (right.ch, right.x_rel)),
+    content=(
+      #|((1, -2), (1, 1))
+    ),
+  )
+}
+
+///|
+test "a nonpositive tab size is 8 for the mode too" {
+  let ed = @headless.Editor::new(
+    "func f() {\n\tif x {",
+    mode=@mode.ModeSpec::new("text/x-go"),
+    config=@mode.ModeConfig::new(tab_size=-1, indent_unit=8),
+  )
+  ed.exec_command("goDocEnd")
+  press(ed, "Enter")
+  inspect(
+    ed.doc().get_line(2).unwrap().length(),
+    content=(
+      #|16
+    ),
+  )
+}

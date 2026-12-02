@@ -80,6 +80,8 @@ pub fn marker_widget_height(TextMarker) -> Double
 
 pub fn mode_at(Doc, HighlightConfig, @selection.Pos) -> @mode.Mode
 
+pub fn next_operation_id() -> Int32
+
 pub fn normalize_ranges(Array[@selection.Range], Int32, Bool) -> Selection
 
 pub fn re_check_selection(Doc) -> Unit

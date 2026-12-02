@@ -4,8 +4,11 @@
 // monospace layout (`Metrics`): every line is one line high, no line wraps,
 // and a character is one cell wide (a tab reaches the next tab stop, a
 // surrogate pair is one cell, and an extending character takes none). Text is
-// laid out in storage order: right-to-left runs are not reordered, so visual
-// motion on such lines follows storage order.
+// laid out in storage order: right-to-left runs are not reordered (while the
+// commands' notions of a visual line end still follow bidi order). Folded
+// lines take no room, but text folded within a line is still measured.
+// Headless editors share operation groups with each other; inside a browser
+// editor's operation, a headless one only shares its batch of events.
 //
 // The host turns its own input into key names and text: `press_key` for a
 // key chord (CodeMirror's names, such as "Ctrl-Left", with Shift passed
@@ -231,7 +234,12 @@ pub fn Editor::set_extra_keys(
 ///|
 /// Set the key map consulted last, by name.
 pub fn Editor::set_key_map(self : Editor, name : String) -> Unit {
-  // As the browser's keyMap option: detach the attached map, attach the new.
+  // As the browser's keyMap option: unchanged, nothing happens; otherwise
+  // detach the attached map, attach the new.
+  if name == self.key_map &&
+    physical_equal_opt(key_maps.get(name), self.attached_map) {
+    return
+  }
   self.key_map = name
   self.detach_key_map(key_maps.get(name))
   self.attach_key_map()
@@ -410,7 +418,7 @@ pub fn Editor::insert_text(self : Editor, text : String) -> Unit {
         doc,
         text,
         () => self.indent_options(),
-        () => self.session.highlight_config(),
+        () => self.highlight_config(),
         _ => (),
       )
     }
@@ -450,5 +458,21 @@ fn Editor::tab_width(self : Editor) -> Int32 {
     t
   } else {
     8
+  }
+}
+
+///|
+/// The highlighter's inputs, with the tab width the layout uses (a mode
+/// reads columns through it).
+fn Editor::highlight_config(self : Editor) -> @model.HighlightConfig {
+  { ..self.session.highlight_config(), tab_size: self.tab_width(), }
+}
+
+///|
+fn[T] physical_equal_opt(a : T?, b : T?) -> Bool {
+  match (a, b) {
+    (Some(x), Some(y)) => physical_equal(x, y)
+    (None, None) => true
+    _ => false
   }
 }
