@@ -194,13 +194,25 @@ test "overwrite is read for each range" {
 
 ///|
 test "an empty copied list is no copy" {
-  let copied : @model.CopiedText = { text: [], line_wise: false, }
+  let copied : @model.CopiedText = { text: [], line_wise: true, }
   let doc = @model.Doc::new("a\nb")
   cursors(doc, [(0, 1), (1, 1)])
   inspect(
     input(doc, "", paste=true, copied~),
     content=(
       #|1:1-1:1 0:1-0:1 | a/b
+    ),
+  )
+}
+
+///|
+test "deletion stops at the start of the line" {
+  let doc = @model.Doc::new("abcd")
+  cursors(doc, [(0, 1)])
+  inspect(
+    input(doc, "Z", deleted=2),
+    content=(
+      #|0:0-0:1 | Zbcd
     ),
   )
 }

@@ -30,8 +30,8 @@ pub fn copyable_ranges(doc : Doc) -> (Array[String], Array[Range]) {
 /// change with `origin`; `on_change` sees each change as requested (even if
 /// a change filter then altered or cancelled it).
 ///
-/// For an empty range, `deleted` code units before the cursor are replaced
-/// too; failing that, in `overwrite` mode (when not pasting; read for each
+/// For an empty range, `deleted` code units before the cursor (as many as
+/// there are) are replaced too; failing that, in `overwrite` mode (when not pasting; read for each
 /// range, as a change handler may toggle it), as many
 /// characters after the cursor as the last inserted line has, up to the end
 /// of the line; failing that, a paste of `copied` whole lines goes in at the
@@ -78,12 +78,17 @@ fn apply_text_input_in_op(
   lines_per_selection : Bool,
   on_change : (ChangeObj) -> Unit,
 ) -> Unit {
+  // An empty copied list is no copy.
+  let copied = match copied {
+    Some(c) if c.text.is_empty() => None
+    c => c
+  }
   let text_lines = split_lines_auto(inserted)
   let mut multi_paste : Array[Array[String]]? = None
   if paste && sel.ranges.length() > 1 {
     match copied {
       Some(c) if c.text.join("\n") == inserted =>
-        if c.text.length() > 0 && sel.ranges.length() % c.text.length() == 0 {
+        if sel.ranges.length() % c.text.length() == 0 {
           multi_paste = Some(c.text.map(t => doc.split_lines(t)))
         }
       _ =>
@@ -98,7 +103,8 @@ fn apply_text_input_in_op(
     let mut to = range.to()
     if range.empty() {
       if deleted > 0 {
-        from = Pos::new(from.line, from.ch - deleted)
+        // Never past the start of the line (a host's count may exceed it).
+        from = Pos::new(from.line, (from.ch - deleted).max(0))
       } else if !paste && overwrite() {
         let last = text_lines[text_lines.length() - 1].length()
         to = Pos::new(
