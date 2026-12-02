@@ -6,7 +6,7 @@
 // Run from the repository root (needs .repos/codemirror5 and Playwright):
 //   node editor/test/gen_headless_parity.mjs
 import { chromium } from "playwright"
-import { spawn } from "node:child_process"
+import { execFileSync, spawn } from "node:child_process"
 import { writeFileSync } from "node:fs"
 
 // Each fixture: a mode, its MIME type, the upstream script, tab size, text,
@@ -56,13 +56,28 @@ const fixtures = [
   },
 ]
 
-const port = 8767
-const server = spawn("python3", ["-m", "http.server", String(port)], { stdio: "ignore" })
-await new Promise(r => setTimeout(r, 1500))
-const browser = await chromium.launch(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {})
-const page = await browser.newPage()
-await page.goto(`http://localhost:${port}/test/baseline.html#__none__`)
-const results = await page.evaluate(async fixtures => {
+// Serve this checkout on loopback only, on a port the OS picks, and wait
+// until the server reports it, so that the generator never talks to another
+// checkout's server.
+const server = spawn("python3", ["-u", "-m", "http.server", "0", "--bind", "127.0.0.1"],
+  { stdio: ["ignore", "pipe", "inherit"] })
+let browser
+let results
+try {
+  const port = await new Promise((resolve, reject) => {
+    let out = ""
+    server.stdout.on("data", d => {
+      out += d
+      const m = out.match(/port (\d+)/)
+      if (m) resolve(Number(m[1]))
+    })
+    server.on("exit", code => reject(new Error(`http.server exited (${code})`)))
+    setTimeout(() => reject(new Error("http.server did not start")), 10000)
+  })
+  browser = await chromium.launch(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {})
+  const page = await browser.newPage()
+  await page.goto(`http://127.0.0.1:${port}/test/baseline.html#__none__`)
+  results = await page.evaluate(async fixtures => {
   await new Promise(r => { const s = document.createElement("script"); s.src = "/test/compare_tokens.js"; s.onload = r; document.head.appendChild(s) })
   await loadUpstream(fixtures.map(f => f.script))
   const out = []
@@ -104,9 +119,11 @@ const results = await page.evaluate(async fixtures => {
     place.remove()
   }
   return out
-}, fixtures)
-await browser.close()
-server.kill()
+  }, fixtures)
+} finally {
+  if (browser) await browser.close()
+  server.kill()
+}
 
 const str = s => JSON.stringify(s)
 const spanLit = ([s, e, style]) => `{ start: ${s}, end: ${e}, style: ${style == null ? "None" : `Some(${str(style)})`} }`
@@ -135,4 +152,6 @@ ${lines.map(spans => `        [${spans.map(spanLit).join(", ")}],`).join("\n")}
 `
 }
 writeFileSync("editor/headless/parity_test.mbt", mbt)
+// Format it, so that regenerating an unchanged baseline leaves the tree clean.
+execFileSync("moon", ["fmt"], { stdio: "inherit" })
 console.log("wrote editor/headless/parity_test.mbt:", results.map(r => `${r.name} ${r.steps.length} steps`).join(", "))

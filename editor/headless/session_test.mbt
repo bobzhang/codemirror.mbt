@@ -110,3 +110,29 @@ test "a host makes modes available by linking their packages" {
     assert_true(session.doc().get_mode().name != "null", msg=name)
   }
 }
+
+///|
+test "a tokenizer that switches the mode mid-slice leaves a clean restart" {
+  let target : Ref[@headless.Session?] = { val: None, }
+  let switched : Ref[Bool] = { val: false, }
+  @mode.define_mode("switching-test", (_, _) => {
+    @mode.Mode::stateless("switching-test", stream => {
+      if !switched.val {
+        switched.val = true
+        target.val.unwrap().set_mode(@mode.ModeSpec::new("go"))
+      }
+      stream.skip_to_end()
+      Some("old")
+    })
+  })
+  let session = @headless.Session::new(
+    "x := 1\ny := 2",
+    mode=@mode.ModeSpec::new("switching-test"),
+  )
+  target.val = Some(session)
+  assert_eq(session.highlight_to(2), [])
+  assert_eq(session.highlighted_to(), 0)
+  assert_eq(session.line_spans(0), None)
+  assert_eq(session.highlight_to(2), [0, 1])
+  assert_eq(styles(session, 0)[0], Some("variable"))
+}

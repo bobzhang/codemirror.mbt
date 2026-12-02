@@ -98,10 +98,18 @@ pub fn Session::highlight_to(
     return []
   }
   let mut done = 0
-  @model.highlight_slice(doc, self.highlight_config(), end, () => {
+  let gen = self.mode_gen
+  let changed = @model.highlight_slice(doc, self.highlight_config(), end, () => {
     done += 1
-    done >= max_lines
+    done >= max_lines || self.mode_gen != gen
   })
+  if self.mode_gen != gen {
+    // A tokenizer switched the mode during the slice, which then went on
+    // with the old mode: discard what it did.
+    doc.reset_highlighting()
+    return []
+  }
+  changed
 }
 
 ///|
@@ -135,8 +143,10 @@ pub fn Session::line_spans(
 
 ///|
 /// Release the document (see `@model.Doc::dispose`). It must not be linked to
-/// other documents. On native and Wasm-GC, run `@model.run_deferred_tasks()`
-/// first so that pending events are delivered.
+/// other documents, and its pending events must have been delivered first:
+/// on native and Wasm-GC, run `@model.run_deferred_tasks()` before disposing;
+/// on JavaScript, where they run on a zero-delay timer, dispose from a later
+/// timer callback, not right after an edit.
 pub fn Session::dispose(self : Session) -> Unit {
   self.doc.dispose()
 }
