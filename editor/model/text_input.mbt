@@ -30,8 +30,10 @@ pub fn copyable_ranges(doc : Doc) -> (Array[String], Array[Range]) {
 /// change with `origin`; `on_change` sees each change as requested (even if
 /// a change filter then altered or cancelled it).
 ///
-/// For an empty range, `deleted` code units before the cursor (as many as
-/// there are) are replaced too; failing that, in `overwrite` mode (when not pasting; read for each
+/// Positions are clipped to the document. For an empty range, `deleted`
+/// code units before the cursor (as many as there are) are replaced too, in
+/// the selection's coordinates as upstream does (so deletions that overlap
+/// a neighbouring cursor's reach past it); failing that, in `overwrite` mode (when not pasting; read for each
 /// range, as a change handler may toggle it), as many
 /// characters after the cursor as the last inserted line has, up to the end
 /// of the line; failing that, a paste of `copied` whole lines goes in at the
@@ -99,8 +101,9 @@ fn apply_text_input_in_op(
   }
   for i = sel.ranges.length() - 1; i >= 0; i = i - 1 {
     let range = sel.ranges[i]
-    let mut from = range.from()
-    let mut to = range.to()
+    // Within the document, so the history records where the text went.
+    let mut from = clip_pos(doc, range.from())
+    let mut to = clip_pos(doc, range.to())
     if range.empty() {
       if deleted > 0 {
         // Never past the start of the line (a host's count may exceed it).

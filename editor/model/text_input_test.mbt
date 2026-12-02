@@ -216,3 +216,28 @@ test "deletion stops at the start of the line" {
     ),
   )
 }
+
+///|
+test "a stale selection is clipped to the document" {
+  let doc = @model.Doc::new("x")
+  let far = @selection.Pos::new(0, 10)
+  @model.apply_text_input(
+    doc,
+    "abc",
+    @model.Selection::new([@selection.Range::new(far, far)], 0),
+    "+input",
+  )
+  inspect(
+    doc.get_value(),
+    content=(
+      #|xabc
+    ),
+  )
+  doc.undo()
+  inspect(
+    doc.get_value(),
+    content=(
+      #|x
+    ),
+  )
+}
