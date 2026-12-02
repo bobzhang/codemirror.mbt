@@ -366,16 +366,14 @@ pub fn Editor::take_error(self : Editor) -> Error? {
 /// Press a key chord: `name` in CodeMirror's spelling without Shift
 /// ("Ctrl-Left", "Enter", "Alt-F"), with `shift` held or not. Shift
 /// extends the selection for motion that has no Shift- binding of its own.
+/// As in the browser editor, the key sets the Shift state, which stays until
+/// the next key or `set_shift`.
 pub fn Editor::press_key(
   self : Editor,
   name : String,
   shift~ : Bool = false,
 ) -> @commands.KeyDispatchResult {
-  let prev_shift = self.ops.shift
   self.ops.shift = shift
-  defer {
-    self.ops.shift = prev_shift
-  }
   let mut result = None
   self.ops.run(() => {
     result = Some(
@@ -390,6 +388,13 @@ pub fn Editor::press_key(
     )
   })
   result.unwrap()
+}
+
+///|
+/// The host saw Shift go down or up on its own (the browser editor tracks
+/// Shift's keydown and keyup the same way).
+pub fn Editor::set_shift(self : Editor, held : Bool) -> Unit {
+  self.ops.shift = held
 }
 
 ///|
@@ -437,6 +442,8 @@ pub fn Editor::type_char(self : Editor, ch : String) -> Bool {
 /// then re-indenting for electric characters. Nothing happens in a
 /// read-only editor.
 pub fn Editor::insert_text(self : Editor, text : String) -> Unit {
+  // Committed input ends a Shift-extension, as upstream's applyTextInput.
+  self.ops.shift = false
   if self.is_read_only() {
     return
   }
