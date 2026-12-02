@@ -1265,3 +1265,61 @@ ADDON_CASES.continuecomment = place => {
   return out.join(" | ")
 }
 ADDON_UPSTREAM.push('mode/python/python.js', 'addon/comment/continuecomment.js')
+
+// The highlighting pipeline with a JS-defined stateful mode, so that only the
+// editor's machinery is compared: tokens and their states, line styles and
+// classes as rendered, blank lines, a line over maxHighlightLength, opaque and
+// additive overlays, an edit that changes later lines' state, and a mode change.
+ADDON_CASES.highlight_pipeline = place => {
+  CodeMirror.defineMode("addontest-hl", () => ({
+    startState: () => ({depth: 0, inStr: false, blanks: 0}),
+    copyState: s => ({depth: s.depth, inStr: s.inStr, blanks: s.blanks}),
+    blankLine: s => { s.blanks++; return "line-blank" },
+    token(stream, s) {
+      if (s.inStr) {
+        if (stream.skipTo('"')) { stream.next(); s.inStr = false } else stream.skipToEnd()
+        return "string"
+      }
+      if (stream.eatSpace()) return null
+      if (stream.match('"')) { s.inStr = true; return "string" }
+      if (stream.match(/^begin\b/)) { s.depth++; return "keyword" }
+      if (stream.match(/^end\b/)) { s.depth = Math.max(0, s.depth - 1); return "keyword" }
+      if (stream.match(/^#cls\b/)) return "line-foo comment"
+      if (stream.match(/^#bg\b/)) return "line-background-bar line-background-bar"
+      if (stream.match(/^\d+/)) return "number"
+      stream.match(/^\w+/) || stream.next()
+      return "variable-" + Math.min(s.depth, 3)
+    }
+  }))
+  const value = ["begin x 1", "  \"open", "  still\" y", "", "#cls z", "#bg w begin", "end end q",
+    "aaaa bbbb cccc dddd eeee ffff gggg hhhh", "begin tail"].join("\n")
+  const cm = CodeMirror(place, {value, mode: "addontest-hl", maxHighlightLength: 30})
+  const out = []
+  const tok = t => [t.start, t.end, t.string, t.type, t.state.depth, t.state.inStr]
+  const dom = () => [...cm.getWrapperElement().querySelectorAll(".CodeMirror-code > div")].map(d => {
+    const pre = d.querySelector("pre")
+    return [d.className, pre.className, [...pre.querySelectorAll("span > span")].map(s => s.className + ":" + s.textContent).join(",")]
+  })
+  for (let l = 0; l < cm.lineCount(); l++) {
+    out.push(["tokens", l, cm.getLineTokens(l).map(tok), cm.getLineTokens(l, true).length])
+    const mid = Math.floor(cm.getLine(l).length / 2)
+    out.push(["at", l, tok(cm.getTokenAt(CodeMirror.Pos(l, mid))), tok(cm.getTokenAt(CodeMirror.Pos(l, mid), true)),
+      cm.getTokenTypeAt(CodeMirror.Pos(l, mid)), JSON.stringify(cm.getStateAfter(l))])
+  }
+  out.push(["dom", dom()])
+  const opaque = {token(stream) { if (stream.match(/^[xyz]\b/)) return "ovl"; stream.next(); return null }}
+  cm.addOverlay(opaque, {opaque: true})
+  out.push(["opaque", dom(), cm.getTokenTypeAt(CodeMirror.Pos(0, 7)), cm.getLineTokens(0).map(tok)])
+  cm.removeOverlay(opaque)
+  cm.addOverlay({token(stream) { if (stream.match(/^\d/)) return "digit"; stream.next(); return null }})
+  out.push(["additive", dom(), cm.getTokenTypeAt(CodeMirror.Pos(0, 8))])
+  cm.replaceRange("begin ", CodeMirror.Pos(0, 0))
+  cm.replaceRange("\"", CodeMirror.Pos(4, 0))
+  for (let l = 0; l < cm.lineCount(); l++)
+    out.push(["edited", l, cm.getLineTokens(l).map(tok), JSON.stringify(cm.getStateAfter(l, true))])
+  out.push(["edited dom", dom()])
+  cm.setOption("mode", "null")
+  out.push(["null", cm.getLineTokens(1).map(t => [t.string, t.type]), dom().slice(0, 3)])
+  cm.getWrapperElement().remove()
+  return JSON.stringify(out)
+}
