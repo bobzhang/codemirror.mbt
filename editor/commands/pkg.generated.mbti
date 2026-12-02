@@ -1,21 +1,174 @@
 // Generated using `moon info`, DON'T EDIT IT
 package "bobzhang/codemirror/commands"
 
+import {
+  "bobzhang/codemirror/model",
+  "bobzhang/codemirror/selection",
+  "moonbitlang/core/json",
+  "moonbitlang/core/ref",
+}
+
 // Values
+pub fn delete_h(&CommandHost, Int32, String) -> Unit
+
+pub fn delete_near_selection(&CommandHost, (@selection.Range) -> (@selection.Pos, @selection.Pos)) -> Unit
+
+pub fn dispatch_key_name(@ref.Ref[String?], String, (String) -> Unit, (String) -> LookupResult?) -> KeyDispatchResult
+
+pub fn find_first((Int32) -> Bool, Int32, Int32) -> Int32
+
+pub fn find_pos_h_by(&CommandHost, @selection.Pos, Int32, String, Bool) -> @selection.Pos
+
+pub fn find_pos_v_by(&CommandHost, @selection.Pos, Int32, String, Double?) -> @selection.Pos
+
+pub fn find_word_at(&CommandHost, @selection.Pos) -> @selection.Range
+
 pub fn first_non_space(String) -> Int32
 
+pub fn[H] handle_char_name(@ref.Ref[String?], String, (String) -> Unit, (String, (KeyBinding[H]) -> Bool) -> LookupResult?, (KeyBinding[H], Bool) -> Bool) -> KeyDispatchResult
+
+pub fn[H] handle_key_name(@ref.Ref[String?], String, Bool, (String) -> Unit, (String, (KeyBinding[H]) -> Bool) -> LookupResult?, (KeyBinding[H], Bool) -> Bool) -> KeyDispatchResult
+
+pub fn[H : CommandHost] install_builtin_commands(CommandTable[H]) -> Unit
+
+pub fn[H] install_default_key_maps(KeyMapTable[H], mac~ : Bool) -> Unit
+
 pub fn is_extending_char(String) -> Bool
+
+pub fn is_motion_command(String) -> Bool
 
 pub fn is_space_char(String) -> Bool
 
 pub fn is_word_char_basic(String) -> Bool
 
+pub fn[H] lookup_key(KeyMapTable[H], String, KeyMapRef[H], (KeyBinding[H]) -> Bool, H) -> LookupResult?
+
+pub fn[H] lookup_key_stack(KeyMapTable[H], Array[KeyMap[H]], () -> KeyMap[H]?, () -> String, String, (KeyBinding[H]) -> Bool, H) -> LookupResult?
+
+pub fn move_h(&CommandHost, Int32, String) -> Unit
+
+pub fn move_v(&CommandHost, Int32, String) -> Unit
+
+pub fn[H] normalize_key_map(KeyMap[H]) -> KeyMap[H]
+
+pub fn[H] resolve_binding(CommandTable[H], KeyBinding[H]) -> ((H) -> Unit raise)?
+
 pub fn skip_extending_chars(String, Int32, Int32) -> Int32
 
 // Errors
+pub(all) suberror Pass
 
 // Types and methods
+pub struct CommandTable[H] {
+  commands : Map[String, (H) -> Unit raise]
+  mut resolver : ((String) -> ((H) -> Unit raise)?)?
+}
+pub fn[H] CommandTable::find(Self[H], String) -> ((H) -> Unit raise)?
+pub fn[H] CommandTable::get(Self[H], String) -> ((H) -> Unit raise)?
+pub fn[H] CommandTable::names(Self[H]) -> Array[String]
+pub fn[H] CommandTable::new() -> Self[H]
+pub fn[H] CommandTable::set(Self[H], String, (H) -> Unit raise) -> Unit
+pub fn[H] CommandTable::set_resolver(Self[H], (String) -> ((H) -> Unit raise)?) -> Unit
+
+pub(all) struct Coords {
+  mut left : Double
+  mut right : Double
+  mut top : Double
+  mut bottom : Double
+  mut other : Coords?
+}
+pub fn Coords::bottom(Self) -> Double
+pub fn Coords::left(Self) -> Double
+pub fn Coords::new(Double, Double, Double, Double) -> Self
+pub fn Coords::other(Self) -> Self?
+pub fn Coords::right(Self) -> Double
+pub fn Coords::top(Self) -> Double
+
+pub(all) enum KeyBinding[H] {
+  Cmd(String)
+  Fn((H) -> Unit raise)
+  Disabled
+  Multi
+}
+
+pub(all) struct KeyDispatchResult {
+  outcome : LookupResult?
+  matched : String
+  swallowed : Bool
+}
+pub fn KeyDispatchResult::consumed(Self) -> Bool
+pub fn KeyDispatchResult::found(Self) -> Bool
+
+pub struct KeyMap[H] {
+  bindings : Map[String, KeyBinding[H]]
+  fallthrough : Array[KeyMapRef[H]]
+  mut dyn_fallthrough : (() -> Array[KeyMapRef[H]])?
+  mut attach : ((H, KeyMap[H]?) -> Unit)?
+  mut detach : ((H, KeyMap[H]?) -> Unit)?
+  mut call : ((String, H) -> KeyBinding[H]?)?
+  mut name : String?
+}
+pub fn[H] KeyMap::bindings(Self[H]) -> Map[String, KeyBinding[H]]
+pub fn[H] KeyMap::fallthrough(Self[H]) -> Array[KeyMapRef[H]]
+pub fn[H] KeyMap::from_json(@json.Json) -> Self[H]?
+pub fn[H] KeyMap::name(Self[H]) -> String?
+pub fn[H] KeyMap::new(Map[String, KeyBinding[H]], fallthrough? : Array[KeyMapRef[H]], name? : String) -> Self[H]
+pub fn[H] KeyMap::of_commands(Array[(String, String)], fallthrough? : Array[String]) -> Self[H]
+pub fn[H] KeyMap::set_attach(Self[H], (H, Self[H]?) -> Unit) -> Unit
+pub fn[H] KeyMap::set_call(Self[H], (String, H) -> KeyBinding[H]?) -> Unit
+pub fn[H] KeyMap::set_detach(Self[H], (H, Self[H]?) -> Unit) -> Unit
+pub fn[H] KeyMap::set_dyn_fallthrough(Self[H], () -> Array[KeyMapRef[H]]) -> Unit
+
+pub(all) enum KeyMapRef[H] {
+  Named(String)
+  Inline(KeyMap[H])
+}
+
+pub struct KeyMapTable[H] {
+  maps : Map[String, KeyMap[H]]
+  mut resolver : ((String) -> KeyMap[H]?)?
+}
+pub fn[H] KeyMapTable::get(Self[H], String) -> KeyMap[H]?
+pub fn[H] KeyMapTable::names(Self[H]) -> Array[String]
+pub fn[H] KeyMapTable::new() -> Self[H]
+pub fn[H] KeyMapTable::resolve(Self[H], KeyMapRef[H]) -> KeyMap[H]?
+pub fn[H] KeyMapTable::set(Self[H], String, KeyMap[H]) -> Unit
+pub fn[H] KeyMapTable::set_resolver(Self[H], (String) -> KeyMap[H]?) -> Unit
+
+pub(all) enum LookupResult {
+  Nothing
+  MultiKey
+  Handled
+}
 
 // Type aliases
+pub type Command[H] = (H) -> Unit raise
 
 // Traits
+pub(open) trait CommandHost {
+  fn doc(Self) -> @model.Doc
+  fn line_wrapping(Self) -> Bool
+  fn word_char(Self, @selection.Pos) -> (String) -> Bool
+  fn cursor_box(Self, @selection.Pos) -> Coords
+  fn char_box(Self, @selection.Pos) -> Coords
+  fn hit_test(Self, Double, Double) -> @selection.Pos
+  fn page_height(Self) -> Double
+  fn text_height(Self) -> Double
+  fn scroll_by(Self, Double) -> Unit
+  fn layout_line(Self, @model.Line) -> &LineLayout
+  fn line_right_edge(Self) -> Double
+  fn run_op(Self, () -> Unit) -> Unit
+  fn shift_held(Self) -> Bool
+  fn rtl_move_visually(Self) -> Bool
+  fn ensure_cursor_visible(Self) -> Unit
+  fn tab_size(Self) -> Int32
+  fn indent_selection(Self, @model.IndentHow) -> Unit
+  fn indent_line(Self, Int32, Bool) -> Unit
+  fn toggle_overwrite(Self) -> Unit
+  fn exec_command(Self, String) -> Unit raise
+}
+
+pub(open) trait LineLayout {
+  fn char_top(Self, Int32) -> Double
+  fn wrapped_extent(Self, Int32) -> (Int32, Int32)
+}

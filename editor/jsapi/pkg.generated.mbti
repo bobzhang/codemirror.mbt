@@ -2,6 +2,7 @@
 package "bobzhang/codemirror/jsapi"
 
 import {
+  "bobzhang/codemirror/commands",
   "bobzhang/codemirror/core",
   "bobzhang/codemirror/js",
   "bobzhang/codemirror/mode",
@@ -11,7 +12,7 @@ import {
 }
 
 // Values
-pub fn coords_to_js(@core.Coords) -> @js.JsVal
+pub fn coords_to_js(@commands.Coords) -> @js.JsVal
 
 pub fn define_doc_extension(String, (@js.JsVal, @js.JsVal) -> @js.JsVal) -> Unit
 

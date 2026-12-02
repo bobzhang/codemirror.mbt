@@ -29,10 +29,11 @@ fn get_option(conf : Json, name : String) -> String {
 ///|
 /// The key map shared by all editors with the option on (keys for further
 /// characters are added as configurations need them).
-let close_brackets_keymap : @core.KeyMap[@core.Editor] = @core.KeyMap::new({
-  "Backspace": Fn(cm => handle_backspace(cm)),
-  "Enter": Fn(cm => handle_enter(cm)),
-})
+let close_brackets_keymap : @commands.KeyMap[@core.Editor] = @commands.KeyMap::new({
+    "Backspace": Fn(cm => handle_backspace(cm)),
+    "Enter": Fn(cm => handle_enter(cm)),
+  },
+)
 
 ///|
 fn ensure_bound(chars : String) -> Unit {
@@ -96,15 +97,15 @@ fn is_pair(pairs : String, around : String?) -> Bool {
 
 ///|
 fn handle_backspace(cm : Editor) -> Unit raise {
-  guard get_config(cm) is Some(conf) else { raise @core.Pass }
+  guard get_config(cm) is Some(conf) else { raise @commands.Pass }
   if input_disabled(cm) {
-    raise @core.Pass
+    raise @commands.Pass
   }
   let pairs = get_option(conf, "pairs")
   let ranges = cm.list_selections()
   for r in ranges {
     if !r.empty() || !is_pair(pairs, chars_around(cm, r.head())) {
-      raise @core.Pass
+      raise @commands.Pass
     }
   }
   for i = ranges.length() - 1; i >= 0; i = i - 1 {
@@ -135,11 +136,11 @@ fn handle_enter(cm : Editor) -> Unit raise {
     None => ""
   }
   if explode == "" || input_disabled(cm) {
-    raise @core.Pass
+    raise @commands.Pass
   }
   for r in cm.list_selections() {
     if !r.empty() || !is_pair(explode, chars_around(cm, r.head())) {
-      raise @core.Pass
+      raise @commands.Pass
     }
   }
   cm.operation(() => {
@@ -204,14 +205,14 @@ fn string_starts_after(cm : Editor, pos : Pos) -> Bool {
 
 ///|
 fn handle_char(cm : Editor, ch : String) -> Unit raise {
-  guard get_config(cm) is Some(conf) else { raise @core.Pass }
+  guard get_config(cm) is Some(conf) else { raise @commands.Pass }
   if input_disabled(cm) {
-    raise @core.Pass
+    raise @commands.Pass
   }
   let pairs = get_option(conf, "pairs")
   let pos = @js.str_index_of(pairs, ch, 0)
   if pos == -1 {
-    raise @core.Pass
+    raise @commands.Pass
   }
   let close_before = get_option(conf, "closeBefore")
   let triples = get_option(conf, "triples")
@@ -241,7 +242,7 @@ fn handle_char(cm : Editor, ch : String) -> Unit raise {
         string_type_re.matches(
           cm.get_token_type_at(Pos::new(cur.line, cur.ch - 2)).unwrap_or("null"),
         ) {
-        raise @core.Pass
+        raise @commands.Pass
       }
       "addFour"
     } else if identical {
@@ -253,7 +254,7 @@ fn handle_char(cm : Editor, ch : String) -> Unit raise {
       if !@core.is_word_char(next) && prev != ch && !@core.is_word_char(prev) {
         "both"
       } else {
-        raise @core.Pass
+        raise @commands.Pass
       }
     } else if opening &&
       (
@@ -263,11 +264,11 @@ fn handle_char(cm : Editor, ch : String) -> Unit raise {
       ) {
       "both"
     } else {
-      raise @core.Pass
+      raise @commands.Pass
     }
     match type_ {
       None => type_ = Some(cur_type)
-      Some(t) => if t != cur_type { raise @core.Pass }
+      Some(t) => if t != cur_type { raise @commands.Pass }
     }
   }
   let left = if pos % 2 != 0 { char_at(pairs, pos - 1) } else { ch }

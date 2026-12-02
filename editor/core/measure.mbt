@@ -738,12 +738,12 @@ fn wrapped_line_extent(
 ) -> (Int32, Int32) {
   let y = y - widget_top_height(line_obj)
   let end = line_obj.text.length()
-  let begin = find_first(
+  let begin = @commands.find_first(
     ch => measure_char_prepared(cm, prepared_measure, ch - 1).bottom <= y,
     end,
     0,
   )
-  let end = find_first(
+  let end = @commands.find_first(
     ch => measure_char_prepared(cm, prepared_measure, ch).top > y,
     begin,
     end,
@@ -829,7 +829,7 @@ fn coords_char_inner(
   // coordinates, store that.
   let mut ch_around : Int32? = None
   let mut box_around : Coords? = None
-  let mut ch = find_first(
+  let mut ch = @commands.find_first(
     ch => {
       let b = measure_char_prepared(cm, prepared_measure, ch)
       b.top += widget_height
@@ -922,7 +922,7 @@ fn coords_bidi_part(
   // situation, we can take this ordering to correspond to the visual
   // ordering. This finds the first part whose end is after the given
   // coordinates.
-  let index = find_first(
+  let index = @commands.find_first(
     i => {
       let part = order[i]
       let ltr = part.level != 1

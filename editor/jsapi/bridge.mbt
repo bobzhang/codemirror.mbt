@@ -325,7 +325,7 @@ fn display_to(cm : @core.Editor) -> JsVal {
 }
 
 ///|
-fn key_binding_of(v : JsVal) -> @core.KeyBinding[@core.Editor]? {
+fn key_binding_of(v : JsVal) -> @commands.KeyBinding[@core.Editor]? {
   if v.is_nullish() {
     None
   } else if v.is_string() {
@@ -345,7 +345,7 @@ fn key_binding_of(v : JsVal) -> @core.KeyBinding[@core.Editor]? {
           None => JsVal::null()
         }
         if j("callBinding").call3(v, JsVal::wrap(cm), pos).truthy() {
-          raise @core.Pass
+          raise @commands.Pass
         }
       }),
     )
@@ -356,12 +356,12 @@ fn key_binding_of(v : JsVal) -> @core.KeyBinding[@core.Editor]? {
 
 ///|
 /// A MoonBit keymap backed by a live JavaScript keymap object.
-fn keymap_of_js(v : JsVal) -> @core.KeyMap[@core.Editor] {
+fn keymap_of_js(v : JsVal) -> @commands.KeyMap[@core.Editor] {
   let cached = v.get("__mbmap")
   if !cached.is_nullish() {
     return cached.unsafe_cast()
   }
-  let km = @core.KeyMap::new(Map([]), name?=opt_str_of(v.get("name")))
+  let km = @commands.KeyMap::new(Map([]), name?=opt_str_of(v.get("name")))
   km.set_call((key, _) => {
     key_binding_of(j("keyMapBinding").call2(v, js_str(key)))
   })
@@ -370,7 +370,7 @@ fn keymap_of_js(v : JsVal) -> @core.KeyMap[@core.Editor] {
     Array::makei(f.length(), i => {
       let x = f.index(i)
       if x.is_string() {
-        @core.KeyMapRef::Named(x.as_string())
+        @commands.KeyMapRef::Named(x.as_string())
       } else {
         Inline(keymap_of_js(x))
       }
@@ -412,7 +412,7 @@ fn keymap_of_js(v : JsVal) -> @core.KeyMap[@core.Editor] {
 }
 
 ///|
-fn keymap_js_of(km : @core.KeyMap[@core.Editor]) -> JsVal {
+fn keymap_js_of(km : @commands.KeyMap[@core.Editor]) -> JsVal {
   let v = JsVal::wrap(km).get("__js")
   if v.is_nullish() {
     JsVal::null()

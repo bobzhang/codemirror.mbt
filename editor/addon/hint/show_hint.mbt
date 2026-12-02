@@ -70,7 +70,7 @@ pub struct Widget {
   mut picked : Bool
   hints : Node
   mut selected_hint : Int32
-  mut key_map : @core.KeyMap[@core.Editor]
+  mut key_map : @commands.KeyMap[@core.Editor]
   mut on_blur : ((Array[@core.EvArg]) -> Unit)?
   mut on_focus : ((Array[@core.EvArg]) -> Unit)?
   mut on_scroll : ((Array[@core.EvArg]) -> Unit)?

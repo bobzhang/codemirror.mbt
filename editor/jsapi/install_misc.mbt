@@ -192,7 +192,7 @@ pub fn install_global() -> JsVal {
     if f.is_function() {
       Some(cm => {
         if j("callCommand").call2(f, JsVal::wrap(cm)).truthy() {
-          raise @core.Pass
+          raise @commands.Pass
         }
       })
     } else {

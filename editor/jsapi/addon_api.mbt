@@ -44,7 +44,7 @@ pub fn range_to_js(r : @selection.Range) -> JsVal {
 }
 
 ///|
-pub fn coords_to_js(c : @core.Coords) -> JsVal {
+pub fn coords_to_js(c : @commands.Coords) -> JsVal {
   coords_to(c)
 }
 

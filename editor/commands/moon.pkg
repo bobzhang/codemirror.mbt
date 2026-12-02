@@ -1,7 +1,15 @@
 import {
+  "bobzhang/codemirror/model",
+  "bobzhang/codemirror/selection",
+  "bobzhang/codemirror/mode",
   "bobzhang/codemirror-lang/tokenizer",
   "moonbit-community/unicode-data/case_mapping",
 }
+
+#cfg(target="js")
+import {
+  "bobzhang/codemirror/js",
+} for "wbtest"
 
 supported_targets = "js+native+wasm-gc"
 
@@ -10,5 +18,6 @@ options(
     "text_js.mbt": [ "js" ],
     "text_native.mbt": [ "native", "wasm-gc" ],
     "text_wbtest.mbt": [ "js" ],
+    "keymap_names_wbtest.mbt": [ "js" ],
   },
 )

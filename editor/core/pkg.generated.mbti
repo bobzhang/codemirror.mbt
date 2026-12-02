@@ -2,6 +2,7 @@
 package "bobzhang/codemirror/core"
 
 import {
+  "bobzhang/codemirror/commands",
   "bobzhang/codemirror/js",
   "bobzhang/codemirror/mode",
   "bobzhang/codemirror/model",
@@ -46,15 +47,11 @@ pub fn define_init_hook((Editor) -> Unit) -> Unit
 
 pub fn define_input_style(String, (Editor) -> &InputStyle) -> Unit
 
-pub fn define_key_map(String, KeyMap[Editor]) -> Unit
+pub fn define_key_map(String, @commands.KeyMap[Editor]) -> Unit
 
 pub fn define_option(String, @json.Json, handler? : (Editor, @json.Json, @json.Json?) -> Unit, not_on_init? : Bool) -> Unit
 
 pub fn define_scrollbar_model(String, (Editor, (@js.Node) -> Unit, (Double, String) -> Unit) -> &Scrollbars) -> Unit
-
-pub fn delete_near_selection(&CommandHost, (@selection.Range) -> (@selection.Pos, @selection.Pos)) -> Unit
-
-pub fn dispatch_key_name(@ref.Ref[String?], String, (String) -> Unit, (String) -> LookupResult?) -> KeyDispatchResult
 
 pub fn doc_editor(@model.Doc) -> Editor?
 
@@ -72,29 +69,19 @@ pub fn ev_arg_of_doc(@model.DocEvArg) -> EvArg
 
 pub fn ext_option_names() -> Array[String]
 
-pub fn find_first((Int32) -> Bool, Int32, Int32) -> Int32
-
 pub let flip_ctrl_cmd : Bool
 
 pub let gecko : Bool
 
 pub fn get_command(String) -> ((Editor) -> Unit raise)?
 
-pub fn get_key_map_by_name(String) -> KeyMap[Editor]?
+pub fn get_key_map_by_name(String) -> @commands.KeyMap[Editor]?
 
 pub fn get_registered_helper(String, String) -> @js.JsVal?
 
-pub fn[H] handle_char_name(@ref.Ref[String?], String, (String) -> Unit, (String, (KeyBinding[H]) -> Bool) -> LookupResult?, (KeyBinding[H], Bool) -> Bool) -> KeyDispatchResult
-
-pub fn[H] handle_key_name(@ref.Ref[String?], String, Bool, (String) -> Unit, (String, (KeyBinding[H]) -> Bool) -> LookupResult?, (KeyBinding[H], Bool) -> Bool) -> KeyDispatchResult
-
 pub let ie : Bool
 
-pub fn[H : CommandHost] install_builtin_commands(CommandTable[H]) -> Unit
-
 pub let ios : Bool
-
-pub fn is_motion_command(String) -> Bool
 
 pub fn is_word_char(String, helper? : @js.RegExp) -> Bool
 
@@ -106,17 +93,11 @@ pub fn key_name(@js.Event, no_shift? : Bool) -> String?
 
 pub fn key_name_of_code(Int32) -> String?
 
-pub fn[H] lookup_key(KeyMapTable[H], String, KeyMapRef[H], (KeyBinding[H]) -> Bool, H) -> LookupResult?
-
-pub fn[H] lookup_key_stack(KeyMapTable[H], Array[KeyMap[H]], () -> KeyMap[H]?, () -> String, String, (KeyBinding[H]) -> Bool, H) -> LookupResult?
-
 pub let mac : Bool
 
 pub let mac_ge_mountain_lion : Bool
 
 pub let mobile : Bool
-
-pub fn[H] normalize_key_map(KeyMap[H]) -> KeyMap[H]
 
 pub fn normalize_selection(Editor?, Array[@selection.Range], Int32) -> @model.Selection
 
@@ -134,8 +115,6 @@ pub fn remove_children(@js.Node) -> @js.Node
 
 pub fn remove_children_and_add(@js.Node, @js.Node) -> @js.Node
 
-pub fn[H] resolve_binding(CommandTable[H], KeyBinding[H]) -> ((H) -> Unit raise)?
-
 pub fn rm_class(@js.Node, String) -> Unit
 
 pub fn[T] run_in_op(Editor, () -> T) -> T
@@ -152,7 +131,7 @@ pub fn select_input(@js.Node) -> Unit
 
 pub fn set_command_resolver((String) -> ((Editor) -> Unit raise)?) -> Unit
 
-pub fn set_keymap_resolver((String) -> KeyMap[Editor]?) -> Unit
+pub fn set_keymap_resolver((String) -> @commands.KeyMap[Editor]?) -> Unit
 
 pub fn signal_dom_event(Editor, @js.Event, override_? : String) -> Bool
 
@@ -169,38 +148,12 @@ pub fn wheel_event_pixels(@js.Event) -> (Double, Double)
 pub let windows : Bool
 
 // Errors
-pub(all) suberror Pass
 
 // Types and methods
-pub struct CommandTable[H] {
-  commands : Map[String, (H) -> Unit raise]
-  mut resolver : ((String) -> ((H) -> Unit raise)?)?
-}
-pub fn[H] CommandTable::find(Self[H], String) -> ((H) -> Unit raise)?
-pub fn[H] CommandTable::get(Self[H], String) -> ((H) -> Unit raise)?
-pub fn[H] CommandTable::names(Self[H]) -> Array[String]
-pub fn[H] CommandTable::new() -> Self[H]
-pub fn[H] CommandTable::set(Self[H], String, (H) -> Unit raise) -> Unit
-pub fn[H] CommandTable::set_resolver(Self[H], (String) -> ((H) -> Unit raise)?) -> Unit
-
 pub struct Composing {
   start : @selection.Pos
   mut range : @model.TextMarker
 }
-
-pub struct Coords {
-  mut left : Double
-  mut right : Double
-  mut top : Double
-  mut bottom : Double
-  mut other : Coords?
-}
-pub fn Coords::bottom(Self) -> Double
-pub fn Coords::left(Self) -> Double
-pub fn Coords::new(Double, Double, Double, Double) -> Self
-pub fn Coords::other(Self) -> Self?
-pub fn Coords::right(Self) -> Double
-pub fn Coords::top(Self) -> Double
 
 pub struct Delayed {
   mut id : Int32
@@ -337,21 +290,21 @@ pub struct Editor {
   mut cur_op : Operation?
   emitter : @model.Emitter[EvArg]
 }
-pub fn Editor::add_key_map(Self, KeyMap[Self], bottom? : Bool) -> Unit
+pub fn Editor::add_key_map(Self, @commands.KeyMap[Self], bottom? : Bool) -> Unit
 pub fn Editor::add_key_map_named(Self, String, bottom? : Bool) -> Unit
 pub fn Editor::add_line_class(Self, @model.LineRef, String, String) -> @model.Line?
 pub fn Editor::add_line_widget(Self, @model.LineRef, @js.Node, cover_gutter? : Bool, no_h_scroll? : Bool, above? : Bool, handle_mouse_events? : Bool, insert_at? : Int32, class_name? : String, height? : Double) -> @model.LineWidget
 pub fn Editor::add_overlay(Self, @mode.Mode, is_opaque? : Bool, priority? : Int32) -> Unit
 pub fn Editor::add_selection(Self, @selection.Pos, head? : @selection.Pos) -> Unit
 pub fn Editor::add_widget(Self, @selection.Pos, @js.Node, scroll? : Bool, vert? : String, horiz? : String) -> Unit
-pub fn Editor::char_coords(Self, @selection.Pos, mode? : String) -> Coords
+pub fn Editor::char_coords(Self, @selection.Pos, mode? : String) -> @commands.Coords
 pub fn Editor::clear_gutter(Self, String) -> Unit
 pub fn Editor::clip_pos(Self, @selection.Pos) -> @selection.Pos
 pub fn Editor::coords_char(Self, Double, Double, mode? : String) -> @selection.Pos
 pub fn Editor::core_option_names() -> Array[String]
 pub fn Editor::create(@js.Node, config? : @json.Json, doc? : @model.Doc, setup? : (Options) -> Unit) -> Self
 pub fn Editor::cur_op(Self) -> Operation?
-pub fn Editor::cursor_coords(Self, pos? : @selection.Pos, start? : Bool, mode? : String) -> Coords
+pub fn Editor::cursor_coords(Self, pos? : @selection.Pos, start? : Bool, mode? : String) -> @commands.Coords
 pub fn Editor::default_char_width(Self) -> Double
 pub fn Editor::default_text_height(Self) -> Double
 pub fn Editor::delete_h(Self, Int32, String) -> Unit
@@ -417,7 +370,7 @@ pub fn Editor::phrase(Self, String) -> String
 pub fn Editor::pos_from_index(Self, Int32) -> @selection.Pos
 pub fn Editor::redo(Self) -> Unit
 pub fn Editor::refresh(Self) -> Unit
-pub fn Editor::remove_key_map(Self, KeyMap[Self]) -> Bool
+pub fn Editor::remove_key_map(Self, @commands.KeyMap[Self]) -> Bool
 pub fn Editor::remove_key_map_named(Self, String) -> Bool
 pub fn Editor::remove_line_class(Self, @model.LineRef, String, cls? : String) -> @model.Line?
 pub fn Editor::remove_overlay(Self, @mode.Mode) -> Unit
@@ -427,14 +380,14 @@ pub fn Editor::replace_selection(Self, String, collapse? : String, origin? : Str
 pub fn Editor::replace_selections(Self, Array[String], collapse? : String, origin? : String) -> Unit
 pub fn Editor::root(Self) -> @js.Node
 pub fn Editor::run_command(Self, String) -> Unit
-pub fn Editor::scroll_coords_into_view(Self, Coords, margin? : Double) -> Unit
+pub fn Editor::scroll_coords_into_view(Self, @commands.Coords, margin? : Double) -> Unit
 pub fn Editor::scroll_into_view(Self, pos? : @selection.Pos, margin? : Double) -> Unit
 pub fn Editor::scroll_range_into_view(Self, @selection.Pos, @selection.Pos, margin? : Double) -> Unit
 pub fn Editor::scroll_to(Self, x? : Double, y? : Double) -> Unit
 pub fn Editor::set_bookmark(Self, @selection.Pos, widget? : @js.Node, insert_left? : Bool) -> @model.TextMarker
 pub fn Editor::set_configure_mouse(Self, ((Self, String, @js.Event) -> MouseConfig)?) -> Unit
 pub fn Editor::set_cursor(Self, @selection.Pos, scroll? : Bool, origin? : String) -> Unit
-pub fn Editor::set_extra_keys(Self, KeyMap[Self]?) -> Unit
+pub fn Editor::set_extra_keys(Self, @commands.KeyMap[Self]?) -> Unit
 pub fn Editor::set_gutter_marker(Self, @model.LineRef, String, @js.Node?) -> @model.Line?
 pub fn Editor::set_line_number_formatter(Self, (Int32) -> String) -> Unit
 pub fn Editor::set_option(Self, String, @json.Json) -> Unit
@@ -458,10 +411,10 @@ pub fn Editor::trigger_on_key_up(Self, @js.Event) -> Unit
 pub fn Editor::trigger_on_mouse_down(Self, @js.Event) -> Unit
 pub fn Editor::undo(Self) -> Unit
 pub fn Editor::win(Self) -> @js.Window
-pub impl CommandHost for Editor
+pub impl @commands.CommandHost for Editor
 
 pub struct EditorState {
-  key_maps : Array[KeyMap[Editor]]
+  key_maps : Array[@commands.KeyMap[Editor]]
   overlays : Array[@model.Overlay]
   mut mode_gen : Int32
   mut overwrite : Bool
@@ -481,7 +434,7 @@ pub struct EditorState {
 }
 pub fn EditorState::ext(Self) -> Map[String, @js.JsVal]
 pub fn EditorState::focused(Self) -> Bool
-pub fn EditorState::key_maps(Self) -> Array[KeyMap[Editor]]
+pub fn EditorState::key_maps(Self) -> Array[@commands.KeyMap[Editor]]
 pub fn EditorState::key_seq(Self) -> String?
 pub fn EditorState::overlays(Self) -> Array[@model.Overlay]
 pub fn EditorState::overwrite(Self) -> Bool
@@ -511,57 +464,6 @@ pub struct GutterSpec {
   style : String?
 }
 pub fn GutterSpec::class_name(Self) -> String
-
-pub(all) enum KeyBinding[H] {
-  Cmd(String)
-  Fn((H) -> Unit raise)
-  Disabled
-  Multi
-}
-
-pub(all) struct KeyDispatchResult {
-  outcome : LookupResult?
-  matched : String
-  swallowed : Bool
-}
-pub fn KeyDispatchResult::consumed(Self) -> Bool
-pub fn KeyDispatchResult::found(Self) -> Bool
-
-pub struct KeyMap[H] {
-  bindings : Map[String, KeyBinding[H]]
-  mut fallthrough : Array[KeyMapRef[H]]
-  mut dyn_fallthrough : (() -> Array[KeyMapRef[H]])?
-  mut attach : ((H, KeyMap[H]?) -> Unit)?
-  mut detach : ((H, KeyMap[H]?) -> Unit)?
-  mut call : ((String, H) -> KeyBinding[H]?)?
-  mut name : String?
-}
-pub fn[H] KeyMap::bindings(Self[H]) -> Map[String, KeyBinding[H]]
-pub fn[H] KeyMap::fallthrough(Self[H]) -> Array[KeyMapRef[H]]
-pub fn[H] KeyMap::from_json(@json.Json) -> Self[H]?
-pub fn[H] KeyMap::name(Self[H]) -> String?
-pub fn[H] KeyMap::new(Map[String, KeyBinding[H]], fallthrough? : Array[KeyMapRef[H]], name? : String) -> Self[H]
-pub fn[H] KeyMap::of_commands(Array[(String, String)], fallthrough? : Array[String]) -> Self[H]
-pub fn[H] KeyMap::set_attach(Self[H], (H, Self[H]?) -> Unit) -> Unit
-pub fn[H] KeyMap::set_call(Self[H], (String, H) -> KeyBinding[H]?) -> Unit
-pub fn[H] KeyMap::set_detach(Self[H], (H, Self[H]?) -> Unit) -> Unit
-pub fn[H] KeyMap::set_dyn_fallthrough(Self[H], () -> Array[KeyMapRef[H]]) -> Unit
-
-pub(all) enum KeyMapRef[H] {
-  Named(String)
-  Inline(KeyMap[H])
-}
-
-pub struct KeyMapTable[H] {
-  maps : Map[String, KeyMap[H]]
-  mut resolver : ((String) -> KeyMap[H]?)?
-}
-pub fn[H] KeyMapTable::get(Self[H], String) -> KeyMap[H]?
-pub fn[H] KeyMapTable::names(Self[H]) -> Array[String]
-pub fn[H] KeyMapTable::new() -> Self[H]
-pub fn[H] KeyMapTable::resolve(Self[H], KeyMapRef[H]) -> KeyMap[H]?
-pub fn[H] KeyMapTable::set(Self[H], String, KeyMap[H]) -> Unit
-pub fn[H] KeyMapTable::set_resolver(Self[H], (String) -> KeyMap[H]?) -> Unit
 
 pub struct LineBuilder {
   pre : @js.Node
@@ -610,12 +512,6 @@ pub struct LineView {
   mut alignable : Array[@js.Node]?
   mut line_n : Int32
   mut built : LineBuilder?
-}
-
-pub(all) enum LookupResult {
-  Nothing
-  MultiKey
-  Handled
 }
 
 pub struct MeasureResult {
@@ -693,7 +589,7 @@ pub(all) struct Options {
   mut whole_line_update_before : Bool
   mut theme : String
   mut key_map : String
-  mut extra_keys : KeyMap[Editor]?
+  mut extra_keys : @commands.KeyMap[Editor]?
   mut configure_mouse : ((Editor, String, @js.Event) -> MouseConfig)?
   mut line_wrapping : Bool
   mut gutters : Array[GutterSpec]
@@ -795,8 +691,6 @@ pub struct VisibleLines {
 }
 
 // Type aliases
-pub type Command[H] = (H) -> Unit raise
-
 pub type Handler = (Array[EvArg]) -> Unit
 
 pub type InputStyleFactory = (Editor) -> &InputStyle
@@ -806,29 +700,6 @@ pub type OptionHandler = (Editor, @json.Json, @json.Json?) -> Unit
 pub type ScrollbarModel = (Editor, (@js.Node) -> Unit, (Double, String) -> Unit) -> &Scrollbars
 
 // Traits
-pub(open) trait CommandHost {
-  fn doc(Self) -> @model.Doc
-  fn line_wrapping(Self) -> Bool
-  fn word_char(Self, @selection.Pos) -> (String) -> Bool
-  fn cursor_box(Self, @selection.Pos) -> Coords
-  fn char_box(Self, @selection.Pos) -> Coords
-  fn hit_test(Self, Double, Double) -> @selection.Pos
-  fn page_height(Self) -> Double
-  fn text_height(Self) -> Double
-  fn scroll_by(Self, Double) -> Unit
-  fn layout_line(Self, @model.Line) -> &LineLayout
-  fn line_right_edge(Self) -> Double
-  fn run_op(Self, () -> Unit) -> Unit
-  fn shift_held(Self) -> Bool
-  fn rtl_move_visually(Self) -> Bool
-  fn ensure_cursor_visible(Self) -> Unit
-  fn tab_size(Self) -> Int32
-  fn indent_selection(Self, @model.IndentHow) -> Unit
-  fn indent_line(Self, Int32, Bool) -> Unit
-  fn toggle_overwrite(Self) -> Unit
-  fn exec_command(Self, String) -> Unit raise
-}
-
 pub(open) trait InputStyle {
   fn init(Self, Display) -> Unit
   fn prepare_selection(Self) -> PreparedSelection
@@ -852,11 +723,6 @@ pub(open) trait InputStyle {
   fn needs_content_attribute(Self) -> Bool
   fn show_primary_selection(Self) -> Unit
   fn update_from_dom(Self) -> Unit = _
-}
-
-pub(open) trait LineLayout {
-  fn char_top(Self, Int32) -> Double
-  fn wrapped_extent(Self, Int32) -> (Int32, Int32)
 }
 
 pub(open) trait Scrollbars {
