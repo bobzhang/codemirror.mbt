@@ -211,7 +211,7 @@ fn read_only_of_json(j : Json) -> String {
 
 ///|
 /// Build a keymap from a JSON object of key -> command name (or false).
-pub fn KeyMap::from_json(j : Json) -> KeyMap[Editor]? {
+pub fn[H] KeyMap::from_json(j : Json) -> KeyMap[H]? {
   guard j is Object(o) else { return None }
   let b = Map([])
   let fall = []

@@ -252,8 +252,8 @@ fn normalize_key_name(name : String) -> String {
 /// Normalize a keymap: modifier names are put in canonical order, and
 /// multi-stroke bindings ("Ctrl-X Ctrl-S") are expanded into prefix
 /// entries.
-pub fn normalize_key_map(keymap : KeyMap[Editor]) -> KeyMap[Editor] {
-  let copy : Map[String, KeyBinding[Editor]] = Map([])
+pub fn[H] normalize_key_map(keymap : KeyMap[H]) -> KeyMap[H] {
+  let copy : Map[String, KeyBinding[H]] = Map([])
   for keyname, value in keymap.bindings {
     let keys = keyname
       .split(" ")

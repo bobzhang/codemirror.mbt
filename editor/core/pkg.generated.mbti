@@ -107,7 +107,7 @@ pub let mac_ge_mountain_lion : Bool
 
 pub let mobile : Bool
 
-pub fn normalize_key_map(KeyMap[Editor]) -> KeyMap[Editor]
+pub fn[H] normalize_key_map(KeyMap[H]) -> KeyMap[H]
 
 pub fn normalize_selection(Editor?, Array[@selection.Range], Int32) -> @model.Selection
 
@@ -519,16 +519,16 @@ pub struct KeyMap[H] {
   mut call : ((String, H) -> KeyBinding[H]?)?
   mut name : String?
 }
-pub fn KeyMap::bindings(Self[Editor]) -> Map[String, KeyBinding[Editor]]
-pub fn KeyMap::fallthrough(Self[Editor]) -> Array[KeyMapRef[Editor]]
-pub fn KeyMap::from_json(@json.Json) -> Self[Editor]?
-pub fn KeyMap::name(Self[Editor]) -> String?
+pub fn[H] KeyMap::bindings(Self[H]) -> Map[String, KeyBinding[H]]
+pub fn[H] KeyMap::fallthrough(Self[H]) -> Array[KeyMapRef[H]]
+pub fn[H] KeyMap::from_json(@json.Json) -> Self[H]?
+pub fn[H] KeyMap::name(Self[H]) -> String?
 pub fn[H] KeyMap::new(Map[String, KeyBinding[H]], fallthrough? : Array[KeyMapRef[H]], name? : String) -> Self[H]
 pub fn[H] KeyMap::of_commands(Array[(String, String)], fallthrough? : Array[String]) -> Self[H]
-pub fn KeyMap::set_attach(Self[Editor], (Editor, Self[Editor]?) -> Unit) -> Unit
-pub fn KeyMap::set_call(Self[Editor], (String, Editor) -> KeyBinding[Editor]?) -> Unit
-pub fn KeyMap::set_detach(Self[Editor], (Editor, Self[Editor]?) -> Unit) -> Unit
-pub fn KeyMap::set_dyn_fallthrough(Self[Editor], () -> Array[KeyMapRef[Editor]]) -> Unit
+pub fn[H] KeyMap::set_attach(Self[H], (H, Self[H]?) -> Unit) -> Unit
+pub fn[H] KeyMap::set_call(Self[H], (String, H) -> KeyBinding[H]?) -> Unit
+pub fn[H] KeyMap::set_detach(Self[H], (H, Self[H]?) -> Unit) -> Unit
+pub fn[H] KeyMap::set_dyn_fallthrough(Self[H], () -> Array[KeyMapRef[H]]) -> Unit
 
 pub(all) enum KeyMapRef[H] {
   Named(String)
