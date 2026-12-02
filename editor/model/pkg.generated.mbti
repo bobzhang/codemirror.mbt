@@ -46,6 +46,8 @@ pub fn height_at_line(Line) -> Double
 
 pub fn highlight_slice(Doc, HighlightConfig, Int32, () -> Bool) -> Array[Int32]
 
+pub fn indent_line(Doc, Int32, IndentHow, IndentOptions, HighlightConfig, aggressive? : Bool) -> Bool
+
 pub fn is_line(Doc, Int32) -> Bool
 
 pub fn is_whole_line_update(Doc, ChangeObj) -> Bool
@@ -383,6 +385,23 @@ pub fn History::last_sel_origin(Self) -> String?
 pub fn History::set_undo_depth(Self, Int32) -> Unit
 pub fn History::undo_depth(Self) -> Int32
 pub fn History::undone(Self) -> Array[HistEvent]
+
+#derive(Eq, @debug.Debug)
+pub(all) enum IndentHow {
+  Smart
+  Prev
+  Add
+  Subtract
+  By(Int32)
+  Clear
+}
+pub fn IndentHow::from_name(String) -> Self
+
+pub(all) struct IndentOptions {
+  tab_size : Int32
+  indent_unit : Int32
+  indent_with_tabs : Bool
+}
 
 pub struct Line {
   mut text : String

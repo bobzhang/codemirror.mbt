@@ -408,3 +408,17 @@ extern "js" fn json_to_js(s : String) -> JsVal = "(s) => JSON.parse(s)"
 fn js_of_json(j : Json) -> JsVal {
   json_to_js(j.stringify())
 }
+
+///|
+/// An indentation request from JavaScript, as upstream's `indentLine` reads
+/// it: a number indents by that many columns, a name ("smart", "prev",
+/// "add", "subtract") asks for that, null or undefined means "add", and
+/// anything else (including a numeric string) removes the indentation.
+fn indent_how_of(v : JsVal) -> @model.IndentHow {
+  match v.type_of() {
+    "number" => By(v.as_int())
+    "string" => @model.IndentHow::from_name(v.as_string())
+    "null" | "undefined" => Add
+    _ => Clear
+  }
+}

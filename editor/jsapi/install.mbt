@@ -429,7 +429,7 @@ fn install() -> JsVal {
     w4((mb, n, dir, aggressive) => {
       ed_of(mb).indent_line(
         n.as_int(),
-        dir=dir.as_string(),
+        dir=indent_how_of(dir),
         aggressive=aggressive.truthy(),
       )
       unit()
@@ -438,7 +438,7 @@ fn install() -> JsVal {
   b.add(
     "cmIndentSelection",
     w2((mb, how) => {
-      ed_of(mb).indent_selection(how.as_string())
+      ed_of(mb).indent_selection(indent_how_of(how))
       unit()
     }),
   )

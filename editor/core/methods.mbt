@@ -146,18 +146,18 @@ pub fn Editor::remove_overlay_named(self : Editor, name : String) -> Unit {
 }
 
 ///|
-/// Indent a line. `dir` is "smart", "prev", "add", "subtract" or a number
-/// string; it defaults to smart (or prev when smartIndent is off).
+/// Indent a line; `dir` defaults to `Smart` (or `Prev` when smartIndent is
+/// off).
 pub fn Editor::indent_line(
   self : Editor,
   n : Int32,
-  dir? : String,
+  dir? : IndentHow,
   aggressive~ : Bool = false,
 ) -> Unit {
   self.op(() => {
     let dir = match dir {
       Some(d) => d
-      None => if self.options.smart_indent { "smart" } else { "prev" }
+      None => if self.options.smart_indent { Smart } else { Prev }
     }
     if is_line(self.doc, n) {
       ignore(indent_line(self, n, dir, aggressive~))
@@ -166,7 +166,7 @@ pub fn Editor::indent_line(
 }
 
 ///|
-pub fn Editor::indent_selection(self : Editor, how : String) -> Unit {
+pub fn Editor::indent_selection(self : Editor, how : IndentHow) -> Unit {
   self.op(() => {
     let ranges = self.doc.sel.ranges
     let mut end = -1

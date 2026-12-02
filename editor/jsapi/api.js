@@ -467,9 +467,9 @@
         if (dir == null) dir = this.options.smartIndent ? "smart" : "prev"
         else dir = dir ? "add" : "subtract"
       }
-      B.cmIndentLine(this.__mb, n, String(dir), !!aggressive)
+      B.cmIndentLine(this.__mb, n, dir, !!aggressive)
     },
-    indentSelection(how) { B.cmIndentSelection(this.__mb, typeof how == "number" ? String(how) : how) },
+    indentSelection(how) { B.cmIndentSelection(this.__mb, how) },
     getTokenAt(pos, precise) { return B.cmGetTokenAt(this.__mb, pos, !!precise) },
     getLineTokens(line, precise) { return B.cmGetLineTokens(this.__mb, line, !!precise) },
     getTokenTypeAt(pos) { return B.cmGetTokenTypeAt(this.__mb, pos) },

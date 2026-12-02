@@ -90,8 +90,6 @@ pub fn[H] handle_key_name(@ref.Ref[String?], String, Bool, (String) -> Unit, (St
 
 pub let ie : Bool
 
-pub fn indent_line(Editor, Int32, String, aggressive? : Bool) -> Bool
-
 pub fn[H : CommandHost] install_builtin_commands(CommandTable[H]) -> Unit
 
 pub let ios : Bool
@@ -402,8 +400,8 @@ pub fn Editor::get_wrapper_element(Self) -> @js.Node
 pub fn Editor::has_focus(Self) -> Bool
 pub fn Editor::height_at_line(Self, @model.LineRef, mode? : String, include_widgets? : Bool) -> Double
 pub fn Editor::id(Self) -> Int32
-pub fn Editor::indent_line(Self, Int32, dir? : String, aggressive? : Bool) -> Unit
-pub fn Editor::indent_selection(Self, String) -> Unit
+pub fn Editor::indent_line(Self, Int32, dir? : @model.IndentHow, aggressive? : Bool) -> Unit
+pub fn Editor::indent_selection(Self, @model.IndentHow) -> Unit
 pub fn Editor::index_from_pos(Self, @selection.Pos) -> Int32
 pub fn Editor::is_read_only(Self) -> Bool
 pub fn Editor::last_line(Self) -> Int32
@@ -831,7 +829,7 @@ pub(open) trait CommandHost {
   fn rtl_move_visually(Self) -> Bool
   fn ensure_cursor_visible(Self) -> Unit
   fn tab_size(Self) -> Int32
-  fn indent_selection(Self, String) -> Unit
+  fn indent_selection(Self, @model.IndentHow) -> Unit
   fn indent_line(Self, Int32, Bool) -> Unit
   fn toggle_overwrite(Self) -> Unit
   fn exec_command(Self, String) -> Unit raise

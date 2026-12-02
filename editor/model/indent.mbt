@@ -1,0 +1,143 @@
+// Line indentation.
+
+///|
+/// How to indent a line.
+#derive(Debug, Eq)
+pub(all) enum IndentHow {
+  /// As the mode computes it (falling back to `Prev` for a mode that cannot).
+  Smart
+  /// Like the previous line.
+  Prev
+  /// One indent unit more.
+  Add
+  /// One indent unit less.
+  Subtract
+  /// This many columns more (or fewer, if negative).
+  By(Int32)
+  /// Remove the indentation: what CodeMirror does for a request it does not
+  /// recognise (such as the string "2", as opposed to the number 2).
+  Clear
+}
+
+///|
+/// The request a CodeMirror `how` string names: "smart", "prev", "add" or
+/// "subtract"; any other string is `Clear`.
+pub fn IndentHow::from_name(name : String) -> IndentHow {
+  match name {
+    "smart" => Smart
+    "prev" => Prev
+    "add" => Add
+    "subtract" => Subtract
+    _ => Clear
+  }
+}
+
+///|
+/// The options indentation reads.
+pub(all) struct IndentOptions {
+  /// The width of a tab, in columns.
+  tab_size : Int32
+  /// Columns per indent level (`Add`, `Subtract`).
+  indent_unit : Int32
+  /// Whether to indent with tabs as far as they go.
+  indent_with_tabs : Bool
+}
+
+///|
+/// Indent line `n` (CodeMirror's `indentLine`). Unless `aggressive`, a
+/// whitespace-only line loses its indentation, and when the mode cannot
+/// compute an indentation (or computes one past 150 columns) the line is
+/// left alone; with `aggressive`, those lines are indented and the previous
+/// line's indentation is used instead. Smart indentation reads the mode
+/// state through `highlight`. Returns whether the line changed; when it does
+/// not, a cursor inside the indentation moves to its end.
+pub fn indent_line(
+  doc : Doc,
+  n : Int32,
+  how : IndentHow,
+  options : IndentOptions,
+  highlight : HighlightConfig,
+  aggressive~ : Bool = false,
+) -> Bool {
+  let mut how = how
+  let mut state : &@mode.ModeState? = None
+  if how is Smart {
+    if !doc.mode.has_indent {
+      how = Prev
+    } else {
+      state = Some(state_before(doc, highlight, n))
+    }
+  }
+  let tab_size = options.tab_size
+  let line = get_line(doc, n)
+  let text = line.text
+  let cur_space = @mode.count_column(text, tab_size)
+  line.set_state_after(None)
+  let space_end = @tokenizer.whitespace_end(text, 0)
+  let cur_space_string = text[:space_end].to_owned()
+  let mut indentation = 0
+  if !aggressive && space_end == text.length() {
+    // A blank line: indent to nothing.
+    how = Clear
+  } else if state is Some(state) {
+    match state.indent(text[space_end:].to_owned(), text) {
+      Some(i) if i <= 150 => indentation = i
+      _ => {
+        if !aggressive {
+          return false
+        }
+        how = Prev
+      }
+    }
+  }
+  match how {
+    Prev =>
+      indentation = if n > doc.first {
+        @mode.count_column(get_line(doc, n - 1).text, tab_size)
+      } else {
+        0
+      }
+    Add => indentation = cur_space + options.indent_unit
+    Subtract => indentation = cur_space - options.indent_unit
+    By(k) => indentation = cur_space + k
+    Clear => indentation = 0
+    Smart => ()
+  }
+  if indentation < 0 {
+    indentation = 0
+  }
+  let indent_string = StringBuilder()
+  let mut pos = 0
+  if options.indent_with_tabs {
+    for _ in 0..<(indentation / tab_size) {
+      pos += tab_size
+      indent_string.write_char('\t')
+    }
+  }
+  if pos < indentation {
+    indent_string.write_string(@mode.space_str(indentation - pos))
+  }
+  let indent_string = indent_string.to_string()
+  if indent_string != cur_space_string {
+    replace_range_inner(
+      doc,
+      [indent_string],
+      Pos::new(n, 0),
+      Pos::new(n, space_end),
+      Some("+input"),
+    )
+    line.set_state_after(None)
+    true
+  } else {
+    // If the cursor was in the whitespace at the start of the line, move it
+    // to the end of that space.
+    for i, range in doc.sel.ranges {
+      if range.head.line == n && range.head.ch < space_end {
+        let pos = Pos::new(n, space_end)
+        replace_one_selection(doc, i, Range::new(pos, pos))
+        break
+      }
+    }
+    false
+  }
+}

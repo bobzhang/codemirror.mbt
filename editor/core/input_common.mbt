@@ -146,7 +146,7 @@ fn trigger_electric(cm : Editor, inserted : String) -> Unit {
       Some(ec) =>
         for j in 0..<ec.length() {
           if index_of(inserted, char_at(ec, j)) > -1 {
-            indented = indent_line(cm, range.head.line, "smart")
+            indented = indent_line(cm, range.head.line, Smart)
             break
           }
         }
@@ -162,7 +162,7 @@ fn trigger_electric(cm : Editor, inserted : String) -> Unit {
                   end=range.head.ch,
                 ),
               ) {
-              indented = indent_line(cm, range.head.line, "smart")
+              indented = indent_line(cm, range.head.line, Smart)
             }
           None => ()
         }
