@@ -194,11 +194,6 @@ pub fn Editor::core_option_names() -> Array[String] {
 }
 
 ///|
-pub fn Overlay::mode(self : Overlay) -> @mode.Mode {
-  self.mode
-}
-
-///|
 pub fn EditorState::overlays(self : EditorState) -> Array[Overlay] {
   self.overlays
 }

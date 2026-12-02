@@ -85,7 +85,7 @@ pub fn rich_json_of(@js.JsVal) -> @json.Json
 
 pub fn rich_json_to_js(@json.Json) -> @js.JsVal
 
-pub fn token_to_js(@core.Token) -> @js.JsVal
+pub fn token_to_js(@model.Token) -> @js.JsVal
 
 pub fn widget_to_js(@model.LineWidget) -> @js.JsVal
 

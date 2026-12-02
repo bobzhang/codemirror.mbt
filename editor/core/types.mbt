@@ -394,14 +394,6 @@ pub struct KeyMap {
 // ---- Options and editor state ----------------------------------------------------
 
 ///|
-pub struct Overlay {
-  mode : @mode.Mode
-  spec_name : String?
-  is_opaque : Bool
-  priority : Int32
-}
-
-///|
 pub struct Delayed {
   mut id : Int32
   mut f : () -> Unit

@@ -197,7 +197,7 @@ fn hist_events_of(v : JsVal) -> Array[@model.HistEvent] {
 }
 
 ///|
-fn token_to(t : @core.Token) -> JsVal {
+fn token_to(t : @model.Token) -> JsVal {
   let o = JsVal::object()
   o.set("start", js_int(t.start()))
   o.set("end", js_int(t.end()))
