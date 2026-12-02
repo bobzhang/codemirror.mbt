@@ -20,7 +20,7 @@ pub(all) struct StringStream {
   mut last_column_pos : Int32
   mut last_column_value : Int32
   mut line_start : Int32
-  line_oracle : &LineOracle?
+  mut line_oracle : &LineOracle?
 }
 
 ///|

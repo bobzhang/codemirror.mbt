@@ -315,6 +315,7 @@ fn process_line(
     ignore(read_token(mode, stream, context.state, None))
     stream.start = stream.pos
   }
+  release_stream(stream)
 }
 
 ///|
@@ -411,6 +412,7 @@ pub fn take_token(
     stream.start = stream.pos
     style = read_token(mode, stream, context.state, None)
   }
+  release_stream(stream)
   {
     start: stream.start,
     end: stream.pos,
@@ -448,6 +450,7 @@ pub fn take_tokens(
       state: context.state.copy(),
     })
   }
+  release_stream(stream)
   tokens
 }
 
@@ -550,6 +553,7 @@ fn run_mode(
     f(pos, cur_style)
     cur_start = pos
   }
+  release_stream(stream)
 }
 
 ///|
