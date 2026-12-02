@@ -1396,3 +1396,17 @@ ADDON_CASES.electric_chars_precedence = place => {
 // that starts below U+0080 but has a cased character is not a word.
 ADDON_CASES.is_word_char_strings = () =>
   JSON.stringify(["a", "é", "-é", "é-", "ab", "\u0080", "\u0080a", "-", "日本", "ß", " ", ""].map(s => CodeMirror.isWordChar(s)))
+
+// With showToken and annotateScrollbar, the token is escaped into a regexp
+// for the scrollbar marks: one backslash per metacharacter. "axb" sits on
+// lines of its own, so a pattern that let "." match anything would add marks.
+ADDON_CASES.search_highlighter_escaped_token = async place => {
+  const cm = CodeMirror(place, {value: "a.b x a.b\n" + "x\n".repeat(15) + "axb\n" + "x\n".repeat(15) + "a.b\n" + "x\n".repeat(15) + "axb"})
+  cm.display.barWidth = 5
+  cm.setOption("highlightSelectionMatches", {showToken: /[\w.]/, annotateScrollbar: true}); cm.focus()
+  cm.setCursor(0, 1); await addonSleep(300)
+  const marks = cm.getWrapperElement().querySelectorAll(".CodeMirror-selection-highlight-scrollbar").length
+  const tokens = cm.getWrapperElement().querySelectorAll(".cm-matchhighlight").length
+  cm.setOption("highlightSelectionMatches", false)
+  return [marks, tokens].join(" | ")
+}

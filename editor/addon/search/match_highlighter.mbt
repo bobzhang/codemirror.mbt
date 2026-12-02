@@ -122,7 +122,10 @@ fn make_overlay(
 let escape_re : RegExp = RegExp::new("[\\\\\\[.+*?(){|^$]", flags="g")
 
 ///|
-extern "js" fn escape_query(s : String, re : RegExp) -> String = "(s, r) => s.replace(r, '\\\\$&')"
+/// Escape the regexp metacharacters in `s` (upstream's
+/// `query.replace(/[\\\[.+*?(){|^$]/g, "\\$&")`). The body is raw JavaScript.
+extern "js" fn escape_query(s : String, re : RegExp) -> String =
+  #|(s, r) => s.replace(r, "\\$&")
 
 ///|
 let w_re : RegExp = RegExp::new("\\w")
