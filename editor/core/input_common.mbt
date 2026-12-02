@@ -49,7 +49,7 @@ pub fn apply_text_input(
     origin,
     deleted~,
     paste~,
-    overwrite=cm.state.overwrite,
+    overwrite=() => cm.state.overwrite,
     copied=last_copied.val,
     lines_per_selection=cm.options.paste_lines_per_selection,
     on_change=change => {
@@ -92,7 +92,7 @@ fn trigger_electric(cm : Editor, inserted : String) -> Unit {
     cm.doc,
     inserted,
     () => indent_options(cm),
-    highlight_config(cm),
+    () => highlight_config(cm),
     line => signal_later(cm.emitter, "electricInput", [Ed(cm), IntArg(line)]),
   )
 }

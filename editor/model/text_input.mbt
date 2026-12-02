@@ -31,7 +31,8 @@ pub fn copyable_ranges(doc : Doc) -> (Array[String], Array[Range]) {
 /// a change filter then altered or cancelled it).
 ///
 /// For an empty range, `deleted` code units before the cursor are replaced
-/// too; failing that, in `overwrite` mode (when not pasting), as many
+/// too; failing that, in `overwrite` mode (when not pasting; read for each
+/// range, as a change handler may toggle it), as many
 /// characters after the cursor as the last inserted line has, up to the end
 /// of the line; failing that, a paste of `copied` whole lines goes in at the
 /// start of the line.
@@ -40,6 +41,10 @@ pub fn copyable_ranges(doc : Doc) -> (Array[String], Array[Range]) {
 /// is pasted, goes one piece per range (cycling) when the range count is a
 /// multiple of the piece count; otherwise, with `lines_per_selection`, a
 /// paste with one line per range goes one line per range.
+///
+/// Runs in the document host's operation, starting one if needed, so that
+/// the changes form one history event. (A document without a host has no
+/// operations: there, only typed input merges, by time.)
 pub fn apply_text_input(
   doc : Doc,
   inserted : String,
@@ -47,17 +52,38 @@ pub fn apply_text_input(
   origin : String,
   deleted~ : Int32 = 0,
   paste~ : Bool = false,
-  overwrite~ : Bool = false,
+  overwrite~ : () -> Bool = () => false,
   copied~ : CopiedText? = None,
   lines_per_selection~ : Bool = true,
   on_change~ : (ChangeObj) -> Unit = _ => (),
+) -> Unit {
+  doc.ensure_operation(() => {
+    apply_text_input_in_op(
+      doc, inserted, sel, origin, deleted, paste, overwrite, copied, lines_per_selection,
+      on_change,
+    )
+  })
+}
+
+///|
+fn apply_text_input_in_op(
+  doc : Doc,
+  inserted : String,
+  sel : Selection,
+  origin : String,
+  deleted : Int32,
+  paste : Bool,
+  overwrite : () -> Bool,
+  copied : CopiedText?,
+  lines_per_selection : Bool,
+  on_change : (ChangeObj) -> Unit,
 ) -> Unit {
   let text_lines = split_lines_auto(inserted)
   let mut multi_paste : Array[Array[String]]? = None
   if paste && sel.ranges.length() > 1 {
     match copied {
       Some(c) if c.text.join("\n") == inserted =>
-        if sel.ranges.length() % c.text.length() == 0 {
+        if c.text.length() > 0 && sel.ranges.length() % c.text.length() == 0 {
           multi_paste = Some(c.text.map(t => doc.split_lines(t)))
         }
       _ =>
@@ -73,7 +99,7 @@ pub fn apply_text_input(
     if range.empty() {
       if deleted > 0 {
         from = Pos::new(from.line, from.ch - deleted)
-      } else if overwrite && !paste {
+      } else if !paste && overwrite() {
         let last = text_lines[text_lines.length() - 1].length()
         to = Pos::new(
           to.line,

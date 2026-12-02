@@ -32,7 +32,7 @@ fn input(
     },
     deleted~,
     paste~,
-    overwrite~,
+    overwrite=() => overwrite,
     copied~,
     lines_per_selection~,
     on_change=c => {
@@ -170,6 +170,37 @@ test "whole-line copies" {
     @model.copyable_ranges(doc).0,
     content=(
       #|["ab\n", "ef"]
+    ),
+  )
+}
+
+///|
+test "overwrite is read for each range" {
+  let doc = @model.Doc::new("abc\nabc")
+  cursors(doc, [(0, 1), (1, 1)])
+  // On for the last range (visited first), then off.
+  let reads = []
+  @model.apply_text_input(doc, "X", doc.sel, "+input", overwrite=() => {
+    reads.push(())
+    reads.length() == 1
+  })
+  inspect(
+    doc.get_value(line_sep="/"),
+    content=(
+      #|aXbc/aXc
+    ),
+  )
+}
+
+///|
+test "an empty copied list is no copy" {
+  let copied : @model.CopiedText = { text: [], line_wise: false, }
+  let doc = @model.Doc::new("a\nb")
+  cursors(doc, [(0, 1), (1, 1)])
+  inspect(
+    input(doc, "", paste=true, copied~),
+    content=(
+      #|1:1-1:1 0:1-0:1 | a/b
     ),
   )
 }

@@ -8,6 +8,7 @@ pub fn mode_at(doc : Doc, cfg : HighlightConfig, pos : Pos) -> @mode.Mode {
   if !mode.has_inner_mode {
     return mode
   }
+  let cfg = cfg.with_tab_fallback()
   @mode.inner_mode(mode, take_token(doc, cfg, pos, false).state).0
 }
 
@@ -18,12 +19,27 @@ pub fn mode_at(doc : Doc, cfg : HighlightConfig, pos : Pos) -> @mode.Mode {
 /// electricChars and smartIndent options are both on). The cursors are
 /// visited last to first, skipping one past column 100 and all but the first
 /// on a line. `on_indent(line)` is called for each line that changed.
-/// `options` is read as `indent_line` reads it.
+/// `options` is read as `indent_line` reads it, and `highlight` afresh for
+/// each lookup (re-indenting a line may change the host's options). Runs in
+/// the document host's operation, starting one if needed.
 pub fn reindent_electric(
   doc : Doc,
   inserted : String,
   options : () -> IndentOptions,
-  highlight : HighlightConfig,
+  highlight : () -> HighlightConfig,
+  on_indent : (Int32) -> Unit,
+) -> Unit {
+  doc.ensure_operation(() => {
+    reindent_electric_in_op(doc, inserted, options, highlight, on_indent)
+  })
+}
+
+///|
+fn reindent_electric_in_op(
+  doc : Doc,
+  inserted : String,
+  options : () -> IndentOptions,
+  highlight : () -> HighlightConfig,
   on_indent : (Int32) -> Unit,
 ) -> Unit {
   let sel = doc.sel
@@ -32,7 +48,7 @@ pub fn reindent_electric(
     if head.ch > 100 || (i != 0 && sel.ranges[i - 1].head.line == head.line) {
       continue
     }
-    let mode = mode_at(doc, highlight, head)
+    let mode = mode_at(doc, highlight(), head)
     let electric = match mode.electric_chars {
       // Nonempty electric characters decide, even when none was typed.
       Some(chars) if chars != "" => has_code_unit_of(inserted, chars)
@@ -43,7 +59,7 @@ pub fn reindent_electric(
           None => false
         }
     }
-    if electric && indent_line(doc, head.line, Smart, options, highlight) {
+    if electric && indent_line(doc, head.line, Smart, options, highlight()) {
       on_indent(head.line)
     }
   }

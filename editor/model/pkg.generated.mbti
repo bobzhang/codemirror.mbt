@@ -10,7 +10,7 @@ import {
 }
 
 // Values
-pub fn apply_text_input(Doc, String, Selection, String, deleted? : Int32, paste? : Bool, overwrite? : Bool, copied? : CopiedText?, lines_per_selection? : Bool, on_change? : (ChangeObj) -> Unit) -> Unit
+pub fn apply_text_input(Doc, String, Selection, String, deleted? : Int32, paste? : Bool, overwrite? : () -> Bool, copied? : CopiedText?, lines_per_selection? : Bool, on_change? : (ChangeObj) -> Unit) -> Unit
 
 pub fn bidi_ordering(String, String) -> BidiOrder
 
@@ -82,7 +82,7 @@ pub fn re_check_selection(Doc) -> Unit
 
 pub fn rebase_hist_selection(Selection, Int32, Int32, Int32) -> Selection
 
-pub fn reindent_electric(Doc, String, () -> IndentOptions, HighlightConfig, (Int32) -> Unit) -> Unit
+pub fn reindent_electric(Doc, String, () -> IndentOptions, () -> HighlightConfig, (Int32) -> Unit) -> Unit
 
 pub fn replace_one_selection(Doc, Int32, @selection.Range, scroll? : Bool, origin? : String) -> Unit
 
