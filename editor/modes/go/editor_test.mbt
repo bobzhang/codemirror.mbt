@@ -1,5 +1,5 @@
 ///|
-fn go_state() -> &@mode.ModeState {
+fn editor_go_state() -> &@mode.ModeState {
   let mode = @mode.get_mode(
     @mode.ModeConfig::new(indent_unit=2, tab_size=4),
     @mode.ModeSpec::new("text/x-go"),
@@ -8,7 +8,7 @@ fn go_state() -> &@mode.ModeState {
 }
 
 ///|
-fn check_line(
+fn check_editor_line(
   state : &@mode.ModeState,
   line : String,
   indent : Int32?,
@@ -37,7 +37,7 @@ fn check_line(
 
 ///|
 test "editor indentation consumes a pending switch label as in CodeMirror 5" {
-  let state = go_state()
+  let state = editor_go_state()
   for line in ["switch x {", "case 1:"] {
     let stream = @mode.StringStream::new(line)
     while !stream.eol() {
@@ -51,7 +51,7 @@ test "editor indentation consumes a pending switch label as in CodeMirror 5" {
 
 ///|
 test "Go uses the host's token start and its cached hidden-prefix column" {
-  let state = go_state()
+  let state = editor_go_state()
   let word = @mode.StringStream::new("😀case")
   word.start = 1
   word.pos = 2
@@ -61,7 +61,7 @@ test "Go uses the host's token start and its cached hidden-prefix column" {
   word.pos = 2
   assert_eq(state.token(word), Some("keyword"))
 
-  let state = go_state()
+  let state = editor_go_state()
   let stream = @mode.StringStream::new("H\tf(x..", tab_size=4)
   stream.line_start = 2
   stream.start = 6

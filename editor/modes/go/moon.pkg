@@ -1,21 +1,9 @@
 import {
   "bobzhang/codemirror-lang/modes/go" @shared,
-}
-
-#cfg(target="js")
-import {
   "bobzhang/codemirror/mode",
 }
 
 supported_targets = "js+native+wasm-gc"
-
-options(
-  targets: {
-    "editor.mbt": [ "js" ],
-    "editor_test.mbt": [ "js" ],
-    "portable_test.mbt": [ "native", "wasm-gc" ],
-  },
-)
 
 import {
   "bobzhang/codemirror-lang/modes/go" @shared,
