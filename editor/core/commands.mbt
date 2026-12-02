@@ -244,9 +244,9 @@ pub fn[H : CommandHost] install_builtin_commands(
   define_command("delWordAfter", cm => delete_h(cm, 1, "word"))
   define_command("delGroupBefore", cm => delete_h(cm, -1, "group"))
   define_command("delGroupAfter", cm => delete_h(cm, 1, "group"))
-  define_command("indentAuto", cm => cm.indent_selection("smart"))
-  define_command("indentMore", cm => cm.indent_selection("add"))
-  define_command("indentLess", cm => cm.indent_selection("subtract"))
+  define_command("indentAuto", cm => cm.indent_selection(Smart))
+  define_command("indentMore", cm => cm.indent_selection(Add))
+  define_command("indentLess", cm => cm.indent_selection(Subtract))
   define_command("insertTab", cm => cm.doc().replace_selection("\t"))
   define_command("insertSoftTab", cm => {
     let spaces = []
@@ -264,7 +264,7 @@ pub fn[H : CommandHost] install_builtin_commands(
   })
   define_command("defaultTab", cm => {
     if cm.doc().something_selected() {
-      cm.indent_selection("add")
+      cm.indent_selection(Add)
     } else {
       // Through this table, so that an override of insertTab here (or its
       // resolver) applies.

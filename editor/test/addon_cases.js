@@ -1323,3 +1323,44 @@ ADDON_CASES.highlight_pipeline = place => {
   cm.getWrapperElement().remove()
   return JSON.stringify(out)
 }
+
+// indentLine and indentSelection read their request by type: a number is a
+// column offset, a name asks for that, null means "add" (indentSelection) or
+// the smartIndent default (indentLine), and any other string, numeric or
+// not, removes the indentation.
+ADDON_CASES.indent_requests = place => {
+  const cm = CodeMirror(place, {value: "function f() {\n  a\nb\n  \n}\n\tc", mode: "javascript", indentUnit: 2})
+  const out = []
+  const step = (label, f) => { f(); out.push([label, cm.getValue(), cm.listSelections().map(r => [r.head.line, r.head.ch])]) }
+  step("number", () => cm.indentLine(1, 2))
+  step("negative", () => cm.indentLine(1, -3))
+  step("numeric string", () => cm.indentLine(1, "2"))
+  step("other string", () => cm.indentLine(5, "2px"))
+  step("NaN", () => { cm.indentLine(5, 3); cm.indentLine(5, NaN) })
+  step("huge outdent", () => { cm.indentLine(5, 3); cm.indentLine(5, -1e21) })
+  step("-Infinity", () => { cm.indentLine(5, 3); cm.indentLine(5, -Infinity) })
+  step("boxed name", () => { cm.setSelection(CodeMirror.Pos(5, 0), CodeMirror.Pos(5, 1)); cm.indentSelection(new String("add")) })
+  step("foreign boxed name", () => {
+    const frame = document.createElement("iframe")
+    place.appendChild(frame)
+    cm.indentSelection(new frame.contentWindow.String("add"))
+    frame.remove()
+  })
+  step("array name", () => cm.indentSelection(["add"]))
+  step("huge outdent of a wide line", () => { cm.indentLine(5, 30000); cm.indentLine(5, -Infinity) })
+  step("true", () => cm.indentLine(2, true))
+  step("false", () => cm.indentLine(2, false))
+  step("null smart", () => cm.indentLine(2))
+  step("blank", () => cm.indentLine(3, "add"))
+  step("blank aggressive", () => cm.indentLine(3, "add", true))
+  step("prev", () => cm.indentLine(5, "prev"))
+  step("cursor in indent", () => { cm.setCursor(1, 0); cm.indentLine(1, 0) })
+  step("smart off", () => { cm.setOption("smartIndent", false); cm.indentLine(2) })
+  step("tabs", () => { cm.setOption("indentWithTabs", true); cm.setOption("tabSize", 2); cm.indentLine(2, 3) })
+  step("selection number", () => { cm.setSelection(CodeMirror.Pos(0, 0), CodeMirror.Pos(5, 1)); cm.indentSelection(2) })
+  step("selection string", () => cm.indentSelection("2"))
+  step("selection null", () => cm.indentSelection(null))
+  step("selection smart", () => cm.indentSelection("smart"))
+  cm.getWrapperElement().remove()
+  return JSON.stringify(out)
+}

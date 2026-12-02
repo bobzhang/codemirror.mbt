@@ -11,6 +11,8 @@ using @model {
   type DocEvArg,
   type Emitter,
   type HighlightConfig,
+  type IndentHow,
+  type IndentOptions,
   type Line,
   type LineInfo,
   type LineRef,

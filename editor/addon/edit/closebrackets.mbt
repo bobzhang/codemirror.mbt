@@ -120,11 +120,11 @@ fn handle_backspace(cm : Editor) -> Unit raise {
 
 ///|
 /// The default indentation direction of `indentLine(n, null, true)`.
-fn default_indent_dir(cm : Editor) -> String {
+fn default_indent_dir(cm : Editor) -> @model.IndentHow {
   if json_truthy(Some(cm.get_option("smartIndent"))) {
-    "smart"
+    Smart
   } else {
-    "prev"
+    Prev
   }
 }
 

@@ -408,3 +408,29 @@ extern "js" fn json_to_js(s : String) -> JsVal = "(s) => JSON.parse(s)"
 fn js_of_json(j : Json) -> JsVal {
   json_to_js(j.stringify())
 }
+
+///|
+/// An indentation request from JavaScript, as upstream's `indentLine` reads
+/// it: a number indents by that many columns, a name ("smart", "prev",
+/// "add", "subtract") asks for that, null or undefined means "add", and
+/// anything else (including a numeric string) removes the indentation.
+/// Like upstream, NaN removes the indentation and so does an outdent past
+/// the Int32 range; offsets are truncated, and a huge indent saturates (the
+/// model refuses one past a million columns).
+fn indent_how_of(v : JsVal) -> @model.IndentHow {
+  match v.type_of() {
+    "number" => {
+      let d = v.as_double()
+      if d.is_nan() || d <= -2147483648.0 {
+        Clear
+      } else if d >= 2147483647.0 {
+        By(2147483647)
+      } else {
+        By(d.to_int())
+      }
+    }
+    "string" => @model.IndentHow::from_name(v.as_string())
+    "null" | "undefined" => Add
+    _ => Clear
+  }
+}

@@ -60,8 +60,8 @@ pub(open) trait CommandHost {
   fn ensure_cursor_visible(Self) -> Unit
   /// The width of a tab, in columns.
   fn tab_size(Self) -> Int32
-  /// Indent the selected lines: "smart", "prev", "add" or "subtract".
-  fn indent_selection(Self, String) -> Unit
+  /// Indent the selected lines.
+  fn indent_selection(Self, @model.IndentHow) -> Unit
   /// Indent a line in the host's default way. With `aggressive`, a
   /// whitespace-only line is indented too, and when the mode cannot compute an
   /// indentation the previous line's is used (instead of leaving the line).
