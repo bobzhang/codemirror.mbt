@@ -791,3 +791,36 @@ test "highlighting first does not change indentation with a bad tab size" {
     ),
   )
 }
+
+///|
+test "a detach hook that switches key maps itself runs once" {
+  let log = []
+  let ed = @headless.Editor::new("")
+  let map : @commands.KeyMap[@headless.Editor] = @commands.KeyMap::new({})
+  map.set_attach((_, _) => log.push("attach"))
+  map.set_detach((e, _) => {
+    log.push("detach")
+    e.set_key_map("default")
+  })
+  @headless.define_key_map("test-reentrant", map)
+  ed.set_key_map("test-reentrant")
+  ed.set_key_map("default")
+  debug_inspect(
+    log,
+    content=(
+      #|["attach", "detach"]
+    ),
+  )
+}
+
+///|
+test "a hit on an empty line sticks forwards" {
+  let ed = @headless.Editor::new("a\n\nb")
+  let hit = @commands.CommandHost::hit_test(ed, 0.0, 20.0)
+  debug_inspect(
+    (hit.line, hit.ch, hit.sticky),
+    content=(
+      #|(1, 0, Some(After))
+    ),
+  )
+}

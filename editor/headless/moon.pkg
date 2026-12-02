@@ -14,5 +14,10 @@ import {
 supported_targets = "js+native+wasm-gc"
 
 options(
-  targets: { "session_native_test.mbt": [ "native", "wasm-gc" ] },
+  targets: {
+    "session_native_test.mbt": [ "native", "wasm-gc" ],
+    "protect_js.mbt": [ "js" ],
+    "protect_js_test.mbt": [ "js" ],
+    "protect_native.mbt": [ "native", "wasm-gc" ],
+  },
 )

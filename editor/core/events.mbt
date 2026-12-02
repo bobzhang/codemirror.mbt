@@ -73,7 +73,11 @@ fn push_operation(op : Operation) -> Unit {
   match operation_group.val {
     Some(g) => g.ops.push(op)
     None => {
-      let g = { ops: [op], delayed_callbacks: [], }
+      let g = {
+        ops: [op],
+        delayed_callbacks: [],
+        prev_batch: @model.current_deferred_batch(),
+      }
       operation_group.val = Some(g)
       set_deferred_batch(Some(g.delayed_callbacks))
       op.owns_group = Some(g)
@@ -114,7 +118,7 @@ fn finish_operation(op : Operation, end_cb : (OpGroup) -> Unit) -> Unit {
   guard op.owns_group is Some(group) else { return }
   @js.try_finally(() => fire_callbacks_for_ops(group), () => {
     operation_group.val = None
-    set_deferred_batch(None)
+    set_deferred_batch(group.prev_batch)
     end_cb(group)
   })
 }

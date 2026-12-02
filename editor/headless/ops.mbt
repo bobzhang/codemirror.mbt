@@ -113,8 +113,16 @@ fn Ops::finish(self : Ops) -> Unit {
     guard current_group.val is Some(group) else { abort("no group") }
     // Deliver the deferred events inside the group; close it even if a
     // listener throws (on JavaScript), as the browser editor does.
-    {
-      defer {
+    try_finally(
+      () => {
+        let batch = group.batch
+        let mut i = 0
+        while i < batch.length() {
+          batch[i]()
+          i += 1
+        }
+      },
+      () => {
         for host in group.members {
           host.in_group = false
         }
@@ -122,14 +130,8 @@ fn Ops::finish(self : Ops) -> Unit {
         self.depth -= 1
         current_group.val = None
         @model.set_deferred_batch(None)
-      }
-      let batch = group.batch
-      let mut i = 0
-      while i < batch.length() {
-        batch[i]()
-        i += 1
-      }
-    }
+      },
+    )
     // Then report markers the edits hid or showed, outside the group, so
     // that a listener's edits run as operations of their own.
     for host in group.members {
@@ -137,11 +139,12 @@ fn Ops::finish(self : Ops) -> Unit {
     }
     return
   }
-  if self.depth == 1 && !self.in_group {
-    // In a browser editor's operation (its batch borrowed): report now.
+  self.depth -= 1
+  if self.depth == 0 && !self.in_group {
+    // In a browser editor's operation (its batch borrowed): report now, with
+    // the operation over, so a listener's edits are operations of their own.
     self.report_markers()
   }
-  self.depth -= 1
 }
 
 ///|

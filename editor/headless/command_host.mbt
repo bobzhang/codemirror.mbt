@@ -162,10 +162,12 @@ pub impl @commands.CommandHost for Editor with fn hit_test(self, x, y) {
     }
     col += cells
   }
+  // Past the end: before it, except on an empty line (the start sticks
+  // forwards, as upstream checks first).
   @selection.Pos::measured(
     line,
     text.length(),
-    Some(Before),
+    Some(if text.length() == 0 { After } else { Before }),
     0,
     x - col.to_double() * w,
   )

@@ -8,7 +8,9 @@
 // commands' notions of a visual line end still follow bidi order). Folded
 // lines take no room, but a row is measured as its first line's text alone
 // (text folded within a line, or the rest of a row that a fold joins, is not
-// laid out), and line widgets add height but are not hit-tested. Headless
+// laid out), heights follow edits and single folds (not one fold hiding
+// another's first line), and line widgets add height but are not hit-tested
+// (vertical motion does not step over them). Headless
 // editors share operation groups with each other; inside a browser editor's
 // operation a headless one shares its batch of events, but not the reverse.
 //
@@ -145,14 +147,16 @@ pub fn Editor::new(
   }
   // As the browser editor: an undo depth of 200, and the key map attached.
   doc.history().set_undo_depth(200)
-  ed.attach_key_map()
+  ed.attach_key_map(None)
   ed
 }
 
 ///|
 /// Run the attach hook of the configured key map, remembering the map.
-fn Editor::attach_key_map(self : Editor) -> Unit {
-  let prev = self.attached_map
+fn Editor::attach_key_map(
+  self : Editor,
+  prev : @commands.KeyMap[Editor]?,
+) -> Unit {
   let next = key_maps.get(self.key_map)
   self.attached_map = next
   match next {
@@ -243,8 +247,17 @@ pub fn Editor::set_key_map(self : Editor, name : String) -> Unit {
     return
   }
   self.key_map = name
-  self.detach_key_map(key_maps.get(name))
-  self.attach_key_map()
+  // Detach first, with nothing attached meanwhile: a detach hook that sets
+  // the key map itself has then attached the map it chose.
+  let old = self.attached_map
+  self.attached_map = None
+  match old {
+    Some({ detach: Some(d), .. }) => d(self, key_maps.get(name))
+    _ => ()
+  }
+  if self.attached_map is None {
+    self.attach_key_map(old)
+  }
 }
 
 ///|

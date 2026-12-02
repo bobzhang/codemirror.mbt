@@ -533,6 +533,7 @@ pub(all) struct MouseConfig {
 }
 
 pub struct OpGroup {
+  prev_batch : Array[() -> Unit]?
   ops : Array[Operation]
   delayed_callbacks : Array[() -> Unit]
 }

@@ -266,6 +266,9 @@ pub struct PreparedSelection {
 
 ///|
 pub struct OpGroup {
+  /// The batch of deferred events installed before this group's (another
+  /// host's, such as a headless editor's), restored when the group ends.
+  prev_batch : Array[() -> Unit]?
   ops : Array[Operation]
   delayed_callbacks : Array[() -> Unit]
 }
