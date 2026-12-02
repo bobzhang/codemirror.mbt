@@ -85,6 +85,8 @@ pub let ie : Bool
 
 pub fn indent_line(Editor, Int32, String, aggressive? : Bool) -> Bool
 
+pub fn[H : CommandHost] install_builtin_commands(CommandTable[H]) -> Unit
+
 pub let ios : Bool
 
 pub fn is_extending_char(String) -> Bool
@@ -799,6 +801,11 @@ pub(open) trait CommandHost {
   fn shift_held(Self) -> Bool
   fn rtl_move_visually(Self) -> Bool
   fn ensure_cursor_visible(Self) -> Unit
+  fn tab_size(Self) -> Int32
+  fn indent_selection(Self, String) -> Unit
+  fn indent_line(Self, Int32, Bool) -> Unit
+  fn toggle_overwrite(Self) -> Unit
+  fn exec_command(Self, String) -> Unit raise
 }
 
 pub(open) trait InputStyle {

@@ -99,6 +99,31 @@ pub impl CommandHost for Editor with fn ensure_cursor_visible(self) {
 }
 
 ///|
+pub impl CommandHost for Editor with fn tab_size(self) {
+  self.options.tab_size
+}
+
+///|
+pub impl CommandHost for Editor with fn indent_selection(self, how) {
+  Editor::indent_selection(self, how)
+}
+
+///|
+pub impl CommandHost for Editor with fn indent_line(self, n, aggressive) {
+  Editor::indent_line(self, n, aggressive~)
+}
+
+///|
+pub impl CommandHost for Editor with fn toggle_overwrite(self) {
+  Editor::toggle_overwrite(self)
+}
+
+///|
+pub impl CommandHost for Editor with fn exec_command(self, name) {
+  Editor::exec_command(self, name)
+}
+
+///|
 pub impl CommandHost for Editor with fn layout_line(self, line) {
   { cm: self, line, prepared: prepare_measure_for_line(self, line), }
 }
