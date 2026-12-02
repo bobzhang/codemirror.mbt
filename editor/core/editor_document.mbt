@@ -198,10 +198,33 @@ pub fn normalize_selection(
 }
 
 ///|
+/// The hidden property of a document object that holds its editor. It is kept
+/// on the document itself, like upstream's `doc.cm`, so that every copy of the
+/// bundle on a page sees it.
+extern "js" fn doc_editor_prop(doc : @js.JsVal) -> @js.JsVal = "(d) => d.__cmEditor"
+
+///|
 /// The editor displaying `doc`, if any. A function rather than a `Doc`
 /// method, since `Doc` moves to the model and the model cannot name `Editor`.
+/// The document itself only knows the editor as its `host`.
 pub fn doc_editor(doc : Doc) -> Editor? {
-  doc.cm
+  let cm = doc_editor_prop(@js.JsVal::wrap(doc))
+  if cm.is_undefined() {
+    None
+  } else {
+    Some(cm.unsafe_cast())
+  }
+}
+
+///|
+/// Record (or with `None`, forget) the editor displaying `doc`. Called
+/// wherever `doc.host` is set.
+fn set_doc_editor(doc : Doc, cm : Editor?) -> Unit {
+  let value = match cm {
+    Some(cm) => @js.JsVal::wrap(cm)
+    None => @js.JsVal::undefined()
+  }
+  @js.JsVal::wrap(doc).set_hidden("__cmEditor", value)
 }
 
 ///|

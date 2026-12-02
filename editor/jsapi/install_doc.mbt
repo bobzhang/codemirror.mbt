@@ -281,7 +281,7 @@ fn install_doc(b : BridgeBuilder) -> Unit {
           if value.is_nullish() {
             None
           } else {
-            Some(@js.Node::from_jsval(value))
+            Some(@core.ViewNode::of_node(@js.Node::from_jsval(value)))
           },
         ),
       )
@@ -318,7 +318,7 @@ fn install_doc(b : BridgeBuilder) -> Unit {
       let bo = (k : String) => opts.get(k).truthy()
       let w = doc_of(mb).add_line_widget(
         line_ref_of(n, h),
-        @js.Node::from_jsval(node),
+        @core.ViewNode::of_node(@js.Node::from_jsval(node)),
         cover_gutter=bo("coverGutter"),
         no_h_scroll=bo("noHScroll"),
         above=bo("above"),
@@ -619,12 +619,12 @@ fn install_doc(b : BridgeBuilder) -> Unit {
         "insertLeft" => js_bool(o.insert_left)
         "widgetNode" =>
           match o.widget_node {
-            Some(n) => n.to_jsval()
+            Some(n) => n.node().to_jsval()
             None => JsVal::undefined()
           }
         "replacedWith" =>
           match o.replaced_with {
-            Some(n) => n.to_jsval()
+            Some(n) => n.node().to_jsval()
             None => JsVal::undefined()
           }
         "height" =>
@@ -700,7 +700,7 @@ fn install_doc(b : BridgeBuilder) -> Unit {
     }),
   )
   // Widgets
-  b.add("widgetNode", w1(mb => widget_of(mb).node().to_jsval()))
+  b.add("widgetNode", w1(mb => widget_of(mb).node().node().to_jsval()))
   b.add(
     "widgetLine",
     w1(mb => {

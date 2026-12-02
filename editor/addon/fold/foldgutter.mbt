@@ -76,7 +76,7 @@ fn update_fold_info(cm : Editor, from : Int32, to : Int32) -> Unit {
   .iter_range(from, to, line => {
     cur += 1
     let old = match line.gutter_markers() {
-      Some(m) => m.get(st.gutter)
+      Some(m) => m.get(st.gutter).map(@core.ViewNode::node)
       None => None
     }
     let mut mark : Node? = None

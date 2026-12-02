@@ -3,10 +3,17 @@
 // JS build keeps these, and other backends use the portable twins beside them.
 
 ///|
+/// The regexp that finds class `cls` in a space-separated class list, as
+/// `classTest` builds it upstream (the editor's own copy is `class_test`).
+fn class_list_re(cls : String) -> @js.RegExp {
+  @js.RegExp::new("(^|\\s)" + cls + "(?:$|\\s)\\s*")
+}
+
+///|
 /// Whether the space-separated `classes` contain `cls`. Like upstream, `cls`
 /// is used as a regexp source without escaping.
 fn line_class_has(classes : String, cls : String) -> Bool {
-  class_test(cls).matches(classes)
+  class_list_re(cls).matches(classes)
 }
 
 ///|
@@ -15,7 +22,7 @@ fn line_class_has(classes : String, cls : String) -> Bool {
 /// the remaining classes, which may be "". Like upstream, `cls` is used as a
 /// regexp source without escaping.
 fn line_class_remove(classes : String, cls : String) -> String? {
-  guard class_test(cls).exec(classes) is Some(found) else { return None }
+  guard class_list_re(cls).exec(classes) is Some(found) else { return None }
   let end = found.index + found.text().length()
   Some(
     js_slice(classes, 0, found.index) +

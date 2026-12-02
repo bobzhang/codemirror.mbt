@@ -4,7 +4,7 @@
 /// own copies of document events. Document-side code reaches the editor only
 /// through this trait (see `Doc::host`), so the document model can later move
 /// out of `core` with the editor implementing the trait.
-priv trait DocHost {
+pub(open) trait DocHost {
   /// Whether an editor operation is in progress.
   fn in_operation(Self) -> Bool
   /// Run `f` inside a new editor operation.
@@ -106,16 +106,10 @@ priv trait DocHost {
 }
 
 ///|
-/// The editor displaying this document, as seen by document-side code.
-fn Doc::host(self : Doc) -> &DocHost? {
-  self.cm.map(cm => cm as &DocHost)
-}
-
-///|
 /// Run `f` inside an editor operation if the document is displayed and no
 /// operation is in progress; otherwise run it directly.
 fn Doc::ensure_operation(self : Doc, f : () -> Unit) -> Unit {
-  match self.host() {
+  match self.host {
     Some(host) =>
       if host.in_operation() {
         f()
@@ -129,7 +123,7 @@ fn Doc::ensure_operation(self : Doc, f : () -> Unit) -> Unit {
 ///|
 /// `ensure_operation` for work that returns a value.
 fn[T] Doc::ensure_operation_val(self : Doc, f : () -> T) -> T {
-  match self.host() {
+  match self.host {
     Some(host) =>
       if host.in_operation() {
         f()
@@ -150,7 +144,7 @@ fn Doc::normalize_selection(
   ranges : Array[Range],
   prim_index : Int32,
 ) -> Selection {
-  let may_touch = match self.host() {
+  let may_touch = match self.host {
     Some(host) => host.selections_may_touch()
     None => false
   }

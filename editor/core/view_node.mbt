@@ -1,10 +1,15 @@
 ///|
 /// A DOM node stored in document data: gutter markers, line widgets, and the
 /// replacement widgets of marks. Document-side code refers to these nodes only
-/// through this type. When that code moves out of `core`, the type becomes
-/// `@js.Node` on JavaScript and an opaque handle on other backends. It is
-/// private, so `core`'s public signatures still show `@js.Node`.
-type ViewNode = @js.Node
+/// through this type, an opaque handle that is a DOM node on JavaScript.
+#external
+pub type ViewNode
+
+///|
+pub fn ViewNode::of_node(node : @js.Node) -> ViewNode = "%identity"
+
+///|
+pub fn ViewNode::node(self : ViewNode) -> @js.Node = "%identity"
 
 ///|
 /// A deep copy of a view node, for the copy of a shared mark's replacement
@@ -18,12 +23,15 @@ fn make_widget_wrapper(
   handle_mouse_events : Bool,
   insert_left : Bool,
 ) -> ViewNode {
-  let wn = elt_p("span", children=[content], class_name="CodeMirror-widget")
+  let wn = @js.create_element(@js.document(), "span")
+  wn.set_class_name("CodeMirror-widget")
+  ignore(wn.append_child(content.node()))
+  wn.set_attribute("role", "presentation")
   if !handle_mouse_events {
     wn.set_attribute("cm-ignore-events", "true")
   }
   if insert_left {
     wn.set_bool_prop("insertLeft", true)
   }
-  wn
+  ViewNode::of_node(wn)
 }

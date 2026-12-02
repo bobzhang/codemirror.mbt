@@ -228,7 +228,7 @@ fn update_line_gutter(
                 gutter_wrap.append_child(
                   elt(
                     "div",
-                    children=[found],
+                    children=[found.node()],
                     class_name="CodeMirror-gutter-elt",
                     style="left: " +
                       px(dims.gutter_left.get(id).unwrap_or(0.0)) +
@@ -321,7 +321,7 @@ fn insert_line_widgets_for(
   for widget in ws {
     let node = elt(
       "div",
-      children=[widget.node],
+      children=[widget.node.node()],
       class_name="CodeMirror-linewidget" +
         (match widget.class_name {
           Some(c) => " " + c

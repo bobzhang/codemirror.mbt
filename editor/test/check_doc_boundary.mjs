@@ -99,17 +99,13 @@ const FORBIDDEN_ADAPTER = EDITOR_TOKENS
 
 // Known uses, with exact counts and the plan that removes them.
 const ALLOWED = {
-  "doc.mbt": { "@mode": 8, ".cm": 1 },
+  "doc.mbt": { "@mode": 8 },
   "line.mbt": { "@mode": 1 },
-  "doc_types.mbt": { "@mode": 3, "Editor": 1, ".cm": 1 },
-  "doc_host.mbt": { ".cm": 1 },
+  "doc_types.mbt": { "@mode": 3 },
 }
 // Why: `@mode` is the mode dependency (Doc.mode, Doc.mode_option,
-// Line.state_after), to be removed by making the mode contract portable. The
-// `Doc.cm` field accounts for the rest: its declaration (`Editor` and `cm :`
-// in doc_types.mbt), its `cm: None` initializer in doc.mbt, and `Doc::host`
-// reading it. They become a stored host plus a core-side editor lookup when
-// Doc moves.
+// Line.state_after). `editor/mode` builds on every target, so the model can
+// import it; these uses move with the document code.
 
 // A string literal's text becomes this placeholder (so two adjacent literals,
 // as in a foreign import `= "module" "name"`, stay visible); the expressions

@@ -62,7 +62,7 @@ pub fn Doc::from_lines(
       "ltr"
     },
     extending: false,
-    cm: None,
+    host: None,
     linked: [],
     emitter: Emitter::new(),
   }
@@ -159,7 +159,7 @@ pub fn Doc::set_value(self : Doc, code : String) -> Unit {
       ),
       ignore_read_only=true,
     )
-    match self.host() {
+    match self.host {
       Some(host) => host.scroll_to_top()
       None => ()
     }
@@ -473,7 +473,7 @@ pub fn Doc::replace_selections(
     match new_sel {
       Some(s) => set_selection_replace_history(self, s)
       None =>
-        match self.host() {
+        match self.host {
           Some(host) => host.ensure_cursor_visible()
           None => ()
         }
@@ -1073,7 +1073,7 @@ pub fn Doc::set_direction(self : Doc, dir : String) -> Unit {
       line.order = NotComputed
       false
     })
-    match self.host() {
+    match self.host {
       Some(host) => host.direction_changed()
       None => ()
     }
