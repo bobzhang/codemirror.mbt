@@ -222,3 +222,37 @@ test "an edit without an editor moves the frontiers back" {
     ),
   )
 }
+
+///|
+test "an overlay mode's tokens and styles survive repeated queries" {
+  let overlay = @mode.Mode::stateless("ov", stream => {
+    if stream.match_str("x") {
+      Some("mark")
+    } else {
+      ignore(stream.next())
+      None
+    }
+  })
+  let doc = sample_doc()
+  doc.set_mode(@mode.overlay_mode(depth_mode(), overlay))
+  doc.reset_highlighting()
+  let cfg = config()
+  for _ in 0..<3 {
+    let t = @model.take_token(doc, cfg, @selection.Pos::new(0, 7), false)
+    assert_eq(t.string(), "x")
+    // Without `combine`, the overlay style replaces the base style.
+    assert_eq(t.type_(), Some("mark"))
+  }
+  let styles = @model.get_line_styles(
+    doc,
+    cfg,
+    doc.get_line_handle(0).unwrap(),
+    None,
+  )
+  debug_inspect(
+    styles.styles,
+    content=(
+      #|[Some("keyword"), None, Some("mark")]
+    ),
+  )
+}
