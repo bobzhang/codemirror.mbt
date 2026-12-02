@@ -54,3 +54,57 @@ test "key maps, tables and their callbacks work for any host type" {
   assert_true(table.resolve(@core.Named("parsed")) is Some(_))
   assert_eq(parsed.fallthrough().length(), 1)
 }
+
+///|
+test "key lookup works for any host type, with its four outcomes" {
+  let table : @core.KeyMapTable[OtherHost] = @core.KeyMapTable::new()
+  table.set(
+    "base",
+    @core.KeyMap::new({ "Ctrl-B": @core.Cmd("bold"), "Ctrl-D": @core.Disabled }),
+  )
+  let top = @core.normalize_key_map(
+    @core.KeyMap::new({ "Ctrl-K Ctrl-C": @core.Cmd("comment") }, fallthrough=[
+      @core.Named("base"),
+    ]),
+  )
+  let host = { name: "h", }
+  let ran = []
+  let handle = (b : @core.KeyBinding[OtherHost]) => {
+    match b {
+      @core.Cmd(name) => {
+        ran.push(name)
+        name != "declined"
+      }
+      _ => false
+    }
+  }
+  let look = (key : String) => {
+    @core.lookup_key(table, key, @core.Inline(top), handle, host)
+  }
+  assert_true(look("Ctrl-B") is Some(@core.Handled))
+  assert_true(look("Ctrl-D") is Some(@core.Nothing))
+  assert_true(look("Ctrl-K") is Some(@core.MultiKey))
+  assert_true(look("Ctrl-K Ctrl-C") is Some(@core.Handled))
+  assert_true(look("Ctrl-Z") is None)
+  assert_eq(ran, ["bold", "comment"])
+  // A binding the handler declines falls through to the next map.
+  top.bindings().set("Ctrl-B", @core.Cmd("declined"))
+  ran.clear()
+  assert_true(look("Ctrl-B") is Some(@core.Handled))
+  assert_eq(ran, ["declined", "bold"])
+  // When every binding is declined, there is no result.
+  table.set("base", @core.KeyMap::new({ "Ctrl-B": @core.Cmd("declined") }))
+  ran.clear()
+  assert_true(look("Ctrl-B") is None)
+  assert_eq(ran, ["declined", "declined"])
+}
+
+///|
+test "motion commands are the go… names" {
+  assert_true(@core.is_motion_command("goLineUp"))
+  assert_true(@core.is_motion_command("goDocEnd"))
+  assert_false(@core.is_motion_command("go"))
+  assert_false(@core.is_motion_command("golf"))
+  assert_false(@core.is_motion_command("goÄ"))
+  assert_false(@core.is_motion_command("delCharBefore"))
+}
