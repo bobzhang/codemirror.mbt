@@ -21,25 +21,45 @@ test "dispose detaches lines, marks, handlers and history" {
 }
 
 ///|
-test "dispose unlinks linked documents and keeps the others usable" {
+test "an unlinked document can be disposed while its peer keeps its history" {
   let doc = @model.Doc::new("one\ntwo\nthree")
   let child = doc.linked_doc(shared_hist=true, from=1, to=3)
-  let shared = doc.mark_text(
-    pos(1, 0),
-    pos(2, 1),
-    options=@model.MarkOptions::new(shared=true),
+  let sibling = doc.linked_doc(shared_hist=true, from=0, to=2)
+  ignore(
+    doc.mark_text(
+      pos(1, 0),
+      pos(2, 1),
+      options=@model.MarkOptions::new(shared=true),
+    ),
   )
-  ignore(shared)
   child.replace_range("y", pos(1, 0))
   assert_eq(doc.get_line(1), Some("ytwo"))
+  child.unlink_doc(doc)
   child.dispose()
-  let linked = []
-  doc.iter_linked_docs((d, _) => linked.push(d.id))
-  assert_eq(linked, [])
-  // The parent keeps working, with its own history.
+  // The documents still linked to each other keep their shared history.
+  assert_eq(sibling.history_size().0, 1)
   doc.replace_range("z", pos(0, 0))
   assert_eq(doc.get_value(), "zone\nytwo\nthree")
   doc.undo()
   assert_eq(doc.get_value(), "one\nytwo\nthree")
+  assert_eq(sibling.get_value(), "one\nytwo")
+}
+
+///|
+test "panic dispose refuses a linked document" {
+  let doc = @model.Doc::new("one\ntwo")
+  ignore(doc.linked_doc())
+  doc.dispose()
+}
+
+///|
+test "deleting most of a large document collapses the tree" {
+  let lines = Array::makei(275, i => "line \{i}")
+  let doc = @model.Doc::new(lines.join("\n"))
+  let kept = doc.get_line_handle(272).unwrap()
+  doc.replace_range("", pos(5, 0), to=pos(270, 0))
+  assert_eq(doc.line_count(), 10)
+  assert_eq(@model.line_no(kept), Some(7))
+  assert_eq(doc.get_line(7), Some("line 272"))
   doc.dispose()
 }

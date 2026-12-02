@@ -3,32 +3,35 @@
 // The document's data structures link both ways, as upstream's do: the line
 // tree (`Doc.root`/`Chunk.owner`, `Chunk.children`/`Chunk.parent`,
 // `Chunk.lines`/`Line.parent`), marks (`Line.marked_spans` -> `TextMarker` ->
-// `TextMarker.lines`), line widgets, linked documents, history entries that
-// keep marked spans, and event handlers that capture the document. A
-// JavaScript engine reclaims these cycles; the native backend counts
-// references and does not, so a native host calls `Doc::dispose` when it is
-// done with a document.
+// `TextMarker.lines`), line widgets, history entries that keep marked spans,
+// and event handlers that capture the document. A JavaScript engine reclaims
+// these cycles; the native backend counts references and, by default, does
+// not, so a native host calls `Doc::dispose` when it is done with a document.
+// HANDOFF.md lists the cycles it does not cover.
 
 ///|
-/// Release the document's internal links so that its memory can be reclaimed
-/// by a reference-counting backend. The document must not be displayed by an
-/// editor. Linked documents are unlinked first (as `unlink_doc` does). After
-/// disposal the document must not be used: its lines behave like deleted
-/// lines (`line_no` gives `None`), its marks are cleared of their lines, and
-/// all event handlers on it, its lines, marks and line widgets are removed.
+/// Release the document's internal links so that a reference-counting backend
+/// can reclaim it. The document must not be displayed by an editor or linked
+/// to other documents (call `unlink_doc` first). Run `run_deferred_tasks`
+/// before disposing, since queued events still reach their handlers.
+///
+/// Afterwards the document must not be used: its lines behave like deleted
+/// lines (`line_no` gives `None`), its marks cover no lines, and the event
+/// handlers on it, its lines, marks and line widgets are removed. Its history
+/// is replaced, not cleared, since documents it was linked to may share it.
 pub fn Doc::dispose(self : Doc) -> Unit {
   if self.host is Some(_) {
     abort("Detach the document from its editor before disposing of it.")
   }
-  for link in self.linked.copy() {
-    self.unlink_doc(link.doc)
+  if self.linked.length() > 0 {
+    abort(
+      "Unlink the document from its linked documents before disposing of it.",
+    )
   }
-  // A fresh array, not `clear()`: on the native backend, removing elements
-  // from an array keeps references to them in its buffer, which would keep a
-  // cycle through a linked document alive.
+  // A fresh array: on the native backend, `unlink_doc`'s `remove` leaves a
+  // reference to the removed link in the array's buffer.
   self.linked = []
-  self.history.done = []
-  self.history.undone = []
+  self.history = History::new(None)
   dispose_chunk(self.root)
   self.root.owner = None
   self.emitter.handlers.clear()
