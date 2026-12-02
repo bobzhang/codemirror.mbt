@@ -168,40 +168,13 @@ pub fn Editor::indent_line(
 ///|
 pub fn Editor::indent_selection(self : Editor, how : IndentHow) -> Unit {
   self.op(() => {
-    let ranges = self.doc.sel.ranges
-    let mut end = -1
-    for i, range in ranges {
-      if !range.empty() {
-        let from = range.from()
-        let to = range.to()
-        let start = imax(end, from.line)
-        end = imin(
-            self.doc.last_line(),
-            to.line - (if to.ch != 0 { 0 } else { 1 }),
-          ) +
-          1
-        for j in start..<end {
-          ignore(indent_line(self, j, how))
-        }
-        let new_ranges = self.doc.sel.ranges
-        if from.ch == 0 &&
-          ranges.length() == new_ranges.length() &&
-          new_ranges[i].from().ch > 0 {
-          replace_one_selection(
-            self.doc,
-            i,
-            Range::new(from, new_ranges[i].to()),
-            scroll=false,
-          )
-        }
-      } else if range.head.line > end {
-        ignore(indent_line(self, range.head.line, how, aggressive=true))
-        end = range.head.line
-        if i == self.doc.sel.prim_index {
-          ensure_cursor_visible(self)
-        }
-      }
-    }
+    @model.indent_selection(
+      self.doc,
+      how,
+      () => indent_options(self),
+      () => highlight_config(self),
+      ensure_cursor_visible=() => ensure_cursor_visible(self),
+    )
   })
 }
 

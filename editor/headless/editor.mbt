@@ -1,0 +1,355 @@
+// An editor without a browser: a session's document and highlighting, plus
+// CodeMirror's editing commands, key maps and typed input, run through the
+// portable command layer (@commands). Positions on screen come from a
+// monospace layout (`Metrics`): every line is one line high, no line wraps,
+// and a character is one cell wide (a tab reaches the next tab stop, a
+// surrogate pair is one cell, and an extending character takes none).
+//
+// The host turns its own input into key names and text: `press_key` for a
+// key chord (CodeMirror's names, such as "Ctrl-Left", with Shift passed
+// separately), `type_char` for a typed character, `insert_text` for text an
+// input method committed. After a pause of about 50 ms without keys it calls
+// `pause`, which ends a pending multi-key sequence.
+
+///|
+/// Text metrics of a monospace layout, in pixels (the commands nudge
+/// positions by a few pixels, so a line should be well over 3 high).
+pub(all) struct Metrics {
+  /// The width of one cell.
+  char_width : Double
+  /// The height of one line.
+  line_height : Double
+  /// The height of the viewport, for page motion.
+  page_height : Double
+}
+
+///|
+/// Editor options the commands read.
+pub(all) struct EditOptions {
+  /// Indent with tabs as far as they go.
+  mut indent_with_tabs : Bool
+  /// Indent smartly (as the mode computes) by default.
+  mut smart_indent : Bool
+  /// Re-indent when an electric character is typed.
+  mut electric_chars : Bool
+  /// Refuse edits from commands and input.
+  mut read_only : Bool
+}
+
+///|
+pub struct Editor {
+  session : Session
+  ops : Ops
+  metrics : Metrics
+  options : EditOptions
+  /// Key maps added at run time, consulted first.
+  added_maps : Array[@commands.KeyMap[Editor]]
+  /// The extra keys, consulted after the added maps.
+  mut extra_keys : @commands.KeyMap[Editor]?
+  /// The key map consulted last, by name.
+  mut key_map : String
+  /// The pending multi-key sequence.
+  pending : Ref[String?]
+  /// The sequence to drop at the next pause, if still pending.
+  mut reset_at_pause : String?
+  mut overwrite : Bool
+}
+
+///|
+/// The commands every headless editor runs: the built-in ones, and any a
+/// host defines with `define_command`.
+let commands : @commands.CommandTable[Editor] = @commands.CommandTable::new()
+
+///|
+/// The named key maps: the defaults ("default" is "pcDefault"), and any a
+/// host defines with `define_key_map`.
+let key_maps : @commands.KeyMapTable[Editor] = @commands.KeyMapTable::new()
+
+///|
+fn init {
+  @commands.install_builtin_commands(commands)
+  @commands.install_default_key_maps(key_maps, mac=false)
+}
+
+///|
+/// Define (or override) a command for every headless editor.
+pub fn define_command(name : String, f : @commands.Command[Editor]) -> Unit {
+  commands.set(name, f)
+}
+
+///|
+/// The command defined under `name`, if any.
+pub fn get_command(name : String) -> @commands.Command[Editor]? {
+  commands.get(name)
+}
+
+///|
+/// Define (or override) a named key map for every headless editor.
+pub fn define_key_map(name : String, map : @commands.KeyMap[Editor]) -> Unit {
+  key_maps.set(name, map)
+}
+
+///|
+/// An editor over `text`, highlighted with `mode`, laid out with `metrics`.
+/// The document starts with its cursor at the start.
+pub fn Editor::new(
+  text : String,
+  mode~ : @mode.ModeSpec = @mode.ModeSpec::new("null"),
+  config~ : @mode.ModeConfig = @mode.ModeConfig::new(),
+  metrics~ : Metrics = {
+    char_width: 8.0,
+    line_height: 16.0,
+    page_height: 384.0,
+  },
+) -> Editor {
+  let session = Session::new(text, mode~, config~)
+  let ops = Ops::new(metrics.line_height)
+  ops.doc = Some(session.doc)
+  session.doc.attach_host(ops)
+  {
+    session,
+    ops,
+    metrics,
+    options: {
+      indent_with_tabs: false,
+      smart_indent: true,
+      electric_chars: true,
+      read_only: false,
+    },
+    added_maps: [],
+    extra_keys: None,
+    key_map: "default",
+    pending: { val: None, },
+    reset_at_pause: None,
+    overwrite: false,
+  }
+}
+
+///|
+/// The session: the document and its highlighting.
+pub fn Editor::session(self : Editor) -> Session {
+  self.session
+}
+
+///|
+/// The document.
+pub fn Editor::doc(self : Editor) -> @model.Doc {
+  self.session.doc
+}
+
+///|
+/// The editing options.
+pub fn Editor::options(self : Editor) -> EditOptions {
+  self.options
+}
+
+///|
+/// Whether typing replaces characters.
+pub fn Editor::overwrite(self : Editor) -> Bool {
+  self.overwrite
+}
+
+///|
+/// The pending multi-key sequence, if any.
+pub fn Editor::pending_keys(self : Editor) -> String? {
+  self.pending.val
+}
+
+///|
+/// Run `f` as one operation: its changes form one history event.
+pub fn Editor::operation(self : Editor, f : () -> Unit) -> Unit {
+  self.ops.run(f)
+}
+
+///|
+/// Add a key map, consulted before the others (or after the other added
+/// ones, with `bottom`).
+pub fn Editor::add_key_map(
+  self : Editor,
+  map : @commands.KeyMap[Editor],
+  bottom~ : Bool = false,
+) -> Unit {
+  if bottom {
+    self.added_maps.push(map)
+  } else {
+    self.added_maps.insert(0, map)
+  }
+}
+
+///|
+/// Set the extra keys.
+pub fn Editor::set_extra_keys(
+  self : Editor,
+  map : @commands.KeyMap[Editor]?,
+) -> Unit {
+  self.extra_keys = map
+}
+
+///|
+/// Set the key map consulted last, by name.
+pub fn Editor::set_key_map(self : Editor, name : String) -> Unit {
+  self.key_map = name
+}
+
+///|
+/// Run the command `name`, raising `Pass` (or the command's error) if it
+/// declines. An unknown name does nothing, as in CodeMirror.
+pub fn Editor::exec_command(self : Editor, name : String) -> Unit raise {
+  match commands.find(name) {
+    Some(f) => self.run_edit(() => f(self))
+    None => ()
+  }
+}
+
+///|
+/// Run `f` with edits suppressed if the editor is read-only.
+fn Editor::run_edit(self : Editor, f : () -> Unit raise) -> Unit raise {
+  let prev = self.ops.suppress
+  if self.options.read_only {
+    self.ops.suppress = true
+  }
+  defer {
+    self.ops.suppress = prev
+  }
+  f()
+}
+
+///|
+fn Editor::lookup(
+  self : Editor,
+  name : String,
+  handle : (@commands.KeyBinding[Editor]) -> Bool,
+) -> @commands.LookupResult? {
+  @commands.lookup_key_stack(
+    key_maps,
+    self.added_maps,
+    () => self.extra_keys,
+    () => self.key_map,
+    name,
+    handle,
+    self,
+  )
+}
+
+///|
+/// Run a bound command; whether it handled the key.
+fn Editor::run_binding(
+  self : Editor,
+  binding : @commands.KeyBinding[Editor],
+  drop_shift : Bool,
+) -> Bool {
+  guard @commands.resolve_binding(commands, binding) is Some(f) else {
+    return false
+  }
+  let prev_shift = self.ops.shift
+  if drop_shift {
+    self.ops.shift = false
+  }
+  defer {
+    self.ops.shift = prev_shift
+  }
+  self.run_edit(() => f(self)) catch {
+    _ => return false
+  }
+  true
+}
+
+///|
+/// Press a key chord: `name` in CodeMirror's spelling without Shift
+/// ("Ctrl-Left", "Enter", "Alt-F"), with `shift` held or not. Shift
+/// extends the selection for motion that has no Shift- binding of its own.
+pub fn Editor::press_key(
+  self : Editor,
+  name : String,
+  shift~ : Bool = false,
+) -> @commands.KeyDispatchResult {
+  self.ops.shift = shift
+  defer {
+    self.ops.shift = false
+  }
+  @commands.handle_key_name(
+    self.pending,
+    name,
+    shift,
+    seq => self.reset_at_pause = Some(seq),
+    (n, handle) => self.lookup(n, handle),
+    (b, drop_shift) => self.run_binding(b, drop_shift),
+  )
+}
+
+///|
+/// The host saw no key for a while (CodeMirror waits 50 ms): end a pending
+/// multi-key sequence that no key has extended since.
+pub fn Editor::pause(self : Editor) -> Unit {
+  match self.reset_at_pause {
+    Some(seq) => {
+      if self.pending.val == Some(seq) {
+        self.pending.val = None
+      }
+      self.reset_at_pause = None
+    }
+    None => ()
+  }
+}
+
+///|
+/// Type one character: its binding (`'c'`) if it has one, otherwise it is
+/// inserted as input. Returns whether a binding handled it.
+pub fn Editor::type_char(self : Editor, ch : String) -> Bool {
+  let r = @commands.handle_char_name(
+    self.pending,
+    ch,
+    seq => self.reset_at_pause = Some(seq),
+    (n, handle) => self.lookup(n, handle),
+    (b, drop_shift) => self.run_binding(b, drop_shift),
+  )
+  if r.found() {
+    return true
+  }
+  self.insert_text(ch)
+  false
+}
+
+///|
+/// Insert committed text at every selection, as typed input: replacing the
+/// selections (or, in overwrite mode, the characters after the cursors),
+/// then re-indenting for electric characters. Nothing happens in a
+/// read-only editor.
+pub fn Editor::insert_text(self : Editor, text : String) -> Unit {
+  if self.options.read_only {
+    return
+  }
+  self.ops.run(() => {
+    let doc = self.doc()
+    @model.apply_text_input(doc, text, doc.sel, "+input", overwrite=() => {
+      self.overwrite
+    })
+    if text != "" && self.options.electric_chars && self.options.smart_indent {
+      @model.reindent_electric(
+        doc,
+        text,
+        () => self.indent_options(),
+        () => self.session.highlight_config(),
+        _ => (),
+      )
+    }
+  })
+}
+
+///|
+/// Stop using the document: detach it and release its memory (see
+/// `Session::dispose`).
+pub fn Editor::dispose(self : Editor) -> Unit {
+  self.session.doc.detach_host()
+  self.ops.doc = None
+  self.session.dispose()
+}
+
+///|
+fn Editor::indent_options(self : Editor) -> @model.IndentOptions {
+  {
+    tab_size: self.session.config.tab_size,
+    indent_unit: self.session.config.indent_unit,
+    indent_with_tabs: self.options.indent_with_tabs,
+  }
+}

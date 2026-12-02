@@ -1,0 +1,207 @@
+// A headless editor driven by key names and typed text.
+
+///|
+fn state(ed : @headless.Editor) -> String {
+  let doc = ed.doc()
+  let sels = doc
+    .list_selections()
+    .map(r => "\{r.anchor.line}:\{r.anchor.ch}-\{r.head.line}:\{r.head.ch}")
+  "\{doc.get_value(line_sep="/")} [\{sels.join(" ")}]"
+}
+
+///|
+fn press(ed : @headless.Editor, key : String, shift~ : Bool = false) -> Unit {
+  ignore(ed.press_key(key, shift~))
+}
+
+///|
+fn type_text(ed : @headless.Editor, text : String) -> Unit {
+  for c in text {
+    ignore(ed.type_char(c.to_string()))
+  }
+}
+
+///|
+test "typing, motion and selection by key" {
+  let ed = @headless.Editor::new("one two\nthree")
+  type_text(ed, "> ")
+  inspect(
+    state(ed),
+    content=(
+      #|> one two/three [0:2-0:2]
+    ),
+  )
+  press(ed, "End")
+  press(ed, "Left", shift=true)
+  press(ed, "Left", shift=true)
+  inspect(
+    state(ed),
+    content=(
+      #|> one two/three [0:9-0:7]
+    ),
+  )
+  press(ed, "Ctrl-Left")
+  inspect(
+    state(ed),
+    content=(
+      #|> one two/three [0:7-0:7]
+    ),
+  )
+  press(ed, "Down")
+  inspect(
+    state(ed),
+    content=(
+      #|> one two/three [1:5-1:5]
+    ),
+  )
+  press(ed, "Ctrl-End")
+  press(ed, "Enter")
+  type_text(ed, "four")
+  inspect(
+    state(ed),
+    content=(
+      #|> one two/three/four [2:4-2:4]
+    ),
+  )
+}
+
+///|
+test "vertical motion keeps the goal column" {
+  let ed = @headless.Editor::new("abcdef\nab\nabcdef")
+  ed.doc().set_cursor(@selection.Pos::new(0, 5))
+  press(ed, "Down")
+  inspect(
+    state(ed),
+    content=(
+      #|abcdef/ab/abcdef [1:2-1:2]
+    ),
+  )
+  press(ed, "Down")
+  inspect(
+    state(ed),
+    content=(
+      #|abcdef/ab/abcdef [2:5-2:5]
+    ),
+  )
+}
+
+///|
+test "one key's edits are one undo step, typing merges" {
+  let ed = @headless.Editor::new("a\nb")
+  ed
+  .doc()
+  .set_selections([
+    @selection.Range::new(@selection.Pos::new(0, 1), @selection.Pos::new(0, 1)),
+    @selection.Range::new(@selection.Pos::new(1, 1), @selection.Pos::new(1, 1)),
+  ])
+  ed.insert_text("xy")
+  inspect(
+    state(ed),
+    content=(
+      #|axy/bxy [0:3-0:3 1:3-1:3]
+    ),
+  )
+  ed.doc().undo()
+  inspect(
+    state(ed),
+    content=(
+      #|a/b [0:1-0:1 1:1-1:1]
+    ),
+  )
+  press(ed, "Backspace")
+  inspect(
+    state(ed),
+    content=(
+      #|/ [0:0-0:0 1:0-1:0]
+    ),
+  )
+  ed.doc().undo()
+  inspect(
+    state(ed),
+    content=(
+      #|a/b [0:1-0:1 1:1-1:1]
+    ),
+  )
+}
+
+///|
+test "overwrite, multi-key sequences and read-only" {
+  let ed = @headless.Editor::new("abcd")
+  press(ed, "Insert")
+  type_text(ed, "XY")
+  inspect(
+    state(ed),
+    content=(
+      #|XYcd [0:2-0:2]
+    ),
+  )
+  press(ed, "Insert")
+  let map = @commands.normalize_key_map(
+    @commands.KeyMap::new({ "Ctrl-K Ctrl-E": @commands.Cmd("goLineEnd") }),
+  )
+  ed.add_key_map(map)
+  inspect(
+    ed.press_key("Ctrl-K").consumed(),
+    content=(
+      #|true
+    ),
+  )
+  debug_inspect(
+    ed.pending_keys(),
+    content=(
+      #|Some("Ctrl-K")
+    ),
+  )
+  press(ed, "Ctrl-E")
+  inspect(
+    state(ed),
+    content=(
+      #|XYcd [0:4-0:4]
+    ),
+  )
+  // The sequence stays pending until the host pauses.
+  ed.pause()
+  debug_inspect(
+    ed.pending_keys(),
+    content=(
+      #|None
+    ),
+  )
+  ed.options().read_only = true
+  press(ed, "Backspace")
+  type_text(ed, "!")
+  inspect(
+    state(ed),
+    content=(
+      #|XYcd [0:4-0:4]
+    ),
+  )
+  ed.dispose()
+}
+
+///|
+test "commands defined for headless editors, and Enter indenting" {
+  @headless.define_command("insertStar", ed => {
+    @commands.CommandHost::doc(ed).replace_selection("*")
+  })
+  let ed = @headless.Editor::new("x")
+  ed.add_key_map(
+    @commands.KeyMap::new({ "Alt-S": @commands.Cmd("insertStar") }),
+  )
+  press(ed, "End")
+  press(ed, "Alt-S")
+  inspect(
+    state(ed),
+    content=(
+      #|x* [0:2-0:2]
+    ),
+  )
+  ed.exec_command("selectAll")
+  press(ed, "Tab")
+  inspect(
+    state(ed),
+    content=(
+      #|  x* [0:0-0:4]
+    ),
+  )
+}

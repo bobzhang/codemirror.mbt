@@ -1,11 +1,12 @@
 import {
+  "bobzhang/codemirror/commands",
+  "bobzhang/codemirror/selection",
   "bobzhang/codemirror/model",
   "bobzhang/codemirror/mode",
   "bobzhang/codemirror-lang/tokenizer",
 }
 
 import {
-  "bobzhang/codemirror/selection",
   "bobzhang/codemirror/modes/go",
   "bobzhang/codemirror/modes/haskell",
 } for "test"
