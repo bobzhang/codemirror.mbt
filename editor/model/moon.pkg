@@ -1,11 +1,33 @@
 import {
   "bobzhang/codemirror/mode",
   "bobzhang/codemirror/selection",
+  "bobzhang/codemirror/internal/text" @line_text,
+  "moonbitlang/core/env",
   "bobzhang/codemirror-lang/tokenizer",
 }
+
+#cfg(target="js")
+import {
+  "bobzhang/codemirror/js",
+}
+
+import {
+  "bobzhang/codemirror/text",
+} for "test"
 
 supported_targets = "js+native+wasm-gc"
 
 options(
-  targets: { "rtl_js.mbt": [ "js" ], "rtl.mbt": [ "native", "wasm-gc" ] },
+  targets: {
+    "doc_backend_js.mbt": [ "js" ],
+    "doc_backend_native.mbt": [ "native", "wasm-gc" ],
+    "doc_backend_wbtest.mbt": [ "js" ],
+    "rtl_js.mbt": [ "js" ],
+    "rtl.mbt": [ "native", "wasm-gc" ],
+    "text_ops_js.mbt": [ "js" ],
+    "text_ops_native.mbt": [ "native", "wasm-gc" ],
+    "text_ops_wbtest.mbt": [ "js" ],
+    "view_node_js.mbt": [ "js" ],
+    "view_node_native.mbt": [ "native", "wasm-gc" ],
+  },
 )

@@ -6,12 +6,10 @@ using @selection {
   cmp,
   equal_cursor_pos,
   copy_pos,
-  max_pos,
-  min_pos,
 }
 
 ///|
-fn clip_line(doc : Doc, n : Int32) -> Int32 {
+pub fn clip_line(doc : Doc, n : Int32) -> Int32 {
   imax(doc.first, imin(n, doc.first + doc.size() - 1))
 }
 

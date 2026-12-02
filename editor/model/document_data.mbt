@@ -4,7 +4,7 @@
 /// Updates that start and end at the beginning of a line are treated
 /// specially, to make the association of line widgets and marker elements
 /// with the text behave more intuitively.
-fn is_whole_line_update(doc : Doc, change : ChangeObj) -> Bool {
+pub fn is_whole_line_update(doc : Doc, change : ChangeObj) -> Bool {
   change.from.ch == 0 &&
   change.to.ch == 0 &&
   lst(change.text) == "" &&
@@ -16,7 +16,7 @@ fn is_whole_line_update(doc : Doc, change : ChangeObj) -> Bool {
 
 ///|
 /// Perform a change on the document data structure.
-fn update_doc(
+pub fn update_doc(
   doc : Doc,
   change : ChangeObj,
   marked_spans : Array[Array[MarkedSpan]?]?,

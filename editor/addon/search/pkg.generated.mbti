@@ -5,6 +5,7 @@ import {
   "bobzhang/codemirror/addon/scroll",
   "bobzhang/codemirror/core",
   "bobzhang/codemirror/js",
+  "bobzhang/codemirror/model",
   "bobzhang/codemirror/selection",
 }
 
@@ -46,7 +47,7 @@ pub struct SearchAnnotation {
 pub fn SearchAnnotation::clear(Self) -> Unit
 
 pub struct SearchCursor {
-  doc : @core.Doc
+  doc : @model.Doc
   query : Query
   mut at_occurrence : Bool
   mut after_empty_match : Bool
@@ -60,7 +61,7 @@ pub fn SearchCursor::find_previous(Self) -> Bool
 pub fn SearchCursor::from(Self) -> @selection.Pos?
 pub fn SearchCursor::match_array(Self) -> @js.JsVal?
 pub fn SearchCursor::match_group(Self, Int32) -> String?
-pub fn SearchCursor::new(@core.Doc, Query, pos? : @selection.Pos) -> Self
+pub fn SearchCursor::new(@model.Doc, Query, pos? : @selection.Pos) -> Self
 pub fn SearchCursor::replace(Self, String, origin? : String) -> Unit
 pub fn SearchCursor::to(Self) -> @selection.Pos?
 

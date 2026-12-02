@@ -83,7 +83,7 @@ pub fn line_no(line : Line) -> Int32? {
 }
 
 ///|
-fn line_no_(line : Line) -> Int32 {
+pub fn line_no_(line : Line) -> Int32 {
   line_no(line).unwrap_or(0)
 }
 

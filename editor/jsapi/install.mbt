@@ -252,7 +252,7 @@ fn sel_to(s : @model.Selection) -> JsVal {
 }
 
 ///|
-fn doc_prop(d : @core.Doc, prop : String) -> JsVal {
+fn doc_prop(d : @model.Doc, prop : String) -> JsVal {
   match prop {
     "first" => js_int(d.first_line())
     "size" => js_int(d.size())
@@ -290,7 +290,7 @@ fn doc_prop(d : @core.Doc, prop : String) -> JsVal {
 }
 
 ///|
-fn line_info_to(info : @core.LineInfo?) -> JsVal {
+fn line_info_to(info : @model.LineInfo?) -> JsVal {
   match info {
     None => JsVal::null()
     Some(i) => {
@@ -315,7 +315,7 @@ fn line_info_to(info : @core.LineInfo?) -> JsVal {
 }
 
 ///|
-fn gutter_markers_to(m : Map[String, @core.ViewNode]?) -> JsVal {
+fn gutter_markers_to(m : Map[String, @model.ViewNode]?) -> JsVal {
   match m {
     None => JsVal::null()
     Some(m) => {

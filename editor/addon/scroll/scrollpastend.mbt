@@ -84,7 +84,7 @@ fn init {
       st.on_change = cm.on("change", args => {
         match args.get(1) {
           Some(Change(change)) =>
-            if @core.change_end(change).line == cm.last_line() {
+            if @model.change_end(change).line == cm.last_line() {
               update_bottom_margin(cm, st)
             }
           _ => ()

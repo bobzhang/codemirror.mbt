@@ -126,10 +126,10 @@ fn offset_line(
 ///|
 fn SearchAnnotation::on_change(
   self : SearchAnnotation,
-  change : @core.ChangeObj,
+  change : @model.ChangeObj,
 ) -> Unit {
   let start_line = change.from.line
-  let end_line = @core.change_end(change).line
+  let end_line = @model.change_end(change).line
   let size_change = end_line - change.to.line
   match self.gap {
     Some(gap) => {

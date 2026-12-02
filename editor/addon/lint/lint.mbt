@@ -3,7 +3,10 @@
 // since linters are (mostly) JavaScript libraries.
 
 ///|
-using @core {type Editor, type TextMarker}
+using @core {type Editor}
+
+///|
+using @model {type TextMarker}
 
 ///|
 using @selection {type Pos}
@@ -394,7 +397,7 @@ fn update_linting(cm : Editor, annotations_not_sorted : JsVal) -> Unit {
         let m = cm.mark_text(
           @jsapi.pos_of_js(ann.get("from")),
           @jsapi.pos_of_js(ann.get("to")),
-          options=@core.MarkOptions::new(
+          options=@model.MarkOptions::new(
             class_name="CodeMirror-lint-mark CodeMirror-lint-mark-" + severity,
           ),
         )

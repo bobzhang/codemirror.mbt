@@ -1,6 +1,7 @@
 import {
   "bobzhang/codemirror/js",
   "bobzhang/codemirror/core",
+  "bobzhang/codemirror/model",
   "bobzhang/codemirror/jsapi",
   "bobzhang/codemirror/mode",
   "moonbitlang/core/double",

@@ -1,7 +1,10 @@
 // Code folding (port of addon/fold/foldcode.js).
 
 ///|
-using @core {type Editor, type TextMarker}
+using @core {type Editor}
+
+///|
+using @model {type TextMarker}
 
 ///|
 using @selection {type Pos}
@@ -220,8 +223,8 @@ pub fn fold_code(
   let my_range = cm.mark_text(
     range.from,
     range.to,
-    options=@core.MarkOptions::new(
-      replaced_with?=widget.map(@core.ViewNode::of_node),
+    options=@model.MarkOptions::new(
+      replaced_with?=widget.map(@model.ViewNode::of_node),
       clear_on_enter=opt(cm, options, o => o.clear_on_enter, true),
     ),
   )

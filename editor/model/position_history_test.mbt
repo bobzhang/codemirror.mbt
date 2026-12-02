@@ -1,6 +1,6 @@
 ///|
 fn selection_snapshot(
-  doc : @core.Doc,
+  doc : @model.Doc,
 ) -> (Int32, Array[(Int32, Int32, Int32, Int32)]) {
   let sel = doc.selection()
   (
@@ -12,7 +12,7 @@ fn selection_snapshot(
 ///|
 test "cross-line replacement maps multiple selections and undo restores their direction" {
   let original = "a😀bc\nsecond\n尾😀end\nlast"
-  let doc = @core.Doc::new(original, first_line=10)
+  let doc = @model.Doc::new(original, first_line=10)
   fn range(line : Int32, anchor : Int32, head : Int32) -> @selection.Range {
     @selection.Range::new(
       @selection.Pos::new(line, anchor),
@@ -48,7 +48,7 @@ test "cross-line replacement maps multiple selections and undo restores their di
 
 ///|
 test "undo in a linked document restores the saved multi-selection after two external edits" {
-  let doc = @core.Doc::new("aa\nbb\ncc\ndd")
+  let doc = @model.Doc::new("aa\nbb\ncc\ndd")
   let linked = doc.linked_doc()
   linked.set_selections(
     [
@@ -82,14 +82,14 @@ test "empty change-object text retains the supplied end position" {
   let from = @selection.Pos::new(1, 2)
   let to = @selection.Pos::new(4, 3, sticky=After)
   assert_true(
-    physical_equal(@core.change_end(@core.ChangeObj::new(from, to, [])), to),
+    physical_equal(@model.change_end(@model.ChangeObj::new(from, to, [])), to),
   )
 }
 
 ///|
 test "a detached slice clips the saved parent cursor on undo and redo" {
   let p = (line, column) => @selection.Pos::new(line, column)
-  let root = @core.Doc::new("a\nb")
+  let root = @model.Doc::new("a\nb")
   let slice = root.linked_doc(from=1, shared_hist=true)
   root.replace_range("!", p(1, 1))
   root.unlink_doc(slice)
@@ -105,7 +105,7 @@ test "a detached slice clips the saved parent cursor on undo and redo" {
 ///|
 test "independent history clips a missing last line to the UTF-16 end restored by undo" {
   let p = (line, column) => @selection.Pos::new(line, column)
-  let root = @core.Doc::new("before\nz😀\nafter", first_line=-1)
+  let root = @model.Doc::new("before\nz😀\nafter", first_line=-1)
   let slice = root.linked_doc(from=0, to=1, shared_hist=true)
   root.set_cursor(p(1, 1))
   root.clear_history()
@@ -124,7 +124,7 @@ test "independent history clips a missing last line to the UTF-16 end restored b
 ///|
 test "clipping a parent selection coalesces duplicate cursors and keeps the backward primary" {
   let p = (l, c) => @selection.Pos::new(l, c)
-  let root = @core.Doc::new("aaa\nbbb\nccc")
+  let root = @model.Doc::new("aaa\nbbb\nccc")
   let slice = root.linked_doc(from=1, to=2, shared_hist=true)
   root.set_selections(
     [
@@ -148,7 +148,7 @@ test "clipping a parent selection coalesces duplicate cursors and keeps the back
 ///|
 test "an active shared history retains the parent's original column across a slice with an atomic marker" {
   let p = (line, column) => @selection.Pos::new(line, column)
-  let root = @core.Doc::new("prefix\nabc\ndef")
+  let root = @model.Doc::new("prefix\nabc\ndef")
   let slice = root.linked_doc(from=1, shared_hist=true)
   root.replace_range("", p(0, 6), to=p(1, 0))
   assert_eq(slice.get_value(), "abc\ndef")
@@ -156,7 +156,7 @@ test "an active shared history retains the parent's original column across a sli
     slice.mark_text(
       p(0, 1),
       p(0, 3),
-      options=@core.MarkOptions::new(is_atomic=true, inclusive_right=true),
+      options=@model.MarkOptions::new(is_atomic=true, inclusive_right=true),
     ),
   )
   root.set_cursor(p(0, 7))

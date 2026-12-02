@@ -4,6 +4,7 @@ package "bobzhang/codemirror/addon/fold"
 import {
   "bobzhang/codemirror/core",
   "bobzhang/codemirror/js",
+  "bobzhang/codemirror/model",
   "bobzhang/codemirror/selection",
   "moonbitlang/core/json",
 }
@@ -41,7 +42,7 @@ pub fn include_finder(@core.Editor, @selection.Pos) -> FoldRange?
 
 pub fn indent_finder(@core.Editor, @selection.Pos) -> FoldRange?
 
-pub fn is_fold_marker(@core.TextMarker) -> Bool
+pub fn is_fold_marker(@model.TextMarker) -> Bool
 
 pub fn is_folded(@core.Editor, @selection.Pos) -> Bool
 

@@ -3,14 +3,7 @@ import {
   "bobzhang/codemirror/mode",
   "bobzhang/codemirror/selection",
   "bobzhang/codemirror/model",
-  "bobzhang/codemirror/internal/text" @line_text,
-  "moonbitlang/core/env",
-  "bobzhang/codemirror-lang/tokenizer",
 }
-
-import {
-  "bobzhang/codemirror/text",
-} for "test"
 
 supported_targets = "js"
 

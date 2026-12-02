@@ -1,7 +1,10 @@
 // Styling the lines with a cursor (port of addon/selection/active-line.js).
 
 ///|
-using @core {type Editor, type Line, type TextMarker}
+using @core {type Editor}
+
+///|
+using @model {type Line, type TextMarker}
 
 ///|
 using @position {type Pos}

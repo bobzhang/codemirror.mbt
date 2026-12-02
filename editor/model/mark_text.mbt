@@ -264,7 +264,7 @@ fn TextMarker::detach_line(self : TextMarker, line : Line) -> Unit {
 
 ///|
 /// The height of a replacing widget.
-fn marker_widget_height(m : TextMarker) -> Double {
+pub fn marker_widget_height(m : TextMarker) -> Double {
   match m.widget_height {
     Some(h) => h
     None =>

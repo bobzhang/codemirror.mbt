@@ -123,7 +123,7 @@ fn add_line_widget(
 }
 
 ///|
-fn widget_height(widget : LineWidget) -> Double {
+pub fn widget_height(widget : LineWidget) -> Double {
   match widget.height {
     Some(h) => h
     None => {

@@ -2,14 +2,6 @@
 // EVENT HANDLING; the editor's events are in events.mbt).
 
 ///|
-fn[A] opt_emitter_has(e : Emitter[A]?, ty : String) -> Bool {
-  match e {
-    Some(e) => e.has_handler(ty)
-    None => false
-  }
-}
-
-///|
 fn Line::get_emitter(self : Line) -> Emitter[DocEvArg] {
   match self.emitter {
     Some(e) => e

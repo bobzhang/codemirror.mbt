@@ -143,7 +143,7 @@ fn filter_selection_change(
 }
 
 ///|
-fn set_selection_replace_history(
+pub fn set_selection_replace_history(
   doc : Doc,
   sel : Selection,
   scroll~ : Bool = true,
@@ -221,7 +221,7 @@ fn clip_history_selection(doc : Doc, selection : Selection) -> Selection {
 }
 
 ///|
-fn set_selection_no_undo(
+pub fn set_selection_no_undo(
   doc : Doc,
   sel : Selection,
   scroll~ : Bool = true,
@@ -270,7 +270,7 @@ fn set_selection_inner(doc : Doc, sel : Selection) -> Unit {
 ///|
 /// Verify that the selection does not partially select any atomic marked
 /// ranges.
-fn re_check_selection(doc : Doc) -> Unit {
+pub fn re_check_selection(doc : Doc) -> Unit {
   set_selection_inner(doc, skip_atomic_in_selection(doc, doc.sel, 0, false))
 }
 
@@ -467,7 +467,7 @@ fn skip_atomic(
 }
 
 ///|
-fn skip_atomic_or_start(
+pub fn skip_atomic_or_start(
   doc : Doc,
   pos : Pos,
   old_pos : Pos?,

@@ -49,42 +49,42 @@ pub fn coords_to_js(c : @core.Coords) -> JsVal {
 }
 
 ///|
-pub fn line_to_js(l : @core.Line) -> JsVal {
+pub fn line_to_js(l : @model.Line) -> JsVal {
   line_to(l)
 }
 
 ///|
-pub fn line_of_js(v : JsVal) -> @core.Line {
+pub fn line_of_js(v : JsVal) -> @model.Line {
   line_of(unwrap(v))
 }
 
 ///|
-pub fn doc_to_js(d : @core.Doc) -> JsVal {
+pub fn doc_to_js(d : @model.Doc) -> JsVal {
   doc_to(d)
 }
 
 ///|
-pub fn doc_of_js(v : JsVal) -> @core.Doc {
+pub fn doc_of_js(v : JsVal) -> @model.Doc {
   doc_of(unwrap(v))
 }
 
 ///|
-pub fn marker_to_js(m : @core.TextMarker) -> JsVal {
+pub fn marker_to_js(m : @model.TextMarker) -> JsVal {
   marker_to(m)
 }
 
 ///|
-pub fn marker_of_js(v : JsVal) -> @core.TextMarker {
+pub fn marker_of_js(v : JsVal) -> @model.TextMarker {
   marker_of(unwrap(v))
 }
 
 ///|
-pub fn widget_to_js(w : @core.LineWidget) -> JsVal {
+pub fn widget_to_js(w : @model.LineWidget) -> JsVal {
   widget_to(w)
 }
 
 ///|
-pub fn mark_options_of_js(o : JsVal) -> @core.MarkOptions {
+pub fn mark_options_of_js(o : JsVal) -> @model.MarkOptions {
   mark_options_of(o)
 }
 

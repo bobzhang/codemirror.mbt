@@ -11,7 +11,7 @@ priv struct TagsState {
 }
 
 ///|
-using @core {type TextMarker}
+using @model {type TextMarker}
 
 ///|
 let tags_key : String = "matchTags"
@@ -58,7 +58,7 @@ fn do_match_tags(cm : Editor) -> Unit {
       cm.mark_text(
         t.from,
         t.to,
-        options=@core.MarkOptions::new(class_name="CodeMirror-matchingtag"),
+        options=@model.MarkOptions::new(class_name="CodeMirror-matchingtag"),
       )
     }
     if st.both_tags {

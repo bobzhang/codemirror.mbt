@@ -4,7 +4,7 @@
 using @js {type RegExp, type JsVal}
 
 ///|
-using @core {type Doc}
+using @model {type Doc}
 
 ///|
 using @selection {type Pos}
@@ -632,7 +632,7 @@ pub fn SearchCursor::replace(
   if !self.at_occurrence {
     return
   }
-  let lines = @core.split_lines_auto(new_text)
+  let lines = @model.split_lines_auto(new_text)
   self.doc.replace_range(
     lines.join(self.doc.line_separator()),
     self.pos_from,

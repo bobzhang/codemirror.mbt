@@ -2,7 +2,7 @@
 test "browser and standalone documents read the same ranges at scalar boundaries" {
   let input = "a😀\r\n\r尾\nz\n"
   let standalone = @text.Document::new(input)
-  let browser = @core.Doc::new(input, first_line=8)
+  let browser = @model.Doc::new(input, first_line=8)
   for (line, ch) in [(-1, 20), (0, -1), (0, 1), (0, 3), (1, 8), (3, 0), (8, 0)] {
     for (end_line, end_ch) in [(-1, 0), (0, 1), (0, 3), (2, 1), (3, 20), (8, 0)] {
       assert_eq(
@@ -29,7 +29,7 @@ test "browser and standalone documents read the same ranges at scalar boundaries
 
 ///|
 test "raw JS code units do not move a neighbouring scalar boundary" {
-  let source = @core.Doc::new("😀")
+  let source = @model.Doc::new("😀")
   let low = source.get_range(
     @selection.Pos::new(0, 1),
     @selection.Pos::new(0, 2),
@@ -39,9 +39,9 @@ test "raw JS code units do not move a neighbouring scalar boundary" {
     doc.get_range(@selection.Pos::new(0, 0), @selection.Pos::new(0, 1)),
     "A",
   )
-  let raw = @core.Doc::new("abcdef")
+  let raw = @model.Doc::new("abcdef")
   assert_eq(
-    @core.get_between(
+    @model.get_between(
       raw,
       @selection.Pos::new(0, -2),
       @selection.Pos::new(0, 4),
@@ -53,7 +53,7 @@ test "raw JS code units do not move a neighbouring scalar boundary" {
 ///|
 test "a selection stays on a scalar boundary when an edit joins JS surrogate halves" {
   let p = ch => @selection.Pos::new(0, ch)
-  let raw = @core.Doc::new("😀")
+  let raw = @model.Doc::new("😀")
   let high = raw.get_range(p(0), p(1))
   let low = raw.get_range(p(1), p(2))
   let doc = @text.Document::new(high + "x" + low + "!")
@@ -77,7 +77,7 @@ test "a selection stays on a scalar boundary when an edit joins JS surrogate hal
 ///|
 test "history preserves raw JS code units in both text fragments" {
   let p = ch => @selection.Pos::new(0, ch)
-  let raw = @core.Doc::new("😀")
+  let raw = @model.Doc::new("😀")
   let high = raw.get_range(p(0), p(1))
   let low = raw.get_range(p(1), p(2))
   let doc = @text.Document::new("a" + high + "b")
@@ -91,7 +91,7 @@ test "history preserves raw JS code units in both text fragments" {
 ///|
 test "tree and standalone documents agree through a sequence of multiline edits" {
   let input = "a😀z\n\nlast"
-  let tree = @core.Doc::new(input)
+  let tree = @model.Doc::new(input)
   let text = @text.Document::new(input)
   let anchor = @selection.Pos::new(2, 2)
   let head = @selection.Pos::new(0, 1)
@@ -125,7 +125,7 @@ test "tree and standalone documents agree through a sequence of multiline edits"
 test "browser and standalone documents agree on selected text and its replacement" {
   let p = (line, ch) => @selection.Pos::new(line, ch)
   let input = "ab\r\n\n😀cd"
-  let browser = @core.Doc::new(input)
+  let browser = @model.Doc::new(input)
   let standalone = @text.Document::new(input)
   for
     (anchor, head, text) in [
@@ -154,7 +154,7 @@ test "browser and standalone documents agree on selected text and its replacemen
 ///|
 test "single document history agrees with separate browser editing operations" {
   let initial = "a😀\n\n尾z"
-  let browser = @core.Doc::new(initial)
+  let browser = @model.Doc::new(initial)
   let doc = @text.Document::new(initial)
   let compare = () => {
     assert_eq(doc.get_value(), browser.get_value())
