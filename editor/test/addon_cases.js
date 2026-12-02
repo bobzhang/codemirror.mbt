@@ -1391,3 +1391,8 @@ ADDON_CASES.electric_chars_precedence = place => {
   }
   return JSON.stringify(out)
 }
+
+// isWordChar compares strings in JavaScript's code-unit order, so a string
+// that starts below U+0080 but has a cased character is not a word.
+ADDON_CASES.is_word_char_strings = () =>
+  JSON.stringify(["a", "é", "-é", "é-", "ab", "\u0080", "\u0080a", "-", "日本", "ß", " ", ""].map(s => CodeMirror.isWordChar(s)))

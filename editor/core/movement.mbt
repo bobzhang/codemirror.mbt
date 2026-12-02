@@ -2,7 +2,7 @@
 
 ///|
 fn move_char_logically(line : Line, ch : Int32, dir : Int32) -> Int32? {
-  let target = skip_extending_chars(line.text, ch + dir, dir)
+  let target = @commands.skip_extending_chars(line.text, ch + dir, dir)
   if target < 0 || target > line.text.length() {
     None
   } else {
@@ -455,10 +455,10 @@ fn find_word_at(host : &CommandHost, pos : Pos) -> Range {
     let start_char = char_at(line, start)
     let check : (String) -> Bool = if word_char(start_char) {
       word_char
-    } else if space_char_re.matches(start_char) {
-      ch => space_char_re.matches(ch)
+    } else if @commands.is_space_char(start_char) {
+      ch => @commands.is_space_char(ch)
     } else {
-      ch => !space_char_re.matches(ch) && !is_word_char(ch)
+      ch => !@commands.is_space_char(ch) && !is_word_char(ch)
     }
     while start > 0 && check(char_at(line, start - 1)) {
       start -= 1
@@ -558,7 +558,7 @@ fn find_pos_h(
         Some("w")
       } else if group && cur == "\n" {
         Some("n")
-      } else if !group || space_char_re.matches(cur) {
+      } else if !group || @commands.is_space_char(cur) {
         None
       } else {
         Some("p")

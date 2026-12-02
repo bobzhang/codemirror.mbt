@@ -1,0 +1,14 @@
+import {
+  "bobzhang/codemirror-lang/tokenizer",
+  "moonbit-community/unicode-data/case_mapping",
+}
+
+supported_targets = "js+native+wasm-gc"
+
+options(
+  targets: {
+    "text_js.mbt": [ "js" ],
+    "text_native.mbt": [ "native", "wasm-gc" ],
+    "text_wbtest.mbt": [ "js" ],
+  },
+)
