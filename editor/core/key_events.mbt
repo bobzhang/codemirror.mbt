@@ -4,7 +4,7 @@
 /// Run a handler that was bound to a key.
 fn do_handle_binding(
   cm : Editor,
-  bound : KeyBinding,
+  bound : KeyBinding[Editor],
   drop_shift : Bool,
 ) -> Bool {
   let f = match bound {
@@ -41,7 +41,7 @@ fn do_handle_binding(
 fn lookup_key_for_editor(
   cm : Editor,
   name : String,
-  handle : (KeyBinding) -> Bool,
+  handle : (KeyBinding[Editor]) -> Bool,
 ) -> LookupResult? {
   for m in cm.state.key_maps {
     match lookup_key(name, Inline(m), handle, cm) {
@@ -73,7 +73,7 @@ fn dispatch_key(
   cm : Editor,
   name : String,
   e : @js.Event,
-  handle : (KeyBinding) -> Bool,
+  handle : (KeyBinding[Editor]) -> Bool,
 ) -> Bool {
   match cm.state.key_seq {
     Some(seq) => {
@@ -104,7 +104,7 @@ fn dispatch_key_inner(
   cm : Editor,
   name : String,
   e : @js.Event,
-  handle : (KeyBinding) -> Bool,
+  handle : (KeyBinding[Editor]) -> Bool,
 ) -> Bool {
   let result = lookup_key_for_editor(cm, name, handle)
   match result {

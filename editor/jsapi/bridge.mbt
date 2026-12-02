@@ -325,7 +325,7 @@ fn display_to(cm : @core.Editor) -> JsVal {
 }
 
 ///|
-fn key_binding_of(v : JsVal) -> @core.KeyBinding? {
+fn key_binding_of(v : JsVal) -> @core.KeyBinding[@core.Editor]? {
   if v.is_nullish() {
     None
   } else if v.is_string() {
@@ -356,7 +356,7 @@ fn key_binding_of(v : JsVal) -> @core.KeyBinding? {
 
 ///|
 /// A MoonBit keymap backed by a live JavaScript keymap object.
-fn keymap_of_js(v : JsVal) -> @core.KeyMap {
+fn keymap_of_js(v : JsVal) -> @core.KeyMap[@core.Editor] {
   let cached = v.get("__mbmap")
   if !cached.is_nullish() {
     return cached.unsafe_cast()
@@ -412,7 +412,7 @@ fn keymap_of_js(v : JsVal) -> @core.KeyMap {
 }
 
 ///|
-fn keymap_js_of(km : @core.KeyMap) -> JsVal {
+fn keymap_js_of(km : @core.KeyMap[@core.Editor]) -> JsVal {
   let v = JsVal::wrap(km).get("__js")
   if v.is_nullish() {
     JsVal::null()

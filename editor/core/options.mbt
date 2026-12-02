@@ -211,7 +211,7 @@ fn read_only_of_json(j : Json) -> String {
 
 ///|
 /// Build a keymap from a JSON object of key -> command name (or false).
-pub fn KeyMap::from_json(j : Json) -> KeyMap? {
+pub fn KeyMap::from_json(j : Json) -> KeyMap[Editor]? {
   guard j is Object(o) else { return None }
   let b = Map([])
   let fall = []
@@ -457,7 +457,7 @@ pub fn Editor::set_option(self : Editor, name : String, value : Json) -> Unit {
 
 ///|
 /// Set the extra key bindings.
-pub fn Editor::set_extra_keys(self : Editor, keys : KeyMap?) -> Unit {
+pub fn Editor::set_extra_keys(self : Editor, keys : KeyMap[Editor]?) -> Unit {
   self.options.extra_keys = keys
   self.emitter.signal("optionChange", [Ed(self), Str("extraKeys")])
 }

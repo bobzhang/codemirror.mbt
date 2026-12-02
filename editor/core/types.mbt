@@ -364,30 +364,32 @@ impl InputStyle with fn update_from_dom(_) {
 pub(all) suberror Pass
 
 ///|
-pub type Command = (Editor) -> Unit raise
+/// A command run on a host of type `H` (the browser `Editor`, or a native
+/// host): an action without parameters, mostly bound to keys.
+pub type Command[H] = (H) -> Unit raise
 
 ///|
-pub(all) enum KeyBinding {
+pub(all) enum KeyBinding[H] {
   Cmd(String)
-  Fn(Command)
+  Fn(Command[H])
   Disabled
   Multi
 }
 
 ///|
-pub(all) enum KeyMapRef {
+pub(all) enum KeyMapRef[H] {
   Named(String)
-  Inline(KeyMap)
+  Inline(KeyMap[H])
 }
 
 ///|
-pub struct KeyMap {
-  bindings : Map[String, KeyBinding]
-  mut fallthrough : Array[KeyMapRef]
-  mut dyn_fallthrough : (() -> Array[KeyMapRef])?
-  mut attach : ((Editor, KeyMap?) -> Unit)?
-  mut detach : ((Editor, KeyMap?) -> Unit)?
-  mut call : ((String, Editor) -> KeyBinding?)?
+pub struct KeyMap[H] {
+  bindings : Map[String, KeyBinding[H]]
+  mut fallthrough : Array[KeyMapRef[H]]
+  mut dyn_fallthrough : (() -> Array[KeyMapRef[H]])?
+  mut attach : ((H, KeyMap[H]?) -> Unit)?
+  mut detach : ((H, KeyMap[H]?) -> Unit)?
+  mut call : ((String, H) -> KeyBinding[H]?)?
   mut name : String?
 }
 
@@ -414,7 +416,7 @@ pub struct DraggingText {
 
 ///|
 pub struct EditorState {
-  key_maps : Array[KeyMap]
+  key_maps : Array[KeyMap[Editor]]
   overlays : Array[Overlay]
   mut mode_gen : Int32
   mut overwrite : Bool
@@ -454,7 +456,7 @@ pub(all) struct Options {
   mut whole_line_update_before : Bool
   mut theme : String
   mut key_map : String
-  mut extra_keys : KeyMap?
+  mut extra_keys : KeyMap[Editor]?
   mut configure_mouse : ((Editor, String, @js.Event) -> MouseConfig)?
   mut line_wrapping : Bool
   mut gutters : Array[GutterSpec]

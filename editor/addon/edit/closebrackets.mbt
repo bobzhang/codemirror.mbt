@@ -29,7 +29,7 @@ fn get_option(conf : Json, name : String) -> String {
 ///|
 /// The key map shared by all editors with the option on (keys for further
 /// characters are added as configurations need them).
-let close_brackets_keymap : @core.KeyMap = @core.KeyMap::new({
+let close_brackets_keymap : @core.KeyMap[@core.Editor] = @core.KeyMap::new({
   "Backspace": Fn(cm => handle_backspace(cm)),
   "Enter": Fn(cm => handle_enter(cm)),
 })

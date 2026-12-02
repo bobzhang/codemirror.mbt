@@ -2,45 +2,35 @@
 // mostly used for keybindings.
 
 ///|
-let commands : Map[String, Command] = Map([])
-
-///|
-let command_resolver : Ref[((String) -> Command?)?] = { val: None, }
+/// The browser editor's named commands.
+let commands : CommandTable[Editor] = CommandTable::new()
 
 ///|
 /// Install a function consulted before the built-in command table (used by
 /// the JavaScript API so that commands defined from JS take effect).
-pub fn set_command_resolver(f : (String) -> Command?) -> Unit {
-  command_resolver.val = Some(f)
+pub fn set_command_resolver(f : (String) -> Command[Editor]?) -> Unit {
+  commands.set_resolver(f)
 }
 
 ///|
-fn find_command(name : String) -> Command? {
-  match command_resolver.val {
-    Some(r) =>
-      match r(name) {
-        Some(c) => return Some(c)
-        None => ()
-      }
-    None => ()
-  }
-  commands.get(name)
+fn find_command(name : String) -> Command[Editor]? {
+  commands.find(name)
 }
 
 ///|
 /// Define (or override) a named command.
-pub fn define_command(name : String, f : Command) -> Unit {
-  commands[name] = f
+pub fn define_command(name : String, f : Command[Editor]) -> Unit {
+  commands.set(name, f)
 }
 
 ///|
-pub fn get_command(name : String) -> Command? {
+pub fn get_command(name : String) -> Command[Editor]? {
   commands.get(name)
 }
 
 ///|
 pub fn command_names() -> Array[String] {
-  commands.keys().collect()
+  commands.names()
 }
 
 ///|

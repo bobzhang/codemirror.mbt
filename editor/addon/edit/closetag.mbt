@@ -285,7 +285,7 @@ fn init {
     if !json_truthy(Some(val)) {
       return
     }
-    let bindings : Map[String, @core.KeyBinding] = Map([])
+    let bindings : Map[String, @core.KeyBinding[@core.Editor]] = Map([])
     if !(tag_option(val, "whenClosing") is Some(False)) {
       bindings["'/'"] = Fn(cm => {
         if input_disabled(cm) {

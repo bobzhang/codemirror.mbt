@@ -1,11 +1,11 @@
 // KEYMAPS
 
 ///|
-pub fn KeyMap::new(
-  bindings : Map[String, KeyBinding],
-  fallthrough~ : Array[KeyMapRef] = [],
+pub fn[H] KeyMap::new(
+  bindings : Map[String, KeyBinding[H]],
+  fallthrough~ : Array[KeyMapRef[H]] = [],
   name? : String,
-) -> KeyMap {
+) -> KeyMap[H] {
   {
     bindings,
     fallthrough,
@@ -19,10 +19,10 @@ pub fn KeyMap::new(
 
 ///|
 /// Build a keymap from (key, command-name) pairs.
-pub fn KeyMap::of_commands(
+pub fn[H] KeyMap::of_commands(
   pairs : Array[(String, String)],
   fallthrough~ : Array[String] = [],
-) -> KeyMap {
+) -> KeyMap[H] {
   let b = Map([])
   for p in pairs {
     b[p.0] = Cmd(p.1)
@@ -31,48 +31,34 @@ pub fn KeyMap::of_commands(
 }
 
 ///|
-let key_maps : Map[String, KeyMap] = Map([])
+/// The browser editor's named key maps.
+let key_maps : KeyMapTable[Editor] = KeyMapTable::new()
 
 ///|
-pub fn define_key_map(name : String, map : KeyMap) -> Unit {
-  map.name = Some(name)
-  key_maps[name] = map
+pub fn define_key_map(name : String, map : KeyMap[Editor]) -> Unit {
+  key_maps.set(name, map)
 }
 
 ///|
-pub fn get_key_map_by_name(name : String) -> KeyMap? {
-  match keymap_resolver.val {
-    Some(r) =>
-      match r(name) {
-        Some(m) => return Some(m)
-        None => ()
-      }
-    None => ()
-  }
+pub fn get_key_map_by_name(name : String) -> KeyMap[Editor]? {
   key_maps.get(name)
 }
 
 ///|
 /// Names of the keymaps defined from MoonBit.
 pub fn key_map_names() -> Array[String] {
-  key_maps.keys().collect()
+  key_maps.names()
 }
-
-///|
-let keymap_resolver : Ref[((String) -> KeyMap?)?] = { val: None, }
 
 ///|
 /// Install a function consulted before the named keymap registry.
-pub fn set_keymap_resolver(f : (String) -> KeyMap?) -> Unit {
-  keymap_resolver.val = Some(f)
+pub fn set_keymap_resolver(f : (String) -> KeyMap[Editor]?) -> Unit {
+  key_maps.set_resolver(f)
 }
 
 ///|
-fn get_key_map(r : KeyMapRef) -> KeyMap? {
-  match r {
-    Named(n) => get_key_map_by_name(n)
-    Inline(m) => Some(m)
-  }
+fn get_key_map(r : KeyMapRef[Editor]) -> KeyMap[Editor]? {
+  key_maps.resolve(r)
 }
 
 ///|
@@ -193,8 +179,12 @@ fn init_default_keymaps() -> Unit {
       fallthrough=["basic", "emacsy"],
     ),
   )
-  let default = if mac { key_maps["macDefault"] } else { key_maps["pcDefault"] }
-  key_maps["default"] = default
+  let default = if mac {
+    key_maps.maps["macDefault"]
+  } else {
+    key_maps.maps["pcDefault"]
+  }
+  key_maps.maps["default"] = default
 }
 
 ///|
@@ -262,8 +252,8 @@ fn normalize_key_name(name : String) -> String {
 /// Normalize a keymap: modifier names are put in canonical order, and
 /// multi-stroke bindings ("Ctrl-X Ctrl-S") are expanded into prefix
 /// entries.
-pub fn normalize_key_map(keymap : KeyMap) -> KeyMap {
-  let copy : Map[String, KeyBinding] = Map([])
+pub fn normalize_key_map(keymap : KeyMap[Editor]) -> KeyMap[Editor] {
+  let copy : Map[String, KeyBinding[Editor]] = Map([])
   for keyname, value in keymap.bindings {
     let keys = keyname
       .split(" ")
@@ -299,8 +289,8 @@ priv enum LookupResult {
 ///|
 fn lookup_key(
   key : String,
-  map : KeyMapRef,
-  handle : (KeyBinding) -> Bool,
+  map : KeyMapRef[Editor],
+  handle : (KeyBinding[Editor]) -> Bool,
   cm : Editor,
 ) -> LookupResult? {
   guard get_key_map(map) is Some(map) else { return None }
