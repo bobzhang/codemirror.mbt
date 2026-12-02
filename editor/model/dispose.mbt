@@ -28,9 +28,6 @@ pub fn Doc::dispose(self : Doc) -> Unit {
       "Unlink the document from its linked documents before disposing of it.",
     )
   }
-  // A fresh array: on the native backend, `unlink_doc`'s `remove` leaves a
-  // reference to the removed link in the array's buffer.
-  self.linked = []
   self.history = History::new(None)
   dispose_chunk(self.root)
   self.root.owner = None
@@ -72,6 +69,10 @@ fn dispose_line(line : Line) -> Unit {
     None => ()
   }
   line.widgets = None
+  match line.emitter {
+    Some(e) => e.handlers.clear()
+    None => ()
+  }
   line.emitter = None
   line.parent = None
 }

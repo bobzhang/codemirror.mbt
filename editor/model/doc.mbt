@@ -1003,11 +1003,14 @@ pub fn Doc::linked_doc(
 
 ///|
 pub fn Doc::unlink_doc(self : Doc, other : Doc) -> Unit {
-  for i, link in self.linked {
+  for link in self.linked {
     if !physical_equal(link.doc, other) {
       continue
     }
-    self.linked.remove(i) |> ignore
+    // A new array rather than `remove`: on the native backend, `remove`
+    // keeps a reference to the removed link in the array's buffer, which
+    // would keep the unlinked document alive.
+    self.linked = self.linked.filter(l => !physical_equal(l.doc, other))
     other.unlink_doc(self)
     detach_shared_markers(find_shared_markers(self))
     break

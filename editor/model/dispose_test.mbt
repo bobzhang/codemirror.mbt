@@ -63,3 +63,14 @@ test "deleting most of a large document collapses the tree" {
   assert_eq(doc.get_line(7), Some("line 272"))
   doc.dispose()
 }
+
+///|
+test "dispose clears the handlers of a line emitter the caller kept" {
+  let doc = @model.Doc::new("one\ntwo")
+  let line = doc.get_line_handle(0).unwrap()
+  ignore(line.on("delete", _ => ()))
+  let emitter = line.emitter()
+  assert_eq(emitter.has_handler("delete"), true)
+  doc.dispose()
+  assert_eq(emitter.has_handler("delete"), false)
+}
