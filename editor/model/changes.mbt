@@ -299,7 +299,12 @@ fn shift_doc(doc : Doc, distance : Int32) -> Unit {
   )
   match doc.host {
     Some(host) => host.lines_shifted(doc.first, distance)
-    None => ()
+    None => {
+      // The editor resets these when it attaches the document; a document
+      // without one keeps them in step with its lines.
+      doc.mode_frontier += distance
+      doc.highlight_frontier += distance
+    }
   }
 }
 
@@ -366,7 +371,11 @@ fn make_change_single_doc(
   }
   match doc.host {
     Some(host) => host.apply_change(change, spans)
-    None => update_doc(doc, change, spans, None)
+    None => {
+      update_doc(doc, change, spans, None)
+      // As the editor does after its update (`make_change_single_doc_in_editor`).
+      retreat_frontier(doc, change.from.line)
+    }
   }
   let selection = if clip_saved_selection {
     clip_history_selection(doc, sel_after)

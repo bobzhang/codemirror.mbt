@@ -61,13 +61,7 @@ fn load_mode(cm : Editor) -> Unit {
 
 ///|
 fn reset_mode_state(cm : Editor) -> Unit {
-  cm.doc.iter_all(line => {
-    line.set_state_after(None)
-    line.set_styles(None)
-    false
-  })
-  cm.doc.set_mode_frontier(cm.doc.first)
-  cm.doc.set_highlight_frontier(cm.doc.first)
+  cm.doc.reset_highlighting()
   start_worker(cm, 100)
   cm.state.mode_gen += 1
   if cm.cur_op is Some(_) {

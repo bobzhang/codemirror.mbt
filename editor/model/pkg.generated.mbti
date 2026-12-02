@@ -283,6 +283,7 @@ pub fn Doc::remove_line_widget(Self, LineWidget) -> Unit
 pub fn Doc::replace_range(Self, String, @selection.Pos, to? : @selection.Pos, origin? : String) -> Unit
 pub fn Doc::replace_selection(Self, String, collapse? : String, origin? : String) -> Unit
 pub fn Doc::replace_selections(Self, Array[String], collapse? : String, origin? : String) -> Unit
+pub fn Doc::reset_highlighting(Self) -> Unit
 pub fn Doc::scroll_left(Self) -> Double
 pub fn Doc::scroll_top(Self) -> Double
 pub fn Doc::selection(Self) -> Selection

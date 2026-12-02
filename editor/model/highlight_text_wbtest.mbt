@@ -14,3 +14,12 @@ test "next_line_class and strip_overlay_suffix match the regexps" {
     assert_eq(strip_overlay_suffix_portable(s), strip_overlay_suffix(s), msg=s)
   }
 }
+
+///|
+test "duplicate line classes keep upstream's regexp numbering on JavaScript" {
+  // The class is regexp source; with a non-capturing prefix, \\1 refers to
+  // the class name's own group.
+  assert_eq(has_line_class("abb", "a(b)\\1"), true)
+  assert_eq(has_line_class("x abb y", "abb"), true)
+  assert_eq(has_line_class("xabb", "abb"), false)
+}

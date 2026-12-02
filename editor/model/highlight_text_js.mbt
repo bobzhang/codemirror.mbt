@@ -22,6 +22,13 @@ fn next_line_class(ty : String) -> (Int32, Int32, Bool, String)? {
 }
 
 ///|
+/// Whether the space-separated `classes` contain `cls`, used as regexp source
+/// as upstream does (`(?:^|\s)cls(?:$|\s)`).
+fn has_line_class(classes : String, cls : String) -> Bool {
+  @js.RegExp::new("(?:^|\\s)" + cls + "(?:$|\\s)").matches(classes)
+}
+
+///|
 let overlay_suffix_re : @js.RegExp = @js.RegExp::new("( |^)overlay .*")
 
 ///|

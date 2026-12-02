@@ -461,7 +461,7 @@ fn extract_line_classes(ty : String?, output : StyleClasses) -> String? {
     let cur = if is_bg { output.bg_class } else { output.text_class }
     let nw = match cur {
       None => cls
-      Some(c) => if line_class_has(c, cls) { c } else { c + " " + cls }
+      Some(c) => if has_line_class(c, cls) { c } else { c + " " + cls }
     }
     if is_bg {
       output.bg_class = Some(nw)
@@ -612,6 +612,20 @@ pub fn retreat_frontier(doc : Doc, n : Int32) -> Unit {
     line -= 1
   }
   doc.set_highlight_frontier(imin(doc.highlight_frontier, start))
+}
+
+///|
+/// Forget every line's cached parse state and styles and move both frontiers
+/// back to the first line, as when the mode or its configuration changes.
+/// Styles computed afterwards also need a new `HighlightConfig::mode_gen`.
+pub fn Doc::reset_highlighting(self : Doc) -> Unit {
+  self.iter_all(line => {
+    line.set_state_after(None)
+    line.set_styles(None)
+    false
+  })
+  self.set_mode_frontier(self.first)
+  self.set_highlight_frontier(self.first)
 }
 
 ///|

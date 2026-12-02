@@ -174,3 +174,51 @@ test "lines before the visible range only advance the parse state" {
   assert_true(doc.get_line_handle(4).unwrap().styles is Some(_))
   assert_true(doc.get_line_handle(5).unwrap().state_after is Some(_))
 }
+
+///|
+test "a linked document shifted by an edit above it still highlights" {
+  let parent = sample_doc()
+  let child = parent.linked_doc(from=1, to=3)
+  child.set_mode(depth_mode())
+  parent.replace_range("x\n", @selection.Pos::new(0, 0))
+  assert_eq(child.first, 2)
+  assert_eq(child.highlight_frontier, 2)
+  ignore(@model.highlight_slice(child, config(), 4, () => false))
+  assert_eq(child.highlight_frontier, 4)
+  assert_true(child.get_line_handle(2).unwrap().styles is Some(_))
+}
+
+///|
+test "reset_highlighting makes a new mode take effect" {
+  let doc = @model.Doc::new("begin x\nbegin y")
+  ignore(@model.highlight_slice(doc, config(), 2, () => false))
+  assert_eq(@model.take_tokens(doc, config(), 1, true).length(), 1)
+  doc.set_mode(depth_mode())
+  doc.reset_highlighting()
+  let cfg = { ..config(), mode_gen: 2, }
+  debug_inspect(
+    token_summary(@model.take_tokens(doc, cfg, 1, true)),
+    content=(
+      #|["0-5 begin keyword 2", "5-6   - 2", "6-7 y variable-2 2"]
+    ),
+  )
+  assert_eq(doc.highlight_frontier, 0)
+}
+
+///|
+test "an edit without an editor moves the frontiers back" {
+  let doc = sample_doc()
+  let cfg = config()
+  ignore(@model.highlight_slice(doc, cfg, 6, () => false))
+  assert_eq(doc.highlight_frontier, 6)
+  doc.replace_range("begin ", @selection.Pos::new(4, 0))
+  assert_true(doc.highlight_frontier <= 4)
+  let changed = @model.highlight_slice(doc, cfg, 6, () => false)
+  assert_true(changed.contains(5))
+  debug_inspect(
+    token_summary(@model.take_tokens(doc, cfg, 5, false)),
+    content=(
+      #|["0-3 end keyword 1", "3-4   - 1", "4-5 q variable-1 1"]
+    ),
+  )
+}

@@ -43,22 +43,25 @@ fn next_line_class_portable(ty : String) -> (Int32, Int32, Bool, String)? {
       None
     }
   }
-  for p in 0..<n {
-    if p == 0 {
-      if try_at(0) is Some((end, is_bg, cls)) {
-        return Some((0, end, is_bg, cls))
-      }
+  if try_at(0) is Some((end, is_bg, cls)) {
+    return Some((0, end, is_bg, cls))
+  }
+  // `\s+line-`: since `line-` cannot start inside whitespace, a match starting
+  // at a whitespace run has its `line-` at the run's end. Test each run once.
+  let mut p = 0
+  while p < n {
+    if !is_space(p) {
+      p += 1
+      continue
     }
-    if is_space(p) {
-      // `\s+` from `p`, backtracking: any whitespace run end works.
-      let mut q = p
-      while q < n && is_space(q) {
-        q += 1
-        if try_at(q) is Some((end, is_bg, cls)) {
-          return Some((p, end, is_bg, cls))
-        }
-      }
+    let mut q = p
+    while q < n && is_space(q) {
+      q += 1
     }
+    if try_at(q) is Some((end, is_bg, cls)) {
+      return Some((p, end, is_bg, cls))
+    }
+    p = q
   }
   None
 }
