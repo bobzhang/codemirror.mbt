@@ -56,7 +56,14 @@ fn indent(
   options~ : @model.IndentOptions = spaces(),
   aggressive~ : Bool = false,
 ) -> String {
-  let changed = @model.indent_line(doc, n, how, options, config(), aggressive~)
+  let changed = @model.indent_line(
+    doc,
+    n,
+    how,
+    () => options,
+    config(),
+    aggressive~,
+  )
   "\{changed} \{doc.get_line(n).unwrap()}"
 }
 
@@ -105,15 +112,21 @@ test "an unchanged line moves a cursor out of its indentation" {
   let doc = braces_doc("    a\n    b")
   doc.set_cursor(@selection.Pos::new(1, 1))
   inspect(indent(doc, 1, By(0)), content="false     b")
-  inspect(doc.get_cursor(), content=(
-    #|Pos(1, 4)
-  ))
+  inspect(
+    doc.get_cursor(),
+    content=(
+      #|Pos(1, 4)
+    ),
+  )
   // A cursor at or past the end of the indentation stays.
   doc.set_cursor(@selection.Pos::new(0, 4))
   inspect(indent(doc, 0, By(0)), content="false     a")
-  inspect(doc.get_cursor(), content=(
-    #|Pos(0, 4)
-  ))
+  inspect(
+    doc.get_cursor(),
+    content=(
+      #|Pos(0, 4)
+    ),
+  )
 }
 
 ///|
@@ -126,4 +139,49 @@ test "indentation requests by name" {
       #|[Smart, Prev, Add, Subtract, Clear, Clear]
     ),
   )
+}
+
+///|
+test "options are read before and after asking the mode" {
+  let doc = braces_doc("{\nx")
+  let reads = []
+  let changed = @model.indent_line(
+    doc,
+    1,
+    Smart,
+    () => {
+      reads.push(reads.length())
+      // The second read (after the mode answered 2) asks for tabs, 2 wide.
+      { tab_size: 2, indent_unit: 2, indent_with_tabs: reads.length() > 1, }
+    },
+    config(),
+  )
+  inspect(changed, content=(
+    #|true
+  ))
+  debug_inspect(reads, content=(
+    #|[0, 1]
+  ))
+  debug_inspect(doc.get_line(1).unwrap(), content=(
+    #|"\tx"
+  ))
+}
+
+///|
+test "a zero tab size counts as 8, and wide indentation is written out" {
+  let doc = braces_doc("\tx")
+  inspect(
+    indent(doc, 0, Add, options={
+      tab_size: 0,
+      indent_unit: 2,
+      indent_with_tabs: true,
+    }),
+    content=(
+      #|true 	  x
+    ),
+  )
+  let doc = braces_doc("x")
+  inspect(indent(doc, 0, By(100000)).length(), content=(
+    #|100006
+  ))
 }

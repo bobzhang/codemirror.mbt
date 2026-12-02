@@ -51,11 +51,16 @@ pub(all) struct IndentOptions {
 /// line's indentation is used instead. Smart indentation reads the mode
 /// state through `highlight`. Returns whether the line changed; when it does
 /// not, a cursor inside the indentation moves to its end.
+///
+/// `options` is read twice, as upstream reads the editor options: the tab
+/// size before asking the mode, the indent unit and use of tabs after (a
+/// mode's indentation may change them). A tab size of 0 counts as 8, as in
+/// `StringStream`.
 pub fn indent_line(
   doc : Doc,
   n : Int32,
   how : IndentHow,
-  options : IndentOptions,
+  options : () -> IndentOptions,
   highlight : HighlightConfig,
   aggressive~ : Bool = false,
 ) -> Bool {
@@ -68,7 +73,10 @@ pub fn indent_line(
       state = Some(state_before(doc, highlight, n))
     }
   }
-  let tab_size = options.tab_size
+  let tab_size = match options().tab_size {
+    0 => 8
+    t => t
+  }
   let line = get_line(doc, n)
   let text = line.text
   let cur_space = @mode.count_column(text, tab_size)
@@ -90,6 +98,7 @@ pub fn indent_line(
       }
     }
   }
+  let options = options()
   match how {
     Prev =>
       indentation = if n > doc.first {
@@ -114,8 +123,9 @@ pub fn indent_line(
       indent_string.write_char('\t')
     }
   }
-  if pos < indentation {
-    indent_string.write_string(@mode.space_str(indentation - pos))
+  // Spaces written out (`space_str` keeps every shorter run).
+  for _ in pos..<indentation {
+    indent_string.write_char(' ')
   }
   let indent_string = indent_string.to_string()
   if indent_string != cur_space_string {

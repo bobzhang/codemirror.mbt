@@ -25,7 +25,7 @@ fn indent_line(
     cm.doc,
     n,
     how,
-    indent_options(cm),
+    () => indent_options(cm),
     highlight_config(cm),
     aggressive~,
   )

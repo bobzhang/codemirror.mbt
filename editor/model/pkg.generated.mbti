@@ -46,7 +46,7 @@ pub fn height_at_line(Line) -> Double
 
 pub fn highlight_slice(Doc, HighlightConfig, Int32, () -> Bool) -> Array[Int32]
 
-pub fn indent_line(Doc, Int32, IndentHow, IndentOptions, HighlightConfig, aggressive? : Bool) -> Bool
+pub fn indent_line(Doc, Int32, IndentHow, () -> IndentOptions, HighlightConfig, aggressive? : Bool) -> Bool
 
 pub fn is_line(Doc, Int32) -> Bool
 
