@@ -1,4 +1,5 @@
 import {
+  "bobzhang/codemirror/commands",
   "bobzhang/codemirror/js",
   "bobzhang/codemirror/mode",
   "bobzhang/codemirror/selection",

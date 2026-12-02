@@ -66,7 +66,7 @@ fn line_start_smart(host : &CommandHost, pos : Pos) -> Pos {
   match order {
     Parts(o) if o[0].level != 0 => start
     _ => {
-      let first_non_ws = imax(start.ch, non_ws_re.search(line.text))
+      let first_non_ws = imax(start.ch, @commands.first_non_space(line.text))
       let in_ws = pos.line == start.line &&
         pos.ch <= first_non_ws &&
         pos.ch != 0
@@ -217,7 +217,8 @@ pub fn[H : CommandHost] install_builtin_commands(
       range => {
         let top = cm.cursor_box(range.head).top + 5.0
         let pos = cm.hit_test(0.0, top)
-        if pos.ch < non_ws_re.search(cm.doc().get_line(pos.line).unwrap_or("")) {
+        if pos.ch <
+          @commands.first_non_space(cm.doc().get_line(pos.line).unwrap_or("")) {
           line_start_smart(cm, range.head)
         } else {
           pos

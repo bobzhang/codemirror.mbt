@@ -386,13 +386,13 @@ fn measure_char_inner(
     for _ in 0..<4 {
       // Retry a maximum of 4 times when nonsense rectangles are returned
       while start > 0 &&
-            is_extending_char(
+            @commands.is_extending_char(
               char_at(prepared.line.text, place.cover_start + start),
             ) {
         start -= 1
       }
       while place.cover_start + end < place.cover_end &&
-            is_extending_char(
+            @commands.is_extending_char(
               char_at(prepared.line.text, place.cover_start + end),
             ) {
         end += 1
@@ -904,7 +904,7 @@ fn coords_char_inner(
       }
     }
   }
-  let ch = skip_extending_chars(line_obj.text, ch, 1)
+  let ch = @commands.skip_extending_chars(line_obj.text, ch, 1)
   Pos::measured(line_no, ch, Some(sticky), outside, x - base_x)
 }
 

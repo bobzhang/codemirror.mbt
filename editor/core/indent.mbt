@@ -1,9 +1,6 @@
 // Indentation.
 
 ///|
-let non_ws_re : @js.RegExp = @js.RegExp::new("\\S")
-
-///|
 /// The editor's indentation options.
 fn indent_options(cm : Editor) -> IndentOptions {
   {

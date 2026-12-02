@@ -1,0 +1,21 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "bobzhang/codemirror/commands"
+
+// Values
+pub fn first_non_space(String) -> Int32
+
+pub fn is_extending_char(String) -> Bool
+
+pub fn is_space_char(String) -> Bool
+
+pub fn is_word_char_basic(String) -> Bool
+
+pub fn skip_extending_chars(String, Int32, Int32) -> Int32
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

@@ -152,7 +152,7 @@ fn install_misc(b : BridgeBuilder) -> Unit {
   // Utilities
   b.add(
     "isWordChar",
-    w1(ch => js_bool(@core.is_word_char_basic(ch.as_string()))),
+    w1(ch => js_bool(@commands.is_word_char_basic(ch.as_string()))),
   )
   b.add(
     "findColumn",

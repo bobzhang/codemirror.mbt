@@ -94,13 +94,9 @@ pub fn[H : CommandHost] install_builtin_commands(CommandTable[H]) -> Unit
 
 pub let ios : Bool
 
-pub fn is_extending_char(String) -> Bool
-
 pub fn is_motion_command(String) -> Bool
 
 pub fn is_word_char(String, helper? : @js.RegExp) -> Bool
-
-pub fn is_word_char_basic(String) -> Bool
 
 pub fn join_classes(String, String) -> String
 
@@ -161,8 +157,6 @@ pub fn set_keymap_resolver((String) -> KeyMap[Editor]?) -> Unit
 pub fn signal_dom_event(Editor, @js.Event, override_? : String) -> Bool
 
 pub fn signal_dom_event_name(Editor, String) -> Bool
-
-pub fn skip_extending_chars(String, Int32, Int32) -> Int32
 
 pub fn start_operation(Editor) -> Unit
 
