@@ -18,38 +18,38 @@ impl LineLayout for EditorLineLayout with fn wrapped_extent(self, ch) {
 }
 
 ///|
-impl CommandHost for Editor with fn doc(self) {
+pub impl CommandHost for Editor with fn doc(self) {
   self.doc
 }
 
 ///|
-impl CommandHost for Editor with fn line_wrapping(self) {
+pub impl CommandHost for Editor with fn line_wrapping(self) {
   self.options.line_wrapping
 }
 
 ///|
-impl CommandHost for Editor with fn word_char(self, pos) {
+pub impl CommandHost for Editor with fn word_char(self, pos) {
   let helper = self.get_helper(pos, "wordChars").map(@js.RegExp::from_jsval)
   ch => is_word_char(ch, helper?)
 }
 
 ///|
-impl CommandHost for Editor with fn cursor_box(self, pos) {
+pub impl CommandHost for Editor with fn cursor_box(self, pos) {
   cursor_coords(self, pos, "div")
 }
 
 ///|
-impl CommandHost for Editor with fn char_box(self, pos) {
+pub impl CommandHost for Editor with fn char_box(self, pos) {
   char_coords(self, pos, "div")
 }
 
 ///|
-impl CommandHost for Editor with fn hit_test(self, x, y) {
+pub impl CommandHost for Editor with fn hit_test(self, x, y) {
   coords_char(self, x, y)
 }
 
 ///|
-impl CommandHost for Editor with fn page_height(self) {
+pub impl CommandHost for Editor with fn page_height(self) {
   let wh = self.win().inner_height()
   dmin(
     self.display.wrapper.client_height(),
@@ -62,16 +62,17 @@ impl CommandHost for Editor with fn page_height(self) {
 }
 
 ///|
-impl CommandHost for Editor with fn text_height(self) {
+pub impl CommandHost for Editor with fn text_height(self) {
   text_height(self.display)
 }
 
 ///|
-impl CommandHost for Editor with fn scroll_by(self, dy) {
-  add_to_scroll_top(self, dy)
+pub impl CommandHost for Editor with fn scroll_by(self, dy) {
+  // Scrolling is resolved at the end of an operation.
+  self.op(() => add_to_scroll_top(self, dy))
 }
 
 ///|
-impl CommandHost for Editor with fn layout_line(self, line) {
+pub impl CommandHost for Editor with fn layout_line(self, line) {
   { cm: self, line, prepared: prepare_measure_for_line(self, line), }
 }

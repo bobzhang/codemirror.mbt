@@ -438,6 +438,7 @@ pub fn Editor::trigger_on_key_up(Self, @js.Event) -> Unit
 pub fn Editor::trigger_on_mouse_down(Self, @js.Event) -> Unit
 pub fn Editor::undo(Self) -> Unit
 pub fn Editor::win(Self) -> @js.Window
+pub impl CommandHost for Editor
 
 pub struct EditorState {
   key_maps : Array[KeyMap]

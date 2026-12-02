@@ -3,8 +3,13 @@
 // commands that move by what is on screen (vertical and page motion, visual
 // line ends, bidi). The browser editor implements it with DOM measurement; a
 // native host can implement it with its own text layout (for a monospace font,
-// with column arithmetic). Coordinates are in line space: relative to the top
-// of the document and the left of the text.
+// with column arithmetic).
+//
+// Coordinates are in one line space chosen by the host, used consistently by
+// the boxes and `hit_test`: x from the left of the text, y growing downwards.
+// The browser editor uses its line container's coordinates (CodeMirror's
+// "div" mode); a native host can use document coordinates. Vertical motion
+// stops at y <= 0 and y >= the document height, as upstream does.
 
 ///|
 /// Layout of one line, prepared once for several queries.
