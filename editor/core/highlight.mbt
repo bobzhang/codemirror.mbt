@@ -1,6 +1,21 @@
 // Syntax highlighting: running modes over lines.
 
 ///|
+/// What highlighting needs from the editor that hosts the document: its
+/// options, the mode generation (bumped to invalidate cached styles), its
+/// overlays, and the visible lines, whose parse states are always cached.
+pub(all) struct HighlightConfig {
+  tab_size : Int32
+  flatten_spans : Bool
+  add_mode_class : Bool
+  max_highlight_length : Int32
+  mode_gen : Int32
+  overlays : Array[Overlay]
+  view_from : Int32
+  view_to : Int32
+}
+
+///|
 priv struct Context {
   mut state : &@mode.ModeState
   doc : Doc
@@ -96,7 +111,8 @@ priv struct HighlightResult {
 /// Compute a style array (a mode generation followed by pairs of end
 /// positions and style strings), used to highlight the tokens on the line.
 fn highlight_line(
-  cm : Editor,
+  doc : Doc,
+  cfg : HighlightConfig,
   line : Line,
   context : Context,
   force_to_end~ : Bool = false,
@@ -106,9 +122,9 @@ fn highlight_line(
   let line_classes : StyleClasses = { bg_class: None, text_class: None, }
   // Compute the base array of styles
   run_mode(
-    cm,
+    cfg,
     line.text,
-    cm.doc.mode,
+    doc.mode,
     context,
     (end, style) => {
       ends.push(end)
@@ -118,16 +134,16 @@ fn highlight_line(
     force_to_end,
   )
   let state = context.state
-  let st : LineStyles = { mode_gen: cm.state.mode_gen, ends, styles, }
+  let st : LineStyles = { mode_gen: cfg.mode_gen, ends, styles, }
 
   // Run overlays, adjust style array.
-  for overlay in cm.state.overlays {
+  for overlay in cfg.overlays {
     context.base_tokens = Some(st)
     let mut i = 0
     let mut at = 0
     context.state = (overlay.mode.start_state)(0)
     run_mode(
-      cm,
+      cfg,
       line.text,
       overlay.mode,
       context,
@@ -189,22 +205,23 @@ fn highlight_line(
 
 ///|
 fn get_line_styles(
-  cm : Editor,
+  doc : Doc,
+  cfg : HighlightConfig,
   line : Line,
   update_frontier : Int32?,
 ) -> LineStyles {
   let stale = match line.styles {
     None => true
-    Some(s) => s.mode_gen != cm.state.mode_gen
+    Some(s) => s.mode_gen != cfg.mode_gen
   }
   if stale {
-    let context = get_context_before(cm, line_no_(line))
-    let reset_state = if line.text.length() > cm.options.max_highlight_length {
+    let context = get_context_before(doc, cfg, line_no_(line))
+    let reset_state = if line.text.length() > cfg.max_highlight_length {
       Some(context.state.copy())
     } else {
       None
     }
-    let result = highlight_line(cm, line, context)
+    let result = highlight_line(doc, cfg, line, context)
     match reset_state {
       Some(r) => context.state = r
       None => ()
@@ -215,11 +232,9 @@ fn get_line_styles(
       Some(c) => line.set_style_classes(Some(c))
       None => line.set_style_classes(None)
     }
-    if update_frontier == Some(cm.doc.highlight_frontier) {
-      cm.doc.set_highlight_frontier(cm.doc.highlight_frontier + 1)
-      cm.doc.set_mode_frontier(
-        imax(cm.doc.mode_frontier, cm.doc.highlight_frontier),
-      )
+    if update_frontier == Some(doc.highlight_frontier) {
+      doc.set_highlight_frontier(doc.highlight_frontier + 1)
+      doc.set_mode_frontier(imax(doc.mode_frontier, doc.highlight_frontier))
     }
   }
   line.styles.unwrap()
@@ -227,16 +242,15 @@ fn get_line_styles(
 
 ///|
 fn get_context_before(
-  cm : Editor,
+  doc : Doc,
+  cfg : HighlightConfig,
   n : Int32,
   precise~ : Bool = false,
 ) -> Context {
-  let doc = cm.doc
-  let display = cm.display
   if !doc.mode.has_state {
     return Context::new(doc, (doc.mode.start_state)(0), n)
   }
-  let start = find_start_line(cm, n, precise)
+  let start = find_start_line(doc, cfg, n, precise)
   let saved = if start > doc.first {
     get_line(doc, start - 1).state_after
   } else {
@@ -247,12 +261,12 @@ fn get_context_before(
     None => Context::new(doc, @mode.start_state(doc.mode), start)
   }
   doc.iter_range(start, n, line => {
-    process_line(cm, line.text, context)
+    process_line(doc, cfg, line.text, context)
     let pos = context.line
     line.set_state_after(
       if pos == n - 1 ||
         pos % 5 == 0 ||
-        (pos >= display.view_from && pos < display.view_to) {
+        (pos >= cfg.view_from && pos < cfg.view_to) {
         Some(context.save())
       } else {
         None
@@ -271,15 +285,16 @@ fn get_context_before(
 /// Lightweight form of highlight -- proceed over this line and update state,
 /// but don't save a style array.
 fn process_line(
-  cm : Editor,
+  doc : Doc,
+  cfg : HighlightConfig,
   text : String,
   context : Context,
   start_at~ : Int32 = 0,
 ) -> Unit {
-  let mode = cm.doc.mode
+  let mode = doc.mode
   let stream = @mode.StringStream::new(
     text,
-    tab_size=cm.options.tab_size,
+    tab_size=cfg.tab_size,
     oracle=context,
   )
   stream.start = start_at
@@ -367,15 +382,19 @@ pub fn Token::state(self : Token) -> &@mode.ModeState {
 }
 
 ///|
-fn take_token(cm : Editor, pos : Pos, precise : Bool) -> Token {
-  let doc = cm.doc
+fn take_token(
+  doc : Doc,
+  cfg : HighlightConfig,
+  pos : Pos,
+  precise : Bool,
+) -> Token {
   let mode = doc.mode
   let pos = clip_pos(doc, pos)
   let line = get_line(doc, pos.line)
-  let context = get_context_before(cm, pos.line, precise~)
+  let context = get_context_before(doc, cfg, pos.line, precise~)
   let stream = @mode.StringStream::new(
     line.text,
-    tab_size=cm.options.tab_size,
+    tab_size=cfg.tab_size,
     oracle=context,
   )
   let mut style = None
@@ -393,15 +412,19 @@ fn take_token(cm : Editor, pos : Pos, precise : Bool) -> Token {
 }
 
 ///|
-fn take_tokens(cm : Editor, line_n : Int32, precise : Bool) -> Array[Token] {
-  let doc = cm.doc
+fn take_tokens(
+  doc : Doc,
+  cfg : HighlightConfig,
+  line_n : Int32,
+  precise : Bool,
+) -> Array[Token] {
   let mode = doc.mode
   let pos = clip_pos(doc, Pos::new(line_n, 0))
   let line = get_line(doc, pos.line)
-  let context = get_context_before(cm, pos.line, precise~)
+  let context = get_context_before(doc, cfg, pos.line, precise~)
   let stream = @mode.StringStream::new(
     line.text,
-    tab_size=cm.options.tab_size,
+    tab_size=cfg.tab_size,
     oracle=context,
   )
   let tokens = []
@@ -455,7 +478,7 @@ fn extract_line_classes(ty : String?, output : StyleClasses) -> String? {
 ///|
 /// Run the given mode's parser over a line, calling f for each token.
 fn run_mode(
-  cm : Editor,
+  cfg : HighlightConfig,
   text : String,
   mode : @mode.Mode,
   context : Context,
@@ -465,16 +488,16 @@ fn run_mode(
 ) -> Unit {
   let mut flatten_spans = match mode.flatten_spans {
     Some(b) => b
-    None => cm.options.flatten_spans
+    None => cfg.flatten_spans
   }
   let mut cur_start = 0
   let mut cur_style : String? = None
   let stream = @mode.StringStream::new(
     text,
-    tab_size=cm.options.tab_size,
+    tab_size=cfg.tab_size,
     oracle=context,
   )
-  let inner : Ref[@mode.Mode?]? = if cm.options.add_mode_class {
+  let inner : Ref[@mode.Mode?]? = if cfg.add_mode_class {
     Some({ val: None, })
   } else {
     None
@@ -485,10 +508,10 @@ fn run_mode(
     )
   }
   while !stream.eol() {
-    let mut style = if stream.pos > cm.options.max_highlight_length {
+    let mut style = if stream.pos > cfg.max_highlight_length {
       flatten_spans = false
       if force_to_end {
-        process_line(cm, text, context, start_at=stream.pos)
+        process_line(context.doc, cfg, text, context, start_at=stream.pos)
       }
       stream.pos = text.length()
       None
@@ -536,8 +559,12 @@ fn run_mode(
 /// Finds the line to start with when starting a parse. Tries to find a line
 /// with a stateAfter, so that it can start with a valid state. If that
 /// fails, it returns the line with the smallest indentation.
-fn find_start_line(cm : Editor, n : Int32, precise : Bool) -> Int32 {
-  let doc = cm.doc
+fn find_start_line(
+  doc : Doc,
+  cfg : HighlightConfig,
+  n : Int32,
+  precise : Bool,
+) -> Int32 {
   let lim = if precise {
     -1
   } else {
@@ -558,7 +585,7 @@ fn find_start_line(cm : Editor, n : Int32, precise : Bool) -> Int32 {
         }
       None => ()
     }
-    let indented = @mode.count_column(line.text, cm.options.tab_size)
+    let indented = @mode.count_column(line.text, cfg.tab_size)
     if minline is None || minindent > indented {
       minline = Some(search - 1)
       minindent = indented
