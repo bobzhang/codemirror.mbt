@@ -324,7 +324,7 @@ impl InputStyle for TextareaInput with fn poll(self) {
     (input.has_selection() && prev_input == "" && self.composing is None) ||
     cm.is_read_only() ||
     cm.options.disable_input ||
-    cm.state.key_seq is Some(_) {
+    cm.state.key_seq.val is Some(_) {
     return false
   }
   let text = input.value()

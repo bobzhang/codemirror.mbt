@@ -1,0 +1,230 @@
+///|
+/// A host that records the commands it runs and whether Shift was released
+/// for them.
+priv struct LogHost {
+  log : Array[String]
+}
+
+///|
+fn describe(r : @core.KeyDispatchResult) -> String {
+  let outcome = match r.outcome {
+    Some(Handled) => "handled"
+    Some(MultiKey) => "multi"
+    Some(Nothing) => "nothing"
+    None => "none"
+  }
+  let reset = match r.reset_after_pause {
+    Some(seq) => " reset=" + seq
+    None => ""
+  }
+  let flags = (if r.swallowed { " swallowed" } else { "" }) +
+    (if r.found() { " found" } else { "" }) +
+    (if r.consumed() { " consumed" } else { "" })
+  "\{outcome} \{r.matched}\{flags}\{reset}"
+}
+
+///|
+/// Tables, a configured map and a dispatcher for `LogHost`, in the shape a
+/// native host wires them up.
+priv struct Fixture {
+  host : LogHost
+  commands : @core.CommandTable[LogHost]
+  key_maps : @core.KeyMapTable[LogHost]
+  added : Array[@core.KeyMap[LogHost]]
+  mut extra : @core.KeyMap[LogHost]?
+  pending : Ref[String?]
+}
+
+///|
+fn Fixture::new() -> Fixture {
+  let commands : @core.CommandTable[LogHost] = @core.CommandTable::new()
+  for
+    name in [
+      "goCharLeft", "indentLess", "newline", "save", "comment", "extra", "added",
+      "quote",
+    ] {
+    commands.set(name, host => host.log.push(name))
+  }
+  commands.set("fails", _ => fail("declined"))
+  let key_maps : @core.KeyMapTable[LogHost] = @core.KeyMapTable::new()
+  key_maps.set(
+    "base",
+    @core.normalize_key_map(
+      @core.KeyMap::new({
+        "Left": @core.Cmd("goCharLeft"),
+        "Shift-Tab": @core.Cmd("indentLess"),
+        "Enter": @core.Cmd("newline"),
+        "Ctrl-X Ctrl-S": @core.Cmd("save"),
+        "Ctrl-X 'q'": @core.Cmd("quote"),
+        "Ctrl-K": @core.Cmd("fails"),
+        "Ctrl-D": @core.Disabled,
+        "'a'": @core.Cmd("comment"),
+        "Ctrl-E": @core.Cmd("extra"),
+        "Ctrl-A": @core.Cmd("extra"),
+      }),
+    ),
+  )
+  {
+    host: { log: [], },
+    commands,
+    key_maps,
+    added: [],
+    extra: None,
+    pending: { val: None, },
+  }
+}
+
+///|
+fn Fixture::lookup(
+  self : Fixture,
+  name : String,
+  handle : (@core.KeyBinding[LogHost]) -> Bool,
+) -> @core.LookupResult? {
+  @core.lookup_key_stack(
+    self.key_maps,
+    self.added,
+    self.extra,
+    "base",
+    name,
+    handle,
+    self.host,
+  )
+}
+
+///|
+fn Fixture::run(
+  self : Fixture,
+  b : @core.KeyBinding[LogHost],
+  drop_shift : Bool,
+) -> Bool {
+  guard @core.resolve_binding(self.commands, b) is Some(f) else { return false }
+  if drop_shift {
+    self.host.log.push("(shift released)")
+  }
+  f(self.host) catch {
+    _ => return false
+  }
+  true
+}
+
+///|
+fn Fixture::key(self : Fixture, name : String, shift~ : Bool = false) -> String {
+  describe(
+    @core.handle_key_name(
+      self.pending,
+      name,
+      shift,
+      (n, h) => self.lookup(n, h),
+      (b, d) => self.run(b, d),
+    ),
+  )
+}
+
+///|
+fn Fixture::char(self : Fixture, ch : String) -> String {
+  describe(
+    @core.handle_char_name(self.pending, ch, (n, h) => self.lookup(n, h), (b, d) => {
+      self.run(b, d)
+    }),
+  )
+}
+
+///|
+fn Fixture::take_log(self : Fixture) -> String {
+  let s = self.host.log.join(", ")
+  self.host.log.clear()
+  s
+}
+
+///|
+test "keys dispatch through the host's maps: added, extra, then configured" {
+  let f = Fixture::new()
+  inspect(f.key("Ctrl-E"), content="handled Ctrl-E found consumed")
+  inspect(f.take_log(), content="extra")
+  f.extra = Some(@core.KeyMap::new({ "Ctrl-E": @core.Cmd("added") }))
+  f.added.push(@core.KeyMap::new({ "Ctrl-A": @core.Cmd("added") }))
+  inspect(f.key("Ctrl-E"), content="handled Ctrl-E found consumed")
+  inspect(f.key("Ctrl-A"), content="handled Ctrl-A found consumed")
+  inspect(f.take_log(), content="added, added")
+  // A disabled key stops the lookup without being consumed; an unbound key
+  // and a command that fails are not found.
+  inspect(f.key("Ctrl-D"), content="nothing Ctrl-D found")
+  inspect(f.key("Ctrl-Q"), content="none Ctrl-Q")
+  inspect(f.key("Ctrl-K"), content="none Ctrl-K")
+  inspect(f.take_log(), content="")
+}
+
+///|
+test "multi-key sequences wait for their next key" {
+  let f = Fixture::new()
+  inspect(f.key("Ctrl-X"), content="multi Ctrl-X found consumed")
+  debug_inspect(
+    f.pending.val,
+    content=(
+      #|Some("Ctrl-X")
+    ),
+  )
+  // A modifier on its own is swallowed: found, not consumed, still pending.
+  inspect(f.key("Ctrl"), content="none Ctrl swallowed found")
+  debug_inspect(
+    f.pending.val,
+    content=(
+      #|Some("Ctrl-X")
+    ),
+  )
+  // The sequence matches; it stays pending until the pause resets it.
+  inspect(
+    f.key("Ctrl-S"),
+    content="handled Ctrl-X Ctrl-S found consumed reset=Ctrl-X",
+  )
+  debug_inspect(
+    f.pending.val,
+    content=(
+      #|Some("Ctrl-X")
+    ),
+  )
+  inspect(f.take_log(), content="save")
+  // An unmatched continuation falls back to the key alone.
+  inspect(f.key("Enter"), content="handled Enter found consumed reset=Ctrl-X")
+  inspect(f.take_log(), content="newline")
+  // A character key ends the sequence at once, with Shift released.
+  f.pending.val = Some("Ctrl-X")
+  inspect(f.char("q"), content="handled Ctrl-X 'q' found consumed")
+  debug_inspect(
+    f.pending.val,
+    content=(
+      #|None
+    ),
+  )
+  inspect(f.take_log(), content="(shift released), quote")
+  f.pending.val = Some("Ctrl-X")
+  inspect(f.char("a"), content="handled 'a' found consumed")
+  debug_inspect(
+    f.pending.val,
+    content=(
+      #|None
+    ),
+  )
+  inspect(f.take_log(), content="(shift released), comment")
+}
+
+///|
+test "Shift prefers a Shift- binding, then extends a motion" {
+  let f = Fixture::new()
+  inspect(f.key("Tab", shift=true), content="handled Shift-Tab found consumed")
+  inspect(f.take_log(), content="(shift released), indentLess")
+  // No Shift-Left binding: the motion runs with Shift held, extending the
+  // selection.
+  inspect(f.key("Left", shift=true), content="handled Left found consumed")
+  inspect(f.take_log(), content="goCharLeft")
+  // Shift-Enter is not a motion: nothing runs.
+  inspect(f.key("Enter", shift=true), content="none Enter")
+  inspect(f.take_log(), content="")
+  // With a sequence pending, Shift gets no special treatment.
+  f.pending.val = Some("Ctrl-X")
+  inspect(
+    f.key("Enter", shift=true),
+    content="handled Enter found consumed reset=Ctrl-X",
+  )
+  inspect(f.take_log(), content="newline")
+}

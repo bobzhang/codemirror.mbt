@@ -7,15 +7,7 @@ fn do_handle_binding(
   bound : KeyBinding[Editor],
   drop_shift : Bool,
 ) -> Bool {
-  let f = match bound {
-    Cmd(name) =>
-      match find_command(name) {
-        Some(f) => f
-        None => return false
-      }
-    Fn(f) => f
-    _ => return false
-  }
+  guard resolve_binding(commands, bound) is Some(f) else { return false }
   // Ensure previous input has been read, so that the handler sees a
   // consistent view of the document
   cm.display.input.ensure_polled()
@@ -43,110 +35,85 @@ fn lookup_key_for_editor(
   name : String,
   handle : (KeyBinding[Editor]) -> Bool,
 ) -> LookupResult? {
-  for m in cm.state.key_maps {
-    match lookup_key(key_maps, name, Inline(m), handle, cm) {
-      Some(r) => return Some(r)
-      None => ()
-    }
-  }
-  match cm.options.extra_keys {
-    Some(ek) =>
-      match lookup_key(key_maps, name, Inline(ek), handle, cm) {
-        Some(r) => return Some(r)
-        None => ()
-      }
-    None => ()
-  }
-  lookup_key(key_maps, name, Named(cm.options.key_map), handle, cm)
+  lookup_key_stack(
+    key_maps,
+    cm.state.key_maps,
+    cm.options.extra_keys,
+    cm.options.key_map,
+    name,
+    handle,
+    cm,
+  )
 }
 
 ///|
 let stop_seq : Delayed = Delayed::new()
 
 ///|
-let quote_end_re : @js.RegExp = @js.RegExp::new("'$")
+/// Act on a dispatch for the browser: drop a pending sequence after a pause,
+/// and for a handled key or a sequence prefix, suppress the event's default
+/// action and restart the cursor blink; report handled keys.
+fn finish_dispatch(cm : Editor, r : KeyDispatchResult, e : @js.Event) -> Bool {
+  match r.reset_after_pause {
+    Some(seq) =>
+      stop_seq.set(50, () => {
+        if cm.state.key_seq.val == Some(seq) {
+          cm.state.key_seq.val = None
+          cm.display.input.reset(false)
+        }
+      })
+    None => ()
+  }
+  if r.outcome is Some(Handled) {
+    signal_later(cm.emitter, "keyHandled", [Ed(cm), Str(r.matched), Ev(e)])
+  }
+  if r.consumed() {
+    e.prevent_default()
+    restart_blink(cm)
+  }
+  r.found()
+}
 
 ///|
-/// Note that, despite the name, this function is also used to check for
-/// bound mouse clicks.
+/// Dispatch a key or mouse-button name for a browser event. Note that,
+/// despite the name, this function is also used to check for bound mouse
+/// clicks.
 fn dispatch_key(
   cm : Editor,
   name : String,
   e : @js.Event,
   handle : (KeyBinding[Editor]) -> Bool,
 ) -> Bool {
-  match cm.state.key_seq {
-    Some(seq) => {
-      if is_modifier_key_name(name) {
-        return true
-      }
-      if quote_end_re.matches(name) {
-        cm.state.key_seq = None
-      } else {
-        stop_seq.set(50, () => {
-          if cm.state.key_seq == Some(seq) {
-            cm.state.key_seq = None
-            cm.display.input.reset(false)
-          }
-        })
-      }
-      if dispatch_key_inner(cm, seq + " " + name, e, handle) {
-        return true
-      }
-    }
-    None => ()
-  }
-  dispatch_key_inner(cm, name, e, handle)
-}
-
-///|
-fn dispatch_key_inner(
-  cm : Editor,
-  name : String,
-  e : @js.Event,
-  handle : (KeyBinding[Editor]) -> Bool,
-) -> Bool {
-  let result = lookup_key_for_editor(cm, name, handle)
-  match result {
-    Some(MultiKey) => cm.state.key_seq = Some(name)
-    Some(Handled) =>
-      signal_later(cm.emitter, "keyHandled", [Ed(cm), Str(name), Ev(e)])
-    _ => ()
-  }
-  match result {
-    Some(Handled) | Some(MultiKey) => {
-      e.prevent_default()
-      restart_blink(cm)
-    }
-    _ => ()
-  }
-  result is Some(_)
+  let r = dispatch_key_name(cm.state.key_seq, name, n => {
+    lookup_key_for_editor(cm, n, handle)
+  })
+  finish_dispatch(cm, r, e)
 }
 
 ///|
 /// Handle a key from the keydown event.
 fn handle_key_binding(cm : Editor, e : @js.Event) -> Bool {
   guard key_name(e, no_shift=true) is Some(name) else { return false }
-  if e.shift_key() && cm.state.key_seq is None {
-    // First try to resolve full name (including 'Shift-'). Failing that,
-    // see if there is a cursor-motion command (starting with 'go') bound to
-    // the keyname without 'Shift-'.
-    dispatch_key(cm, "Shift-" + name, e, b => do_handle_binding(cm, b, true)) ||
-    dispatch_key(cm, name, e, b => {
-      match b {
-        Cmd(n) if is_motion_command(n) => do_handle_binding(cm, b, false)
-        _ => false
-      }
-    })
-  } else {
-    dispatch_key(cm, name, e, b => do_handle_binding(cm, b, false))
-  }
+  let r = handle_key_name(
+    cm.state.key_seq,
+    name,
+    e.shift_key(),
+    (n, handle) => lookup_key_for_editor(cm, n, handle),
+    (b, drop_shift) => do_handle_binding(cm, b, drop_shift),
+  )
+  finish_dispatch(cm, r, e)
 }
 
 ///|
 /// Handle a key from the keypress event.
 fn handle_char_binding(cm : Editor, e : @js.Event, ch : String) -> Bool {
-  dispatch_key(cm, "'" + ch + "'", e, b => do_handle_binding(cm, b, true))
+  let r = handle_char_name(
+    cm.state.key_seq,
+    ch,
+    (n, handle) => lookup_key_for_editor(cm, n, handle),
+    (b, drop_shift) => do_handle_binding(cm, b, drop_shift),
+  )
+  finish_dispatch(cm, r, e)
 }
 
 ///|
