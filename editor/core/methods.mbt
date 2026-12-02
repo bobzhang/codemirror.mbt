@@ -212,7 +212,7 @@ pub fn Editor::get_token_at(
   pos : Pos,
   precise~ : Bool = false,
 ) -> Token {
-  take_token(self, pos, precise)
+  take_token(self.doc, highlight_config(self), pos, precise)
 }
 
 ///|
@@ -221,13 +221,18 @@ pub fn Editor::get_line_tokens(
   line : Int32,
   precise~ : Bool = false,
 ) -> Array[Token] {
-  take_tokens(self, line, precise)
+  take_tokens(self.doc, highlight_config(self), line, precise)
 }
 
 ///|
 pub fn Editor::get_token_type_at(self : Editor, pos : Pos) -> String? {
   let pos = clip_pos(self.doc, pos)
-  let styles = get_line_styles(self, get_line(self.doc, pos.line), None)
+  let styles = get_line_styles(
+    self.doc,
+    highlight_config(self),
+    get_line(self.doc, pos.line),
+    None,
+  )
   let mut before = 0
   let mut after = styles.ends.length()
   let ch = pos.ch
@@ -368,7 +373,7 @@ pub fn Editor::get_state_after(
 ) -> &@mode.ModeState {
   let doc = self.doc
   let line = clip_line(doc, line.unwrap_or(doc.first + doc.size() - 1))
-  get_context_before(self, line + 1, precise~).state
+  get_context_before(doc, highlight_config(self), line + 1, precise~).state
 }
 
 ///|

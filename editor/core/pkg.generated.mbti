@@ -491,6 +491,17 @@ pub struct GutterSpec {
 }
 pub fn GutterSpec::class_name(Self) -> String
 
+pub(all) struct HighlightConfig {
+  tab_size : Int32
+  flatten_spans : Bool
+  add_mode_class : Bool
+  max_highlight_length : Int32
+  mode_gen : Int32
+  overlays : Array[Overlay]
+  view_from : Int32
+  view_to : Int32
+}
+
 pub(all) enum KeyBinding {
   Cmd(String)
   Fn((Editor) -> Unit raise)

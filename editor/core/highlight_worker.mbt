@@ -21,13 +21,29 @@ fn styles_equal(a : LineStyles, b : LineStyles) -> Bool {
 }
 
 ///|
+/// The editor's highlighting inputs, read when highlighting starts.
+fn highlight_config(cm : Editor) -> HighlightConfig {
+  {
+    tab_size: cm.options.tab_size,
+    flatten_spans: cm.options.flatten_spans,
+    add_mode_class: cm.options.add_mode_class,
+    max_highlight_length: cm.options.max_highlight_length,
+    mode_gen: cm.state.mode_gen,
+    overlays: cm.state.overlays,
+    view_from: cm.display.view_from,
+    view_to: cm.display.view_to,
+  }
+}
+
+///|
 fn highlight_worker(cm : Editor) -> Unit {
   let doc = cm.doc
   if doc.highlight_frontier >= cm.display.view_to {
     return
   }
   let end = @js.now() + cm.options.work_time.to_double()
-  let context = get_context_before(cm, doc.highlight_frontier)
+  let cfg = highlight_config(cm)
+  let context = get_context_before(doc, cfg, doc.highlight_frontier)
   let changed_lines = []
   doc.iter_range(
     context.line,
@@ -42,7 +58,13 @@ fn highlight_worker(cm : Editor) -> Unit {
         } else {
           None
         }
-        let highlighted = highlight_line(cm, line, context, force_to_end=true)
+        let highlighted = highlight_line(
+          doc,
+          cfg,
+          line,
+          context,
+          force_to_end=true,
+        )
         match reset_state {
           Some(r) => context.state = r
           None => ()
@@ -72,7 +94,7 @@ fn highlight_worker(cm : Editor) -> Unit {
         context.next_line()
       } else {
         if line.text.length() <= cm.options.max_highlight_length {
-          process_line(cm, line.text, context)
+          process_line(doc, cfg, line.text, context)
         }
         line.set_state_after(
           if context.line % 5 == 0 {

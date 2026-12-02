@@ -98,7 +98,7 @@ fn build_line_content(cm : Editor, line_view : LineView) -> LineBuilder {
     insert_line_content(
       line,
       builder,
-      get_line_styles(cm, line, allow_frontier_update),
+      get_line_styles(cm.doc, highlight_config(cm), line, allow_frontier_update),
     )
     match line.style_classes {
       Some(sc) => {

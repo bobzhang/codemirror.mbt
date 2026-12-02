@@ -23,7 +23,7 @@ pub fn indent_line(
     if !doc.mode.has_indent {
       how = "prev"
     } else {
-      state = Some(get_context_before(cm, n).state)
+      state = Some(get_context_before(doc, highlight_config(cm), n).state)
     }
   }
   let tab_size = cm.options.tab_size
