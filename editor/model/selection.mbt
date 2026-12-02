@@ -111,7 +111,7 @@ pub fn Selection::from_ranges(
 }
 
 ///|
-pub fn rebase_hist_sel_single(
+fn rebase_hist_sel_single(
   pos : Pos,
   from : Int32,
   to : Int32,

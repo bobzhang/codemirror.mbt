@@ -19,8 +19,6 @@ pub fn iterate_bidi_sections(BidiOrder, Int32, Int32, (Int32, Int32, String, Int
 
 pub fn normalize_ranges(Array[@selection.Range], Int32, Bool) -> Selection
 
-pub fn rebase_hist_sel_single(@selection.Pos, Int32, Int32, Int32, copy~ : Bool) -> @selection.Pos
-
 pub fn rebase_hist_selection(Selection, Int32, Int32, Int32) -> Selection
 
 pub fn simple_selection(@selection.Pos, head? : @selection.Pos) -> Selection
