@@ -20,7 +20,10 @@ pub fn[H] lookup_key_stack(
   handle : (KeyBinding[H]) -> Bool,
   host : H,
 ) -> LookupResult? {
-  // Indexed, as `added` may change while its bindings run.
+  // Over the live array, as upstream does: a binding that adds or removes
+  // maps and then declines shifts the walk. (A declining binding that
+  // prepends a map moves its own map to the next index, so it runs again;
+  // upstream does the same.)
   for i = 0; i < added.length(); i = i + 1 {
     match lookup_key(table, name, Inline(added[i]), handle, host) {
       Some(r) => return Some(r)
