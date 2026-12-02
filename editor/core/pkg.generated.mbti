@@ -171,6 +171,8 @@ pub fn select_input(@js.Node) -> Unit
 
 pub fn set_command_resolver((String) -> ((Editor) -> Unit raise)?) -> Unit
 
+pub fn set_deferred_batch(Array[() -> Unit]?) -> Unit
+
 pub fn set_keymap_resolver((String) -> KeyMap?) -> Unit
 
 pub fn set_selection(Doc, @model.Selection, scroll? : Bool, origin? : String, bias? : Int32, clear_redo? : Bool) -> Unit
@@ -249,7 +251,7 @@ pub struct ChangeObj {
   full : Bool
 }
 pub fn ChangeObj::from(Self) -> @selection.Pos
-pub fn ChangeObj::new(@selection.Pos, @selection.Pos, Array[String], origin? : String, full? : Bool) -> Self
+pub fn ChangeObj::new(@selection.Pos, @selection.Pos, Array[String], origin? : String, removed? : Array[String], full? : Bool) -> Self
 pub fn ChangeObj::origin(Self) -> String?
 pub fn ChangeObj::removed(Self) -> Array[String]?
 pub fn ChangeObj::text(Self) -> Array[String]
@@ -488,7 +490,15 @@ pub fn Doc::set_cursor(Self, @selection.Pos, scroll? : Bool, origin? : String, b
 pub fn Doc::set_direction(Self, String) -> Unit
 pub fn Doc::set_extending(Self, Bool) -> Unit
 pub fn Doc::set_gutter_marker(Self, LineRef, String, ViewNode?) -> Line?
+pub fn Doc::set_highlight_frontier(Self, Int32) -> Unit
 pub fn Doc::set_history(Self, Array[HistEvent], Array[HistEvent]) -> Unit
+pub fn Doc::set_host(Self, &DocHost?) -> Unit
+pub fn Doc::set_line_sep(Self, String?) -> Unit
+pub fn Doc::set_mode(Self, @mode.Mode) -> Unit
+pub fn Doc::set_mode_frontier(Self, Int32) -> Unit
+pub fn Doc::set_mode_option(Self, @mode.ModeSpec) -> Unit
+pub fn Doc::set_scroll_left(Self, Double) -> Unit
+pub fn Doc::set_scroll_top(Self, Double) -> Unit
 pub fn Doc::set_selection(Self, @selection.Pos, head? : @selection.Pos, scroll? : Bool, origin? : String, bias? : Int32) -> Unit
 pub fn Doc::set_selections(Self, Array[@selection.Range], primary? : Int32, scroll? : Bool, origin? : String) -> Unit
 pub fn Doc::set_value(Self, String) -> Unit
@@ -740,9 +750,11 @@ pub struct History {
   mut generation : Int32
   mut max_generation : Int32
 }
+pub fn History::clear_last_sel_origin(Self) -> Unit
 pub fn History::done(Self) -> Array[HistEvent]
 pub fn History::generation(Self) -> Int32
 pub fn History::last_sel_origin(Self) -> String?
+pub fn History::set_undo_depth(Self, Int32) -> Unit
 pub fn History::undo_depth(Self) -> Int32
 pub fn History::undone(Self) -> Array[HistEvent]
 
@@ -804,6 +816,9 @@ pub fn Line::line_no(Self) -> Int32?
 pub fn Line::marked_spans(Self) -> Array[MarkedSpan]
 pub fn Line::off(Self, String, (Array[DocEvArg]) -> Unit) -> Unit
 pub fn Line::on(Self, String, (Array[DocEvArg]) -> Unit) -> (Array[DocEvArg]) -> Unit
+pub fn Line::set_state_after(Self, @model.SavedContext?) -> Unit
+pub fn Line::set_style_classes(Self, @model.StyleClasses?) -> Unit
+pub fn Line::set_styles(Self, @model.LineStyles?) -> Unit
 pub fn Line::state_after(Self) -> &@mode.ModeState?
 pub fn Line::styles_array(Self) -> (Int32, Array[Int32], Array[String?])?
 pub fn Line::text(Self) -> String
@@ -904,6 +919,7 @@ pub fn LineWidget::no_h_scroll(Self) -> Bool
 pub fn LineWidget::node(Self) -> ViewNode
 pub fn LineWidget::off(Self, String, (Array[DocEvArg]) -> Unit) -> Unit
 pub fn LineWidget::on(Self, String, (Array[DocEvArg]) -> Unit) -> (Array[DocEvArg]) -> Unit
+pub fn LineWidget::set_height(Self, Double?) -> Unit
 
 pub struct MarkOptions {
   mut class_name : String?
@@ -1134,6 +1150,7 @@ pub fn TextMarker::on(Self, String, (Array[DocEvArg]) -> Unit) -> (Array[DocEvAr
 pub fn TextMarker::options(Self) -> MarkOptions
 pub fn TextMarker::parent(Self) -> Self?
 pub fn TextMarker::primary(Self) -> Self?
+pub fn TextMarker::set_widget_height(Self, Double?) -> Unit
 pub fn TextMarker::shared_markers(Self) -> Array[Self]?
 pub fn TextMarker::type_(Self) -> String
 pub fn TextMarker::widget_height(Self) -> Double?

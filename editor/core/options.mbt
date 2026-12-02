@@ -509,7 +509,7 @@ fn run_option_handler(
     "value" => if !init { cm.doc.set_value(cm.options.value) }
     "mode" =>
       if !init {
-        cm.doc.mode_option = cm.options.mode
+        cm.doc.set_mode_option(cm.options.mode)
         load_mode(cm)
       }
     "indentUnit" => if !init { load_mode(cm) }
@@ -521,7 +521,7 @@ fn run_option_handler(
       }
     "lineSeparator" => {
       let sep = cm.options.line_separator
-      cm.doc.line_sep = sep
+      cm.doc.set_line_sep(sep)
       match sep {
         Some(v) if v != "" => {
           let new_breaks = []
@@ -667,7 +667,7 @@ fn run_option_handler(
       if !init {
         reset_mode_state(cm)
       }
-    "undoDepth" => cm.doc.history.undo_depth = cm.options.undo_depth
+    "undoDepth" => cm.doc.history.set_undo_depth(cm.options.undo_depth)
     "viewportMargin" => if !init { cm.refresh() }
     "moveInputWithCursor" =>
       if !cm.options.move_input_with_cursor {

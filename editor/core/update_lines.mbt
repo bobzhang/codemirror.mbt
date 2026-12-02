@@ -63,7 +63,7 @@ fn update_widget_height(line : Line) -> Unit {
     Some(ws) =>
       for w in ws {
         match w.node.node().parent_node() {
-          Some(p) => w.height = Some(p.offset_height())
+          Some(p) => w.set_height(Some(p.offset_height()))
           None => ()
         }
       }

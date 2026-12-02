@@ -65,14 +65,13 @@ fn make_change_single_doc_in_editor(
   let changes_handler = cm.emitter.has_handler("changes")
   let change_handler = cm.emitter.has_handler("change")
   if change_handler || changes_handler {
-    let obj : ChangeObj = {
+    let obj = ChangeObj::new(
       from,
       to,
-      text: change.text,
-      removed: change.removed,
-      origin: change.origin,
-      full: false,
-    }
+      change.text,
+      removed?=change.removed,
+      origin?=change.origin,
+    )
     if change_handler {
       signal_later(cm.emitter, "change", [Ed(cm), Change(obj)])
     }

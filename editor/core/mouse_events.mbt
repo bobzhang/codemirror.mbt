@@ -596,7 +596,7 @@ fn left_button_select(
     }
     owner.remove_event_listener("mousemove", move_ref.val)
     owner.remove_event_listener("mouseup", up_ref.val)
-    doc.history.last_sel_origin = None
+    doc.history.clear_last_sel_origin()
   }
   let on_move = (e : @js.Event) => {
     run_in_op(cm, () => {

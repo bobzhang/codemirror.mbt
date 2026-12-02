@@ -206,7 +206,7 @@ impl DocHost for Editor with fn marker_changed(self, marker, line) {
     self.cur_op.unwrap().update_max_line = true
     if !line_is_hidden(marker.doc, line) &&
       marker.widget_height is Some(old_height) {
-      marker.widget_height = None
+      marker.set_widget_height(None)
       let d_height = marker_widget_height(marker) - old_height
       if d_height != 0.0 {
         update_line_height(line, line.height + d_height)
@@ -350,7 +350,7 @@ fn attach_doc(cm : Editor, doc : Doc) -> Unit {
     abort("This document is already in use.")
   }
   cm.doc = doc
-  doc.host = Some(cm)
+  doc.set_host(Some(cm))
   set_doc_editor(doc, Some(cm))
   estimate_line_heights(cm)
   load_mode(cm)

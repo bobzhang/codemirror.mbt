@@ -170,9 +170,10 @@ pub fn ChangeObj::new(
   to : Pos,
   text : Array[String],
   origin? : String,
+  removed? : Array[String],
   full~ : Bool = false,
 ) -> ChangeObj {
-  { from, to, text, origin, removed: None, full, }
+  { from, to, text, origin, removed, full, }
 }
 
 ///|
