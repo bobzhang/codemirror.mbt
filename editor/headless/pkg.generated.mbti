@@ -1,0 +1,31 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "bobzhang/codemirror/headless"
+
+import {
+  "bobzhang/codemirror-lang/tokenizer",
+  "bobzhang/codemirror/mode",
+  "bobzhang/codemirror/model",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+pub struct Session {
+  doc : @model.Doc
+  mut spec : @mode.ModeSpec
+  mut config : @mode.ModeConfig
+  mut mode_gen : Int32
+}
+pub fn Session::dispose(Self) -> Unit
+pub fn Session::doc(Self) -> @model.Doc
+pub fn Session::highlight_to(Self, Int32, max_lines? : Int32) -> Array[Int32]
+pub fn Session::highlighted_to(Self) -> Int32
+pub fn Session::line_spans(Self, Int32) -> Array[@tokenizer.Span]?
+pub fn Session::new(String, mode? : @mode.ModeSpec, config? : @mode.ModeConfig) -> Self
+pub fn Session::set_mode(Self, @mode.ModeSpec, config? : @mode.ModeConfig) -> Unit
+
+// Type aliases
+
+// Traits
