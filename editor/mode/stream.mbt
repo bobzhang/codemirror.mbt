@@ -59,7 +59,7 @@ pub fn StringStream::sol(self : StringStream) -> Bool {
 /// The next character, without consuming it.
 pub fn StringStream::peek(self : StringStream) -> String? {
   if self.pos < self.string.length() {
-    Some(@js.str_char_at(self.string, self.pos))
+    Some(str_char_at(self.string, self.pos))
   } else {
     None
   }
@@ -68,13 +68,13 @@ pub fn StringStream::peek(self : StringStream) -> String? {
 ///|
 /// The next character as a string, or "" at the end of the line.
 pub fn StringStream::peek_str(self : StringStream) -> String {
-  @js.str_char_at(self.string, self.pos)
+  str_char_at(self.string, self.pos)
 }
 
 ///|
 pub fn StringStream::next(self : StringStream) -> String? {
   if self.pos < self.string.length() {
-    let c = @js.str_char_at(self.string, self.pos)
+    let c = str_char_at(self.string, self.pos)
     self.pos += 1
     Some(c)
   } else {
@@ -85,7 +85,7 @@ pub fn StringStream::next(self : StringStream) -> String? {
 ///|
 /// Consume the next character if it equals `ch`.
 pub fn StringStream::eat(self : StringStream, ch : String) -> String? {
-  let c = @js.str_char_at(self.string, self.pos)
+  let c = str_char_at(self.string, self.pos)
   if c != "" && c == ch {
     self.pos += 1
     Some(c)
@@ -100,7 +100,7 @@ pub fn StringStream::eat_fn(
   self : StringStream,
   f : (String) -> Bool,
 ) -> String? {
-  let c = @js.str_char_at(self.string, self.pos)
+  let c = str_char_at(self.string, self.pos)
   if c != "" && f(c) {
     self.pos += 1
     Some(c)
@@ -112,8 +112,8 @@ pub fn StringStream::eat_fn(
 ///|
 /// Consume the next character if it is one of the characters in `chars`.
 pub fn StringStream::eat_any(self : StringStream, chars : String) -> String? {
-  let c = @js.str_char_at(self.string, self.pos)
-  if c != "" && @js.str_index_of(chars, c, 0) >= 0 {
+  let c = str_char_at(self.string, self.pos)
+  if c != "" && str_index_of(chars, c, 0) >= 0 {
     self.pos += 1
     Some(c)
   } else {
@@ -143,13 +143,9 @@ pub fn StringStream::eat_while_fn(
 }
 
 ///|
-let space_re : @js.RegExp = @js.RegExp::new("[\\s\\u00a0]")
-
-///|
 pub fn StringStream::eat_space(self : StringStream) -> Bool {
   let start = self.pos
-  while self.pos < self.string.length() &&
-        space_re.matches(@js.str_char_at(self.string, self.pos)) {
+  while self.pos < self.string.length() && space_at(self.string, self.pos) {
     self.pos += 1
   }
   self.pos > start
@@ -164,7 +160,7 @@ pub fn StringStream::skip_to_end(self : StringStream) -> Unit {
 /// Skip to the next occurrence of `ch` on the line. Returns false (and does
 /// not move) if it is not found.
 pub fn StringStream::skip_to(self : StringStream, ch : String) -> Bool {
-  let found = @js.str_index_of(self.string, ch, self.pos)
+  let found = str_index_of(self.string, ch, self.pos)
   if found > -1 {
     self.pos = found
     true
@@ -216,9 +212,9 @@ pub fn StringStream::match_str(
   consume~ : Bool = true,
   case_insensitive~ : Bool = false,
 ) -> Bool {
-  let substr = @js.str_slice(self.string, self.pos, self.pos + pattern.length())
+  let substr = str_slice(self.string, self.pos, self.pos + pattern.length())
   let eq = if case_insensitive {
-    @js.to_lower(substr) == @js.to_lower(pattern)
+    to_lower(substr) == to_lower(pattern)
   } else {
     substr == pattern
   }
@@ -234,7 +230,7 @@ pub fn StringStream::match_str(
 
 ///|
 pub fn StringStream::current(self : StringStream) -> String {
-  @js.str_slice(self.string, self.start, self.pos)
+  str_slice(self.string, self.start, self.pos)
 }
 
 ///|

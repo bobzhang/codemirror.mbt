@@ -1,9 +1,6 @@
 // Column helpers shared by modes and the editor core.
 
 ///|
-let leading_ws_re : @js.RegExp = @js.RegExp::new("[^\\s\\u00a0]")
-
-///|
 /// Counts the column offset in a string, taking tabs into account.
 /// `end` defaults to the position of the first non-whitespace character.
 pub fn count_column(
@@ -15,20 +12,13 @@ pub fn count_column(
 ) -> Int32 {
   let end = match end {
     Some(e) => e
-    None => {
-      let e = leading_ws_re.search(string)
-      if e == -1 {
-        string.length()
-      } else {
-        e
-      }
-    }
+    None => first_non_space(string)
   }
   for i = start_index, n = start_value {
     if i >= end {
       return n + (end - i)
     }
-    let next_tab = @js.str_index_of(string, "\t", i)
+    let next_tab = str_index_of(string, "\t", i)
     if next_tab < 0 || next_tab >= end {
       return n + (end - i)
     }
@@ -42,7 +32,7 @@ pub fn count_column(
 /// particular column.
 pub fn find_column(string : String, goal : Int32, tab_size : Int32) -> Int32 {
   for pos = 0, col = 0 {
-    let mut next_tab = @js.str_index_of(string, "\t", pos)
+    let mut next_tab = str_index_of(string, "\t", pos)
     if next_tab == -1 {
       next_tab = string.length()
     }
