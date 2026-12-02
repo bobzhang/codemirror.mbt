@@ -89,5 +89,8 @@ test "the classes match JavaScript on strings of several code units" {
       msg="non-space \{s}",
     )
     assert_eq(first_non_space(s), search_non_space(s), msg="non-space \{s}")
+    for i in -2..<=(s.length() + 2) {
+      assert_eq(char_at_portable(s, i), char_at(s, i), msg="charAt \{s} \{i}")
+    }
   }
 }

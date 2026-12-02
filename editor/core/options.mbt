@@ -210,35 +210,6 @@ fn read_only_of_json(j : Json) -> String {
 }
 
 ///|
-/// Build a keymap from a JSON object of key -> command name (or false).
-pub fn[H] KeyMap::from_json(j : Json) -> KeyMap[H]? {
-  guard j is Object(o) else { return None }
-  let b = Map([])
-  let fall = []
-  for k, v in o {
-    if k == "fallthrough" {
-      match v {
-        String(s) => fall.push(Named(s))
-        Array(a) =>
-          for x in a {
-            if x is String(s) {
-              fall.push(Named(s))
-            }
-          }
-        _ => ()
-      }
-      continue
-    }
-    match v {
-      String(s) => b[k] = Cmd(s)
-      False => b[k] = Disabled
-      _ => ()
-    }
-  }
-  Some(normalize_key_map(KeyMap::new(b, fallthrough=fall)))
-}
-
-///|
 /// Get an option's value as JSON.
 pub fn Editor::get_option(self : Editor, name : String) -> Json {
   match name {

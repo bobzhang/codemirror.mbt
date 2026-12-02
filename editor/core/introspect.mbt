@@ -17,31 +17,6 @@ pub fn Editor::trigger_event(self : Editor, ty : String, e : @js.Event) -> Unit 
 }
 
 ///|
-pub fn Coords::left(self : Coords) -> Double {
-  self.left
-}
-
-///|
-pub fn Coords::right(self : Coords) -> Double {
-  self.right
-}
-
-///|
-pub fn Coords::top(self : Coords) -> Double {
-  self.top
-}
-
-///|
-pub fn Coords::bottom(self : Coords) -> Double {
-  self.bottom
-}
-
-///|
-pub fn Coords::other(self : Coords) -> Coords? {
-  self.other
-}
-
-///|
 pub fn Display::view_from(self : Display) -> Int32 {
   self.view_from
 }
@@ -221,51 +196,4 @@ pub fn EditorState::ext(self : EditorState) -> Map[String, @js.JsVal] {
 ///|
 pub fn EditorState::key_maps(self : EditorState) -> Array[KeyMap[Editor]] {
   self.key_maps
-}
-
-///|
-pub fn[H] KeyMap::bindings(self : KeyMap[H]) -> Map[String, KeyBinding[H]] {
-  self.bindings
-}
-
-///|
-pub fn[H] KeyMap::fallthrough(self : KeyMap[H]) -> Array[KeyMapRef[H]] {
-  self.fallthrough
-}
-
-///|
-pub fn[H] KeyMap::set_call(
-  self : KeyMap[H],
-  f : (String, H) -> KeyBinding[H]?,
-) -> Unit {
-  self.call = Some(f)
-}
-
-///|
-pub fn[H] KeyMap::set_dyn_fallthrough(
-  self : KeyMap[H],
-  f : () -> Array[KeyMapRef[H]],
-) -> Unit {
-  self.dyn_fallthrough = Some(f)
-}
-
-///|
-pub fn[H] KeyMap::set_attach(
-  self : KeyMap[H],
-  f : (H, KeyMap[H]?) -> Unit,
-) -> Unit {
-  self.attach = Some(f)
-}
-
-///|
-pub fn[H] KeyMap::set_detach(
-  self : KeyMap[H],
-  f : (H, KeyMap[H]?) -> Unit,
-) -> Unit {
-  self.detach = Some(f)
-}
-
-///|
-pub fn[H] KeyMap::name(self : KeyMap[H]) -> String? {
-  self.name
 }

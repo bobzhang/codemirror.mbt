@@ -701,7 +701,7 @@ fn install() -> JsVal {
           0.0
         }
       }
-      let rect = @core.Coords::new(
+      let rect = @commands.Coords::new(
         if g(from, "left") < g(to, "left") {
           g(from, "left")
         } else {

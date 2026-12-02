@@ -1587,7 +1587,7 @@ fn go_nearby_diff(cm : Editor, dir : Int32) -> Unit raise {
   }
   match found {
     Some(f) => cm.get_doc().set_selection(cm.clip_pos(Pos::new(f, 0)))
-    None => raise @core.Pass
+    None => raise @commands.Pass
   }
 }
 

@@ -2,6 +2,7 @@
 package "bobzhang/codemirror/addon/hint"
 
 import {
+  "bobzhang/codemirror/commands",
   "bobzhang/codemirror/core",
   "bobzhang/codemirror/js",
   "bobzhang/codemirror/selection",
@@ -52,7 +53,7 @@ pub struct Widget {
   mut picked : Bool
   hints : @js.Node
   mut selected_hint : Int32
-  mut key_map : @core.KeyMap[@core.Editor]
+  mut key_map : @commands.KeyMap[@core.Editor]
   mut on_blur : ((Array[@core.EvArg]) -> Unit)?
   mut on_focus : ((Array[@core.EvArg]) -> Unit)?
   mut on_scroll : ((Array[@core.EvArg]) -> Unit)?

@@ -28,7 +28,7 @@ fn repeat_str(s : String, n : Int32) -> String {
 ///|
 fn continue_comment(cm : Editor) -> Unit raise {
   if cm.options().disable_input {
-    raise @core.Pass
+    raise @commands.Pass
   }
   let ranges = cm.list_selections()
   let mut mode : @mode.Mode? = None
@@ -36,7 +36,7 @@ fn continue_comment(cm : Editor) -> Unit raise {
   for range in ranges {
     let pos = range.head
     if !is_comment_at(cm, pos) {
-      raise @core.Pass
+      raise @commands.Pass
     }
     let mode_here = cm.get_mode_at(pos)
     let mode = match mode {
@@ -46,7 +46,7 @@ fn continue_comment(cm : Editor) -> Unit raise {
       }
       Some(m) => {
         if !physical_equal(m, mode_here) {
-          raise @core.Pass
+          raise @commands.Pass
         }
         m
       }
@@ -146,7 +146,7 @@ fn continue_comment(cm : Editor) -> Unit raise {
     }
     match insert {
       Some(s) => inserts.push("\n" + s)
-      None => raise @core.Pass
+      None => raise @commands.Pass
     }
   }
   cm.operation(() => {
@@ -187,9 +187,9 @@ fn init {
           }
         _ => "Enter"
       }
-      let bindings : Map[String, @core.KeyBinding[@core.Editor]] = Map([])
+      let bindings : Map[String, @commands.KeyBinding[@core.Editor]] = Map([])
       bindings[key] = Fn(continue_comment)
-      cm.add_key_map(@core.KeyMap::new(bindings, name="continueComment"))
+      cm.add_key_map(@commands.KeyMap::new(bindings, name="continueComment"))
     }
   })
 }

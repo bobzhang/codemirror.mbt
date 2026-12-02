@@ -208,7 +208,7 @@ fn Widget::new(completion : Completion, data : JsVal) -> Widget {
     picked: false,
     hints,
     selected_hint,
-    key_map: @core.KeyMap::new(Map([])),
+    key_map: @commands.KeyMap::new(Map([])),
     on_blur: None,
     on_focus: None,
     on_scroll: None,
@@ -319,7 +319,7 @@ fn Widget::close(self : Widget) -> Unit {
 fn Widget::disable(self : Widget) -> Unit {
   let cm = self.completion.cm
   ignore(cm.remove_key_map(self.key_map))
-  self.key_map = @core.KeyMap::new({ "Enter": Fn(_ => self.picked = true) })
+  self.key_map = @commands.KeyMap::new({ "Enter": Fn(_ => self.picked = true) })
   cm.add_key_map(self.key_map)
 }
 
@@ -489,11 +489,11 @@ fn handle_js(widget : Widget) -> JsVal {
 fn build_key_map(
   completion : Completion,
   widget : Widget,
-) -> @core.KeyMap[@core.Editor] {
+) -> @commands.KeyMap[@core.Editor] {
   let move_focus = (n : Int32, avoid_wrap : Bool) => {
     widget.change_active(widget.selected_hint + n, avoid_wrap~)
   }
-  let base : Map[String, @core.KeyBinding[@core.Editor]] = {
+  let base : Map[String, @commands.KeyBinding[@core.Editor]] = {
     "Up": Fn(_ => move_focus(-1, false)),
     "Down": Fn(_ => move_focus(1, false)),
     "PageUp": Fn(_ => move_focus(-widget.screen_amount() + 1, true)),
@@ -509,18 +509,18 @@ fn build_key_map(
     base["Ctrl-N"] = Fn(_ => move_focus(1, false))
   }
   let custom = opt(completion.options, "customKeys")
-  let ours : Map[String, @core.KeyBinding[@core.Editor]] = if custom.truthy() {
+  let ours : Map[String, @commands.KeyBinding[@core.Editor]] = if custom.truthy() {
     Map([])
   } else {
     base
   }
   let handle = handle_js(widget)
   let add_binding = (key : String, val : JsVal) => {
-    let bound : @core.KeyBinding[@core.Editor] = if !val.is_string() {
+    let bound : @commands.KeyBinding[@core.Editor] = if !val.is_string() {
       Fn(cm => {
         let r = val.call2(ed(cm), handle)
         if r.strict_eq(@jsapi.js_pass()) {
-          raise @core.Pass
+          raise @commands.Pass
         }
       })
     } else {
@@ -543,5 +543,5 @@ fn build_key_map(
       add_binding(key, extra.get(key))
     }
   }
-  @core.KeyMap::new(ours)
+  @commands.KeyMap::new(ours)
 }

@@ -151,7 +151,7 @@ fn range_to(r : @selection.Range) -> JsVal {
 }
 
 ///|
-fn coords_to(c : @core.Coords) -> JsVal {
+fn coords_to(c : @commands.Coords) -> JsVal {
   let o = JsVal::object()
   o.set("left", js_num(c.left()))
   o.set("right", js_num(c.right()))

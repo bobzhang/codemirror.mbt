@@ -110,26 +110,6 @@ pub struct GutterSpec {
 }
 
 ///|
-/// A rectangle in some coordinate system.
-pub struct Coords {
-  mut left : Double
-  mut right : Double
-  mut top : Double
-  mut bottom : Double
-  mut other : Coords?
-}
-
-///|
-pub fn Coords::new(
-  left : Double,
-  right : Double,
-  top : Double,
-  bottom : Double,
-) -> Coords {
-  { left, right, top, bottom, other: None, }
-}
-
-///|
 pub struct ScrollMeasure {
   client_height : Double
   view_height : Double
@@ -357,41 +337,6 @@ impl InputStyle with fn update_from_dom(_) {
 }
 
 // ---- Keymaps and commands ----------------------------------------------------------
-
-///|
-/// Raised (or returned) by commands and handlers to signal that they do not
-/// handle a given situation (CodeMirror.Pass).
-pub(all) suberror Pass
-
-///|
-/// A command run on a host of type `H` (the browser `Editor`, or a native
-/// host): an action without parameters, mostly bound to keys.
-pub type Command[H] = (H) -> Unit raise
-
-///|
-pub(all) enum KeyBinding[H] {
-  Cmd(String)
-  Fn(Command[H])
-  Disabled
-  Multi
-}
-
-///|
-pub(all) enum KeyMapRef[H] {
-  Named(String)
-  Inline(KeyMap[H])
-}
-
-///|
-pub struct KeyMap[H] {
-  bindings : Map[String, KeyBinding[H]]
-  mut fallthrough : Array[KeyMapRef[H]]
-  mut dyn_fallthrough : (() -> Array[KeyMapRef[H]])?
-  mut attach : ((H, KeyMap[H]?) -> Unit)?
-  mut detach : ((H, KeyMap[H]?) -> Unit)?
-  mut call : ((String, H) -> KeyBinding[H]?)?
-  mut name : String?
-}
 
 // ---- Options and editor state ----------------------------------------------------
 

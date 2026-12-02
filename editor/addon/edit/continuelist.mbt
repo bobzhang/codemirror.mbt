@@ -46,7 +46,7 @@ fn run_newline_and_indent(cm : Editor) -> Unit raise {
 /// The `newlineAndIndentContinueMarkdownList` command.
 pub fn newline_and_indent_continue_markdown_list(cm : Editor) -> Unit raise {
   if input_disabled(cm) {
-    raise @core.Pass
+    raise @commands.Pass
   }
   let ranges = cm.list_selections()
   let replacements = []

@@ -6,7 +6,7 @@ priv struct LogHost {
 }
 
 ///|
-fn describe(r : @core.KeyDispatchResult) -> String {
+fn describe(r : @commands.KeyDispatchResult) -> String {
   let outcome = match r.outcome {
     Some(Handled) => "handled"
     Some(MultiKey) => "multi"
@@ -24,16 +24,16 @@ fn describe(r : @core.KeyDispatchResult) -> String {
 /// native host wires them up.
 priv struct Fixture {
   host : LogHost
-  commands : @core.CommandTable[LogHost]
-  key_maps : @core.KeyMapTable[LogHost]
-  added : Array[@core.KeyMap[LogHost]]
-  mut extra : @core.KeyMap[LogHost]?
+  commands : @commands.CommandTable[LogHost]
+  key_maps : @commands.KeyMapTable[LogHost]
+  added : Array[@commands.KeyMap[LogHost]]
+  mut extra : @commands.KeyMap[LogHost]?
   pending : Ref[String?]
 }
 
 ///|
 fn Fixture::new() -> Fixture {
-  let commands : @core.CommandTable[LogHost] = @core.CommandTable::new()
+  let commands : @commands.CommandTable[LogHost] = @commands.CommandTable::new()
   for
     name in [
       "goCharLeft", "indentLess", "newline", "save", "comment", "extra", "added",
@@ -42,20 +42,20 @@ fn Fixture::new() -> Fixture {
     commands.set(name, host => host.log.push(name))
   }
   commands.set("fails", _ => fail("declined"))
-  let key_maps : @core.KeyMapTable[LogHost] = @core.KeyMapTable::new()
+  let key_maps : @commands.KeyMapTable[LogHost] = @commands.KeyMapTable::new()
   key_maps.set(
     "base",
-    @core.normalize_key_map(
-      @core.KeyMap::new({
-        "Left": @core.Cmd("goCharLeft"),
-        "Shift-Tab": @core.Cmd("indentLess"),
-        "Enter": @core.Cmd("newline"),
-        "Ctrl-X Ctrl-S": @core.Cmd("save"),
-        "Ctrl-X 'q'": @core.Cmd("quote"),
-        "Ctrl-K": @core.Cmd("fails"),
-        "Ctrl-D": @core.Disabled,
-        "'a'": @core.Cmd("comment"),
-        "Ctrl-E": @core.Cmd("newline"),
+    @commands.normalize_key_map(
+      @commands.KeyMap::new({
+        "Left": @commands.Cmd("goCharLeft"),
+        "Shift-Tab": @commands.Cmd("indentLess"),
+        "Enter": @commands.Cmd("newline"),
+        "Ctrl-X Ctrl-S": @commands.Cmd("save"),
+        "Ctrl-X 'q'": @commands.Cmd("quote"),
+        "Ctrl-K": @commands.Cmd("fails"),
+        "Ctrl-D": @commands.Disabled,
+        "'a'": @commands.Cmd("comment"),
+        "Ctrl-E": @commands.Cmd("newline"),
       }),
     ),
   )
@@ -73,9 +73,9 @@ fn Fixture::new() -> Fixture {
 fn Fixture::lookup(
   self : Fixture,
   name : String,
-  handle : (@core.KeyBinding[LogHost]) -> Bool,
-) -> @core.LookupResult? {
-  @core.lookup_key_stack(
+  handle : (@commands.KeyBinding[LogHost]) -> Bool,
+) -> @commands.LookupResult? {
+  @commands.lookup_key_stack(
     self.key_maps,
     self.added,
     () => self.extra,
@@ -89,10 +89,12 @@ fn Fixture::lookup(
 ///|
 fn Fixture::run(
   self : Fixture,
-  b : @core.KeyBinding[LogHost],
+  b : @commands.KeyBinding[LogHost],
   drop_shift : Bool,
 ) -> Bool {
-  guard @core.resolve_binding(self.commands, b) is Some(f) else { return false }
+  guard @commands.resolve_binding(self.commands, b) is Some(f) else {
+    return false
+  }
   if drop_shift {
     self.host.log.push("(shift released)")
   }
@@ -110,7 +112,7 @@ fn Fixture::schedule_reset(self : Fixture, seq : String) -> Unit {
 ///|
 fn Fixture::key(self : Fixture, name : String, shift~ : Bool = false) -> String {
   describe(
-    @core.handle_key_name(
+    @commands.handle_key_name(
       self.pending,
       name,
       shift,
@@ -124,7 +126,7 @@ fn Fixture::key(self : Fixture, name : String, shift~ : Bool = false) -> String 
 ///|
 fn Fixture::char(self : Fixture, ch : String) -> String {
   describe(
-    @core.handle_char_name(
+    @commands.handle_char_name(
       self.pending,
       ch,
       seq => self.schedule_reset(seq),
@@ -146,10 +148,10 @@ test "keys dispatch through the host's maps: added, extra, then configured" {
   let f = Fixture::new()
   inspect(f.key("Ctrl-E"), content="handled Ctrl-E found consumed")
   inspect(f.take_log(), content="newline")
-  f.extra = Some(@core.KeyMap::new({ "Ctrl-E": @core.Cmd("extra") }))
+  f.extra = Some(@commands.KeyMap::new({ "Ctrl-E": @commands.Cmd("extra") }))
   inspect(f.key("Ctrl-E"), content="handled Ctrl-E found consumed")
   inspect(f.take_log(), content="extra")
-  f.added.push(@core.KeyMap::new({ "Ctrl-E": @core.Cmd("added") }))
+  f.added.push(@commands.KeyMap::new({ "Ctrl-E": @commands.Cmd("added") }))
   inspect(f.key("Ctrl-E"), content="handled Ctrl-E found consumed")
   inspect(f.take_log(), content="added")
   // A disabled key stops the lookup without being consumed; an unbound key
@@ -167,10 +169,10 @@ test "lower tiers are read when the lookup reaches them" {
   // the key to the new extra keys.
   f.commands.set("swap", host => {
     host.log.push("swap")
-    f.extra = Some(@core.KeyMap::new({ "Ctrl-E": @core.Cmd("extra") }))
+    f.extra = Some(@commands.KeyMap::new({ "Ctrl-E": @commands.Cmd("extra") }))
     fail("declined")
   })
-  f.added.push(@core.KeyMap::new({ "Ctrl-E": @core.Cmd("swap") }))
+  f.added.push(@commands.KeyMap::new({ "Ctrl-E": @commands.Cmd("swap") }))
   inspect(f.key("Ctrl-E"), content="handled Ctrl-E found consumed")
   inspect(f.take_log(), content="swap, extra")
 }

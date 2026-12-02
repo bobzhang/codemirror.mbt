@@ -51,14 +51,14 @@ let quote_re : RegExp = RegExp::new("[\\\"\\']")
 ///|
 fn auto_close_gt(cm : Editor) -> Unit raise {
   if input_disabled(cm) {
-    raise @core.Pass
+    raise @commands.Pass
   }
   let ranges = cm.list_selections()
   let replacements : Array[(Bool, String, Pos)] = []
   let opt = cm.get_option("autoCloseTags")
   for range in ranges {
     if !range.empty() {
-      raise @core.Pass
+      raise @commands.Pass
     }
     let pos = range.head()
     let tok = cm.get_token_at(pos)
@@ -68,9 +68,9 @@ fn auto_close_gt(cm : Editor) -> Unit raise {
       Some(Object(o)) =>
         match o.get("name") {
           Some(String(n)) if n != "" => n
-          _ => raise @core.Pass
+          _ => raise @commands.Pass
         }
-      _ => raise @core.Pass
+      _ => raise @commands.Pass
     }
     let html = inner_mode.get_prop("configuration") is Some(String("html"))
     let dont_close_tags = match json_strings(tag_option(opt, "dontCloseTags")) {
@@ -115,7 +115,7 @@ fn auto_close_gt(cm : Editor) -> Unit raise {
         None => false
       }) ||
       closing_tag_exists(cm, context, tag_name, pos, true) {
-      raise @core.Pass
+      raise @commands.Pass
     }
     match json_strings(tag_option(opt, "emptyTags")) {
       Some(empty) if empty.contains(tag_name) => {
@@ -169,7 +169,7 @@ fn auto_close_current(cm : Editor, typing_slash : Bool) -> Unit raise {
   let dont_indent = json_truthy(tag_option(opt, "dontIndentOnSlash"))
   for range in ranges {
     if !range.empty() {
-      raise @core.Pass
+      raise @commands.Pass
     }
     let pos = range.head()
     let tok = cm.get_token_at(pos)
@@ -180,7 +180,7 @@ fn auto_close_current(cm : Editor, typing_slash : Bool) -> Unit raise {
         char_at(tok.string, 0) != "<" ||
         tok.start != pos.ch - 1
       ) {
-      raise @core.Pass
+      raise @commands.Pass
     }
     // Kludge to get around the fact that we are not in XML mode when
     // completing in JS/CSS snippet in htmlmixed mode. Does not work for
@@ -193,7 +193,7 @@ fn auto_close_current(cm : Editor, typing_slash : Bool) -> Unit raise {
       head + "style"
     } else {
       guard mode_func(inner_mode, "xmlCurrentContext", state) is Some(c) else {
-        raise @core.Pass
+        raise @commands.Pass
       }
       let context = json_strings(Some(c)).unwrap_or([])
       let top = if context.length() > 0 {
@@ -203,7 +203,7 @@ fn auto_close_current(cm : Editor, typing_slash : Bool) -> Unit raise {
       }
       if context.length() > 0 &&
         closing_tag_exists(cm, context, top, pos, false) {
-        raise @core.Pass
+        raise @commands.Pass
       }
       head + top
     }
@@ -285,11 +285,11 @@ fn init {
     if !json_truthy(Some(val)) {
       return
     }
-    let bindings : Map[String, @core.KeyBinding[@core.Editor]] = Map([])
+    let bindings : Map[String, @commands.KeyBinding[@core.Editor]] = Map([])
     if !(tag_option(val, "whenClosing") is Some(False)) {
       bindings["'/'"] = Fn(cm => {
         if input_disabled(cm) {
-          raise @core.Pass
+          raise @commands.Pass
         }
         auto_close_current(cm, true)
       })
@@ -297,6 +297,6 @@ fn init {
     if !(tag_option(val, "whenOpening") is Some(False)) {
       bindings["'>'"] = Fn(auto_close_gt)
     }
-    cm.add_key_map(@core.KeyMap::new(bindings, name="autoCloseTags"))
+    cm.add_key_map(@commands.KeyMap::new(bindings, name="autoCloseTags"))
   })
 }

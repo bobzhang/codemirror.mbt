@@ -19,3 +19,8 @@ fn space_char(ch : String) -> Bool {
 fn non_space_index(s : String) -> Int32 {
   non_space_index_portable(s)
 }
+
+///|
+fn char_at(s : String, i : Int32) -> String {
+  char_at_portable(s, i)
+}

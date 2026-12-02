@@ -94,32 +94,3 @@ pub fn is_word_char(ch : String, helper? : @js.RegExp) -> Bool {
       }
   }
 }
-
-///|
-/// Returns the value in `[from, to]` closest to `from` that satisfies
-/// `pred`. Assumes `to` satisfies `pred`.
-pub fn find_first(pred : (Int32) -> Bool, from : Int32, to : Int32) -> Int32 {
-  let dir = if from > to { -1 } else { 1 }
-  let mut from = from
-  let mut to = to
-  while true {
-    if from == to {
-      return from
-    }
-    let mid_f = (from + to).to_double() / 2.0
-    let mid = if dir < 0 {
-      math_ceil(mid_f).to_int()
-    } else {
-      math_floor(mid_f).to_int()
-    }
-    if mid == from {
-      return if pred(mid) { from } else { to }
-    }
-    if pred(mid) {
-      to = mid
-    } else {
-      from = mid + dir
-    }
-  }
-  from
-}
