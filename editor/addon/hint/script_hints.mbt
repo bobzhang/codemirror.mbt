@@ -12,7 +12,7 @@ priv struct HintToken {
 }
 
 ///|
-fn hint_token(t : @core.Token) -> HintToken {
+fn hint_token(t : @model.Token) -> HintToken {
   {
     start: t.start,
     end: t.end,

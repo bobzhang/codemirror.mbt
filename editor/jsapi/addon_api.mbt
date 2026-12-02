@@ -89,7 +89,7 @@ pub fn mark_options_of_js(o : JsVal) -> @model.MarkOptions {
 }
 
 ///|
-pub fn token_to_js(t : @core.Token) -> JsVal {
+pub fn token_to_js(t : @model.Token) -> JsVal {
   token_to(t)
 }
 

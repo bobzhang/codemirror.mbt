@@ -8,19 +8,6 @@ fn start_worker(cm : Editor, time : Int32) -> Unit {
 }
 
 ///|
-fn styles_equal(a : LineStyles, b : LineStyles) -> Bool {
-  if a.mode_gen != b.mode_gen || a.ends.length() != b.ends.length() {
-    return false
-  }
-  for i in 0..<a.ends.length() {
-    if a.ends[i] != b.ends[i] || a.styles[i] != b.styles[i] {
-      return false
-    }
-  }
-  true
-}
-
-///|
 /// The editor's highlighting inputs, read when highlighting starts.
 fn highlight_config(cm : Editor) -> HighlightConfig {
   {
@@ -42,78 +29,19 @@ fn highlight_worker(cm : Editor) -> Unit {
     return
   }
   let end = @js.now() + cm.options.work_time.to_double()
-  let cfg = highlight_config(cm)
-  let context = get_context_before(doc, cfg, doc.highlight_frontier)
-  let changed_lines = []
-  doc.iter_range(
-    context.line,
+  let changed_lines = highlight_slice(
+    doc,
+    highlight_config(cm),
     imin(doc.first + doc.size(), cm.display.view_to + 500),
-    line => {
-      if context.line >= cm.display.view_from {
-        // Visible
-        let old_styles = line.styles
-        let reset_state = if line.text.length() >
-          cm.options.max_highlight_length {
-          Some(context.state.copy())
-        } else {
-          None
-        }
-        let highlighted = highlight_line(
-          doc,
-          cfg,
-          line,
-          context,
-          force_to_end=true,
-        )
-        match reset_state {
-          Some(r) => context.state = r
-          None => ()
-        }
-        line.set_styles(Some(highlighted.styles))
-        let old_cls = line.style_classes
-        let new_cls = highlighted.classes
-        match new_cls {
-          Some(_) => line.set_style_classes(new_cls)
-          None => if old_cls is Some(_) { line.set_style_classes(None) }
-        }
-        let cls_changed = match (old_cls, new_cls) {
-          (None, None) => false
-          (Some(a), Some(b)) =>
-            !physical_equal(a, b) &&
-            (a.bg_class != b.bg_class || a.text_class != b.text_class)
-          _ => true
-        }
-        let ischange = match old_styles {
-          None => true
-          Some(os) => !styles_equal(os, highlighted.styles) || cls_changed
-        }
-        if ischange {
-          changed_lines.push(context.line)
-        }
-        line.set_state_after(Some(context.save()))
-        context.next_line()
-      } else {
-        if line.text.length() <= cm.options.max_highlight_length {
-          process_line(doc, cfg, line.text, context)
-        }
-        line.set_state_after(
-          if context.line % 5 == 0 {
-            Some(context.save())
-          } else {
-            None
-          },
-        )
-        context.next_line()
-      }
+    () => {
       if @js.now() > end {
         start_worker(cm, cm.options.work_delay)
-        return true
+        true
+      } else {
+        false
       }
-      false
     },
   )
-  doc.set_highlight_frontier(context.line)
-  doc.set_mode_frontier(imax(doc.mode_frontier, context.line))
   if changed_lines.length() > 0 {
     run_in_op(cm, () => {
       for l in changed_lines {

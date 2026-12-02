@@ -36,11 +36,15 @@ pub fn get_bidi_part_at(Array[BidiSpan], Int32, @selection.Sticky?) -> Int32?
 
 pub fn get_line(Doc, Int32) -> Line
 
+pub fn get_line_styles(Doc, HighlightConfig, Line, Int32?) -> LineStyles
+
 pub fn get_lines(Doc, Int32, Int32) -> Array[String]
 
 pub fn get_order(Line, String) -> BidiOrder
 
 pub fn height_at_line(Line) -> Double
+
+pub fn highlight_slice(Doc, HighlightConfig, Int32, () -> Bool) -> Array[Int32]
 
 pub fn is_line(Doc, Int32) -> Bool
 
@@ -74,6 +78,8 @@ pub fn replace_one_selection(Doc, Int32, @selection.Range, scroll? : Bool, origi
 
 pub fn replace_range_inner(Doc, Array[String], @selection.Pos, @selection.Pos, String?) -> Unit
 
+pub fn retreat_frontier(Doc, Int32) -> Unit
+
 pub fn saw_collapsed_spans() -> Bool
 
 pub fn set_deferred_batch(Array[() -> Unit]?) -> Unit
@@ -93,6 +99,12 @@ pub fn simple_selection(@selection.Pos, head? : @selection.Pos) -> Selection
 pub fn skip_atomic_or_start(Doc, @selection.Pos, @selection.Pos?, Int32, Bool) -> @selection.Pos
 
 pub fn split_lines_auto(String) -> Array[String]
+
+pub fn state_before(Doc, HighlightConfig, Int32, precise? : Bool) -> &@mode.ModeState
+
+pub fn take_token(Doc, HighlightConfig, @selection.Pos, Bool) -> Token
+
+pub fn take_tokens(Doc, HighlightConfig, Int32, Bool) -> Array[Token]
 
 pub fn update_doc(Doc, ChangeObj, Array[Array[MarkedSpan]?]?, ((Line) -> Double)?) -> Unit
 
@@ -322,6 +334,17 @@ pub fn[A] Emitter::off(Self[A], String, (Array[A]) -> Unit) -> Unit
 pub fn[A] Emitter::on(Self[A], String, (Array[A]) -> Unit) -> Unit
 pub fn[A] Emitter::signal(Self[A], String, Array[A]) -> Unit
 
+pub(all) struct HighlightConfig {
+  tab_size : Int32
+  flatten_spans : Bool
+  add_mode_class : Bool
+  max_highlight_length : Int32
+  mode_gen : Int32
+  overlays : Array[Overlay]
+  view_from : Int32
+  view_to : Int32
+}
+
 pub struct HistChange {
   mut from : @selection.Pos
   mut to : @selection.Pos
@@ -483,6 +506,14 @@ pub fn MarkedSpan::from(Self) -> Int32?
 pub fn MarkedSpan::marker(Self) -> TextMarker
 pub fn MarkedSpan::to(Self) -> Int32?
 
+pub(all) struct Overlay {
+  mode : @mode.Mode
+  spec_name : String?
+  is_opaque : Bool
+  priority : Int32
+}
+pub fn Overlay::mode(Self) -> @mode.Mode
+
 pub(all) struct SavedContext {
   state : &@mode.ModeState
   look_ahead : Int32
@@ -542,6 +573,19 @@ pub fn TextMarker::set_widget_height(Self, Double?) -> Unit
 pub fn TextMarker::shared_markers(Self) -> Array[Self]?
 pub fn TextMarker::type_(Self) -> String
 pub fn TextMarker::widget_height(Self) -> Double?
+
+pub struct Token {
+  start : Int32
+  end : Int32
+  string : String
+  type_ : String?
+  state : &@mode.ModeState
+}
+pub fn Token::end(Self) -> Int32
+pub fn Token::start(Self) -> Int32
+pub fn Token::state(Self) -> &@mode.ModeState
+pub fn Token::string(Self) -> String
+pub fn Token::type_(Self) -> String?
 
 #external
 pub type ViewNode

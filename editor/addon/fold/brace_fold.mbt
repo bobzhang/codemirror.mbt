@@ -114,7 +114,7 @@ pub fn bracket_folding(pairs : Array[(String, String)]) -> RangeFinder {
 let non_space_re : @js.RegExp = @js.RegExp::new("\\S")
 
 ///|
-fn first_token(cm : Editor, line : Int32) -> @core.Token {
+fn first_token(cm : Editor, line : Int32) -> @model.Token {
   let start = cm.get_token_at(Pos::new(line, 1))
   if !non_space_re.matches(start.string) {
     cm.get_token_at(Pos::new(line, start.end + 1))

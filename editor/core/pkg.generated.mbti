@@ -356,7 +356,7 @@ pub fn Editor::get_helpers(Self, @selection.Pos, String) -> Array[@js.JsVal]
 pub fn Editor::get_input_field(Self) -> @js.Node
 pub fn Editor::get_line(Self, Int32) -> String?
 pub fn Editor::get_line_handle(Self, Int32) -> @model.Line?
-pub fn Editor::get_line_tokens(Self, Int32, precise? : Bool) -> Array[Token]
+pub fn Editor::get_line_tokens(Self, Int32, precise? : Bool) -> Array[@model.Token]
 pub fn Editor::get_mode(Self) -> @mode.Mode
 pub fn Editor::get_mode_at(Self, @selection.Pos) -> @mode.Mode
 pub fn Editor::get_option(Self, String) -> @json.Json
@@ -366,7 +366,7 @@ pub fn Editor::get_scroller_element(Self) -> @js.Node
 pub fn Editor::get_selection(Self, line_sep? : String) -> String
 pub fn Editor::get_selections(Self, line_sep? : String) -> Array[String]
 pub fn Editor::get_state_after(Self, line? : Int32, precise? : Bool) -> &@mode.ModeState
-pub fn Editor::get_token_at(Self, @selection.Pos, precise? : Bool) -> Token
+pub fn Editor::get_token_at(Self, @selection.Pos, precise? : Bool) -> @model.Token
 pub fn Editor::get_token_type_at(Self, @selection.Pos) -> String?
 pub fn Editor::get_value(Self, line_sep? : String) -> String
 pub fn Editor::get_viewport(Self) -> (Int32, Int32)
@@ -441,7 +441,7 @@ pub fn Editor::win(Self) -> @js.Window
 
 pub struct EditorState {
   key_maps : Array[KeyMap]
-  overlays : Array[Overlay]
+  overlays : Array[@model.Overlay]
   mut mode_gen : Int32
   mut overwrite : Bool
   mut delaying_blur_event : Bool
@@ -462,7 +462,7 @@ pub fn EditorState::ext(Self) -> Map[String, @js.JsVal]
 pub fn EditorState::focused(Self) -> Bool
 pub fn EditorState::key_maps(Self) -> Array[KeyMap]
 pub fn EditorState::key_seq(Self) -> String?
-pub fn EditorState::overlays(Self) -> Array[Overlay]
+pub fn EditorState::overlays(Self) -> Array[@model.Overlay]
 pub fn EditorState::overwrite(Self) -> Bool
 
 pub(all) enum EvArg {
@@ -490,17 +490,6 @@ pub struct GutterSpec {
   style : String?
 }
 pub fn GutterSpec::class_name(Self) -> String
-
-pub(all) struct HighlightConfig {
-  tab_size : Int32
-  flatten_spans : Bool
-  add_mode_class : Bool
-  max_highlight_length : Int32
-  mode_gen : Int32
-  overlays : Array[Overlay]
-  view_from : Int32
-  view_to : Int32
-}
 
 pub(all) enum KeyBinding {
   Cmd(String)
@@ -702,14 +691,6 @@ pub(all) struct Options {
 pub fn Options::default() -> Self
 pub fn Options::get_json(Self, String) -> @json.Json
 
-pub struct Overlay {
-  mode : @mode.Mode
-  spec_name : String?
-  is_opaque : Bool
-  priority : Int32
-}
-pub fn Overlay::mode(Self) -> @mode.Mode
-
 pub struct PreparedSelection {
   cursors : @js.Node
   selection : @js.Node
@@ -746,19 +727,6 @@ pub struct ScrollToPos {
   to : @selection.Pos
   margin : Double
 }
-
-pub struct Token {
-  start : Int32
-  end : Int32
-  string : String
-  type_ : String?
-  state : &@mode.ModeState
-}
-pub fn Token::end(Self) -> Int32
-pub fn Token::start(Self) -> Int32
-pub fn Token::state(Self) -> &@mode.ModeState
-pub fn Token::string(Self) -> String
-pub fn Token::type_(Self) -> String?
 
 pub struct Touch {
   start : Double

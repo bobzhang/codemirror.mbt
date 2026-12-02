@@ -1,4 +1,18 @@
-// Syntax highlighting: running modes over lines.
+// Syntax highlighting: running modes over lines, with the per-line caches
+// (parse states and styles) and the frontiers that track them.
+
+///|
+pub(all) struct Overlay {
+  mode : @mode.Mode
+  spec_name : String?
+  is_opaque : Bool
+  priority : Int32
+}
+
+///|
+pub fn Overlay::mode(self : Overlay) -> @mode.Mode {
+  self.mode
+}
 
 ///|
 /// What highlighting needs from the editor that hosts the document: its
@@ -35,9 +49,6 @@ impl @mode.LineOracle for Context with fn look_ahead(self, n) {
 }
 
 ///|
-let overlay_suffix_re : @js.RegExp = @js.RegExp::new("( |^)overlay .*")
-
-///|
 impl @mode.LineOracle for Context with fn base_token(self, n) {
   guard self.base_tokens is Some(bt) else { return None }
   // base_token_pos indexes pairs.
@@ -48,9 +59,7 @@ impl @mode.LineOracle for Context with fn base_token(self, n) {
   if self.base_token_pos >= bt.ends.length() {
     return None
   }
-  let ty = bt.styles[self.base_token_pos].map(t => {
-    overlay_suffix_re.replace(t, "")
-  })
+  let ty = bt.styles[self.base_token_pos].map(strip_overlay_suffix)
   Some((ty, bt.ends[self.base_token_pos] - n))
 }
 
@@ -204,7 +213,7 @@ fn highlight_line(
 }
 
 ///|
-fn get_line_styles(
+pub fn get_line_styles(
   doc : Doc,
   cfg : HighlightConfig,
   line : Line,
@@ -382,7 +391,7 @@ pub fn Token::state(self : Token) -> &@mode.ModeState {
 }
 
 ///|
-fn take_token(
+pub fn take_token(
   doc : Doc,
   cfg : HighlightConfig,
   pos : Pos,
@@ -412,7 +421,7 @@ fn take_token(
 }
 
 ///|
-fn take_tokens(
+pub fn take_tokens(
   doc : Doc,
   cfg : HighlightConfig,
   line_n : Int32,
@@ -443,28 +452,16 @@ fn take_tokens(
 }
 
 ///|
-let line_class_re : @js.RegExp = @js.RegExp::new(
-  "(?:^|\\s+)line-(background-)?(\\S+)",
-)
-
-///|
 fn extract_line_classes(ty : String?, output : StyleClasses) -> String? {
   guard ty is Some(t) else { return None }
   let mut ty = t
   while true {
-    guard line_class_re.exec(ty) is Some(m) else { break }
-    ty = slice(ty, 0, end=m.index) + slice(ty, m.index + m.text().length())
-    let cls = m.group(2).unwrap_or("")
-    let is_bg = m.group(1) is Some(_)
+    guard next_line_class(ty) is Some((start, end, is_bg, cls)) else { break }
+    ty = js_slice(ty, 0, start) + js_slice(ty, end, ty.length())
     let cur = if is_bg { output.bg_class } else { output.text_class }
     let nw = match cur {
       None => cls
-      Some(c) =>
-        if @js.RegExp::new("(?:^|\\s)" + cls + "(?:$|\\s)").matches(c) {
-          c
-        } else {
-          c + " " + cls
-        }
+      Some(c) => if line_class_has(c, cls) { c } else { c + " " + cls }
     }
     if is_bg {
       output.bg_class = Some(nw)
@@ -596,7 +593,7 @@ fn find_start_line(
 }
 
 ///|
-fn retreat_frontier(doc : Doc, n : Int32) -> Unit {
+pub fn retreat_frontier(doc : Doc, n : Int32) -> Unit {
   doc.set_mode_frontier(imin(doc.mode_frontier, n))
   if doc.highlight_frontier < n - 10 {
     return
@@ -615,4 +612,16 @@ fn retreat_frontier(doc : Doc, n : Int32) -> Unit {
     line -= 1
   }
   doc.set_highlight_frontier(imin(doc.highlight_frontier, start))
+}
+
+///|
+/// The mode state before line `n`, as `getStateAfter(n - 1)` and smart
+/// indentation use it.
+pub fn state_before(
+  doc : Doc,
+  cfg : HighlightConfig,
+  n : Int32,
+  precise~ : Bool = false,
+) -> &@mode.ModeState {
+  get_context_before(doc, cfg, n, precise~).state
 }

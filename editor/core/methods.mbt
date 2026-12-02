@@ -373,7 +373,7 @@ pub fn Editor::get_state_after(
 ) -> &@mode.ModeState {
   let doc = self.doc
   let line = clip_line(doc, line.unwrap_or(doc.first + doc.size() - 1))
-  get_context_before(doc, highlight_config(self), line + 1, precise~).state
+  state_before(doc, highlight_config(self), line + 1, precise~)
 }
 
 ///|
