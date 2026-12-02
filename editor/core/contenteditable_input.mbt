@@ -81,7 +81,7 @@ fn ContentEditableInput::on_copy_cut(
   } else if !cm.options.line_wise_copy_cut {
     return
   } else {
-    let (text, ranges) = copyable_ranges(cm)
+    let (text, ranges) = @model.copyable_ranges(cm.doc)
     set_last_copied(true, text)
     if e.type_() == "cut" {
       cm.operation(() => {

@@ -44,7 +44,7 @@ fn TextareaInput::prepare_copy_cut(self : TextareaInput, e : @js.Event) -> Unit 
   } else if !cm.options.line_wise_copy_cut {
     return
   } else {
-    let (text, ranges) = copyable_ranges(cm)
+    let (text, ranges) = @model.copyable_ranges(cm.doc)
     set_last_copied(true, text)
     if e.type_() == "cut" {
       cm.doc.set_selections(ranges, scroll=false)
