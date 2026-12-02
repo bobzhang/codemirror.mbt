@@ -1,9 +1,5 @@
 import {
   "bobzhang/codemirror-lang/modes/haskell-literate" @shared,
-}
-
-#cfg(target="js")
-import {
   "bobzhang/codemirror/mode",
   "bobzhang/codemirror/modes/haskell",
 }
@@ -17,7 +13,3 @@ import {
 warnings = "-unused_package"
 
 supported_targets = "js+native+wasm-gc"
-
-options(
-  targets: { "editor.mbt": [ "js" ], "editor_wbtest.mbt": [ "js" ] },
-)
