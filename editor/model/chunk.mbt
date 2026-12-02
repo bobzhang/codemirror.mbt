@@ -107,8 +107,26 @@ fn Chunk::remove_inner(self : Chunk, at : Int32, n : Int32) -> Unit {
     let lines = []
     self.collapse(lines)
     let leaf = Chunk::leaf(lines)
+    let old = self.children
     self.children = [leaf]
     leaf.parent = Some(self)
+    for c in old {
+      c.release_subtree()
+    }
+  }
+}
+
+///|
+/// Unlink a discarded subtree's chunks from each other. Its lines have moved
+/// to another chunk, so nothing reaches it; on the native backend, which
+/// counts references, its parent/child links would otherwise keep it alive.
+fn Chunk::release_subtree(self : Chunk) -> Unit {
+  self.parent = None
+  if !self.is_leaf {
+    for c in self.children {
+      c.release_subtree()
+    }
+    self.children = []
   }
 }
 
