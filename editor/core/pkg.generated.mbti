@@ -21,7 +21,7 @@ pub fn all_option_names() -> Array[String]
 
 pub let android : Bool
 
-pub fn apply_text_input(Editor, String, Int32, Selection?, String?) -> Unit
+pub fn apply_text_input(Editor, String, Int32, @model.Selection?, String?) -> Unit
 
 pub let capture_right_click : Bool
 
@@ -137,7 +137,7 @@ pub let mobile : Bool
 
 pub fn normalize_key_map(KeyMap) -> KeyMap
 
-pub fn normalize_selection(Editor?, Array[@selection.Range], Int32) -> Selection
+pub fn normalize_selection(Editor?, Array[@selection.Range], Int32) -> @model.Selection
 
 pub fn operation(Editor, () -> Unit) -> () -> Unit
 
@@ -173,7 +173,7 @@ pub fn set_command_resolver((String) -> ((Editor) -> Unit raise)?) -> Unit
 
 pub fn set_keymap_resolver((String) -> KeyMap?) -> Unit
 
-pub fn set_selection(Doc, Selection, scroll? : Bool, origin? : String, bias? : Int32, clear_redo? : Bool) -> Unit
+pub fn set_selection(Doc, @model.Selection, scroll? : Bool, origin? : String, bias? : Int32, clear_redo? : Bool) -> Unit
 
 pub fn set_simple_selection(Doc, @selection.Pos, @selection.Pos, scroll? : Bool, origin? : String, bias? : Int32) -> Unit
 
@@ -181,9 +181,7 @@ pub fn signal_dom_event(Editor, @js.Event, override_? : String) -> Bool
 
 pub fn signal_dom_event_name(Editor, String) -> Bool
 
-pub fn[A] signal_later(Emitter[A], String, Array[A]) -> Unit
-
-pub fn simple_selection(@selection.Pos, head? : @selection.Pos) -> Selection
+pub fn[A] signal_later(@model.Emitter[A], String, Array[A]) -> Unit
 
 pub fn skip_extending_chars(String, Int32, Int32) -> Int32
 
@@ -350,7 +348,7 @@ pub struct Display {
   mut wheel_start_x : Double?
   mut wheel_start_y : Double
   mut shift : Bool
-  mut sel_for_context_menu : Selection?
+  mut sel_for_context_menu : @model.Selection?
   mut active_touch : Touch?
   mut gutter_specs : Array[GutterSpec]
   mut scrollbars : &Scrollbars?
@@ -359,7 +357,7 @@ pub struct Display {
   mut current_wheel_target : @js.Node?
   mut detecting_select_all : Int32
   mut drag_cursor : @js.Node?
-  emitter : Emitter[EvArg]
+  emitter : @model.Emitter[EvArg]
 }
 pub fn Display::bar_height(Self) -> Double
 pub fn Display::bar_width(Self) -> Double
@@ -396,7 +394,7 @@ pub struct DisplayUpdate {
   old_display_width : Double
   mut force : Bool
   mut dims : Dimensions
-  events : Array[(Emitter[EvArg], String, Array[EvArg])]
+  events : Array[(@model.Emitter[EvArg], String, Array[EvArg])]
 }
 
 pub struct Doc {
@@ -408,7 +406,7 @@ pub struct Doc {
   mut clean_generation : Int32
   mut mode_frontier : Int32
   mut highlight_frontier : Int32
-  mut sel : Selection
+  mut sel : @model.Selection
   mut history : History
   id : Int32
   mut mode_option : @mode.ModeSpec
@@ -418,7 +416,7 @@ pub struct Doc {
   mut extending : Bool
   mut host : &DocHost?
   mut linked : Array[DocLink]
-  emitter : Emitter[DocEvArg]
+  emitter : @model.Emitter[DocEvArg]
 }
 pub fn Doc::add_line_class(Self, LineRef, String, String) -> Line?
 pub fn Doc::add_line_widget(Self, LineRef, ViewNode, cover_gutter? : Bool, no_h_scroll? : Bool, above? : Bool, handle_mouse_events? : Bool, insert_at? : Int32, class_name? : String, height? : Double) -> LineWidget
@@ -430,7 +428,7 @@ pub fn Doc::clip_pos(Self, @selection.Pos) -> @selection.Pos
 pub fn Doc::copy(Self, copy_history? : Bool) -> Self
 pub fn Doc::direction(Self) -> String
 pub fn Doc::each_line(Self, (Line) -> Unit) -> Unit
-pub fn Doc::emitter(Self) -> Emitter[DocEvArg]
+pub fn Doc::emitter(Self) -> @model.Emitter[DocEvArg]
 pub fn Doc::extend_selection(Self, @selection.Pos, other? : @selection.Pos, scroll? : Bool, origin? : String) -> Unit
 pub fn Doc::extend_selections(Self, Array[@selection.Pos], scroll? : Bool, origin? : String) -> Unit
 pub fn Doc::extend_selections_by(Self, (@selection.Range) -> @selection.Pos, scroll? : Bool, origin? : String, bias? : Int32) -> Unit
@@ -484,7 +482,7 @@ pub fn Doc::replace_selection(Self, String, collapse? : String, origin? : String
 pub fn Doc::replace_selections(Self, Array[String], collapse? : String, origin? : String) -> Unit
 pub fn Doc::scroll_left(Self) -> Double
 pub fn Doc::scroll_top(Self) -> Double
-pub fn Doc::selection(Self) -> Selection
+pub fn Doc::selection(Self) -> @model.Selection
 pub fn Doc::set_bookmark(Self, @selection.Pos, widget? : ViewNode, insert_left? : Bool, shared? : Bool, handle_mouse_events? : Bool) -> TextMarker
 pub fn Doc::set_cursor(Self, @selection.Pos, scroll? : Bool, origin? : String, bias? : Int32) -> Unit
 pub fn Doc::set_direction(Self, String) -> Unit
@@ -536,7 +534,7 @@ pub struct Editor {
   display : Display
   state : EditorState
   mut cur_op : Operation?
-  emitter : Emitter[EvArg]
+  emitter : @model.Emitter[EvArg]
 }
 pub fn Editor::add_key_map(Self, KeyMap, bottom? : Bool) -> Unit
 pub fn Editor::add_key_map_named(Self, String, bottom? : Bool) -> Unit
@@ -557,7 +555,7 @@ pub fn Editor::default_char_width(Self) -> Double
 pub fn Editor::default_text_height(Self) -> Double
 pub fn Editor::delete_h(Self, Int32, String) -> Unit
 pub fn Editor::display(Self) -> Display
-pub fn Editor::emitter(Self) -> Emitter[EvArg]
+pub fn Editor::emitter(Self) -> @model.Emitter[EvArg]
 pub fn Editor::end_operation(Self) -> Unit
 pub fn Editor::exec_command(Self, String) -> Unit raise
 pub fn Editor::extend_selection(Self, @selection.Pos, other? : @selection.Pos, scroll? : Bool, origin? : String) -> Unit
@@ -686,16 +684,6 @@ pub fn EditorState::key_seq(Self) -> String?
 pub fn EditorState::overlays(Self) -> Array[Overlay]
 pub fn EditorState::overwrite(Self) -> Bool
 
-pub struct Emitter[A] {
-  handlers : Map[String, Array[(Array[A]) -> Unit]]
-}
-pub fn[A] Emitter::get_handlers(Self[A], String) -> Array[(Array[A]) -> Unit]
-pub fn[A] Emitter::has_handler(Self[A], String) -> Bool
-pub fn[A] Emitter::new() -> Self[A]
-pub fn[A] Emitter::off(Self[A], String, (Array[A]) -> Unit) -> Unit
-pub fn[A] Emitter::on(Self[A], String, (Array[A]) -> Unit) -> Unit
-pub fn[A] Emitter::signal(Self[A], String, Array[A]) -> Unit
-
 pub(all) enum EvArg {
   Ed(Editor)
   DocArg(Doc)
@@ -735,7 +723,7 @@ pub fn HistChange::text(Self) -> Array[String]
 pub fn HistChange::to(Self) -> @selection.Pos
 
 pub(all) enum HistEvent {
-  Sel(Selection)
+  Sel(@model.Selection)
   Changes(ChangeEvent)
 }
 
@@ -795,9 +783,9 @@ pub struct Line {
   mut marked_spans : Array[MarkedSpan]?
   mut height : Double
   mut parent : Chunk?
-  mut state_after : SavedContext?
-  mut styles : LineStyles?
-  mut style_classes : StyleClasses?
+  mut state_after : @model.SavedContext?
+  mut styles : @model.LineStyles?
+  mut style_classes : @model.StyleClasses?
   mut order : @model.BidiOrder
   mut gutter_markers : Map[String, ViewNode]?
   mut text_class : String?
@@ -805,10 +793,10 @@ pub struct Line {
   mut wrap_class : String?
   mut gutter_class : String?
   mut widgets : Array[LineWidget]?
-  mut emitter : Emitter[DocEvArg]?
+  mut emitter : @model.Emitter[DocEvArg]?
 }
 pub fn Line::bg_class(Self) -> String?
-pub fn Line::emitter(Self) -> Emitter[DocEvArg]
+pub fn Line::emitter(Self) -> @model.Emitter[DocEvArg]
 pub fn Line::gutter_class(Self) -> String?
 pub fn Line::gutter_markers(Self) -> Map[String, ViewNode]?
 pub fn Line::height(Self) -> Double
@@ -868,12 +856,6 @@ pub(all) enum LineRef {
   Handle(Line)
 }
 
-pub struct LineStyles {
-  mode_gen : Int32
-  ends : Array[Int32]
-  styles : Array[String?]
-}
-
 pub struct LineView {
   line : Line
   rest : Array[Line]?
@@ -905,7 +887,7 @@ pub struct LineWidget {
   handle_mouse_events : Bool
   insert_at : Int32?
   class_name : String?
-  emitter : Emitter[DocEvArg]
+  emitter : @model.Emitter[DocEvArg]
 }
 pub fn LineWidget::above(Self) -> Bool
 pub fn LineWidget::changed(Self) -> Unit
@@ -913,7 +895,7 @@ pub fn LineWidget::class_name(Self) -> String?
 pub fn LineWidget::clear(Self) -> Unit
 pub fn LineWidget::cover_gutter(Self) -> Bool
 pub fn LineWidget::doc(Self) -> Doc
-pub fn LineWidget::emitter(Self) -> Emitter[DocEvArg]
+pub fn LineWidget::emitter(Self) -> @model.Emitter[DocEvArg]
 pub fn LineWidget::handle_mouse_events(Self) -> Bool
 pub fn LineWidget::height(Self) -> Double?
 pub fn LineWidget::insert_at(Self) -> Int32?
@@ -1093,11 +1075,6 @@ pub struct PreparedSelection {
   mut focus : Bool
 }
 
-pub struct SavedContext {
-  state : &@mode.ModeState
-  look_ahead : Int32
-}
-
 #derive(@debug.Debug)
 pub struct ScrollInfo {
   left : Double
@@ -1127,26 +1104,6 @@ pub struct ScrollToPos {
   margin : Double
 }
 
-pub struct Selection {
-  ranges : Array[@selection.Range]
-  prim_index : Int32
-  mut copied : Bool
-}
-pub fn Selection::contains(Self, @selection.Pos, end? : @selection.Pos) -> Int32
-pub fn Selection::deep_copy(Self) -> Self
-pub fn Selection::equals(Self, Self) -> Bool
-pub fn Selection::from_ranges(Array[@selection.Range], Int32) -> Self
-pub fn Selection::new(Array[@selection.Range], Int32) -> Self
-pub fn Selection::prim_index(Self) -> Int32
-pub fn Selection::primary(Self) -> @selection.Range
-pub fn Selection::ranges(Self) -> Array[@selection.Range]
-pub fn Selection::something_selected(Self) -> Bool
-
-pub struct StyleClasses {
-  mut bg_class : String?
-  mut text_class : String?
-}
-
 pub struct TextMarker {
   lines : Array[Line]
   type_ : String
@@ -1158,12 +1115,12 @@ pub struct TextMarker {
   mut parent : TextMarker?
   mut shared_markers : Array[TextMarker]?
   mut primary : TextMarker?
-  emitter : Emitter[DocEvArg]
+  emitter : @model.Emitter[DocEvArg]
 }
 pub fn TextMarker::changed(Self) -> Unit
 pub fn TextMarker::clear(Self) -> Unit
 pub fn TextMarker::doc(Self) -> Doc
-pub fn TextMarker::emitter(Self) -> Emitter[DocEvArg]
+pub fn TextMarker::emitter(Self) -> @model.Emitter[DocEvArg]
 pub fn TextMarker::explicitly_cleared(Self) -> Bool
 pub fn TextMarker::find(Self) -> (@selection.Pos, @selection.Pos)?
 pub fn TextMarker::find_line(Self, Int32) -> (Line, Int32)?

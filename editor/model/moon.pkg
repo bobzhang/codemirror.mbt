@@ -1,4 +1,5 @@
 import {
+  "bobzhang/codemirror/mode",
   "bobzhang/codemirror/selection",
   "bobzhang/codemirror-lang/tokenizer",
 }

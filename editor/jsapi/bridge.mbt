@@ -169,7 +169,7 @@ fn hist_events_of(v : JsVal) -> Array[@core.HistEvent] {
     if !e.get("ranges").is_nullish() {
       let p = e.get("primIndex")
       Sel(
-        @core.Selection::from_ranges(
+        @model.Selection::from_ranges(
           ranges_of(e.get("ranges")),
           if p.is_number() {
             p.as_int()
@@ -460,7 +460,7 @@ let listeners_key : String = "__mbListeners"
 ///|
 /// The emitter of a document, line, marker or line widget (`kind` is not
 /// "editor").
-fn doc_emitter_of(kind : String, mb : JsVal) -> @core.Emitter[@core.DocEvArg] {
+fn doc_emitter_of(kind : String, mb : JsVal) -> @model.Emitter[@core.DocEvArg] {
   match kind {
     "doc" => doc_of(mb).emitter()
     "marker" => marker_of(mb).emitter()

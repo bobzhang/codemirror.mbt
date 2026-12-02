@@ -23,29 +23,6 @@ pub struct Line {
 }
 
 ///|
-/// The highlighting info for a line: a mode generation followed by
-/// (end, style) pairs.
-pub struct LineStyles {
-  mode_gen : Int32
-  ends : Array[Int32]
-  styles : Array[String?]
-}
-
-///|
-pub struct StyleClasses {
-  mut bg_class : String?
-  mut text_class : String?
-}
-
-///|
-/// A saved highlighting state, with the number of lines the mode looked
-/// ahead when producing it.
-pub struct SavedContext {
-  state : &@mode.ModeState
-  look_ahead : Int32
-}
-
-///|
 /// A node in the document B-tree. Leaves hold lines, branches hold chunks.
 pub struct Chunk {
   is_leaf : Bool
@@ -177,13 +154,6 @@ pub struct LineWidget {
 }
 
 ///|
-pub struct Selection {
-  ranges : Array[Range]
-  prim_index : Int32
-  mut copied : Bool
-}
-
-///|
 /// A change, as passed to `make_change` and reported in change events.
 pub struct ChangeObj {
   mut from : Pos
@@ -312,9 +282,3 @@ pub(all) enum DocEvArg {
 ///|
 /// A handler for the events of documents, lines, markers and line widgets.
 pub type DocHandler = (Array[DocEvArg]) -> Unit
-
-///|
-/// Event handlers by event type, called with arguments of type `A`.
-pub struct Emitter[A] {
-  handlers : Map[String, Array[(Array[A]) -> Unit]]
-}

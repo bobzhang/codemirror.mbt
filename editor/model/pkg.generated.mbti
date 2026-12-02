@@ -2,6 +2,7 @@
 package "bobzhang/codemirror/model"
 
 import {
+  "bobzhang/codemirror/mode",
   "bobzhang/codemirror/selection",
   "moonbitlang/core/debug",
   "moonbitlang/core/ref",
@@ -15,6 +16,12 @@ pub let bidi_other : @ref.Ref[Int32?]
 pub fn get_bidi_part_at(Array[BidiSpan], Int32, @selection.Sticky?) -> Int32?
 
 pub fn iterate_bidi_sections(BidiOrder, Int32, Int32, (Int32, Int32, String, Int32) -> Unit) -> Unit
+
+pub fn normalize_ranges(Array[@selection.Range], Int32, Bool) -> Selection
+
+pub fn rebase_hist_selection(Selection, Int32, Int32, Int32) -> Selection
+
+pub fn simple_selection(@selection.Pos, head? : @selection.Pos) -> Selection
 
 // Errors
 
@@ -32,6 +39,47 @@ pub struct BidiSpan {
   mut to : Int32
 }
 pub fn BidiSpan::new(Int32, Int32, Int32) -> Self
+
+pub struct Emitter[A] {
+  handlers : Map[String, Array[(Array[A]) -> Unit]]
+}
+pub fn[A] Emitter::get_handlers(Self[A], String) -> Array[(Array[A]) -> Unit]
+pub fn[A] Emitter::has_handler(Self[A], String) -> Bool
+pub fn[A] Emitter::new() -> Self[A]
+pub fn[A] Emitter::off(Self[A], String, (Array[A]) -> Unit) -> Unit
+pub fn[A] Emitter::on(Self[A], String, (Array[A]) -> Unit) -> Unit
+pub fn[A] Emitter::signal(Self[A], String, Array[A]) -> Unit
+
+pub(all) struct LineStyles {
+  mode_gen : Int32
+  ends : Array[Int32]
+  styles : Array[String?]
+}
+
+pub(all) struct SavedContext {
+  state : &@mode.ModeState
+  look_ahead : Int32
+}
+
+pub struct Selection {
+  ranges : Array[@selection.Range]
+  prim_index : Int32
+  copied : Bool
+}
+pub fn Selection::contains(Self, @selection.Pos, end? : @selection.Pos) -> Int32
+pub fn Selection::deep_copy(Self) -> Self
+pub fn Selection::equals(Self, Self) -> Bool
+pub fn Selection::from_ranges(Array[@selection.Range], Int32) -> Self
+pub fn Selection::new(Array[@selection.Range], Int32) -> Self
+pub fn Selection::prim_index(Self) -> Int32
+pub fn Selection::primary(Self) -> @selection.Range
+pub fn Selection::ranges(Self) -> Array[@selection.Range]
+pub fn Selection::something_selected(Self) -> Bool
+
+pub(all) struct StyleClasses {
+  mut bg_class : String?
+  mut text_class : String?
+}
 
 // Type aliases
 

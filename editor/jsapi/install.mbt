@@ -234,7 +234,7 @@ fn cur_op_to(cm : @core.Editor) -> JsVal {
 }
 
 ///|
-fn sel_to(s : @core.Selection) -> JsVal {
+fn sel_to(s : @model.Selection) -> JsVal {
   // Preserve identity: selections are immutable, so cache the JS object.
   let holder = JsVal::wrap(s)
   let cached = holder.get("__js")

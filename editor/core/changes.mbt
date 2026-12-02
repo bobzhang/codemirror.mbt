@@ -395,66 +395,6 @@ fn replace_range_inner(
 // Rebasing/resetting history to deal with externally-sourced changes
 
 ///|
-fn rebase_hist_sel_single(
-  pos : Pos,
-  from : Int32,
-  to : Int32,
-  diff : Int32,
-  copy~ : Bool,
-) -> Pos {
-  if to < pos.line && diff != 0 {
-    Pos::new(pos.line + diff, pos.ch)
-  } else if from < pos.line && pos.line <= to {
-    Pos::new(from, 0)
-  } else if copy {
-    copy_pos(pos)
-  } else {
-    pos
-  }
-}
-
-///|
-fn rebase_hist_selection(
-  sub : Selection,
-  from : Int32,
-  to : Int32,
-  diff : Int32,
-) -> Selection {
-  fn rebase(pos : Pos, copy : Bool) {
-    rebase_hist_sel_single(pos, from, to, diff, copy~)
-  }
-  if !sub.copied {
-    let ranges = sub.ranges.map(r => {
-      Range::new(rebase(r.anchor, true), rebase(r.head, true))
-    })
-    return { ranges, prim_index: sub.prim_index, copied: true, }
-  }
-  if from == to && diff == 0 {
-    return sub
-  }
-  let mut ranges = sub.ranges
-  for k, range in sub.ranges {
-    let anchor = rebase(range.anchor, false)
-    let head = rebase(range.head, false)
-    if !physical_equal(anchor, range.anchor) ||
-      !physical_equal(head, range.head) {
-      if physical_equal(ranges, sub.ranges) {
-        ranges = ranges.copy()
-      }
-      let updated = Range::new(anchor, head)
-      if range.goal_column is Some(goal) {
-        updated.set_goal_column(goal)
-      }
-      ranges[k] = updated
-    }
-  }
-  if physical_equal(ranges, sub.ranges) {
-    return sub
-  }
-  { ..sub, ranges, }
-}
-
-///|
 /// Tries to rebase an array of history events given a change in the
 /// document. If the change touches the same lines as the event, the event,
 /// and everything 'behind' it, is discarded.

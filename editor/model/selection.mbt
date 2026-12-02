@@ -3,7 +3,14 @@
 // indicates which one is the primary selection.
 
 ///|
-using @selection {type Range}
+pub struct Selection {
+  ranges : Array[Range]
+  prim_index : Int32
+  copied : Bool
+}
+
+///|
+using @selection {type Pos, type Range, cmp, copy_pos, equal_cursor_pos}
 
 ///|
 pub fn Selection::new(ranges : Array[Range], prim_index : Int32) -> Selection {
@@ -77,7 +84,7 @@ pub fn Selection::contains(self : Selection, pos : Pos, end? : Pos) -> Int32 {
 ///|
 /// `normalize_selection` with the editor's `selectionsMayTouch` option given
 /// directly.
-fn normalize_ranges(
+pub fn normalize_ranges(
   ranges : Array[Range],
   prim_index : Int32,
   may_touch : Bool,
@@ -93,4 +100,72 @@ fn normalize_ranges(
 ///|
 pub fn simple_selection(anchor : Pos, head? : Pos) -> Selection {
   Selection::new([Range::new(anchor, head.unwrap_or(anchor))], 0)
+}
+
+///|
+pub fn Selection::from_ranges(
+  ranges : Array[Range],
+  prim_index : Int32,
+) -> Selection {
+  Selection::new(ranges, prim_index)
+}
+
+///|
+fn rebase_hist_sel_single(
+  pos : Pos,
+  from : Int32,
+  to : Int32,
+  diff : Int32,
+  copy~ : Bool,
+) -> Pos {
+  if to < pos.line && diff != 0 {
+    Pos::new(pos.line + diff, pos.ch)
+  } else if from < pos.line && pos.line <= to {
+    Pos::new(from, 0)
+  } else if copy {
+    copy_pos(pos)
+  } else {
+    pos
+  }
+}
+
+///|
+pub fn rebase_hist_selection(
+  sub : Selection,
+  from : Int32,
+  to : Int32,
+  diff : Int32,
+) -> Selection {
+  fn rebase(pos : Pos, copy : Bool) {
+    rebase_hist_sel_single(pos, from, to, diff, copy~)
+  }
+  if !sub.copied {
+    let ranges = sub.ranges.map(r => {
+      Range::new(rebase(r.anchor, true), rebase(r.head, true))
+    })
+    return { ranges, prim_index: sub.prim_index, copied: true, }
+  }
+  if from == to && diff == 0 {
+    return sub
+  }
+  let mut ranges = sub.ranges
+  for k, range in sub.ranges {
+    let anchor = rebase(range.anchor, false)
+    let head = rebase(range.head, false)
+    if !physical_equal(anchor, range.anchor) ||
+      !physical_equal(head, range.head) {
+      if physical_equal(ranges, sub.ranges) {
+        ranges = ranges.copy()
+      }
+      let updated = Range::new(anchor, head)
+      if range.goal_column is Some(goal) {
+        updated.set_goal_column(goal)
+      }
+      ranges[k] = updated
+    }
+  }
+  if physical_equal(ranges, sub.ranges) {
+    return sub
+  }
+  { ..sub, ranges, }
 }
