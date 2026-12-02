@@ -44,20 +44,20 @@ fn lookup_key_for_editor(
   handle : (KeyBinding[Editor]) -> Bool,
 ) -> LookupResult? {
   for m in cm.state.key_maps {
-    match lookup_key(name, Inline(m), handle, cm) {
+    match lookup_key(key_maps, name, Inline(m), handle, cm) {
       Some(r) => return Some(r)
       None => ()
     }
   }
   match cm.options.extra_keys {
     Some(ek) =>
-      match lookup_key(name, Inline(ek), handle, cm) {
+      match lookup_key(key_maps, name, Inline(ek), handle, cm) {
         Some(r) => return Some(r)
         None => ()
       }
     None => ()
   }
-  lookup_key(name, Named(cm.options.key_map), handle, cm)
+  lookup_key(key_maps, name, Named(cm.options.key_map), handle, cm)
 }
 
 ///|
@@ -124,9 +124,6 @@ fn dispatch_key_inner(
 }
 
 ///|
-let go_cmd_re : @js.RegExp = @js.RegExp::new("^go[A-Z]")
-
-///|
 /// Handle a key from the keydown event.
 fn handle_key_binding(cm : Editor, e : @js.Event) -> Bool {
   guard key_name(e, no_shift=true) is Some(name) else { return false }
@@ -137,7 +134,7 @@ fn handle_key_binding(cm : Editor, e : @js.Event) -> Bool {
     dispatch_key(cm, "Shift-" + name, e, b => do_handle_binding(cm, b, true)) ||
     dispatch_key(cm, name, e, b => {
       match b {
-        Cmd(n) if go_cmd_re.matches(n) => do_handle_binding(cm, b, false)
+        Cmd(n) if is_motion_command(n) => do_handle_binding(cm, b, false)
         _ => false
       }
     })

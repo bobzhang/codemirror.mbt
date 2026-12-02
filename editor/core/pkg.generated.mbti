@@ -91,6 +91,8 @@ pub let ios : Bool
 
 pub fn is_extending_char(String) -> Bool
 
+pub fn is_motion_command(String) -> Bool
+
 pub fn is_word_char(String, helper? : @js.RegExp) -> Bool
 
 pub fn is_word_char_basic(String) -> Bool
@@ -102,6 +104,8 @@ pub fn key_map_names() -> Array[String]
 pub fn key_name(@js.Event, no_shift? : Bool) -> String?
 
 pub fn key_name_of_code(Int32) -> String?
+
+pub fn[H] lookup_key(KeyMapTable[H], String, KeyMapRef[H], (KeyBinding[H]) -> Bool, H) -> LookupResult?
 
 pub let mac : Bool
 
@@ -595,6 +599,12 @@ pub struct LineView {
   mut alignable : Array[@js.Node]?
   mut line_n : Int32
   mut built : LineBuilder?
+}
+
+pub(all) enum LookupResult {
+  Nothing
+  MultiKey
+  Handled
 }
 
 pub struct MeasureResult {

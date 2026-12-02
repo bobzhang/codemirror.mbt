@@ -57,11 +57,6 @@ pub fn set_keymap_resolver(f : (String) -> KeyMap[Editor]?) -> Unit {
 }
 
 ///|
-fn get_key_map(r : KeyMapRef[Editor]) -> KeyMap[Editor]? {
-  key_maps.resolve(r)
-}
-
-///|
 fn init_default_keymaps() -> Unit {
   define_key_map(
     "basic",
@@ -280,22 +275,31 @@ pub fn[H] normalize_key_map(keymap : KeyMap[H]) -> KeyMap[H] {
 }
 
 ///|
-priv enum LookupResult {
+/// What looking a key up found. `None` (no result) means the key is not
+/// bound anywhere along the maps, so lookup continues with the next map.
+pub(all) enum LookupResult {
+  /// A disabled binding: lookup stops, and the host's default action runs.
   Nothing
+  /// The first key of a sequence: the host waits for the next key.
   MultiKey
+  /// A binding handled the key.
   Handled
 }
 
 ///|
-fn lookup_key(
+/// Look a key up in a key map and its fallthrough maps (names resolved in
+/// `table` on each visit), offering each binding found to `handle`, which
+/// returns whether it handled the key.
+pub fn[H] lookup_key(
+  table : KeyMapTable[H],
   key : String,
-  map : KeyMapRef[Editor],
-  handle : (KeyBinding[Editor]) -> Bool,
-  cm : Editor,
+  map : KeyMapRef[H],
+  handle : (KeyBinding[H]) -> Bool,
+  host : H,
 ) -> LookupResult? {
-  guard get_key_map(map) is Some(map) else { return None }
+  guard table.resolve(map) is Some(map) else { return None }
   let found = match map.call {
-    Some(c) => c(key, cm)
+    Some(c) => c(key, host)
     None => map.bindings.get(key)
   }
   match found {
@@ -309,12 +313,24 @@ fn lookup_key(
     None => map.fallthrough
   }
   for f in fallthrough {
-    match lookup_key(key, f, handle, cm) {
+    match lookup_key(table, key, f, handle, host) {
       Some(r) => return Some(r)
       None => ()
     }
   }
   None
+}
+
+///|
+/// Whether a command is a cursor motion (its name starts with "go" and an
+/// ASCII capital), which Shift turns into selection extension when no
+/// `Shift-` binding handles the key.
+pub fn is_motion_command(name : String) -> Bool {
+  name.length() >= 3 &&
+  name.code_unit_at(0) == 'g' &&
+  name.code_unit_at(1) == 'o' &&
+  name.code_unit_at(2) >= 'A' &&
+  name.code_unit_at(2) <= 'Z'
 }
 
 ///|
