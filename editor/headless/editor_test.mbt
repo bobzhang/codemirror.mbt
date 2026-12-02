@@ -719,3 +719,75 @@ test "a nonpositive tab size is 8 for the mode too" {
     ),
   )
 }
+
+///|
+test "a marker listener's edit is an operation with its own events" {
+  let ed = @headless.Editor::new("ab\ncd")
+  let m = ed
+    .doc()
+    .mark_text(@selection.Pos::new(1, 0), @selection.Pos::new(1, 1))
+  let seen = []
+  ignore(ed.doc().on("change", _ => seen.push(ed.doc().get_value())))
+  ignore(
+    m.on("hide", _ => ed.doc().replace_range("!", @selection.Pos::new(0, 0))),
+  )
+  ed.operation(() => {
+    ed
+    .doc()
+    .replace_range("", @selection.Pos::new(0, 2), to=@selection.Pos::new(1, 2))
+  })
+  debug_inspect(
+    seen,
+    content=(
+      #|["ab", "!ab"]
+    ),
+  )
+}
+
+///|
+test "a fold's first line hides when an edit to its end covers it" {
+  let ed = @headless.Editor::new("a\nbx\nc")
+  ignore(
+    ed
+    .doc()
+    .mark_text(
+      @selection.Pos::new(0, 0),
+      @selection.Pos::new(1, 1),
+      options=@model.MarkOptions::new(
+        collapsed=true,
+        inclusive_left=true,
+        inclusive_right=true,
+      ),
+    ),
+  )
+  let before = ed.doc().height()
+  ed.operation(() => {
+    ed
+    .doc()
+    .replace_range("", @selection.Pos::new(1, 1), to=@selection.Pos::new(1, 2))
+  })
+  debug_inspect(
+    (before, ed.doc().height()),
+    content=(
+      #|(32, 16)
+    ),
+  )
+}
+
+///|
+test "highlighting first does not change indentation with a bad tab size" {
+  let ed = @headless.Editor::new(
+    "func f() {\n\tif x {\n",
+    mode=@mode.ModeSpec::new("text/x-go"),
+    config=@mode.ModeConfig::new(tab_size=-1, indent_unit=8),
+  )
+  ignore(ed.session().highlight_to(3, max_lines=10))
+  ed.doc().set_cursor(@selection.Pos::new(2, 0))
+  ed.exec_command("indentAuto")
+  inspect(
+    ed.doc().get_line(2).unwrap().length(),
+    content=(
+      #|16
+    ),
+  )
+}

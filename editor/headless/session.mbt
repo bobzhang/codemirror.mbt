@@ -29,7 +29,7 @@ pub fn Session::new(
   let session = {
     doc: @model.Doc::new(text, mode~),
     spec: mode,
-    config,
+    config: with_tab_fallback(config),
     mode_gen: 0,
   }
   session.install_mode()
@@ -52,7 +52,7 @@ pub fn Session::set_mode(
 ) -> Unit {
   self.spec = spec
   match config {
-    Some(c) => self.config = c
+    Some(c) => self.config = with_tab_fallback(c)
     None => ()
   }
   self.install_mode()
@@ -149,4 +149,15 @@ pub fn Session::line_spans(
 /// timer callback, not right after an edit.
 pub fn Session::dispose(self : Session) -> Unit {
   self.doc.dispose()
+}
+
+///|
+/// The configuration with a tab width that is not positive read as 8, as
+/// `StringStream` reads 0: highlighting, modes and the layout then agree.
+fn with_tab_fallback(config : @mode.ModeConfig) -> @mode.ModeConfig {
+  if config.tab_size > 0 {
+    config
+  } else {
+    { ..config, tab_size: 8, }
+  }
 }

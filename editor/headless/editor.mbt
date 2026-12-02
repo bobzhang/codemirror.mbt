@@ -6,9 +6,11 @@
 // surrogate pair is one cell, and an extending character takes none). Text is
 // laid out in storage order: right-to-left runs are not reordered (while the
 // commands' notions of a visual line end still follow bidi order). Folded
-// lines take no room, but text folded within a line is still measured.
-// Headless editors share operation groups with each other; inside a browser
-// editor's operation, a headless one only shares its batch of events.
+// lines take no room, but a row is measured as its first line's text alone
+// (text folded within a line, or the rest of a row that a fold joins, is not
+// laid out), and line widgets add height but are not hit-tested. Headless
+// editors share operation groups with each other; inside a browser editor's
+// operation a headless one shares its batch of events, but not the reverse.
 //
 // The host turns its own input into key names and text: `press_key` for a
 // key chord (CodeMirror's names, such as "Ctrl-Left", with Shift passed
@@ -266,14 +268,18 @@ pub fn Editor::is_read_only(self : Editor) -> Bool {
 /// Run `f` in one operation, with edits suppressed if the editor is
 /// read-only.
 fn Editor::run_edit(self : Editor, f : () -> Unit raise) -> Unit raise {
-  let prev = self.ops.suppress
-  if self.is_read_only() {
-    self.ops.suppress = true
-  }
-  defer {
-    self.ops.suppress = prev
-  }
-  self.ops.run_raise(f)
+  self.ops.run_raise(() => {
+    // Only for the command itself: listeners at the operation's end may
+    // still edit, as they can after a key.
+    let prev = self.ops.suppress
+    if self.is_read_only() {
+      self.ops.suppress = true
+    }
+    defer {
+      self.ops.suppress = prev
+    }
+    f()
+  })
 }
 
 ///|

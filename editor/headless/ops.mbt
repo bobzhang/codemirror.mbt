@@ -111,21 +111,35 @@ fn Ops::start(self : Ops) -> Unit {
 fn Ops::finish(self : Ops) -> Unit {
   if self.depth == 1 && self.owner {
     guard current_group.val is Some(group) else { abort("no group") }
-    let batch = group.batch
-    let mut i = 0
-    while i < batch.length() {
-      batch[i]()
-      i += 1
+    // Deliver the deferred events inside the group; close it even if a
+    // listener throws (on JavaScript), as the browser editor does.
+    {
+      defer {
+        for host in group.members {
+          host.in_group = false
+        }
+        self.owner = false
+        self.depth -= 1
+        current_group.val = None
+        @model.set_deferred_batch(None)
+      }
+      let batch = group.batch
+      let mut i = 0
+      while i < batch.length() {
+        batch[i]()
+        i += 1
+      }
     }
+    // Then report markers the edits hid or showed, outside the group, so
+    // that a listener's edits run as operations of their own.
     for host in group.members {
       host.report_markers()
     }
-    for host in group.members {
-      host.in_group = false
-    }
-    self.owner = false
-    current_group.val = None
-    @model.set_deferred_batch(None)
+    return
+  }
+  if self.depth == 1 && !self.in_group {
+    // In a browser editor's operation (its batch borrowed): report now.
+    self.report_markers()
   }
   self.depth -= 1
 }
@@ -134,20 +148,23 @@ fn Ops::finish(self : Ops) -> Unit {
 /// Signal `hide` and `unhide` on markers whose last line the operation
 /// removed or restored, as the browser editor does.
 fn Ops::report_markers(self : Ops) -> Unit {
-  for m in self.maybe_hidden {
-    if m.lines().length() == 0 {
-      m.emitter().signal("hide", [])
-    }
-  }
-  for m in self.maybe_unhidden {
-    if m.lines().length() > 0 {
-      m.emitter().signal("unhide", [])
-    }
-  }
+  // Take the lists first: a listener's edits may report markers again.
+  let hidden = self.maybe_hidden.copy()
+  let unhidden = self.maybe_unhidden.copy()
   self.maybe_hidden.clear()
   self.maybe_hidden.shrink_to_fit()
   self.maybe_unhidden.clear()
   self.maybe_unhidden.shrink_to_fit()
+  for m in hidden {
+    if m.lines().length() == 0 {
+      m.emitter().signal("hide", [])
+    }
+  }
+  for m in unhidden {
+    if m.lines().length() > 0 {
+      m.emitter().signal("unhide", [])
+    }
+  }
 }
 
 ///|
@@ -361,7 +378,10 @@ impl @model.DocHost for Ops with fn apply_change(self, change, spans) {
   guard self.doc is Some(doc) else { return }
   @model.update_doc(doc, change, spans, Some(_ => self.line_height))
   // Then the changed lines' real heights, once every restored mark is
-  // attached again (a fold is only known whole then).
+  // attached again (a fold is only known whole then), and that of the
+  // fold's first line, which an edit to its end can hide or reveal.
+  let start = @model.visual_line(@model.get_line(doc, change.from.line))
+  @model.update_line_height(start, self.line_height_of(doc, start))
   let from = change.from.line
   doc.iter_range(from, from + change.text.length(), line => {
     @model.update_line_height(line, self.line_height_of(doc, line))
