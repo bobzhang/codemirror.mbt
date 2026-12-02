@@ -58,6 +58,7 @@ pub fn Editor::press_key(Self, String, shift? : Bool) -> @commands.KeyDispatchRe
 pub fn Editor::session(Self) -> Session
 pub fn Editor::set_extra_keys(Self, @commands.KeyMap[Self]?) -> Unit
 pub fn Editor::set_key_map(Self, String) -> Unit
+pub fn Editor::set_shift(Self, Bool) -> Unit
 pub fn Editor::take_error(Self) -> Error?
 pub fn Editor::type_char(Self, String) -> Bool
 pub impl @commands.CommandHost for Editor

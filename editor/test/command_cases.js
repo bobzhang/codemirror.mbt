@@ -100,19 +100,36 @@ function commandState(cm, prevented) {
   return state
 }
 
+// An editor for a fixture: plain text unless the fixture names a mode
+// available on every backend (so the transcripts can be replayed
+// headlessly), a fixed monospace font and viewport.
+function commandEditor(place, fixture) {
+  const cm = CodeMirror(place, Object.assign({value: fixture.value, mode: "text/plain", keyMap: "pcDefault",
+    inputStyle: "contenteditable", indentUnit: 2, tabSize: 4}, fixture.options || {}))
+  const wrapper = cm.getWrapperElement()
+  wrapper.style.fontFamily = "monospace"
+  wrapper.style.fontSize = "14px"
+  wrapper.style.lineHeight = "20px"
+  wrapper.style.width = "400px"
+  cm.setSize(400, fixture.height || 300)
+  cm.refresh()
+  return cm
+}
+
+// The layout a headless replay needs to reproduce: the width of a character,
+// the height of a line, and the page size vertical page motion uses.
+window.commandMetrics = (place, fixture) => {
+  const cm = commandEditor(place, fixture)
+  const metrics = {charWidth: cm.defaultCharWidth(), lineHeight: cm.defaultTextHeight(),
+    pageHeight: Math.min(cm.getWrapperElement().clientHeight, window.innerHeight || document.documentElement.clientHeight)}
+  cm.getWrapperElement().remove()
+  return metrics
+}
+
 function commandCase(fixture) {
   return place => {
-    // Plain text unless the fixture names a mode available on every backend,
-    // so the transcripts can be replayed headlessly.
-    const cm = CodeMirror(place, Object.assign({value: fixture.value, mode: "text/plain", keyMap: "pcDefault",
-      inputStyle: "contenteditable", indentUnit: 2, tabSize: 4}, fixture.options || {}))
+    const cm = commandEditor(place, fixture)
     const wrapper = cm.getWrapperElement()
-    wrapper.style.fontFamily = "monospace"
-    wrapper.style.fontSize = "14px"
-    wrapper.style.lineHeight = "20px"
-    wrapper.style.width = "400px"
-    cm.setSize(400, fixture.height || 300)
-    cm.refresh()
     cm._savedCommands = {}
     const out = []
     try {
@@ -199,7 +216,9 @@ window.COMMAND_FIXTURES = {
     value: "fixed text\nline two",
     options: {readOnly: true},
     setup: [{sel: [[0, 5, 0, 5]]}],
-    steps: [{type: "x"}, "Backspace", "Enter", "Ctrl-Right", "Down", "Shift-End"],
+    steps: [{type: "x"}, "Backspace", "Enter", "Ctrl-Right", "Down", "Shift-End",
+      // Rejected input keeps Shift held: the next motion still extends.
+      "Shift-Left", {type: "y"}, {cmd: "goCharLeft"}],
   },
   // Commands and key maps changed after use: an overridden insertTab is what
   // Tab (defaultTab) runs, and an added key map's new fallthrough applies.
