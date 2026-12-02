@@ -19,3 +19,30 @@ test "find_first finds the value closest to `from` with a monotone predicate" {
     }
   }
 }
+
+///|
+test "find_first near the ends of the Int32 range" {
+  let lo = -1073741823
+  let calls = []
+  let found = @commands.find_first(
+    x => {
+      calls.push(x)
+      x <= lo - 2
+    },
+    lo,
+    lo - 2,
+  )
+  debug_inspect(
+    (found, calls),
+    content=(
+      #|(-1073741825, [-1073741824])
+    ),
+  )
+  let hi = 2147483646
+  debug_inspect(
+    @commands.find_first(x => x >= hi, hi - 2, hi),
+    content=(
+      #|2147483646
+    ),
+  )
+}

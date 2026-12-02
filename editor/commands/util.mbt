@@ -33,16 +33,6 @@ fn dmax(a : Double, b : Double) -> Double {
 }
 
 ///|
-/// `s.charAt(i)`: one code unit, or "" outside the string.
-fn char_at(s : String, i : Int32) -> String {
-  if i >= 0 && i < s.length() {
-    s.unsafe_view(start=i, end=i + 1).to_owned()
-  } else {
-    ""
-  }
-}
-
-///|
 /// `s.charCodeAt(i)`, or -1 outside the string.
 fn code_at(s : String, i : Int32) -> Int32 {
   if i >= 0 && i < s.length() {
@@ -65,8 +55,9 @@ pub fn find_first(pred : (Int32) -> Bool, from : Int32, to : Int32) -> Int32 {
     }
     // The midpoint, rounded towards `to`'s side as upstream's Math.ceil and
     // Math.floor do (an arithmetic shift floors).
-    let sum = from + to
-    let mid = if dir < 0 { -(-sum >> 1) } else { sum >> 1 }
+    // In 64 bits, so neither the sum nor its negation can overflow.
+    let sum = from.to_int64() + to.to_int64()
+    let mid = (if dir < 0 { -(-sum >> 1) } else { sum >> 1 }).to_int()
     if mid == from {
       return if pred(mid) { from } else { to }
     }

@@ -156,3 +156,14 @@ fn has_single_case_word_unit(ch : String) -> Bool {
   }
   false
 }
+
+///|
+/// `s.charAt(i)`: one code unit, or "" outside the string.
+#warnings("-unused_value")
+fn char_at_portable(s : String, i : Int32) -> String {
+  if i >= 0 && i < s.length() {
+    s.unsafe_view(start=i, end=i + 1).to_owned()
+  } else {
+    ""
+  }
+}

@@ -22,3 +22,7 @@ extern "js" fn space_char(ch : String) -> Bool =
 ///|
 extern "js" fn non_space_index(s : String) -> Int32 =
   #|(s) => s.search(/\S/)
+
+///|
+extern "js" fn char_at(s : String, i : Int32) -> String =
+  #|(s, i) => s.charAt(i)

@@ -233,12 +233,10 @@ pub fn[H : CommandHost] install_builtin_commands(
     if cm.doc().something_selected() {
       cm.indent_selection(Add)
     } else {
-      // Through this table, so that an override of insertTab here (or its
-      // resolver) applies.
-      match table.find("insertTab") {
-        Some(f) => f(cm)
-        None => ()
-      }
+      // Through the host, as upstream's cm.execCommand, so that an override
+      // of insertTab applies. (Not through `table`: a command holding its own
+      // table would keep it alive on native.)
+      cm.exec_command("insertTab")
     }
   })
   // Swap the two chars left and right of each selection's head. Move cursor
