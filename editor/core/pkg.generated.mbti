@@ -632,7 +632,7 @@ pub fn Editor::scroll_coords_into_view(Self, Coords, margin? : Double) -> Unit
 pub fn Editor::scroll_into_view(Self, pos? : @selection.Pos, margin? : Double) -> Unit
 pub fn Editor::scroll_range_into_view(Self, @selection.Pos, @selection.Pos, margin? : Double) -> Unit
 pub fn Editor::scroll_to(Self, x? : Double, y? : Double) -> Unit
-pub fn Editor::set_bookmark(Self, @selection.Pos, widget? : ViewNode, insert_left? : Bool) -> TextMarker
+pub fn Editor::set_bookmark(Self, @selection.Pos, widget? : @js.Node, insert_left? : Bool) -> TextMarker
 pub fn Editor::set_configure_mouse(Self, ((Self, String, @js.Event) -> MouseConfig)?) -> Unit
 pub fn Editor::set_cursor(Self, @selection.Pos, scroll? : Bool, origin? : String) -> Unit
 pub fn Editor::set_extra_keys(Self, KeyMap?) -> Unit

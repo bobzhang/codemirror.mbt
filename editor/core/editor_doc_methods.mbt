@@ -193,10 +193,14 @@ pub fn Editor::mark_text(
 pub fn Editor::set_bookmark(
   self : Editor,
   pos : Pos,
-  widget? : ViewNode,
+  widget? : @js.Node,
   insert_left~ : Bool = false,
 ) -> TextMarker {
-  self.doc.set_bookmark(pos, widget?, insert_left~)
+  self.doc.set_bookmark(
+    pos,
+    widget?=widget.map(ViewNode::of_node),
+    insert_left~,
+  )
 }
 
 ///|
