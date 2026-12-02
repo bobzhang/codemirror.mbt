@@ -197,3 +197,24 @@ test "a zero tab size counts as 8, and wide indentation is written out" {
     ),
   )
 }
+
+///|
+test "a zero tab size in the highlight config counts as 8 too" {
+  let doc = braces_doc("\t{\n\tx")
+  let changed = @model.indent_line(doc, 1, Smart, () => spaces(), {
+    ..config(),
+    tab_size: 0,
+  })
+  inspect(
+    changed,
+    content=(
+      #|true
+    ),
+  )
+  debug_inspect(
+    doc.get_line(1).unwrap(),
+    content=(
+      #|"  x"
+    ),
+  )
+}

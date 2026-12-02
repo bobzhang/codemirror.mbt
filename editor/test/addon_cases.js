@@ -1339,6 +1339,7 @@ ADDON_CASES.indent_requests = place => {
   step("NaN", () => { cm.indentLine(5, 3); cm.indentLine(5, NaN) })
   step("huge outdent", () => { cm.indentLine(5, 3); cm.indentLine(5, -1e21) })
   step("-Infinity", () => { cm.indentLine(5, 3); cm.indentLine(5, -Infinity) })
+  step("boxed name", () => { cm.setSelection(CodeMirror.Pos(5, 0), CodeMirror.Pos(5, 1)); cm.indentSelection(new String("add")) })
   step("true", () => cm.indentLine(2, true))
   step("false", () => cm.indentLine(2, false))
   step("null smart", () => cm.indentLine(2))

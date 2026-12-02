@@ -49,13 +49,15 @@ pub(all) struct IndentOptions {
 /// compute an indentation (or computes one past 150 columns) the line is
 /// left alone; with `aggressive`, those lines are indented and the previous
 /// line's indentation is used instead. Smart indentation reads the mode
-/// state through `highlight`. Returns whether the line changed; when it does
-/// not, a cursor inside the indentation moves to its end.
+/// state through `highlight`. Returns whether a new indentation was
+/// requested (a change filter may still cancel the edit); when not, a cursor
+/// inside the indentation moves to its end. Runs in the document host's
+/// operation, starting one if needed.
 ///
 /// `options` is read twice, as upstream reads the editor options: the tab
 /// size before asking the mode, the indent unit and use of tabs after (a
 /// mode's indentation may change them). A tab size of 0 counts as 8, as in
-/// `StringStream`.
+/// `StringStream`, here and in `highlight`.
 pub fn indent_line(
   doc : Doc,
   n : Int32,
@@ -63,6 +65,25 @@ pub fn indent_line(
   options : () -> IndentOptions,
   highlight : HighlightConfig,
   aggressive~ : Bool = false,
+) -> Bool {
+  let highlight = if highlight.tab_size == 0 {
+    { ..highlight, tab_size: 8, }
+  } else {
+    highlight
+  }
+  doc.ensure_operation_val(() => {
+    indent_line_in_op(doc, n, how, options, highlight, aggressive)
+  })
+}
+
+///|
+fn indent_line_in_op(
+  doc : Doc,
+  n : Int32,
+  how : IndentHow,
+  options : () -> IndentOptions,
+  highlight : HighlightConfig,
+  aggressive : Bool,
 ) -> Bool {
   let mut how = how
   let mut state : &@mode.ModeState? = None

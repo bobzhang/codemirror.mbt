@@ -414,16 +414,17 @@ fn js_of_json(j : Json) -> JsVal {
 /// it: a number indents by that many columns, a name ("smart", "prev",
 /// "add", "subtract") asks for that, null or undefined means "add", and
 /// anything else (including a numeric string) removes the indentation.
-/// Like upstream, NaN removes the indentation and a huge outdent removes
-/// it too; offsets are truncated and kept within a billion columns.
+/// Like upstream, NaN removes the indentation and so does a huge outdent;
+/// offsets are truncated. Past a million columns (where upstream would
+/// build the string and stall), the indentation is removed instead.
 fn indent_how_of(v : JsVal) -> @model.IndentHow {
   match v.type_of() {
     "number" => {
       let d = v.as_double()
-      if d.is_nan() {
+      if d.is_nan() || d > 1.0e6 {
         Clear
       } else {
-        By(d.clamp(min=-1.0e9, max=1.0e9).to_int())
+        By(d.max(-1.0e6).to_int())
       }
     }
     "string" => @model.IndentHow::from_name(v.as_string())
