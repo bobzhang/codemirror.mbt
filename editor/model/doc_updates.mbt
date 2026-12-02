@@ -108,3 +108,10 @@ pub fn LineWidget::set_height(self : LineWidget, h : Double?) -> Unit {
 pub fn set_deferred_batch(batch : Array[() -> Unit]?) -> Unit {
   deferred_batch.val = batch
 }
+
+///|
+/// The batch `signal_later` currently collects into, if an operation set
+/// one: a host starting an operation inside another host's joins it.
+pub fn current_deferred_batch() -> Array[() -> Unit]? {
+  deferred_batch.val
+}

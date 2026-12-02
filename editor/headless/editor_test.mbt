@@ -353,7 +353,7 @@ test "line heights and out-of-document hits follow the layout" {
     "line",
     None,
   )
-  inspect(
+  debug_inspect(
     (down.line, down.ch, down.hit_side),
     content=(
       #|(3, 1, true)
@@ -375,6 +375,174 @@ test "switching key maps attaches and detaches them" {
     log,
     content=(
       #|["attach a, prev true", "detach a, next true"]
+    ),
+  )
+}
+
+///|
+test "nested editors share one batch of document events" {
+  let a = @headless.Editor::new("a")
+  let b = @headless.Editor::new("b")
+  let seen = []
+  ignore(a.doc().on("change", _ => seen.push("a:" + a.doc().get_value())))
+  ignore(b.doc().on("change", _ => seen.push("b:" + b.doc().get_value())))
+  a.operation(() => {
+    a.doc().replace_range("1", @selection.Pos::new(0, 0))
+    b.insert_text("2")
+    a.doc().replace_range("3", @selection.Pos::new(0, 2))
+  })
+  // All three arrive when the outer operation ends, in order.
+  debug_inspect(
+    seen,
+    content=(
+      #|["a:1a3", "b:2b", "a:1a3"]
+    ),
+  )
+}
+
+///|
+test "folded lines take no room in the layout" {
+  let ed = @headless.Editor::new("l0\nl1\nl2\nl3")
+  ignore(
+    ed
+    .doc()
+    .mark_text(
+      @selection.Pos::new(0, 1),
+      @selection.Pos::new(2, 1),
+      options=@model.MarkOptions::new(collapsed=true),
+    ),
+  )
+  // The second row shows line 3.
+  let hit = @commands.CommandHost::hit_test(ed, 0.0, 20.0)
+  debug_inspect(
+    (hit.line, ed.doc().height()),
+    content=(
+      #|(3, 32)
+    ),
+  )
+}
+
+///|
+test "a failing binding stops the key; Pass hands it on" {
+  let ed = @headless.Editor::new("ab")
+  ed.doc().set_cursor(@selection.Pos::new(0, 2))
+  ed.add_key_map(
+    @commands.KeyMap::new({
+      "Backspace": @commands.Fn(_ => fail("broken")),
+      "Delete": @commands.Fn(_ => raise @commands.Pass),
+    }),
+  )
+  inspect(
+    ed.press_key("Backspace").consumed(),
+    content=(
+      #|true
+    ),
+  )
+  inspect(
+    state(ed),
+    content=(
+      #|ab [0:2-0:2]
+    ),
+  )
+  inspect(
+    ed.take_error() is Some(_),
+    content=(
+      #|true
+    ),
+  )
+  ed.doc().set_cursor(@selection.Pos::new(0, 0))
+  press(ed, "Delete")
+  inspect(
+    state(ed),
+    content=(
+      #|b [0:0-0:0]
+    ),
+  )
+  inspect(
+    ed.take_error() is None,
+    content=(
+      #|true
+    ),
+  )
+}
+
+///|
+test "a negative tab size counts as 8" {
+  let ed = @headless.Editor::new("", config=@mode.ModeConfig::new(tab_size=-1))
+  ed.exec_command("insertSoftTab")
+  inspect(
+    ed.doc().get_value().length(),
+    content=(
+      #|8
+    ),
+  )
+}
+
+///|
+test "the attached key map is the one detached, also on dispose" {
+  let log = []
+  let first : @commands.KeyMap[@headless.Editor] = @commands.KeyMap::new({})
+  first.set_attach((_, _) => log.push("attach first"))
+  first.set_detach((_, _) => log.push("detach first"))
+  @headless.define_key_map("test-first", first)
+  let ed = @headless.Editor::new("")
+  ed.set_key_map("test-first")
+  // Replacing the named map does not change which one is attached.
+  let second : @commands.KeyMap[@headless.Editor] = @commands.KeyMap::new({})
+  second.set_detach((_, _) => log.push("detach second"))
+  @headless.define_key_map("test-first", second)
+  ed.dispose()
+  debug_inspect(
+    log,
+    content=(
+      #|["attach first", "detach first"]
+    ),
+  )
+}
+
+///|
+test "markers hidden and shown by edits are reported; undo depth is 200" {
+  let ed = @headless.Editor::new("ab\ncd")
+  let m = ed
+    .doc()
+    .mark_text(@selection.Pos::new(1, 0), @selection.Pos::new(1, 1))
+  let log = []
+  ignore(m.on("hide", _ => log.push("hide")))
+  ignore(m.on("unhide", _ => log.push("unhide")))
+  ed.operation(() => {
+    ed
+    .doc()
+    .replace_range("", @selection.Pos::new(0, 2), to=@selection.Pos::new(1, 2))
+  })
+  ed.operation(() => ed.doc().undo())
+  debug_inspect(
+    log,
+    content=(
+      #|["hide", "unhide"]
+    ),
+  )
+  inspect(
+    ed.doc().history().undo_depth(),
+    content=(
+      #|200
+    ),
+  )
+}
+
+///|
+test "a key-sequence prefix alone stays pending through a pause" {
+  let ed = @headless.Editor::new("")
+  ed.add_key_map(
+    @commands.normalize_key_map(
+      @commands.KeyMap::new({ "Ctrl-K Ctrl-E": @commands.Cmd("goLineEnd") }),
+    ),
+  )
+  press(ed, "Ctrl-K")
+  ed.pause()
+  debug_inspect(
+    ed.pending_keys(),
+    content=(
+      #|Some("Ctrl-K")
     ),
   )
 }

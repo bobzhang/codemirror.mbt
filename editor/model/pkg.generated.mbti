@@ -28,6 +28,8 @@ pub fn compare_collapsed_markers(TextMarker, TextMarker) -> Int32
 
 pub fn copyable_ranges(Doc) -> (Array[String], Array[@selection.Range])
 
+pub fn current_deferred_batch() -> Array[() -> Unit]?
+
 pub fn extend_range(@selection.Range, @selection.Pos, @selection.Pos?, Bool) -> @selection.Range
 
 pub fn extend_selection(Doc, @selection.Pos, other? : @selection.Pos, extend_? : Bool, scroll? : Bool, origin? : String) -> Unit

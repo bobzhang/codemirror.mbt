@@ -55,6 +55,11 @@ pub struct Editor {
   /// The sequence to drop at the next pause, if still pending.
   mut reset_at_pause : String?
   mut overwrite : Bool
+  /// The named key map whose attach hook ran last, to detach it in turn.
+  mut attached_map : @commands.KeyMap[Editor]?
+  /// The last error a key's command raised (other than `Pass`), which
+  /// stopped that key's dispatch.
+  mut last_error : Error?
 }
 
 ///|
@@ -114,7 +119,7 @@ pub fn Editor::new(
     false
   })
   doc.attach_host(ops)
-  {
+  let ed : Editor = {
     session,
     ops,
     metrics,
@@ -130,6 +135,36 @@ pub fn Editor::new(
     pending: { val: None, },
     reset_at_pause: None,
     overwrite: false,
+    attached_map: None,
+    last_error: None,
+  }
+  // As the browser editor: an undo depth of 200, and the key map attached.
+  doc.history().set_undo_depth(200)
+  ed.attach_key_map()
+  ed
+}
+
+///|
+/// Run the attach hook of the configured key map, remembering the map.
+fn Editor::attach_key_map(self : Editor) -> Unit {
+  let prev = self.attached_map
+  let next = key_maps.get(self.key_map)
+  self.attached_map = next
+  match next {
+    Some({ attach: Some(a), .. }) => a(self, prev)
+    _ => ()
+  }
+}
+
+///|
+/// Run the detach hook of the attached key map, telling it the next one.
+fn Editor::detach_key_map(
+  self : Editor,
+  next : @commands.KeyMap[Editor]?,
+) -> Unit {
+  match self.attached_map {
+    Some({ detach: Some(d), .. }) => d(self, next)
+    _ => ()
   }
 }
 
@@ -196,18 +231,10 @@ pub fn Editor::set_extra_keys(
 ///|
 /// Set the key map consulted last, by name.
 pub fn Editor::set_key_map(self : Editor, name : String) -> Unit {
-  let prev = key_maps.get(self.key_map)
+  // As the browser's keyMap option: detach the attached map, attach the new.
   self.key_map = name
-  let next = key_maps.get(name)
-  // As the browser's keyMap option: detach the old map, attach the new one.
-  match prev {
-    Some({ detach: Some(d), .. }) => d(self, next)
-    _ => ()
-  }
-  match next {
-    Some({ attach: Some(a), .. }) => a(self, prev)
-    _ => ()
-  }
+  self.detach_key_map(key_maps.get(name))
+  self.attach_key_map()
 }
 
 ///|
@@ -276,9 +303,23 @@ fn Editor::run_binding(
     self.ops.shift = prev_shift
   }
   self.run_edit(() => f(self)) catch {
-    _ => return false
+    // A Pass hands the key on; any other failure stops it, kept for the host.
+    @commands.Pass => return false
+    e => {
+      self.last_error = Some(e)
+      return true
+    }
   }
   true
+}
+
+///|
+/// The error the last failing key binding raised (other than `Pass`, which
+/// hands the key on), clearing it.
+pub fn Editor::take_error(self : Editor) -> Error? {
+  let e = self.last_error
+  self.last_error = None
+  e
 }
 
 ///|
@@ -313,7 +354,9 @@ pub fn Editor::press_key(
 
 ///|
 /// The host saw no key for a while (CodeMirror waits 50 ms): end a pending
-/// multi-key sequence that no key has extended since.
+/// multi-key sequence that no key has extended since. As upstream's timer,
+/// this only applies once a key has followed the sequence's first: a prefix
+/// alone stays pending until the next key.
 pub fn Editor::pause(self : Editor) -> Unit {
   match self.reset_at_pause {
     Some(seq) => {
@@ -378,6 +421,8 @@ pub fn Editor::insert_text(self : Editor, text : String) -> Unit {
 /// Stop using the document: detach it and release its memory (see
 /// `Session::dispose`).
 pub fn Editor::dispose(self : Editor) -> Unit {
+  self.detach_key_map(None)
+  self.attached_map = None
   self.session.doc.detach_host()
   self.ops.doc = None
   // Key maps may hold closures over this editor: drop them, slots included.
@@ -390,8 +435,20 @@ pub fn Editor::dispose(self : Editor) -> Unit {
 ///|
 fn Editor::indent_options(self : Editor) -> @model.IndentOptions {
   {
-    tab_size: self.session.config.tab_size,
+    tab_size: self.tab_width(),
     indent_unit: self.session.config.indent_unit,
     indent_with_tabs: self.options.indent_with_tabs,
+  }
+}
+
+///|
+/// The tab width the layout and commands use: the configured one, or 8 if
+/// that is not positive.
+fn Editor::tab_width(self : Editor) -> Int32 {
+  let t = self.session.config.tab_size
+  if t > 0 {
+    t
+  } else {
+    8
   }
 }

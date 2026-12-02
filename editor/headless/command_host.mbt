@@ -26,9 +26,9 @@ fn cell_width(text : String, i : Int32, col : Int32, tab_size : Int32) -> Int32 
     i > 0 &&
     text.code_unit_at(i - 1).is_leading_surrogate() {
     0
-  } else if @commands.is_extending_char(
-      text.unsafe_view(start=i, end=i + 1).to_owned(),
-    ) {
+  } else if c.to_int() >= 0x300 &&
+    // (Nothing below U+0300 extends: no string for ordinary text.)
+    @commands.is_extending_char(text.unsafe_view(start=i, end=i + 1).to_owned()) {
     0
   } else {
     1
@@ -37,13 +37,14 @@ fn cell_width(text : String, i : Int32, col : Int32, tab_size : Int32) -> Int32 
 
 ///|
 fn Editor::line_top(self : Editor, line : Int32) -> Double {
-  (line - self.doc().first_line()).to_double() * self.metrics.line_height
+  // From the height tree, so lines folded away take no room.
+  @model.height_at_line(@model.get_line(self.doc(), line))
 }
 
 ///|
 fn Editor::x_at(self : Editor, pos : @selection.Pos) -> Double {
   let text = self.doc().get_line(pos.line).unwrap_or("")
-  column_at(text, pos.ch, self.session.config.tab_size).to_double() *
+  column_at(text, pos.ch, self.tab_width()).to_double() *
   self.metrics.char_width
 }
 
@@ -91,7 +92,7 @@ pub impl @commands.CommandHost for Editor with fn cursor_box(self, pos) {
 ///|
 pub impl @commands.CommandHost for Editor with fn char_box(self, pos) {
   let text = self.doc().get_line(pos.line).unwrap_or("")
-  let tab = self.session.config.tab_size
+  let tab = self.tab_width()
   let start = column_at(text, pos.ch, tab)
   let width = if pos.ch >= 0 && pos.ch < text.length() {
     cell_width(text, pos.ch, start, tab)
@@ -120,14 +121,14 @@ pub impl @commands.CommandHost for Editor with fn hit_test(self, x, y) {
   if y < 0.0 {
     return @selection.Pos::measured(first, 0, None, -1, -1.0)
   }
-  let row = (y / self.metrics.line_height).floor().to_int()
-  let line = first + row
-  if line > last {
+  if y >= doc.height() {
     let len = doc.get_line(last).unwrap_or("").length()
     return @selection.Pos::measured(last, len, None, 1, 1.0)
   }
+  // Through the height tree, so lines folded away take no room.
+  let line = @model.line_at_height(doc, y)
   let text = doc.get_line(line).unwrap_or("")
-  let tab = self.session.config.tab_size
+  let tab = self.tab_width()
   let w = self.metrics.char_width
   let mut col = 0
   for i = 0; i < text.length(); i = i + 1 {
@@ -213,12 +214,9 @@ pub impl @commands.CommandHost for Editor with fn ensure_cursor_visible(_) {
 }
 
 ///|
-/// The tab width the layout uses (a configured 0 counts as 8).
+/// The tab width the layout uses (a nonpositive one counts as 8).
 pub impl @commands.CommandHost for Editor with fn tab_size(self) {
-  match self.session.config.tab_size {
-    0 => 8
-    t => t
-  }
+  self.tab_width()
 }
 
 ///|

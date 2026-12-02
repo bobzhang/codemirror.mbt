@@ -16,8 +16,12 @@ struct Ops {
   mut doc : @model.Doc?
   /// The height of a line.
   line_height : Double
-  /// Document events deferred to the end of the outermost operation.
+  /// Document events deferred to the end of the outermost operation, when
+  /// this host's operation owns the batch (not when it joined another's).
   mut batch : Array[() -> Unit]?
+  /// Markers that may have lost or regained their last line this operation.
+  maybe_hidden : Array[@model.TextMarker]
+  maybe_unhidden : Array[@model.TextMarker]
 }
 
 ///|
@@ -30,6 +34,8 @@ fn Ops::new(line_height : Double) -> Ops {
     doc: None,
     line_height,
     batch: None,
+    maybe_hidden: [],
+    maybe_unhidden: [],
   }
 }
 
@@ -59,9 +65,12 @@ fn Ops::run_raise(self : Ops, f : () -> Unit raise) -> Unit raise {
 fn Ops::start(self : Ops) -> Unit {
   if self.depth == 0 {
     self.id += 1
-    let batch = []
-    self.batch = Some(batch)
-    @model.set_deferred_batch(Some(batch))
+    // Inside another host's operation, its batch collects the events.
+    if @model.current_deferred_batch() is None {
+      let batch = []
+      self.batch = Some(batch)
+      @model.set_deferred_batch(Some(batch))
+    }
   }
   self.depth += 1
 }
@@ -71,6 +80,22 @@ fn Ops::start(self : Ops) -> Unit {
 /// still inside the operation, so that events they cause join the batch.
 fn Ops::finish(self : Ops) -> Unit {
   if self.depth == 1 {
+    // Markers hidden or shown by the operation's edits, as the browser
+    // editor reports them.
+    for m in self.maybe_hidden {
+      if m.lines().length() == 0 {
+        m.emitter().signal("hide", [])
+      }
+    }
+    for m in self.maybe_unhidden {
+      if m.lines().length() > 0 {
+        m.emitter().signal("unhide", [])
+      }
+    }
+    self.maybe_hidden.clear()
+    self.maybe_hidden.shrink_to_fit()
+    self.maybe_unhidden.clear()
+    self.maybe_unhidden.shrink_to_fit()
     match self.batch {
       Some(batch) => {
         let mut i = 0
@@ -81,8 +106,10 @@ fn Ops::finish(self : Ops) -> Unit {
       }
       None => ()
     }
-    self.batch = None
-    @model.set_deferred_batch(None)
+    if self.batch is Some(_) {
+      self.batch = None
+      @model.set_deferred_batch(None)
+    }
   }
   self.depth -= 1
 }
@@ -139,13 +166,18 @@ impl @model.DocHost for Ops with fn selection_changed(_) {
 }
 
 ///|
-impl @model.DocHost for Ops with fn marker_maybe_unhidden(_, _) {
-  ()
+impl @model.DocHost for Ops with fn marker_maybe_unhidden(self, marker) {
+  if self.depth > 0 &&
+    !self.maybe_hidden.iter().any(m => physical_equal(m, marker)) {
+    self.maybe_unhidden.push(marker)
+  }
 }
 
 ///|
-impl @model.DocHost for Ops with fn marker_maybe_hidden(_, _) {
-  ()
+impl @model.DocHost for Ops with fn marker_maybe_hidden(self, marker) {
+  if self.depth > 0 {
+    self.maybe_hidden.push(marker)
+  }
 }
 
 ///|
@@ -267,7 +299,19 @@ impl @model.DocHost for Ops with fn signal_marker_cleared(_, _, _, _) {
 /// and move the highlighting frontier back to the change.
 impl @model.DocHost for Ops with fn apply_change(self, change, spans) {
   guard self.doc is Some(doc) else { return }
-  @model.update_doc(doc, change, spans, Some(_ => self.line_height))
+  // New lines are a line high, or nothing inside a collapsed range.
+  @model.update_doc(
+    doc,
+    change,
+    spans,
+    Some(line => {
+      if @model.line_is_hidden(doc, line) {
+        0.0
+      } else {
+        self.line_height
+      }
+    }),
+  )
   @model.retreat_frontier(doc, change.from.line)
 }
 
