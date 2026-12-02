@@ -1,10 +1,10 @@
 ///|
-fn go_state() -> @go.State {
+fn standalone_go_state() -> @go.State {
   @go.State::new()
 }
 
 ///|
-fn check_line(
+fn check_standalone_line(
   state : @go.State,
   line : String,
   indent : Int32?,
