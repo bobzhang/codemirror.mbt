@@ -1197,6 +1197,9 @@ test "command fixture read_only matches upstream CodeMirror 5" {
       Key("Ctrl-Right"),
       Key("Down"),
       Key("Shift-End"),
+      Key("Shift-Left"),
+      Type("y"),
+      Cmd("goCharLeft"),
     ],
     [
       {
@@ -1247,6 +1250,27 @@ test "command fixture read_only matches upstream CodeMirror 5" {
         primary: 0,
         history: (0, 0),
         prevented: Some(true),
+      },
+      {
+        value: "fixed text\nline two",
+        sel: [(1, 8, Some("before"), 1, 7, Some("after"))],
+        primary: 0,
+        history: (0, 0),
+        prevented: Some(true),
+      },
+      {
+        value: "fixed text\nline two",
+        sel: [(1, 8, Some("before"), 1, 7, Some("after"))],
+        primary: 0,
+        history: (0, 0),
+        prevented: None,
+      },
+      {
+        value: "fixed text\nline two",
+        sel: [(1, 8, Some("before"), 1, 6, Some("after"))],
+        primary: 0,
+        history: (0, 0),
+        prevented: None,
       },
     ],
   )

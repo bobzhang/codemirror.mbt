@@ -101,13 +101,24 @@ fn run_step(
   match step {
     Key(c) => {
       let (name, shift) = chord(c)
-      return Some(ed.press_key(name, shift~).consumed())
+      let consumed = ed.press_key(name, shift~).consumed()
+      no_binding_error(ed)
+      return Some(consumed)
     }
-    Type(text) =>
+    Type(text) => {
       for i in 0..<text.length() {
         ignore(ed.type_char(text.unsafe_view(start=i, end=i + 1).to_owned()))
       }
-    Cmd(name) => ed.exec_command(name) catch { _ => () }
+      no_binding_error(ed)
+    }
+    Cmd(name) => {
+      // As the browser fixture: an unknown name is a broken fixture, and a
+      // command's error propagates.
+      guard @headless.get_command(name) is Some(_) else {
+        fail("unknown command \{name}")
+      }
+      ed.exec_command(name)
+    }
     MoveH(dir, unit) => @commands.move_h(ed, dir, unit)
     Sel(ranges, primary) =>
       doc.set_selections(
@@ -146,6 +157,10 @@ fn run_step(
         None => fail("no key map to change")
       }
     SetCommand(name, text) => {
+      // Only existing commands, so that cleanup can restore them.
+      guard @headless.get_command(name) is Some(_) else {
+        fail("SetCommand on unknown command \{name}")
+      }
       if !saved.contains(name) {
         saved[name] = @headless.get_command(name)
       }
@@ -201,5 +216,15 @@ fn check_commands(
         "after step \{i} (\{Repr(s)}):\n  got      \{Repr(actual)}\n  expected \{Repr(expected[i + 1])}",
       )
     }
+  }
+}
+
+///|
+/// A key binding's error (other than Pass) breaks the replay, as an
+/// exception breaks the browser fixture.
+fn no_binding_error(ed : @headless.Editor) -> Unit raise {
+  match ed.take_error() {
+    Some(e) => fail("a key binding failed: \{e}")
+    None => ()
   }
 }

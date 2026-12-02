@@ -216,7 +216,9 @@ window.COMMAND_FIXTURES = {
     value: "fixed text\nline two",
     options: {readOnly: true},
     setup: [{sel: [[0, 5, 0, 5]]}],
-    steps: [{type: "x"}, "Backspace", "Enter", "Ctrl-Right", "Down", "Shift-End"],
+    steps: [{type: "x"}, "Backspace", "Enter", "Ctrl-Right", "Down", "Shift-End",
+      // Rejected input keeps Shift held: the next motion still extends.
+      "Shift-Left", {type: "y"}, {cmd: "goCharLeft"}],
   },
   // Commands and key maps changed after use: an overridden insertTab is what
   // Tab (defaultTab) runs, and an added key map's new fallthrough applies.

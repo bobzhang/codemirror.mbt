@@ -442,11 +442,12 @@ pub fn Editor::type_char(self : Editor, ch : String) -> Bool {
 /// then re-indenting for electric characters. Nothing happens in a
 /// read-only editor.
 pub fn Editor::insert_text(self : Editor, text : String) -> Unit {
-  // Committed input ends a Shift-extension, as upstream's applyTextInput.
-  self.ops.shift = false
+  // Refused in a read-only editor (Shift is kept: no input happened).
   if self.is_read_only() {
     return
   }
+  // Committed input ends a Shift-extension, as upstream's applyTextInput.
+  self.ops.shift = false
   self.ops.run(() => {
     let doc = self.doc()
     @model.apply_text_input(doc, text, doc.sel, "+input", overwrite=() => {
