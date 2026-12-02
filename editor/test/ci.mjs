@@ -63,7 +63,7 @@ async function addonTranscript(url, names) {
   // The hash filter keeps the page's own test suite from running.
   const page = await newPage(url + "#__none__")
   const results = await page.evaluate(async ({names, modeFixtures}) => {
-    for (const f of ["compare_tokens.js", "addon_cases.js", ...modeFixtures])
+    for (const f of ["compare_tokens.js", "addon_cases.js", "command_cases.js", ...modeFixtures])
       (0, eval)(await (await fetch("/test/" + f + "?" + Date.now())).text())
     if (location.pathname.endsWith("baseline.html")) await loadUpstream(ADDON_UPSTREAM)
     return runAddonCaseResults(names)

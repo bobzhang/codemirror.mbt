@@ -91,6 +91,25 @@ Two MoonBit details also apply to the moves. `DocHost` must become `pub(open)` s
 
 A package cannot add methods to another package's types, so methods that `core` defines on moved types move with them or become functions.
 
+## Phase D: a native editor
+
+The goal is a native code editor (for example on a native UI toolkit such as gpui.mbt). The document model, highlighting, 52 language modes and a headless `Session` already run on native and Wasm-GC. What is missing is CodeMirror's editing behaviour (commands, key maps, movement, indentation, text input) without the browser `Editor`, then a native view and input layer. Plan from a Codex `xhigh` design review on 2026-12-02:
+
+- **Package.** `editor/commands`, depending on `model`, `mode` and `selection`; `core` and `headless` depend on it. Commands are functions over a `pub(open)` `CommandHost`; the browser `Editor` implements it against its live document, options, operation and layout, and a command-enabled headless session implements it too. `Command[H]`, `KeyBinding[H]` and `KeyMap[H]` become generic, so add-ons still receive the real editor. Goal columns already live on each `Range`.
+- **Measurement.** Only some commands need layout: vertical motion and page motion (`find_pos_v`, `move_v`: cursor box, `coords_char`, viewport and text height), visual line ends (`goLineLeft`/`Right`, `goLineLeftSmart`, `delWrappedLineLeft`/`Right`), `end_of_line`/`move_visually` for bidi, and mouse hit-testing. The host trait exposes cursor and character boxes, hit-testing, a lazily prepared line (character top, wrapped extent), page and text height, and the right-edge probe; scrolling stays a host effect. A monospace host implements it with column arithmetic; logical horizontal movement and deletion need no layout.
+- **Keys.** Native hosts feed CodeMirror key names (`"Ctrl-Left"`, Shift separately) and committed text separately. Normalization, prefixes, sequences, lookup order and the `basic`, `pcDefault`, `macDefault` and `emacsy` maps move to the portable layer, with their four outcomes (miss, disabled, prefix, handled); browser key codes, AltGraph, polling and `preventDefault` stay in the adapter.
+- **Text input and indentation** move together: `apply_text_input`, `trigger_electric` and `copyable_ranges` take inserted text, deleted units, selection and origin; the browser keeps its paste heuristic, clipboard and input transport. Electric input uses `electric_chars` everywhere and the JS `ElectricInput` regexp on JavaScript.
+- **Operation semantics.** A command-enabled session attaches a real `DocHost` (operation ids, deferred-event batches, Shift); history origins (`+input`, `+delete`, `+move`, `paste`, …) and reverse-order multi-range edits are preserved; read-only policy stays at dispatch.
+
+PRs, each green against the browser suite and reviewed:
+
+1. **Done: the command oracle.** `editor/test/command_cases.js` runs ten fixtures (motion by character, word and group; deletion; vertical motion with goal columns and several cursors; page motion; smart Home/End; typing, Enter, Tab and undo grouping; multi-cursor editing; atomic marks; read-only; added key maps with a disabled key, a Pass and a two-key sequence) on the port and on upstream with the `pcDefault` map, contenteditable input and a fixed monospace font, recording text, directed selections with sticky sides, the primary range and history sizes after every step. They run in CI as addon cases.
+2. In `core`: the host contract and generic callback types; movement split out of `methods.mbt`; measurement and the `wordChars` helper isolated (keeping the JS fast paths).
+3. In `core`: key dispatch split from browser events; then committed input and indentation split from browser transport.
+4. Move the prepared files into `editor/commands`, updating `jsapi` and add-ons; per-target helpers; a command-enabled headless host.
+5. Replay the oracle headlessly on all three targets with a monospace measurement stub.
+6. The native view (styled text runs, cursor and selection, gutters, scrolling) and input on the toolkit.
+
 ## Range views (deferred design)
 
 The agreed shared-row semantics remain the design for a future range view: one document owns the text, and every view uses the same zero-based lines and UTF-16 columns. Start with `ab\ncdef` and a child showing the second line, then delete the newline in the parent. Upstream's `linkedDoc` gives the parent `abcdef` and the child `cdef`, both as line 0. The range view shows the joined row `abcdef` in both, with `c` at column 2. Build it on the model as a separate API so `linkedDoc` keeps CodeMirror 5's behaviour. [Decision and upstream cases](https://github.com/bobzhang/codemirror.mbt/pull/160)
