@@ -54,4 +54,9 @@ import {
   "bobzhang/codemirror/modes/z80",
 } for "test"
 
+// The adapters are linked for their `fn init`, which registers their modes;
+// the tests do not call them directly.
+
+warnings = "-unused_package"
+
 supported_targets = "js+native+wasm-gc"
