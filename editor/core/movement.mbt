@@ -24,17 +24,18 @@ fn move_logically(line : Line, start : Pos, dir : Int32) -> Pos? {
 ///|
 fn end_of_line(
   visually : Bool,
-  cm : Editor,
+  host : &CommandHost,
   line_obj : Line,
   line_no : Int32,
   dir : Int32,
 ) -> Pos {
   let mut dir = dir
   if visually {
-    if cm.doc.direction == "rtl" {
+    let direction = host.doc().direction
+    if direction == "rtl" {
       dir = -dir
     }
-    match get_order(line_obj, cm.doc.direction) {
+    match get_order(line_obj, direction) {
       Parts(order) => {
         let part = if dir < 0 { lst(order) } else { order[0] }
         let move_in_storage_order = (dir < 0) == (part.level == 1)
@@ -43,12 +44,12 @@ fn end_of_line(
         // With a wrapped rtl chunk (possibly spanning multiple bidi parts),
         // it could be that the last bidi part is not on the last visual
         // line.
-        if part.level > 0 || cm.doc.direction == "rtl" {
-          let prep = prepare_measure_for_line(cm, line_obj)
+        if part.level > 0 || direction == "rtl" {
+          let layout = host.layout_line(line_obj)
           ch = if dir < 0 { line_obj.text.length() - 1 } else { 0 }
-          let target_top = measure_char_prepared(cm, prep, ch).top
+          let target_top = layout.char_top(ch)
           ch = find_first(
-            c => measure_char_prepared(cm, prep, c).top == target_top,
+            c => layout.char_top(c) == target_top,
             if (dir < 0) == (part.level == 1) {
               part.from
             } else {
@@ -79,8 +80,14 @@ fn end_of_line(
 }
 
 ///|
-fn move_visually(cm : Editor, line : Line, start : Pos, dir : Int32) -> Pos? {
-  guard get_order(line, cm.doc.direction) is Parts(bidi) else {
+fn move_visually(
+  host : &CommandHost,
+  line : Line,
+  start : Pos,
+  dir : Int32,
+) -> Pos? {
+  let direction = host.doc().direction
+  guard get_order(line, direction) is Parts(bidi) else {
     move_logically(line, start, dir)
   }
   let start = if start.ch >= line.text.length() {
@@ -94,27 +101,27 @@ fn move_visually(cm : Editor, line : Line, start : Pos, dir : Int32) -> Pos? {
     0,
   )
   let part = bidi[part_pos]
-  if cm.doc.direction == "ltr" &&
+  if direction == "ltr" &&
     part.level % 2 == 0 &&
     (if dir > 0 { part.to > start.ch } else { part.from < start.ch }) {
     // Case 1: We move within an ltr part in an ltr editor.
     return move_logically(line, start, dir)
   }
   let mv = (pos : Int32, dir : Int32) => move_char_logically(line, pos, dir)
-  let mut prep : PreparedMeasure? = None
+  let mut layout : &LineLayout? = None
   let get_wrapped_line_extent = (ch : Int32) => {
-    if !cm.options.line_wrapping {
+    if !host.line_wrapping() {
       return (0, line.text.length())
     }
-    let p = match prep {
-      Some(p) => p
+    let l = match layout {
+      Some(l) => l
       None => {
-        let p = prepare_measure_for_line(cm, line)
-        prep = Some(p)
-        p
+        let l = host.layout_line(line)
+        layout = Some(l)
+        l
       }
     }
-    wrapped_line_extent_char(cm, line, Some(p), ch)
+    l.wrapped_extent(ch)
   }
   let wrapped_line_extent = get_wrapped_line_extent(
     if start.sticky == Some(Before) {
@@ -123,7 +130,7 @@ fn move_visually(cm : Editor, line : Line, start : Pos, dir : Int32) -> Pos? {
       start.ch
     },
   )
-  if cm.doc.direction == "rtl" || part.level == 1 {
+  if direction == "rtl" || part.level == 1 {
     let move_in_storage_order = (part.level == 1) == (dir < 0)
     match mv(start.ch, if move_in_storage_order { 1 } else { -1 }) {
       Some(ch) =>
@@ -266,7 +273,7 @@ pub fn Editor::find_pos_h(
   }
   let mut cur = clip_pos(self.doc, from)
   for _ in 0..<amount {
-    cur = find_pos_h(self, self.doc, cur, dir, unit, visually)
+    cur = find_pos_h(self, cur, dir, unit, visually)
     if cur.hit_side {
       break
     }
@@ -282,7 +289,6 @@ pub fn Editor::move_h(self : Editor, dir : Int32, unit : String) -> Unit {
         if self.display.shift || self.doc.extending || range.empty() {
           find_pos_h(
             self,
-            self.doc,
             range.head,
             dir,
             unit,
@@ -308,7 +314,7 @@ pub fn Editor::delete_h(self : Editor, dir : Int32, unit : String) -> Unit {
       doc.replace_selection("", origin="+delete")
     } else {
       delete_near_selection(self, range => {
-        let other = find_pos_h(self, doc, range.head, dir, unit, false)
+        let other = find_pos_h(self, range.head, dir, unit, false)
         if dir < 0 {
           (other, range.head)
         } else {
@@ -428,13 +434,13 @@ pub fn Editor::find_word_at(self : Editor, pos : Pos) -> Range {
 /// next group of word or non-word-non-whitespace chars). The resulting
 /// position will have hit_side=true if it reached the end of the document.
 fn find_pos_h(
-  cm : Editor,
-  doc : Doc,
+  host : &CommandHost,
   pos : Pos,
   dir : Int32,
   unit : String,
   visually : Bool,
 ) -> Pos {
+  let doc = host.doc()
   let old_pos = pos
   let orig_dir = dir
   let mut pos = pos
@@ -475,14 +481,14 @@ fn find_pos_h(
         )
       }
     } else if visually {
-      move_visually(cm, line_obj, pos, dir)
+      move_visually(host, line_obj, pos, dir)
     } else {
       move_logically(line_obj, pos, dir)
     }
     match next {
       None =>
         if !bound_to_line && find_next_line() {
-          pos = end_of_line(visually, cm, line_obj, pos.line, line_dir)
+          pos = end_of_line(visually, host, line_obj, pos.line, line_dir)
         } else {
           return false
         }
@@ -497,7 +503,7 @@ fn find_pos_h(
   } else if unit == "word" || unit == "group" {
     let mut saw_type : String? = None
     let group = unit == "group"
-    let helper = cm.get_helper(pos, "wordChars").map(@js.RegExp::from_jsval)
+    let word_char = host.word_char(pos)
     let mut first = true
     while true {
       if dir < 0 && !move_once(!first) {
@@ -505,7 +511,7 @@ fn find_pos_h(
       }
       let c = char_at(line_obj.text, pos.ch)
       let cur = if c == "" { "\n" } else { c }
-      let mut ty = if is_word_char(cur, helper?) {
+      let mut ty = if word_char(cur) {
         Some("w")
       } else if group && cur == "\n" {
         Some("n")
@@ -545,28 +551,24 @@ fn find_pos_h(
 /// For relative vertical movement. Dir may be -1 or 1. Unit can be "page"
 /// or "line". The resulting position will have hit_side=true if it reached
 /// the end of the document.
-fn find_pos_v(cm : Editor, pos : Coords, dir : Int32, unit : String) -> Pos {
-  let doc = cm.doc
+fn find_pos_v(
+  host : &CommandHost,
+  pos : Coords,
+  dir : Int32,
+  unit : String,
+) -> Pos {
+  let doc = host.doc()
   let x = pos.left
   let mut y = 0.0
   if unit == "page" {
-    let wh = cm.win().inner_height()
-    let page_size = dmin(
-      cm.display.wrapper.client_height(),
-      if wh != 0.0 {
-        wh
-      } else {
-        cm.owner_doc().document_element().unwrap().client_height()
-      },
-    )
-    let move_amount = dmax(page_size - 0.5 * text_height(cm.display), 3.0)
+    let move_amount = dmax(host.page_height() - 0.5 * host.text_height(), 3.0)
     y = (if dir > 0 { pos.bottom } else { pos.top }) +
       dir.to_double() * move_amount
   } else if unit == "line" {
     y = if dir > 0 { pos.bottom + 3.0 } else { pos.top - 3.0 }
   }
   while true {
-    let target = coords_char(cm, x, y)
+    let target = host.hit_test(x, y)
     if target.outside == 0 {
       return target
     }
