@@ -438,6 +438,7 @@ pub fn Editor::trigger_on_key_up(Self, @js.Event) -> Unit
 pub fn Editor::trigger_on_mouse_down(Self, @js.Event) -> Unit
 pub fn Editor::undo(Self) -> Unit
 pub fn Editor::win(Self) -> @js.Window
+pub impl CommandHost for Editor
 
 pub struct EditorState {
   key_maps : Array[KeyMap]
@@ -760,6 +761,19 @@ pub type OptionHandler = (Editor, @json.Json, @json.Json?) -> Unit
 pub type ScrollbarModel = (Editor, (@js.Node) -> Unit, (Double, String) -> Unit) -> &Scrollbars
 
 // Traits
+pub(open) trait CommandHost {
+  fn doc(Self) -> @model.Doc
+  fn line_wrapping(Self) -> Bool
+  fn word_char(Self, @selection.Pos) -> (String) -> Bool
+  fn cursor_box(Self, @selection.Pos) -> Coords
+  fn char_box(Self, @selection.Pos) -> Coords
+  fn hit_test(Self, Double, Double) -> @selection.Pos
+  fn page_height(Self) -> Double
+  fn text_height(Self) -> Double
+  fn scroll_by(Self, Double) -> Unit
+  fn layout_line(Self, @model.Line) -> &LineLayout
+}
+
 pub(open) trait InputStyle {
   fn init(Self, Display) -> Unit
   fn prepare_selection(Self) -> PreparedSelection
@@ -783,6 +797,11 @@ pub(open) trait InputStyle {
   fn needs_content_attribute(Self) -> Bool
   fn show_primary_selection(Self) -> Unit
   fn update_from_dom(Self) -> Unit = _
+}
+
+pub(open) trait LineLayout {
+  fn char_top(Self, Int32) -> Double
+  fn wrapped_extent(Self, Int32) -> (Int32, Int32)
 }
 
 pub(open) trait Scrollbars {
