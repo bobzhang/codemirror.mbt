@@ -288,7 +288,8 @@ pub struct Doc {
   mut line_sep : String?
   mut direction : String
   mut extending : Bool
-  mut cm : Editor?
+  /// The editor displaying this document, as document-side code sees it.
+  mut host : &DocHost?
   mut linked : Array[DocLink]
   emitter : Emitter[DocEvArg]
 }

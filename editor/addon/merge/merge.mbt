@@ -1208,7 +1208,7 @@ fn collapse_single(
     options=@core.MarkOptions::new(
       inclusive_left=true,
       inclusive_right=true,
-      replaced_with=widget,
+      replaced_with=@core.ViewNode::of_node(widget),
       clear_on_enter=true,
     ),
   )

@@ -59,7 +59,7 @@ pub fn TextMarker::clear(self : TextMarker) -> Unit {
     }
     None => ()
   }
-  let host = self.doc.host()
+  let host = self.doc.host
   let with_op = match host {
     Some(host) => !host.in_operation()
     None => false
@@ -233,14 +233,14 @@ fn TextMarker::find_line_range(
 /// should be recomputed.
 pub fn TextMarker::changed(self : TextMarker) -> Unit {
   guard self.find_line_obj(-1) is Some((line, _)) else { return }
-  guard self.doc.host() is Some(host) else { return }
+  guard self.doc.host is Some(host) else { return }
   host.marker_changed(self, line)
 }
 
 ///|
 fn TextMarker::attach_line(self : TextMarker, line : Line) -> Unit {
   if self.lines.length() == 0 {
-    match self.doc.host() {
+    match self.doc.host {
       Some(host) => host.marker_maybe_unhidden(self)
       None => ()
     }
@@ -255,7 +255,7 @@ fn TextMarker::detach_line(self : TextMarker, line : Line) -> Unit {
     self.lines.remove(i) |> ignore
   }
   if self.lines.length() == 0 {
-    match self.doc.host() {
+    match self.doc.host {
       Some(host) => host.marker_maybe_hidden(self)
       None => ()
     }
@@ -268,7 +268,7 @@ fn marker_widget_height(m : TextMarker) -> Double {
   match m.widget_height {
     Some(h) => h
     None =>
-      match (m.doc.host(), m.opts.widget_node) {
+      match (m.doc.host, m.opts.widget_node) {
         (Some(host), Some(node)) => {
           let h = host.measure_marker_widget(node)
           m.widget_height = Some(h)
@@ -293,7 +293,7 @@ fn mark_text(
     return mark_text_shared(doc, from, to, options, type_)
   }
   // Ensure we are in an operation.
-  match doc.host() {
+  match doc.host {
     Some(host) =>
       if !host.in_operation() {
         return doc.ensure_operation_val(() => {
@@ -337,7 +337,7 @@ fn mark_text(
     )
   }
   let mut cur_line = from.line
-  let host = doc.host()
+  let host = doc.host
   let mut update_max_line = false
   doc.iter_range(cur_line, to.line + 1, line => {
     match host {

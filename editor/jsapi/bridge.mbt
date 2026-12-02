@@ -105,7 +105,7 @@ fn mark_options_of(o : JsVal) -> @core.MarkOptions {
     replaced_with?=if rw.is_nullish() {
       None
     } else {
-      Some(@js.Node::from_jsval(rw))
+      Some(@core.ViewNode::of_node(@js.Node::from_jsval(rw)))
     },
     handle_mouse_events=b("handleMouseEvents", false),
     read_only=b("readOnly", false),

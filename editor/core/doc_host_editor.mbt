@@ -244,6 +244,7 @@ impl DocHost for Editor with fn apply_change(self, change, spans) {
 
 ///|
 impl DocHost for Editor with fn measure_marker_widget(self, node) {
+  let node = node.node()
   if !contains(@js.document().body().unwrap(), node) {
     ignore(
       remove_children_and_add(
@@ -260,7 +261,8 @@ impl DocHost for Editor with fn measure_marker_widget(self, node) {
 
 ///|
 impl DocHost for Editor with fn measure_line_widget(self, widget) {
-  if !contains(@js.document().body().unwrap(), widget.node) {
+  let node = widget.node.node()
+  if !contains(@js.document().body().unwrap(), node) {
     let mut parent_style = "position: relative;"
     if widget.cover_gutter {
       parent_style = parent_style +
@@ -277,11 +279,11 @@ impl DocHost for Editor with fn measure_line_widget(self, widget) {
     ignore(
       remove_children_and_add(
         self.display.measure,
-        elt("div", children=[widget.node], style=parent_style),
+        elt("div", children=[node], style=parent_style),
       ),
     )
   }
-  match widget.node.parent_node() {
+  match node.parent_node() {
     Some(p) => p.offset_height()
     None => 0.0
   }
@@ -344,11 +346,12 @@ impl DocHost for Editor with fn signal_line_widget_added(self, widget, no) {
 ///|
 /// Attach a document to an editor.
 fn attach_doc(cm : Editor, doc : Doc) -> Unit {
-  if doc.cm is Some(_) {
+  if doc.host is Some(_) {
     abort("This document is already in use.")
   }
   cm.doc = doc
-  doc.cm = Some(cm)
+  doc.host = Some(cm)
+  set_doc_editor(doc, Some(cm))
   estimate_line_heights(cm)
   load_mode(cm)
   set_direction_class(cm)

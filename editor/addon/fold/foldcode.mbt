@@ -221,7 +221,7 @@ pub fn fold_code(
     range.from,
     range.to,
     options=@core.MarkOptions::new(
-      replaced_with?=widget,
+      replaced_with?=widget.map(@core.ViewNode::of_node),
       clear_on_enter=opt(cm, options, o => o.clear_on_enter, true),
     ),
   )

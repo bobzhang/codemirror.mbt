@@ -198,10 +198,48 @@ pub fn normalize_selection(
 }
 
 ///|
+/// The editor displaying each document. A JavaScript `WeakMap`, so neither
+/// keeps the other alive.
+let doc_editors : @js.JsVal = new_weak_map()
+
+///|
+extern "js" fn new_weak_map() -> @js.JsVal = "() => new WeakMap()"
+
+///|
+extern "js" fn weak_map_get(m : @js.JsVal, k : @js.JsVal) -> @js.JsVal = "(m, k) => m.get(k)"
+
+///|
+extern "js" fn weak_map_set(
+  m : @js.JsVal,
+  k : @js.JsVal,
+  v : @js.JsVal,
+) -> Unit = "(m, k, v) => { m.set(k, v) }"
+
+///|
+extern "js" fn weak_map_delete(m : @js.JsVal, k : @js.JsVal) -> Unit = "(m, k) => { m.delete(k) }"
+
+///|
 /// The editor displaying `doc`, if any. A function rather than a `Doc`
 /// method, since `Doc` moves to the model and the model cannot name `Editor`.
+/// The document itself only knows the editor as its `host`.
 pub fn doc_editor(doc : Doc) -> Editor? {
-  doc.cm
+  let cm = weak_map_get(doc_editors, @js.JsVal::wrap(doc))
+  if cm.is_undefined() {
+    None
+  } else {
+    Some(cm.unsafe_cast())
+  }
+}
+
+///|
+/// Record (or with `None`, forget) the editor displaying `doc`. Called
+/// wherever `doc.host` is set.
+fn set_doc_editor(doc : Doc, cm : Editor?) -> Unit {
+  match cm {
+    Some(cm) =>
+      weak_map_set(doc_editors, @js.JsVal::wrap(doc), @js.JsVal::wrap(cm))
+    None => weak_map_delete(doc_editors, @js.JsVal::wrap(doc))
+  }
 }
 
 ///|

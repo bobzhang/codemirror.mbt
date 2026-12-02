@@ -397,7 +397,11 @@ fn build_collapsed_span(
   marker : TextMarker,
   ignore_widget : Bool,
 ) -> Unit {
-  let mut widget = if ignore_widget { None } else { marker.opts.widget_node }
+  let mut widget = if ignore_widget {
+    None
+  } else {
+    marker.opts.widget_node.map(ViewNode::node)
+  }
   match widget {
     Some(w) =>
       builder.map.push({ start: builder.pos, end: builder.pos + size, node: w, })

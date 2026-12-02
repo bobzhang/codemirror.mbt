@@ -45,12 +45,12 @@ fn filter_change(doc : Doc, change : ChangeObj, update : Bool) -> ChangeObj? {
     doc,
   }
   doc.emitter.signal("beforeChange", [DocArg(doc), BeforeChangeArg(obj)])
-  match doc.host() {
+  match doc.host {
     Some(host) => host.signal_before_change(obj)
     None => ()
   }
   if obj.canceled {
-    match doc.host() {
+    match doc.host {
       Some(host) => host.change_canceled()
       None => ()
     }
@@ -62,7 +62,7 @@ fn filter_change(doc : Doc, change : ChangeObj, update : Bool) -> ChangeObj? {
 ///|
 fn has_before_change(doc : Doc) -> Bool {
   doc.emitter.has_handler("beforeChange") ||
-  (match doc.host() {
+  (match doc.host {
     Some(host) => host.has_handler("beforeChange")
     None => false
   })
@@ -76,7 +76,7 @@ fn make_change(
   change : ChangeObj,
   ignore_read_only~ : Bool = false,
 ) -> Unit {
-  match doc.host() {
+  match doc.host {
     Some(host) => {
       if !host.in_operation() {
         return host.run_in_operation(() => {
@@ -137,7 +137,7 @@ fn make_change_inner(doc : Doc, change : ChangeObj) -> Unit {
     doc,
     change,
     sel_after,
-    match doc.host() {
+    match doc.host {
       Some(host) => host.operation_id().unwrap()
       None => -1
     },
@@ -170,7 +170,7 @@ fn make_change_from_history(
   type_ : String,
   allow_selection_only~ : Bool = false,
 ) -> Unit {
-  let suppress = match doc.host() {
+  let suppress = match doc.host {
     Some(host) => host.suppress_edits()
     None => false
   }
@@ -261,7 +261,7 @@ fn make_change_from_history(
       clip_saved_selection=i == 0 && after is Some(_),
     )
     if i == 0 {
-      match doc.host() {
+      match doc.host {
         Some(host) =>
           host.scroll_range_into_view(change.from, change_end(change))
         None => ()
@@ -297,7 +297,7 @@ fn shift_doc(doc : Doc, distance : Int32) -> Unit {
     }),
     doc.sel.prim_index,
   )
-  match doc.host() {
+  match doc.host {
     Some(host) => host.lines_shifted(doc.first, distance)
     None => ()
   }
@@ -313,7 +313,7 @@ fn make_change_single_doc(
   spans : Array[Array[MarkedSpan]?]?,
   clip_saved_selection~ : Bool = false,
 ) -> Unit {
-  match doc.host() {
+  match doc.host {
     Some(host) =>
       if !host.in_operation() {
         return host.run_in_operation(() => {
@@ -364,7 +364,7 @@ fn make_change_single_doc(
     Some(s) => s
     None => compute_sel_after_change(doc, change)
   }
-  match doc.host() {
+  match doc.host {
     Some(host) => host.apply_change(change, spans)
     None => update_doc(doc, change, spans, None)
   }
@@ -526,7 +526,7 @@ fn change_line(
   }
   guard no is Some(no) else { return None }
   if op(line, no) {
-    match doc.host() {
+    match doc.host {
       Some(host) => host.line_changed(no, change_type)
       None => ()
     }

@@ -596,7 +596,7 @@ pub fn Editor::find_pos_h(
   }
   let mut cur = clip_pos(self.doc, from)
   for _ in 0..<amount {
-    cur = find_pos_h(self.doc, cur, dir, unit, visually)
+    cur = find_pos_h(self, self.doc, cur, dir, unit, visually)
     if cur.hit_side {
       break
     }
@@ -611,6 +611,7 @@ pub fn Editor::move_h(self : Editor, dir : Int32, unit : String) -> Unit {
       range => {
         if self.display.shift || self.doc.extending || range.empty() {
           find_pos_h(
+            self,
             self.doc,
             range.head,
             dir,
@@ -637,7 +638,7 @@ pub fn Editor::delete_h(self : Editor, dir : Int32, unit : String) -> Unit {
       doc.replace_selection("", origin="+delete")
     } else {
       delete_near_selection(self, range => {
-        let other = find_pos_h(doc, range.head, dir, unit, false)
+        let other = find_pos_h(self, doc, range.head, dir, unit, false)
         if dir < 0 {
           (other, range.head)
         } else {
@@ -947,7 +948,8 @@ pub fn Editor::refresh(self : Editor) -> Unit {
 pub fn Editor::swap_doc(self : Editor, doc : Doc) -> Doc {
   self.op(() => {
     let old = self.doc
-    old.cm = None
+    old.host = None
+    set_doc_editor(old, None)
     // Cancel the current text selection if any (#5821)
     match self.state.selecting_text {
       Some(f) => f(None)
@@ -998,6 +1000,7 @@ pub fn Editor::get_gutter_element(self : Editor) -> @js.Node {
 /// next group of word or non-word-non-whitespace chars). The resulting
 /// position will have hit_side=true if it reached the end of the document.
 fn find_pos_h(
+  cm : Editor,
   doc : Doc,
   pos : Pos,
   dir : Int32,
@@ -1044,20 +1047,14 @@ fn find_pos_h(
         )
       }
     } else if visually {
-      move_visually(doc.cm.unwrap(), line_obj, pos, dir)
+      move_visually(cm, line_obj, pos, dir)
     } else {
       move_logically(line_obj, pos, dir)
     }
     match next {
       None =>
         if !bound_to_line && find_next_line() {
-          pos = end_of_line(
-            visually,
-            doc.cm.unwrap(),
-            line_obj,
-            pos.line,
-            line_dir,
-          )
+          pos = end_of_line(visually, cm, line_obj, pos.line, line_dir)
         } else {
           return false
         }
@@ -1072,10 +1069,7 @@ fn find_pos_h(
   } else if unit == "word" || unit == "group" {
     let mut saw_type : String? = None
     let group = unit == "group"
-    let helper = match doc.cm {
-      Some(cm) => cm.get_helper(pos, "wordChars").map(@js.RegExp::from_jsval)
-      None => None
-    }
+    let helper = cm.get_helper(pos, "wordChars").map(@js.RegExp::from_jsval)
     let mut first = true
     while true {
       if dir < 0 && !move_once(!first) {

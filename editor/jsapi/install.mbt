@@ -315,13 +315,13 @@ fn line_info_to(info : @core.LineInfo?) -> JsVal {
 }
 
 ///|
-fn gutter_markers_to(m : Map[String, @js.Node]?) -> JsVal {
+fn gutter_markers_to(m : Map[String, @core.ViewNode]?) -> JsVal {
   match m {
     None => JsVal::null()
     Some(m) => {
       let o = JsVal::object()
       for k, v in m {
-        o.set(k, v.to_jsval())
+        o.set(k, v.node().to_jsval())
       }
       o
     }

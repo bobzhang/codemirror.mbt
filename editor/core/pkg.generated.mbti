@@ -416,12 +416,12 @@ pub struct Doc {
   mut line_sep : String?
   mut direction : String
   mut extending : Bool
-  mut cm : Editor?
+  mut host : &DocHost?
   mut linked : Array[DocLink]
   emitter : Emitter[DocEvArg]
 }
 pub fn Doc::add_line_class(Self, LineRef, String, String) -> Line?
-pub fn Doc::add_line_widget(Self, LineRef, @js.Node, cover_gutter? : Bool, no_h_scroll? : Bool, above? : Bool, handle_mouse_events? : Bool, insert_at? : Int32, class_name? : String, height? : Double) -> LineWidget
+pub fn Doc::add_line_widget(Self, LineRef, ViewNode, cover_gutter? : Bool, no_h_scroll? : Bool, above? : Bool, handle_mouse_events? : Bool, insert_at? : Int32, class_name? : String, height? : Double) -> LineWidget
 pub fn Doc::add_selection(Self, @selection.Pos, head? : @selection.Pos, scroll? : Bool, origin? : String) -> Unit
 pub fn Doc::change_generation(Self, force_split? : Bool) -> Int32
 pub fn Doc::clear_gutter(Self, String) -> Unit
@@ -485,11 +485,11 @@ pub fn Doc::replace_selections(Self, Array[String], collapse? : String, origin? 
 pub fn Doc::scroll_left(Self) -> Double
 pub fn Doc::scroll_top(Self) -> Double
 pub fn Doc::selection(Self) -> Selection
-pub fn Doc::set_bookmark(Self, @selection.Pos, widget? : @js.Node, insert_left? : Bool, shared? : Bool, handle_mouse_events? : Bool) -> TextMarker
+pub fn Doc::set_bookmark(Self, @selection.Pos, widget? : ViewNode, insert_left? : Bool, shared? : Bool, handle_mouse_events? : Bool) -> TextMarker
 pub fn Doc::set_cursor(Self, @selection.Pos, scroll? : Bool, origin? : String, bias? : Int32) -> Unit
 pub fn Doc::set_direction(Self, String) -> Unit
 pub fn Doc::set_extending(Self, Bool) -> Unit
-pub fn Doc::set_gutter_marker(Self, LineRef, String, @js.Node?) -> Line?
+pub fn Doc::set_gutter_marker(Self, LineRef, String, ViewNode?) -> Line?
 pub fn Doc::set_history(Self, Array[HistEvent], Array[HistEvent]) -> Unit
 pub fn Doc::set_selection(Self, @selection.Pos, head? : @selection.Pos, scroll? : Bool, origin? : String, bias? : Int32) -> Unit
 pub fn Doc::set_selections(Self, Array[@selection.Range], primary? : Int32, scroll? : Bool, origin? : String) -> Unit
@@ -632,7 +632,7 @@ pub fn Editor::scroll_coords_into_view(Self, Coords, margin? : Double) -> Unit
 pub fn Editor::scroll_into_view(Self, pos? : @selection.Pos, margin? : Double) -> Unit
 pub fn Editor::scroll_range_into_view(Self, @selection.Pos, @selection.Pos, margin? : Double) -> Unit
 pub fn Editor::scroll_to(Self, x? : Double, y? : Double) -> Unit
-pub fn Editor::set_bookmark(Self, @selection.Pos, widget? : @js.Node, insert_left? : Bool) -> TextMarker
+pub fn Editor::set_bookmark(Self, @selection.Pos, widget? : ViewNode, insert_left? : Bool) -> TextMarker
 pub fn Editor::set_configure_mouse(Self, ((Self, String, @js.Event) -> MouseConfig)?) -> Unit
 pub fn Editor::set_cursor(Self, @selection.Pos, scroll? : Bool, origin? : String) -> Unit
 pub fn Editor::set_extra_keys(Self, KeyMap?) -> Unit
@@ -799,7 +799,7 @@ pub struct Line {
   mut styles : LineStyles?
   mut style_classes : StyleClasses?
   mut order : @model.BidiOrder
-  mut gutter_markers : Map[String, @js.Node]?
+  mut gutter_markers : Map[String, ViewNode]?
   mut text_class : String?
   mut bg_class : String?
   mut wrap_class : String?
@@ -810,7 +810,7 @@ pub struct Line {
 pub fn Line::bg_class(Self) -> String?
 pub fn Line::emitter(Self) -> Emitter[DocEvArg]
 pub fn Line::gutter_class(Self) -> String?
-pub fn Line::gutter_markers(Self) -> Map[String, @js.Node]?
+pub fn Line::gutter_markers(Self) -> Map[String, ViewNode]?
 pub fn Line::height(Self) -> Double
 pub fn Line::line_no(Self) -> Int32?
 pub fn Line::marked_spans(Self) -> Array[MarkedSpan]
@@ -841,7 +841,7 @@ pub struct LineInfo {
   line : Int32
   handle : Line
   text : String
-  gutter_markers : Map[String, @js.Node]?
+  gutter_markers : Map[String, ViewNode]?
   text_class : String?
   bg_class : String?
   wrap_class : String?
@@ -896,7 +896,7 @@ pub struct LineView {
 
 pub struct LineWidget {
   doc : Doc
-  node : @js.Node
+  node : ViewNode
   mut line : Line?
   mut height : Double?
   cover_gutter : Bool
@@ -919,7 +919,7 @@ pub fn LineWidget::height(Self) -> Double?
 pub fn LineWidget::insert_at(Self) -> Int32?
 pub fn LineWidget::line(Self) -> Line?
 pub fn LineWidget::no_h_scroll(Self) -> Bool
-pub fn LineWidget::node(Self) -> @js.Node
+pub fn LineWidget::node(Self) -> ViewNode
 pub fn LineWidget::off(Self, String, (Array[DocEvArg]) -> Unit) -> Unit
 pub fn LineWidget::on(Self, String, (Array[DocEvArg]) -> Unit) -> (Array[DocEvArg]) -> Unit
 
@@ -938,8 +938,8 @@ pub struct MarkOptions {
   mut collapsed : Bool
   mut clear_on_enter : Bool
   mut clear_when_empty : Bool
-  mut replaced_with : @js.Node?
-  mut widget_node : @js.Node?
+  mut replaced_with : ViewNode?
+  mut widget_node : ViewNode?
   mut handle_mouse_events : Bool
   mut read_only : Bool
   mut add_to_history : Bool
@@ -947,7 +947,7 @@ pub struct MarkOptions {
   mut insert_left : Bool
 }
 pub fn MarkOptions::copy(Self) -> Self
-pub fn MarkOptions::new(class_name? : String, css? : String, start_style? : String, end_style? : String, title? : String, attributes? : Map[String, String], inclusive_left? : Bool, inclusive_right? : Bool, select_left? : Bool, select_right? : Bool, is_atomic? : Bool, collapsed? : Bool, clear_on_enter? : Bool, clear_when_empty? : Bool, replaced_with? : @js.Node, handle_mouse_events? : Bool, read_only? : Bool, add_to_history? : Bool, shared? : Bool, insert_left? : Bool) -> Self
+pub fn MarkOptions::new(class_name? : String, css? : String, start_style? : String, end_style? : String, title? : String, attributes? : Map[String, String], inclusive_left? : Bool, inclusive_right? : Bool, select_left? : Bool, select_right? : Bool, is_atomic? : Bool, collapsed? : Bool, clear_on_enter? : Bool, clear_when_empty? : Bool, replaced_with? : ViewNode, handle_mouse_events? : Bool, read_only? : Bool, add_to_history? : Bool, shared? : Bool, insert_left? : Bool) -> Self
 
 pub struct MarkedSpan {
   marker : TextMarker
@@ -1203,6 +1203,11 @@ pub struct Touch {
   mut end : Double
 }
 
+#external
+pub type ViewNode
+pub fn ViewNode::node(Self) -> @js.Node
+pub fn ViewNode::of_node(@js.Node) -> Self
+
 pub struct Viewport {
   top : Double?
   bottom : Double?
@@ -1228,6 +1233,50 @@ pub type OptionHandler = (Editor, @json.Json, @json.Json?) -> Unit
 pub type ScrollbarModel = (Editor, (@js.Node) -> Unit, (Double, String) -> Unit) -> &Scrollbars
 
 // Traits
+pub(open) trait DocHost {
+  fn in_operation(Self) -> Bool
+  fn run_in_operation(Self, () -> Unit) -> Unit
+  fn operation_id(Self) -> Int32?
+  fn suppress_edits(Self) -> Bool
+  fn has_handler(Self, String) -> Bool
+  fn signal_before_change(Self, BeforeChange) -> Unit
+  fn signal_before_selection_change(Self, BeforeSelectionChange) -> Unit
+  fn change_canceled(Self) -> Unit
+  fn selection_changed(Self) -> Unit
+  fn marker_maybe_unhidden(Self, TextMarker) -> Unit
+  fn marker_maybe_hidden(Self, TextMarker) -> Unit
+  fn start_operation(Self) -> Unit
+  fn end_operation(Self) -> Unit
+  fn selections_may_touch(Self) -> Bool
+  fn history_event_delay(Self) -> Double
+  fn whole_line_update_before(Self) -> Bool
+  fn shift_held(Self) -> Bool
+  fn cursor_hidden(Self) -> Bool
+  fn scroll_range_into_view(Self, @selection.Pos, @selection.Pos) -> Unit
+  fn ensure_cursor_visible(Self) -> Unit
+  fn scroll_to_top(Self) -> Unit
+  fn line_changed(Self, Int32, String) -> Unit
+  fn lines_changed(Self, Int32, Int32) -> Unit
+  fn lines_shifted(Self, Int32, Int32) -> Unit
+  fn direction_changed(Self) -> Unit
+  fn text_height(Self) -> Double
+  fn is_longest_line(Self, Line) -> Bool
+  fn longest_line_may_change(Self) -> Unit
+  fn collapsed_lines_revealed(Self, Array[Line]) -> Unit
+  fn recheck_selection(Self) -> Unit
+  fn marker_changed(Self, TextMarker, Line) -> Unit
+  fn signal_marker_added(Self, TextMarker) -> Unit
+  fn signal_marker_cleared(Self, TextMarker, Int32?, Int32?) -> Unit
+  fn apply_change(Self, ChangeObj, Array[Array[MarkedSpan]?]?) -> Unit
+  fn measure_marker_widget(Self, ViewNode) -> Double
+  fn measure_line_widget(Self, LineWidget) -> Double
+  fn line_widget_cleared(Self, LineWidget, Line, Int32, Double) -> Unit
+  fn line_widget_changed(Self, LineWidget, Line, Double) -> Unit
+  fn widgets_need_alignment(Self) -> Unit
+  fn line_widget_added(Self, Double, Bool) -> Unit
+  fn signal_line_widget_added(Self, LineWidget, Int32) -> Unit
+}
+
 pub(open) trait InputStyle {
   fn init(Self, Display) -> Unit
   fn prepare_selection(Self) -> PreparedSelection

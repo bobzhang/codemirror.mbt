@@ -3,7 +3,7 @@
 ///|
 pub fn LineWidget::clear(self : LineWidget) -> Unit {
   guard self.line is Some(line) else { return }
-  let host = self.doc.host()
+  let host = self.doc.host
   guard line_no(line) is Some(no) else { return }
   guard line.widgets is Some(ws) else { return }
   let i = index_of_phys(ws, self)
@@ -24,7 +24,7 @@ pub fn LineWidget::clear(self : LineWidget) -> Unit {
 ///|
 pub fn LineWidget::changed(self : LineWidget) -> Unit {
   let old_h = self.height.unwrap_or(0.0)
-  let host = self.doc.host()
+  let host = self.doc.host
   guard self.line is Some(line) else { return }
   self.height = None
   let diff = widget_height(self) - old_h
@@ -76,7 +76,7 @@ fn add_line_widget(
     class_name,
     emitter: Emitter::new(),
   }
-  let host = doc.host()
+  let host = doc.host
   match host {
     Some(host) => if no_h_scroll { host.widgets_need_alignment() }
     None => ()
@@ -127,7 +127,7 @@ fn widget_height(widget : LineWidget) -> Double {
   match widget.height {
     Some(h) => h
     None => {
-      guard widget.doc.host() is Some(host) else { return 0.0 }
+      guard widget.doc.host is Some(host) else { return 0.0 }
       let h = host.measure_line_widget(widget)
       widget.height = Some(h)
       h

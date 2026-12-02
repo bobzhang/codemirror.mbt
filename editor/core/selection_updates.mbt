@@ -33,7 +33,7 @@ pub fn extend_range(
 
 ///|
 fn doc_extend_flag(doc : Doc) -> Bool {
-  match doc.host() {
+  match doc.host {
     Some(host) => host.shift_held() || doc.extending
     None => doc.extending
   }
@@ -131,7 +131,7 @@ fn filter_selection_change(
 ) -> Selection {
   let obj : BeforeSelectionChange = { ranges: sel.ranges, origin, doc, }
   doc.emitter.signal("beforeSelectionChange", [DocArg(doc), BeforeSel(obj)])
-  match doc.host() {
+  match doc.host {
     Some(host) => host.signal_before_selection_change(obj)
     None => ()
   }
@@ -173,7 +173,7 @@ pub fn set_selection(
   add_selection_to_history(
     doc,
     doc.sel,
-    match doc.host() {
+    match doc.host {
       Some(host) => host.operation_id().unwrap_or(-1)
       None => -1
     },
@@ -230,7 +230,7 @@ fn set_selection_no_undo(
 ) -> Unit {
   let mut sel = sel
   if doc.emitter.has_handler("beforeSelectionChange") ||
-    (match doc.host() {
+    (match doc.host {
       Some(host) => host.has_handler("beforeSelectionChange")
       None => false
     }) {
@@ -247,7 +247,7 @@ fn set_selection_no_undo(
   }
   set_selection_inner(doc, skip_atomic_in_selection(doc, sel, bias, true))
   if scroll {
-    match doc.host() {
+    match doc.host {
       Some(host) => if !host.cursor_hidden() { host.ensure_cursor_visible() }
       None => ()
     }
@@ -260,7 +260,7 @@ fn set_selection_inner(doc : Doc, sel : Selection) -> Unit {
     return
   }
   doc.sel = sel
-  match doc.host() {
+  match doc.host {
     Some(host) => host.selection_changed()
     None => ()
   }

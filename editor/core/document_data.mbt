@@ -8,7 +8,7 @@ fn is_whole_line_update(doc : Doc, change : ChangeObj) -> Bool {
   change.from.ch == 0 &&
   change.to.ch == 0 &&
   lst(change.text) == "" &&
-  (match doc.host() {
+  (match doc.host {
     None => true
     Some(host) => host.whole_line_update_before()
   })

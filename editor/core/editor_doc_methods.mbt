@@ -234,9 +234,9 @@ pub fn Editor::set_gutter_marker(
   self : Editor,
   line : LineRef,
   gutter_id : String,
-  value : ViewNode?,
+  value : @js.Node?,
 ) -> Line? {
-  self.doc.set_gutter_marker(line, gutter_id, value)
+  self.doc.set_gutter_marker(line, gutter_id, value.map(ViewNode::of_node))
 }
 
 ///|
@@ -253,7 +253,7 @@ pub fn Editor::line_info(self : Editor, line : LineRef) -> LineInfo? {
 pub fn Editor::add_line_widget(
   self : Editor,
   line : LineRef,
-  node : ViewNode,
+  node : @js.Node,
   cover_gutter~ : Bool = false,
   no_h_scroll~ : Bool = false,
   above~ : Bool = false,
@@ -264,7 +264,7 @@ pub fn Editor::add_line_widget(
 ) -> LineWidget {
   self.doc.add_line_widget(
     line,
-    node,
+    ViewNode::of_node(node),
     cover_gutter~,
     no_h_scroll~,
     above~,
