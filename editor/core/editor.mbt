@@ -267,7 +267,7 @@ pub fn ensure_core_initialized() -> Unit {
   }
   core_initialized.val = true
   init_default_keymaps()
-  init_commands()
+  install_builtin_commands(commands)
   define_input_style("textarea", cm => TextareaInput::new(cm))
   define_input_style("contenteditable", cm => ContentEditableInput::new(cm))
 }

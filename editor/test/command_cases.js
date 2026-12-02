@@ -19,6 +19,8 @@ const COMMAND_KEY_CODES = {Backspace: 8, Tab: 9, Enter: 13, Esc: 27, PageUp: 33,
 //   {sel: [[al, ac, hl, hc], ...], primary}  set the selections
 //   {mark: [fl, fc, tl, tc], options}        mark text
 //   {keyMap: {...}}          add a key map (values: command names, false, or "pass")
+//   {fallthrough: "emacsy"}  set the last added key map's fallthrough, after use
+//   {setCommand: ["insertTab", "<T>"]}  override a command to insert text
 //   "undo" / "redo"
 // Returns, for a key chord, whether the editor prevented the browser's
 // default action (a disabled binding stops lookup without preventing it).
@@ -58,6 +60,16 @@ function commandStep(cm, step) {
     const [fl, fc, tl, tc] = step.mark
     return cm.markText(CodeMirror.Pos(fl, fc), CodeMirror.Pos(tl, tc), step.options || {})
   }
+  if (step.fallthrough !== undefined) {
+    cm._lastKeyMap.fallthrough = step.fallthrough
+    return
+  }
+  if (step.setCommand) {
+    const [name, text] = step.setCommand
+    if (!(name in cm._savedCommands)) cm._savedCommands[name] = CodeMirror.commands[name]
+    CodeMirror.commands[name] = cm => cm.replaceSelection(text)
+    return
+  }
   if (step.keyMap) {
     const map = {}
     for (const k in step.keyMap) {
@@ -65,7 +77,8 @@ function commandStep(cm, step) {
       map[k] = v === "pass" ? () => CodeMirror.Pass : v
     }
     // Multi-stroke bindings need normalizing, as upstream documents.
-    return cm.addKeyMap(CodeMirror.normalizeKeyMap(map))
+    cm._lastKeyMap = CodeMirror.normalizeKeyMap(map)
+    return cm.addKeyMap(cm._lastKeyMap)
   }
   throw new Error("unknown step " + JSON.stringify(step))
 }
@@ -100,13 +113,20 @@ function commandCase(fixture) {
     wrapper.style.width = "400px"
     cm.setSize(400, fixture.height || 300)
     cm.refresh()
-    if (fixture.setup) for (const s of fixture.setup) commandStep(cm, s)
-    const out = [commandState(cm)]
-    for (const step of fixture.steps) {
-      const prevented = commandStep(cm, step)
-      out.push(commandState(cm, typeof step == "string" && step != "undo" && step != "redo" ? prevented : undefined))
+    cm._savedCommands = {}
+    const out = []
+    try {
+      if (fixture.setup) for (const s of fixture.setup) commandStep(cm, s)
+      out.push(commandState(cm))
+      for (const step of fixture.steps) {
+        const prevented = commandStep(cm, step)
+        out.push(commandState(cm, typeof step == "string" && step != "undo" && step != "redo" ? prevented : undefined))
+      }
+    } finally {
+      // Commands are shared by every editor: restore any the fixture replaced.
+      for (const name in cm._savedCommands) CodeMirror.commands[name] = cm._savedCommands[name]
+      wrapper.remove()
     }
-    wrapper.remove()
     return JSON.stringify(out)
   }
 }
@@ -180,6 +200,14 @@ window.COMMAND_FIXTURES = {
     options: {readOnly: true},
     setup: [{sel: [[0, 5, 0, 5]]}],
     steps: [{type: "x"}, "Backspace", "Enter", "Ctrl-Right", "Down", "Shift-End"],
+  },
+  // Commands and key maps changed after use: an overridden insertTab is what
+  // Tab (defaultTab) runs, and an added key map's new fallthrough applies.
+  live_changes: {
+    value: "ab\ncd",
+    setup: [{sel: [[0, 0, 0, 0]]}, {keyMap: {"Ctrl-L": "goLineEnd"}}],
+    steps: ["Tab", {setCommand: ["insertTab", "<T>"]}, "Tab", "Ctrl-L", "Ctrl-E", {fallthrough: "emacsy"}, "Ctrl-A",
+      "Ctrl-E", "Ctrl-N"],
   },
   // Added key maps: a binding, a disabled key, a Pass that falls through,
   // and a two-key sequence.
