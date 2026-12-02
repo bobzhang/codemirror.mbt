@@ -1,0 +1,17 @@
+import {
+  "bobzhang/codemirror/model",
+  "bobzhang/codemirror/mode",
+  "bobzhang/codemirror-lang/tokenizer",
+}
+
+import {
+  "bobzhang/codemirror/selection",
+  "bobzhang/codemirror/modes/go",
+  "bobzhang/codemirror/modes/haskell",
+} for "test"
+
+supported_targets = "js+native+wasm-gc"
+
+options(
+  targets: { "session_native_test.mbt": [ "native", "wasm-gc" ] },
+)
