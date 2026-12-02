@@ -85,6 +85,11 @@ fn line_start_smart(host : &CommandHost, pos : Pos) -> Pos {
 
 ///|
 /// Install CodeMirror's built-in commands into a host's command table.
+///
+/// The host's document must be attached to a `DocHost` that reports the same
+/// Shift state as `CommandHost::shift_held`: motion commands extend the
+/// selection through the document (`Doc::extend_selection`), which reads
+/// Shift from its host.
 pub fn[H : CommandHost] install_builtin_commands(
   table : CommandTable[H],
 ) -> Unit {
@@ -261,7 +266,12 @@ pub fn[H : CommandHost] install_builtin_commands(
     if cm.doc().something_selected() {
       cm.indent_selection("add")
     } else {
-      cm.exec_command("insertTab")
+      // Through this table, so that an override of insertTab here (or its
+      // resolver) applies.
+      match table.find("insertTab") {
+        Some(f) => f(cm)
+        None => ()
+      }
     }
   })
   // Swap the two chars left and right of each selection's head. Move cursor
