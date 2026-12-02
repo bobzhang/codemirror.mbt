@@ -44,6 +44,7 @@ pub fn Editor::dispose(Self) -> Unit
 pub fn Editor::doc(Self) -> @model.Doc
 pub fn Editor::exec_command(Self, String) -> Unit raise
 pub fn Editor::insert_text(Self, String) -> Unit
+pub fn Editor::is_read_only(Self) -> Bool
 pub fn Editor::new(String, mode? : @mode.ModeSpec, config? : @mode.ModeConfig, metrics? : Metrics) -> Self
 pub fn Editor::operation(Self, () -> Unit) -> Unit
 pub fn Editor::options(Self) -> EditOptions

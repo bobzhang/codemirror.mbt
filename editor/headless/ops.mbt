@@ -16,16 +16,34 @@ struct Ops {
   mut doc : @model.Doc?
   /// The height of a line.
   line_height : Double
+  /// Document events deferred to the end of the outermost operation.
+  mut batch : Array[() -> Unit]?
 }
 
 ///|
 fn Ops::new(line_height : Double) -> Ops {
-  { depth: 0, id: 0, shift: false, suppress: false, doc: None, line_height, }
+  {
+    depth: 0,
+    id: 0,
+    shift: false,
+    suppress: false,
+    doc: None,
+    line_height,
+    batch: None,
+  }
 }
 
 ///|
 /// Run `f` in an operation, starting one if none is in progress.
 fn Ops::run(self : Ops, f : () -> Unit) -> Unit {
+  self.run_raise(() => f()) catch {
+    _ => ()
+  }
+}
+
+///|
+/// `run` for work that may raise; the operation ends either way.
+fn Ops::run_raise(self : Ops, f : () -> Unit raise) -> Unit raise {
   if self.depth > 0 {
     f()
   } else {
@@ -36,15 +54,36 @@ fn Ops::run(self : Ops, f : () -> Unit) -> Unit {
 }
 
 ///|
+/// Start an operation. The outermost one gets a new id (one history event)
+/// and collects the document's deferred events.
 fn Ops::start(self : Ops) -> Unit {
   if self.depth == 0 {
     self.id += 1
+    let batch = []
+    self.batch = Some(batch)
+    @model.set_deferred_batch(Some(batch))
   }
   self.depth += 1
 }
 
 ///|
+/// End an operation. The outermost one delivers the deferred events first,
+/// still inside the operation, so that events they cause join the batch.
 fn Ops::finish(self : Ops) -> Unit {
+  if self.depth == 1 {
+    match self.batch {
+      Some(batch) => {
+        let mut i = 0
+        while i < batch.length() {
+          batch[i]()
+          i += 1
+        }
+      }
+      None => ()
+    }
+    self.batch = None
+    @model.set_deferred_batch(None)
+  }
   self.depth -= 1
 }
 
@@ -201,8 +240,11 @@ impl @model.DocHost for Ops with fn collapsed_lines_revealed(_, _) {
 }
 
 ///|
-impl @model.DocHost for Ops with fn recheck_selection(_) {
-  ()
+impl @model.DocHost for Ops with fn recheck_selection(self) {
+  match self.doc {
+    Some(doc) => @model.re_check_selection(doc)
+    None => ()
+  }
 }
 
 ///|
@@ -225,7 +267,7 @@ impl @model.DocHost for Ops with fn signal_marker_cleared(_, _, _, _) {
 /// and move the highlighting frontier back to the change.
 impl @model.DocHost for Ops with fn apply_change(self, change, spans) {
   guard self.doc is Some(doc) else { return }
-  @model.update_doc(doc, change, spans, None)
+  @model.update_doc(doc, change, spans, Some(_ => self.line_height))
   @model.retreat_frontier(doc, change.from.line)
 }
 

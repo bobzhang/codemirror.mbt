@@ -205,3 +205,176 @@ test "commands defined for headless editors, and Enter indenting" {
     ),
   )
 }
+
+///|
+test "a document with no place to edit refuses input and commands" {
+  let ed = @headless.Editor::new("abc")
+  ignore(
+    ed
+    .doc()
+    .mark_text(
+      @selection.Pos::new(0, 0),
+      @selection.Pos::new(0, 3),
+      options=@model.MarkOptions::new(
+        is_atomic=true,
+        inclusive_left=true,
+        inclusive_right=true,
+      ),
+    ),
+  )
+  inspect(
+    ed.is_read_only(),
+    content=(
+      #|true
+    ),
+  )
+  ed.insert_text("x")
+  press(ed, "Delete")
+  inspect(
+    state(ed),
+    content=(
+      #|abc [0:0-0:0]
+    ),
+  )
+}
+
+///|
+test "a new atomic mark moves the cursor out of it" {
+  let ed = @headless.Editor::new("abcdef")
+  ed.doc().set_cursor(@selection.Pos::new(0, 3))
+  ignore(
+    ed
+    .doc()
+    .mark_text(
+      @selection.Pos::new(0, 1),
+      @selection.Pos::new(0, 5),
+      options=@model.MarkOptions::new(is_atomic=true),
+    ),
+  )
+  inspect(
+    state(ed),
+    content=(
+      #|abcdef [0:5-0:5]
+    ),
+  )
+}
+
+///|
+test "a binding's edits are one undo step, with events at its end" {
+  let ed = @headless.Editor::new("ab")
+  let seen = []
+  ignore(ed.doc().on("change", _ => seen.push(ed.doc().get_value())))
+  ed.add_key_map(
+    @commands.KeyMap::new({
+      "Alt-D": @commands.Fn(e => {
+        let doc = @commands.CommandHost::doc(e)
+        doc.replace_range("1", @selection.Pos::new(0, 0))
+        doc.replace_range("2", @selection.Pos::new(0, 3))
+      }),
+    }),
+  )
+  press(ed, "Alt-D")
+  // The events arrive when the key's operation ends.
+  debug_inspect(
+    seen,
+    content=(
+      #|["1ab2", "1ab2"]
+    ),
+  )
+  ed.doc().undo()
+  inspect(
+    state(ed),
+    content=(
+      #|ab [0:0-0:0]
+    ),
+  )
+}
+
+///|
+test "a disabled character binding leaves the character to input" {
+  let ed = @headless.Editor::new("")
+  ed.add_key_map(@commands.KeyMap::new({ "'a'": @commands.Disabled }))
+  inspect(
+    ed.type_char("a"),
+    content=(
+      #|false
+    ),
+  )
+  inspect(
+    state(ed),
+    content=(
+      #|a [0:1-0:1]
+    ),
+  )
+}
+
+///|
+test "a zero tab size counts as 8 for the commands" {
+  let ed = @headless.Editor::new("", config=@mode.ModeConfig::new(tab_size=0))
+  ed.exec_command("insertSoftTab")
+  inspect(
+    state(ed).length(),
+    content=(
+      #|18
+    ),
+  )
+}
+
+///|
+test "line heights and out-of-document hits follow the layout" {
+  let ed = @headless.Editor::new("a\nb\nc")
+  inspect(
+    ed.doc().height(),
+    content=(
+      #|48
+    ),
+  )
+  ed.insert_text("x\ny")
+  inspect(
+    ed.doc().height(),
+    content=(
+      #|64
+    ),
+  )
+  let past = @commands.CommandHost::hit_test(ed, 0.0, 1000.0)
+  let above = @commands.CommandHost::hit_test(ed, 0.0, -5.0)
+  debug_inspect(
+    (past.line, past.ch, past.outside, above.line, above.outside),
+    content=(
+      #|(3, 1, 1, 0, -1)
+    ),
+  )
+  // Moving down from the last line hits the side.
+  ed.doc().set_cursor(@selection.Pos::new(3, 0))
+  let down = @commands.find_pos_v_by(
+    ed,
+    @selection.Pos::new(3, 0),
+    1,
+    "line",
+    None,
+  )
+  inspect(
+    (down.line, down.ch, down.hit_side),
+    content=(
+      #|(3, 1, true)
+    ),
+  )
+}
+
+///|
+test "switching key maps attaches and detaches them" {
+  let log = []
+  let a : @commands.KeyMap[@headless.Editor] = @commands.KeyMap::new({})
+  a.set_attach((_, prev) => log.push("attach a, prev \{prev is Some(_)}"))
+  a.set_detach((_, next) => log.push("detach a, next \{next is Some(_)}"))
+  @headless.define_key_map("test-a", a)
+  let ed = @headless.Editor::new("")
+  ed.set_key_map("test-a")
+  ed.set_key_map("default")
+  debug_inspect(
+    log,
+    content=(
+      #|["attach a, prev true", "detach a, next true"]
+    ),
+  )
+}

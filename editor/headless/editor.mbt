@@ -3,7 +3,9 @@
 // portable command layer (@commands). Positions on screen come from a
 // monospace layout (`Metrics`): every line is one line high, no line wraps,
 // and a character is one cell wide (a tab reaches the next tab stop, a
-// surrogate pair is one cell, and an extending character takes none).
+// surrogate pair is one cell, and an extending character takes none). Text is
+// laid out in storage order: right-to-left runs are not reordered, so visual
+// motion on such lines follows storage order.
 //
 // The host turns its own input into key names and text: `press_key` for a
 // key chord (CodeMirror's names, such as "Ctrl-Left", with Shift passed
@@ -105,7 +107,13 @@ pub fn Editor::new(
   let session = Session::new(text, mode~, config~)
   let ops = Ops::new(metrics.line_height)
   ops.doc = Some(session.doc)
-  session.doc.attach_host(ops)
+  // Line heights in the layout's units, as an editor measures them.
+  let doc = session.doc
+  doc.iter_range(doc.first_line(), doc.first_line() + doc.line_count(), line => {
+    @model.update_line_height(line, metrics.line_height)
+    false
+  })
+  doc.attach_host(ops)
   {
     session,
     ops,
@@ -188,7 +196,18 @@ pub fn Editor::set_extra_keys(
 ///|
 /// Set the key map consulted last, by name.
 pub fn Editor::set_key_map(self : Editor, name : String) -> Unit {
+  let prev = key_maps.get(self.key_map)
   self.key_map = name
+  let next = key_maps.get(name)
+  // As the browser's keyMap option: detach the old map, attach the new one.
+  match prev {
+    Some({ detach: Some(d), .. }) => d(self, next)
+    _ => ()
+  }
+  match next {
+    Some({ attach: Some(a), .. }) => a(self, prev)
+    _ => ()
+  }
 }
 
 ///|
@@ -202,16 +221,24 @@ pub fn Editor::exec_command(self : Editor, name : String) -> Unit raise {
 }
 
 ///|
-/// Run `f` with edits suppressed if the editor is read-only.
+/// Whether edits are refused: the read-only option, or a document whose
+/// atomic marks leave no place to edit.
+pub fn Editor::is_read_only(self : Editor) -> Bool {
+  self.options.read_only || self.doc().cant_edit
+}
+
+///|
+/// Run `f` in one operation, with edits suppressed if the editor is
+/// read-only.
 fn Editor::run_edit(self : Editor, f : () -> Unit raise) -> Unit raise {
   let prev = self.ops.suppress
-  if self.options.read_only {
+  if self.is_read_only() {
     self.ops.suppress = true
   }
   defer {
     self.ops.suppress = prev
   }
-  f()
+  self.ops.run_raise(f)
 }
 
 ///|
@@ -263,18 +290,25 @@ pub fn Editor::press_key(
   name : String,
   shift~ : Bool = false,
 ) -> @commands.KeyDispatchResult {
+  let prev_shift = self.ops.shift
   self.ops.shift = shift
   defer {
-    self.ops.shift = false
+    self.ops.shift = prev_shift
   }
-  @commands.handle_key_name(
-    self.pending,
-    name,
-    shift,
-    seq => self.reset_at_pause = Some(seq),
-    (n, handle) => self.lookup(n, handle),
-    (b, drop_shift) => self.run_binding(b, drop_shift),
-  )
+  let mut result = None
+  self.ops.run(() => {
+    result = Some(
+      @commands.handle_key_name(
+        self.pending,
+        name,
+        shift,
+        seq => self.reset_at_pause = Some(seq),
+        (n, handle) => self.lookup(n, handle),
+        (b, drop_shift) => self.run_binding(b, drop_shift),
+      ),
+    )
+  })
+  result.unwrap()
 }
 
 ///|
@@ -293,21 +327,25 @@ pub fn Editor::pause(self : Editor) -> Unit {
 }
 
 ///|
-/// Type one character: its binding (`'c'`) if it has one, otherwise it is
-/// inserted as input. Returns whether a binding handled it.
+/// Type one character: its binding (`'c'`) if one handles it, otherwise it
+/// is inserted as input (also when a binding disables it: that leaves the
+/// default action). Returns whether a binding handled it.
 pub fn Editor::type_char(self : Editor, ch : String) -> Bool {
-  let r = @commands.handle_char_name(
-    self.pending,
-    ch,
-    seq => self.reset_at_pause = Some(seq),
-    (n, handle) => self.lookup(n, handle),
-    (b, drop_shift) => self.run_binding(b, drop_shift),
-  )
-  if r.found() {
-    return true
-  }
-  self.insert_text(ch)
-  false
+  let mut handled = false
+  self.ops.run(() => {
+    let r = @commands.handle_char_name(
+      self.pending,
+      ch,
+      seq => self.reset_at_pause = Some(seq),
+      (n, handle) => self.lookup(n, handle),
+      (b, drop_shift) => self.run_binding(b, drop_shift),
+    )
+    handled = r.consumed()
+    if !handled {
+      self.insert_text(ch)
+    }
+  })
+  handled
 }
 
 ///|
@@ -316,7 +354,7 @@ pub fn Editor::type_char(self : Editor, ch : String) -> Bool {
 /// then re-indenting for electric characters. Nothing happens in a
 /// read-only editor.
 pub fn Editor::insert_text(self : Editor, text : String) -> Unit {
-  if self.options.read_only {
+  if self.is_read_only() {
     return
   }
   self.ops.run(() => {
@@ -342,6 +380,10 @@ pub fn Editor::insert_text(self : Editor, text : String) -> Unit {
 pub fn Editor::dispose(self : Editor) -> Unit {
   self.session.doc.detach_host()
   self.ops.doc = None
+  // Key maps may hold closures over this editor: drop them, slots included.
+  self.extra_keys = None
+  self.added_maps.clear()
+  self.added_maps.shrink_to_fit()
   self.session.dispose()
 }
 

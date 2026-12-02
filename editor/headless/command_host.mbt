@@ -116,14 +116,15 @@ pub impl @commands.CommandHost for Editor with fn hit_test(self, x, y) {
   let doc = self.doc()
   let first = doc.first_line()
   let last = doc.last_line()
+  // Above or below the document: outside, as upstream's coordsChar says.
   if y < 0.0 {
-    return @selection.Pos::new(first, 0)
+    return @selection.Pos::measured(first, 0, None, -1, -1.0)
   }
   let row = (y / self.metrics.line_height).floor().to_int()
   let line = first + row
   if line > last {
     let len = doc.get_line(last).unwrap_or("").length()
-    return @selection.Pos::new(last, len, sticky=Before)
+    return @selection.Pos::measured(last, len, None, 1, 1.0)
   }
   let text = doc.get_line(line).unwrap_or("")
   let tab = self.session.config.tab_size
@@ -212,8 +213,12 @@ pub impl @commands.CommandHost for Editor with fn ensure_cursor_visible(_) {
 }
 
 ///|
+/// The tab width the layout uses (a configured 0 counts as 8).
 pub impl @commands.CommandHost for Editor with fn tab_size(self) {
-  self.session.config.tab_size
+  match self.session.config.tab_size {
+    0 => 8
+    t => t
+  }
 }
 
 ///|
