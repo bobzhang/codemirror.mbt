@@ -30,6 +30,16 @@ test "key maps, tables and their callbacks work for any host type" {
   map.set_dyn_fallthrough(() => [@core.Named("other")])
   map.set_attach((host, _) => seen.push("attach " + host.name))
   map.set_detach((host, _) => seen.push("detach " + host.name))
+  let host = { name: "h", }
+  match map.call {
+    Some(call) => assert_true(call("Ctrl-A", host) is None)
+    None => fail("call not installed")
+  }
+  match map.attach {
+    Some(attach) => attach(host, None)
+    None => fail("attach not installed")
+  }
+  assert_eq(seen, ["h:Ctrl-A", "attach h"])
   let normalized = @core.normalize_key_map(map)
   assert_true(normalized.bindings().get("Ctrl-X") is Some(@core.Multi))
   assert_true(normalized.bindings().get("Ctrl-X Ctrl-S") is Some(@core.Cmd(_)))
