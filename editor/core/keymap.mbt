@@ -275,8 +275,10 @@ pub fn[H] normalize_key_map(keymap : KeyMap[H]) -> KeyMap[H] {
 }
 
 ///|
-/// What looking a key up found. `None` (no result) means the key is not
-/// bound anywhere along the maps, so lookup continues with the next map.
+/// What looking a key up found. `None` (no result) means that no map handled
+/// the key, disabled it or claimed it as a sequence prefix: either nothing is
+/// bound, or the handler declined every binding found. Lookup can continue
+/// with the next map, but cannot conclude that the key is unbound.
 pub(all) enum LookupResult {
   /// A disabled binding: lookup stops, and the host's default action runs.
   Nothing

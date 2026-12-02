@@ -88,8 +88,15 @@ test "key lookup works for any host type, with its four outcomes" {
   assert_true(look("Ctrl-Z") is None)
   assert_eq(ran, ["bold", "comment"])
   // A binding the handler declines falls through to the next map.
+  top.bindings().set("Ctrl-B", @core.Cmd("declined"))
+  ran.clear()
+  assert_true(look("Ctrl-B") is Some(@core.Handled))
+  assert_eq(ran, ["declined", "bold"])
+  // When every binding is declined, there is no result.
   table.set("base", @core.KeyMap::new({ "Ctrl-B": @core.Cmd("declined") }))
+  ran.clear()
   assert_true(look("Ctrl-B") is None)
+  assert_eq(ran, ["declined", "declined"])
 }
 
 ///|
