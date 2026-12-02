@@ -250,3 +250,25 @@ test "a missing line or an over-wide request leaves the document alone" {
     ),
   )
 }
+
+///|
+test "a huge indent unit is refused, not wrapped" {
+  let doc = braces_doc(" x")
+  let options : @model.IndentOptions = {
+    tab_size: 4,
+    indent_unit: 2147483647,
+    indent_with_tabs: false,
+  }
+  inspect(
+    indent(doc, 0, Add, options~),
+    content=(
+      #|false  x
+    ),
+  )
+  inspect(
+    indent(doc, 0, Subtract, options~),
+    content=(
+      #|true x
+    ),
+  )
+}

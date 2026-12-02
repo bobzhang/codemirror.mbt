@@ -129,19 +129,9 @@ fn indent_line_in_op(
       } else {
         0
       }
-    Add => indentation = cur_space + options.indent_unit
-    Subtract => indentation = cur_space - options.indent_unit
-    By(k) => {
-      // In 64 bits, so a huge request cannot wrap around.
-      let wide = cur_space.to_int64() + k.to_int64()
-      indentation = if wide > max_indentation.to_int64() {
-        max_indentation + 1
-      } else if wide < 0L {
-        0
-      } else {
-        wide.to_int()
-      }
-    }
+    Add => indentation = offset_columns(cur_space, options.indent_unit)
+    Subtract => indentation = offset_columns(cur_space, -options.indent_unit)
+    By(k) => indentation = offset_columns(cur_space, k)
     Clear => indentation = 0
     Smart => ()
   }
@@ -199,5 +189,19 @@ fn HighlightConfig::with_tab_fallback(
     { ..self, tab_size: 8, }
   } else {
     self
+  }
+}
+
+///|
+/// `cur + k` columns, in 64 bits so a huge offset cannot wrap around: at
+/// least 0, and past `max_indentation` only to say it is too wide.
+fn offset_columns(cur : Int32, k : Int32) -> Int32 {
+  let wide = cur.to_int64() + k.to_int64()
+  if wide > max_indentation.to_int64() {
+    max_indentation + 1
+  } else if wide < 0L {
+    0
+  } else {
+    wide.to_int()
   }
 }

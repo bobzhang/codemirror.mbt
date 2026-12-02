@@ -1346,6 +1346,7 @@ ADDON_CASES.indent_requests = place => {
     cm.indentSelection(new frame.contentWindow.String("add"))
     frame.remove()
   })
+  step("array name", () => cm.indentSelection(["add"]))
   step("huge outdent of a wide line", () => { cm.indentLine(5, 30000); cm.indentLine(5, -Infinity) })
   step("true", () => cm.indentLine(2, true))
   step("false", () => cm.indentLine(2, false))

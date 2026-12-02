@@ -473,7 +473,13 @@ extern "js" fn install_api(bridge : @js.JsVal) -> @js.JsVal =
   #|      }
   #|      B.cmIndentLine(this.__mb, n, dir, !!aggressive)
   #|    },
-  #|    indentSelection(how) { B.cmIndentSelection(this.__mb, Object.prototype.toString.call(how) == "[object String]" ? String(how) : how) },
+  #|    indentSelection(how) {
+  #|      // Upstream compares a request with the names loosely (==), so an object
+  #|      // such as a boxed string or ["add"] can name one.
+  #|      if (how != null && typeof how == "object")
+  #|        for (const name of ["smart", "prev", "add", "subtract"]) if (how == name) { how = name; break }
+  #|      B.cmIndentSelection(this.__mb, how)
+  #|    },
   #|    getTokenAt(pos, precise) { return B.cmGetTokenAt(this.__mb, pos, !!precise) },
   #|    getLineTokens(line, precise) { return B.cmGetLineTokens(this.__mb, line, !!precise) },
   #|    getTokenTypeAt(pos) { return B.cmGetTokenTypeAt(this.__mb, pos) },
