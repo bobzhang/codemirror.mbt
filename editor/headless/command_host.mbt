@@ -109,10 +109,14 @@ pub impl @commands.CommandHost for Editor with fn char_box(self, pos) {
 }
 
 ///|
-/// The position nearest a point: the line under `y` (clamped to the
-/// document), and the character boundary nearest `x` in it. A boundary
-/// reached from the left half of a character sticks to that character;
-/// from the right half of the one before, to that one.
+/// The position nearest a point, as upstream's `coordsChar`: the line under
+/// `y` (above or below the document, a position outside it), then in it the
+/// first character whose box ends after `x`. Inside that box, the nearer
+/// side wins (the boundary before the character sticks to it, the one after
+/// to the character). A point on the boundary itself belongs to the side
+/// before it, as in the browser, whose character boxes start a fraction
+/// past the positions it reports for the cursor: it sticks backwards,
+/// except at the start of the line.
 pub impl @commands.CommandHost for Editor with fn hit_test(self, x, y) {
   let doc = self.doc()
   let first = doc.first_line()
@@ -137,18 +141,23 @@ pub impl @commands.CommandHost for Editor with fn hit_test(self, x, y) {
       let left = col.to_double() * w
       let right = (col + cells).to_double() * w
       if x < right {
-        // With the offset from the chosen boundary, as coordsChar gives it.
-        return if x < (left + right) / 2.0 {
-          @selection.Pos::measured(line, i, Some(After), 0, x - left)
-        } else {
-          @selection.Pos::measured(
-            line,
-            next_boundary(text, i),
-            Some(Before),
-            0,
-            x - right,
-          )
+        if left < x {
+          // Inside the box: the nearer side, with the offset from it.
+          return if x - left < right - x {
+            @selection.Pos::measured(line, i, Some(After), 0, x - left)
+          } else {
+            @selection.Pos::measured(
+              line,
+              next_boundary(text, i),
+              Some(Before),
+              0,
+              x - right,
+            )
+          }
         }
+        // On (or before) the box's start: the boundary before it.
+        let sticky : @selection.Sticky = if i == 0 { After } else { Before }
+        return @selection.Pos::measured(line, i, Some(sticky), 0, x - left)
       }
     }
     col += cells

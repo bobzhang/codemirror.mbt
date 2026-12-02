@@ -686,6 +686,15 @@ test "setting the same key map again runs no hooks; hits carry x_rel" {
   )
   let left = @commands.CommandHost::hit_test(ed, 6.0, 1.0)
   let right = @commands.CommandHost::hit_test(ed, 9.0, 1.0)
+  // Exactly on a boundary: the side before it (forwards only at column 0).
+  let on = @commands.CommandHost::hit_test(ed, 8.0, 1.0)
+  let start = @commands.CommandHost::hit_test(ed, 0.0, 1.0)
+  debug_inspect(
+    ((on.ch, on.sticky), (start.ch, start.sticky)),
+    content=(
+      #|((1, Some(Before)), (0, Some(After)))
+    ),
+  )
   debug_inspect(
     ((left.ch, left.x_rel), (right.ch, right.x_rel)),
     content=(
