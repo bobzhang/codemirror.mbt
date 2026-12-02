@@ -469,7 +469,7 @@
       }
       B.cmIndentLine(this.__mb, n, dir, !!aggressive)
     },
-    indentSelection(how) { B.cmIndentSelection(this.__mb, how instanceof String ? String(how) : how) },
+    indentSelection(how) { B.cmIndentSelection(this.__mb, Object.prototype.toString.call(how) == "[object String]" ? String(how) : how) },
     getTokenAt(pos, precise) { return B.cmGetTokenAt(this.__mb, pos, !!precise) },
     getLineTokens(line, precise) { return B.cmGetLineTokens(this.__mb, line, !!precise) },
     getTokenTypeAt(pos) { return B.cmGetTokenTypeAt(this.__mb, pos) },

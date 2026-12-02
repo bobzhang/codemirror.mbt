@@ -44,6 +44,10 @@ pub(all) struct IndentOptions {
 }
 
 ///|
+/// The widest indentation `indent_line` builds, in columns.
+let max_indentation : Int32 = 1_000_000
+
+///|
 /// Indent line `n` (CodeMirror's `indentLine`). Unless `aggressive`, a
 /// whitespace-only line loses its indentation, and when the mode cannot
 /// compute an indentation (or computes one past 150 columns) the line is
@@ -57,7 +61,8 @@ pub(all) struct IndentOptions {
 /// `options` is read twice, as upstream reads the editor options: the tab
 /// size before asking the mode, the indent unit and use of tabs after (a
 /// mode's indentation may change them). A tab size of 0 counts as 8, as in
-/// `StringStream`, here and in `highlight`.
+/// `StringStream`, here and in `highlight`. A missing line, or a request for
+/// more than a million columns, leaves the document alone and returns false.
 pub fn indent_line(
   doc : Doc,
   n : Int32,
@@ -66,11 +71,8 @@ pub fn indent_line(
   highlight : HighlightConfig,
   aggressive~ : Bool = false,
 ) -> Bool {
-  let highlight = if highlight.tab_size == 0 {
-    { ..highlight, tab_size: 8, }
-  } else {
-    highlight
-  }
+  guard is_line(doc, n) else { return false }
+  let highlight = highlight.with_tab_fallback()
   doc.ensure_operation_val(() => {
     indent_line_in_op(doc, n, how, options, highlight, aggressive)
   })
@@ -129,9 +131,23 @@ fn indent_line_in_op(
       }
     Add => indentation = cur_space + options.indent_unit
     Subtract => indentation = cur_space - options.indent_unit
-    By(k) => indentation = cur_space + k
+    By(k) => {
+      // In 64 bits, so a huge request cannot wrap around.
+      let wide = cur_space.to_int64() + k.to_int64()
+      indentation = if wide > max_indentation.to_int64() {
+        max_indentation + 1
+      } else if wide < 0L {
+        0
+      } else {
+        wide.to_int()
+      }
+    }
     Clear => indentation = 0
     Smart => ()
+  }
+  if indentation > max_indentation {
+    // Past any real indentation (upstream would build the string and stall).
+    return false
   }
   if indentation < 0 {
     indentation = 0
@@ -170,5 +186,18 @@ fn indent_line_in_op(
       }
     }
     false
+  }
+}
+
+///|
+/// The config with a tab size of 0 read as 8, as `StringStream` reads it
+/// (state lookup divides by the tab size).
+fn HighlightConfig::with_tab_fallback(
+  self : HighlightConfig,
+) -> HighlightConfig {
+  if self.tab_size == 0 {
+    { ..self, tab_size: 8, }
+  } else {
+    self
   }
 }

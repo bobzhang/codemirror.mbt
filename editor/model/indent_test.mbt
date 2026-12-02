@@ -218,3 +218,35 @@ test "a zero tab size in the highlight config counts as 8 too" {
     ),
   )
 }
+
+///|
+test "a missing line or an over-wide request leaves the document alone" {
+  let doc = @model.Doc::new("  x", first_line=10)
+  let missing = [0, 11].map(n => {
+    @model.indent_line(doc, n, Add, () => spaces(), config())
+  })
+  debug_inspect(
+    missing,
+    content=(
+      #|[false, false]
+    ),
+  )
+  inspect(
+    indent(doc, 10, By(1_000_000)),
+    content=(
+      #|false   x
+    ),
+  )
+  inspect(
+    indent(doc, 10, By(2147483647)),
+    content=(
+      #|false   x
+    ),
+  )
+  inspect(
+    indent(doc, 10, By(-2147483648)),
+    content=(
+      #|true x
+    ),
+  )
+}
