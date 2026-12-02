@@ -70,11 +70,15 @@ pub fn make_change(Doc, ChangeObj, ignore_read_only? : Bool) -> Unit
 
 pub fn marker_widget_height(TextMarker) -> Double
 
+pub fn mode_at(Doc, HighlightConfig, @selection.Pos) -> @mode.Mode
+
 pub fn normalize_ranges(Array[@selection.Range], Int32, Bool) -> Selection
 
 pub fn re_check_selection(Doc) -> Unit
 
 pub fn rebase_hist_selection(Selection, Int32, Int32, Int32) -> Selection
+
+pub fn reindent_electric(Doc, String, IndentOptions, HighlightConfig, (Int32) -> Unit) -> Unit
 
 pub fn replace_one_selection(Doc, Int32, @selection.Range, scroll? : Bool, origin? : String) -> Unit
 

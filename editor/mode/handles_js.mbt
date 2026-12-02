@@ -20,3 +20,12 @@ pub fn ElectricInput::new(
 ) -> ElectricInput {
   ElectricInput::from_regexp(@js.RegExp::new(source, flags~))
 }
+
+///|
+/// Whether the text before the cursor makes typing re-indent the line: the
+/// regexp's own `test`, which advances `lastIndex` for a global or sticky
+/// pattern, as upstream's does.
+pub extern "js" fn ElectricInput::matches(
+  self : ElectricInput,
+  text : String,
+) -> Bool = "(r, s) => r.test(s)"

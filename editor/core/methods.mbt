@@ -269,11 +269,7 @@ pub fn Editor::get_token_type_at(self : Editor, pos : Pos) -> String? {
 
 ///|
 pub fn Editor::get_mode_at(self : Editor, pos : Pos) -> @mode.Mode {
-  let mode = self.doc.mode
-  if !mode.has_inner_mode {
-    return mode
-  }
-  @mode.inner_mode(mode, self.get_token_at(pos).state).0
+  @model.mode_at(self.doc, highlight_config(self), pos)
 }
 
 // ---- Helpers --------------------------------------------------------------

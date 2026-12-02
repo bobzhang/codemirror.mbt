@@ -72,6 +72,7 @@ pub(all) enum Delim {
 #external
 pub type ElectricInput
 pub fn ElectricInput::from_regexp(@js.RegExp) -> Self
+pub fn ElectricInput::matches(Self, String) -> Bool
 pub fn ElectricInput::new(String, flags? : String) -> Self
 pub fn ElectricInput::to_regexp(Self) -> @js.RegExp
 

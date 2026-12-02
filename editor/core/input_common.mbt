@@ -127,53 +127,18 @@ fn handle_paste(e : @js.Event, cm : Editor) -> Bool {
 }
 
 ///|
+/// When an electric character is typed, immediately re-indent the line.
 fn trigger_electric(cm : Editor, inserted : String) -> Unit {
-  // When an 'electric' character is inserted, immediately trigger a
-  // reindent
   if !cm.options.electric_chars || !cm.options.smart_indent {
     return
   }
-  let sel = cm.doc.sel
-  for i = sel.ranges.length() - 1; i >= 0; i = i - 1 {
-    let range = sel.ranges[i]
-    if range.head.ch > 100 ||
-      (i != 0 && sel.ranges[i - 1].head.line == range.head.line) {
-      continue
-    }
-    let mode = cm.get_mode_at(range.head)
-    let mut indented = false
-    match mode.electric_chars {
-      Some(ec) =>
-        for j in 0..<ec.length() {
-          if index_of(inserted, char_at(ec, j)) > -1 {
-            indented = indent_line(cm, range.head.line, Smart)
-            break
-          }
-        }
-      None =>
-        match mode.electric_input {
-          Some(re) =>
-            if re
-              .to_regexp()
-              .matches(
-                slice(
-                  get_line(cm.doc, range.head.line).text,
-                  0,
-                  end=range.head.ch,
-                ),
-              ) {
-              indented = indent_line(cm, range.head.line, Smart)
-            }
-          None => ()
-        }
-    }
-    if indented {
-      signal_later(cm.emitter, "electricInput", [
-        Ed(cm),
-        IntArg(range.head.line),
-      ])
-    }
-  }
+  @model.reindent_electric(
+    cm.doc,
+    inserted,
+    indent_options(cm),
+    highlight_config(cm),
+    line => signal_later(cm.emitter, "electricInput", [Ed(cm), IntArg(line)]),
+  )
 }
 
 ///|
