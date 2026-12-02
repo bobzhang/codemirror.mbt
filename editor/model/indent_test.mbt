@@ -156,15 +156,24 @@ test "options are read before and after asking the mode" {
     },
     config(),
   )
-  inspect(changed, content=(
-    #|true
-  ))
-  debug_inspect(reads, content=(
-    #|[0, 1]
-  ))
-  debug_inspect(doc.get_line(1).unwrap(), content=(
-    #|"\tx"
-  ))
+  inspect(
+    changed,
+    content=(
+      #|true
+    ),
+  )
+  debug_inspect(
+    reads,
+    content=(
+      #|[0, 1]
+    ),
+  )
+  debug_inspect(
+    doc.get_line(1).unwrap(),
+    content=(
+      #|"\tx"
+    ),
+  )
 }
 
 ///|
@@ -181,7 +190,10 @@ test "a zero tab size counts as 8, and wide indentation is written out" {
     ),
   )
   let doc = braces_doc("x")
-  inspect(indent(doc, 0, By(100000)).length(), content=(
-    #|100006
-  ))
+  inspect(
+    indent(doc, 0, By(100000)).length(),
+    content=(
+      #|100006
+    ),
+  )
 }
