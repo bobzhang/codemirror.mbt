@@ -56,7 +56,9 @@ fn line_start_smart(host : &CommandHost, pos : Pos) -> Pos {
 /// The host's document must be attached to a `DocHost` that reports the same
 /// Shift state as `CommandHost::shift_held`: motion commands extend the
 /// selection through the document (`Doc::extend_selection`), which reads
-/// Shift from its host.
+/// Shift from its host. The table should be the one the host's
+/// `exec_command` consults: `defaultTab` runs `insertTab` through it, as
+/// upstream's `cm.execCommand("insertTab")` does.
 pub fn[H : CommandHost] install_builtin_commands(
   table : CommandTable[H],
 ) -> Unit {

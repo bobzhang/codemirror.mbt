@@ -55,9 +55,10 @@ pub fn find_first(pred : (Int32) -> Bool, from : Int32, to : Int32) -> Int32 {
     }
     // The midpoint, rounded towards `to`'s side as upstream's Math.ceil and
     // Math.floor do (an arithmetic shift floors).
-    // In 64 bits, so neither the sum nor its negation can overflow.
-    let sum = from.to_int64() + to.to_int64()
-    let mid = (if dir < 0 { -(-sum >> 1) } else { sum >> 1 }).to_int()
+    // As a double, which holds any sum of two Int32 values exactly, so it
+    // cannot overflow (and stays cheap on JavaScript, unlike Int64).
+    let half = (from.to_double() + to.to_double()) / 2.0
+    let mid = (if dir < 0 { half.ceil() } else { half.floor() }).to_int()
     if mid == from {
       return if pred(mid) { from } else { to }
     }
