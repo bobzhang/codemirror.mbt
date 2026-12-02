@@ -71,6 +71,7 @@ Two MoonBit details also apply to the moves. `DocHost` must become `pub(open)` s
   - The three backend adapters are split by target, as in `editor/mode`: `text_ops_js`/`doc_backend_js`/`view_node_js` keep the native string splitting, the unescaped line-class regexps, `setTimeout`, DOM cloning and the widget wrapper; `*_native` files use the portable twins. On native and Wasm-GC, `defer_soon` queues its task and the host drains the queue with `run_deferred_tasks()` (running it inline would lose the first orphan event); a mark's replacement widget is the host's node itself, and linked documents share it instead of cloning it; the class matchers take the class literally.
   - The five black-box document test files run in `editor/model` on all three targets; `text_ops_wbtest` and `doc_backend_wbtest` stay JS-only beside their implementations.
   - The text scan `check_doc_boundary.mjs` is removed: the model's native and Wasm-GC builds enforce the boundary.
+  - **Open for Phase C: document memory on native.** The line tree has strong links both ways (`Doc.root ↔ Chunk.owner`, `Chunk ↔ Line.parent`), as upstream does. JavaScript's garbage collector reclaims such cycles, but the native backend's reference counting does not, so a discarded document leaks there: in a Codex measurement, creating and dropping 100,000 one-line documents grew peak RSS from about 20 MiB to 186 MiB. A native host needs non-owning back-links or a teardown that breaks the cycles before it can discard documents.
 
 **Phase C: beyond the document:**
 

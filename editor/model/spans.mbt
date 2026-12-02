@@ -4,7 +4,14 @@
 let saw_read_only_spans : Ref[Bool] = { val: false, }
 
 ///|
-pub let saw_collapsed_spans : Ref[Bool] = { val: false, }
+let collapsed_spans_seen : Ref[Bool] = { val: false, }
+
+///|
+/// Whether any document has had a collapsed marker, which makes lines hidden
+/// or joined. Until then, the visual-line queries can skip the span scan.
+pub fn saw_collapsed_spans() -> Bool {
+  collapsed_spans_seen.val
+}
 
 ///|
 fn get_marked_span_for(
@@ -424,7 +431,7 @@ pub fn compare_collapsed_markers(a : TextMarker, b : TextMarker) -> Int32 {
 
 ///|
 fn collapsed_span_at_side(line : Line, start : Bool) -> TextMarker? {
-  if !saw_collapsed_spans.val {
+  if !collapsed_spans_seen.val {
     return None
   }
   guard line.marked_spans is Some(sps) else { return None }
@@ -454,7 +461,7 @@ fn collapsed_span_at_end(line : Line) -> TextMarker? {
 
 ///|
 pub fn collapsed_span_around(line : Line, ch : Int32) -> TextMarker? {
-  if !saw_collapsed_spans.val {
+  if !collapsed_spans_seen.val {
     return None
   }
   guard line.marked_spans is Some(sps) else { return None }
@@ -490,7 +497,7 @@ fn conflicting_collapsed_range(
   marker : TextMarker,
 ) -> Bool {
   let line = get_line(doc, line_no)
-  if !saw_collapsed_spans.val {
+  if !collapsed_spans_seen.val {
     return false
   }
   guard line.marked_spans is Some(sps) else { return false }
@@ -594,7 +601,7 @@ pub fn visual_line_end_no(doc : Doc, line_n : Int32) -> Int32 {
 ///|
 /// Compute whether a line is hidden.
 pub fn line_is_hidden(doc : Doc, line : Line) -> Bool {
-  if !saw_collapsed_spans.val {
+  if !collapsed_spans_seen.val {
     return false
   }
   guard line.marked_spans is Some(sps) else { return false }

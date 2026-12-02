@@ -25,10 +25,20 @@ fn defer_soon(f : () -> Unit) -> Unit {
 }
 
 ///|
+/// Whether `run_deferred_tasks` is running.
+let draining_deferred : Ref[Bool] = { val: false, }
+
+///|
 /// Run the tasks the document deferred (such as `signal_later` callbacks
 /// fired outside an editor operation), including any they defer in turn. A
 /// host without a JavaScript event loop calls this after handling each event.
+/// A call from inside a task returns at once: the running drain takes the new
+/// tasks after the current batch, so every listener sees events in order.
 pub fn run_deferred_tasks() -> Unit {
+  if draining_deferred.val {
+    return
+  }
+  draining_deferred.val = true
   while deferred_tasks.length() > 0 {
     let tasks = deferred_tasks.copy()
     deferred_tasks.clear()
@@ -36,4 +46,5 @@ pub fn run_deferred_tasks() -> Unit {
       f()
     }
   }
+  draining_deferred.val = false
 }

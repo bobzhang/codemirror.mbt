@@ -326,7 +326,7 @@ fn mark_text(
       ) {
       abort("Inserting collapsed marker partially overlapping an existing one")
     }
-    saw_collapsed_spans.val = true
+    collapsed_spans_seen.val = true
   }
   if options.add_to_history {
     add_change_to_history(

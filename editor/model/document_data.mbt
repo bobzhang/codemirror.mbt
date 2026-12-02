@@ -7,6 +7,9 @@
 pub fn is_whole_line_update(doc : Doc, change : ChangeObj) -> Bool {
   change.from.ch == 0 &&
   change.to.ch == 0 &&
+  // Upstream's `lst([])` is undefined, so a change with no text (a
+  // marker-only history event) is not a whole-line update.
+  change.text.length() > 0 &&
   lst(change.text) == "" &&
   (match doc.host {
     None => true

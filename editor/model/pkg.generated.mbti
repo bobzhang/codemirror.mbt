@@ -74,7 +74,7 @@ pub fn replace_one_selection(Doc, Int32, @selection.Range, scroll? : Bool, origi
 
 pub fn replace_range_inner(Doc, Array[String], @selection.Pos, @selection.Pos, String?) -> Unit
 
-pub let saw_collapsed_spans : @ref.Ref[Bool]
+pub fn saw_collapsed_spans() -> Bool
 
 pub fn set_deferred_batch(Array[() -> Unit]?) -> Unit
 
