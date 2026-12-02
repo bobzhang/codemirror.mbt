@@ -70,10 +70,20 @@ function stepLit(step) {
   if (step.cmd) return `Cmd(${str(step.cmd)})`
   if (step.moveH) return `MoveH(${step.moveH[0]}, ${str(step.moveH[1])})`
   if (step.sel) return `Sel([${step.sel.map(r => `(${r.join(", ")})`).join(", ")}], ${step.primary || 0})`
-  if (step.mark) return `Mark((${step.mark.join(", ")}), is_atomic=${!!(step.options && step.options.atomic)})`
+  if (step.mark) {
+    // Only the mark options the replay reproduces.
+    for (const k in step.options || {})
+      if (k != "atomic") throw new Error(`mark option ${k} is not replayed headlessly`)
+    return `Mark((${step.mark.join(", ")}), is_atomic=${!!(step.options && step.options.atomic)})`
+  }
   if (step.fallthrough !== undefined) return `Fallthrough(${str(step.fallthrough)})`
   if (step.setCommand) return `SetCommand(${str(step.setCommand[0])}, ${str(step.setCommand[1])})`
   if (step.keyMap) {
+    // A disabled typed-character binding: the synthetic keypress has no
+    // default action, unlike a real one (and type_char), so it cannot be
+    // compared.
+    for (const [k, v] of Object.entries(step.keyMap))
+      if (v === false && /^'.*'$/.test(k)) throw new Error(`disabled character binding ${k} is not replayed headlessly`)
     const entries = Object.entries(step.keyMap).map(([k, v]) =>
       `(${str(k)}, ${v === false ? "Off" : v === "pass" ? "PassOn" : `Run(${str(v)})`})`)
     return `KeyMap([${entries.join(", ")}])`
