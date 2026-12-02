@@ -42,6 +42,13 @@ pub fn is_space_char(ch : String) -> Bool {
 /// The offset of the first code unit of `s` that is not whitespace, or -1
 /// (`s.search(/\S/)`).
 pub fn first_non_space(s : String) -> Int32 {
+  non_space_index(s)
+}
+
+///|
+/// Portable `s.search(/\S/)`.
+#warnings("-unused_value")
+fn non_space_index_portable(s : String) -> Int32 {
   for i in 0..<s.length() {
     if !@tokenizer.is_space(s.code_unit_at(i)) {
       return i
@@ -59,6 +66,8 @@ fn extending_unit_at(s : String, pos : Int32) -> Bool {
 
 ///|
 fn is_extending_unit(c : UInt16) -> Bool {
+  // Nothing below U+0300 extends (the common case: ASCII and Latin text).
+  guard c >= 0x0300 else { return false }
   // Binary search over the [low, high] pairs.
   let pairs = extending_ranges.length() / 2
   let mut lo = 0

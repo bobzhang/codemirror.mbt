@@ -83,6 +83,11 @@ test "the classes match JavaScript on strings of several code units" {
     assert_eq(word_char_basic_portable(s), word_char_basic(s), msg="word \{s}")
     assert_eq(extending_char_portable(s), extending_char(s), msg="ext \{s}")
     assert_eq(space_char_portable(s), space_char(s), msg="space \{s}")
+    assert_eq(
+      non_space_index_portable(s),
+      search_non_space(s),
+      msg="non-space \{s}",
+    )
     assert_eq(first_non_space(s), search_non_space(s), msg="non-space \{s}")
   }
 }

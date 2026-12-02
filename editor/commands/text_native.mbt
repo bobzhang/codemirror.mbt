@@ -14,3 +14,8 @@ fn extending_char(ch : String) -> Bool {
 fn space_char(ch : String) -> Bool {
   space_char_portable(ch)
 }
+
+///|
+fn non_space_index(s : String) -> Int32 {
+  non_space_index_portable(s)
+}

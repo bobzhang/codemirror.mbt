@@ -18,3 +18,7 @@ extern "js" fn extending_char(ch : String) -> Bool =
 ///|
 extern "js" fn space_char(ch : String) -> Bool =
   #|(ch) => /\s/.test(ch)
+
+///|
+extern "js" fn non_space_index(s : String) -> Int32 =
+  #|(s) => s.search(/\S/)
