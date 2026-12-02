@@ -255,11 +255,3 @@ pub fn BeforeSelectionChange::ranges(
 pub fn BeforeSelectionChange::origin(self : BeforeSelectionChange) -> String? {
   self.origin
 }
-
-///|
-pub fn Selection::from_ranges(
-  ranges : Array[Range],
-  prim_index : Int32,
-) -> Selection {
-  Selection::new(ranges, prim_index)
-}

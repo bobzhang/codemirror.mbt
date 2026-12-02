@@ -24,7 +24,7 @@ const DOCUMENT = [
   "doc_events.mbt", "doc_host.mbt", "doc_introspect.mbt", "doc_types.mbt",
   "doc_util.mbt", "document_data.mbt", "history.mbt", "line.mbt",
   "line_utils.mbt", "line_widget.mbt", "mark_text.mbt", "pos.mbt",
-  "selection.mbt", "selection_updates.mbt", "spans.mbt",
+  "selection_updates.mbt", "spans.mbt",
 ]
 
 // Backend adapters: JavaScript implementations the document code calls. They
@@ -42,7 +42,7 @@ const EDITOR = [
   "editor_document.mbt", "events.mbt", "feature_detection.mbt", "focus.mbt",
   "gutters.mbt", "highlight.mbt", "highlight_worker.mbt", "indent.mbt",
   "input_common.mbt", "introspect.mbt", "key_events.mbt", "keymap.mbt",
-  "line_render.mbt", "measure.mbt", "methods.mbt", "misc.mbt",
+  "line_render.mbt", "measure.mbt", "methods.mbt", "misc.mbt", "model_imports.mbt",
   "mouse_events.mbt", "movement.mbt", "operations.mbt", "options.mbt",
   "scroll_events.mbt", "scrollbars.mbt", "scrolling.mbt", "selection_draw.mbt",
   "textarea_input.mbt", "types.mbt", "update_display.mbt", "update_line.mbt",
@@ -101,7 +101,7 @@ const FORBIDDEN_ADAPTER = EDITOR_TOKENS
 const ALLOWED = {
   "doc.mbt": { "@mode": 8 },
   "line.mbt": { "@mode": 1 },
-  "doc_types.mbt": { "@mode": 3 },
+  "doc_types.mbt": { "@mode": 2 },
 }
 // Why: `@mode` is the mode dependency (Doc.mode, Doc.mode_option,
 // Line.state_after). `editor/mode` builds on every target, so the model can

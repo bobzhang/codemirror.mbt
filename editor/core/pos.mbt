@@ -1,6 +1,7 @@
 ///|
 using @selection {
   type Pos,
+  type Range,
   type Sticky,
   cmp,
   equal_cursor_pos,
