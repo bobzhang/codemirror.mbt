@@ -1,0 +1,284 @@
+// The headless editor as a command host: the document, the options, and a
+// monospace layout in document coordinates (x from the left of the text, y
+// from the top of the first line).
+
+///|
+/// The cell column where the code unit at `ch` of `text` starts: tabs reach
+/// the next tab stop, a surrogate pair takes one cell, an extending character
+/// none.
+fn column_at(text : String, ch : Int32, tab_size : Int32) -> Int32 {
+  let mut col = 0
+  let end = ch.min(text.length())
+  for i = 0; i < end; i = i + 1 {
+    col += cell_width(text, i, col, tab_size)
+  }
+  col
+}
+
+///|
+/// The cells the code unit at `i` takes when it starts at column `col`.
+fn cell_width(text : String, i : Int32, col : Int32, tab_size : Int32) -> Int32 {
+  let c = text.code_unit_at(i)
+  if c == '\t' {
+    let t = if tab_size > 0 { tab_size } else { 8 }
+    t - col % t
+  } else if c.is_trailing_surrogate() &&
+    i > 0 &&
+    text.code_unit_at(i - 1).is_leading_surrogate() {
+    0
+  } else if c.to_int() >= 0x300 &&
+    // (Nothing below U+0300 extends: no string for ordinary text.)
+    @commands.is_extending_char(text.unsafe_view(start=i, end=i + 1).to_owned()) {
+    0
+  } else {
+    1
+  }
+}
+
+///|
+fn Editor::line_top(self : Editor, line : Int32) -> Double {
+  // From the height tree, so lines folded away take no room.
+  @model.height_at_line(@model.get_line(self.doc(), line))
+}
+
+///|
+fn Editor::x_at(self : Editor, pos : @selection.Pos) -> Double {
+  let text = self.doc().get_line(pos.line).unwrap_or("")
+  column_at(text, pos.ch, self.tab_width()).to_double() *
+  self.metrics.char_width
+}
+
+///|
+/// The layout of one line: it does not wrap.
+priv struct FlatLine {
+  top : Double
+  length : Int32
+}
+
+///|
+impl @commands.LineLayout for FlatLine with fn char_top(self, _) {
+  self.top
+}
+
+///|
+impl @commands.LineLayout for FlatLine with fn wrapped_extent(self, _) {
+  (0, self.length)
+}
+
+///|
+pub impl @commands.CommandHost for Editor with fn doc(self) {
+  self.session.doc
+}
+
+///|
+pub impl @commands.CommandHost for Editor with fn line_wrapping(_) {
+  false
+}
+
+///|
+/// Word characters are CodeMirror's basic ones (a mode's `wordChars` helper
+/// is not consulted).
+pub impl @commands.CommandHost for Editor with fn word_char(_, _) {
+  @commands.is_word_char_basic
+}
+
+///|
+pub impl @commands.CommandHost for Editor with fn cursor_box(self, pos) {
+  let x = self.x_at(pos)
+  let top = self.line_top(pos.line)
+  @commands.Coords::new(x, x, top, top + self.metrics.line_height)
+}
+
+///|
+pub impl @commands.CommandHost for Editor with fn char_box(self, pos) {
+  let text = self.doc().get_line(pos.line).unwrap_or("")
+  let tab = self.tab_width()
+  let start = column_at(text, pos.ch, tab)
+  let width = if pos.ch >= 0 && pos.ch < text.length() {
+    cell_width(text, pos.ch, start, tab)
+  } else {
+    0
+  }
+  let top = self.line_top(pos.line)
+  @commands.Coords::new(
+    start.to_double() * self.metrics.char_width,
+    (start + width).to_double() * self.metrics.char_width,
+    top,
+    top + self.metrics.line_height,
+  )
+}
+
+///|
+/// The position nearest a point, as upstream's `coordsChar`: the line under
+/// `y` (above or below the document, a position outside it), then in it the
+/// first character whose box ends after `x`. Inside that box, the nearer
+/// side wins (the boundary before the character sticks to it, the one after
+/// to the character). A point on the boundary itself belongs to the side
+/// before it, as in the browser, whose character boxes start a fraction
+/// past the positions it reports for the cursor: it sticks backwards,
+/// except at the start of the line.
+pub impl @commands.CommandHost for Editor with fn hit_test(self, x, y) {
+  let doc = self.doc()
+  let first = doc.first_line()
+  let last = doc.last_line()
+  // Above or below the document: outside, as upstream's coordsChar says.
+  if y < 0.0 {
+    return @selection.Pos::measured(first, 0, None, -1, -1.0)
+  }
+  if y >= doc.height() {
+    let len = doc.get_line(last).unwrap_or("").length()
+    return @selection.Pos::measured(last, len, None, 1, 1.0)
+  }
+  // Through the height tree, so lines folded away take no room.
+  let line = @model.line_at_height(doc, y)
+  let text = doc.get_line(line).unwrap_or("")
+  let tab = self.tab_width()
+  let w = self.metrics.char_width
+  let mut col = 0
+  for i = 0; i < text.length(); i = i + 1 {
+    let cells = cell_width(text, i, col, tab)
+    if cells > 0 {
+      let left = col.to_double() * w
+      let right = (col + cells).to_double() * w
+      if x < right {
+        if left < x {
+          // Inside the box: the nearer side, with the offset from it.
+          return if x - left < right - x {
+            @selection.Pos::measured(line, i, Some(After), 0, x - left)
+          } else {
+            @selection.Pos::measured(
+              line,
+              next_boundary(text, i),
+              Some(Before),
+              0,
+              x - right,
+            )
+          }
+        }
+        // On (or before) the box's start: the boundary before it.
+        let sticky : @selection.Sticky = if i == 0 { After } else { Before }
+        return @selection.Pos::measured(line, i, Some(sticky), 0, x - left)
+      }
+    }
+    col += cells
+  }
+  // Past the end: before it, except on an empty line (the start sticks
+  // forwards, as upstream checks first).
+  @selection.Pos::measured(
+    line,
+    text.length(),
+    Some(if text.length() == 0 { After } else { Before }),
+    0,
+    x - col.to_double() * w,
+  )
+}
+
+///|
+/// The boundary after the character at `i`: past a surrogate pair and any
+/// extending characters that follow.
+fn next_boundary(text : String, i : Int32) -> Int32 {
+  let mut j = i + 1
+  if j < text.length() &&
+    text.code_unit_at(i).is_leading_surrogate() &&
+    text.code_unit_at(j).is_trailing_surrogate() {
+    j += 1
+  }
+  @commands.skip_extending_chars(text, j, 1)
+}
+
+///|
+pub impl @commands.CommandHost for Editor with fn page_height(self) {
+  self.metrics.page_height
+}
+
+///|
+pub impl @commands.CommandHost for Editor with fn text_height(self) {
+  self.metrics.line_height
+}
+
+///|
+/// Nothing scrolls: the host shows what it likes.
+pub impl @commands.CommandHost for Editor with fn scroll_by(_, _) {
+  ()
+}
+
+///|
+pub impl @commands.CommandHost for Editor with fn layout_line(self, line) {
+  let layout : FlatLine = {
+    top: self.line_top(@model.line_no_(line)),
+    length: line.text.length(),
+  }
+  layout
+}
+
+///|
+/// Past the end of any line.
+pub impl @commands.CommandHost for Editor with fn line_right_edge(_) {
+  1.0e15
+}
+
+///|
+pub impl @commands.CommandHost for Editor with fn run_op(self, f) {
+  self.ops.run(f)
+}
+
+///|
+pub impl @commands.CommandHost for Editor with fn shift_held(self) {
+  self.ops.shift
+}
+
+///|
+pub impl @commands.CommandHost for Editor with fn rtl_move_visually(_) {
+  false
+}
+
+///|
+pub impl @commands.CommandHost for Editor with fn ensure_cursor_visible(_) {
+  ()
+}
+
+///|
+/// The tab width the layout uses (a nonpositive one counts as 8).
+pub impl @commands.CommandHost for Editor with fn tab_size(self) {
+  self.tab_width()
+}
+
+///|
+pub impl @commands.CommandHost for Editor with fn indent_selection(self, how) {
+  @model.indent_selection(self.doc(), how, () => self.indent_options(), () => {
+    self.highlight_config()
+  })
+}
+
+///|
+pub impl @commands.CommandHost for Editor with fn indent_line(
+  self,
+  n,
+  aggressive,
+) {
+  let how : @model.IndentHow = if self.options.smart_indent {
+    Smart
+  } else {
+    Prev
+  }
+  ignore(
+    @model.indent_line(
+      self.doc(),
+      n,
+      how,
+      () => self.indent_options(),
+      self.highlight_config(),
+      aggressive~,
+    ),
+  )
+}
+
+///|
+pub impl @commands.CommandHost for Editor with fn toggle_overwrite(self) {
+  self.overwrite = !self.overwrite
+}
+
+///|
+pub impl @commands.CommandHost for Editor with fn exec_command(self, name) {
+  Editor::exec_command(self, name)
+}

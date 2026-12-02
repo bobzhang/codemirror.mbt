@@ -28,6 +28,8 @@ pub fn compare_collapsed_markers(TextMarker, TextMarker) -> Int32
 
 pub fn copyable_ranges(Doc) -> (Array[String], Array[@selection.Range])
 
+pub fn current_deferred_batch() -> Array[() -> Unit]?
+
 pub fn extend_range(@selection.Range, @selection.Pos, @selection.Pos?, Bool) -> @selection.Range
 
 pub fn extend_selection(Doc, @selection.Pos, other? : @selection.Pos, extend_? : Bool, scroll? : Bool, origin? : String) -> Unit
@@ -52,6 +54,8 @@ pub fn highlight_slice(Doc, HighlightConfig, Int32, () -> Bool) -> Array[Int32]
 
 pub fn indent_line(Doc, Int32, IndentHow, () -> IndentOptions, HighlightConfig, aggressive? : Bool) -> Bool
 
+pub fn indent_selection(Doc, IndentHow, () -> IndentOptions, () -> HighlightConfig, ensure_cursor_visible? : () -> Unit) -> Unit
+
 pub fn is_line(Doc, Int32) -> Bool
 
 pub fn is_whole_line_update(Doc, ChangeObj) -> Bool
@@ -75,6 +79,8 @@ pub fn make_change(Doc, ChangeObj, ignore_read_only? : Bool) -> Unit
 pub fn marker_widget_height(TextMarker) -> Double
 
 pub fn mode_at(Doc, HighlightConfig, @selection.Pos) -> @mode.Mode
+
+pub fn next_operation_id() -> Int32
 
 pub fn normalize_ranges(Array[@selection.Range], Int32, Bool) -> Selection
 

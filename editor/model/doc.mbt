@@ -471,7 +471,12 @@ pub fn Doc::replace_selections(
       make_change(self, changes[i])
     }
     match new_sel {
-      Some(s) => set_selection_replace_history(self, s)
+      // Not when the edits were refused: the selection would point past
+      // text that was never inserted (upstream throws there).
+      Some(s) =>
+        if !(self.host is Some(host) && host.suppress_edits()) {
+          set_selection_replace_history(self, s)
+        }
       None =>
         match self.host {
           Some(host) => host.ensure_cursor_visible()

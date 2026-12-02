@@ -205,3 +205,62 @@ fn offset_columns(cur : Int32, k : Int32) -> Int32 {
     wide.to_int()
   }
 }
+
+///|
+/// Indent the selected lines (CodeMirror's `indentSelection`): every line a
+/// nonempty range covers, and the line of each cursor (aggressively), each
+/// line once. A range that started at column 0 keeps starting there; after
+/// indenting the primary cursor's line, `ensure_cursor_visible` is called.
+/// `options` is as for `indent_line`, and `highlight` is read for each line
+/// (indenting one may change the host's options). Runs in the document
+/// host's operation, starting one if needed.
+pub fn indent_selection(
+  doc : Doc,
+  how : IndentHow,
+  options : () -> IndentOptions,
+  highlight : () -> HighlightConfig,
+  ensure_cursor_visible~ : () -> Unit = () => (),
+) -> Unit {
+  doc.ensure_operation(() => {
+    let ranges = doc.sel.ranges
+    let mut end = -1
+    for i, range in ranges {
+      if !range.empty() {
+        let from = range.from()
+        let to = range.to()
+        let start = imax(end, from.line)
+        end = imin(doc.last_line(), to.line - (if to.ch != 0 { 0 } else { 1 })) +
+          1
+        for j in start..<end {
+          ignore(indent_line(doc, j, how, options, highlight()))
+        }
+        let new_ranges = doc.sel.ranges
+        if from.ch == 0 &&
+          ranges.length() == new_ranges.length() &&
+          new_ranges[i].from().ch > 0 {
+          replace_one_selection(
+            doc,
+            i,
+            Range::new(from, new_ranges[i].to()),
+            scroll=false,
+          )
+        }
+      } else if range.head.line > end {
+        ignore(
+          indent_line(
+            doc,
+            range.head.line,
+            how,
+            options,
+            highlight(),
+            aggressive=true,
+          ),
+        )
+        end = range.head.line
+        if i == doc.sel.prim_index {
+          ensure_cursor_visible()
+        }
+      }
+    }
+  })
+}

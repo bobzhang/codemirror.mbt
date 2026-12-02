@@ -2,12 +2,9 @@
 // updates are batched and executed at once.
 
 ///|
-let next_op_id : Ref[Int32] = { val: 0, }
-
-///|
 /// Start a new operation.
 pub fn start_operation(cm : Editor) -> Unit {
-  next_op_id.val += 1
+  let id = @model.next_operation_id()
   let op : Operation = {
     cm,
     view_changed: false,
@@ -24,7 +21,7 @@ pub fn start_operation(cm : Editor) -> Unit {
     scroll_top: None,
     scroll_to_pos: None,
     focus: None,
-    id: next_op_id.val,
+    id,
     must_update: false,
     update: None,
     updated_display: false,
