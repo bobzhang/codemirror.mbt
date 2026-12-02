@@ -1364,3 +1364,30 @@ ADDON_CASES.indent_requests = place => {
   cm.getWrapperElement().remove()
   return JSON.stringify(out)
 }
+
+// An empty electricChars defers to electricInput; a nonempty one decides on
+// its own, even when the typed text matches electricInput.
+ADDON_CASES.electric_chars_precedence = place => {
+  const out = []
+  for (const [name, chars] of [["addontest-electric-empty", ""], ["addontest-electric-q", "q"]]) {
+    CodeMirror.defineMode(name, config => ({
+      startState: () => ({depth: 0}),
+      token(stream, state) {
+        const ch = stream.next()
+        if (ch == "{") state.depth++
+        else if (ch == "}") state.depth = Math.max(0, state.depth - 1)
+        return null
+      },
+      indent(state, textAfter) { return config.indentUnit * (state.depth - (/^\}/.test(textAfter) ? 1 : 0)) },
+      electricChars: chars,
+      electricInput: /^\s*\}$/
+    }))
+    const cm = CodeMirror(place, {value: "{\n  x\n      ", mode: name, indentUnit: 2, inputStyle: "contenteditable"})
+    cm.setCursor(2, 6)
+    const steps = []
+    for (const k of ["}", {key: "Enter"}, "q"]) { press(cm, [k]); steps.push(cm.getValue()) }
+    out.push([name, steps])
+    cm.getWrapperElement().remove()
+  }
+  return JSON.stringify(out)
+}

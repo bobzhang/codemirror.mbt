@@ -1,15 +1,9 @@
 // Shared input handling.
 
 ///|
-priv struct LastCopied {
-  line_wise : Bool
-  text : Array[String]
-}
-
-///|
 /// Set when copying, so that, when pasting, we know what kind of
 /// selections the copied text was made out of.
-let last_copied : Ref[LastCopied?] = { val: None, }
+let last_copied : Ref[@model.CopiedText?] = { val: None, }
 
 ///|
 fn set_last_copied(line_wise : Bool, text : Array[String]) -> Unit {
@@ -17,6 +11,10 @@ fn set_last_copied(line_wise : Bool, text : Array[String]) -> Unit {
 }
 
 ///|
+/// Apply text the input committed: replace each selection (or the given
+/// `sel`), then re-indent for electric characters and keep the cursor in
+/// view. Pasting is recognised by the origin or a paste event in the last
+/// 200 ms, and cutting likewise.
 pub fn apply_text_input(
   cm : Editor,
   inserted : String,
@@ -32,74 +30,32 @@ pub fn apply_text_input(
   }
   let recent = @js.now() - 200.0
   let paste = origin == Some("paste") || cm.state.paste_incoming > recent
-  let text_lines = split_lines_auto(inserted)
-  let mut multi_paste : Array[Array[String]]? = None
-  // When pasting N lines into N selections, insert one line per selection
-  if paste && sel.ranges.length() > 1 {
-    match last_copied.val {
-      Some(lc) if lc.text.join("\n") == inserted =>
-        if sel.ranges.length() % lc.text.length() == 0 {
-          multi_paste = Some(lc.text.map(t => doc.split_lines(t)))
-        }
-      _ =>
-        if text_lines.length() == sel.ranges.length() &&
-          cm.options.paste_lines_per_selection {
-          multi_paste = Some(text_lines.map(l => [l]))
-        }
-    }
+  let origin = match origin {
+    Some(o) => o
+    None =>
+      if paste {
+        "paste"
+      } else if cm.state.cut_incoming > recent {
+        "cut"
+      } else {
+        "+input"
+      }
   }
   let update_input = cm.cur_op.unwrap().update_input
-  // Normal behavior is to insert the new text into every selection
-  for i = sel.ranges.length() - 1; i >= 0; i = i - 1 {
-    let range = sel.ranges[i]
-    let mut from = range.from()
-    let mut to = range.to()
-    if range.empty() {
-      if deleted > 0 {
-        // Handle deletion
-        from = Pos::new(from.line, from.ch - deleted)
-      } else if cm.state.overwrite && !paste {
-        // Handle overwrite
-        to = Pos::new(
-          to.line,
-          imin(
-            get_line(doc, to.line).text.length(),
-            to.ch + lst(text_lines).length(),
-          ),
-        )
-      } else if paste {
-        match last_copied.val {
-          Some(lc) if lc.line_wise &&
-            lc.text.join("\n") == text_lines.join("\n") => {
-            from = Pos::new(from.line, 0)
-            to = from
-          }
-          _ => ()
-        }
-      }
-    }
-    let change_event = ChangeObj::new(
-      from,
-      to,
-      match multi_paste {
-        Some(mp) => mp[i % mp.length()]
-        None => text_lines
-      },
-      origin=match origin {
-        Some(o) => o
-        None =>
-          if paste {
-            "paste"
-          } else if cm.state.cut_incoming > recent {
-            "cut"
-          } else {
-            "+input"
-          }
-      },
-    )
-    make_change(cm.doc, change_event)
-    signal_later(cm.emitter, "inputRead", [Ed(cm), Change(change_event)])
-  }
+  @model.apply_text_input(
+    doc,
+    inserted,
+    sel,
+    origin,
+    deleted~,
+    paste~,
+    overwrite=() => cm.state.overwrite,
+    copied=last_copied.val,
+    lines_per_selection=cm.options.paste_lines_per_selection,
+    on_change=change => {
+      signal_later(cm.emitter, "inputRead", [Ed(cm), Change(change)])
+    },
+  )
   if inserted != "" && !paste {
     trigger_electric(cm, inserted)
   }
@@ -127,66 +83,18 @@ fn handle_paste(e : @js.Event, cm : Editor) -> Bool {
 }
 
 ///|
+/// When an electric character is typed, immediately re-indent the line.
 fn trigger_electric(cm : Editor, inserted : String) -> Unit {
-  // When an 'electric' character is inserted, immediately trigger a
-  // reindent
   if !cm.options.electric_chars || !cm.options.smart_indent {
     return
   }
-  let sel = cm.doc.sel
-  for i = sel.ranges.length() - 1; i >= 0; i = i - 1 {
-    let range = sel.ranges[i]
-    if range.head.ch > 100 ||
-      (i != 0 && sel.ranges[i - 1].head.line == range.head.line) {
-      continue
-    }
-    let mode = cm.get_mode_at(range.head)
-    let mut indented = false
-    match mode.electric_chars {
-      Some(ec) =>
-        for j in 0..<ec.length() {
-          if index_of(inserted, char_at(ec, j)) > -1 {
-            indented = indent_line(cm, range.head.line, Smart)
-            break
-          }
-        }
-      None =>
-        match mode.electric_input {
-          Some(re) =>
-            if re
-              .to_regexp()
-              .matches(
-                slice(
-                  get_line(cm.doc, range.head.line).text,
-                  0,
-                  end=range.head.ch,
-                ),
-              ) {
-              indented = indent_line(cm, range.head.line, Smart)
-            }
-          None => ()
-        }
-    }
-    if indented {
-      signal_later(cm.emitter, "electricInput", [
-        Ed(cm),
-        IntArg(range.head.line),
-      ])
-    }
-  }
-}
-
-///|
-fn copyable_ranges(cm : Editor) -> (Array[String], Array[Range]) {
-  let text = []
-  let ranges = []
-  for r in cm.doc.sel.ranges {
-    let line = r.head.line
-    let line_range = Range::new(Pos::new(line, 0), Pos::new(line + 1, 0))
-    ranges.push(line_range)
-    text.push(cm.doc.get_range(line_range.anchor, line_range.head))
-  }
-  (text, ranges)
+  @model.reindent_electric(
+    cm.doc,
+    inserted,
+    () => indent_options(cm),
+    () => highlight_config(cm),
+    line => signal_later(cm.emitter, "electricInput", [Ed(cm), IntArg(line)]),
+  )
 }
 
 ///|

@@ -10,6 +10,8 @@ import {
 }
 
 // Values
+pub fn apply_text_input(Doc, String, Selection, String, deleted? : Int32, paste? : Bool, overwrite? : () -> Bool, copied? : CopiedText?, lines_per_selection? : Bool, on_change? : (ChangeObj) -> Unit) -> Unit
+
 pub fn bidi_ordering(String, String) -> BidiOrder
 
 pub let bidi_other : @ref.Ref[Int32?]
@@ -23,6 +25,8 @@ pub fn clip_pos(Doc, @selection.Pos) -> @selection.Pos
 pub fn collapsed_span_around(Line, Int32) -> TextMarker?
 
 pub fn compare_collapsed_markers(TextMarker, TextMarker) -> Int32
+
+pub fn copyable_ranges(Doc) -> (Array[String], Array[@selection.Range])
 
 pub fn extend_range(@selection.Range, @selection.Pos, @selection.Pos?, Bool) -> @selection.Range
 
@@ -70,11 +74,15 @@ pub fn make_change(Doc, ChangeObj, ignore_read_only? : Bool) -> Unit
 
 pub fn marker_widget_height(TextMarker) -> Double
 
+pub fn mode_at(Doc, HighlightConfig, @selection.Pos) -> @mode.Mode
+
 pub fn normalize_ranges(Array[@selection.Range], Int32, Bool) -> Selection
 
 pub fn re_check_selection(Doc) -> Unit
 
 pub fn rebase_hist_selection(Selection, Int32, Int32, Int32) -> Selection
+
+pub fn reindent_electric(Doc, String, () -> IndentOptions, () -> HighlightConfig, (Int32) -> Unit) -> Unit
 
 pub fn replace_one_selection(Doc, Int32, @selection.Range, scroll? : Bool, origin? : String) -> Unit
 
@@ -197,6 +205,11 @@ pub struct Chunk {
   mut height : Double
   mut parent : Chunk?
   mut owner : Doc?
+}
+
+pub(all) struct CopiedText {
+  text : Array[String]
+  line_wise : Bool
 }
 
 pub struct Doc {
