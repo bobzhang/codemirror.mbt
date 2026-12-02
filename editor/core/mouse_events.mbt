@@ -162,15 +162,7 @@ fn handle_mapped_button(
     }) +
     name
   dispatch_key(cm, add_modifier_names(name, event), event, bound => {
-    let f = match bound {
-      Cmd(n) =>
-        match find_command(n) {
-          Some(f) => f
-          None => return false
-        }
-      Fn(f) => f
-      _ => return false
-    }
+    guard resolve_binding(commands, bound) is Some(f) else { return false }
     if cm.is_read_only() {
       cm.state.suppress_edits = true
     }

@@ -428,7 +428,7 @@ pub struct EditorState {
   mut selecting_text : ((@js.Event?) -> Unit)?
   mut dragging_text : DraggingText?
   highlight : Delayed
-  mut key_seq : String?
+  key_seq : Ref[String?]
   mut special_chars : @js.RegExp
   mut last_middle_down : Double
   mut composing : Bool

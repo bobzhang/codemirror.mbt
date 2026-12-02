@@ -16,6 +16,8 @@ import { execFileSync, spawn } from "node:child_process"
 import { readdir } from "node:fs/promises"
 import { checkPagesDemo } from "./pages.test.mjs"
 
+// The test pages load the debug bundle; build it, so they never run a stale one.
+execFileSync("moon", ["build", "--target", "js"], { stdio: "inherit" })
 execFileSync("./site/build.sh", { stdio: "inherit" })
 const port = 8765
 const base = `http://localhost:${port}/test/`

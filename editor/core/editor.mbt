@@ -335,7 +335,7 @@ pub fn Editor::new(
       selecting_text: None,
       dragging_text: None,
       highlight: Delayed::new(),
-      key_seq: None,
+      key_seq: { val: None, },
       special_chars: options.special_chars,
       last_middle_down: 0.0,
       composing: false,

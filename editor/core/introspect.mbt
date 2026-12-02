@@ -210,7 +210,7 @@ pub fn EditorState::overwrite(self : EditorState) -> Bool {
 
 ///|
 pub fn EditorState::key_seq(self : EditorState) -> String? {
-  self.key_seq
+  self.key_seq.val
 }
 
 ///|
