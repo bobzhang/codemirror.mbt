@@ -52,3 +52,13 @@ test "key names normalize as with upstream's regexps" {
   assert_eq(split_key_name("Ctrl--"), ["Ctrl", "-"])
   assert_eq(split_key_name("-"), ["-"])
 }
+
+///|
+test "panic an unknown modifier name is rejected" {
+  ignore(normalize_key_name("Mod-Enter"))
+}
+
+///|
+test "panic a non-modifier before the key is rejected" {
+  ignore(normalize_key_name("a-b-c-d"))
+}

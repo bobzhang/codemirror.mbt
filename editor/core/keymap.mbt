@@ -214,17 +214,11 @@ fn split_key_name(name : String) -> Array[String] {
 }
 
 ///|
-/// A modifier name in lower case (ASCII only; the regexps upstream uses also
-/// fold a few non-ASCII letters, which do not occur in key names).
+/// Whether a modifier is one of `names`, ignoring ASCII case (the regexps
+/// upstream uses also fold a few non-ASCII letters, which do not occur in key
+/// names).
 fn modifier_is(m : String, names : Array[String]) -> Bool {
-  let lower = StringBuilder()
-  for i in 0..<m.length() {
-    let c = m.code_unit_at(i)
-    lower.write_char(
-      (if c >= 'A' && c <= 'Z' { c.to_int() + 32 } else { c.to_int() }).unsafe_to_char(),
-    )
-  }
-  names.contains(lower.to_string())
+  names.iter().any(n => m.equal_ignore_ascii_case(n))
 }
 
 ///|
