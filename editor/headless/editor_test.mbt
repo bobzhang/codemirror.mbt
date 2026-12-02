@@ -824,3 +824,28 @@ test "a hit on an empty line sticks forwards" {
     ),
   )
 }
+
+///|
+test "a switch made by a detach hook attaches with the real predecessor" {
+  let log = []
+  let a : @commands.KeyMap[@headless.Editor] = @commands.KeyMap::new({})
+  let b : @commands.KeyMap[@headless.Editor] = @commands.KeyMap::new({})
+  a.set_detach((e, _) => {
+    log.push("detach a")
+    e.set_key_map("test-b")
+  })
+  b.set_attach((_, prev) => {
+    log.push("attach b, prev a: \{prev is Some(p) && physical_equal(p, a)}")
+  })
+  @headless.define_key_map("test-a2", a)
+  @headless.define_key_map("test-b", b)
+  let ed = @headless.Editor::new("")
+  ed.set_key_map("test-a2")
+  ed.set_key_map("test-b")
+  debug_inspect(
+    log,
+    content=(
+      #|["detach a", "attach b, prev a: true"]
+    ),
+  )
+}

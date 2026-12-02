@@ -64,6 +64,9 @@ pub struct Editor {
   mut overwrite : Bool
   /// The named key map whose attach hook ran last, to detach it in turn.
   mut attached_map : @commands.KeyMap[Editor]?
+  /// The map whose detach hook is running (a switch it makes attaches with
+  /// it as predecessor, and does not detach it again).
+  mut detaching : @commands.KeyMap[Editor]?
   /// The last error a key's command raised (other than `Pass`), which
   /// stopped that key's dispatch.
   mut last_error : Error?
@@ -143,6 +146,7 @@ pub fn Editor::new(
     reset_at_pause: None,
     overwrite: false,
     attached_map: None,
+    detaching: None,
     last_error: None,
   }
   // As the browser editor: an undo depth of 200, and the key map attached.
@@ -249,12 +253,21 @@ pub fn Editor::set_key_map(self : Editor, name : String) -> Unit {
   self.key_map = name
   // Detach first, with nothing attached meanwhile: a detach hook that sets
   // the key map itself has then attached the map it chose.
-  let old = self.attached_map
+  // The predecessor is the map being detached, also for a switch its detach
+  // hook makes (which then attaches, with that predecessor).
+  let old = match self.attached_map {
+    Some(m) => Some(m)
+    None => self.detaching
+  }
+  let outer = self.detaching
   self.attached_map = None
+  self.detaching = old
   match old {
-    Some({ detach: Some(d), .. }) => d(self, key_maps.get(name))
+    Some({ detach: Some(d), .. }) if self.detaching is Some(_) &&
+      !physical_equal_opt(outer, old) => d(self, key_maps.get(name))
     _ => ()
   }
+  self.detaching = outer
   if self.attached_map is None {
     self.attach_key_map(old)
   }

@@ -39,6 +39,7 @@ pub struct Editor {
   mut reset_at_pause : String?
   mut overwrite : Bool
   mut attached_map : @commands.KeyMap[Editor]?
+  mut detaching : @commands.KeyMap[Editor]?
   mut last_error : Error?
 }
 pub fn Editor::add_key_map(Self, @commands.KeyMap[Self], bottom? : Bool) -> Unit

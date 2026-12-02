@@ -71,9 +71,14 @@ fn Ops::run(self : Ops, f : () -> Unit) -> Unit {
 ///|
 /// `run` for work that may raise; the operation ends either way.
 fn Ops::run_raise(self : Ops, f : () -> Unit raise) -> Unit raise {
+  // `finish` also when a JavaScript exception escapes `f`.
+  let mut error : Error? = None
   self.start()
-  defer self.finish()
-  f()
+  try_finally(() => f() catch { e => error = Some(e) }, () => self.finish())
+  match error {
+    Some(e) => raise e
+    None => ()
+  }
 }
 
 ///|
@@ -130,13 +135,14 @@ fn Ops::finish(self : Ops) -> Unit {
         self.depth -= 1
         current_group.val = None
         @model.set_deferred_batch(None)
+        // Then report markers the edits hid or showed, outside the group (so
+        // a listener's edits run as operations of their own), even after a
+        // throwing listener.
+        for host in group.members {
+          host.report_markers()
+        }
       },
     )
-    // Then report markers the edits hid or showed, outside the group, so
-    // that a listener's edits run as operations of their own.
-    for host in group.members {
-      host.report_markers()
-    }
     return
   }
   self.depth -= 1
@@ -196,8 +202,7 @@ impl @model.DocHost for Ops with fn in_operation(self) {
 ///|
 impl @model.DocHost for Ops with fn run_in_operation(self, f) {
   self.start()
-  defer self.finish()
-  f()
+  try_finally(f, () => self.finish())
 }
 
 ///|
