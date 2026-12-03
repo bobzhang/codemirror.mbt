@@ -1,0 +1,19 @@
+import {
+  "bobzhang/codemirror/headless",
+  "bobzhang/codemirror/commands",
+  "bobzhang/codemirror/mode",
+  "f4ah6o/gpui/app",
+  "f4ah6o/gpui/diagnostics",
+  "f4ah6o/gpui/platform/macos",
+  "f4ah6o/gpui/platform/macos_text",
+  "f4ah6o/gpui/primitives",
+  "f4ah6o/gpui/scene",
+  "f4ah6o/gpui/text",
+  "f4ah6o/gpui/platform",
+  "f4ah6o/gpui/platform/testing",
+  "moonbitlang/core/env",
+}
+
+supported_targets = "native"
+
+pkgtype(kind: "executable")

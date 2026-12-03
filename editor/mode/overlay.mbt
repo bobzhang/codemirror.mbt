@@ -4,7 +4,6 @@
 ///|
 priv struct OverlayState {
   base_mode : Mode
-  overlay_mode : Mode
   combine : Bool
   base : &ModeState
   overlay : &ModeState
@@ -121,7 +120,6 @@ pub fn overlay_mode(
     _ => {
       let st : OverlayState = {
         base_mode: base,
-        overlay_mode: overlay,
         combine,
         base: start_state(base),
         overlay: start_state(overlay),

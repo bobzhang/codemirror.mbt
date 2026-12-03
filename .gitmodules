@@ -1,0 +1,3 @@
+[submodule "vendor/gpui.mbt"]
+	path = vendor/gpui.mbt
+	url = https://github.com/gpui-mbt/gpui.mbt

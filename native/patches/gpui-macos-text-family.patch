@@ -1,0 +1,25 @@
+diff --git a/platform/macos_text/core_text.c b/platform/macos_text/core_text.c
+index 2b88e38..247a1fd 100644
+--- a/platform/macos_text/core_text.c
++++ b/platform/macos_text/core_text.c
+@@ -403,9 +403,18 @@ int32_t gpui_macos_text_raster_v1(const uint8_t *text, int32_t text_length,
+   memset(output, 0, sizeof(*output));
+   if (!isfinite(scale) || scale <= 0.0 || scale > 8.0)
+     return GPUI_TEXT_INVALID_RESULT;
+-  const uint8_t system_sans[] = "sans";
++  /* Spike (codemirror.mbt): GPUI_MACOS_TEXT_FAMILY names the face scene text
++   * is drawn in (default: the system sans face). A real API would carry the
++   * family in the scene's text items. */
++  const char *env_family = getenv("GPUI_MACOS_TEXT_FAMILY");
++  const uint8_t *family = (const uint8_t *)"sans";
++  int32_t family_length = 4;
++  if (env_family && env_family[0] && strlen(env_family) <= 256) {
++    family = (const uint8_t *)env_family;
++    family_length = (int32_t)strlen(env_family);
++  }
+   TextLayout layout = {0};
+-  int status = create_layout(text, text_length, system_sans, 4,
++  int status = create_layout(text, text_length, family, family_length,
+                              font_size_px, &layout);
+   if (status)
+     return status;
