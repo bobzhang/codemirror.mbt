@@ -1,9 +1,8 @@
 // Spike: CodeMirror's engine in a native macOS window. A `@headless.Editor`
 // holds the document, runs the commands and lays text out on a monospace
 // grid; gpui.mbt draws each visible line as one text item, the selection and
-// the cursor as quads, and delivers keys and typed text. The font is set for
-// the scene rasterizer through GPUI_MACOS_TEXT_FAMILY (a local patch to the
-// vendored gpui.mbt; upstream draws only the system sans face).
+// the cursor as quads, and delivers keys and typed text. Text items name
+// their face (font_family), which the vendored gpui.mbt branch adds.
 
 ///|
 let font_family : String = "Menlo"
@@ -279,6 +278,7 @@ impl @app.WindowView for Spike with fn scene(self, metrics) {
         w,
         line_height,
         None,
+        font_family~,
       )
       is Err(e) {
       return Err(fail(e))
@@ -357,8 +357,6 @@ fn expand_tabs(text : String, tab : Int32) -> String {
 
 ///|
 fn main {
-  // The face scene text is drawn in (read by the patched rasterizer).
-  @env.set_env_var("GPUI_MACOS_TEXT_FAMILY", font_family)
   let smoke_run = @env.args().contains("--smoke")
   match @macos.Host::start() {
     Err(e) => println("could not start the macOS host: \{describe(e)}")

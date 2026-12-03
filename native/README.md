@@ -19,7 +19,6 @@ and CI do not build gpui.mbt.
 
 ```sh
 git submodule update --init vendor/gpui.mbt
-git -C vendor/gpui.mbt apply ../../native/patches/gpui-macos-text-family.patch
 cd native
 ../vendor/gpui.mbt/script/build_macos_app.sh --root . --name CodeMirrorSpike \
   --bundle-id dev.codemirror.spike --package spike --run
@@ -35,10 +34,12 @@ Shift-Lefts) and saves a frame after each stage in `build/smoke/`.
   selection, typing through AppKit's text input, newline-and-indent and undo
   all behave as in the browser, and the monospace layout lines up with
   CoreText's Menlo glyphs.
-- **Font (gpui.mbt change needed).** gpui.mbt draws scene text only in the
-  system sans face. `patches/gpui-macos-text-family.patch` lets the
-  rasterizer take a family from `GPUI_MACOS_TEXT_FAMILY` (the spike sets it to
-  Menlo). The real fix is a font family on scene text items, upstream.
+- **Font (gpui.mbt change).** gpui.mbt drew scene text only in the system
+  sans face. The submodule points at a local gpui.mbt branch,
+  `codemirror/text-font-family`, that adds an optional `font_family` to scene
+  text items and draws it on macOS; the spike draws in Menlo. The branch is
+  not upstream yet, so a fresh clone cannot fetch that commit until it is
+  proposed and merged there.
 - **Startup order.** Measuring text with CoreText before the AppKit host has
   started corrupted the system font state, and creating the window then
   crashed. Measure after `Host::start`.
@@ -49,8 +50,8 @@ Shift-Lefts) and saves a frame after each stage in `build/smoke/`.
 
 ## D6 plan
 
-1. Upstream to gpui.mbt: a font family on scene text items (replacing the
-   patch), and per-run colors or styled runs for syntax highlighting.
+1. Upstream to gpui.mbt: the font family on scene text items (done on the
+   local branch), and per-run colors or styled runs for syntax highlighting.
 2. A native view package: line rendering from `Session::line_spans` with
    token colors, scrolling (viewport, scroll bars), mouse (click, drag
    selection, double/triple click), and preedit display for input methods.
