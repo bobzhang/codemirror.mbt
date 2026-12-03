@@ -260,11 +260,35 @@ impl @app.WindowView for Spike with fn scene(self, metrics) {
       }
     }
   }
-  // The text, one item per line (tabs drawn as spaces, at the layout's stops).
+  // Highlight what is shown (resuming where highlighting stopped).
+  ignore(self.ed.session().highlight_to(last))
+  // The text, one item per line (tabs drawn as spaces, at the layout's stops),
+  // colored by token through color runs.
   for line in first..<last {
-    let text = expand_tabs(doc.get_line(line).unwrap_or(""), 4)
+    let (text, map) = expand_tabs(doc.get_line(line).unwrap_or(""), 4)
     if text == "" {
       continue
+    }
+    let runs : Array[@scene.TextColorRun] = []
+    match self.ed.session().line_spans(line) {
+      Some(spans) =>
+        for span in spans {
+          match span.style {
+            Some(style) =>
+              match style_color(style) {
+                Some(c) => {
+                  let start = map[span.start]
+                  let end = map[span.end]
+                  if end > start {
+                    runs.push({ start, end, color: c, })
+                  }
+                }
+                None => ()
+              }
+            None => ()
+          }
+        }
+      None => ()
     }
     let y = (line - first).to_double() * line_height
     let w = (text.length().to_double() * self.char_width + 4.0).min(2040.0)
@@ -279,6 +303,7 @@ impl @app.WindowView for Spike with fn scene(self, metrics) {
         line_height,
         None,
         font_family~,
+        color_runs=runs,
       )
       is Err(e) {
       return Err(fail(e))
@@ -335,24 +360,48 @@ impl @app.WindowView for Spike with fn on_idle(self, _) {
 }
 
 ///|
-/// Tabs as spaces up to the next stop, so the drawn text matches the layout.
-fn expand_tabs(text : String, tab : Int32) -> String {
-  guard text.contains("\t") else { return text }
+/// Tabs as spaces up to the next stop, so the drawn text matches the layout,
+/// with where each UTF-16 offset of `text` lands in the result (one entry past
+/// the end, for span ends).
+fn expand_tabs(text : String, tab : Int32) -> (String, Array[Int32]) {
   let out = StringBuilder()
+  let map = []
   let mut col = 0
-  for c in text {
-    if c == '\t' {
+  for i in 0..<text.length() {
+    map.push(col)
+    let unit = text.code_unit_at(i)
+    if unit == '\t' {
       let n = tab - col % tab
       for _ in 0..<n {
         out.write_char(' ')
       }
       col += n
     } else {
-      out.write_char(c)
+      out.write_string(text.unsafe_view(start=i, end=i + 1).to_owned())
       col += 1
     }
   }
-  out.to_string()
+  map.push(col)
+  (out.to_string(), map)
+}
+
+///|
+/// The color of a CodeMirror token style (its first class).
+fn style_color(style : String) -> @primitives.Color? {
+  let first = match style.split(" ").next() {
+    Some(v) => v.to_owned()
+    None => return None
+  }
+  match first {
+    "keyword" => Some(color(119, 0, 136))
+    "string" | "string-2" => Some(color(170, 17, 17))
+    "comment" => Some(color(120, 120, 120))
+    "number" => Some(color(17, 102, 68))
+    "atom" | "builtin" => Some(color(34, 17, 153))
+    "def" | "variable-2" | "variable-3" | "type" => Some(color(0, 85, 170))
+    "operator" | "meta" => Some(color(90, 90, 90))
+    _ => None
+  }
 }
 
 ///|
@@ -363,8 +412,10 @@ fn main {
     Ok(host) => {
       // Measured once AppKit is up.
       let cell = measure_cell()
+      @go.register()
       let ed = @headless.Editor::new(
         sample,
+        mode=@mode.ModeSpec::new("text/x-go"),
         config=@mode.ModeConfig::new(tab_size=4, indent_unit=4),
         metrics={ char_width: cell, line_height, page_height: 600.0, },
       )

@@ -2,6 +2,7 @@ import {
   "bobzhang/codemirror/headless",
   "bobzhang/codemirror/commands",
   "bobzhang/codemirror/mode",
+  "bobzhang/codemirror/modes/go",
   "f4ah6o/gpui/app",
   "f4ah6o/gpui/diagnostics",
   "f4ah6o/gpui/platform/macos",
