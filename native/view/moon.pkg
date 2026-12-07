@@ -12,4 +12,5 @@ supported_targets = "js+native+wasm-gc"
 import {
   "bobzhang/codemirror/mode",
   "bobzhang/codemirror/modes/go",
+  "moonbitlang/core/encoding/utf8",
 } for "test"

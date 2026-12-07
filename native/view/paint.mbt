@@ -76,7 +76,12 @@ fn EditorView::paint_items(
   let top = self.ed.scroll_top()
   let left = self.text_left()
   emit(builder.quad(rect(0.0, 0.0, self.width, height), theme.background))
-  emit(builder.quad(rect(0.0, 0.0, self.gutter_width(), height), theme.gutter))
+  emit(
+    builder.quad(
+      rect(0.0, 0.0, self.gutter_width().min(self.width), height),
+      theme.gutter,
+    ),
+  )
   let shown = self.shown_lines()
   guard shown.length() > 0 else { return }
   let first = shown[0].line
@@ -116,7 +121,11 @@ fn EditorView::paint_items(
   ignore(self.ed.session().highlight_to(last + 1))
   let tab = @commands.CommandHost::tab_size(self.ed)
   // Cells that fit right of the gutter: text past them is not drawn.
-  let fit = ((self.width - left) / self.char_width).ceil().to_int().max(0) + 1
+  let fit = if self.width <= left {
+    0
+  } else {
+    ((self.width - left) / self.char_width).ceil().to_int() + 1
+  }
   // And within the widest text item gpui.mbt draws (2048 points, with the
   // item's 4 points of slack and the builder's 2).
   let fit = fit.min(((2040.0 - 6.0) / self.char_width).floor().to_int())
@@ -247,6 +256,9 @@ priv struct Piece {
   mut to : Int32
   text : StringBuilder
   map : Array[Int32]
+  /// The UTF-16 length and UTF-8 size of `text` so far.
+  mut drawn : Int32
+  mut bytes : Int32
 }
 
 ///|
@@ -267,6 +279,19 @@ fn line_pieces(text : String, tab : Int32, fit : Int32) -> Array[DrawnPiece] {
       break
     }
     let wide = unit != '\t' && cells == 2
+    // gpui.mbt draws at most 4096 UTF-8 bytes in an item: a run of
+    // characters without width (marks) longer than that is cut.
+    let bytes = if unit.to_int() < 0x80 {
+      1
+    } else if unit.to_int() < 0x800 || unit.is_surrogate() {
+      2
+    } else {
+      3
+    }
+    match cur {
+      Some(p) if p.bytes + bytes > 4000 => break
+      _ => ()
+    }
     // A wide character starts a piece, and so does what follows it.
     let piece = match cur {
       Some(p) if !wide && !(wide_open && cells > 0) => p
@@ -278,6 +303,8 @@ fn line_pieces(text : String, tab : Int32, fit : Int32) -> Array[DrawnPiece] {
           to: i,
           text: StringBuilder(),
           map: [],
+          drawn: 0,
+          bytes: 0,
         }
         pieces.push(p)
         cur = Some(p)
@@ -285,15 +312,22 @@ fn line_pieces(text : String, tab : Int32, fit : Int32) -> Array[DrawnPiece] {
         p
       }
     }
-    piece.map.push(piece.text.to_string().length())
+    piece.map.push(piece.drawn)
     if unit == '\t' {
-      for _ in 0..<cells {
+      // A tab at the cut is drawn only up to it.
+      let spaces = cells.min(fit - col)
+      for _ in 0..<spaces {
         piece.text.write_char(' ')
       }
+      piece.drawn += spaces
+      piece.bytes += spaces
+      piece.cells += spaces
     } else {
       piece.text.write_string(text.unsafe_view(start=i, end=i + 1).to_owned())
+      piece.drawn += 1
+      piece.bytes += bytes
+      piece.cells += cells
     }
-    piece.cells += cells
     piece.to = i + 1
     col += cells
   }

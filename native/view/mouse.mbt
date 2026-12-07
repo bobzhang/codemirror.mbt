@@ -55,9 +55,19 @@ fn EditorView::rect_pos_at(
   let pos = self.pos_at(point)
   let len = self.ed.doc().get_line(pos.line).unwrap_or("").length()
   if pos.x_rel > 0.0 && pos.ch == len {
+    // Past the line's end (or below the document): the column under the
+    // point, as a virtual offset past the end, or the offset at it when the
+    // point is left of the end (below the last line).
     let end_col = self.ed.column_at(pos)
-    let x = (point.x() - self.text_left()) / self.char_width
-    @selection.Pos::new(pos.line, len + (x.round().to_int() - end_col).max(0))
+    let col = ((point.x() - self.text_left()) / self.char_width)
+      .round()
+      .to_int()
+      .max(0)
+    if col >= end_col {
+      @selection.Pos::new(pos.line, len + (col - end_col))
+    } else {
+      @selection.Pos::new(pos.line, self.ed.ch_at_column(pos.line, col))
+    }
   } else {
     pos
   }
@@ -72,6 +82,9 @@ fn EditorView::press(
   mods : @primitives.Modifiers,
   clicks : Int32,
 ) -> Unit {
+  // A press without the release of the one before (released outside the
+  // window): that gesture is over.
+  self.end_drag()
   let doc = self.ed.doc()
   let unit : SelectUnit = if mods.alt() {
     Rectangle
@@ -179,12 +192,15 @@ fn EditorView::drag_to(self : EditorView, point : @primitives.Point) -> Bool {
   }
   let ranges = drag.ranges.copy()
   let range = @selection.Range::new(doc.clip_pos(anchor), head)
-  if drag.index < ranges.length() {
+  // The pressed range's slot (appended when a listener left fewer ranges).
+  let primary = if drag.index < ranges.length() {
     ranges[drag.index] = range
+    drag.index
   } else {
     ranges.push(range)
+    ranges.length() - 1
   }
-  doc.set_selections(ranges, primary=drag.index, origin="*mouse")
+  doc.set_selections(ranges, primary~, origin="*mouse")
   true
 }
 
@@ -229,4 +245,15 @@ fn EditorView::extend_rectangle(
   doc.set_selections(ranges, primary=index, scroll=false, origin="*mouse")
   // As upstream's scrollIntoView(pos): the drag's end is shown.
   self.ed.scroll_into_view(pos, pos)
+}
+
+///|
+/// The button was released (or a gesture ended without it): stop dragging,
+/// and, as upstream's leftButtonSelect when done, make the next click's
+/// selection a history event of its own.
+fn EditorView::end_drag(self : EditorView) -> Unit {
+  if self.drag is Some(_) {
+    self.ed.doc().history().clear_last_sel_origin()
+  }
+  self.drag = None
 }

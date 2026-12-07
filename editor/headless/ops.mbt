@@ -4,6 +4,15 @@
 // and the editor scrolls its viewport once the operation ends.
 
 ///|
+/// A scroll an operation asked for: to an offset, by a distance, or so as to
+/// show the lines of a range.
+priv enum ScrollRequest {
+  To(Double)
+  By(Double)
+  Show(@selection.Pos, @selection.Pos)
+}
+
+///|
 /// Headless operations that run together, as the browser editor's operation
 /// group: the first to start owns it; editors whose operations start inside
 /// it stay in it (one history event each) until the owner ends it, when the
@@ -38,11 +47,9 @@ struct Ops {
   /// Markers that may have lost or regained their last line this operation.
   maybe_hidden : Array[@model.TextMarker]
   maybe_unhidden : Array[@model.TextMarker]
-  /// What the operation asked to scroll to, as upstream's operation's
-  /// `scrollTop` and `scrollToPos`: a vertical offset, and a range to show
-  /// (the latest request wins).
-  mut scroll_top_request : Double?
-  mut scroll_to_range : (@selection.Pos, @selection.Pos)?
+  /// What the operation asked to scroll, in order (upstream's operation's
+  /// `scrollTop` and `scrollToPos`, which later requests resolve).
+  scroll_requests : Array[ScrollRequest]
   /// Run when an operation has ended: the editor scrolls (a cycle that
   /// `Editor::dispose` breaks).
   mut after_operation : (() -> Unit)?
@@ -61,8 +68,7 @@ fn Ops::new(line_height : Double) -> Ops {
     line_height,
     maybe_hidden: [],
     maybe_unhidden: [],
-    scroll_top_request: None,
-    scroll_to_range: None,
+    scroll_requests: [],
     after_operation: None,
   }
 }
@@ -150,11 +156,12 @@ fn Ops::finish(self : Ops) -> Unit {
         // Then report markers the edits hid or showed, outside the group (so
         // a listener's edits run as operations of their own), even after a
         // throwing listener.
-        for host in group.members {
-          host.report_markers()
-        }
+        // Scroll first, as upstream's endOperation does before signalling.
         for host in group.members {
           host.ended()
+        }
+        for host in group.members {
+          host.report_markers()
         }
       },
     )
@@ -164,8 +171,8 @@ fn Ops::finish(self : Ops) -> Unit {
   if self.depth == 0 && !self.in_group {
     // In a browser editor's operation (its batch borrowed): report now, with
     // the operation over, so a listener's edits are operations of their own.
-    self.report_markers()
     self.ended()
+    self.report_markers()
   }
 }
 
@@ -322,7 +329,7 @@ impl @model.DocHost for Ops with fn cursor_hidden(_) {
 
 ///|
 impl @model.DocHost for Ops with fn scroll_range_into_view(self, from, to) {
-  self.scroll_to_range = Some((from, to))
+  self.scroll_requests.push(Show(from, to))
 }
 
 ///|
@@ -336,7 +343,7 @@ fn Ops::show_cursor(self : Ops) -> Unit {
   match self.doc {
     Some(doc) => {
       let cur = doc.get_cursor()
-      self.scroll_to_range = Some((cur, cur))
+      self.scroll_requests.push(Show(cur, cur))
     }
     None => ()
   }
@@ -344,7 +351,7 @@ fn Ops::show_cursor(self : Ops) -> Unit {
 
 ///|
 impl @model.DocHost for Ops with fn scroll_to_top(self) {
-  self.scroll_top_request = Some(0.0)
+  self.scroll_requests.push(To(0.0))
 }
 
 ///|

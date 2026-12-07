@@ -451,3 +451,149 @@ test "wide characters are drawn on their own, at their cells" {
   view.editor().doc().set_selection(@selection.Pos::new(0, 3))
   inspect(view.cursor_rect().unwrap().left(), content="78")
 }
+
+///|
+/// The text items of a scene: their left, width and text.
+fn text_items(
+  view : @view.EditorView,
+  w : Double,
+  h : Double,
+) -> Array[(Double, Double, String)] {
+  let builder = @scene.SceneBuilder::new(
+    @primitives.Rect::new(0.0, 0.0, w, h).unwrap(),
+    1.0,
+  ).unwrap()
+  guard view.paint(builder) is Ok(_) else { abort("paint refused") }
+  let out = []
+  for item in builder.snapshot().unwrap().items() {
+    if item is TextItem(text~, bounds~, ..) && bounds.left() >= 38.0 {
+      out.push((bounds.left(), bounds.right() - bounds.left(), text))
+    }
+  }
+  out
+}
+
+///|
+test "text items stay within gpui.mbt's limits" {
+  // A tab at the cut (cell 253 of 254) is drawn only up to it.
+  let view = view_of("a".repeat(253) + "\tb", width=4000.0, height=20.0)
+  let items = text_items(view, 4000.0, 20.0)
+  inspect(items.length(), content="1")
+  inspect(items[0].1 <= 2048.0, content="true")
+  // Emoji are wide: each its own item, as far as the cut.
+  let view = view_of("\u{1F600}".repeat(300), width=4000.0, height=20.0)
+  let items = text_items(view, 4000.0, 20.0)
+  inspect(items.length(), content="127")
+  // Marks without width are cut at 4000 bytes.
+  let view = view_of("a" + "́".repeat(5000), width=400.0, height=20.0)
+  let items = text_items(view, 400.0, 20.0)
+  inspect(items.length(), content="1")
+  inspect(@utf8.encode(items[0].2).length() <= 4096, content="true")
+}
+
+///|
+test "typed text outside a composition keeps characters whole" {
+  let view = view_of("ab")
+  view.editor().doc().set_selection(@selection.Pos::new(0, 0))
+  ignore(view.editor().press_key("Insert"))
+  inspect(view.editor().overwrite(), content="true")
+  // The emoji goes through as one character, not two halves. (In overwrite
+  // mode it replaces as many UTF-16 units as it has, as upstream's
+  // applyTextInput.)
+  ignore(view.handle_input(TextInput(text="\u{1F600}")))
+  inspect(view.editor().doc().get_value(), content="\u{1F600}")
+}
+
+///|
+test "a rectangle dragged below the last line keeps its column" {
+  let alt = @primitives.Modifiers::new(
+    shift=false,
+    control=false,
+    alt=true,
+    meta=false,
+  )
+  let view = view_of("abcdefghij\nabcdefghij")
+  press(view, at(0, 1.0), m=alt)
+  ignore(drag_to(view, @primitives.Point::new(38.0 + 8.0, 60.0).unwrap()))
+  inspect(sels(view), content="0:1-0:1 1:1-1:1 (primary 0)")
+}
+
+///|
+test "dragging after Cmd-clicking away the last cursor" {
+  let view = view_of("abc\ndef")
+  press(view, at(0, 1.0))
+  release(view, at(0, 1.0))
+  press(view, at(1, 1.0), m=mods(meta=true))
+  release(view, at(1, 1.0))
+  inspect(sels(view), content="0:1-0:1 1:1-1:1 (primary 1)")
+  // Cmd-clicking the second cursor removes it; the drag adds a range again.
+  press(view, at(1, 1.0), m=mods(meta=true))
+  inspect(sels(view), content="0:1-0:1 (primary 0)")
+  ignore(drag_to(view, at(1, 3.0)))
+  inspect(sels(view), content="0:1-0:1 1:1-1:3 (primary 1)")
+}
+
+///|
+test "Shift is tracked from every event" {
+  let view = view_of("abc def")
+  ignore(
+    view.handle_input(
+      KeyPressed(key=ArrowRight, modifiers=mods(shift=true), repeat=false),
+    ),
+  )
+  inspect(sels(view), content="0:0-0:1 (primary 0)")
+  // A click without Shift: later extension by the document does not extend.
+  press(view, at(0, 4.0))
+  release(view, at(0, 4.0))
+  view.editor().doc().extend_selection(@selection.Pos::new(0, 6))
+  inspect(sels(view), content="0:6-0:6 (primary 0)")
+}
+
+///|
+test "a fourth click starts over" {
+  let view = view_of("alpha beta")
+  press(view, at(0, 7.0), clicks=4)
+  inspect(sels(view), content="0:7-0:7 (primary 0)")
+  press(view, at(0, 7.0), clicks=5)
+  inspect(sels(view), content="0:6-0:10 (primary 0)")
+}
+
+///|
+test "a view narrower than its gutter draws no text" {
+  let view = view_of("abc", width=20.0)
+  inspect(text_items(view, 20.0, 100.0).length(), content="0")
+  inspect(
+    scene_of(view, 20.0, 100.0)
+    .split("\n")
+    .filter(l => l.has_prefix("quad 0,0"))
+    .map(s => s.to_owned())
+    .to_array()
+    .join("\n"),
+    content=(
+      #|quad 0,0 20x100 #253,253,250
+      #|quad 0,0 20x100 #245,245,242
+    ),
+  )
+}
+
+///|
+test "points and the caret rect stay in the document and the view" {
+  let view = view_of("abc\n" + "x".repeat(100), width=200.0)
+  // Out-of-range positions are clipped.
+  let p = view.point_of(@selection.Pos::new(9, 0))
+  inspect("\{p.x()},\{p.y()}", content="838,20")
+  // A cursor past the right edge has no caret rect.
+  view.editor().doc().set_selection(@selection.Pos::new(1, 50))
+  inspect(view.cursor_rect() is None, content="true")
+  // An unbound chord does not repaint.
+  inspect(
+    view.handle_input(
+      KeyPressed(
+        key=Character("q"),
+        modifiers=mods(meta=true, shift=true),
+        repeat=false,
+      ),
+    ),
+    content="false",
+  )
+}

@@ -183,12 +183,24 @@ pub fn EditorView::handle_composition(
     Commit(text~) =>
       if self.ed.composing_range() is Some(_) {
         self.ed.compose_commit(text)
-      } else if text.length() == 1 {
-        ignore(self.ed.type_char(text))
       } else {
-        self.ed.insert_text(text)
+        self.commit(text)
       }
     Cancel => self.ed.compose_cancel()
+  }
+}
+
+///|
+/// Committed text outside a composition: one character (a code point) goes
+/// through its binding (`'c'` bindings, electric keys), longer text is
+/// inserted as one input.
+fn EditorView::commit(self : EditorView, text : String) -> Unit {
+  let one_char = text.length() == 1 ||
+    (text.length() == 2 && text.code_unit_at(0).is_leading_surrogate())
+  if one_char {
+    ignore(self.ed.type_char(text))
+  } else if text != "" {
+    self.ed.insert_text(text)
   }
 }
 
@@ -202,35 +214,39 @@ pub fn EditorView::handle_input(
     KeyPressed(key~, modifiers~, ..) =>
       match key_name(key, modifiers) {
         Some(name) => {
-          ignore(self.ed.press_key(name, shift=modifiers.shift()))
-          true
+          let result = self.ed.press_key(name, shift=modifiers.shift())
+          // Repaint when a binding ran or a multi-key sequence is pending.
+          result.consumed() || self.ed.pending_keys() is Some(_)
         }
-        None => false
+        None => {
+          // Shift is tracked as upstream's display.shift, from every event.
+          self.ed.set_shift(modifiers.shift())
+          false
+        }
       }
+    KeyReleased(modifiers~, ..) => {
+      self.ed.set_shift(modifiers.shift())
+      false
+    }
     TextInput(text~) => {
-      for i in 0..<text.length() {
-        ignore(
-          self.ed.type_char(text.unsafe_view(start=i, end=i + 1).to_owned()),
-        )
-      }
-      true
+      self.commit(text)
+      text != ""
     }
     PointerButtonPressed(position~, button=Primary, modifiers~) => {
+      self.ed.set_shift(modifiers.shift())
       self.press(position, modifiers, 1)
       true
     }
     PointerButtonMultiClick(position~, button=Primary, modifiers~, click_count~) => {
-      self.press(position, modifiers, click_count)
+      self.ed.set_shift(modifiers.shift())
+      // As upstream's clickRepeat: a fourth click starts over.
+      self.press(position, modifiers, (click_count - 1) % 3 + 1)
       true
     }
     PointerMoved(position~) => self.drag_to(position)
-    PointerButtonReleased(button=Primary, ..) => {
-      // As upstream's leftButtonSelect when done: the next click's selection
-      // is a history event of its own.
-      if self.drag is Some(_) {
-        self.ed.doc().history().clear_last_sel_origin()
-      }
-      self.drag = None
+    PointerButtonReleased(button=Primary, modifiers~, ..) => {
+      self.ed.set_shift(modifiers.shift())
+      self.end_drag()
       false
     }
     Scroll(delta~, ..) => {
@@ -249,19 +265,23 @@ pub fn EditorView::cursor_rect(self : EditorView) -> @primitives.Rect? {
   let head = self.ed.doc().get_cursor()
   let box = @commands.CommandHost::cursor_box(self.ed, head)
   let y = box.top - self.ed.scroll_top()
-  if y + self.line_height <= 0.0 || y >= self.ed.viewport_height() {
+  let x = self.text_left() + box.left
+  if y + self.line_height <= 0.0 ||
+    y >= self.ed.viewport_height() ||
+    x >= self.width {
     return None
   }
-  @primitives.Rect::new(self.text_left() + box.left, y, 2.0, self.line_height).to_option()
+  @primitives.Rect::new(x, y, 2.0, self.line_height).to_option()
 }
 
 ///|
-/// Where `pos` is in the view: the top left of a cursor there (upstream's
-/// cursorCoords, in view coordinates).
+/// Where `pos` (clipped to the document) is in the view: the top left of a
+/// cursor there (upstream's cursorCoords, in view coordinates).
 pub fn EditorView::point_of(
   self : EditorView,
   pos : @selection.Pos,
 ) -> @primitives.Point {
+  let pos = self.ed.doc().clip_pos(pos)
   let box = @commands.CommandHost::cursor_box(self.ed, pos)
   @primitives.Point::new(
     self.text_left() + box.left,

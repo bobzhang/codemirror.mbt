@@ -247,7 +247,12 @@ pub impl @commands.CommandHost for Editor with fn text_height(self) {
 ///|
 /// Page motion scrolls the viewport along with the cursor.
 pub impl @commands.CommandHost for Editor with fn scroll_by(self, dy) {
-  self.scroll_to(self.scroll_top() + dy)
+  // In an operation, after what it asked before (upstream's addToScrollTop).
+  if self.ops.active() {
+    self.ops.scroll_requests.push(By(dy))
+  } else {
+    self.scroll_to(self.scroll_top() + dy)
+  }
 }
 
 ///|

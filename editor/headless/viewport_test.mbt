@@ -176,3 +176,39 @@ test "wide characters take two cells" {
     ),
   )
 }
+
+///|
+test "scroll requests in one operation apply in order" {
+  let ed = viewport_editor()
+  // Showing line 40, then a new value: the top wins.
+  ed.operation(() => {
+    ed.doc().set_selection(@selection.Pos::new(40, 0))
+    ed.doc().set_value(lines(50))
+  })
+  inspect(ed.scroll_top(), content="0")
+  // A new value, then a page down: the page's scroll follows the top.
+  ed.scroll_to(200.0)
+  ed.operation(() => {
+    ed.doc().set_value(lines(50))
+    ignore(ed.press_key("PageDown"))
+  })
+  inspect(ed.doc().get_cursor().line, content="15")
+  inspect(ed.scroll_top(), content="300")
+}
+
+///|
+test "a cursor after a fold shows the line the fold is on" {
+  let ed = viewport_editor()
+  ignore(
+    ed
+    .doc()
+    .mark_text(
+      @selection.Pos::new(20, 5),
+      @selection.Pos::new(25, 3),
+      options=@model.MarkOptions::new(collapsed=true),
+    ),
+  )
+  // Line 20 (holding the fold) spans 400 to 420.
+  ed.doc().set_selection(@selection.Pos::new(25, 3))
+  inspect(ed.scroll_top(), content="120")
+}

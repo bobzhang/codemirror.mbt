@@ -166,24 +166,21 @@ pub fn Editor::new(
 }
 
 ///|
-/// An operation ended: scroll as it asked (to an offset, then to show a
-/// range), and keep the scroll within the (possibly shorter) document either
-/// way, as upstream's endOperation.
+/// An operation ended: scroll as it asked, as upstream's endOperation. The
+/// requests apply in order to one offset (a range to show resolves against
+/// the offset so far), which is kept within the (possibly shorter) document.
 fn Editor::after_operation(self : Editor) -> Unit {
-  match self.ops.scroll_top_request {
-    Some(top) => {
-      self.ops.scroll_top_request = None
-      self.scroll_to(top)
+  let requests = self.ops.scroll_requests.copy()
+  self.ops.scroll_requests.clear()
+  let mut top = self.scroll_top()
+  for request in requests {
+    top = match request {
+      To(t) => t
+      By(dy) => top + dy
+      Show(from, to) => self.scroll_target(from, to, self.clamp_scroll(top))
     }
-    None => self.scroll_to(self.scroll_top())
   }
-  match self.ops.scroll_to_range {
-    Some((from, to)) => {
-      self.ops.scroll_to_range = None
-      self.scroll_into_view(from, to)
-    }
-    None => ()
-  }
+  self.scroll_to(top)
 }
 
 ///|
@@ -581,9 +578,13 @@ pub fn Editor::viewport_height(self : Editor) -> Double {
 /// Scroll to `top`, kept within the document (as a browser's scroller: from
 /// 0 to the document's height less the viewport's).
 pub fn Editor::scroll_to(self : Editor, top : Double) -> Unit {
-  let doc = self.session.doc
-  let max = (doc.height() - self.viewport_height).max(0.0)
-  doc.set_scroll_top(top.clamp(min=0.0, max~))
+  self.session.doc.set_scroll_top(self.clamp_scroll(top))
+}
+
+///|
+fn Editor::clamp_scroll(self : Editor, top : Double) -> Double {
+  let max = (self.session.doc.height() - self.viewport_height).max(0.0)
+  top.clamp(min=0.0, max~)
 }
 
 ///|
@@ -596,29 +597,51 @@ pub fn Editor::set_viewport_height(self : Editor, height : Double) -> Unit {
 
 ///|
 /// Scroll as little as needed to show the lines from `from` to `to` (as
-/// much of them as fits, from the top), as upstream's calculateScrollPos
-/// does vertically: near the document's ends, all the way to the end.
+/// much of them as fits, from the top).
 pub fn Editor::scroll_into_view(
   self : Editor,
   from : @selection.Pos,
   to : @selection.Pos,
 ) -> Unit {
+  self.scroll_to(self.scroll_target(from, to, self.scroll_top()))
+}
+
+///|
+/// Where to scroll from `screen_top` to show the lines from `from` to `to`,
+/// as upstream's calculateScrollPos does vertically: as little as needed,
+/// and all the way to an end of the document within a line of it. Lines
+/// folded into another are measured as the line they show in.
+fn Editor::scroll_target(
+  self : Editor,
+  from : @selection.Pos,
+  to : @selection.Pos,
+  screen_top : Double,
+) -> Double {
   let doc = self.session.doc
-  let first = doc.clip_pos(@selection.min_pos(from, to)).line
-  let last = doc.clip_pos(@selection.max_pos(from, to)).line
-  let top = self.line_top(first).max(0.0)
-  let mut bottom = self.line_top(last) + @model.get_line(doc, last).height
+  let first = @model.visual_line(
+    @model.get_line(doc, doc.clip_pos(@selection.min_pos(from, to)).line),
+  )
+  let last = @model.visual_line(
+    @model.get_line(doc, doc.clip_pos(@selection.max_pos(from, to)).line),
+  )
+  let top = @model.height_at_line(first).max(0.0)
+  let mut bottom = @model.height_at_line(last) + last.height
   let screen = self.viewport_height
   if bottom - top > screen {
     bottom = top + screen
   }
   let snap = self.metrics.line_height
   let doc_bottom = doc.height()
-  let screen_top = self.scroll_top()
   if top < screen_top {
-    self.scroll_to(if top < snap { 0.0 } else { top })
+    if top < snap {
+      0.0
+    } else {
+      top
+    }
   } else if bottom > screen_top + screen {
     let end = if bottom > doc_bottom - snap { doc_bottom } else { bottom }
-    self.scroll_to(top.min(end - screen))
+    top.min(end - screen)
+  } else {
+    screen_top
   }
 }
