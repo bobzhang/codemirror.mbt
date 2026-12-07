@@ -1,8 +1,8 @@
 // Spike: CodeMirror's engine in a native macOS window. A `@headless.Editor`
 // holds the document, runs the commands and lays text out on a monospace
-// grid; gpui.mbt draws each visible line as one text item, the selection and
-// the cursor as quads, and delivers keys and typed text. Text items name
-// their face (font_family), which the vendored gpui.mbt branch adds.
+// grid; the `view` package shows it (scrolling, mouse selection, painting);
+// this shell puts the view in a gpui.mbt window, passing it the window's
+// events and size and presenting what it paints.
 
 ///|
 let font_family : String = "Menlo"
@@ -27,14 +27,66 @@ let sample : String =
   #|	for i := 0; i < 3; i++ {
   #|		fmt.Println("hello", i)
   #|	}
+  #|	fmt.Println(fib(20), primes(50))
   #|}
+  #|
+  #|// fib returns the nth Fibonacci number.
+  #|func fib(n int) int {
+  #|	a, b := 0, 1
+  #|	for i := 0; i < n; i++ {
+  #|		a, b = b, a+b
+  #|	}
+  #|	return a
+  #|}
+  #|
+  #|// primes returns the primes below n, by the sieve of Eratosthenes.
+  #|func primes(n int) []int {
+  #|	composite := make([]bool, n)
+  #|	var out []int
+  #|	for i := 2; i < n; i++ {
+  #|		if composite[i] {
+  #|			continue
+  #|		}
+  #|		out = append(out, i)
+  #|		for j := i * i; j < n; j += i {
+  #|			composite[j] = true
+  #|		}
+  #|	}
+  #|	return out
+  #|}
+  #|
+  #|type point struct {
+  #|	x, y float64
+  #|}
+  #|
+  #|// dist is the distance between two points, squared.
+  #|func (p point) dist(q point) float64 {
+  #|	dx, dy := p.x-q.x, p.y-q.y
+  #|	return dx*dx + dy*dy
+  #|}
+  #|
+  #|func classify(n int) string {
+  #|	switch {
+  #|	case n < 0:
+  #|		return "negative"
+  #|	case n == 0:
+  #|		return "zero"
+  #|	case n%2 == 0:
+  #|		return "even"
+  #|	default:
+  #|		return "odd"
+  #|	}
+  #|}
+  #|
+  #|var greeting = `a raw
+  #|string over two lines`
+  #|
+  #|const limit = 1 << 10
 
 ///|
+/// The window's view: the editor view, and the host and window it is in.
 struct Spike {
-  ed : @headless.Editor
-  char_width : Double
-  /// The first line shown.
-  mut top_line : Int32
+  view : @view.EditorView
   /// The scripted run of `--smoke`, if any.
   smoke : Smoke?
   /// The host and window, for placing the input method's candidate window.
@@ -43,9 +95,11 @@ struct Spike {
 }
 
 ///|
-/// A smoke step: post a key to the window, or save the frame shown.
+/// A smoke step: post a key or a click (of a count) to the window, or save
+/// the frame shown.
 priv enum SmokeStep {
   Press(@primitives.Key, @primitives.Modifiers)
+  Click(Double, Double, Int32)
   Capture(String)
 }
 
@@ -82,6 +136,13 @@ fn Smoke::tick(self : Smoke) -> @app.EventOutcome {
         println("smoke: posting a key failed: \{describe(e)}")
         return @app.EventOutcome::exit()
       }
+    Click(x, y, count) => {
+      let point = @primitives.Point::new(x, y).unwrap()
+      if self.host.post_test_click_count(self.window, point, count) is Err(e) {
+        println("smoke: posting a click failed: \{describe(e)}")
+        return @app.EventOutcome::exit()
+      }
+    }
     Capture(name) =>
       match @testing.capture_frame(self.host, self.window) {
         Ok(frame) =>
@@ -96,16 +157,6 @@ fn Smoke::tick(self : Smoke) -> @app.EventOutcome {
 }
 
 ///|
-fn color(r : Int32, g : Int32, b : Int32) -> @primitives.Color {
-  @primitives.Color::rgba(r, g, b, 255).unwrap()
-}
-
-///|
-fn rect(x : Double, y : Double, w : Double, h : Double) -> @primitives.Rect {
-  @primitives.Rect::new(x, y, w, h).unwrap()
-}
-
-///|
 /// The width of one cell of the monospace font, as CoreText measures it.
 fn measure_cell() -> Double {
   let doc = @text.TextDocument::new("MMMMMMMMMM").unwrap()
@@ -116,106 +167,19 @@ fn measure_cell() -> Double {
 }
 
 ///|
-/// CodeMirror's name for a key chord (without Shift, passed separately), or
-/// None for a plain character, which arrives as typed text instead.
-fn key_name(key : @primitives.Key, mods : @primitives.Modifiers) -> String? {
-  let base = match key {
-    Character(c) =>
-      if mods.control() || mods.alt() || mods.meta() {
-        c.to_upper()
-      } else {
-        return None
-      }
-    Enter => "Enter"
-    Escape => "Esc"
-    Backspace => "Backspace"
-    Delete => "Delete"
-    Tab => "Tab"
-    Space =>
-      if mods.control() || mods.alt() || mods.meta() {
-        "Space"
-      } else {
-        return None
-      }
-    ArrowLeft => "Left"
-    ArrowRight => "Right"
-    ArrowUp => "Up"
-    ArrowDown => "Down"
-    Home => "Home"
-    End => "End"
-    PageUp => "PageUp"
-    PageDown => "PageDown"
-  }
-  // As the browser's add_modifier_names: Alt, then Ctrl, then Cmd.
-  let mut name = base
-  if mods.alt() {
-    name = "Alt-" + name
-  }
-  if mods.control() {
-    name = "Ctrl-" + name
-  }
-  if mods.meta() {
-    name = "Cmd-" + name
-  }
-  Some(name)
-}
-
-///|
-fn Spike::visible_lines(_ : Spike, metrics : @app.WindowMetrics) -> Int32 {
-  (metrics.height() / line_height).floor().to_int()
-}
-
-///|
-/// Scroll so the primary cursor is on screen.
-fn Spike::follow_cursor(self : Spike, metrics : @app.WindowMetrics) -> Unit {
-  let line = self.ed.doc().get_cursor().line
-  let rows = self.visible_lines(metrics).max(1)
-  if line < self.top_line {
-    self.top_line = line
-  } else if line >= self.top_line + rows {
-    self.top_line = line - rows + 1
-  }
-}
-
-///|
 impl @app.WindowView for Spike with fn handle_event(self, event, metrics) {
+  self.view.set_size(metrics.width(), metrics.height())
   match event.kind() {
     CloseRequested => Ok(@app.EventOutcome::exit())
-    Input(KeyPressed(key~, modifiers~, ..)) =>
-      match key_name(key, modifiers) {
-        Some(name) => {
-          ignore(self.ed.press_key(name, shift=modifiers.shift()))
-          self.follow_cursor(metrics)
-          Ok(@app.EventOutcome::repaint())
-        }
-        None => Ok(@app.EventOutcome::none())
+    Input(input) =>
+      if self.view.handle_input(input) {
+        Ok(@app.EventOutcome::repaint())
+      } else {
+        Ok(@app.EventOutcome::none())
       }
     // Typed text, committed through AppKit's text input (and input methods).
     Composition(Commit(text~)) => {
-      if text.length() == 1 {
-        ignore(self.ed.type_char(text))
-      } else {
-        self.ed.insert_text(text)
-      }
-      self.follow_cursor(metrics)
-      Ok(@app.EventOutcome::repaint())
-    }
-    Input(TextInput(text~)) => {
-      for i in 0..<text.length() {
-        ignore(
-          self.ed.type_char(text.unsafe_view(start=i, end=i + 1).to_owned()),
-        )
-      }
-      self.follow_cursor(metrics)
-      Ok(@app.EventOutcome::repaint())
-    }
-    Input(Scroll(delta~, ..)) => {
-      let lines = self.ed.doc().line_count()
-      let step = if delta.y() > 0.0 { -3 } else { 3 }
-      self.top_line = (self.top_line + step).clamp(
-        min=0,
-        max=(lines - 1).max(0),
-      )
+      self.view.commit_text(text)
       Ok(@app.EventOutcome::repaint())
     }
     _ => Ok(@app.EventOutcome::none())
@@ -226,104 +190,14 @@ impl @app.WindowView for Spike with fn handle_event(self, event, metrics) {
 impl @app.WindowView for Spike with fn scene(self, metrics) {
   let viewport = metrics.logical_rect()
   guard viewport is Ok(viewport) else { return Err(viewport.unwrap_err()) }
+  self.view.set_size(metrics.width(), metrics.height())
   let builder = match @scene.SceneBuilder::new(viewport, metrics.scale()) {
     Ok(b) => b
     Err(e) => return Err(fail(e))
   }
-  let width = metrics.width()
-  if builder.quad(rect(0.0, 0.0, width, metrics.height()), color(253, 253, 250))
-    is Err(e) {
-    return Err(fail(e))
-  }
-  let doc = self.ed.doc()
-  let rows = self.visible_lines(metrics) + 1
-  let first = self.top_line
-  let last = (first + rows).min(doc.line_count())
-  let gutter = 8.0
-  // Selections, under the text: whole rows between the ends.
-  for range in doc.list_selections() {
-    let from = range.from()
-    let to = range.to()
-    if from.line == to.line && from.ch == to.ch {
-      continue
-    }
-    for line in from.line.max(first)..<(to.line + 1).min(last) {
-      let text = doc.get_line(line).unwrap_or("")
-      let start = if line == from.line { from.ch } else { 0 }
-      let end = if line == to.line { to.ch } else { text.length() + 1 }
-      let x0 = gutter + start.to_double() * self.char_width
-      let x1 = gutter + end.to_double() * self.char_width
-      let y = (line - first).to_double() * line_height
-      if builder.quad(rect(x0, y, x1 - x0, line_height), color(200, 220, 255))
-        is Err(e) {
-        return Err(fail(e))
-      }
-    }
-  }
-  // Highlight what is shown (resuming where highlighting stopped).
-  ignore(self.ed.session().highlight_to(last))
-  // The text, one item per line (tabs drawn as spaces, at the layout's stops),
-  // colored by token through color runs.
-  for line in first..<last {
-    let (text, map) = expand_tabs(doc.get_line(line).unwrap_or(""), 4)
-    if text == "" {
-      continue
-    }
-    let runs : Array[@scene.TextColorRun] = []
-    match self.ed.session().line_spans(line) {
-      Some(spans) =>
-        for span in spans {
-          match span.style {
-            Some(style) =>
-              match style_color(style) {
-                Some(c) => {
-                  let start = map[span.start]
-                  let end = map[span.end]
-                  if end > start {
-                    runs.push({ start, end, color: c, })
-                  }
-                }
-                None => ()
-              }
-            None => ()
-          }
-        }
-      None => ()
-    }
-    let y = (line - first).to_double() * line_height
-    let w = (text.length().to_double() * self.char_width + 4.0).min(2040.0)
-    if builder.text(
-        rect(gutter, y, w, line_height),
-        text,
-        font_size,
-        color(30, 30, 30),
-        Left,
-        Center,
-        w,
-        line_height,
-        None,
-        font_family~,
-        color_runs=runs,
-      )
-      is Err(e) {
-      return Err(fail(e))
-    }
-  }
-  // Cursors.
-  for range in doc.list_selections() {
-    let head = range.head
-    if head.line < first || head.line >= last {
-      continue
-    }
-    let box = @commands.CommandHost::cursor_box(self.ed, head)
-    let y = (head.line - first).to_double() * line_height
-    if builder.quad(
-        rect(gutter + box.left, y + 2.0, 2.0, line_height - 4.0),
-        color(20, 80, 220),
-      )
-      is Err(e) {
-      return Err(fail(e))
-    }
+  match self.view.paint(builder) {
+    Ok(_) => ()
+    Err(e) => return Err(fail(e))
   }
   match builder.snapshot() {
     Ok(s) => Ok(s)
@@ -334,17 +208,9 @@ impl @app.WindowView for Spike with fn scene(self, metrics) {
 ///|
 impl @app.WindowView for Spike with fn after_present(self, _) {
   // Keep an input method's candidate window at the cursor.
-  let head = self.ed.doc().get_cursor()
-  let line = head.line - self.top_line
-  if line >= 0 {
-    let x = 8.0 + @commands.CommandHost::cursor_box(self.ed, head).left
-    let y = line.to_double() * line_height
-    ignore(
-      self.host.set_text_composition_caret(
-        self.window,
-        rect(x, y, 2.0, line_height),
-      ),
-    )
+  match self.view.cursor_rect() {
+    Some(r) => ignore(self.host.set_text_composition_caret(self.window, r))
+    None => ()
   }
   Ok(@app.EventOutcome::none())
 }
@@ -352,55 +218,10 @@ impl @app.WindowView for Spike with fn after_present(self, _) {
 ///|
 impl @app.WindowView for Spike with fn on_idle(self, _) {
   // CodeMirror ends a pending key sequence after a pause.
-  self.ed.pause()
+  self.view.editor().pause()
   match self.smoke {
     Some(smoke) => Ok(smoke.tick())
     None => Ok(@app.EventOutcome::none())
-  }
-}
-
-///|
-/// Tabs as spaces up to the next stop, so the drawn text matches the layout,
-/// with where each UTF-16 offset of `text` lands in the result (one entry past
-/// the end, for span ends).
-fn expand_tabs(text : String, tab : Int32) -> (String, Array[Int32]) {
-  let out = StringBuilder()
-  let map = []
-  let mut col = 0
-  for i in 0..<text.length() {
-    map.push(col)
-    let unit = text.code_unit_at(i)
-    if unit == '\t' {
-      let n = tab - col % tab
-      for _ in 0..<n {
-        out.write_char(' ')
-      }
-      col += n
-    } else {
-      out.write_string(text.unsafe_view(start=i, end=i + 1).to_owned())
-      col += 1
-    }
-  }
-  map.push(col)
-  (out.to_string(), map)
-}
-
-///|
-/// The color of a CodeMirror token style (its first class).
-fn style_color(style : String) -> @primitives.Color? {
-  let first = match style.split(" ").next() {
-    Some(v) => v.to_owned()
-    None => return None
-  }
-  match first {
-    "keyword" => Some(color(119, 0, 136))
-    "string" | "string-2" => Some(color(170, 17, 17))
-    "comment" => Some(color(120, 120, 120))
-    "number" => Some(color(17, 102, 68))
-    "atom" | "builtin" => Some(color(34, 17, 153))
-    "def" | "variable-2" | "variable-3" | "type" => Some(color(0, 85, 170))
-    "operator" | "meta" => Some(color(90, 90, 90))
-    _ => None
   }
 }
 
@@ -420,25 +241,26 @@ fn main {
         metrics={ char_width: cell, line_height, page_height: 600.0, },
       )
       ed.set_key_map("macDefault")
+      let view = @view.EditorView::new(
+        ed,
+        font_family~,
+        font_size~,
+        line_height~,
+        char_width=cell,
+      )
       let title = "CodeMirror on gpui.mbt (spike)"
-      if smoke_run {
-        run_smoke(host, ed, cell, title)
-        ignore(host.stop())
-        return
-      }
       match host.create_window(title, 900.0, 600.0) {
         Err(e) => println("no window: \{describe(e)}")
         Ok(window) => {
           ignore(host.set_text_composition(window, true))
-          let spike = {
-            ed,
-            char_width: cell,
-            top_line: 0,
-            smoke: None,
-            host,
-            window,
+          let smoke = if smoke_run {
+            Some(smoke_script(host, window, view))
+          } else {
+            None
           }
-          match @app.run_window(host, window, spike) {
+          let spike = { view, smoke, host, window, }
+          let max_ticks = if smoke_run { Some(8000) } else { None }
+          match @app.run_window(host, window, spike, max_ticks~) {
             Ok(outcome) => println("closed after \{outcome.frames()} frames")
             Err(e) => println("window failed: \{describe(e)}")
           }
@@ -464,14 +286,14 @@ fn describe(e : @diagnostics.FrameworkError) -> String {
 }
 
 ///|
-/// The scripted run: start, four lines down, to the line end, typing, an
-/// undo, a selection by Shift-Left, and a frame after each.
-fn run_smoke(
+/// The scripted run (`--smoke`): four lines down, to the line end, typing,
+/// an undo, a selection by Shift-Left, a click, a double and a triple click,
+/// and paging down; a frame after each.
+fn smoke_script(
   host : @macos.Host,
-  ed : @headless.Editor,
-  cell : Double,
-  title : String,
-) -> Unit {
+  window : @platform.WindowId,
+  view : @view.EditorView,
+) -> Smoke {
   let none = @primitives.Modifiers::none()
   let shift = @primitives.Modifiers::new(
     shift=true,
@@ -485,43 +307,43 @@ fn run_smoke(
     alt=false,
     meta=true,
   )
-  let dir = @env.get_env_var("GPUI_SMOKE_DIR").unwrap_or("./")
-  match host.create_window(title, 900.0, 600.0) {
-    Err(e) => println("smoke: no window: \{describe(e)}")
-    Ok(window) => {
-      let steps : Array[SmokeStep] = [
-        Capture("01-start"),
-        Press(ArrowDown, none),
-        Press(ArrowDown, none),
-        Press(ArrowDown, none),
-        Press(ArrowDown, none),
-        Press(End, none),
-        Capture("02-moved"),
-        Press(Character("x"), none),
-        Press(Character("y"), none),
-        Press(Enter, none),
-        Capture("03-typed"),
-        Press(Character("z"), cmd),
-        Capture("04-undone"),
-        Press(ArrowLeft, shift),
-        Press(ArrowLeft, shift),
-        Press(ArrowLeft, shift),
-        Capture("05-selected"),
-      ]
-      ignore(host.set_text_composition(window, true))
-      let smoke = { host, window, dir, steps, at: 0, wait: 10, }
-      let spike = {
-        ed,
-        char_width: cell,
-        top_line: 0,
-        smoke: Some(smoke),
-        host,
-        window,
-      }
-      match @app.run_window(host, window, spike, max_ticks=Some(5000)) {
-        Ok(outcome) => println("smoke: done after \{outcome.frames()} frames")
-        Err(e) => println("smoke: window failed: \{describe(e)}")
-      }
-    }
+  // A click a little right of and below a position's cursor (the view starts
+  // unscrolled, and the clicks come before the paging).
+  let click = (line : Int32, ch : Int32, count : Int32) => {
+    let p = view.point_of(@selection.Pos::new(line, ch))
+    Click(p.x() + 2.0, p.y() + line_height / 2.0, count)
   }
+  let dir = @env.get_env_var("GPUI_SMOKE_DIR").unwrap_or("./")
+  let steps : Array[SmokeStep] = [
+    Capture("01-start"),
+    Press(ArrowDown, none),
+    Press(ArrowDown, none),
+    Press(ArrowDown, none),
+    Press(ArrowDown, none),
+    Press(End, none),
+    Capture("02-moved"),
+    Press(Character("x"), none),
+    Press(Character("y"), none),
+    Press(Enter, none),
+    Capture("03-typed"),
+    Press(Character("z"), cmd),
+    Capture("04-undone"),
+    Press(ArrowLeft, shift),
+    Press(ArrowLeft, shift),
+    Press(ArrowLeft, shift),
+    Capture("05-selected"),
+    // Into "fmt" of `import "fmt"`.
+    click(6, 9, 1),
+    Capture("06-clicked"),
+    // The word "main" of `func main() {`.
+    click(8, 6, 2),
+    Capture("07-word"),
+    // The line of `for i := 0; ...`.
+    click(9, 6, 3),
+    Capture("08-line"),
+    Press(PageDown, none),
+    Press(PageDown, none),
+    Capture("09-paged"),
+  ]
+  { host, window, dir, steps, at: 0, wait: 10, }
 }

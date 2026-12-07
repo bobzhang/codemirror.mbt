@@ -1,0 +1,397 @@
+// The view without a window: input events in, editor state and scene items
+// out. Cells are 8 by 20 pixels; the gutter (two digits, for documents
+// under 100 lines) is 32 wide and the text starts at x = 38.
+
+///|
+fn view_of(
+  text : String,
+  width~ : Double = 400.0,
+  height~ : Double = 100.0,
+) -> @view.EditorView {
+  let ed = @headless.Editor::new(text, metrics={
+    char_width: 8.0,
+    line_height: 20.0,
+    page_height: height,
+  })
+  ed.set_key_map("macDefault")
+  let view = @view.EditorView::new(
+    ed,
+    font_family="Menlo",
+    font_size=14.0,
+    line_height=20.0,
+    char_width=8.0,
+  )
+  view.set_size(width, height)
+  view
+}
+
+///|
+fn sels(view : @view.EditorView) -> String {
+  let doc = view.editor().doc()
+  let ranges = doc
+    .list_selections()
+    .map(r => "\{r.anchor.line}:\{r.anchor.ch}-\{r.head.line}:\{r.head.ch}")
+  let primary = doc.sel.prim_index()
+  "\{ranges.join(" ")} (primary \{primary})"
+}
+
+///|
+/// The point at the middle of cell `col` of line `line` (with no scroll).
+fn at(line : Int32, col : Double) -> @primitives.Point {
+  @primitives.Point::new(38.0 + col * 8.0, line.to_double() * 20.0 + 10.0).unwrap()
+}
+
+///|
+let no_mods : @primitives.Modifiers = @primitives.Modifiers::none()
+
+///|
+fn mods(shift~ : Bool = false, meta~ : Bool = false) -> @primitives.Modifiers {
+  @primitives.Modifiers::new(shift~, control=false, alt=false, meta~)
+}
+
+///|
+fn press(
+  view : @view.EditorView,
+  p : @primitives.Point,
+  m~ : @primitives.Modifiers = no_mods,
+  clicks~ : Int32 = 1,
+) -> Unit {
+  let event : @primitives.InputEvent = if clicks == 1 {
+    PointerButtonPressed(position=p, button=Primary, modifiers=m)
+  } else {
+    PointerButtonMultiClick(
+      position=p,
+      button=Primary,
+      modifiers=m,
+      click_count=clicks,
+    )
+  }
+  ignore(view.handle_input(event))
+}
+
+///|
+fn drag_to(view : @view.EditorView, p : @primitives.Point) -> Bool {
+  view.handle_input(PointerMoved(position=p))
+}
+
+///|
+fn release(view : @view.EditorView, p : @primitives.Point) -> Unit {
+  ignore(
+    view.handle_input(
+      PointerButtonReleased(position=p, button=Primary, modifiers=no_mods),
+    ),
+  )
+}
+
+///|
+test "a click places the cursor, a drag selects" {
+  let view = view_of("alpha beta\ngamma delta\nepsilon\nzeta eta")
+  // The nearer side of a cell's middle: 3.4 is before the fourth character.
+  press(view, at(1, 3.4))
+  inspect(sels(view), content="1:3-1:3 (primary 0)")
+  inspect(drag_to(view, at(3, 1.0)), content="true")
+  inspect(sels(view), content="1:3-3:1 (primary 0)")
+  // Back above the start: the selection turns around the pressed point.
+  ignore(drag_to(view, at(0, 2.0)))
+  inspect(sels(view), content="1:3-0:2 (primary 0)")
+  release(view, at(0, 2.0))
+  // Moving with the button up changes nothing.
+  inspect(drag_to(view, at(3, 0.0)), content="false")
+  inspect(sels(view), content="1:3-0:2 (primary 0)")
+  // Left of the text (the gutter) is column 0; past a line's end, its end.
+  press(view, @primitives.Point::new(10.0, 50.0).unwrap())
+  inspect(sels(view), content="2:0-2:0 (primary 0)")
+  press(view, at(2, 30.0))
+  inspect(sels(view), content="2:7-2:7 (primary 0)")
+}
+
+///|
+test "Shift extends, Cmd adds a cursor or removes one" {
+  let view = view_of("alpha beta\ngamma delta\nepsilon\nzeta eta")
+  press(view, at(0, 2.0))
+  press(view, at(2, 3.0), m=mods(shift=true))
+  inspect(sels(view), content="0:2-2:3 (primary 0)")
+  release(view, at(2, 3.0))
+  press(view, at(3, 1.0), m=mods(meta=true))
+  inspect(sels(view), content="0:2-2:3 3:1-3:1 (primary 1)")
+  // Dragging after a Cmd-press moves the added range only.
+  ignore(drag_to(view, at(3, 4.0)))
+  inspect(sels(view), content="0:2-2:3 3:1-3:4 (primary 1)")
+  release(view, at(3, 4.0))
+  // Cmd-clicking inside a range replaces that range with the click's.
+  press(view, at(1, 1.0), m=mods(meta=true))
+  inspect(sels(view), content="1:1-1:1 3:1-3:4 (primary 1)")
+  release(view, at(1, 1.0))
+  // Cmd-clicking a cursor of several removes it.
+  press(view, at(1, 1.0), m=mods(meta=true))
+  inspect(sels(view), content="3:1-3:4 (primary 0)")
+  release(view, at(1, 1.0))
+  // A plain click leaves one cursor.
+  press(view, at(0, 0.0))
+  inspect(sels(view), content="0:0-0:0 (primary 0)")
+  // Shift with a double click extends to the far end of the word.
+  press(view, at(1, 8.0), m=mods(shift=true), clicks=2)
+  inspect(sels(view), content="0:0-1:11 (primary 0)")
+}
+
+///|
+test "Alt drags a rectangle" {
+  let view = view_of("alpha beta\ngo\nepsilon\nzeta eta")
+  press(
+    view,
+    at(0, 1.0),
+    m=@primitives.Modifiers::new(
+      shift=false,
+      control=false,
+      alt=true,
+      meta=false,
+    ),
+  )
+  inspect(sels(view), content="0:1-0:1 (primary 0)")
+  // Columns 1 to 4 of lines 0 to 3; line 1 ("go") reaches only column 2.
+  ignore(drag_to(view, at(3, 4.0)))
+  inspect(sels(view), content="0:1-0:4 1:1-1:2 2:1-2:4 3:1-3:4 (primary 0)")
+  // Past every line's end: columns from the pointer, as far as each line goes.
+  ignore(drag_to(view, at(2, 12.0)))
+  inspect(sels(view), content="0:1-0:10 1:1-1:2 2:1-2:7 (primary 0)")
+  // A zero-width rectangle is a column of cursors, also on short lines.
+  ignore(drag_to(view, at(3, 1.0)))
+  inspect(sels(view), content="0:1-0:1 1:1-1:1 2:1-2:1 3:1-3:1 (primary 0)")
+}
+
+///|
+test "double and triple clicks select words and lines" {
+  let view = view_of("alpha beta\ngamma delta\nepsilon\nzeta eta")
+  press(view, at(1, 7.0), clicks=2)
+  inspect(sels(view), content="1:6-1:11 (primary 0)")
+  // Dragging extends by whole words.
+  ignore(drag_to(view, at(1, 1.0)))
+  inspect(sels(view), content="1:11-1:0 (primary 0)")
+  ignore(drag_to(view, at(3, 6.0)))
+  inspect(sels(view), content="1:6-3:8 (primary 0)")
+  release(view, at(3, 6.0))
+  // A triple click takes the line and its newline; dragging, whole lines.
+  press(view, at(0, 2.0), clicks=3)
+  inspect(sels(view), content="0:0-1:0 (primary 0)")
+  ignore(drag_to(view, at(2, 1.0)))
+  inspect(sels(view), content="0:0-3:0 (primary 0)")
+  ignore(drag_to(view, at(3, 1.0)))
+  inspect(sels(view), content="0:0-3:8 (primary 0)")
+}
+
+///|
+test "the wheel scrolls within the document, clicks follow the scroll" {
+  let text = Array::makei(20, i => "line \{i}").join("\n")
+  let view = view_of(text)
+  let ed = view.editor()
+  // 20 lines of 20 in a 100-pixel view: from 0 to 300.
+  let wheel = (dy : Double) => {
+    view.handle_input(
+      Scroll(
+        position=at(0, 0.0),
+        delta=@primitives.Point::new(0.0, dy).unwrap(),
+        modifiers=no_mods,
+      ),
+    )
+  }
+  inspect(wheel(-45.0), content="true")
+  inspect(ed.scroll_top(), content="45")
+  inspect(wheel(-1000.0), content="true")
+  inspect(ed.scroll_top(), content="300")
+  inspect(wheel(-10.0), content="false")
+  // The first line shown is 15: a click on the view's top row lands there.
+  press(view, at(0, 1.0))
+  inspect(sels(view), content="15:1-15:1 (primary 0)")
+  inspect(wheel(1000.0), content="true")
+  inspect(ed.scroll_top(), content="0")
+  // Keys bring the cursor back into view.
+  ignore(
+    view.handle_input(
+      KeyPressed(key=ArrowDown, modifiers=no_mods, repeat=false),
+    ),
+  )
+  inspect(ed.scroll_top(), content="240")
+}
+
+///|
+test "keys go through the key map, typed text through input" {
+  let view = view_of("one two")
+  let key = (k : @primitives.Key, m : @primitives.Modifiers) => {
+    view.handle_input(KeyPressed(key=k, modifiers=m, repeat=false))
+  }
+  inspect(key(End, no_mods), content="true")
+  // A plain character is typed text, not a key binding.
+  inspect(key(Character("x"), no_mods), content="false")
+  inspect(view.handle_input(TextInput(text="!?")), content="true")
+  view.commit_text("ab")
+  inspect(view.editor().doc().get_value(), content="one two!?ab")
+  inspect(key(ArrowLeft, mods(shift=true, meta=true)), content="true")
+  inspect(sels(view), content="0:11-0:0 (primary 0)")
+  inspect(key(Character("z"), mods(meta=true)), content="true")
+  inspect(view.editor().doc().get_value(), content="one two")
+}
+
+///|
+test "key names" {
+  let name = (k : @primitives.Key, m : @primitives.Modifiers) => {
+    @view.key_name(k, m).unwrap_or("(text)")
+  }
+  let ctrl_alt = @primitives.Modifiers::new(
+    shift=true,
+    control=true,
+    alt=true,
+    meta=false,
+  )
+  inspect(name(Character("k"), ctrl_alt), content="Ctrl-Alt-K")
+  inspect(name(Space, mods(meta=true)), content="Cmd-Space")
+  inspect(name(Space, no_mods), content="(text)")
+  inspect(name(Character("k"), mods(shift=true)), content="(text)")
+  inspect(name(Escape, no_mods), content="Esc")
+  // Shift is passed apart from the name.
+  inspect(name(PageDown, mods(shift=true)), content="PageDown")
+}
+
+///|
+/// The view's scene, as lines: each quad's box, each text item's text, box
+/// and color runs.
+fn scene_of(view : @view.EditorView, width : Double, height : Double) -> String {
+  let viewport = @primitives.Rect::new(0.0, 0.0, width, height).unwrap()
+  let builder = @scene.SceneBuilder::new(viewport, 1.0).unwrap()
+  guard view.paint(builder) is Ok(_) else { abort("paint refused") }
+  let snapshot = builder.snapshot().unwrap()
+  let out = []
+  let box = (r : @primitives.Rect) => {
+    "\{r.left()},\{r.top()} \{r.right() - r.left()}x\{r.bottom() - r.top()}"
+  }
+  for item in snapshot.items() {
+    match item {
+      QuadItem(bounds~, color~, ..) =>
+        out.push(
+          "quad \{box(bounds)} #\{color.red()},\{color.green()},\{color.blue()}",
+        )
+      TextItem(text~, bounds~, color_runs~, ..) => {
+        let runs = match color_runs {
+          Some(rs) if rs.length() > 0 =>
+            " runs " + rs.map(r => "\{r.start}-\{r.end}").join(",")
+          _ => ""
+        }
+        out.push("text \{box(bounds)} \{text.escape()}\{runs}")
+      }
+      _ => out.push("other")
+    }
+  }
+  out.join("\n")
+}
+
+///|
+test "painting: gutter, selection, text by token, cursors" {
+  @go.register()
+  let ed = @headless.Editor::new(
+    "package main\n\nfunc f() {\n\treturn 1\n}",
+    mode=@mode.ModeSpec::new("text/x-go"),
+    config=@mode.ModeConfig::new(tab_size=4, indent_unit=4),
+    metrics={ char_width: 8.0, line_height: 20.0, page_height: 60.0, },
+  )
+  let view = @view.EditorView::new(
+    ed,
+    font_family="Menlo",
+    font_size=14.0,
+    line_height=20.0,
+    char_width=8.0,
+  )
+  view.set_size(200.0, 60.0)
+  // Select from inside line 2 to after the tab of line 3, scrolled one line.
+  ed
+  .doc()
+  .set_selection(@selection.Pos::new(2, 5), head=@selection.Pos::new(3, 1))
+  ed.scroll_to(20.0)
+  inspect(
+    scene_of(view, 200.0, 60.0),
+    content=(
+      #|quad 0,0 200x60 #253,253,250
+      #|quad 0,0 32x60 #245,245,242
+      #|quad 78,20 48x20 #200,220,255
+      #|quad 38,40 32x20 #200,220,255
+      #|text 14,0 10x20 "2"
+      #|text 14,20 10x20 "3"
+      #|text 38,20 82x20 "func f() {" runs 0-4
+      #|text 14,40 10x20 "4"
+      #|text 38,40 98x20 "    return 1" runs 4-10,11-12
+      #|quad 70,42 2x16 #20,80,220
+    ),
+  )
+}
+
+///|
+test "painting cuts lines at the view's edge" {
+  let view = view_of("0123456789".repeat(10), width=118.0, height=20.0)
+  // 80 pixels of text: ten cells, and one more partly shown.
+  let scene = scene_of(view, 118.0, 20.0)
+  inspect(
+    scene
+    .split("\n")
+    .filter(l => l.has_prefix("text 38"))
+    .map(s => s.to_owned())
+    .join("\n"),
+    content=(
+      #|text 38,0 90x20 "01234567890"
+    ),
+  )
+}
+
+///|
+test "each click is its own selection event" {
+  let view = view_of("alpha beta\ngamma delta\nepsilon")
+  press(view, at(1, 2.0))
+  ignore(drag_to(view, at(1, 4.0)))
+  release(view, at(1, 4.0))
+  press(view, at(2, 3.0))
+  release(view, at(2, 3.0))
+  // Undoing the selection goes back one click (the drag was one event).
+  ignore(view.editor().press_key("Cmd-U"))
+  inspect(sels(view), content="1:2-1:4 (primary 0)")
+  ignore(view.editor().press_key("Cmd-U"))
+  inspect(sels(view), content="0:0-0:0 (primary 0)")
+}
+
+///|
+test "rectangles follow the layout's cells" {
+  let alt = @primitives.Modifiers::new(
+    shift=false,
+    control=false,
+    alt=true,
+    meta=false,
+  )
+  // Column 1 of an emoji line is after the pair, not inside it.
+  let view = view_of("ab\n\u{1F600}x\nab")
+  press(view, at(0, 1.0), m=alt)
+  ignore(drag_to(view, at(2, 1.0)))
+  inspect(sels(view), content="0:1-0:1 1:2-1:2 2:1-2:1 (primary 0)")
+}
+
+///|
+test "the gutter grows with the line count" {
+  let view = view_of(Array::makei(120, i => "\{i}").join("\n"))
+  // Three digits: the text starts 8 further right.
+  press(view, @primitives.Point::new(46.0 + 8.0, 10.0).unwrap())
+  inspect(sels(view), content="0:1-0:1 (primary 0)")
+}
+
+///|
+test "long lines in a wide view stay within a text item's width" {
+  let view = view_of("x".repeat(1000), width=4000.0, height=20.0)
+  let scene = scene_of(view, 4000.0, 20.0)
+  let line = scene
+    .split("\n")
+    .filter(l => l.has_prefix("text 38"))
+    .map(s => s.to_owned())
+    .to_array()
+  inspect(line.length(), content="1")
+  // 254 cells of 8 (2032 points): the item stays within 2048.
+  inspect(
+    line[0].split(" ").map(s => s.to_owned()).to_array()[2],
+    content=(
+      #|2034x20
+    ),
+  )
+}

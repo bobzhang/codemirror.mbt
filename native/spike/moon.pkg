@@ -1,6 +1,7 @@
 import {
   "bobzhang/codemirror/headless",
-  "bobzhang/codemirror/commands",
+  "bobzhang/codemirror/selection",
+  "bobzhang/codemirror-native/view",
   "bobzhang/codemirror/mode",
   "bobzhang/codemirror/modes/go",
   "f4ah6o/gpui/app",

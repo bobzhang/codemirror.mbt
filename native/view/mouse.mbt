@@ -1,0 +1,232 @@
+// Mouse selection, as upstream's leftButtonSelect (edit/mouse_events.js): a
+// press selects by its unit (a character, the word after a double click, the
+// line after a triple click, a rectangle with Alt); Shift extends the primary
+// range, Cmd adds a range (or, clicking a cursor, removes it); dragging then
+// extends the pressed range by the same unit. Dragging a selection to move
+// its text is not supported.
+
+///|
+/// What a press selects, and drags extend by.
+priv enum SelectUnit {
+  Char
+  Word
+  Line
+  Rectangle
+}
+
+///|
+/// A press, and the drag that may follow: the range it made (`range`, at
+/// `index` of the selection), the selection the drag starts from, and the
+/// last position the drag reached.
+priv struct Drag {
+  unit : SelectUnit
+  start : @selection.Pos
+  range : @selection.Range
+  index : Int32
+  ranges : Array[@selection.Range]
+  mut last : @selection.Pos
+}
+
+///|
+/// The range `unit` takes at `pos` (upstream's rangeForUnit).
+fn EditorView::range_for_unit(
+  self : EditorView,
+  pos : @selection.Pos,
+  unit : SelectUnit,
+) -> @selection.Range {
+  match unit {
+    Word => @commands.find_word_at(self.ed, pos)
+    Line =>
+      @selection.Range::new(
+        @selection.Pos::new(pos.line, 0),
+        self.ed.doc().clip_pos(@selection.Pos::new(pos.line + 1, 0)),
+      )
+    Char | Rectangle => @selection.Range::new(pos, pos)
+  }
+}
+
+///|
+/// The position at a point for a rectangle: past a line's end, the column
+/// the point is over (upstream's posFromMouse with `forRect`).
+fn EditorView::rect_pos_at(
+  self : EditorView,
+  point : @primitives.Point,
+) -> @selection.Pos {
+  let pos = self.pos_at(point)
+  let len = self.ed.doc().get_line(pos.line).unwrap_or("").length()
+  if pos.x_rel > 0.0 && pos.ch == len {
+    let end_col = self.ed.column_at(pos)
+    let x = (point.x() - self.text_left()) / self.char_width
+    @selection.Pos::new(pos.line, len + (x.round().to_int() - end_col).max(0))
+  } else {
+    pos
+  }
+}
+
+///|
+/// A primary-button press of `clicks` clicks (upstream's configureMouse and
+/// leftButtonSelect, on macOS).
+fn EditorView::press(
+  self : EditorView,
+  point : @primitives.Point,
+  mods : @primitives.Modifiers,
+  clicks : Int32,
+) -> Unit {
+  let doc = self.ed.doc()
+  let unit : SelectUnit = if mods.alt() {
+    Rectangle
+  } else if clicks >= 3 {
+    Line
+  } else if clicks == 2 {
+    Word
+  } else {
+    Char
+  }
+  let extending = doc.extending || mods.shift()
+  let add_new = mods.meta()
+  let start = self.pos_at(point)
+  let ranges = doc.list_selections()
+  let (our_range, our_index) = if add_new && !extending {
+    let i = doc.sel.contains(start)
+    if i > -1 {
+      (ranges[i], i)
+    } else {
+      (@selection.Range::new(start, start), -1)
+    }
+  } else {
+    (doc.sel.primary(), doc.sel.prim_index())
+  }
+  let (start, our_range, our_index) = if unit is Rectangle {
+    let range = if add_new {
+      our_range
+    } else {
+      @selection.Range::new(start, start)
+    }
+    (self.rect_pos_at(point), range, -1)
+  } else {
+    let range = self.range_for_unit(start, unit)
+    let range = if extending {
+      @model.extend_range(our_range, range.anchor, Some(range.head), true)
+    } else {
+      range
+    }
+    (start, range, our_index)
+  }
+  let (index, ranges) = if !add_new {
+    doc.set_selection(our_range.anchor, head=our_range.head, origin="*mouse")
+    (0, doc.list_selections())
+  } else if our_index == -1 {
+    let all = ranges.copy()
+    all.push(our_range)
+    doc.set_selections(
+      all,
+      primary=ranges.length(),
+      scroll=false,
+      origin="*mouse",
+    )
+    (ranges.length(), ranges)
+  } else if ranges.length() > 1 &&
+    ranges[our_index].empty() &&
+    unit is Char &&
+    !extending {
+    // Cmd-clicking a cursor of several removes it.
+    let rest = ranges.copy()
+    rest.remove(our_index) |> ignore
+    doc.set_selections(rest, primary=0, scroll=false, origin="*mouse")
+    (our_index, doc.list_selections())
+  } else {
+    // Upstream's replaceOneSelection: the primary range stays primary.
+    let all = ranges.copy()
+    all[our_index] = our_range
+    doc.set_selections(all, primary=doc.sel.prim_index(), origin="*mouse")
+    (our_index, ranges)
+  }
+  self.drag = Some({
+    unit,
+    start,
+    range: our_range,
+    index,
+    ranges,
+    last: start,
+  })
+}
+
+///|
+/// The pointer moved: extend a press's selection to it (upstream's
+/// extendTo). Whether the selection changed.
+fn EditorView::drag_to(self : EditorView, point : @primitives.Point) -> Bool {
+  guard self.drag is Some(drag) else { return false }
+  let pos = if drag.unit is Rectangle {
+    self.rect_pos_at(point)
+  } else {
+    self.pos_at(point)
+  }
+  if @selection.cmp(drag.last, pos) == 0 {
+    return false
+  }
+  drag.last = pos
+  let doc = self.ed.doc()
+  if drag.unit is Rectangle {
+    self.extend_rectangle(drag, pos)
+    return true
+  }
+  let range = self.range_for_unit(pos, drag.unit)
+  let old = drag.range
+  let (anchor, head) = if @selection.cmp(range.anchor, old.anchor) > 0 {
+    (@selection.min_pos(old.from(), range.anchor), range.head)
+  } else {
+    (@selection.max_pos(old.to(), range.head), range.anchor)
+  }
+  let ranges = drag.ranges.copy()
+  let range = @selection.Range::new(doc.clip_pos(anchor), head)
+  if drag.index < ranges.length() {
+    ranges[drag.index] = range
+  } else {
+    ranges.push(range)
+  }
+  doc.set_selections(ranges, primary=drag.index, origin="*mouse")
+  true
+}
+
+///|
+/// A rectangle from the press to `pos`: on each line, the columns between
+/// them (lines too short for them left out, unless the rectangle is a column
+/// of cursors), after the ranges a Cmd-press kept.
+fn EditorView::extend_rectangle(
+  self : EditorView,
+  drag : Drag,
+  pos : @selection.Pos,
+) -> Unit {
+  let doc = self.ed.doc()
+  let start = drag.start
+  // Columns of the layout's cells, so that no edge splits a character.
+  let start_col = self.ed.column_at(start)
+  let pos_col = self.ed.column_at(pos)
+  let left = start_col.min(pos_col)
+  let right = start_col.max(pos_col)
+  // The ranges before the pressed one stay; the rectangle follows them.
+  let index = drag.index.min(drag.ranges.length())
+  let ranges = drag.ranges[0:index].to_owned()
+  let last = start.line.max(pos.line).min(doc.last_line())
+  for line in start.line.min(pos.line)..<=last {
+    let text = doc.get_line(line).unwrap_or("")
+    let left_pos = self.ed.ch_at_column(line, left)
+    if left == right {
+      let p = @selection.Pos::new(line, left_pos)
+      ranges.push(@selection.Range::new(p, p))
+    } else if text.length() > left_pos {
+      ranges.push(
+        @selection.Range::new(
+          @selection.Pos::new(line, left_pos),
+          @selection.Pos::new(line, self.ed.ch_at_column(line, right)),
+        ),
+      )
+    }
+  }
+  if ranges.length() == index {
+    ranges.push(@selection.Range::new(start, start))
+  }
+  doc.set_selections(ranges, primary=index, scroll=false, origin="*mouse")
+  // As upstream's scrollIntoView(pos): the drag's end is shown.
+  self.ed.scroll_into_view(pos, pos)
+}

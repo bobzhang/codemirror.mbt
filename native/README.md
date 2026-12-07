@@ -4,10 +4,35 @@ CodeMirror's engine, ported to MoonBit, in a native macOS window drawn by
 [gpui.mbt](https://github.com/gpui-mbt/gpui.mbt). Phase D6's first step: a
 spike that proves the pieces fit before the view is built properly.
 
-`spike/` wraps a `@headless.Editor` (document, commands, key maps, undo,
-monospace layout) in a gpui.mbt `WindowView`. It draws each visible line as
-one scene text item and the selections and cursors as quads, maps gpui key
-events to CodeMirror key names (the `macDefault` map), and takes typed text
+`view/` is the editor's view on gpui.mbt, portable (js, native, wasm-gc) and
+tested without a window. An `EditorView` shows a `@headless.Editor`
+(document, commands, key maps, undo, monospace layout) in a scrolled
+viewport:
+
+- **Painting** into a scene: a gutter with line numbers, the selections, each
+  visible line as one text item colored by token (color runs from the
+  highlighter's spans), and the cursors. Tabs are drawn as spaces to the
+  layout's stops; text past the view's right edge is not drawn.
+- **Keys** by CodeMirror's names (the `macDefault` map), and committed text.
+- **Mouse** selection as upstream's `leftButtonSelect`: click, Shift-click to
+  extend, Cmd-click to add a range (or remove a cursor), double and triple
+  clicks for words and lines, Alt for a rectangle, and dragging by the same
+  unit. Dragging selected text to move it is not supported, nor is scrolling
+  while dragging past the view's edge. As upstream, a drag after a Cmd-click
+  that removed a cursor replaces the range at the removed cursor's index.
+- **Scrolling** by the wheel. The viewport height lives in the headless
+  editor and the scroll offset in the document, so page motion scrolls with
+  the cursor, and what an operation asks to show (the cursor, as upstream's
+  `ensureCursorVisible`, a changed range on undo, the top after `setValue`)
+  is scrolled into view when it ends, as upstream's `calculateScrollPos`
+  does vertically.
+
+Lines are drawn whole: text folded away within a line (a collapsed range
+that starts or ends mid-line) is still drawn, as the layout does not yet
+know about it.
+
+`spike/` is the shell: it puts the view in a gpui.mbt window, passes it the
+window's events and size, presents what it paints, and takes typed text
 through AppKit's text input (`NSTextInputClient`, which also carries input
 methods).
 
@@ -25,8 +50,11 @@ cd native
 ```
 
 `--smoke` instead runs a scripted session through gpui.mbt's test hooks
-(keys posted to the window: four lines down, End, typing, Enter, Cmd-Z, three
-Shift-Lefts) and saves a frame after each stage in `build/smoke/`.
+(keys and clicks posted to the window: four lines down, End, typing, Enter,
+Cmd-Z, three Shift-Lefts, a click, a double and a triple click, two
+PageDowns) and saves a frame after each stage in `build/smoke/`. The test
+hooks post plain clicks only; modifiers, drags and the wheel are covered by
+the view's tests.
 
 ## What the spike showed
 
@@ -48,15 +76,21 @@ Shift-Lefts) and saves a frame after each stage in `build/smoke/`.
   (`set_text_composition`); otherwise a window gets raw key presses only.
 - gpui.mbt rasterizes every text item each frame (no glyph cache); its text
   items are single-line, at most 32 points and 4096 UTF-8 bytes, in grayscale.
+- **Toolchain.** moon 0.1.20261207 wants packages that configure `link` to
+  declare `pkgtype`; the gpui.mbt branch declares its four as libraries.
+- gpui.mbt reports AppKit's `scrollingDeltaY` as is: pixels from a trackpad,
+  but lines from a wheel that has no precise deltas, which then scrolls a
+  pixel per line.
 
 ## D6 plan
 
 1. Upstream to gpui.mbt: the font family and color runs on scene text items
    (both done on the local branch `codemirror/text-font-family`, drawn on
    macOS; the spike uses them for Menlo and Go highlighting).
-2. A native view package: line rendering from `Session::line_spans` with
-   token colors, scrolling (viewport, scroll bars), mouse (click, drag
-   selection, double/triple click), and preedit display for input methods.
+2. A native view package (`view/`): painting with token colors, scrolling,
+   and mouse selection are done; still to come are scroll bars, autoscroll
+   while dragging past the view's edge, and preedit display for input
+   methods.
 3. Real text measurement for proportional fonts, wide characters and bidi,
    behind the `CommandHost` contract, replacing the monospace grid where
    needed.

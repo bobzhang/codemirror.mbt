@@ -1,0 +1,15 @@
+import {
+  "bobzhang/codemirror/headless",
+  "bobzhang/codemirror/commands",
+  "bobzhang/codemirror/selection",
+  "bobzhang/codemirror/model",
+  "f4ah6o/gpui/primitives",
+  "f4ah6o/gpui/scene",
+}
+
+supported_targets = "js+native+wasm-gc"
+
+import {
+  "bobzhang/codemirror/mode",
+  "bobzhang/codemirror/modes/go",
+} for "test"
