@@ -71,6 +71,8 @@ pub struct Editor {
   /// The last error a key's command raised (other than `Pass`), which
   /// stopped that key's dispatch.
   mut last_error : Error?
+  /// The input method's composition in progress, if any.
+  priv mut composing : Composing?
   /// The height of the part of the document a host shows (page motion moves
   /// by it and scrolls it). How far it is scrolled is the document's
   /// `scroll_top`.
@@ -153,6 +155,7 @@ pub fn Editor::new(
     attached_map: None,
     detaching: None,
     last_error: None,
+    composing: None,
     viewport_height: metrics.page_height,
   }
   // As the browser editor: an undo depth of 200, and the key map attached.
@@ -470,6 +473,18 @@ pub fn Editor::type_char(self : Editor, ch : String) -> Bool {
 /// then re-indenting for electric characters. Nothing happens in a
 /// read-only editor.
 pub fn Editor::insert_text(self : Editor, text : String) -> Unit {
+  self.apply_input(text, 0, "+input")
+}
+
+///|
+/// Upstream's applyTextInput: insert `text` at every selection, replacing
+/// `deleted` code units before each cursor, with `origin`.
+fn Editor::apply_input(
+  self : Editor,
+  text : String,
+  deleted : Int32,
+  origin : String,
+) -> Unit {
   // Refused in a read-only editor (Shift is kept: no input happened).
   if self.is_read_only() {
     return
@@ -478,7 +493,7 @@ pub fn Editor::insert_text(self : Editor, text : String) -> Unit {
   self.ops.shift = false
   self.ops.run(() => {
     let doc = self.doc()
-    @model.apply_text_input(doc, text, doc.sel, "+input", overwrite=() => {
+    @model.apply_text_input(doc, text, doc.sel, origin, deleted~, overwrite=() => {
       self.overwrite
     })
     if text != "" && self.options.electric_chars && self.options.smart_indent {
@@ -504,6 +519,7 @@ pub fn Editor::dispose(self : Editor) -> Unit {
   self.session.doc.detach_host()
   self.ops.doc = None
   self.ops.after_operation = None
+  self.compose_end()
   // Key maps may hold closures over this editor: drop them, slots included.
   self.extra_keys = None
   self.added_maps.clear()

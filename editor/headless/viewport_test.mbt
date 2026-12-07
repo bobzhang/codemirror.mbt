@@ -111,10 +111,22 @@ test "columns over the layout's cells" {
   let col = (line : Int32, ch : Int32) => {
     ed.column_at(@selection.Pos::new(line, ch))
   }
-  inspect([col(0, 1), col(0, 2), col(0, 3), col(0, 5)], content="[1, 4, 5, 7]")
-  inspect([col(1, 2), col(1, 3), col(2, 2), col(2, 3)], content="[1, 2, 1, 2]")
+  debug_inspect(
+    [col(0, 1), col(0, 2), col(0, 3), col(0, 5)],
+    content="[1, 4, 5, 7]",
+  )
+  debug_inspect(
+    [col(1, 2), col(1, 3), col(2, 2), col(2, 3)],
+    content="[1, 2, 1, 2]",
+  )
   // Within the tab: after it. Never inside the pair or before the accent.
   let ch = (line : Int32, c : Int32) => ed.ch_at_column(line, c)
-  inspect([ch(0, 1), ch(0, 2), ch(0, 4), ch(0, 9)], content="[1, 2, 2, 3]")
-  inspect([ch(1, 0), ch(1, 1), ch(1, 2), ch(2, 1)], content="[0, 2, 3, 2]")
+  debug_inspect(
+    [ch(0, 1), ch(0, 2), ch(0, 4), ch(0, 9)],
+    content="[1, 2, 2, 3]",
+  )
+  debug_inspect(
+    [ch(1, 0), ch(1, 1), ch(1, 2), ch(2, 1)],
+    content="[0, 2, 3, 2]",
+  )
 }

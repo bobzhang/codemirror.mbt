@@ -100,6 +100,7 @@ struct Spike {
 priv enum SmokeStep {
   Press(@primitives.Key, @primitives.Modifiers)
   Click(Double, Double, Int32)
+  Compose(@primitives.CompositionEvent)
   Capture(String)
 }
 
@@ -143,6 +144,11 @@ fn Smoke::tick(self : Smoke) -> @app.EventOutcome {
         return @app.EventOutcome::exit()
       }
     }
+    Compose(event) =>
+      if self.host.post_test_composition(self.window, event) is Err(e) {
+        println("smoke: posting a composition failed: \{describe(e)}")
+        return @app.EventOutcome::exit()
+      }
     Capture(name) =>
       match @testing.capture_frame(self.host, self.window) {
         Ok(frame) =>
@@ -177,9 +183,10 @@ impl @app.WindowView for Spike with fn handle_event(self, event, metrics) {
       } else {
         Ok(@app.EventOutcome::none())
       }
-    // Typed text, committed through AppKit's text input (and input methods).
-    Composition(Commit(text~)) => {
-      self.view.commit_text(text)
+    // Typed text and input methods' compositions, through AppKit's text
+    // input.
+    Composition(composition) => {
+      self.view.handle_composition(composition)
       Ok(@app.EventOutcome::repaint())
     }
     _ => Ok(@app.EventOutcome::none())
@@ -287,8 +294,9 @@ fn describe(e : @diagnostics.FrameworkError) -> String {
 
 ///|
 /// The scripted run (`--smoke`): four lines down, to the line end, typing,
-/// an undo, a selection by Shift-Left, a click, a double and a triple click,
-/// and paging down; a frame after each.
+/// an undo, a selection by Shift-Left, a click, an input method's
+/// composition, a double and a triple click, and paging down; a frame after
+/// each.
 fn smoke_script(
   host : @macos.Host,
   window : @platform.WindowId,
@@ -335,15 +343,22 @@ fn smoke_script(
     // Into "fmt" of `import "fmt"`.
     click(6, 9, 1),
     Capture("06-clicked"),
+    // An input method composes "你好" there, then commits it.
+    Compose(Start),
+    Compose(Update(text="ni", cursor_utf16=2)),
+    Capture("07-composing"),
+    Compose(Update(text="你好", cursor_utf16=2)),
+    Compose(Commit(text="你好")),
+    Capture("08-composed"),
     // The word "main" of `func main() {`.
     click(8, 6, 2),
-    Capture("07-word"),
+    Capture("09-word"),
     // The line of `for i := 0; ...`.
     click(9, 6, 3),
-    Capture("08-line"),
+    Capture("10-line"),
     Press(PageDown, none),
     Press(PageDown, none),
-    Capture("09-paged"),
+    Capture("11-paged"),
   ]
   { host, window, dir, steps, at: 0, wait: 10, }
 }

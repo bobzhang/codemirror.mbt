@@ -14,6 +14,10 @@ viewport:
   highlighter's spans), and the cursors. Tabs are drawn as spaces to the
   layout's stops; text past the view's right edge is not drawn.
 - **Keys** by CodeMirror's names (the `macDefault` map), and committed text.
+- **Input methods** as upstream's textarea input: the text being composed is
+  document text (origin `*compose`, so one undo removes a composition),
+  underlined, and replaced as the input method changes it, until it commits
+  or cancels.
 - **Mouse** selection as upstream's `leftButtonSelect`: click, Shift-click to
   extend, Cmd-click to add a range (or remove a cursor), double and triple
   clicks for words and lines, Alt for a rectangle, and dragging by the same
@@ -50,9 +54,9 @@ cd native
 ```
 
 `--smoke` instead runs a scripted session through gpui.mbt's test hooks
-(keys and clicks posted to the window: four lines down, End, typing, Enter,
-Cmd-Z, three Shift-Lefts, a click, a double and a triple click, two
-PageDowns) and saves a frame after each stage in `build/smoke/`. The test
+(keys, clicks and compositions posted to the window: four lines down, End,
+typing, Enter, Cmd-Z, three Shift-Lefts, a click, composing "你好", a double
+and a triple click, two PageDowns) and saves a frame after each stage in `build/smoke/`. The test
 hooks post plain clicks only; modifiers, drags and the wheel are covered by
 the view's tests.
 
@@ -88,9 +92,8 @@ the view's tests.
    (both done on the local branch `codemirror/text-font-family`, drawn on
    macOS; the spike uses them for Menlo and Go highlighting).
 2. A native view package (`view/`): painting with token colors, scrolling,
-   and mouse selection are done; still to come are scroll bars, autoscroll
-   while dragging past the view's edge, and preedit display for input
-   methods.
+   mouse selection and input-method composition are done; still to come are
+   scroll bars and autoscroll while dragging past the view's edge.
 3. Real text measurement for proportional fonts, wide characters and bidi,
    behind the `CommandHost` contract, replacing the monospace grid where
    needed.

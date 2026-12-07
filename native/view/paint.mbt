@@ -157,6 +157,33 @@ fn EditorView::paint_items(
       ),
     )
   }
+  // The input method's composed text, underlined.
+  match self.ed.composing_range() {
+    Some((from, to)) =>
+      for row in shown {
+        if row.line < from.line || row.line > to.line {
+          continue
+        }
+        let x0 = if row.line == from.line { self.x_at(from) } else { 0.0 }
+        let x1 = if row.line == to.line {
+          self.x_at(to)
+        } else {
+          let len = doc.get_line(row.line).unwrap_or("").length()
+          self.x_at(@selection.Pos::new(row.line, len))
+        }
+        let x0 = left + x0
+        let x1 = (left + x1).min(self.width)
+        if x1 > x0 {
+          emit(
+            builder.quad(
+              rect(x0, row.y + self.line_height - 3.0, x1 - x0, 1.0),
+              theme.text,
+            ),
+          )
+        }
+      }
+    None => ()
+  }
   // The cursors.
   for range in doc.list_selections() {
     let box = @commands.CommandHost::cursor_box(self.ed, range.head)

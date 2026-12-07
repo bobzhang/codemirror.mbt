@@ -223,7 +223,7 @@ test "keys go through the key map, typed text through input" {
   // A plain character is typed text, not a key binding.
   inspect(key(Character("x"), no_mods), content="false")
   inspect(view.handle_input(TextInput(text="!?")), content="true")
-  view.commit_text("ab")
+  view.handle_composition(Commit(text="ab"))
   inspect(view.editor().doc().get_value(), content="one two!?ab")
   inspect(key(ArrowLeft, mods(shift=true, meta=true)), content="true")
   inspect(sels(view), content="0:11-0:0 (primary 0)")
@@ -394,4 +394,35 @@ test "long lines in a wide view stay within a text item's width" {
       #|2034x20
     ),
   )
+}
+
+///|
+test "an input method's composition is shown underlined, then committed" {
+  let view = view_of("ab")
+  ignore(
+    view.handle_input(KeyPressed(key=End, modifiers=no_mods, repeat=false)),
+  )
+  view.handle_composition(Start)
+  view.handle_composition(Update(text="ni", cursor_utf16=2))
+  inspect(view.editor().doc().get_value(), content="abni")
+  // The underline: from after "ab" (38 + 16) for two cells, near the bottom.
+  let scene = scene_of(view, 400.0, 100.0)
+  inspect(
+    scene
+    .split("\n")
+    .filter(l => l.has_suffix("#30,30,30"))
+    .map(s => s.to_owned())
+    .to_array()
+    .join("\n"),
+    content=(
+      #|quad 54,17 16x1 #30,30,30
+    ),
+  )
+  view.handle_composition(Update(text="你", cursor_utf16=1))
+  view.handle_composition(Commit(text="你"))
+  inspect(view.editor().doc().get_value(), content="ab你")
+  inspect(view.editor().composing_range() is None, content="true")
+  // Typing outside a composition goes through the key bindings.
+  view.handle_composition(Commit(text="!"))
+  inspect(view.editor().doc().get_value(), content="ab你!")
 }

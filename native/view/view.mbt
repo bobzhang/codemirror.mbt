@@ -169,13 +169,26 @@ pub fn key_name(key : @primitives.Key, mods : @primitives.Modifiers) -> String? 
 }
 
 ///|
-/// Text committed by the host's text input (typing, or an input method):
-/// one character goes through its binding, longer text is inserted.
-pub fn EditorView::commit_text(self : EditorView, text : String) -> Unit {
-  if text.length() == 1 {
-    ignore(self.ed.type_char(text))
-  } else {
-    self.ed.insert_text(text)
+/// Handle the host's text input: typing commits text directly, an input
+/// method composes it first (shown in the document, underlined) and then
+/// commits or cancels it. A commit outside a composition goes through the
+/// key bindings when it is one character (`'c'` bindings, electric keys).
+pub fn EditorView::handle_composition(
+  self : EditorView,
+  event : @primitives.CompositionEvent,
+) -> Unit {
+  match event {
+    Start => self.ed.compose_start()
+    Update(text~, ..) => self.ed.compose_update(text)
+    Commit(text~) =>
+      if self.ed.composing_range() is Some(_) {
+        self.ed.compose_commit(text)
+      } else if text.length() == 1 {
+        ignore(self.ed.type_char(text))
+      } else {
+        self.ed.insert_text(text)
+      }
+    Cancel => self.ed.compose_cancel()
   }
 }
 

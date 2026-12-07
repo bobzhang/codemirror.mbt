@@ -46,6 +46,11 @@ pub struct Editor {
 pub fn Editor::add_key_map(Self, @commands.KeyMap[Self], bottom? : Bool) -> Unit
 pub fn Editor::ch_at_column(Self, Int32, Int32) -> Int32
 pub fn Editor::column_at(Self, @selection.Pos) -> Int32
+pub fn Editor::compose_cancel(Self) -> Unit
+pub fn Editor::compose_commit(Self, String) -> Unit
+pub fn Editor::compose_start(Self) -> Unit
+pub fn Editor::compose_update(Self, String) -> Unit
+pub fn Editor::composing_range(Self) -> (@selection.Pos, @selection.Pos)?
 pub fn Editor::dispose(Self) -> Unit
 pub fn Editor::doc(Self) -> @model.Doc
 pub fn Editor::exec_command(Self, String) -> Unit raise
