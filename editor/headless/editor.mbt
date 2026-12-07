@@ -28,7 +28,8 @@ pub(all) struct Metrics {
   char_width : Double
   /// The height of one line.
   line_height : Double
-  /// The height of the viewport, for page motion.
+  /// The viewport's height at the start (`Editor::set_viewport_height`
+  /// changes it), for page motion and scrolling.
   page_height : Double
 }
 
@@ -70,6 +71,10 @@ pub struct Editor {
   /// The last error a key's command raised (other than `Pass`), which
   /// stopped that key's dispatch.
   mut last_error : Error?
+  /// The height of the part of the document a host shows (page motion moves
+  /// by it and scrolls it). How far it is scrolled is the document's
+  /// `scroll_top`.
+  priv mut viewport_height : Double
 }
 
 ///|
@@ -148,11 +153,34 @@ pub fn Editor::new(
     attached_map: None,
     detaching: None,
     last_error: None,
+    viewport_height: metrics.page_height,
   }
   // As the browser editor: an undo depth of 200, and the key map attached.
   doc.history().set_undo_depth(200)
   ed.attach_key_map(None)
+  ops.after_operation = Some(() => ed.after_operation())
   ed
+}
+
+///|
+/// An operation ended: scroll as it asked (to an offset, then to show a
+/// range), and keep the scroll within the (possibly shorter) document either
+/// way, as upstream's endOperation.
+fn Editor::after_operation(self : Editor) -> Unit {
+  match self.ops.scroll_top_request {
+    Some(top) => {
+      self.ops.scroll_top_request = None
+      self.scroll_to(top)
+    }
+    None => self.scroll_to(self.scroll_top())
+  }
+  match self.ops.scroll_to_range {
+    Some((from, to)) => {
+      self.ops.scroll_to_range = None
+      self.scroll_into_view(from, to)
+    }
+    None => ()
+  }
 }
 
 ///|
@@ -462,6 +490,8 @@ pub fn Editor::insert_text(self : Editor, text : String) -> Unit {
         _ => (),
       )
     }
+    // As upstream's applyTextInput: the cursor is shown once the input ends.
+    self.ops.show_cursor()
   })
 }
 
@@ -473,6 +503,7 @@ pub fn Editor::dispose(self : Editor) -> Unit {
   self.attached_map = None
   self.session.doc.detach_host()
   self.ops.doc = None
+  self.ops.after_operation = None
   // Key maps may hold closures over this editor: drop them, slots included.
   self.extra_keys = None
   self.added_maps.clear()
@@ -514,5 +545,64 @@ fn[T] physical_equal_opt(a : T?, b : T?) -> Bool {
     (Some(x), Some(y)) => physical_equal(x, y)
     (None, None) => true
     _ => false
+  }
+}
+
+///|
+/// How far the document is scrolled: the layout's y at the viewport's top
+/// (the document's `scroll_top`).
+pub fn Editor::scroll_top(self : Editor) -> Double {
+  self.session.doc.scroll_top()
+}
+
+///|
+/// The viewport's height.
+pub fn Editor::viewport_height(self : Editor) -> Double {
+  self.viewport_height
+}
+
+///|
+/// Scroll to `top`, kept within the document (as a browser's scroller: from
+/// 0 to the document's height less the viewport's).
+pub fn Editor::scroll_to(self : Editor, top : Double) -> Unit {
+  let doc = self.session.doc
+  let max = (doc.height() - self.viewport_height).max(0.0)
+  doc.set_scroll_top(top.clamp(min=0.0, max~))
+}
+
+///|
+/// The viewport was resized to `height`; the scroll stays within the
+/// document.
+pub fn Editor::set_viewport_height(self : Editor, height : Double) -> Unit {
+  self.viewport_height = height
+  self.scroll_to(self.scroll_top())
+}
+
+///|
+/// Scroll as little as needed to show the lines from `from` to `to` (as
+/// much of them as fits, from the top), as upstream's calculateScrollPos
+/// does vertically: near the document's ends, all the way to the end.
+pub fn Editor::scroll_into_view(
+  self : Editor,
+  from : @selection.Pos,
+  to : @selection.Pos,
+) -> Unit {
+  let doc = self.session.doc
+  let first = doc.clip_pos(@selection.min_pos(from, to)).line
+  let last = doc.clip_pos(@selection.max_pos(from, to)).line
+  let top = self.line_top(first).max(0.0)
+  let mut bottom = self.line_top(last) + @model.get_line(doc, last).height
+  let screen = self.viewport_height
+  if bottom - top > screen {
+    bottom = top + screen
+  }
+  let snap = self.metrics.line_height
+  let doc_bottom = doc.height()
+  let screen_top = self.scroll_top()
+  if top < screen_top {
+    self.scroll_to(if top < snap { 0.0 } else { top })
+  } else if bottom > screen_top + screen {
+    let end = if bottom > doc_bottom - snap { doc_bottom } else { bottom }
+    self.scroll_to(top.min(end - screen))
   }
 }

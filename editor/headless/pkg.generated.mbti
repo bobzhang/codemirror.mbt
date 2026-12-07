@@ -41,8 +41,11 @@ pub struct Editor {
   mut attached_map : @commands.KeyMap[Editor]?
   mut detaching : @commands.KeyMap[Editor]?
   mut last_error : Error?
+  // private fields
 }
 pub fn Editor::add_key_map(Self, @commands.KeyMap[Self], bottom? : Bool) -> Unit
+pub fn Editor::ch_at_column(Self, Int32, Int32) -> Int32
+pub fn Editor::column_at(Self, @selection.Pos) -> Int32
 pub fn Editor::dispose(Self) -> Unit
 pub fn Editor::doc(Self) -> @model.Doc
 pub fn Editor::exec_command(Self, String) -> Unit raise
@@ -55,12 +58,17 @@ pub fn Editor::overwrite(Self) -> Bool
 pub fn Editor::pause(Self) -> Unit
 pub fn Editor::pending_keys(Self) -> String?
 pub fn Editor::press_key(Self, String, shift? : Bool) -> @commands.KeyDispatchResult
+pub fn Editor::scroll_into_view(Self, @selection.Pos, @selection.Pos) -> Unit
+pub fn Editor::scroll_to(Self, Double) -> Unit
+pub fn Editor::scroll_top(Self) -> Double
 pub fn Editor::session(Self) -> Session
 pub fn Editor::set_extra_keys(Self, @commands.KeyMap[Self]?) -> Unit
 pub fn Editor::set_key_map(Self, String) -> Unit
 pub fn Editor::set_shift(Self, Bool) -> Unit
+pub fn Editor::set_viewport_height(Self, Double) -> Unit
 pub fn Editor::take_error(Self) -> Error?
 pub fn Editor::type_char(Self, String) -> Bool
+pub fn Editor::viewport_height(Self) -> Double
 pub impl @commands.CommandHost for Editor
 
 pub(all) struct Metrics {

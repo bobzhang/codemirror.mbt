@@ -1,0 +1,120 @@
+// The headless editor's viewport: scrolling kept within the document, page
+// motion scrolling with the cursor, and operations that show the cursor.
+
+///|
+fn lines(n : Int32) -> String {
+  Array::makei(n, i => "line \{i}").join("\n")
+}
+
+///|
+fn viewport_editor() -> @headless.Editor {
+  // 50 lines of 20 pixels in a 300-pixel viewport: scrolls from 0 to 700.
+  @headless.Editor::new(lines(50), metrics={
+    char_width: 8.0,
+    line_height: 20.0,
+    page_height: 300.0,
+  })
+}
+
+///|
+test "scrolling stays within the document" {
+  let ed = viewport_editor()
+  inspect(ed.viewport_height(), content="300")
+  ed.scroll_to(5000.0)
+  inspect(ed.scroll_top(), content="700")
+  ed.scroll_to(-3.0)
+  inspect(ed.scroll_top(), content="0")
+  ed.scroll_to(650.0)
+  // A taller viewport scrolls less far.
+  ed.set_viewport_height(500.0)
+  inspect(ed.scroll_top(), content="500")
+  // Removing lines brings the scroll back within the document.
+  ed
+  .doc()
+  .replace_range("", @selection.Pos::new(10, 0), to=@selection.Pos::new(49, 7))
+  inspect(ed.scroll_top(), content="0")
+}
+
+///|
+test "selecting shows the cursor, unless asked not to scroll" {
+  let ed = viewport_editor()
+  ed.doc().set_selection(@selection.Pos::new(40, 0))
+  // Line 40 spans 800 to 820: its bottom at the viewport's.
+  inspect(ed.scroll_top(), content="520")
+  ed.doc().set_selection(@selection.Pos::new(0, 0), scroll=false)
+  inspect(ed.scroll_top(), content="520")
+  ed.doc().set_selection(@selection.Pos::new(2, 0))
+  inspect(ed.scroll_top(), content="40")
+  // Typing shows the cursor too.
+  ed.scroll_to(600.0)
+  ignore(ed.type_char("x"))
+  inspect(ed.scroll_top(), content="40")
+}
+
+///|
+test "page motion scrolls by the distance the cursor moved" {
+  let ed = viewport_editor()
+  ignore(ed.press_key("PageDown"))
+  // From line 0's bottom (20) down a page less half a line (290): line 15,
+  // 300 pixels down, and the viewport follows by as much.
+  inspect(ed.doc().get_cursor().line, content="15")
+  inspect(ed.scroll_top(), content="300")
+  ignore(ed.press_key("PageUp"))
+  inspect(ed.doc().get_cursor().line, content="0")
+  inspect(ed.scroll_top(), content="0")
+}
+
+///|
+test "undo shows the changed lines, a new value scrolls to the top" {
+  let ed = viewport_editor()
+  ed.doc().set_selection(@selection.Pos::new(45, 0))
+  ignore(ed.type_char("x"))
+  inspect(ed.scroll_top(), content="620")
+  ed.doc().set_selection(@selection.Pos::new(0, 0))
+  inspect(ed.scroll_top(), content="0")
+  // The undone change (line 45, 900 to 920) is shown at the bottom.
+  ignore(ed.press_key("Ctrl-Z"))
+  inspect(ed.scroll_top(), content="620")
+  ed.doc().set_value("short\ntext")
+  inspect(ed.scroll_top(), content="0")
+}
+
+///|
+test "the document keeps the scroll offset" {
+  let ed = viewport_editor()
+  ed.scroll_to(130.0)
+  inspect(ed.doc().scroll_top(), content="130")
+  inspect(ed.doc().copy(copy_history=true).scroll_top(), content="130")
+}
+
+///|
+test "showing a line taller than the viewport is stable" {
+  let ed = viewport_editor()
+  ed.set_viewport_height(10.0)
+  ed.doc().set_selection(@selection.Pos::new(5, 0))
+  inspect(ed.scroll_top(), content="100")
+  ed.doc().set_selection(@selection.Pos::new(5, 1))
+  inspect(ed.scroll_top(), content="100")
+  // Near the top: snapped to it.
+  ed.set_viewport_height(300.0)
+  ed.scroll_to(200.0)
+  ed.doc().set_selection(@selection.Pos::new(0, 3))
+  inspect(ed.scroll_top(), content="0")
+}
+
+///|
+test "columns over the layout's cells" {
+  let ed = @headless.Editor::new(
+    "a\tb\n😀x\néy",
+    config=@mode.ModeConfig::new(tab_size=4),
+  )
+  let col = (line : Int32, ch : Int32) => {
+    ed.column_at(@selection.Pos::new(line, ch))
+  }
+  inspect([col(0, 1), col(0, 2), col(0, 3), col(0, 5)], content="[1, 4, 5, 7]")
+  inspect([col(1, 2), col(1, 3), col(2, 2), col(2, 3)], content="[1, 2, 1, 2]")
+  // Within the tab: after it. Never inside the pair or before the accent.
+  let ch = (line : Int32, c : Int32) => ed.ch_at_column(line, c)
+  inspect([ch(0, 1), ch(0, 2), ch(0, 4), ch(0, 9)], content="[1, 2, 2, 3]")
+  inspect([ch(1, 0), ch(1, 1), ch(1, 2), ch(2, 1)], content="[0, 2, 3, 2]")
+}

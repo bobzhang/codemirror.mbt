@@ -188,7 +188,7 @@ fn next_boundary(text : String, i : Int32) -> Int32 {
 
 ///|
 pub impl @commands.CommandHost for Editor with fn page_height(self) {
-  self.metrics.page_height
+  self.viewport_height
 }
 
 ///|
@@ -197,9 +197,9 @@ pub impl @commands.CommandHost for Editor with fn text_height(self) {
 }
 
 ///|
-/// Nothing scrolls: the host shows what it likes.
-pub impl @commands.CommandHost for Editor with fn scroll_by(_, _) {
-  ()
+/// Page motion scrolls the viewport along with the cursor.
+pub impl @commands.CommandHost for Editor with fn scroll_by(self, dy) {
+  self.scroll_to(self.scroll_top() + dy)
 }
 
 ///|
@@ -233,8 +233,13 @@ pub impl @commands.CommandHost for Editor with fn rtl_move_visually(_) {
 }
 
 ///|
-pub impl @commands.CommandHost for Editor with fn ensure_cursor_visible(_) {
-  ()
+pub impl @commands.CommandHost for Editor with fn ensure_cursor_visible(self) {
+  if self.ops.active() {
+    self.ops.show_cursor()
+  } else {
+    let cur = self.doc().get_cursor()
+    self.scroll_into_view(cur, cur)
+  }
 }
 
 ///|
@@ -281,4 +286,33 @@ pub impl @commands.CommandHost for Editor with fn toggle_overwrite(self) {
 ///|
 pub impl @commands.CommandHost for Editor with fn exec_command(self, name) {
   Editor::exec_command(self, name)
+}
+
+///|
+/// The layout's cell column where `pos` is (upstream's countColumn, over
+/// the layout's cells: a surrogate pair takes one cell, an extending
+/// character none). Past the line's end, each unit counts one cell.
+pub fn Editor::column_at(self : Editor, pos : @selection.Pos) -> Int32 {
+  let text = self.doc().get_line(pos.line).unwrap_or("")
+  let len = text.length()
+  column_at(text, pos.ch.min(len), self.tab_width()) + (pos.ch - len).max(0)
+}
+
+///|
+/// The offset in line `line` where cell column `col` starts (upstream's
+/// findColumn, over the layout's cells): within a tab, after it; never
+/// inside a surrogate pair or before an extending character; past the
+/// line's end, the end.
+pub fn Editor::ch_at_column(self : Editor, line : Int32, col : Int32) -> Int32 {
+  let text = self.doc().get_line(line).unwrap_or("")
+  let tab = self.tab_width()
+  let mut at = 0
+  for i in 0..<text.length() {
+    let cells = cell_width(text, i, at, tab)
+    if at >= col && cells > 0 {
+      return i
+    }
+    at += cells
+  }
+  text.length()
 }

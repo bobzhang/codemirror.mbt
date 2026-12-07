@@ -1,6 +1,7 @@
 // The document host of a headless editor: operations, so that one command's
 // changes form one history event, and the input state the document reads.
-// Nothing is displayed, so the display hooks do nothing.
+// Nothing is displayed: of the display hooks, only requests to scroll count,
+// and the editor scrolls its viewport once the operation ends.
 
 ///|
 /// Headless operations that run together, as the browser editor's operation
@@ -37,6 +38,14 @@ struct Ops {
   /// Markers that may have lost or regained their last line this operation.
   maybe_hidden : Array[@model.TextMarker]
   maybe_unhidden : Array[@model.TextMarker]
+  /// What the operation asked to scroll to, as upstream's operation's
+  /// `scrollTop` and `scrollToPos`: a vertical offset, and a range to show
+  /// (the latest request wins).
+  mut scroll_top_request : Double?
+  mut scroll_to_range : (@selection.Pos, @selection.Pos)?
+  /// Run when an operation has ended: the editor scrolls (a cycle that
+  /// `Editor::dispose` breaks).
+  mut after_operation : (() -> Unit)?
 }
 
 ///|
@@ -52,6 +61,9 @@ fn Ops::new(line_height : Double) -> Ops {
     line_height,
     maybe_hidden: [],
     maybe_unhidden: [],
+    scroll_top_request: None,
+    scroll_to_range: None,
+    after_operation: None,
   }
 }
 
@@ -141,6 +153,9 @@ fn Ops::finish(self : Ops) -> Unit {
         for host in group.members {
           host.report_markers()
         }
+        for host in group.members {
+          host.ended()
+        }
       },
     )
     return
@@ -150,6 +165,16 @@ fn Ops::finish(self : Ops) -> Unit {
     // In a browser editor's operation (its batch borrowed): report now, with
     // the operation over, so a listener's edits are operations of their own.
     self.report_markers()
+    self.ended()
+  }
+}
+
+///|
+/// The operation is over: let the editor scroll (to the cursor, if asked).
+fn Ops::ended(self : Ops) -> Unit {
+  match self.after_operation {
+    Some(f) => f()
+    None => ()
   }
 }
 
@@ -296,18 +321,30 @@ impl @model.DocHost for Ops with fn cursor_hidden(_) {
 }
 
 ///|
-impl @model.DocHost for Ops with fn scroll_range_into_view(_, _, _) {
-  ()
+impl @model.DocHost for Ops with fn scroll_range_into_view(self, from, to) {
+  self.scroll_to_range = Some((from, to))
 }
 
 ///|
-impl @model.DocHost for Ops with fn ensure_cursor_visible(_) {
-  ()
+impl @model.DocHost for Ops with fn ensure_cursor_visible(self) {
+  self.show_cursor()
 }
 
 ///|
-impl @model.DocHost for Ops with fn scroll_to_top(_) {
-  ()
+/// Ask to show the primary cursor (as it is now) once the operation ends.
+fn Ops::show_cursor(self : Ops) -> Unit {
+  match self.doc {
+    Some(doc) => {
+      let cur = doc.get_cursor()
+      self.scroll_to_range = Some((cur, cur))
+    }
+    None => ()
+  }
+}
+
+///|
+impl @model.DocHost for Ops with fn scroll_to_top(self) {
+  self.scroll_top_request = Some(0.0)
 }
 
 ///|
