@@ -3,9 +3,8 @@
 // from the top of the first line).
 
 ///|
-/// The cell column where the code unit at `ch` of `text` starts: tabs reach
-/// the next tab stop, a surrogate pair takes one cell, an extending character
-/// none.
+/// The cell column where the code unit at `ch` of `text` starts (see
+/// `cell_width`).
 fn column_at(text : String, ch : Int32, tab_size : Int32) -> Int32 {
   let mut col = 0
   let end = ch.min(text.length())
@@ -16,8 +15,17 @@ fn column_at(text : String, ch : Int32, tab_size : Int32) -> Int32 {
 }
 
 ///|
-/// The cells the code unit at `i` takes when it starts at column `col`.
-fn cell_width(text : String, i : Int32, col : Int32, tab_size : Int32) -> Int32 {
+/// The cells of the monospace layout that the code unit at `i` of `text`
+/// takes when it starts at column `col`: a tab reaches the next tab stop; a
+/// wide character (East Asian Wide or Fullwidth, or an emoji) takes two, a
+/// surrogate pair's second unit and an extending character none, and
+/// anything else one. Hosts drawing the layout use the same rule.
+pub fn cell_width(
+  text : String,
+  i : Int32,
+  col : Int32,
+  tab_size : Int32,
+) -> Int32 {
   let c = text.code_unit_at(i)
   if c == '\t' {
     let t = if tab_size > 0 { tab_size } else { 8 }
@@ -26,13 +34,53 @@ fn cell_width(text : String, i : Int32, col : Int32, tab_size : Int32) -> Int32 
     i > 0 &&
     text.code_unit_at(i - 1).is_leading_surrogate() {
     0
+  } else if c.is_leading_surrogate() &&
+    i + 1 < text.length() &&
+    text.code_unit_at(i + 1).is_trailing_surrogate() {
+    let hi = c.to_int() - 0xD800
+    let lo = text.code_unit_at(i + 1).to_int() - 0xDC00
+    if is_wide(0x10000 + (hi << 10) + lo) {
+      2
+    } else {
+      1
+    }
   } else if c.to_int() >= 0x300 &&
     // (Nothing below U+0300 extends: no string for ordinary text.)
     @commands.is_extending_char(text.unsafe_view(start=i, end=i + 1).to_owned()) {
     0
+  } else if is_wide(c.to_int()) {
+    2
   } else {
     1
   }
+}
+
+///|
+/// Whether a code point is drawn two cells wide: the East Asian Wide and
+/// Fullwidth blocks (CJK, kana, Hangul, fullwidth forms) and the emoji
+/// blocks.
+fn is_wide(cp : Int32) -> Bool {
+  cp >= 0x1100 &&
+  (
+    cp <= 0x115F ||
+    (cp >= 0x2E80 && cp <= 0x303E) ||
+    (cp >= 0x3041 && cp <= 0x33FF) ||
+    (cp >= 0x3400 && cp <= 0x4DBF) ||
+    (cp >= 0x4E00 && cp <= 0x9FFF) ||
+    (cp >= 0xA000 && cp <= 0xA4CF) ||
+    (cp >= 0xA960 && cp <= 0xA97F) ||
+    (cp >= 0xAC00 && cp <= 0xD7A3) ||
+    (cp >= 0xF900 && cp <= 0xFAFF) ||
+    (cp >= 0xFE10 && cp <= 0xFE19) ||
+    (cp >= 0xFE30 && cp <= 0xFE6F) ||
+    (cp >= 0xFF00 && cp <= 0xFF60) ||
+    (cp >= 0xFFE0 && cp <= 0xFFE6) ||
+    (cp >= 0x1F300 && cp <= 0x1F64F) ||
+    (cp >= 0x1F680 && cp <= 0x1F6FF) ||
+    (cp >= 0x1F900 && cp <= 0x1F9FF) ||
+    (cp >= 0x1FA70 && cp <= 0x1FAFF) ||
+    (cp >= 0x20000 && cp <= 0x3FFFD)
+  )
 }
 
 ///|

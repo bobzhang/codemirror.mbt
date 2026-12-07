@@ -10,9 +10,11 @@ tested without a window. An `EditorView` shows a `@headless.Editor`
 viewport:
 
 - **Painting** into a scene: a gutter with line numbers, the selections, each
-  visible line as one text item colored by token (color runs from the
+  visible line as text items colored by token (color runs from the
   highlighter's spans), and the cursors. Tabs are drawn as spaces to the
-  layout's stops; text past the view's right edge is not drawn.
+  layout's stops; wide characters (CJK, fullwidth forms, emoji), which the
+  layout gives two cells and fonts draw at their own widths, are items of
+  their own at their cells; text past the view's right edge is not drawn.
 - **Keys** by CodeMirror's names (the `macDefault` map), and committed text.
 - **Input methods** as upstream's textarea input: the text being composed is
   document text (origin `*compose`, so one undo removes a composition),

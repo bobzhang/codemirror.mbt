@@ -136,26 +136,30 @@ fn EditorView::paint_items(
         font_family=self.font_family,
       ),
     )
-    let (text, map) = draw_text(doc.get_line(row.line).unwrap_or(""), tab, fit)
-    if text == "" {
-      continue
+    let line_text = doc.get_line(row.line).unwrap_or("")
+    for piece in line_pieces(line_text, tab, fit) {
+      let w = piece.cells.to_double() * self.char_width
+      emit(
+        builder.text(
+          rect(
+            left + piece.col.to_double() * self.char_width,
+            row.y,
+            w + 4.0,
+            self.line_height,
+          ),
+          piece.text,
+          self.font_size,
+          theme.text,
+          Left,
+          Center,
+          w,
+          self.line_height,
+          None,
+          font_family=self.font_family,
+          color_runs=self.color_runs(row.line, piece),
+        ),
+      )
     }
-    let w = text.length().to_double() * self.char_width
-    emit(
-      builder.text(
-        rect(left, row.y, w + 4.0, self.line_height),
-        text,
-        self.font_size,
-        theme.text,
-        Left,
-        Center,
-        w,
-        self.line_height,
-        None,
-        font_family=self.font_family,
-        color_runs=self.color_runs(row.line, map, text.length()),
-      ),
-    )
   }
   // The input method's composed text, underlined.
   match self.ed.composing_range() {
@@ -205,22 +209,25 @@ fn EditorView::x_at(self : EditorView, pos : @selection.Pos) -> Double {
 }
 
 ///|
-/// The color runs of a line's tokens, in the drawn text (`map` takes a
-/// UTF-16 offset of the line to one of the drawn text).
+/// The color runs of a line's tokens within a piece of it.
 fn EditorView::color_runs(
   self : EditorView,
   line : Int32,
-  map : Array[Int32],
-  drawn : Int32,
+  piece : DrawnPiece,
 ) -> Array[@scene.TextColorRun] {
   let runs : Array[@scene.TextColorRun] = []
   guard self.ed.session().line_spans(line) is Some(spans) else { return runs }
   for span in spans {
     guard span.style is Some(style) else { continue }
     guard (self.theme.token)(style) is Some(color) else { continue }
-    // Spans past what is drawn are cut off.
-    let start = map[span.start.min(map.length() - 1)]
-    let end = map[span.end.min(map.length() - 1)].min(drawn)
+    // Clipped to the piece (and to what is drawn of it).
+    let from = span.start.max(piece.from)
+    let to = span.end.min(piece.to)
+    if to <= from {
+      continue
+    }
+    let start = piece.map[from - piece.from]
+    let end = piece.map[to - piece.from]
     if end > start {
       runs.push({ start, end, color, })
     }
@@ -229,44 +236,88 @@ fn EditorView::color_runs(
 }
 
 ///|
-/// The text drawn for a line: tabs as spaces up to the next stop, so the
-/// glyphs land on the layout's cells, and only the first `fit` cells. With it,
-/// where each UTF-16 offset of `text` lands in the drawn text (one entry past
-/// the last drawn unit, for span ends; offsets past the cut have none).
-fn draw_text(text : String, tab : Int32, fit : Int32) -> (String, Array[Int32]) {
-  let tab = if tab > 0 { tab } else { 8 }
-  let out = StringBuilder()
-  let map = []
-  let mut drawn = 0
+/// A piece of a line drawn as one text item, starting at cell column `col`
+/// and `cells` wide: the UTF-16 range `from` to `to` of the line, as `text`
+/// (tabs as spaces), with `map[k]` the offset in `text` of the line's offset
+/// `from + k` (and one entry for `to`).
+priv struct Piece {
+  col : Int32
+  mut cells : Int32
+  from : Int32
+  mut to : Int32
+  text : StringBuilder
+  map : Array[Int32]
+}
+
+///|
+/// The text drawn for a line, in pieces that land on the layout's cells:
+/// tabs as spaces to the next stop, and each wide character (which a font
+/// draws at its own width) a piece of its own, at its column; only the first
+/// `fit` cells.
+fn line_pieces(text : String, tab : Int32, fit : Int32) -> Array[DrawnPiece] {
+  let pieces : Array[Piece] = []
+  let mut cur : Piece? = None
+  let mut wide_open = false
   let mut col = 0
   for i in 0..<text.length() {
     let unit = text.code_unit_at(i)
-    // Stop at the cut, but not inside a surrogate pair.
-    if col >= fit && !unit.is_trailing_surrogate() {
+    let cells = @headless.cell_width(text, i, col, tab)
+    // Stop at the cut (characters of no width stay with the one before).
+    if col >= fit && cells > 0 {
       break
     }
-    map.push(drawn)
-    if unit == '\t' {
-      let n = tab - col % tab
-      for _ in 0..<n {
-        out.write_char(' ')
-      }
-      drawn += n
-      col += n
-    } else {
-      out.write_string(text.unsafe_view(start=i, end=i + 1).to_owned())
-      drawn += 1
-      // As the layout: the second half of a pair and an extending character
-      // take no cell of their own.
-      let extends = unit.to_int() >= 0x300 &&
-        @commands.is_extending_char(
-          text.unsafe_view(start=i, end=i + 1).to_owned(),
-        )
-      if !unit.is_trailing_surrogate() && !extends {
-        col += 1
+    let wide = unit != '\t' && cells == 2
+    // A wide character starts a piece, and so does what follows it.
+    let piece = match cur {
+      Some(p) if !wide && !(wide_open && cells > 0) => p
+      _ => {
+        let p : Piece = {
+          col,
+          cells: 0,
+          from: i,
+          to: i,
+          text: StringBuilder(),
+          map: [],
+        }
+        pieces.push(p)
+        cur = Some(p)
+        wide_open = wide
+        p
       }
     }
+    piece.map.push(piece.text.to_string().length())
+    if unit == '\t' {
+      for _ in 0..<cells {
+        piece.text.write_char(' ')
+      }
+    } else {
+      piece.text.write_string(text.unsafe_view(start=i, end=i + 1).to_owned())
+    }
+    piece.cells += cells
+    piece.to = i + 1
+    col += cells
   }
-  map.push(drawn)
-  (out.to_string(), map)
+  pieces.map(p => {
+    let drawn = p.text.to_string()
+    p.map.push(drawn.length())
+    {
+      col: p.col,
+      cells: p.cells,
+      from: p.from,
+      to: p.to,
+      text: drawn,
+      map: p.map,
+    }
+  })
+}
+
+///|
+/// A finished piece (see `Piece`).
+priv struct DrawnPiece {
+  col : Int32
+  cells : Int32
+  from : Int32
+  to : Int32
+  text : String
+  map : Array[Int32]
 }

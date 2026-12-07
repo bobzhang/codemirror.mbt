@@ -117,9 +117,12 @@ test "columns over the layout's cells" {
   )
   debug_inspect(
     [col(1, 2), col(1, 3), col(2, 2), col(2, 3)],
-    content="[1, 2, 1, 2]",
+    content=(
+      #|[2, 3, 1, 2]
+    ),
   )
-  // Within the tab: after it. Never inside the pair or before the accent.
+  // The emoji takes two cells. Within the tab or a wide character: after
+  // it. Never inside the pair or before the accent.
   let ch = (line : Int32, c : Int32) => ed.ch_at_column(line, c)
   debug_inspect(
     [ch(0, 1), ch(0, 2), ch(0, 4), ch(0, 9)],
@@ -127,6 +130,49 @@ test "columns over the layout's cells" {
   )
   debug_inspect(
     [ch(1, 0), ch(1, 1), ch(1, 2), ch(2, 1)],
-    content="[0, 2, 3, 2]",
+    content=(
+      #|[0, 2, 2, 2]
+    ),
+  )
+}
+
+///|
+test "wide characters take two cells" {
+  let ed = @headless.Editor::new("a你好b\nｘ한y", metrics={
+    char_width: 10.0,
+    line_height: 20.0,
+    page_height: 100.0,
+  })
+  let col = (line : Int32, ch : Int32) => {
+    ed.column_at(@selection.Pos::new(line, ch))
+  }
+  debug_inspect(
+    [col(0, 1), col(0, 2), col(0, 3), col(0, 4)],
+    content=(
+      #|[1, 3, 5, 6]
+    ),
+  )
+  debug_inspect(
+    [col(1, 1), col(1, 2), col(1, 3)],
+    content=(
+      #|[2, 4, 5]
+    ),
+  )
+  // Hits inside a wide character go to its nearer side.
+  let hit = (x : Double) => @commands.CommandHost::hit_test(ed, x, 5.0).ch
+  debug_inspect(
+    [hit(14.0), hit(16.0), hit(24.0), hit(26.0), hit(52.0)],
+    content=(
+      #|[1, 1, 2, 2, 3]
+    ),
+  )
+  // Cursor motion steps over the whole character.
+  ed.doc().set_selection(@selection.Pos::new(0, 3))
+  ignore(ed.press_key("Down"))
+  debug_inspect(
+    ed.doc().get_cursor().ch,
+    content=(
+      #|3
+    ),
   )
 }

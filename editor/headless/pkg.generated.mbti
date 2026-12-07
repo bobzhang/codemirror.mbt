@@ -11,6 +11,8 @@ import {
 }
 
 // Values
+pub fn cell_width(String, Int32, Int32, Int32) -> Int32
+
 pub fn define_command(String, (Editor) -> Unit raise) -> Unit
 
 pub fn define_key_map(String, @commands.KeyMap[Editor]) -> Unit

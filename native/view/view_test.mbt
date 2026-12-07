@@ -426,3 +426,28 @@ test "an input method's composition is shown underlined, then committed" {
   view.handle_composition(Commit(text="!"))
   inspect(view.editor().doc().get_value(), content="ab你!")
 }
+
+///|
+test "wide characters are drawn on their own, at their cells" {
+  let view = view_of("a你好b\t!")
+  // Cells of 8 from x = 38: "a" at 0, 你 at 1, 好 at 3, "b" and the tab
+  // (to column 8) and "!" from 5.
+  let scene = scene_of(view, 400.0, 100.0)
+  inspect(
+    scene
+    .split("\n")
+    .filter(l => l.has_prefix("text") && !l.has_prefix("text 14"))
+    .map(s => s.to_owned())
+    .to_array()
+    .join("\n"),
+    content=(
+      #|text 38,0 10x20 "a"
+      #|text 46,0 18x20 "你"
+      #|text 62,0 18x20 "好"
+      #|text 78,0 34x20 "b  !"
+    ),
+  )
+  // The cursor after 好 is at its right edge.
+  view.editor().doc().set_selection(@selection.Pos::new(0, 3))
+  inspect(view.cursor_rect().unwrap().left(), content="78")
+}
