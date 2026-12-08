@@ -17,6 +17,9 @@ pub(all) struct Theme {
   cursor : @primitives.Color
   /// The scroll bars' thumbs.
   scrollbar : @primitives.Color
+  /// A fold's replacement text, and the box behind it.
+  fold : @primitives.Color
+  fold_box : @primitives.Color
   /// The color of a CodeMirror token style, if it has one.
   token : (String) -> @primitives.Color?
 }
@@ -37,6 +40,8 @@ pub fn Theme::light() -> Theme {
     selection: rgb(200, 220, 255),
     cursor: rgb(20, 80, 220),
     scrollbar: @primitives.Color::rgba(0, 0, 0, 80).unwrap(),
+    fold: rgb(0, 0, 238),
+    fold_box: rgb(232, 236, 248),
     token: style => {
       let first = match style.split(" ").next() {
         Some(v) => v.to_owned()

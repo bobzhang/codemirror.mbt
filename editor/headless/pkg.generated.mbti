@@ -82,6 +82,7 @@ pub fn Editor::take_error(Self) -> Error?
 pub fn Editor::type_char(Self, String) -> Bool
 pub fn Editor::viewport_height(Self) -> Double
 pub fn Editor::viewport_width(Self) -> Double
+pub fn Editor::visual_layout(Self, Int32) -> Array[Placed]
 pub impl @commands.CommandHost for Editor
 
 pub(all) struct Metrics {
@@ -91,6 +92,11 @@ pub(all) struct Metrics {
 }
 
 type Ops
+
+pub(all) enum Placed {
+  Run(line~ : Int32, from~ : Int32, to~ : Int32, col~ : Int32)
+  Widget(marker~ : @model.TextMarker, text~ : String, col~ : Int32, cells~ : Int32)
+}
 
 pub struct Session {
   doc : @model.Doc

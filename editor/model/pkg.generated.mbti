@@ -138,6 +138,8 @@ pub fn visual_line_end_no(Doc, Int32) -> Int32
 
 pub fn visual_line_no(Doc, Int32) -> Int32
 
+pub fn visual_pieces(Line) -> Array[VisualPiece]
+
 pub fn widget_height(LineWidget) -> Double
 
 // Errors
@@ -528,6 +530,7 @@ pub struct MarkOptions {
   mut clear_on_enter : Bool
   mut clear_when_empty : Bool
   mut replaced_with : ViewNode?
+  mut replaced_text : String?
   mut widget_node : ViewNode?
   mut handle_mouse_events : Bool
   mut read_only : Bool
@@ -536,7 +539,7 @@ pub struct MarkOptions {
   mut insert_left : Bool
 }
 pub fn MarkOptions::copy(Self) -> Self
-pub fn MarkOptions::new(class_name? : String, css? : String, start_style? : String, end_style? : String, title? : String, attributes? : Map[String, String], inclusive_left? : Bool, inclusive_right? : Bool, select_left? : Bool, select_right? : Bool, is_atomic? : Bool, collapsed? : Bool, clear_on_enter? : Bool, clear_when_empty? : Bool, replaced_with? : ViewNode, handle_mouse_events? : Bool, read_only? : Bool, add_to_history? : Bool, shared? : Bool, insert_left? : Bool) -> Self
+pub fn MarkOptions::new(class_name? : String, css? : String, start_style? : String, end_style? : String, title? : String, attributes? : Map[String, String], inclusive_left? : Bool, inclusive_right? : Bool, select_left? : Bool, select_right? : Bool, is_atomic? : Bool, collapsed? : Bool, clear_on_enter? : Bool, clear_when_empty? : Bool, replaced_with? : ViewNode, replaced_text? : String, handle_mouse_events? : Bool, read_only? : Bool, add_to_history? : Bool, shared? : Bool, insert_left? : Bool) -> Self
 
 pub struct MarkedSpan {
   marker : TextMarker
@@ -632,6 +635,11 @@ pub fn Token::type_(Self) -> String?
 pub type ViewNode
 pub fn ViewNode::node(Self) -> @js.Node
 pub fn ViewNode::of_node(@js.Node) -> Self
+
+pub(all) enum VisualPiece {
+  Shown(Line, Int32, Int32)
+  Collapsed(TextMarker)
+}
 
 // Type aliases
 pub type DocHandler = (Array[DocEvArg]) -> Unit

@@ -91,9 +91,7 @@ fn Editor::line_top(self : Editor, line : Int32) -> Double {
 
 ///|
 fn Editor::x_at(self : Editor, pos : @selection.Pos) -> Double {
-  let text = self.doc().get_line(pos.line).unwrap_or("")
-  column_at(text, pos.ch, self.tab_width()).to_double() *
-  self.metrics.char_width
+  self.column_of(pos).to_double() * self.metrics.char_width
 }
 
 ///|
@@ -139,14 +137,8 @@ pub impl @commands.CommandHost for Editor with fn cursor_box(self, pos) {
 
 ///|
 pub impl @commands.CommandHost for Editor with fn char_box(self, pos) {
-  let text = self.doc().get_line(pos.line).unwrap_or("")
-  let tab = self.tab_width()
-  let start = column_at(text, pos.ch, tab)
-  let width = if pos.ch >= 0 && pos.ch < text.length() {
-    cell_width(text, pos.ch, start, tab)
-  } else {
-    0
-  }
+  let start = self.column_of(pos)
+  let width = self.cells_at(pos, start)
   let top = self.line_top(pos.line)
   @commands.Coords::new(
     start.to_double() * self.metrics.char_width,
@@ -177,47 +169,102 @@ pub impl @commands.CommandHost for Editor with fn hit_test(self, x, y) {
     let len = doc.get_line(last).unwrap_or("").length()
     return @selection.Pos::measured(last, len, None, 1, 1.0)
   }
-  // Through the height tree, so lines folded away take no room.
+  // Through the height tree, so lines folded away take no room; then
+  // along the visual line's pieces.
   let line = @model.line_at_height(doc, y)
-  let text = doc.get_line(line).unwrap_or("")
+  guard doc.get_line_handle(line) is Some(handle) else {
+    return @selection.Pos::measured(line, 0, Some(After), 0, x)
+  }
   let tab = self.tab_width()
   let w = self.metrics.char_width
-  let mut col = 0
-  for i = 0; i < text.length(); i = i + 1 {
-    let cells = cell_width(text, i, col, tab)
-    if cells > 0 {
-      let left = col.to_double() * w
-      let right = (col + cells).to_double() * w
-      if x < right {
-        if left < x {
-          // Inside the box: the nearer side, with the offset from it.
-          return if x - left < right - x {
-            @selection.Pos::measured(line, i, Some(After), 0, x - left)
-          } else {
-            @selection.Pos::measured(
-              line,
-              next_boundary(text, i),
-              Some(Before),
-              0,
-              x - right,
-            )
+  let (placed, _) = self.layout_line_obj(handle)
+  let mut end = @selection.Pos::new(line, 0)
+  let mut end_col = 0
+  for p in placed {
+    match p {
+      Run(line~, from~, to~, col~) => {
+        let text = doc.get_line(line).unwrap_or("")
+        let mut col = col
+        for i in from..<to {
+          let cells = cell_width(text, i, col, tab)
+          if cells > 0 {
+            let left = col.to_double() * w
+            let right = (col + cells).to_double() * w
+            if x < right {
+              if left < x {
+                // Inside the box: the nearer side, with the offset from it.
+                return if x - left < right - x {
+                  @selection.Pos::measured(line, i, Some(After), 0, x - left)
+                } else {
+                  @selection.Pos::measured(
+                    line,
+                    next_boundary(text, i),
+                    Some(Before),
+                    0,
+                    x - right,
+                  )
+                }
+              }
+              // On (or before) the box's start: the boundary before it.
+              let sticky : @selection.Sticky = if i == 0 {
+                After
+              } else {
+                Before
+              }
+              return @selection.Pos::measured(
+                line,
+                i,
+                Some(sticky),
+                0,
+                x - left,
+              )
+            }
+          }
+          col += cells
+        }
+        end = @selection.Pos::new(line, to)
+        end_col = col
+      }
+      Widget(marker~, col~, cells~, ..) => {
+        let left = col.to_double() * w
+        let right = (col + cells).to_double() * w
+        // On a replacement: the nearer end of the range it stands for.
+        if x < right && cells > 0 {
+          match marker.find() {
+            Some((from, to)) =>
+              return if x - left < right - x {
+                @selection.Pos::measured(
+                  from.line,
+                  from.ch,
+                  Some(Before),
+                  0,
+                  x - left,
+                )
+              } else {
+                @selection.Pos::measured(
+                  to.line,
+                  to.ch,
+                  Some(After),
+                  0,
+                  x - right,
+                )
+              }
+            None => ()
           }
         }
-        // On (or before) the box's start: the boundary before it.
-        let sticky : @selection.Sticky = if i == 0 { After } else { Before }
-        return @selection.Pos::measured(line, i, Some(sticky), 0, x - left)
+        end_col = col + cells
       }
     }
-    col += cells
   }
   // Past the end: before it, except on an empty line (the start sticks
   // forwards, as upstream checks first).
+  let empty = end.ch == 0 && end_col == 0
   @selection.Pos::measured(
-    line,
-    text.length(),
-    Some(if text.length() == 0 { After } else { Before }),
+    end.line,
+    end.ch,
+    Some(if empty { After } else { Before }),
     0,
-    x - col.to_double() * w,
+    x - end_col.to_double() * w,
   )
 }
 

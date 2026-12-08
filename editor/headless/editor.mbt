@@ -172,7 +172,7 @@ pub fn Editor::new(
   doc.history().set_undo_depth(200)
   ed.attach_key_map(None)
   ops.after_operation = Some(() => ed.after_operation())
-  ops.width_of = Some(text => column_at(text, text.length(), ed.tab_width()))
+  ops.width_of = Some(line => ed.layout_line_obj(line).1)
   ops.tab_of = Some(() => ed.tab_width())
   ed
 }

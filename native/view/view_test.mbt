@@ -1112,3 +1112,60 @@ test "operations before the view has a size leave the viewport alone" {
   inspect(ed.scroll_top(), content="0")
   inspect(ed.scroll_left(), content="0")
 }
+
+///|
+test "a fold is drawn as the text around it and its replacement" {
+  @go.register()
+  let ed = @headless.Editor::new(
+    "func f() {\n\treturn 1\n}\nnext",
+    mode=@mode.ModeSpec::new("text/x-go"),
+    config=@mode.ModeConfig::new(tab_size=4),
+    metrics={ char_width: 8.0, line_height: 20.0, page_height: 60.0, },
+  )
+  let view = @view.EditorView::new(
+    ed,
+    font_family="Menlo",
+    font_size=14.0,
+    line_height=20.0,
+    char_width=8.0,
+  )
+  view.set_size(200.0, 60.0)
+  ignore(
+    ed
+    .doc()
+    .mark_text(
+      @selection.Pos::new(0, 10),
+      @selection.Pos::new(2, 0),
+      options=@model.MarkOptions::new(replaced_text="\u{2194}"),
+    ),
+  )
+  // Line 0's text, the replacement (on its box) at cell 10, line 2's "}" at
+  // cell 11; then line 3 on the next row, numbered 4.
+  inspect(
+    scene_of(view, 200.0, 60.0)
+    .split("\n")
+    .filter(l => !l.has_prefix("quad 0,0"))
+    .map(s => s.to_owned())
+    .to_array()
+    .join("\n"),
+    content=(
+      #|text 14,0 10x20 "1"
+      #|text 38,0 82x20 "func f() {" runs 0-4
+      #|quad 118,2 8x16 #232,236,248
+      #|text 118,0 10x20 "↔"
+      #|text 126,0 10x20 "}"
+      #|text 14,20 10x20 "4"
+      #|text 38,20 34x20 "next"
+      #|quad 38,2 2x16 #20,80,220
+    ),
+  )
+  // The replacement's halves go to the fold's ends.
+  press(view, @primitives.Point::new(38.0 + 80.0 + 2.0, 10.0).unwrap())
+  inspect(sels(view), content=(
+    #|0:10-0:10 (primary 0)
+  ))
+  press(view, @primitives.Point::new(38.0 + 80.0 + 6.0, 10.0).unwrap())
+  inspect(sels(view), content=(
+    #|2:0-2:0 (primary 0)
+  ))
+}

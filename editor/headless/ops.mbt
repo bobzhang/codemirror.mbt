@@ -58,7 +58,7 @@ struct Ops {
   mut widest : (@model.Line, Int32)?
   /// The tab size the widest line was measured with.
   mut widest_tab : Int32
-  mut width_of : ((String) -> Int32)?
+  mut width_of : ((@model.Line) -> Int32)?
   mut tab_of : (() -> Int32)?
   /// Whether the operation changed the document or the selection (as
   /// upstream's operation's updateInput), which ends an input method's
@@ -528,15 +528,14 @@ impl @model.DocHost for Ops with fn apply_change(self, change, spans) {
 
 ///|
 /// A line's width in cells: none when it is folded into another; for a line
-/// that holds a fold, the width of what it shows.
+/// that holds a fold, the width of its visual line (replacements included).
 fn Ops::line_width(self : Ops, line : @model.Line) -> Int32 {
   if line.height == 0.0 {
     return 0
   }
-  let text = @model.visible_text(line)
   match self.width_of {
-    Some(f) => f(text)
-    None => text.length()
+    Some(f) => f(line)
+    None => @model.line_length(line)
   }
 }
 

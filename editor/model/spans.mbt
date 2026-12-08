@@ -676,23 +676,79 @@ pub fn height_at_line(line_obj : Line) -> Double {
 }
 
 ///|
-/// The text a line shows: from its visual line on, joined across the
-/// collapsed ranges that end later lines onto it (the text `line_length`
-/// counts), or none when it is folded into another line.
+/// A piece of a visual line, as upstream's insertLineContent lays it out:
+/// a line's text between two offsets, or a collapsed range (shown by its
+/// replacement, if it has one).
+pub(all) enum VisualPiece {
+  Shown(Line, Int32, Int32)
+  Collapsed(TextMarker)
+}
+
+///|
+/// The pieces of the visual line `line` is on, in order: from its start,
+/// each line's text up to the outermost collapsed range starting there,
+/// that range, and on from where it ends (on its line, or a later one).
+pub fn visual_pieces(line : Line) -> Array[VisualPiece] {
+  let out = []
+  let mut cur = visual_line(line)
+  let mut pos = 0
+  while true {
+    // The outermost collapsed range starting on `cur` at or after `pos`.
+    let mut best : MarkedSpan? = None
+    match cur.marked_spans {
+      Some(sps) =>
+        for sp in sps {
+          guard sp.marker.opts.collapsed && sp.from is Some(f) && f >= pos else {
+            continue
+          }
+          match best {
+            Some({ from: Some(bf), .. } as b) if bf < f ||
+              (bf == f && compare_collapsed_markers(b.marker, sp.marker) >= 0) =>
+              ()
+            _ => best = Some(sp)
+          }
+        }
+      None => ()
+    }
+    match best {
+      None => {
+        out.push(Shown(cur, pos, cur.text.length()))
+        break
+      }
+      Some(sp) => {
+        out.push(Shown(cur, pos, sp.from.unwrap()))
+        out.push(Collapsed(sp.marker))
+        match sp.to {
+          Some(t) => pos = t
+          None => {
+            let (_, to) = sp.marker.find_line_range().unwrap()
+            cur = to.0
+            pos = to.1
+          }
+        }
+      }
+    }
+  }
+  out
+}
+
+///|
+/// The text a line shows: its visual line's, joined across the collapsed
+/// ranges in it (the text `line_length` counts; replacements not included),
+/// or none when it is folded into another line.
 pub fn visible_text(line : Line) -> String {
   if line.height == 0.0 {
     return ""
   }
-  let mut cur = visual_line(line)
-  let mut text = cur.text
-  while collapsed_span_at_end(cur) is Some(merged) {
-    let (from, to) = merged.find_line_range().unwrap()
-    let cut = text.length() - (cur.text.length() - from.1)
-    cur = to.0
-    text = text.unsafe_view(start=0, end=cut).to_owned() +
-      cur.text.unsafe_view(start=to.1, end=cur.text.length()).to_owned()
+  let out = StringBuilder()
+  for piece in visual_pieces(line) {
+    match piece {
+      Shown(l, from, to) =>
+        out.write_string(l.text.unsafe_view(start=from, end=to).to_owned())
+      Collapsed(_) => ()
+    }
   }
-  text
+  out.to_string()
 }
 
 ///|

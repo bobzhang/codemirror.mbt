@@ -166,30 +166,78 @@ fn EditorView::paint_items(
         font_family=self.font_family,
       ),
     )
-    let line_text = doc.get_line(row.line).unwrap_or("")
-    for piece in line_pieces(line_text, tab, from_col, to_col, max_cells) {
-      // (At least a cell: a piece of marks alone has none.)
-      let w = piece.cells.max(1).to_double() * self.char_width
-      emit(
-        builder.text(
-          rect(
-            left + piece.col.to_double() * self.char_width - sx,
-            row.y,
-            w + 4.0,
-            self.line_height,
-          ),
-          piece.text,
-          self.font_size,
-          theme.text,
-          Left,
-          Center,
-          w,
-          self.line_height,
-          clip,
-          font_family=self.font_family,
-          color_runs=self.color_runs(row.line, piece),
-        ),
-      )
+    // The visual line: the text of the lines it shows, and the
+    // replacements of the ranges folded in it.
+    for placed in self.ed.visual_layout(row.line) {
+      match placed {
+        Run(line~, from~, to~, col~) => {
+          let text = doc.get_line(line).unwrap_or("")
+          for
+            piece in line_pieces(
+              text, from, to, col, tab, from_col, to_col, max_cells,
+            ) {
+            // (At least a cell: a piece of marks alone has none.)
+            let w = piece.cells.max(1).to_double() * self.char_width
+            emit(
+              builder.text(
+                rect(
+                  left + piece.col.to_double() * self.char_width - sx,
+                  row.y,
+                  w + 4.0,
+                  self.line_height,
+                ),
+                piece.text,
+                self.font_size,
+                theme.text,
+                Left,
+                Center,
+                w,
+                self.line_height,
+                clip,
+                font_family=self.font_family,
+                color_runs=self.color_runs(line, piece),
+              ),
+            )
+          }
+        }
+        Widget(text~, col~, cells~, ..) => {
+          if text == "" || col + cells <= from_col || col >= to_col {
+            continue
+          }
+          // As upstream's CodeMirror-foldmarker: the replacement in its own
+          // color, on a light box.
+          let x = left + col.to_double() * self.char_width - sx
+          let w = cells.max(1).to_double() * self.char_width
+          match
+            span(
+              col.to_double() * self.char_width,
+              col.to_double() * self.char_width + w,
+            ) {
+            Some((x0, x1)) =>
+              emit(
+                builder.quad(
+                  rect(x0, row.y + 2.0, x1 - x0, self.line_height - 4.0),
+                  theme.fold_box,
+                ),
+              )
+            None => ()
+          }
+          emit(
+            builder.text(
+              rect(x, row.y, w + 4.0, self.line_height),
+              text,
+              self.font_size,
+              theme.fold,
+              Left,
+              Center,
+              w,
+              self.line_height,
+              clip,
+              font_family=self.font_family,
+            ),
+          )
+        }
+      }
     }
   }
   // The input method's composed text, underlined.
@@ -286,14 +334,18 @@ priv struct Piece {
 }
 
 ///|
-/// The text drawn for a line, in pieces that land on the layout's cells:
-/// tabs as spaces to the next stop, and each wide character (which a font
-/// draws at its own width) a piece of its own, at its column. Only the cells
-/// from `from_col` to `to_col` are drawn (a character partly in them whole),
-/// and a piece is at most `max_cells` wide and 4000 UTF-8 bytes long, as
-/// gpui.mbt draws them.
+/// The text drawn for a line from `start` to `end` (placed at cell
+/// `start_col` of its visual line), in pieces that land on the layout's
+/// cells: tabs as spaces to the next stop, and each wide character (which a
+/// font draws at its own width) a piece of its own, at its column. Only the
+/// cells from `from_col` to `to_col` are drawn (a character partly in them
+/// whole), and a piece is at most `max_cells` wide and 4000 UTF-8 bytes
+/// long, as gpui.mbt draws them.
 fn line_pieces(
   text : String,
+  start : Int32,
+  end : Int32,
+  start_col : Int32,
   tab : Int32,
   from_col : Int32,
   to_col : Int32,
@@ -305,8 +357,8 @@ fn line_pieces(
   }
   let mut cur : Piece? = None
   let mut wide_open = false
-  let mut col = 0
-  for i in 0..<text.length() {
+  let mut col = start_col
+  for i in start..<end {
     let unit = text.code_unit_at(i)
     let cells = @headless.cell_width(text, i, col, tab)
     if col >= to_col && cells > 0 {
@@ -315,7 +367,7 @@ fn line_pieces(
     // Left of the view (with the marks on it): not drawn.
     // (A mark at the line's start is drawn when the line is not scrolled.)
     if (cells > 0 && col + cells <= from_col) ||
-      (cells == 0 && cur is None && (from_col > 0 || col > 0)) {
+      (cells == 0 && cur is None && (from_col > 0 || col > 0 || i > 0)) {
       col += cells
       continue
     }
