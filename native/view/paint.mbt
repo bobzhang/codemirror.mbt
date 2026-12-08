@@ -154,7 +154,12 @@ fn EditorView::paint_items(
     let number = (row.line + 1).to_string()
     emit(
       builder.text(
-        rect(0.0, row.y, self.gutter_width() - 8.0, self.line_height),
+        rect(
+          0.0,
+          row.y,
+          self.gutter_width() - 8.0 - self.fold_column(),
+          self.line_height,
+        ),
         number,
         self.font_size,
         theme.line_number,
@@ -166,6 +171,38 @@ fn EditorView::paint_items(
         font_family=self.font_family,
       ),
     )
+    // Its fold marker (upstream's foldgutter: open where a fold can start,
+    // folded where one does).
+    if self.fold_gutter {
+      let marker = match self.ed.fold_mark(row.line) {
+        CanFold => Some("\u{25BE}")
+        Folded => Some("\u{25B8}")
+        NoFold => None
+      }
+      match marker {
+        Some(m) =>
+          emit(
+            builder.text(
+              rect(
+                self.gutter_width() - self.fold_column(),
+                row.y,
+                self.fold_column(),
+                self.line_height,
+              ),
+              m,
+              self.font_size,
+              theme.line_number,
+              Center,
+              Center,
+              self.char_width,
+              self.line_height,
+              None,
+              font_family=self.font_family,
+            ),
+          )
+        None => ()
+      }
+    }
     // The visual line: the text of the lines it shows, and the
     // replacements of the ranges folded in it.
     for placed in self.ed.visual_layout(row.line) {

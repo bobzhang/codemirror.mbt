@@ -95,3 +95,71 @@ fn install_fold_commands() -> Unit {
   define_command("foldAll", ed => ed.each_line_fold(Fold))
   define_command("unfoldAll", ed => ed.each_line_fold(Unfold))
 }
+
+///|
+/// What a fold gutter shows for a line (upstream's foldgutter markers).
+pub(all) enum FoldMark {
+  /// Nothing to fold here.
+  NoFold
+  /// A range can be folded from this line (upstream's indicatorOpen).
+  CanFold
+  /// A fold starts on this line (upstream's indicatorFolded).
+  Folded
+}
+
+///|
+/// The fold that starts on line `line`, if any (upstream's isFolded in
+/// foldgutter).
+fn Editor::fold_starting(self : Editor, line : Int32) -> @model.TextMarker? {
+  let doc = self.doc()
+  for
+    m in doc.find_marks(
+      @selection.Pos::new(line, 0),
+      @selection.Pos::new(line + 1, 0),
+    ) {
+    if m.opts.is_fold && m.find_side(-1) is Some(from) && from.line == line {
+      return Some(m)
+    }
+  }
+  None
+}
+
+///|
+/// The fold gutter's marker for line `line`: folded where a fold starts,
+/// else foldable where the mode's finders find a range from the line's
+/// start (as upstream's updateFoldInfo). Whether a line is foldable is
+/// kept until the document changes.
+pub fn Editor::fold_mark(self : Editor, line : Int32) -> FoldMark {
+  if self.fold_starting(line) is Some(_) {
+    return Folded
+  }
+  let at = (self.ops.changes, self.session.mode_gen)
+  if self.foldable_at != at {
+    self.foldable.clear()
+    self.foldable_at = at
+  }
+  let can = match self.foldable.get(line) {
+    Some(b) => b
+    None => {
+      let b = @folding.auto_finder(self, @selection.Pos::new(line, 0))
+        is Some(_)
+      self.foldable[line] = b
+      b
+    }
+  }
+  if can {
+    CanFold
+  } else {
+    NoFold
+  }
+}
+
+///|
+/// A click on line `line`'s fold marker (upstream's onGutterClick): unfold
+/// the fold starting there, or fold from the line's start.
+pub fn Editor::toggle_fold_line(self : Editor, line : Int32) -> Unit {
+  match self.fold_starting(line) {
+    Some(m) => m.clear()
+    None => self.fold_code(@selection.Pos::new(line, 0))
+  }
+}

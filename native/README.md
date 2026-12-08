@@ -36,9 +36,15 @@ viewport:
   `calculateScrollPos` does on both axes. The widest line is tracked as
   upstream's `display.maxLine`.
 
-Lines are drawn whole: text folded away within a line (a collapsed range
-that starts or ends mid-line) is still drawn, as the layout does not yet
-know about it.
+- **Folding.** Each row is a visual line: the text before a collapsed
+  range, its replacement (`replaced_text`, "↔" for folds) on a light box,
+  and the text after it, laid out by the headless editor so the cursor,
+  clicks, motion and scrolling step over folds. The fold finders are
+  portable (`editor/folding`: brace, import, include, indent, comment,
+  markdown; the mode's `fold` property picks them), with upstream's fold
+  commands (`toggleFold`, `foldAll`, ...). An optional fold gutter shows ▾
+  where a fold can start and ▸ where one does; a click toggles it, and a
+  click in the gutter never moves the cursor, as upstream.
 
 `spike/` is the shell: it puts the view in a gpui.mbt window, passes it the
 window's events and size, presents what it paints, and takes typed text
@@ -61,9 +67,10 @@ cd native
 `--smoke` instead runs a scripted session through gpui.mbt's test hooks
 (keys, clicks and compositions posted to the window: four lines down, End,
 typing, Enter, Cmd-Z, three Shift-Lefts, a click, composing "你好", a double
-and a triple click, two PageDowns, End on a long line) and saves a frame
-after each stage in `build/smoke/`. The test hooks post plain clicks only;
-modifiers, drags, scroll bars and the wheel are covered by the view's tests.
+and a triple click, two PageDowns, End on a long line, a fold by Ctrl-Q and
+one from the fold gutter) and saves a frame after each stage in
+`build/smoke/`. The test hooks post plain clicks only; modifiers, drags,
+scroll bars and the wheel are covered by the view's tests.
 
 ## What the spike showed
 
@@ -85,6 +92,9 @@ modifiers, drags, scroll bars and the wheel are covered by the view's tests.
   (`set_text_composition`); otherwise a window gets raw key presses only.
 - gpui.mbt rasterizes every text item each frame (no glyph cache); its text
   items are single-line, at most 32 points and 4096 UTF-8 bytes, in grayscale.
+- **Control shortcuts (gpui.mbt change).** With text input on, gpui.mbt
+  offered every key to AppKit's text system, which drops Control chords it
+  does not bind (such as ⌃Q): the branch passes those on as key presses.
 - **Toolchain.** moon 0.1.20261207 wants packages that configure `link` to
   declare `pkgtype`; the gpui.mbt branch declares its four as libraries.
 - gpui.mbt reports AppKit's `scrollingDeltaY` as is: pixels from a trackpad,
@@ -97,10 +107,8 @@ modifiers, drags, scroll bars and the wheel are covered by the view's tests.
    (both done on the local branch `codemirror/text-font-family`, drawn on
    macOS; the spike uses them for Menlo and Go highlighting).
 2. A native view package (`view/`): painting with token colors, scrolling
-   (both axes, scroll bars, autoscroll), mouse selection and input-method
-   composition are done; still to come: folding (visual lines with
-   collapsed ranges and widgets, the fold addon made portable, a fold
-   gutter).
+   (both axes, scroll bars, autoscroll), mouse selection, input-method
+   composition and code folding are done.
 3. Real text measurement for proportional fonts, wide characters and bidi,
    behind the `CommandHost` contract, replacing the monospace grid where
    needed.

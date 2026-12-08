@@ -73,6 +73,8 @@ pub struct EditorView {
   /// scroll bars).
   mut width : Double
   mut height : Double
+  /// Whether the gutter has a fold markers' column.
+  fold_gutter : Bool
   /// Whether the host has given the view a size yet (until then the
   /// editor's viewport is left as it was made).
   priv mut sized : Bool
@@ -91,6 +93,7 @@ pub fn EditorView::new(
   line_height~ : Double,
   char_width~ : Double,
   theme~ : Theme = Theme::light(),
+  fold_gutter~ : Bool = false,
 ) -> EditorView {
   let view = {
     ed,
@@ -102,6 +105,7 @@ pub fn EditorView::new(
     width: 0.0,
     height: 0.0,
     sized: false,
+    fold_gutter,
     drag: None,
     thumb: None,
   }
@@ -122,7 +126,40 @@ pub fn EditorView::editor(self : EditorView) -> @headless.Editor {
 fn EditorView::gutter_width(self : EditorView) -> Double {
   let doc = self.ed.doc()
   let digits = (doc.first_line() + doc.line_count()).to_string().length()
-  digits.max(2).to_double() * self.char_width + 16.0
+  digits.max(2).to_double() * self.char_width + 16.0 + self.fold_column()
+}
+
+///|
+/// The width of the fold markers' column, right of the line numbers (none
+/// without a fold gutter).
+fn EditorView::fold_column(self : EditorView) -> Double {
+  if self.fold_gutter {
+    self.char_width + 8.0
+  } else {
+    0.0
+  }
+}
+
+///|
+/// A press in the gutter, as upstream's clickInGutter: on a fold marker's
+/// column, the fold there toggles; it never moves the cursor. Whether the
+/// press was in the gutter.
+fn EditorView::press_gutter(
+  self : EditorView,
+  point : @primitives.Point,
+) -> Bool {
+  let gutter = self.gutter_width()
+  if point.x() >= gutter {
+    return false
+  }
+  if self.fold_gutter && point.x() >= gutter - self.fold_column() {
+    let doc = self.ed.doc()
+    let y = point.y() + self.ed.scroll_top()
+    if y >= 0.0 && y < doc.height() {
+      self.ed.toggle_fold_line(@model.line_at_height(doc, y))
+    }
+  }
+  true
 }
 
 ///|
@@ -306,7 +343,7 @@ fn EditorView::input(self : EditorView, event : @primitives.InputEvent) -> Bool 
     PointerButtonPressed(position~, button=Primary, modifiers~) => {
       self.ed.set_shift(modifiers.shift())
       self.thumb = None
-      if self.press_bar(position) {
+      if self.press_bar(position) || self.press_gutter(position) {
         // A gesture whose release was lost is over.
         self.end_drag()
       } else {
@@ -318,7 +355,7 @@ fn EditorView::input(self : EditorView, event : @primitives.InputEvent) -> Bool 
       self.ed.set_shift(modifiers.shift())
       // As upstream's clickRepeat: a fourth click starts over.
       self.thumb = None
-      if self.press_bar(position) {
+      if self.press_bar(position) || self.press_gutter(position) {
         self.end_drag()
       } else {
         self.press(position, modifiers, (click_count - 1) % 3 + 1)

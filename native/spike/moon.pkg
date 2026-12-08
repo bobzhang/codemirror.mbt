@@ -1,5 +1,6 @@
 import {
   "bobzhang/codemirror/headless",
+  "bobzhang/codemirror/commands",
   "bobzhang/codemirror/selection",
   "bobzhang/codemirror-native/view",
   "bobzhang/codemirror/mode",

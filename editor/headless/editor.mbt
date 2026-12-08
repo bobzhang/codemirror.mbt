@@ -77,6 +77,10 @@ pub struct Editor {
   /// viewport there (as upstream updates its scroll bars first).
   priv mut before_scroll : (() -> Unit)?
   priv mut in_before_scroll : Bool
+  /// Which lines a fold can start from, and the change count and mode
+  /// generation it was found at (see `fold_mark`).
+  priv foldable : Map[Int32, Bool]
+  priv mut foldable_at : (Int32, Int32)
   /// The height of the part of the document a host shows (page motion moves
   /// by it and scrolls it). How far it is scrolled is the document's
   /// `scroll_top`.
@@ -166,6 +170,8 @@ pub fn Editor::new(
     composing: None,
     before_scroll: None,
     in_before_scroll: false,
+    foldable: {},
+    foldable_at: (-1, -1),
     viewport_height: metrics.page_height,
     viewport_width: 1.0e12,
   }

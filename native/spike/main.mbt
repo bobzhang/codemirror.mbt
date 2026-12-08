@@ -101,7 +101,8 @@ struct Spike {
 /// the frame shown.
 priv enum SmokeStep {
   Press(@primitives.Key, @primitives.Modifiers)
-  Click(Double, Double, Int32)
+  /// A click (of a count) at a point found when the step runs.
+  Click(() -> (Double, Double), Int32)
   Compose(@primitives.CompositionEvent)
   Capture(String)
 }
@@ -139,7 +140,8 @@ fn Smoke::tick(self : Smoke) -> @app.EventOutcome {
         println("smoke: posting a key failed: \{describe(e)}")
         return @app.EventOutcome::exit()
       }
-    Click(x, y, count) => {
+    Click(at, count) => {
+      let (x, y) = at()
       let point = @primitives.Point::new(x, y).unwrap()
       if self.host.post_test_click_count(self.window, point, count) is Err(e) {
         println("smoke: posting a click failed: \{describe(e)}")
@@ -254,12 +256,19 @@ fn main {
         metrics={ char_width: cell, line_height, page_height: 600.0, },
       )
       ed.set_key_map("macDefault")
+      // Ctrl-Q folds and unfolds, as upstream's folding demo binds it.
+      ed.add_key_map(
+        @commands.normalize_key_map(
+          @commands.KeyMap::new({ "Ctrl-Q": @commands.Cmd("toggleFold") }),
+        ),
+      )
       let view = @view.EditorView::new(
         ed,
         font_family~,
         font_size~,
         line_height~,
         char_width=cell,
+        fold_gutter=true,
       )
       let title = "CodeMirror on gpui.mbt (spike)"
       match host.create_window(title, 900.0, 600.0) {
@@ -301,8 +310,9 @@ fn describe(e : @diagnostics.FrameworkError) -> String {
 ///|
 /// The scripted run (`--smoke`): four lines down, to the line end, typing,
 /// an undo, a selection by Shift-Left, a click, an input method's
-/// composition, a double and a triple click, paging down, and the end of a
-/// long line; a frame after each.
+/// composition, a double and a triple click, paging down, the end of a long
+/// line, and folds (Ctrl-Q, and a click on a fold marker); a frame after
+/// each.
 fn smoke_script(
   host : @macos.Host,
   window : @platform.WindowId,
@@ -321,12 +331,34 @@ fn smoke_script(
     alt=false,
     meta=true,
   )
-  // A click a little right of and below a position's cursor (the view starts
-  // unscrolled, and the clicks come before the paging).
+  // A click a little right of and below a position's cursor (where it is
+  // when the click is posted).
   let click = (line : Int32, ch : Int32, count : Int32) => {
-    let p = view.point_of(@selection.Pos::new(line, ch))
-    Click(p.x() + 2.0, p.y() + line_height / 2.0, count)
+    Click(
+      () => {
+        let p = view.point_of(@selection.Pos::new(line, ch))
+        (p.x() + 2.0, p.y() + line_height / 2.0)
+      },
+      count,
+    )
   }
+  // A click on a line's fold marker: the middle of the column left of the
+  // text (the text starts 6 past the gutter; the column is a cell and 8).
+  let fold_click = (line : Int32) => {
+    Click(
+      () => {
+        let p = view.point_of(@selection.Pos::new(line, 0))
+        (p.x() - 6.0 - (view.char_width + 8.0) / 2.0, p.y() + line_height / 2.0)
+      },
+      1,
+    )
+  }
+  let ctrl = @primitives.Modifiers::new(
+    shift=false,
+    control=true,
+    alt=false,
+    meta=false,
+  )
   let dir = @env.get_env_var("GPUI_SMOKE_DIR").unwrap_or("./")
   let steps : Array[SmokeStep] = [
     Capture("01-start"),
@@ -369,6 +401,21 @@ fn smoke_script(
     Press(ArrowDown, cmd),
     Press(End, none),
     Capture("12-scrolled-right"),
+    // Back to the top, to `func main() {`, folded with Ctrl-Q.
+    Press(ArrowUp, cmd),
+    Press(ArrowDown, none),
+    Press(ArrowDown, none),
+    Press(ArrowDown, none),
+    Press(ArrowDown, none),
+    Press(ArrowDown, none),
+    Press(ArrowDown, none),
+    Press(ArrowDown, none),
+    Press(ArrowDown, none),
+    Press(Character("q"), ctrl),
+    Capture("13-folded"),
+    // `func fib` folded from its marker in the gutter.
+    fold_click(16),
+    Capture("14-gutter-folded"),
   ]
   { host, window, dir, steps, at: 0, wait: 10, }
 }

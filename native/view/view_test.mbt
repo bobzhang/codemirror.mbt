@@ -98,9 +98,10 @@ test "a click places the cursor, a drag selects" {
   // Moving with the button up changes nothing.
   inspect(drag_to(view, at(3, 0.0)), content="false")
   inspect(sels(view), content="1:3-0:2 (primary 0)")
-  // Left of the text (the gutter) is column 0; past a line's end, its end.
+  // A press in the gutter leaves the selection (upstream's clickInGutter);
+  // past a line's end goes to its end.
   press(view, @primitives.Point::new(10.0, 50.0).unwrap())
-  inspect(sels(view), content="2:0-2:0 (primary 0)")
+  inspect(sels(view), content="1:3-0:2 (primary 0)")
   press(view, at(2, 30.0))
   inspect(sels(view), content="2:7-2:7 (primary 0)")
 }
@@ -1161,11 +1162,66 @@ test "a fold is drawn as the text around it and its replacement" {
   )
   // The replacement's halves go to the fold's ends.
   press(view, @primitives.Point::new(38.0 + 80.0 + 2.0, 10.0).unwrap())
-  inspect(sels(view), content=(
-    #|0:10-0:10 (primary 0)
-  ))
+  inspect(
+    sels(view),
+    content=(
+      #|0:10-0:10 (primary 0)
+    ),
+  )
   press(view, @primitives.Point::new(38.0 + 80.0 + 6.0, 10.0).unwrap())
-  inspect(sels(view), content=(
-    #|2:0-2:0 (primary 0)
-  ))
+  inspect(
+    sels(view),
+    content=(
+      #|2:0-2:0 (primary 0)
+    ),
+  )
+}
+
+///|
+test "the fold gutter shows where folds can start and toggles them" {
+  @go.register()
+  let ed = @headless.Editor::new(
+    "func f() {\n\treturn 1\n}\nx",
+    mode=@mode.ModeSpec::new("text/x-go"),
+    metrics={ char_width: 8.0, line_height: 20.0, page_height: 80.0, },
+  )
+  let view = @view.EditorView::new(
+    ed,
+    font_family="Menlo",
+    font_size=14.0,
+    line_height=20.0,
+    char_width=8.0,
+    fold_gutter=true,
+  )
+  view.set_size(200.0, 80.0)
+  // The gutter: two digits (16) + 16, and a column of 16 for the markers.
+  let markers = () => {
+    scene_of(view, 200.0, 80.0)
+    .split("\n")
+    .filter(l => l.contains("\u{25BE}") || l.contains("\u{25B8}"))
+    .map(s => s.to_owned())
+    .to_array()
+    .join("\n")
+  }
+  inspect(
+    markers(),
+    content=(
+      #|text 35,0 10x20 "▾"
+    ),
+  )
+  // A click on the marker folds; on the folded marker, unfolds.
+  press(view, @primitives.Point::new(40.0, 10.0).unwrap())
+  release(view, @primitives.Point::new(40.0, 10.0).unwrap())
+  inspect(
+    markers(),
+    content=(
+      #|text 35,0 10x20 "▸"
+    ),
+  )
+  inspect(ed.is_folded(@selection.Pos::new(0, 10)), content="true")
+  press(view, @primitives.Point::new(40.0, 10.0).unwrap())
+  release(view, @primitives.Point::new(40.0, 10.0).unwrap())
+  inspect(ed.is_folded(@selection.Pos::new(0, 10)), content="false")
+  // The selection never moved.
+  inspect(sels(view), content="0:0-0:0 (primary 0)")
 }
