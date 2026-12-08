@@ -23,8 +23,9 @@ viewport:
 - **Mouse** selection as upstream's `leftButtonSelect`: click, Shift-click to
   extend, Cmd-click to add a range (or remove a cursor), double and triple
   clicks for words and lines, Alt for a rectangle, and dragging by the same
-  unit. Dragging selected text to move it is not supported. As upstream, a drag after a Cmd-click
-  that removed a cursor replaces the range at the removed cursor's index.
+  unit. Dragging selected text to move it is not supported. As upstream, a
+  drag after a Cmd-click that removed a cursor replaces the range at the
+  removed cursor's index.
 - **Scrolling** by the wheel (both axes), by overlay scroll bars (drag a
   thumb, or press the track to page), and while a drag holds the pointer
   above or below the view (20 every 50 ms, as upstream; the host calls
@@ -78,13 +79,14 @@ scroll bars and the wheel are covered by the view's tests.
   selection, typing through AppKit's text input, newline-and-indent and undo
   all behave as in the browser, and the monospace layout lines up with
   CoreText's Menlo glyphs.
+- **gpui.mbt fork.** The submodule follows the `codemirror` branch of a fork,
+  [bobzhang/gpui.mbt](https://github.com/bobzhang/gpui.mbt), which carries
+  what the editor needs on top of upstream's gpui.mbt (remote `upstream` in
+  the submodule).
 - **Font (gpui.mbt change).** gpui.mbt drew scene text only in the system
-  sans face. The submodule points at a local gpui.mbt branch,
-  `codemirror/text-font-family`, that adds an optional `font_family` to scene
-  text items (and color runs, for highlighting) and draws them on macOS; the
-  spike draws in Menlo, colored by token. The branch is
-  not upstream yet, so a fresh clone cannot fetch that commit until it is
-  proposed and merged there.
+  sans face. The fork adds an optional `font_family` to scene text items
+  (and color runs, for highlighting) and draws them on macOS; the spike
+  draws in Menlo, colored by token.
 - **Startup order.** Measuring text with CoreText before the AppKit host has
   started corrupted the system font state, and creating the window then
   crashed. Measure after `Host::start`.
@@ -103,9 +105,9 @@ scroll bars and the wheel are covered by the view's tests.
 
 ## D6 plan
 
-1. Upstream to gpui.mbt: the font family and color runs on scene text items
-   (both done on the local branch `codemirror/text-font-family`, drawn on
-   macOS; the spike uses them for Menlo and Go highlighting).
+1. gpui.mbt changes (the font family and color runs on scene text items,
+   Control chords, the toolchain's `pkgtype`): kept on the fork's
+   `codemirror` branch; the fork can be published as a module of its own.
 2. A native view package (`view/`): painting with token colors, scrolling
    (both axes, scroll bars, autoscroll), mouse selection, input-method
    composition and code folding are done.
