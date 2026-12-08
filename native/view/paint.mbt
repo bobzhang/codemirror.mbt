@@ -70,6 +70,7 @@ fn EditorView::paint_items(
   self : EditorView,
   builder : @scene.SceneBuilder,
 ) -> Unit raise Refused {
+  self.sync_viewport()
   let doc = self.ed.doc()
   let theme = self.theme
   let height = self.height
@@ -311,7 +312,9 @@ fn line_pieces(
       break
     }
     // Left of the view (with the marks on it): not drawn.
-    if (cells > 0 && col + cells <= from_col) || (cells == 0 && cur is None) {
+    // (A mark at the line's start is drawn when the line is not scrolled.)
+    if (cells > 0 && col + cells <= from_col) ||
+      (cells == 0 && cur is None && (from_col > 0 || col > 0)) {
       col += cells
       continue
     }
@@ -320,12 +323,18 @@ fn line_pieces(
       text.code_unit_at(i + 1).is_trailing_surrogate()
     // What the unit adds: a tab its spaces (up to the view's edge), a
     // surrogate pair four bytes on its first half.
-    let spaces = if unit == '\t' { cells.min(to_col - col) } else { 0 }
+    let spaces = if unit == '\t' {
+      cells.min(to_col - col).min(max_cells)
+    } else {
+      0
+    }
     let bytes = if unit == '\t' {
       spaces
     } else if paired {
       4
-    } else if unit.is_trailing_surrogate() {
+    } else if unit.is_trailing_surrogate() &&
+      i > 0 &&
+      text.code_unit_at(i - 1).is_leading_surrogate() {
       0
     } else if unit.to_int() < 0x80 {
       1

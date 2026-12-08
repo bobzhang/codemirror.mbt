@@ -227,3 +227,85 @@ test "scroll calls in an operation queue with its other requests" {
   })
   inspect(ed.scroll_top(), content="520")
 }
+
+///|
+test "horizontal scrolling: widest line, showing positions, the top left" {
+  // Cells of 8 and a 100-wide text area.
+  let ed = @headless.Editor::new("short\n" + "x".repeat(50) + "\nend", metrics={
+    char_width: 8.0,
+    line_height: 20.0,
+    page_height: 60.0,
+  })
+  ed.set_viewport(width=100.0, height=60.0)
+  // The widest line, with a cell for the cursor: 51 * 8.
+  inspect(ed.content_width(), content="408")
+  ed.set_scroll_left(1000.0)
+  inspect(ed.scroll_left(), content="308")
+  // Showing a position left of the view: to 10 before it (0 when within 10
+  // of the start).
+  ed.doc().set_selection(@selection.Pos::new(1, 20))
+  inspect(ed.scroll_left(), content="150")
+  ed.doc().set_selection(@selection.Pos::new(1, 1))
+  inspect(ed.scroll_left(), content="0")
+  // Right of the view: to show it with 10 to spare.
+  ed.doc().set_selection(@selection.Pos::new(1, 30))
+  inspect(
+    ed.scroll_left(),
+    content=(
+      #|150
+    ),
+  )
+  // In an operation, a horizontal scroll queues with the rest.
+  ed.operation(() => {
+    ed.doc().set_selection(@selection.Pos::new(1, 50))
+    ed.set_scroll_left(0.0)
+  })
+  inspect(ed.scroll_left(), content="0")
+  // A new value: the top left.
+  ed.set_scroll_left(200.0)
+  ed.doc().set_value("x".repeat(80))
+  inspect(ed.scroll_left(), content="0")
+}
+
+///|
+test "the widest line follows edits, folds and the tab size" {
+  let ed = @headless.Editor::new(
+    "short\n" + "x".repeat(20) + "\n" + "y".repeat(10) + "\n\t\ta",
+    config=@mode.ModeConfig::new(tab_size=4),
+    metrics={ char_width: 1.0, line_height: 20.0, page_height: 60.0, },
+  )
+  // Widths count the cursor's cell.
+  inspect(ed.content_width(), content="21")
+  // A line made wider wins.
+  ed.doc().replace_range("z".repeat(30), @selection.Pos::new(0, 5))
+  inspect(ed.content_width(), content="36")
+  // The widest line shortened: found again.
+  ed
+  .doc()
+  .replace_range("", @selection.Pos::new(0, 0), to=@selection.Pos::new(0, 35))
+  inspect(ed.content_width(), content="21")
+  // Folded away, the widest line no longer counts; unfolded, it does.
+  let fold = ed
+    .doc()
+    .mark_text(
+      @selection.Pos::new(0, 0),
+      @selection.Pos::new(2, 0),
+      options=@model.MarkOptions::new(collapsed=true),
+    )
+  inspect(
+    ed.content_width(),
+    content=(
+      #|11
+    ),
+  )
+  fold.clear()
+  inspect(ed.content_width(), content="21")
+  // Another tab size measures again: "\t\ta" at 16 is 33 cells.
+  ed
+  .session()
+  .set_mode(
+    @mode.ModeSpec::new("null"),
+    config=@mode.ModeConfig::new(tab_size=16),
+  )
+  inspect(ed.content_width(), content="34")
+}

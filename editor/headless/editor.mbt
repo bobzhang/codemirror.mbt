@@ -71,10 +71,8 @@ pub struct Editor {
   /// The last error a key's command raised (other than `Pass`), which
   /// stopped that key's dispatch.
   mut last_error : Error?
-  /// The input method's composition in progress, if any, and whether its
-  /// own operation is running.
+  /// The input method's composition in progress, if any.
   priv mut composing : Composing?
-  priv mut in_compose : Bool
   /// The height of the part of the document a host shows (page motion moves
   /// by it and scrolls it). How far it is scrolled is the document's
   /// `scroll_top`.
@@ -161,7 +159,6 @@ pub fn Editor::new(
     detaching: None,
     last_error: None,
     composing: None,
-    in_compose: false,
     viewport_height: metrics.page_height,
     viewport_width: 1.0e12,
   }
@@ -179,9 +176,7 @@ pub fn Editor::new(
 /// against the offsets so far), which are kept within the (possibly
 /// smaller) document.
 fn Editor::after_operation(self : Editor) -> Unit {
-  if self.ops.touched {
-    self.compose_reset()
-  }
+  let touched = self.ops.touched
   let requests = self.ops.scroll_requests.copy()
   self.ops.scroll_requests.clear()
   let mut top = self.scroll_top()
@@ -202,6 +197,12 @@ fn Editor::after_operation(self : Editor) -> Unit {
     }
   }
   self.apply_scroll(top, left)
+  // Then, as upstream's input.reset after an operation that moved on: an
+  // input method's composition starts afresh (clearing its mark is an
+  // operation of its own, so it comes last).
+  if touched {
+    self.compose_reset()
+  }
 }
 
 ///|
@@ -671,7 +672,7 @@ fn Editor::clamp_scroll_x(self : Editor, left : Double) -> Double {
 ///|
 /// The width of the widest line, with room for a cursor after it.
 pub fn Editor::content_width(self : Editor) -> Double {
-  (self.ops.widest_cells(self.session.doc) + 1).to_double() *
+  (self.ops.widest_cells(self.session.doc, self.tab_width()) + 1).to_double() *
   self.metrics.char_width
 }
 

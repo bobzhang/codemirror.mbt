@@ -726,57 +726,50 @@ test "a rectangle dragged above the first line keeps its column" {
   inspect(
     sels(view),
     content=(
-      #|0:5-0:10 1:5-1:10 (primary 0)
+      #|0:5-0:5 1:5-1:5 (primary 0)
     ),
   )
+  // Above it, past the first line's end: columns past its end (the first
+  // line reaches 10, the second too).
+  ignore(
+    drag_to(view, @primitives.Point::new(38.0 + 8.0 * 12.0, -10.0).unwrap()),
+  )
+  inspect(sels(view), content="0:5-0:10 1:5-1:10 (primary 0)")
 }
 
 ///|
-test "a drag held below the view keeps scrolling" {
+test "a drag held below the view keeps scrolling, as upstream's timeouts" {
   let text = Array::makei(30, i => "line \{i}").join("\n")
-  // 30 lines of 20 in a 100-tall view: scrolls from 0 to 500.
+  // 30 lines of 20 (600) in a 100-tall view.
   let view = view_of(text)
   let ed = view.editor()
   press(view, at(1, 1.0))
-  // Below the view: the drag extends to the line under the pointer, which
-  // scrolls it into view.
+  // Below the view (y 130): the selection extends to the line there (6),
+  // which scrolls it into view.
   let below = @primitives.Point::new(38.0 + 8.0, 130.0).unwrap()
-  ignore(drag_to(view, below))
-  inspect(
-    sels(view),
-    content=(
-      #|1:1-6:1 (primary 0)
-    ),
-  )
-  inspect(
-    ed.scroll_top(),
-    content=(
-      #|40
-    ),
-  )
-  // Held there, it scrolls 20 every 50 ms, and the selection follows.
-  inspect(view.tick(1000.0), content="true")
-  inspect(view.tick(1020.0), content="false")
-  inspect(view.tick(1050.0), content="true")
-  inspect(
-    ed.scroll_top(),
-    content=(
-      #|160
-    ),
-  )
-  inspect(
-    sels(view),
-    content=(
-      #|1:1-12:1 (primary 0)
-    ),
-  )
+  inspect(drag_to(view, below), content="true")
+  inspect(sels(view), content="1:1-6:1 (primary 0)")
+  inspect(ed.scroll_top(), content="40")
+  // Line 6 was out of view: 150 ms on (counted from the first tick), the
+  // drag looks again, reaching line 8 and scrolling to it.
+  inspect(view.tick(1000.0), content="false")
+  inspect(view.tick(1100.0), content="false")
+  inspect(view.tick(1150.0), content="true")
+  inspect(sels(view), content="1:1-8:1 (primary 0)")
+  inspect(ed.scroll_top(), content="80")
+  // And so on while it is held.
+  ignore(view.tick(1200.0))
+  inspect(view.tick(1350.0), content="true")
+  inspect(sels(view), content="1:1-10:1 (primary 0)")
   // Released, it stops.
   release(view, below)
-  inspect(view.tick(2000.0), content="false")
-  // Within the view, ticks do nothing.
+  ignore(view.tick(2000.0))
+  inspect(view.tick(3000.0), content="false")
+  // Within the view, nothing is scheduled.
   press(view, at(1, 1.0))
   ignore(drag_to(view, at(2, 1.0)))
-  inspect(view.tick(3000.0), content="false")
+  ignore(view.tick(4000.0))
+  inspect(view.tick(5000.0), content="false")
 }
 
 ///|
@@ -833,4 +826,135 @@ test "scroll bars: thumbs, dragging them, paging by the track" {
   let short = view_of("ab", width=200.0, height=100.0)
   press(short, @primitives.Point::new(195.0, 10.0).unwrap())
   inspect(sels(short), content="0:2-0:2 (primary 0)")
+}
+
+///|
+test "an edit that brings in a scroll bar does not break painting" {
+  // Five short lines fill a 200 by 100 view: no bars.
+  let view = view_of("a\nb\nc\nd\ne", width=200.0, height=100.0)
+  // A line wider than the text area, without a resize: the horizontal bar
+  // takes 10 of the height, so the vertical bar comes too.
+  view.editor().doc().replace_range("x".repeat(25), @selection.Pos::new(0, 1))
+  let scene = scene_of(view, 200.0, 100.0)
+  inspect(
+    scene
+    .split("\n")
+    .filter(l => l.has_suffix("#0,0,0"))
+    .map(s => s.to_owned())
+    .to_array()
+    .join("\n"),
+    content=(
+      #|quad 192,0 6x81 #0,0,0
+      #|quad 38,92 106.96296296296296x6 #0,0,0
+    ),
+  )
+  inspect(view.editor().viewport_height(), content="90")
+}
+
+///|
+test "dragging left while scrolled right reaches text out of view" {
+  let view = view_of("0123456789".repeat(10), width=200.0, height=60.0)
+  view.editor().set_scroll_left(400.0)
+  press(view, at(0, 5.0))
+  inspect(sels(view), content="0:55-0:55 (primary 0)")
+  // Into the gutter: 10 left of the text area's edge, 40 past it.
+  ignore(drag_to(view, @primitives.Point::new(-2.0, 10.0).unwrap()))
+  inspect(
+    sels(view),
+    content=(
+      #|0:55-0:45 (primary 0)
+    ),
+  )
+}
+
+///|
+test "scroll bars: the corner, horizontal paging, ending a lost drag" {
+  // Wide and tall: both bars. The text area is 162 wide, less the bar.
+  let text = Array::makei(30, i => "x".repeat(40) + "\{i}").join("\n")
+  let view = view_of(text, width=200.0, height=100.0)
+  let ed = view.editor()
+  press(view, at(1, 1.0))
+  release(view, at(1, 1.0))
+  // The corner between the bars takes the press, and nothing moves.
+  press(view, @primitives.Point::new(195.0, 95.0).unwrap())
+  inspect(sels(view), content="1:1-1:1 (primary 0)")
+  release(view, @primitives.Point::new(195.0, 95.0).unwrap())
+  // The horizontal track right of its thumb pages right: the text width
+  // less a cell.
+  press(view, @primitives.Point::new(180.0, 95.0).unwrap())
+  release(view, @primitives.Point::new(180.0, 95.0).unwrap())
+  inspect(
+    ed.scroll_left(),
+    content=(
+      #|144
+    ),
+  )
+  // A text drag whose release was lost ends at the next press on a bar.
+  press(view, at(2, 1.0))
+  press(view, @primitives.Point::new(195.0, 50.0).unwrap())
+  ignore(drag_to(view, at(3, 1.0)))
+  inspect(
+    sels(view),
+    content=(
+      #|2:19-2:19 (primary 0)
+    ),
+  )
+}
+
+///|
+test "pieces: lone surrogates, very wide tabs, a mark at a line's start" {
+  // Lone trailing surrogates are drawn as replacement characters, 3 bytes
+  // each: an item holds no more than the limit.
+  let low = "\u{1F600}".unsafe_view(start=1, end=2).to_owned()
+  let lone = view_of(low.repeat(1500), width=4000.0, height=20.0)
+  let items = text_items(lone, 4000.0, 20.0)
+  // (Counted as the platform encodes them: a lone surrogate as U+FFFD.)
+  let bytes = (t : String) => {
+    let mut n = 0
+    for i in 0..<t.length() {
+      let u = t.code_unit_at(i).to_int()
+      n += if u < 0x80 {
+        1
+      } else if u < 0x800 {
+        2
+      } else if u >= 0xD800 && u < 0xDC00 && i + 1 < t.length() {
+        2
+      } else if u >= 0xDC00 &&
+        u < 0xE000 &&
+        i > 0 &&
+        t.code_unit_at(i - 1).is_leading_surrogate() {
+        2
+      } else {
+        3
+      }
+    }
+    n
+  }
+  inspect(items.iter().all(i => bytes(i.2) <= 4096), content="true")
+  // A tab wider than an item is drawn no wider than one.
+  let ed = @headless.Editor::new(
+    "\tx",
+    config=@mode.ModeConfig::new(tab_size=300),
+    metrics={ char_width: 8.0, line_height: 20.0, page_height: 20.0, },
+  )
+  let tabs = @view.EditorView::new(
+    ed,
+    font_family="Menlo",
+    font_size=14.0,
+    line_height=20.0,
+    char_width=8.0,
+  )
+  tabs.set_size(4000.0, 20.0)
+  inspect(
+    text_items(tabs, 4000.0, 20.0).iter().all(i => i.1 <= 2048.0),
+    content="true",
+  )
+  // A mark at the start of an unscrolled line is drawn with what follows.
+  let mark = view_of("\u{301}abc")
+  debug_inspect(
+    text_items(mark, 400.0, 100.0).map(i => i.2.length()),
+    content=(
+      #|[4]
+    ),
+  )
 }

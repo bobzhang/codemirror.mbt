@@ -127,6 +127,16 @@ pub fn EditorView::set_size(
 ) -> Unit {
   self.width = width
   self.height = height
+  self.sync_viewport()
+}
+
+///|
+/// Keep the editor's viewport the view's text area less the scroll bars
+/// shown (which an edit can change: a wider line, more lines, a wider
+/// gutter).
+fn EditorView::sync_viewport(self : EditorView) -> Unit {
+  let width = self.width
+  let height = self.height
   // The editor's viewport is the text area less the scroll bars shown, as
   // upstream's scroller leaves room for its bars, so that what is scrolled
   // into view is not under one.
@@ -145,7 +155,7 @@ pub fn EditorView::pos_at(
   self : EditorView,
   point : @primitives.Point,
 ) -> @selection.Pos {
-  let x = (point.x() - self.text_left()).max(0.0) + self.ed.scroll_left()
+  let x = (point.x() - self.text_left() + self.ed.scroll_left()).max(0.0)
   @commands.CommandHost::hit_test(self.ed, x, point.y() + self.ed.scroll_top())
 }
 
@@ -205,6 +215,7 @@ pub fn EditorView::handle_composition(
       }
     Cancel => self.ed.compose_cancel()
   }
+  self.sync_viewport()
 }
 
 ///|
@@ -231,6 +242,13 @@ pub fn EditorView::handle_input(
   self : EditorView,
   event : @primitives.InputEvent,
 ) -> Bool {
+  let changed = self.input(event)
+  self.sync_viewport()
+  changed
+}
+
+///|
+fn EditorView::input(self : EditorView, event : @primitives.InputEvent) -> Bool {
   match event {
     KeyPressed(key~, modifiers~, ..) =>
       match key_name(key, modifiers) {
@@ -255,7 +273,11 @@ pub fn EditorView::handle_input(
     }
     PointerButtonPressed(position~, button=Primary, modifiers~) => {
       self.ed.set_shift(modifiers.shift())
-      if !self.press_bar(position) {
+      self.thumb = None
+      if self.press_bar(position) {
+        // A gesture whose release was lost is over.
+        self.end_drag()
+      } else {
         self.press(position, modifiers, 1)
       }
       true
@@ -263,7 +285,10 @@ pub fn EditorView::handle_input(
     PointerButtonMultiClick(position~, button=Primary, modifiers~, click_count~) => {
       self.ed.set_shift(modifiers.shift())
       // As upstream's clickRepeat: a fourth click starts over.
-      if !self.press_bar(position) {
+      self.thumb = None
+      if self.press_bar(position) {
+        self.end_drag()
+      } else {
         self.press(position, modifiers, (click_count - 1) % 3 + 1)
       }
       true

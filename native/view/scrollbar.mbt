@@ -47,9 +47,13 @@ fn bar_geometry(
     min=min_thumb.min(track_len),
     max=track_len,
   )
-  let max_scroll = total - shown
-  let thumb_start = track_start +
-    (track_len - thumb_len) * (scroll / max_scroll).clamp(min=0.0, max=1.0)
+  let max_scroll = (total - shown).max(0.0)
+  let frac = if max_scroll <= 0.0 {
+    0.0
+  } else {
+    (scroll / max_scroll).clamp(min=0.0, max=1.0)
+  }
+  let thumb_start = track_start + (track_len - thumb_len) * frac
   {
     horizontal,
     across,
@@ -158,7 +162,14 @@ fn EditorView::scroll_bar_to(
 /// it; beside it, scroll a page (the view's extent less a line) toward the
 /// press. Whether a bar took the press.
 fn EditorView::press_bar(self : EditorView, point : @primitives.Point) -> Bool {
-  guard self.bars().iter().find_first(b => b.hit(point)) is Some(bar) else {
+  let bars = self.bars()
+  // The corner between two bars is neither's, and not text either.
+  if bars.length() == 2 &&
+    point.x() >= self.width - bar_size &&
+    point.y() >= self.height - bar_size {
+    return true
+  }
+  guard bars.iter().find_first(b => b.hit(point)) is Some(bar) else {
     return false
   }
   let along = bar.along(point)
@@ -176,7 +187,9 @@ fn EditorView::press_bar(self : EditorView, point : @primitives.Point) -> Bool {
     let dir = if along < bar.thumb_start { -1.0 } else { 1.0 }
     self.scroll_bar_to(
       bar.horizontal,
-      scroll + dir * page.max(self.line_height),
+      scroll +
+      dir *
+      page.max(if bar.horizontal { self.char_width } else { self.line_height }),
     )
   }
   true

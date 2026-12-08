@@ -56,6 +56,8 @@ struct Ops {
   /// or None when it must be found again; and how to measure a line's text
   /// (set by the editor: a cycle that `Editor::dispose` breaks).
   mut widest : (@model.Line, Int32)?
+  /// The tab size the widest line was measured with.
+  mut widest_tab : Int32
   mut width_of : ((String) -> Int32)?
   /// Whether the operation changed the document or the selection (as
   /// upstream's operation's updateInput), which ends an input method's
@@ -81,6 +83,7 @@ fn Ops::new(line_height : Double) -> Ops {
     maybe_unhidden: [],
     scroll_requests: [],
     widest: None,
+    widest_tab: 0,
     width_of: None,
     touched: false,
     after_operation: None,
@@ -395,13 +398,18 @@ impl @model.DocHost for Ops with fn text_height(self) {
 }
 
 ///|
-impl @model.DocHost for Ops with fn is_longest_line(_, _) {
-  false
+impl @model.DocHost for Ops with fn is_longest_line(self, line) {
+  match self.widest {
+    Some((widest, _)) =>
+      physical_equal(line, widest) ||
+      physical_equal(@model.visual_line(line), widest)
+    None => false
+  }
 }
 
 ///|
-impl @model.DocHost for Ops with fn longest_line_may_change(_) {
-  ()
+impl @model.DocHost for Ops with fn longest_line_may_change(self) {
+  self.widest = None
 }
 
 ///|
@@ -410,6 +418,16 @@ impl @model.DocHost for Ops with fn collapsed_lines_revealed(self, lines) {
     Some(doc) =>
       for line in lines {
         @model.update_line_height(line, self.line_height_of(doc, line))
+        // A line shown again may be the widest.
+        match self.widest {
+          Some((_, width)) => {
+            let w = self.line_width(line)
+            if w > width {
+              self.widest = Some((line, w))
+            }
+          }
+          None => ()
+        }
       }
     None => ()
   }
@@ -494,10 +512,15 @@ impl @model.DocHost for Ops with fn apply_change(self, change, spans) {
 }
 
 ///|
-/// A line's width in cells: none when it is folded away.
+/// A line's width in cells: none when it is folded away; for a line that
+/// holds a fold, the length of what it shows (upstream's lineLength).
 fn Ops::line_width(self : Ops, line : @model.Line) -> Int32 {
   if line.height == 0.0 {
     return 0
+  }
+  let shown = @model.line_length(line)
+  if shown != line.text.length() {
+    return shown
   }
   match self.width_of {
     Some(f) => f(line.text)
@@ -506,9 +529,15 @@ fn Ops::line_width(self : Ops, line : @model.Line) -> Int32 {
 }
 
 ///|
-/// The widest line's width in cells, found again (a scan of the document,
-/// as upstream's findMaxLine) when a change may have narrowed it.
-fn Ops::widest_cells(self : Ops, doc : @model.Doc) -> Int32 {
+/// The widest line's width in cells (at `tab`), found again (a scan of the
+/// document, as upstream's findMaxLine) when a change or a fold may have
+/// narrowed it.
+fn Ops::widest_cells(self : Ops, doc : @model.Doc, tab : Int32) -> Int32 {
+  // Measured again with another tab size.
+  if tab != self.widest_tab {
+    self.widest = None
+    self.widest_tab = tab
+  }
   match self.widest {
     Some((_, width)) => width
     None => {

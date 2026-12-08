@@ -152,3 +152,63 @@ test "composing is refused in a read-only editor, marked at the primary cursor" 
     ),
   )
 }
+
+///|
+test "a composition over several lines is replaced and cancelled whole" {
+  let ed = @headless.Editor::new("xy")
+  ed.doc().set_selection(@selection.Pos::new(0, 1))
+  ed.compose_update("a\nb")
+  inspect(shown(ed), content="xa/by @1:1 composing 0:1-1:1")
+  ed.compose_update("a\nbc")
+  inspect(
+    shown(ed),
+    content=(
+      #|xa/bcy @1:2 composing 0:1-1:2
+    ),
+  )
+  ed.compose_commit("a\nbc")
+  inspect(
+    shown(ed),
+    content=(
+      #|xa/bcy @1:2
+    ),
+  )
+  // Composed again, then cancelled: all of it goes.
+  ed.compose_update("p\nq")
+  ed.compose_cancel()
+  inspect(
+    shown(ed),
+    content=(
+      #|xa/bcy @1:2
+    ),
+  )
+}
+
+///|
+test "a composition inside an outer operation keeps its baseline" {
+  let ed = @headless.Editor::new("ab")
+  ed.doc().set_selection(@selection.Pos::new(0, 2))
+  ed.operation(() => ed.compose_update("ni"))
+  ed.compose_commit("你好")
+  inspect(shown(ed), content="ab你好 @0:4")
+}
+
+///|
+test "a blocked composition update deletes nothing later" {
+  let ed = @headless.Editor::new("hello")
+  ignore(
+    ed
+    .doc()
+    .mark_text(
+      @selection.Pos::new(0, 0),
+      @selection.Pos::new(0, 5),
+      options=@model.MarkOptions::new(read_only=true, inclusive_right=true),
+    ),
+  )
+  ed.doc().set_selection(@selection.Pos::new(0, 5))
+  ed.compose_update("1")
+  inspect(shown(ed), content="hello @0:5")
+  ed.compose_update("a")
+  ed.compose_cancel()
+  inspect(shown(ed), content="hello @0:5")
+}

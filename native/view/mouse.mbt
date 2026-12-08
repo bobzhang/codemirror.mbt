@@ -25,10 +25,21 @@ priv struct Drag {
   index : Int32
   ranges : Array[@selection.Range]
   mut last : @selection.Pos
-  /// Where the pointer is, and when the drag may next scroll the view
-  /// while it is held outside (in the host's milliseconds).
+  /// Where the pointer is.
   mut point : @primitives.Point?
-  mut next_scroll : Double
+  /// What to do when time has passed (upstream's timeouts), after how many
+  /// milliseconds, and when that is due once a tick has seen it.
+  mut later : Later?
+  mut delay : Double
+  mut due : Double?
+}
+
+///|
+/// A drag's timeout: extend again (after the view scrolled to show the
+/// selection), or scroll toward the pointer held outside and then extend.
+priv enum Later {
+  Extend
+  ScrollBy(Double)
 }
 
 ///|
@@ -62,7 +73,7 @@ fn EditorView::rect_pos_at(
     // Past the line's end (or above or below the document): the column
     // under the point, as a virtual offset past the end, or the offset at it
     // when the point is left of the end.
-    let end_col = self.ed.column_at(pos)
+    let end_col = self.ed.column_at(@selection.Pos::new(pos.line, len))
     let col = ((point.x() - self.text_left() + self.ed.scroll_left()) /
       self.char_width)
       .round()
@@ -167,29 +178,75 @@ fn EditorView::press(
     ranges,
     last: start,
     point: None,
-    next_scroll: 0.0,
+    later: None,
+    delay: 0.0,
+    due: None,
   })
 }
 
 ///|
-/// The pointer moved: extend a press's selection to it (upstream's
-/// extendTo). Whether the selection changed.
+/// The pointer moved (or a drag's timeout fired), as upstream's extend: at
+/// a new position, extend the selection to it, and look again in 150 ms
+/// when its line was out of view; at the same position held above or below
+/// the view, scroll 20 toward it in 50 ms. Whether the selection changed.
 fn EditorView::drag_to(self : EditorView, point : @primitives.Point) -> Bool {
   guard self.drag is Some(drag) else { return false }
   drag.point = Some(point)
+  drag.later = None
   let pos = if drag.unit is Rectangle {
     self.rect_pos_at(point)
   } else {
     self.pos_at(point)
   }
   if @selection.cmp(drag.last, pos) == 0 {
+    let outside = if point.y() < 0.0 {
+      -20.0
+    } else if point.y() > self.height {
+      20.0
+    } else {
+      0.0
+    }
+    if outside != 0.0 {
+      self.schedule(drag, ScrollBy(outside), 50.0)
+    }
     return false
   }
+  // Whether the line was in view before the selection scrolls to it.
+  let top = self.ed.scroll_top()
+  let doc = self.ed.doc()
+  let shown_from = @model.line_at_height(doc, top)
+  let shown_to = @model.line_at_height(doc, top + self.ed.viewport_height())
+  if pos.line < shown_from || pos.line > shown_to {
+    self.schedule(drag, Extend, 150.0)
+  }
+  self.extend_to(drag, pos)
+  true
+}
+
+///|
+fn EditorView::schedule(
+  _ : EditorView,
+  drag : Drag,
+  later : Later,
+  delay : Double,
+) -> Unit {
+  drag.later = Some(later)
+  drag.delay = delay
+  drag.due = None
+}
+
+///|
+/// Extend the pressed range to `pos` (upstream's extendTo).
+fn EditorView::extend_to(
+  self : EditorView,
+  drag : Drag,
+  pos : @selection.Pos,
+) -> Unit {
   drag.last = pos
   let doc = self.ed.doc()
   if drag.unit is Rectangle {
     self.extend_rectangle(drag, pos)
-    return true
+    return
   }
   let range = self.range_for_unit(pos, drag.unit)
   let old = drag.range
@@ -209,7 +266,6 @@ fn EditorView::drag_to(self : EditorView, point : @primitives.Point) -> Bool {
     ranges.length() - 1
   }
   doc.set_selections(ranges, primary~, origin="*mouse")
-  true
 }
 
 ///|
@@ -267,27 +323,29 @@ fn EditorView::end_drag(self : EditorView) -> Unit {
 }
 
 ///|
-/// Time passed (`now_ms`, in any steady milliseconds): while a drag holds
-/// the pointer above or below the view, scroll 20 toward it every 50 ms and
-/// extend the selection to it, as upstream's leftButtonSelect does. Whether
-/// the view changed.
+/// Time passed (`now_ms`, any steady milliseconds): run a drag's timeout
+/// when it is due (its delay counts from the first tick that sees it), as
+/// upstream's leftButtonSelect does while the pointer is held outside the
+/// view. Whether the view changed.
 pub fn EditorView::tick(self : EditorView, now_ms : Double) -> Bool {
-  guard self.drag is Some({ point: Some(point), .. } as drag) else {
+  guard self.drag
+    is Some({ later: Some(later), point: Some(point), .. } as drag) else {
     return false
   }
-  let outside = if point.y() < 0.0 {
-    -20.0
-  } else if point.y() > self.height {
-    20.0
-  } else {
-    0.0
+  match drag.due {
+    None => {
+      drag.due = Some(now_ms + drag.delay)
+      return false
+    }
+    Some(due) if now_ms < due => return false
+    Some(_) => ()
   }
-  if outside == 0.0 || now_ms < drag.next_scroll {
-    return false
-  }
-  drag.next_scroll = now_ms + 50.0
+  drag.later = None
   let before = self.ed.scroll_top()
-  self.ed.scroll_to(before + outside)
-  ignore(self.drag_to(point))
-  self.ed.scroll_top() != before
+  match later {
+    ScrollBy(dy) => self.ed.scroll_to(before + dy)
+    Extend => ()
+  }
+  let moved = self.drag_to(point)
+  moved || self.ed.scroll_top() != before
 }

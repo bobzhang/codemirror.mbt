@@ -81,37 +81,54 @@ fn Editor::compose_to(self : Editor, text : String, mark~ : Bool) -> Unit {
   if self.composing is None {
     self.compose_start()
   }
-  self.in_compose = true
   self.ops.run(() => {
     guard self.composing is Some(c) else { return }
     c.unmark()
-    // Upstream starts over after a newline: what is before it stays.
-    let prev = if c.text.contains("\n") { "" } else { c.text }
-    let mut same = 0
-    let n = prev.length().min(text.length())
-    while same < n && prev.code_unit_at(same) == text.code_unit_at(same) {
-      same += 1
+    let doc = self.doc()
+    // The text as the document holds it (its line separator).
+    let text = doc.split_lines(text).join(doc.line_separator())
+    let prev = c.text
+    // The composition's own edits are not another operation's (which
+    // would reset it): the flag is as before them.
+    let touched = self.ops.touched
+    if prev.contains(doc.line_separator()) {
+      // Text over several lines, before the primary cursor: replaced as a
+      // range (a count of units deleted stays on one line).
+      let head = doc.get_cursor()
+      let start = doc.pos_from_index(doc.index_from_pos(head) - prev.length())
+      doc.set_selection(start, head~, scroll=false)
+      self.apply_input(text, 0, "*compose")
+    } else {
+      let mut same = 0
+      let n = prev.length().min(text.length())
+      while same < n && prev.code_unit_at(same) == text.code_unit_at(same) {
+        same += 1
+      }
+      if same < prev.length() || same < text.length() {
+        self.apply_input(
+          text.unsafe_view(start=same, end=text.length()).to_owned(),
+          prev.length() - same,
+          "*compose",
+        )
+      }
     }
-    if same < prev.length() || same < text.length() {
-      self.apply_input(
-        text.unsafe_view(start=same, end=text.length()).to_owned(),
-        prev.length() - same,
-        "*compose",
-      )
-    }
+    self.ops.touched = touched
     // A listener may have ended the composition meanwhile.
     guard self.composing is Some(c) else { return }
-    c.text = text
-    if mark {
-      // The composed text ends at the primary cursor (whatever the input
-      // re-indented before it).
-      let doc = self.doc()
-      let head = doc.get_cursor()
-      let start = doc.pos_from_index(doc.index_from_pos(head) - text.length())
-      c.mark = self.mark_composing(start, head)
+    // The composed text ends at the primary cursor (whatever the input
+    // re-indented before it), unless the change was canceled or blocked:
+    // then what comes next is inserted afresh.
+    let head = doc.get_cursor()
+    let start = doc.pos_from_index(doc.index_from_pos(head) - text.length())
+    if doc.get_range(start, head) == text {
+      c.text = text
+      if mark {
+        c.mark = self.mark_composing(start, head)
+      }
+    } else {
+      c.text = ""
     }
   })
-  self.in_compose = false
 }
 
 ///|
@@ -147,7 +164,7 @@ fn Editor::compose_end(self : Editor) -> Unit {
 /// is, and what the input method composes next is inserted at the cursor.
 fn Editor::compose_reset(self : Editor) -> Unit {
   match self.composing {
-    Some(c) if !self.in_compose => {
+    Some(c) => {
       c.unmark()
       c.text = ""
     }
