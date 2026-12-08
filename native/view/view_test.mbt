@@ -1225,3 +1225,84 @@ test "the fold gutter shows where folds can start and toggles them" {
   // The selection never moved.
   inspect(sels(view), content="0:0-0:0 (primary 0)")
 }
+
+///|
+/// A Go editor with `func f() {` folded to its `}` (line 2, then " // tail").
+fn folded_view() -> (@headless.Editor, @view.EditorView) {
+  @go.register()
+  let ed = @headless.Editor::new(
+    "func f() {\n\treturn 1\n} // tail\nnext",
+    mode=@mode.ModeSpec::new("text/x-go"),
+    config=@mode.ModeConfig::new(tab_size=4),
+    metrics={ char_width: 8.0, line_height: 20.0, page_height: 60.0, },
+  )
+  let view = @view.EditorView::new(
+    ed,
+    font_family="Menlo",
+    font_size=14.0,
+    line_height=20.0,
+    char_width=8.0,
+  )
+  view.set_size(300.0, 60.0)
+  ignore(
+    ed
+    .doc()
+    .mark_text(
+      @selection.Pos::new(0, 10),
+      @selection.Pos::new(2, 0),
+      options=@model.MarkOptions::new(replaced_text="\u{2194}"),
+    ),
+  )
+  (ed, view)
+}
+
+///|
+test "selections and composition on the lines a fold joins" {
+  let (ed, view) = folded_view()
+  let quads = (color : String) => {
+    scene_of(view, 300.0, 60.0)
+    .split("\n")
+    .filter(l => l.has_prefix("quad") && l.has_suffix(color))
+    .map(s => s.to_owned())
+    .to_array()
+    .join("\n")
+  }
+  // "tail", on line 2, after the fold on row 0 (cells 14 to 18).
+  ed
+  .doc()
+  .set_selection(@selection.Pos::new(2, 5), head=@selection.Pos::new(2, 9))
+  inspect(quads("#200,220,255"), content=(
+    #|quad 166,0 32x20 #200,220,255
+  ))
+  // Across the fold: from line 0's "f" to line 2's end, and line 3 begun.
+  ed
+  .doc()
+  .set_selection(@selection.Pos::new(0, 5), head=@selection.Pos::new(3, 1))
+  inspect(quads("#200,220,255"), content=(
+    #|quad 78,0 128x20 #200,220,255
+    #|quad 38,20 8x20 #200,220,255
+  ))
+  // Composing after the fold, on line 2.
+  ed.doc().set_selection(@selection.Pos::new(2, 9))
+  view.handle_composition(Start)
+  view.handle_composition(Update(text="ab", cursor_utf16=2))
+  inspect(quads("#30,30,30"), content=(
+    #|quad 198,17 16x1 #30,30,30
+  ))
+}
+
+///|
+test "a fold's last line is colored by token too" {
+  let (_, view) = folded_view()
+  inspect(
+    scene_of(view, 300.0, 60.0)
+    .split("\n")
+    .filter(l => l.contains("tail"))
+    .map(s => s.to_owned())
+    .to_array()
+    .join("\n"),
+    content=(
+      #|text 126,0 74x20 "} // tail" runs 2-9
+    ),
+  )
+}

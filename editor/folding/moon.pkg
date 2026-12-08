@@ -4,4 +4,9 @@ import {
   "bobzhang/codemirror/mode",
 }
 
+import {
+  "bobzhang/codemirror/headless",
+  "bobzhang/codemirror/modes/go",
+} for "test"
+
 supported_targets = "js+native+wasm-gc"

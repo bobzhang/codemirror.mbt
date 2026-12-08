@@ -91,9 +91,13 @@ pub fn finder_named(name : String) -> RangeFinder? {
 pub fn mode_finders(host : &FoldHost, pos : Pos) -> Array[RangeFinder] {
   let mode = host.mode_at(pos)
   let found = []
+  let named : Array[String] = []
   let add = (name : String) => {
     match finder_named(name) {
-      Some(f) => found.push(f)
+      Some(f) => {
+        found.push(f)
+        named.push(name)
+      }
       None => ()
     }
   }
@@ -111,10 +115,12 @@ pub fn mode_finders(host : &FoldHost, pos : Pos) -> Array[RangeFinder] {
         _ => add(mode.name)
       }
   }
+  // (Once: upstream adds a global helper only when not found already.)
   if mode.block_comment_start is Some(s) &&
     s != "" &&
     mode.block_comment_end is Some(e) &&
-    e != "" {
+    e != "" &&
+    !named.contains("comment") {
     found.push(comment_finder)
   }
   found

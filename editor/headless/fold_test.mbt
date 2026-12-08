@@ -229,3 +229,82 @@ test "indentation folds" {
     ),
   )
 }
+
+///|
+test "a collapsed range of no length is placed once" {
+  let ed = @headless.Editor::new("ab", metrics={
+    char_width: 10.0,
+    line_height: 20.0,
+    page_height: 100.0,
+  })
+  ignore(
+    ed
+    .doc()
+    .mark_text(
+      @selection.Pos::new(0, 1),
+      @selection.Pos::new(0, 1),
+      options=@model.MarkOptions::new(replaced_text="*", clear_when_empty=false),
+    ),
+  )
+  inspect(
+    placed(ed, 0),
+    content=(
+      #|run 0:0-1 @0, widget * @1 x1, run 0:1-2 @2
+    ),
+  )
+  inspect(ed.content_width(), content="40")
+}
+
+///|
+test "a whole line replaced by an inclusive mark is still shown" {
+  let ed = @headless.Editor::new("abc\ndef")
+  ignore(
+    ed
+    .doc()
+    .mark_text(
+      @selection.Pos::new(0, 0),
+      @selection.Pos::new(0, 3),
+      options=@model.MarkOptions::new(
+        replaced_text="\u{2194}",
+        inclusive_left=true,
+        inclusive_right=true,
+      ),
+    ),
+  )
+  inspect(ed.doc().height(), content="32")
+  inspect(
+    placed(ed, 0),
+    content=(
+      #|run 0:0-0 @0, widget ↔ @0 x1, run 0:3-3 @1
+    ),
+  )
+}
+
+///|
+test "character boxes on a line with a fold, and past a line's end" {
+  let ed = @headless.Editor::new(
+    "a(\tb)c",
+    config=@mode.ModeConfig::new(tab_size=4),
+    metrics={ char_width: 10.0, line_height: 20.0, page_height: 100.0, },
+  )
+  ignore(fold(ed, (0, 2), (0, 4), text="..."))
+  let char_box = (ch : Int32) => {
+    let b = @commands.CommandHost::char_box(ed, @selection.Pos::new(0, ch))
+    "\{b.left}-\{b.right}"
+  }
+  // At the fold's start: its replacement; inside: nothing; after: "c".
+  debug_inspect(
+    [char_box(2), char_box(3), char_box(5)],
+    content=(
+      #|["20-50", "20-20", "60-70"]
+    ),
+  )
+  // Past the line's end: its end.
+  let b = @commands.CommandHost::cursor_box(ed, @selection.Pos::new(0, 40))
+  inspect(
+    b.left,
+    content=(
+      #|70
+    ),
+  )
+}

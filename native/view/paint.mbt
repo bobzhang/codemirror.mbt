@@ -8,9 +8,11 @@ fn rect(x : Double, y : Double, w : Double, h : Double) -> @primitives.Rect {
 }
 
 ///|
-/// A line shown: its number and its top, in view coordinates.
+/// A row shown: the visual line's first line and last (a fold joins lines
+/// into one row), and its top, in view coordinates.
 priv struct Shown {
   line : Int32
+  end_line : Int32
   y : Double
 }
 
@@ -29,7 +31,8 @@ fn EditorView::shown_lines(self : EditorView) -> Array[Shown] {
         if y >= height {
           break
         }
-        out.push({ line: n, y, })
+        let end_line = @model.line_no_(@model.visual_line_end(handle))
+        out.push({ line: n, end_line, y, })
       }
       _ => ()
     }
@@ -87,7 +90,7 @@ fn EditorView::paint_items(
   let shown = self.shown_lines()
   guard shown.length() > 0 else { return }
   let first = shown[0].line
-  let last = shown[shown.length() - 1].line
+  let last = shown[shown.length() - 1].end_line
   // A span of document x, in the view: scrolled, and within the text area.
   let span = (x0 : Double, x1 : Double) => {
     let x0 = (left + x0 - sx).max(left)
@@ -98,8 +101,8 @@ fn EditorView::paint_items(
       None
     }
   }
-  // The selection, under the text: on each line from the start (or the left
-  // edge) to the end (or one cell past the line's end, for the newline).
+  // The selection, under the text: on each row from its start (or the left
+  // edge) to its end (or one cell past the row's end, for the newline).
   for range in doc.list_selections() {
     let from = range.from()
     let to = range.to()
@@ -107,24 +110,18 @@ fn EditorView::paint_items(
       continue
     }
     for row in shown {
-      if row.line < from.line || row.line > to.line {
-        continue
-      }
-      let x0 = if row.line == from.line { self.x_at(from) } else { 0.0 }
-      let x1 = if row.line == to.line {
-        self.x_at(to)
-      } else {
-        let len = doc.get_line(row.line).unwrap_or("").length()
-        self.x_at(@selection.Pos::new(row.line, len)) + self.char_width
-      }
-      match span(x0, x1) {
+      match self.row_span(row, from, to, self.char_width) {
         Some((x0, x1)) =>
-          emit(
-            builder.quad(
-              rect(x0, row.y, x1 - x0, self.line_height),
-              theme.selection,
-            ),
-          )
+          match span(x0, x1) {
+            Some((x0, x1)) =>
+              emit(
+                builder.quad(
+                  rect(x0, row.y, x1 - x0, self.line_height),
+                  theme.selection,
+                ),
+              )
+            None => ()
+          }
         None => ()
       }
     }
@@ -243,7 +240,6 @@ fn EditorView::paint_items(
           }
           // As upstream's CodeMirror-foldmarker: the replacement in its own
           // color, on a light box.
-          let x = left + col.to_double() * self.char_width - sx
           let w = cells.max(1).to_double() * self.char_width
           match
             span(
@@ -259,20 +255,39 @@ fn EditorView::paint_items(
               )
             None => ()
           }
-          emit(
-            builder.text(
-              rect(x, row.y, w + 4.0, self.line_height),
+          // (In pieces, as text: tabs, clipping and gpui.mbt's limits.)
+          for
+            piece in line_pieces(
               text,
-              self.font_size,
-              theme.fold,
-              Left,
-              Center,
-              w,
-              self.line_height,
-              clip,
-              font_family=self.font_family,
-            ),
-          )
+              0,
+              text.length(),
+              col,
+              tab,
+              from_col,
+              to_col,
+              max_cells,
+            ) {
+            let pw = piece.cells.max(1).to_double() * self.char_width
+            emit(
+              builder.text(
+                rect(
+                  left + piece.col.to_double() * self.char_width - sx,
+                  row.y,
+                  pw + 4.0,
+                  self.line_height,
+                ),
+                piece.text,
+                self.font_size,
+                theme.fold,
+                Left,
+                Center,
+                pw,
+                self.line_height,
+                clip,
+                font_family=self.font_family,
+              ),
+            )
+          }
         }
       }
     }
@@ -281,15 +296,8 @@ fn EditorView::paint_items(
   match self.ed.composing_range() {
     Some((from, to)) =>
       for row in shown {
-        if row.line < from.line || row.line > to.line {
+        guard self.row_span(row, from, to, 0.0) is Some((x0, x1)) else {
           continue
-        }
-        let x0 = if row.line == from.line { self.x_at(from) } else { 0.0 }
-        let x1 = if row.line == to.line {
-          self.x_at(to)
-        } else {
-          let len = doc.get_line(row.line).unwrap_or("").length()
-          self.x_at(@selection.Pos::new(row.line, len))
         }
         match span(x0, x1) {
           Some((x0, x1)) =>
@@ -511,4 +519,28 @@ priv struct DrawnPiece {
   to : Int32
   text : String
   map : Array[Int32]
+}
+
+///|
+/// The part of `row` that `from` to `to` covers, in document x: from
+/// `from` (or the row's start) to `to` (or the row's end, plus `past_end`).
+/// None when the range does not reach the row.
+fn EditorView::row_span(
+  self : EditorView,
+  row : Shown,
+  from : @selection.Pos,
+  to : @selection.Pos,
+  past_end : Double,
+) -> (Double, Double)? {
+  if to.line < row.line || from.line > row.end_line {
+    return None
+  }
+  let x0 = if from.line >= row.line { self.x_at(from) } else { 0.0 }
+  let x1 = if to.line <= row.end_line {
+    self.x_at(to)
+  } else {
+    let len = self.ed.doc().get_line(row.end_line).unwrap_or("").length()
+    self.x_at(@selection.Pos::new(row.end_line, len)) + past_end
+  }
+  Some((x0, x1))
 }

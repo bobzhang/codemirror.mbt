@@ -55,15 +55,20 @@ fn Editor::layout_line_obj(
 }
 
 ///|
-/// The cell column where `pos` is on its visual line: within the text run
-/// that holds it; inside a collapsed range, where its replacement starts.
-fn Editor::column_of(self : Editor, pos : @selection.Pos) -> Int32 {
+/// Where `pos` (clipped to the document) is on its visual line: the cell
+/// column, and the cells of what is there (the character, or a collapsed
+/// range's replacement at the range's start; nothing inside a collapsed
+/// range or at the visual line's end).
+fn Editor::column_and_width(
+  self : Editor,
+  pos : @selection.Pos,
+) -> (Int32, Int32) {
   let doc = self.doc()
-  guard doc.get_line_handle(pos.line) is Some(handle) else { return 0 }
+  let pos = doc.clip_pos(pos)
+  guard doc.get_line_handle(pos.line) is Some(handle) else { return (0, 0) }
   let tab = self.tab_width()
-  let (placed, _) = self.layout_line_obj(handle)
-  let mut fallback = 0
-  for p in placed {
+  let (placed, total) = self.layout_line_obj(handle)
+  for k, p in placed {
     match p {
       Run(line~, from~, to~, col~) if line == pos.line &&
         pos.ch >= from &&
@@ -73,31 +78,25 @@ fn Editor::column_of(self : Editor, pos : @selection.Pos) -> Int32 {
         for i in from..<pos.ch {
           c += cell_width(text, i, c, tab)
         }
-        return c
+        let width = if pos.ch < to {
+          cell_width(text, pos.ch, c, tab)
+        } else {
+          // At a collapsed range's start: its replacement.
+          match placed.get(k + 1) {
+            Some(Widget(cells~, ..)) => cells
+            _ => 0
+          }
+        }
+        return (c, width)
       }
       Widget(marker~, col~, ..) =>
         match marker.find() {
           Some((from, to)) if @selection.cmp(from, pos) < 0 &&
-            @selection.cmp(pos, to) < 0 => return col
+            @selection.cmp(pos, to) < 0 => return (col, 0)
           _ => ()
         }
       _ => ()
     }
-    fallback = match p {
-      Run(col~, ..) | Widget(col~, ..) => col
-    }
   }
-  fallback
-}
-
-///|
-/// The cells the character at `pos` takes, in its run (none at a line's
-/// end or in a collapsed range).
-fn Editor::cells_at(self : Editor, pos : @selection.Pos, col : Int32) -> Int32 {
-  let text = self.doc().get_line(pos.line).unwrap_or("")
-  if pos.ch >= 0 && pos.ch < text.length() {
-    cell_width(text, pos.ch, col, self.tab_width())
-  } else {
-    0
-  }
+  (total, 0)
 }

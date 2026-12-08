@@ -91,7 +91,7 @@ fn Editor::line_top(self : Editor, line : Int32) -> Double {
 
 ///|
 fn Editor::x_at(self : Editor, pos : @selection.Pos) -> Double {
-  self.column_of(pos).to_double() * self.metrics.char_width
+  self.column_and_width(pos).0.to_double() * self.metrics.char_width
 }
 
 ///|
@@ -137,8 +137,7 @@ pub impl @commands.CommandHost for Editor with fn cursor_box(self, pos) {
 
 ///|
 pub impl @commands.CommandHost for Editor with fn char_box(self, pos) {
-  let start = self.column_of(pos)
-  let width = self.cells_at(pos, start)
+  let (start, width) = self.column_and_width(pos)
   let top = self.line_top(pos.line)
   @commands.Coords::new(
     start.to_double() * self.metrics.char_width,
@@ -198,7 +197,8 @@ pub impl @commands.CommandHost for Editor with fn hit_test(self, x, y) {
                 } else {
                   @selection.Pos::measured(
                     line,
-                    next_boundary(text, i),
+                    // (Not past the run, into a collapsed range.)
+                    next_boundary(text, i).min(to),
                     Some(Before),
                     0,
                     x - right,

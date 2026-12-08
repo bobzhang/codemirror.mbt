@@ -599,6 +599,13 @@ pub fn visual_line_end_no(doc : Doc, line_n : Int32) -> Int32 {
 }
 
 ///|
+/// Whether a collapsed marker shows a replacement (a widget, or replacement
+/// text), which keeps the line it covers shown (upstream's widgetNode).
+fn has_replacement(marker : TextMarker) -> Bool {
+  marker.opts.widget_node is Some(_) || marker.opts.replaced_text is Some(_)
+}
+
+///|
 /// Compute whether a line is hidden.
 pub fn line_is_hidden(doc : Doc, line : Line) -> Bool {
   if !collapsed_spans_seen.val {
@@ -612,7 +619,7 @@ pub fn line_is_hidden(doc : Doc, line : Line) -> Bool {
     if sp.from is None {
       return true
     }
-    if sp.marker.opts.widget_node is Some(_) {
+    if has_replacement(sp.marker) {
       continue
     }
     if sp.from == Some(0) &&
@@ -639,7 +646,7 @@ fn line_is_hidden_inner(doc : Doc, line : Line, span : MarkedSpan) -> Bool {
   guard line.marked_spans is Some(sps) else { return false }
   for sp in sps {
     if sp.marker.opts.collapsed &&
-      sp.marker.opts.widget_node is None &&
+      !has_replacement(sp.marker) &&
       sp.from == span.to &&
       (sp.to is None || sp.to != span.from) &&
       (sp.marker.opts.inclusive_left || span.marker.opts.inclusive_right) &&
@@ -692,6 +699,9 @@ pub fn visual_pieces(line : Line) -> Array[VisualPiece] {
   let out = []
   let mut cur = visual_line(line)
   let mut pos = 0
+  // Collapsed ranges of no length already placed at `pos` (each once, as
+  // upstream places them before moving past the position).
+  let placed : Array[TextMarker] = []
   while true {
     // The outermost collapsed range starting on `cur` at or after `pos`.
     let mut best : MarkedSpan? = None
@@ -699,6 +709,10 @@ pub fn visual_pieces(line : Line) -> Array[VisualPiece] {
       Some(sps) =>
         for sp in sps {
           guard sp.marker.opts.collapsed && sp.from is Some(f) && f >= pos else {
+            continue
+          }
+          if sp.to == sp.from &&
+            placed.iter().any(m => physical_equal(m, sp.marker)) {
             continue
           }
           match best {
@@ -716,14 +730,26 @@ pub fn visual_pieces(line : Line) -> Array[VisualPiece] {
         break
       }
       Some(sp) => {
-        out.push(Shown(cur, pos, sp.from.unwrap()))
+        let from = sp.from.unwrap()
+        out.push(Shown(cur, pos, from))
         out.push(Collapsed(sp.marker))
+        if from != pos {
+          placed.clear()
+        }
         match sp.to {
-          Some(t) => pos = t
+          Some(t) if t == from => {
+            pos = t
+            placed.push(sp.marker)
+          }
+          Some(t) => {
+            pos = t
+            placed.clear()
+          }
           None => {
             let (_, to) = sp.marker.find_line_range().unwrap()
             cur = to.0
             pos = to.1
+            placed.clear()
           }
         }
       }
