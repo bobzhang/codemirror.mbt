@@ -53,10 +53,12 @@ pub fn Editor::compose_commit(Self, String) -> Unit
 pub fn Editor::compose_start(Self) -> Unit
 pub fn Editor::compose_update(Self, String) -> Unit
 pub fn Editor::composing_range(Self) -> (@selection.Pos, @selection.Pos)?
+pub fn Editor::content_width(Self) -> Double
 pub fn Editor::dispose(Self) -> Unit
 pub fn Editor::doc(Self) -> @model.Doc
 pub fn Editor::exec_command(Self, String) -> Unit raise
 pub fn Editor::insert_text(Self, String) -> Unit
+pub fn Editor::is_composing(Self) -> Bool
 pub fn Editor::is_read_only(Self) -> Bool
 pub fn Editor::new(String, mode? : @mode.ModeSpec, config? : @mode.ModeConfig, metrics? : Metrics) -> Self
 pub fn Editor::operation(Self, () -> Unit) -> Unit
@@ -66,16 +68,19 @@ pub fn Editor::pause(Self) -> Unit
 pub fn Editor::pending_keys(Self) -> String?
 pub fn Editor::press_key(Self, String, shift? : Bool) -> @commands.KeyDispatchResult
 pub fn Editor::scroll_into_view(Self, @selection.Pos, @selection.Pos) -> Unit
+pub fn Editor::scroll_left(Self) -> Double
 pub fn Editor::scroll_to(Self, Double) -> Unit
 pub fn Editor::scroll_top(Self) -> Double
 pub fn Editor::session(Self) -> Session
 pub fn Editor::set_extra_keys(Self, @commands.KeyMap[Self]?) -> Unit
 pub fn Editor::set_key_map(Self, String) -> Unit
+pub fn Editor::set_scroll_left(Self, Double) -> Unit
 pub fn Editor::set_shift(Self, Bool) -> Unit
-pub fn Editor::set_viewport_height(Self, Double) -> Unit
+pub fn Editor::set_viewport(Self, width~ : Double, height~ : Double) -> Unit
 pub fn Editor::take_error(Self) -> Error?
 pub fn Editor::type_char(Self, String) -> Bool
 pub fn Editor::viewport_height(Self) -> Double
+pub fn Editor::viewport_width(Self) -> Double
 pub impl @commands.CommandHost for Editor
 
 pub(all) struct Metrics {

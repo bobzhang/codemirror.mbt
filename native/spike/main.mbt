@@ -82,6 +82,8 @@ let sample : String =
   #|string over two lines`
   #|
   #|const limit = 1 << 10
+  #|
+  #|var banner = "a long line, wider than the window, so that End scrolls the view to the right to show where it ends: here"
 
 ///|
 /// The window's view: the editor view, and the host and window it is in.
@@ -295,8 +297,8 @@ fn describe(e : @diagnostics.FrameworkError) -> String {
 ///|
 /// The scripted run (`--smoke`): four lines down, to the line end, typing,
 /// an undo, a selection by Shift-Left, a click, an input method's
-/// composition, a double and a triple click, and paging down; a frame after
-/// each.
+/// composition, a double and a triple click, paging down, and the end of a
+/// long line; a frame after each.
 fn smoke_script(
   host : @macos.Host,
   window : @platform.WindowId,
@@ -359,6 +361,10 @@ fn smoke_script(
     Press(PageDown, none),
     Press(PageDown, none),
     Capture("11-paged"),
+    // The long last line's end: the view scrolls right.
+    Press(ArrowDown, cmd),
+    Press(End, none),
+    Capture("12-scrolled-right"),
   ]
   { host, window, dir, steps, at: 0, wait: 10, }
 }

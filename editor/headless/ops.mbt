@@ -4,10 +4,12 @@
 // and the editor scrolls its viewport once the operation ends.
 
 ///|
-/// A scroll an operation asked for: to an offset, by a distance, or so as to
-/// show the lines of a range.
+/// A scroll an operation asked for: to the top left, to an offset on one
+/// axis, down by a distance, or so as to show a range.
 priv enum ScrollRequest {
-  To(Double)
+  Home
+  Top(Double)
+  Left(Double)
   By(Double)
   Show(@selection.Pos, @selection.Pos)
 }
@@ -50,6 +52,15 @@ struct Ops {
   /// What the operation asked to scroll, in order (upstream's operation's
   /// `scrollTop` and `scrollToPos`, which later requests resolve).
   scroll_requests : Array[ScrollRequest]
+  /// The widest line and its width in cells (upstream's display.maxLine),
+  /// or None when it must be found again; and how to measure a line's text
+  /// (set by the editor: a cycle that `Editor::dispose` breaks).
+  mut widest : (@model.Line, Int32)?
+  mut width_of : ((String) -> Int32)?
+  /// Whether the operation changed the document or the selection (as
+  /// upstream's operation's updateInput), which ends an input method's
+  /// baseline unless the operation is the composition's own.
+  mut touched : Bool
   /// Run when an operation has ended: the editor scrolls (a cycle that
   /// `Editor::dispose` breaks).
   mut after_operation : (() -> Unit)?
@@ -69,6 +80,9 @@ fn Ops::new(line_height : Double) -> Ops {
     maybe_hidden: [],
     maybe_unhidden: [],
     scroll_requests: [],
+    widest: None,
+    width_of: None,
+    touched: false,
     after_operation: None,
   }
 }
@@ -106,6 +120,7 @@ fn Ops::run_raise(self : Ops, f : () -> Unit raise) -> Unit raise {
 fn Ops::start(self : Ops) -> Unit {
   if !self.active() {
     self.id = @model.next_operation_id()
+    self.touched = false
     match current_group.val {
       Some(group) => {
         group.members.push(self)
@@ -272,8 +287,8 @@ impl @model.DocHost for Ops with fn change_canceled(_) {
 }
 
 ///|
-impl @model.DocHost for Ops with fn selection_changed(_) {
-  ()
+impl @model.DocHost for Ops with fn selection_changed(self) {
+  self.touched = true
 }
 
 ///|
@@ -351,7 +366,7 @@ fn Ops::show_cursor(self : Ops) -> Unit {
 
 ///|
 impl @model.DocHost for Ops with fn scroll_to_top(self) {
-  self.scroll_requests.push(To(0.0))
+  self.scroll_requests.push(Home)
 }
 
 ///|
@@ -428,6 +443,24 @@ impl @model.DocHost for Ops with fn signal_marker_cleared(_, _, _, _) {
 /// and move the highlighting frontier back to the change.
 impl @model.DocHost for Ops with fn apply_change(self, change, spans) {
   guard self.doc is Some(doc) else { return }
+  self.touched = true
+  // As upstream's makeChangeSingleDocInEditor: whether the change touches
+  // the widest line (then it is found again, unless a changed line is
+  // wider).
+  let check_start = @model.line_no_(
+    @model.visual_line(@model.get_line(doc, change.from.line)),
+  )
+  let mut recompute = false
+  match self.widest {
+    Some((widest, _)) =>
+      doc.iter_range(check_start, change.to.line + 1, line => {
+        if physical_equal(line, widest) {
+          recompute = true
+        }
+        recompute
+      })
+    None => ()
+  }
   @model.update_doc(doc, change, spans, Some(_ => self.line_height))
   // Then the changed lines' real heights, once every restored mark is
   // attached again (a fold is only known whole then), and that of the
@@ -440,6 +473,61 @@ impl @model.DocHost for Ops with fn apply_change(self, change, spans) {
     false
   })
   @model.retreat_frontier(doc, change.from.line)
+  match self.widest {
+    Some((_, width)) => {
+      let mut width = width
+      doc.iter_range(check_start, from + change.text.length(), line => {
+        let w = self.line_width(line)
+        if w > width {
+          width = w
+          self.widest = Some((line, w))
+          recompute = false
+        }
+        false
+      })
+      if recompute {
+        self.widest = None
+      }
+    }
+    None => ()
+  }
+}
+
+///|
+/// A line's width in cells: none when it is folded away.
+fn Ops::line_width(self : Ops, line : @model.Line) -> Int32 {
+  if line.height == 0.0 {
+    return 0
+  }
+  match self.width_of {
+    Some(f) => f(line.text)
+    None => line.text.length()
+  }
+}
+
+///|
+/// The widest line's width in cells, found again (a scan of the document,
+/// as upstream's findMaxLine) when a change may have narrowed it.
+fn Ops::widest_cells(self : Ops, doc : @model.Doc) -> Int32 {
+  match self.widest {
+    Some((_, width)) => width
+    None => {
+      let mut best : (@model.Line, Int32)? = None
+      doc.iter_range(doc.first_line(), doc.first_line() + doc.line_count(), line => {
+        let w = self.line_width(line)
+        match best {
+          Some((_, b)) if b >= w => ()
+          _ => best = Some((line, w))
+        }
+        false
+      })
+      self.widest = best
+      match best {
+        Some((_, w)) => w
+        None => 0
+      }
+    }
+  }
 }
 
 ///|

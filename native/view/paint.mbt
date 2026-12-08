@@ -75,6 +75,7 @@ fn EditorView::paint_items(
   let height = self.ed.viewport_height()
   let top = self.ed.scroll_top()
   let left = self.text_left()
+  let sx = self.ed.scroll_left()
   emit(builder.quad(rect(0.0, 0.0, self.width, height), theme.background))
   emit(
     builder.quad(
@@ -86,6 +87,16 @@ fn EditorView::paint_items(
   guard shown.length() > 0 else { return }
   let first = shown[0].line
   let last = shown[shown.length() - 1].line
+  // A span of document x, in the view: scrolled, and within the text area.
+  let span = (x0 : Double, x1 : Double) => {
+    let x0 = (left + x0 - sx).max(left)
+    let x1 = (left + x1 - sx).min(self.width)
+    if x1 > x0 {
+      Some((x0, x1))
+    } else {
+      None
+    }
+  }
   // The selection, under the text: on each line from the start (or the left
   // edge) to the end (or one cell past the line's end, for the newline).
   for range in doc.list_selections() {
@@ -105,30 +116,39 @@ fn EditorView::paint_items(
         let len = doc.get_line(row.line).unwrap_or("").length()
         self.x_at(@selection.Pos::new(row.line, len)) + self.char_width
       }
-      let x0 = left + x0
-      let x1 = (left + x1).min(self.width)
-      if x1 > x0 {
-        emit(
-          builder.quad(
-            rect(x0, row.y, x1 - x0, self.line_height),
-            theme.selection,
-          ),
-        )
+      match span(x0, x1) {
+        Some((x0, x1)) =>
+          emit(
+            builder.quad(
+              rect(x0, row.y, x1 - x0, self.line_height),
+              theme.selection,
+            ),
+          )
+        None => ()
       }
     }
   }
   // Highlight what is shown (resuming where highlighting stopped).
   ignore(self.ed.session().highlight_to(last + 1))
   let tab = @commands.CommandHost::tab_size(self.ed)
-  // Cells that fit right of the gutter: text past them is not drawn.
-  let fit = if self.width <= left {
-    0
+  // The cells shown: from the scroll's to the view's right edge.
+  let from_col = (sx / self.char_width).floor().to_int()
+  let to_col = if self.width <= left {
+    from_col
   } else {
-    ((self.width - left) / self.char_width).ceil().to_int() + 1
+    from_col + ((self.width - left) / self.char_width).ceil().to_int() + 1
   }
-  // And within the widest text item gpui.mbt draws (2048 points, with the
+  // The cells of one text item: gpui.mbt draws at most 2048 points (with the
   // item's 4 points of slack and the builder's 2).
-  let fit = fit.min(((2040.0 - 6.0) / self.char_width).floor().to_int())
+  let max_cells = ((2040.0 - 6.0) / self.char_width).floor().to_int().max(2)
+  // Text stays right of the gutter, also a character partly scrolled out.
+  let clip = builder.clip([
+    rect(left, 0.0, (self.width - left).max(0.0), height),
+  ])
+  let clip = match clip {
+    Ok(id) => Some(id)
+    Err(e) => raise Refused(e)
+  }
   for row in shown {
     let number = (row.line + 1).to_string()
     emit(
@@ -146,12 +166,12 @@ fn EditorView::paint_items(
       ),
     )
     let line_text = doc.get_line(row.line).unwrap_or("")
-    for piece in line_pieces(line_text, tab, fit) {
+    for piece in line_pieces(line_text, tab, from_col, to_col, max_cells) {
       let w = piece.cells.to_double() * self.char_width
       emit(
         builder.text(
           rect(
-            left + piece.col.to_double() * self.char_width,
+            left + piece.col.to_double() * self.char_width - sx,
             row.y,
             w + 4.0,
             self.line_height,
@@ -163,7 +183,7 @@ fn EditorView::paint_items(
           Center,
           w,
           self.line_height,
-          None,
+          clip,
           font_family=self.font_family,
           color_runs=self.color_runs(row.line, piece),
         ),
@@ -184,15 +204,15 @@ fn EditorView::paint_items(
           let len = doc.get_line(row.line).unwrap_or("").length()
           self.x_at(@selection.Pos::new(row.line, len))
         }
-        let x0 = left + x0
-        let x1 = (left + x1).min(self.width)
-        if x1 > x0 {
-          emit(
-            builder.quad(
-              rect(x0, row.y + self.line_height - 3.0, x1 - x0, 1.0),
-              theme.text,
-            ),
-          )
+        match span(x0, x1) {
+          Some((x0, x1)) =>
+            emit(
+              builder.quad(
+                rect(x0, row.y + self.line_height - 3.0, x1 - x0, 1.0),
+                theme.text,
+              ),
+            )
+          None => ()
         }
       }
     None => ()
@@ -201,8 +221,8 @@ fn EditorView::paint_items(
   for range in doc.list_selections() {
     let box = @commands.CommandHost::cursor_box(self.ed, range.head)
     let y = box.top - top
-    let x = left + box.left
-    if y + self.line_height <= 0.0 || y >= height || x >= self.width {
+    let x = left + box.left - sx
+    if y + self.line_height <= 0.0 || y >= height || x < left || x >= self.width {
       continue
     }
     emit(
@@ -264,82 +284,114 @@ priv struct Piece {
 ///|
 /// The text drawn for a line, in pieces that land on the layout's cells:
 /// tabs as spaces to the next stop, and each wide character (which a font
-/// draws at its own width) a piece of its own, at its column; only the first
-/// `fit` cells.
-fn line_pieces(text : String, tab : Int32, fit : Int32) -> Array[DrawnPiece] {
+/// draws at its own width) a piece of its own, at its column. Only the cells
+/// from `from_col` to `to_col` are drawn (a character partly in them whole),
+/// and a piece is at most `max_cells` wide and 4000 UTF-8 bytes long, as
+/// gpui.mbt draws them.
+fn line_pieces(
+  text : String,
+  tab : Int32,
+  from_col : Int32,
+  to_col : Int32,
+  max_cells : Int32,
+) -> Array[DrawnPiece] {
   let pieces : Array[Piece] = []
+  if to_col <= from_col {
+    return []
+  }
   let mut cur : Piece? = None
   let mut wide_open = false
   let mut col = 0
   for i in 0..<text.length() {
     let unit = text.code_unit_at(i)
     let cells = @headless.cell_width(text, i, col, tab)
-    // Stop at the cut (characters of no width stay with the one before).
-    if col >= fit && cells > 0 {
+    if col >= to_col && cells > 0 {
       break
     }
-    let wide = unit != '\t' && cells == 2
-    // gpui.mbt draws at most 4096 UTF-8 bytes in an item: a run of
-    // characters without width (marks) longer than that is cut.
-    let bytes = if unit.to_int() < 0x80 {
+    // Left of the view (with the marks on it): not drawn.
+    if (cells > 0 && col + cells <= from_col) || (cells == 0 && cur is None) {
+      col += cells
+      continue
+    }
+    let paired = unit.is_leading_surrogate() &&
+      i + 1 < text.length() &&
+      text.code_unit_at(i + 1).is_trailing_surrogate()
+    // What the unit adds: a tab its spaces (up to the view's edge), a
+    // surrogate pair four bytes on its first half.
+    let spaces = if unit == '\t' { cells.min(to_col - col) } else { 0 }
+    let bytes = if unit == '\t' {
+      spaces
+    } else if paired {
+      4
+    } else if unit.is_trailing_surrogate() {
+      0
+    } else if unit.to_int() < 0x80 {
       1
-    } else if unit.to_int() < 0x800 || unit.is_surrogate() {
+    } else if unit.to_int() < 0x800 {
       2
     } else {
       3
     }
-    match cur {
-      Some(p) if p.bytes + bytes > 4000 => break
-      _ => ()
+    let wide = unit != '\t' && cells == 2
+    let fresh = match cur {
+      None => true
+      Some(p) =>
+        wide ||
+        (wide_open && cells > 0) ||
+        (
+          cells > 0 &&
+          (
+            p.bytes + bytes > 4000 ||
+            p.cells + (if spaces > 0 { spaces } else { cells }) > max_cells
+          )
+        )
     }
-    // A wide character starts a piece, and so does what follows it.
-    let piece = match cur {
-      Some(p) if !wide && !(wide_open && cells > 0) => p
-      _ => {
-        let p : Piece = {
-          col,
-          cells: 0,
-          from: i,
-          to: i,
-          text: StringBuilder(),
-          map: [],
-          drawn: 0,
-          bytes: 0,
-        }
-        pieces.push(p)
-        cur = Some(p)
-        wide_open = wide
-        p
+    let piece = if fresh {
+      let p : Piece = {
+        col,
+        cells: 0,
+        from: i,
+        to: i,
+        text: StringBuilder(),
+        map: [],
+        drawn: 0,
+        bytes: 0,
       }
+      pieces.push(p)
+      cur = Some(p)
+      wide_open = wide
+      p
+    } else {
+      cur.unwrap()
     }
     piece.map.push(piece.drawn)
+    piece.to = i + 1
+    col += cells
+    // Marks past the byte budget are dropped.
+    if !fresh && cells == 0 && piece.bytes + bytes > 4000 {
+      continue
+    }
     if unit == '\t' {
-      // A tab at the cut is drawn only up to it.
-      let spaces = cells.min(fit - col)
       for _ in 0..<spaces {
         piece.text.write_char(' ')
       }
       piece.drawn += spaces
-      piece.bytes += spaces
       piece.cells += spaces
     } else {
       piece.text.write_string(text.unsafe_view(start=i, end=i + 1).to_owned())
       piece.drawn += 1
-      piece.bytes += bytes
       piece.cells += cells
     }
-    piece.to = i + 1
-    col += cells
+    piece.bytes += bytes
   }
   pieces.map(p => {
-    let drawn = p.text.to_string()
-    p.map.push(drawn.length())
+    p.map.push(p.drawn)
     {
       col: p.col,
       cells: p.cells,
       from: p.from,
       to: p.to,
-      text: drawn,
+      text: p.text.to_string(),
       map: p.map,
     }
   })

@@ -251,7 +251,7 @@ pub impl @commands.CommandHost for Editor with fn scroll_by(self, dy) {
   if self.ops.active() {
     self.ops.scroll_requests.push(By(dy))
   } else {
-    self.scroll_to(self.scroll_top() + dy)
+    self.apply_scroll(self.scroll_top() + dy, self.scroll_left())
   }
 }
 

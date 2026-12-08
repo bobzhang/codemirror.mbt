@@ -26,7 +26,7 @@ test "scrolling stays within the document" {
   inspect(ed.scroll_top(), content="0")
   ed.scroll_to(650.0)
   // A taller viewport scrolls less far.
-  ed.set_viewport_height(500.0)
+  ed.set_viewport(width=1000.0, height=500.0)
   inspect(ed.scroll_top(), content="500")
   // Removing lines brings the scroll back within the document.
   ed
@@ -90,13 +90,13 @@ test "the document keeps the scroll offset" {
 ///|
 test "showing a line taller than the viewport is stable" {
   let ed = viewport_editor()
-  ed.set_viewport_height(10.0)
+  ed.set_viewport(width=1000.0, height=10.0)
   ed.doc().set_selection(@selection.Pos::new(5, 0))
   inspect(ed.scroll_top(), content="100")
   ed.doc().set_selection(@selection.Pos::new(5, 1))
   inspect(ed.scroll_top(), content="100")
   // Near the top: snapped to it.
-  ed.set_viewport_height(300.0)
+  ed.set_viewport(width=1000.0, height=300.0)
   ed.scroll_to(200.0)
   ed.doc().set_selection(@selection.Pos::new(0, 3))
   inspect(ed.scroll_top(), content="0")
@@ -105,7 +105,7 @@ test "showing a line taller than the viewport is stable" {
 ///|
 test "columns over the layout's cells" {
   let ed = @headless.Editor::new(
-    "a\tb\n😀x\néy",
+    "a\tb\n😀x\ne\u{301}y",
     config=@mode.ModeConfig::new(tab_size=4),
   )
   let col = (line : Int32, ch : Int32) => {
@@ -211,4 +211,19 @@ test "a cursor after a fold shows the line the fold is on" {
   // Line 20 (holding the fold) spans 400 to 420.
   ed.doc().set_selection(@selection.Pos::new(25, 3))
   inspect(ed.scroll_top(), content="120")
+}
+
+///|
+test "scroll calls in an operation queue with its other requests" {
+  let ed = viewport_editor()
+  ed.operation(() => {
+    ed.doc().set_selection(@selection.Pos::new(40, 0))
+    ed.scroll_to(0.0)
+  })
+  inspect(ed.scroll_top(), content="0")
+  ed.operation(() => {
+    ed.doc().set_value(lines(50))
+    ed.scroll_into_view(@selection.Pos::new(40, 0), @selection.Pos::new(40, 0))
+  })
+  inspect(ed.scroll_top(), content="520")
 }

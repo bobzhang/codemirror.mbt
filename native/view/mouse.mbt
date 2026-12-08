@@ -54,12 +54,13 @@ fn EditorView::rect_pos_at(
 ) -> @selection.Pos {
   let pos = self.pos_at(point)
   let len = self.ed.doc().get_line(pos.line).unwrap_or("").length()
-  if pos.x_rel > 0.0 && pos.ch == len {
-    // Past the line's end (or below the document): the column under the
-    // point, as a virtual offset past the end, or the offset at it when the
-    // point is left of the end (below the last line).
+  if pos.outside != 0 || (pos.x_rel > 0.0 && pos.ch == len) {
+    // Past the line's end (or above or below the document): the column
+    // under the point, as a virtual offset past the end, or the offset at it
+    // when the point is left of the end.
     let end_col = self.ed.column_at(pos)
-    let col = ((point.x() - self.text_left()) / self.char_width)
+    let col = ((point.x() - self.text_left() + self.ed.scroll_left()) /
+      self.char_width)
       .round()
       .to_int()
       .max(0)

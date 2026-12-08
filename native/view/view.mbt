@@ -117,8 +117,10 @@ pub fn EditorView::set_size(
   height : Double,
 ) -> Unit {
   self.width = width
-  if height != self.ed.viewport_height() {
-    self.ed.set_viewport_height(height)
+  let text_width = (width - self.text_left()).max(0.0)
+  if height != self.ed.viewport_height() ||
+    text_width != self.ed.viewport_width() {
+    self.ed.set_viewport(width=text_width, height~)
   }
 }
 
@@ -128,7 +130,7 @@ pub fn EditorView::pos_at(
   self : EditorView,
   point : @primitives.Point,
 ) -> @selection.Pos {
-  let x = (point.x() - self.text_left()).max(0.0)
+  let x = (point.x() - self.text_left()).max(0.0) + self.ed.scroll_left()
   @commands.CommandHost::hit_test(self.ed, x, point.y() + self.ed.scroll_top())
 }
 
@@ -181,7 +183,7 @@ pub fn EditorView::handle_composition(
     Start => self.ed.compose_start()
     Update(text~, ..) => self.ed.compose_update(text)
     Commit(text~) =>
-      if self.ed.composing_range() is Some(_) {
+      if self.ed.is_composing() {
         self.ed.compose_commit(text)
       } else {
         self.commit(text)
@@ -196,7 +198,11 @@ pub fn EditorView::handle_composition(
 /// inserted as one input.
 fn EditorView::commit(self : EditorView, text : String) -> Unit {
   let one_char = text.length() == 1 ||
-    (text.length() == 2 && text.code_unit_at(0).is_leading_surrogate())
+    (
+      text.length() == 2 &&
+      text.code_unit_at(0).is_leading_surrogate() &&
+      text.code_unit_at(1).is_trailing_surrogate()
+    )
   if one_char {
     ignore(self.ed.type_char(text))
   } else if text != "" {
@@ -250,9 +256,11 @@ pub fn EditorView::handle_input(
       false
     }
     Scroll(delta~, ..) => {
-      let before = self.ed.scroll_top()
-      self.ed.scroll_to(before - delta.y())
-      before != self.ed.scroll_top()
+      let top = self.ed.scroll_top()
+      let left = self.ed.scroll_left()
+      self.ed.scroll_to(top - delta.y())
+      self.ed.set_scroll_left(left - delta.x())
+      top != self.ed.scroll_top() || left != self.ed.scroll_left()
     }
     _ => false
   }
@@ -265,9 +273,10 @@ pub fn EditorView::cursor_rect(self : EditorView) -> @primitives.Rect? {
   let head = self.ed.doc().get_cursor()
   let box = @commands.CommandHost::cursor_box(self.ed, head)
   let y = box.top - self.ed.scroll_top()
-  let x = self.text_left() + box.left
+  let x = self.text_left() + box.left - self.ed.scroll_left()
   if y + self.line_height <= 0.0 ||
     y >= self.ed.viewport_height() ||
+    x < self.text_left() ||
     x >= self.width {
     return None
   }
@@ -284,7 +293,7 @@ pub fn EditorView::point_of(
   let pos = self.ed.doc().clip_pos(pos)
   let box = @commands.CommandHost::cursor_box(self.ed, pos)
   @primitives.Point::new(
-    self.text_left() + box.left,
+    self.text_left() + box.left - self.ed.scroll_left(),
     box.top - self.ed.scroll_top(),
   ).unwrap()
 }

@@ -28,7 +28,7 @@ pub(all) struct Metrics {
   char_width : Double
   /// The height of one line.
   line_height : Double
-  /// The viewport's height at the start (`Editor::set_viewport_height`
+  /// The viewport's height at the start (`Editor::set_viewport`
   /// changes it), for page motion and scrolling.
   page_height : Double
 }
@@ -71,12 +71,17 @@ pub struct Editor {
   /// The last error a key's command raised (other than `Pass`), which
   /// stopped that key's dispatch.
   mut last_error : Error?
-  /// The input method's composition in progress, if any.
+  /// The input method's composition in progress, if any, and whether its
+  /// own operation is running.
   priv mut composing : Composing?
+  priv mut in_compose : Bool
   /// The height of the part of the document a host shows (page motion moves
   /// by it and scrolls it). How far it is scrolled is the document's
   /// `scroll_top`.
   priv mut viewport_height : Double
+  /// The viewport's width (the text's, without a host's gutter); unbounded
+  /// until a host sets it, so nothing scrolls horizontally.
+  priv mut viewport_width : Double
 }
 
 ///|
@@ -156,31 +161,55 @@ pub fn Editor::new(
     detaching: None,
     last_error: None,
     composing: None,
+    in_compose: false,
     viewport_height: metrics.page_height,
+    viewport_width: 1.0e12,
   }
   // As the browser editor: an undo depth of 200, and the key map attached.
   doc.history().set_undo_depth(200)
   ed.attach_key_map(None)
   ops.after_operation = Some(() => ed.after_operation())
+  ops.width_of = Some(text => column_at(text, text.length(), ed.tab_width()))
   ed
 }
 
 ///|
 /// An operation ended: scroll as it asked, as upstream's endOperation. The
-/// requests apply in order to one offset (a range to show resolves against
-/// the offset so far), which is kept within the (possibly shorter) document.
+/// requests apply in order to one offset per axis (a range to show resolves
+/// against the offsets so far), which are kept within the (possibly
+/// smaller) document.
 fn Editor::after_operation(self : Editor) -> Unit {
+  if self.ops.touched {
+    self.compose_reset()
+  }
   let requests = self.ops.scroll_requests.copy()
   self.ops.scroll_requests.clear()
   let mut top = self.scroll_top()
+  let mut left = self.scroll_left()
   for request in requests {
-    top = match request {
-      To(t) => t
-      By(dy) => top + dy
-      Show(from, to) => self.scroll_target(from, to, self.clamp_scroll(top))
+    match request {
+      Home => {
+        top = 0.0
+        left = 0.0
+      }
+      Top(t) => top = t
+      Left(l) => left = l
+      By(dy) => top = top + dy
+      Show(from, to) => {
+        top = self.scroll_target(from, to, self.clamp_scroll(top))
+        left = self.scroll_target_x(from, to, self.clamp_scroll_x(left))
+      }
     }
   }
-  self.scroll_to(top)
+  self.apply_scroll(top, left)
+}
+
+///|
+/// Set the scroll offsets, kept within the document.
+fn Editor::apply_scroll(self : Editor, top : Double, left : Double) -> Unit {
+  let doc = self.session.doc
+  doc.set_scroll_top(self.clamp_scroll(top))
+  doc.set_scroll_left(self.clamp_scroll_x(left))
 }
 
 ///|
@@ -516,6 +545,7 @@ pub fn Editor::dispose(self : Editor) -> Unit {
   self.session.doc.detach_host()
   self.ops.doc = None
   self.ops.after_operation = None
+  self.ops.width_of = None
   self.compose_end()
   // Key maps may hold closures over this editor: drop them, slots included.
   self.extra_keys = None
@@ -578,7 +608,12 @@ pub fn Editor::viewport_height(self : Editor) -> Double {
 /// Scroll to `top`, kept within the document (as a browser's scroller: from
 /// 0 to the document's height less the viewport's).
 pub fn Editor::scroll_to(self : Editor, top : Double) -> Unit {
-  self.session.doc.set_scroll_top(self.clamp_scroll(top))
+  // In an operation, in order with what it asked (upstream's scrollTo).
+  if self.ops.active() {
+    self.ops.scroll_requests.push(Top(top))
+  } else {
+    self.apply_scroll(top, self.scroll_left())
+  }
 }
 
 ///|
@@ -588,22 +623,106 @@ fn Editor::clamp_scroll(self : Editor, top : Double) -> Double {
 }
 
 ///|
-/// The viewport was resized to `height`; the scroll stays within the
-/// document.
-pub fn Editor::set_viewport_height(self : Editor, height : Double) -> Unit {
+/// The viewport was resized: `width` is the text's (without a host's
+/// gutter). The scroll stays within the document.
+pub fn Editor::set_viewport(
+  self : Editor,
+  width~ : Double,
+  height~ : Double,
+) -> Unit {
+  self.viewport_width = width
   self.viewport_height = height
-  self.scroll_to(self.scroll_top())
+  self.apply_scroll(self.scroll_top(), self.scroll_left())
+}
+
+///|
+/// The viewport's width.
+pub fn Editor::viewport_width(self : Editor) -> Double {
+  self.viewport_width
+}
+
+///|
+/// How far the document is scrolled horizontally (the document's
+/// `scroll_left`).
+pub fn Editor::scroll_left(self : Editor) -> Double {
+  self.session.doc.scroll_left()
+}
+
+///|
+/// Scroll horizontally to `left`, kept within the widest line (with room
+/// for a cursor after it).
+pub fn Editor::set_scroll_left(self : Editor, left : Double) -> Unit {
+  if self.ops.active() {
+    self.ops.scroll_requests.push(Left(left))
+  } else {
+    self.apply_scroll(self.scroll_top(), left)
+  }
+}
+
+///|
+fn Editor::clamp_scroll_x(self : Editor, left : Double) -> Double {
+  if left <= 0.0 {
+    return 0.0
+  }
+  let max = (self.content_width() - self.viewport_width).max(0.0)
+  left.min(max)
+}
+
+///|
+/// The width of the widest line, with room for a cursor after it.
+pub fn Editor::content_width(self : Editor) -> Double {
+  (self.ops.widest_cells(self.session.doc) + 1).to_double() *
+  self.metrics.char_width
+}
+
+///|
+/// Where to scroll from `screen_left` to show the positions `from` and
+/// `to`, as upstream's calculateScrollPos does horizontally.
+fn Editor::scroll_target_x(
+  self : Editor,
+  from : @selection.Pos,
+  to : @selection.Pos,
+  screen_left : Double,
+) -> Double {
+  let doc = self.session.doc
+  let a = @commands.CommandHost::cursor_box(self, doc.clip_pos(from)).left
+  let b = @commands.CommandHost::cursor_box(self, doc.clip_pos(to)).left
+  let left = a.min(b)
+  let mut right = a.max(b)
+  let screen = self.viewport_width
+  let too_wide = right - left > screen
+  if too_wide {
+    right = left + screen
+  }
+  if left < 10.0 {
+    0.0
+  } else if left < screen_left {
+    (left - (if too_wide { 0.0 } else { 10.0 })).max(0.0)
+  } else if right > screen + screen_left - 3.0 {
+    right + (if too_wide { 0.0 } else { 10.0 }) - screen
+  } else {
+    screen_left
+  }
 }
 
 ///|
 /// Scroll as little as needed to show the lines from `from` to `to` (as
-/// much of them as fits, from the top).
+/// much of them as fits, from the top), and the positions horizontally.
 pub fn Editor::scroll_into_view(
   self : Editor,
   from : @selection.Pos,
   to : @selection.Pos,
 ) -> Unit {
-  self.scroll_to(self.scroll_target(from, to, self.scroll_top()))
+  // In an operation, in order with what it asked (upstream's
+  // scrollIntoView).
+  if self.ops.active() {
+    self.ops.scroll_requests.push(Show(from, to))
+  } else {
+    self.apply_scroll(
+      self.scroll_target(from, to, self.scroll_top()),
+      self.scroll_target_x(from, to, self.scroll_left()),
+    )
+  }
 }
 
 ///|

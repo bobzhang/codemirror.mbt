@@ -65,3 +65,90 @@ test "composing at several cursors, and in a read-only editor" {
   ed.compose_commit("q")
   inspect(shown(ed), content="az/bz @0:2")
 }
+
+///|
+test "a commit ends the composition even when nothing was marked" {
+  let ed = @headless.Editor::new("ab")
+  ed.compose_start()
+  ed.compose_commit("x")
+  inspect(shown(ed), content="xab @0:1")
+  inspect(ed.is_composing(), content="false")
+  // A composition emptied before it commits.
+  ed.compose_update("n")
+  ed.compose_update("")
+  inspect(ed.is_composing(), content="true")
+  ed.compose_commit("y")
+  inspect(shown(ed), content="xyab @0:2")
+  inspect(ed.is_composing(), content="false")
+}
+
+///|
+test "an electric character composed re-indents once" {
+  @go.register()
+  let ed = @headless.Editor::new(
+    "func f() {\n\t\t",
+    mode=@mode.ModeSpec::new("text/x-go"),
+  )
+  ed.doc().set_selection(@selection.Pos::new(1, 2))
+  ed.compose_start()
+  ed.compose_update("}")
+  ed.compose_commit("}")
+  inspect(
+    shown(ed),
+    content=(
+      #|func f() {/} @1:1
+    ),
+  )
+}
+
+///|
+test "moving away mid-composition keeps the composed text" {
+  let ed = @headless.Editor::new("abcdef")
+  ed.doc().set_selection(@selection.Pos::new(0, 6))
+  ed.compose_start()
+  ed.compose_update("ni")
+  // A click elsewhere: the composed text stays where it is.
+  ed.doc().set_selection(@selection.Pos::new(0, 3))
+  inspect(shown(ed), content="abcdefni @0:3")
+  // What is composed next goes in at the cursor; nothing else is deleted.
+  ed.compose_update("x")
+  inspect(shown(ed), content="abcxdefni @0:4 composing 0:3-0:4")
+  ed.compose_cancel()
+  inspect(shown(ed), content="abcdefni @0:3")
+}
+
+///|
+test "composing is refused in a read-only editor, marked at the primary cursor" {
+  let ed = @headless.Editor::new("hello")
+  ed
+  .doc()
+  .set_selection(@selection.Pos::new(0, 0), head=@selection.Pos::new(0, 5))
+  ed.options().read_only = true
+  ed.compose_start()
+  inspect(ed.is_composing(), content="false")
+  inspect(ed.composing_range() is None, content="true")
+  ed.options().read_only = false
+  // Two cursors on one line, the second primary: its text is marked.
+  ed
+  .doc()
+  .set_selections(
+    [
+      @selection.Range::new(
+        @selection.Pos::new(0, 1),
+        @selection.Pos::new(0, 1),
+      ),
+      @selection.Range::new(
+        @selection.Pos::new(0, 3),
+        @selection.Pos::new(0, 3),
+      ),
+    ],
+    primary=1,
+  )
+  ed.compose_update("ni")
+  inspect(
+    shown(ed),
+    content=(
+      #|hnielnilo @0:7 composing 0:5-0:7
+    ),
+  )
+}

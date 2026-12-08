@@ -453,7 +453,8 @@ test "wide characters are drawn on their own, at their cells" {
 }
 
 ///|
-/// The text items of a scene: their left, width and text.
+/// The text items of a scene but the line numbers: their left, width and
+/// text.
 fn text_items(
   view : @view.EditorView,
   w : Double,
@@ -466,7 +467,8 @@ fn text_items(
   guard view.paint(builder) is Ok(_) else { abort("paint refused") }
   let out = []
   for item in builder.snapshot().unwrap().items() {
-    if item is TextItem(text~, bounds~, ..) && bounds.left() >= 38.0 {
+    // (Line numbers are right-aligned in the gutter, left of x = 25.)
+    if item is TextItem(text~, bounds~, ..) && bounds.left() >= 25.0 {
       out.push((bounds.left(), bounds.right() - bounds.left(), text))
     }
   }
@@ -475,17 +477,23 @@ fn text_items(
 
 ///|
 test "text items stay within gpui.mbt's limits" {
-  // A tab at the cut (cell 253 of 254) is drawn only up to it.
+  // A line wider than one item (254 cells of 8) is split; a tab that
+  // straddles the split starts the next item.
   let view = view_of("a".repeat(253) + "\tb", width=4000.0, height=20.0)
   let items = text_items(view, 4000.0, 20.0)
-  inspect(items.length(), content="1")
-  inspect(items[0].1 <= 2048.0, content="true")
+  inspect(items.length(), content="2")
+  inspect(items.iter().all(i => i.1 <= 2048.0), content="true")
   // Emoji are wide: each its own item, as far as the cut.
   let view = view_of("\u{1F600}".repeat(300), width=4000.0, height=20.0)
   let items = text_items(view, 4000.0, 20.0)
-  inspect(items.length(), content="127")
+  inspect(
+    items.length(),
+    content=(
+      #|249
+    ),
+  )
   // Marks without width are cut at 4000 bytes.
-  let view = view_of("a" + "́".repeat(5000), width=400.0, height=20.0)
+  let view = view_of("a" + "\u{301}".repeat(5000), width=400.0, height=20.0)
   let items = text_items(view, 400.0, 20.0)
   inspect(items.length(), content="1")
   inspect(@utf8.encode(items[0].2).length() <= 4096, content="true")
@@ -582,8 +590,11 @@ test "points and the caret rect stay in the document and the view" {
   // Out-of-range positions are clipped.
   let p = view.point_of(@selection.Pos::new(9, 0))
   inspect("\{p.x()},\{p.y()}", content="838,20")
-  // A cursor past the right edge has no caret rect.
+  // Selecting past the right edge scrolls to it; scrolled back, the cursor
+  // has no caret rect.
   view.editor().doc().set_selection(@selection.Pos::new(1, 50))
+  inspect(view.cursor_rect() is Some(_), content="true")
+  view.editor().set_scroll_left(0.0)
   inspect(view.cursor_rect() is None, content="true")
   // An unbound chord does not repaint.
   inspect(
@@ -595,5 +606,125 @@ test "points and the caret rect stay in the document and the view" {
       ),
     ),
     content="false",
+  )
+}
+
+///|
+test "scrolling horizontally" {
+  // 100 cells of 8 in a 200-wide view: the text area is 162 wide, and the
+  // widest line with a cell for the cursor is 808.
+  let view = view_of(
+    "short\n" + "0123456789".repeat(10),
+    width=200.0,
+    height=40.0,
+  )
+  let ed = view.editor()
+  let wheel = (dx : Double) => {
+    view.handle_input(
+      Scroll(
+        position=at(0, 0.0),
+        delta=@primitives.Point::new(dx, 0.0).unwrap(),
+        modifiers=no_mods,
+      ),
+    )
+  }
+  inspect(wheel(-100.0), content="true")
+  inspect(ed.scroll_left(), content="100")
+  inspect(wheel(-10000.0), content="true")
+  inspect(ed.scroll_left(), content="646")
+  // Drawn from the cells shown, clipped to the text area.
+  let items = text_items(view, 200.0, 40.0)
+  inspect(
+    items.map(i => "\{i.0} \{i.2}").join("\n"),
+    content=(
+      #|32 01234567890123456789
+    ),
+  )
+  // A click goes to the scrolled position.
+  press(view, at(1, 0.0))
+  inspect(
+    sels(view),
+    content=(
+      #|1:81-1:81 (primary 0)
+    ),
+  )
+  // Moving to the line's start scrolls back (within 10 of the edge: all
+  // the way).
+  ignore(
+    view.handle_input(KeyPressed(key=Home, modifiers=no_mods, repeat=false)),
+  )
+  inspect(ed.scroll_left(), content="0")
+  // End scrolls to show the end, with 10 to spare.
+  ignore(
+    view.handle_input(KeyPressed(key=End, modifiers=no_mods, repeat=false)),
+  )
+  inspect(
+    ed.scroll_left(),
+    content=(
+      #|646
+    ),
+  )
+  // Shortening the widest line brings the scroll back.
+  ed
+  .doc()
+  .replace_range("", @selection.Pos::new(1, 10), to=@selection.Pos::new(1, 100))
+  inspect(ed.scroll_left(), content="0")
+}
+
+///|
+test "text items never split a character or pass the byte limit" {
+  let ok = (items : Array[(Double, Double, String)]) => {
+    items
+    .iter()
+    .all(i => {
+      let t = i.2
+      let n = t.length()
+      // No lone surrogate at either end, and within 4096 bytes.
+      !(n > 0 && t.code_unit_at(n - 1).is_leading_surrogate()) &&
+      !(n > 0 && t.code_unit_at(0).is_trailing_surrogate()) &&
+      @utf8.encode(t).length() <= 4096
+    })
+  }
+  // A pair right at the 4000-byte cut.
+  let view = view_of("aa" + "\u{301}".repeat(1998) + "\u{1D400}x", width=400.0)
+  let items = text_items(view, 400.0, 100.0)
+  inspect(ok(items), content="true")
+  inspect(
+    items.map(i => i.2.length()),
+    content=(
+      #|[2000, 3]
+    ),
+  )
+  // A wide character after a full piece is still drawn.
+  let view = view_of("a" + "\u{301}".repeat(1999) + "你好", width=400.0)
+  let items = text_items(view, 400.0, 100.0)
+  inspect(ok(items), content="true")
+  inspect(
+    items.map(i => i.2.length()),
+    content=(
+      #|[2000, 1, 1]
+    ),
+  )
+  // A line starting with a mark, in a view narrower than its gutter.
+  let view = view_of("\u{301}abc", width=20.0)
+  inspect(text_items(view, 20.0, 100.0).length(), content="0")
+}
+
+///|
+test "a rectangle dragged above the first line keeps its column" {
+  let alt = @primitives.Modifiers::new(
+    shift=false,
+    control=false,
+    alt=true,
+    meta=false,
+  )
+  let view = view_of("abcdefghij\nabcdefghij")
+  press(view, at(1, 5.0), m=alt)
+  ignore(drag_to(view, @primitives.Point::new(38.0 + 40.0, -10.0).unwrap()))
+  inspect(
+    sels(view),
+    content=(
+      #|0:5-0:10 1:5-1:10 (primary 0)
+    ),
   )
 }
