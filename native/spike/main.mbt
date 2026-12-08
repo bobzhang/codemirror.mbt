@@ -228,6 +228,10 @@ impl @app.WindowView for Spike with fn after_present(self, _) {
 impl @app.WindowView for Spike with fn on_idle(self, _) {
   // CodeMirror ends a pending key sequence after a pause.
   self.view.editor().pause()
+  // A drag held outside the view keeps scrolling it.
+  if self.view.tick(@env.now().to_double()) {
+    return Ok(@app.EventOutcome::repaint())
+  }
   match self.smoke {
     Some(smoke) => Ok(smoke.tick())
     None => Ok(@app.EventOutcome::none())

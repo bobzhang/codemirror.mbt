@@ -1,6 +1,6 @@
 // Painting: the view's visible lines as scene items, back to front: the
 // background and gutter, the selection, line numbers and text (colored by
-// token), then the cursors.
+// token), the cursors, then the scroll bars.
 
 ///|
 fn rect(x : Double, y : Double, w : Double, h : Double) -> @primitives.Rect {
@@ -19,7 +19,7 @@ priv struct Shown {
 fn EditorView::shown_lines(self : EditorView) -> Array[Shown] {
   let doc = self.ed.doc()
   let top = self.ed.scroll_top()
-  let height = self.ed.viewport_height()
+  let height = self.height
   let out = []
   let mut n = @model.line_at_height(doc, top)
   while n <= doc.last_line() {
@@ -72,7 +72,7 @@ fn EditorView::paint_items(
 ) -> Unit raise Refused {
   let doc = self.ed.doc()
   let theme = self.theme
-  let height = self.ed.viewport_height()
+  let height = self.height
   let top = self.ed.scroll_top()
   let left = self.text_left()
   let sx = self.ed.scroll_left()
@@ -229,6 +229,8 @@ fn EditorView::paint_items(
       builder.quad(rect(x, y + 2.0, 2.0, self.line_height - 4.0), theme.cursor),
     )
   }
+  // The scroll bars, over everything.
+  self.paint_bars(builder)
 }
 
 ///|

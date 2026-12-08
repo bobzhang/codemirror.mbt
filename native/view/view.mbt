@@ -15,6 +15,8 @@ pub(all) struct Theme {
   text : @primitives.Color
   selection : @primitives.Color
   cursor : @primitives.Color
+  /// The scroll bars' thumbs.
+  scrollbar : @primitives.Color
   /// The color of a CodeMirror token style, if it has one.
   token : (String) -> @primitives.Color?
 }
@@ -34,6 +36,7 @@ pub fn Theme::light() -> Theme {
     text: rgb(30, 30, 30),
     selection: rgb(200, 220, 255),
     cursor: rgb(20, 80, 220),
+    scrollbar: @primitives.Color::rgba(0, 0, 0, 80).unwrap(),
     token: style => {
       let first = match style.split(" ").next() {
         Some(v) => v.to_owned()
@@ -61,9 +64,13 @@ pub struct EditorView {
   font_size : Double
   line_height : Double
   char_width : Double
-  /// The view's size (the editor keeps the height, as its viewport's).
+  /// The view's size (the editor's viewport is its text area, less the
+  /// scroll bars).
   mut width : Double
+  mut height : Double
   priv mut drag : Drag?
+  /// A scroll bar's thumb being dragged.
+  priv mut thumb : ThumbDrag?
 }
 
 ///|
@@ -85,7 +92,9 @@ pub fn EditorView::new(
     line_height,
     char_width,
     width: 0.0,
+    height: 0.0,
     drag: None,
+    thumb: None,
   }
 }
 
@@ -117,10 +126,16 @@ pub fn EditorView::set_size(
   height : Double,
 ) -> Unit {
   self.width = width
+  self.height = height
+  // The editor's viewport is the text area less the scroll bars shown, as
+  // upstream's scroller leaves room for its bars, so that what is scrolled
+  // into view is not under one.
+  let (vertical, horizontal) = self.bars_shown()
   let text_width = (width - self.text_left()).max(0.0)
-  if height != self.ed.viewport_height() ||
-    text_width != self.ed.viewport_width() {
-    self.ed.set_viewport(width=text_width, height~)
+  let w = (text_width - (if vertical { bar_size } else { 0.0 })).max(0.0)
+  let h = (height - (if horizontal { bar_size } else { 0.0 })).max(0.0)
+  if h != self.ed.viewport_height() || w != self.ed.viewport_width() {
+    self.ed.set_viewport(width=w, height=h)
   }
 }
 
@@ -240,18 +255,28 @@ pub fn EditorView::handle_input(
     }
     PointerButtonPressed(position~, button=Primary, modifiers~) => {
       self.ed.set_shift(modifiers.shift())
-      self.press(position, modifiers, 1)
+      if !self.press_bar(position) {
+        self.press(position, modifiers, 1)
+      }
       true
     }
     PointerButtonMultiClick(position~, button=Primary, modifiers~, click_count~) => {
       self.ed.set_shift(modifiers.shift())
       // As upstream's clickRepeat: a fourth click starts over.
-      self.press(position, modifiers, (click_count - 1) % 3 + 1)
+      if !self.press_bar(position) {
+        self.press(position, modifiers, (click_count - 1) % 3 + 1)
+      }
       true
     }
-    PointerMoved(position~) => self.drag_to(position)
+    PointerMoved(position~) =>
+      if self.thumb is Some(_) {
+        self.drag_thumb(position)
+      } else {
+        self.drag_to(position)
+      }
     PointerButtonReleased(button=Primary, modifiers~, ..) => {
       self.ed.set_shift(modifiers.shift())
+      self.thumb = None
       self.end_drag()
       false
     }

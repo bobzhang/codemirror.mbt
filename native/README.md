@@ -23,15 +23,18 @@ viewport:
 - **Mouse** selection as upstream's `leftButtonSelect`: click, Shift-click to
   extend, Cmd-click to add a range (or remove a cursor), double and triple
   clicks for words and lines, Alt for a rectangle, and dragging by the same
-  unit. Dragging selected text to move it is not supported, nor is scrolling
-  while dragging past the view's edge. As upstream, a drag after a Cmd-click
+  unit. Dragging selected text to move it is not supported. As upstream, a drag after a Cmd-click
   that removed a cursor replaces the range at the removed cursor's index.
-- **Scrolling** by the wheel. The viewport height lives in the headless
-  editor and the scroll offset in the document, so page motion scrolls with
-  the cursor, and what an operation asks to show (the cursor, as upstream's
-  `ensureCursorVisible`, a changed range on undo, the top after `setValue`)
-  is scrolled into view when it ends, as upstream's `calculateScrollPos`
-  does vertically.
+- **Scrolling** by the wheel (both axes), by overlay scroll bars (drag a
+  thumb, or press the track to page), and while a drag holds the pointer
+  above or below the view (20 every 50 ms, as upstream; the host calls
+  `tick` with its clock). The viewport (the text area less the bars shown)
+  lives in the headless editor and the offsets in the document, so page
+  motion scrolls with the cursor, and what an operation asks to show (the
+  cursor, as upstream's `ensureCursorVisible`, a changed range on undo, the
+  top after `setValue`) is scrolled into view when it ends, as upstream's
+  `calculateScrollPos` does on both axes. The widest line is tracked as
+  upstream's `display.maxLine`.
 
 Lines are drawn whole: text folded away within a line (a collapsed range
 that starts or ends mid-line) is still drawn, as the layout does not yet
@@ -58,9 +61,9 @@ cd native
 `--smoke` instead runs a scripted session through gpui.mbt's test hooks
 (keys, clicks and compositions posted to the window: four lines down, End,
 typing, Enter, Cmd-Z, three Shift-Lefts, a click, composing "你好", a double
-and a triple click, two PageDowns) and saves a frame after each stage in `build/smoke/`. The test
-hooks post plain clicks only; modifiers, drags and the wheel are covered by
-the view's tests.
+and a triple click, two PageDowns, End on a long line) and saves a frame
+after each stage in `build/smoke/`. The test hooks post plain clicks only;
+modifiers, drags, scroll bars and the wheel are covered by the view's tests.
 
 ## What the spike showed
 
@@ -93,9 +96,11 @@ the view's tests.
 1. Upstream to gpui.mbt: the font family and color runs on scene text items
    (both done on the local branch `codemirror/text-font-family`, drawn on
    macOS; the spike uses them for Menlo and Go highlighting).
-2. A native view package (`view/`): painting with token colors, scrolling,
-   mouse selection and input-method composition are done; still to come are
-   scroll bars and autoscroll while dragging past the view's edge.
+2. A native view package (`view/`): painting with token colors, scrolling
+   (both axes, scroll bars, autoscroll), mouse selection and input-method
+   composition are done; still to come: folding (visual lines with
+   collapsed ranges and widgets, the fold addon made portable, a fold
+   gutter).
 3. Real text measurement for proportional fonts, wide characters and bidi,
    behind the `CommandHost` contract, replacing the monospace grid where
    needed.

@@ -25,6 +25,10 @@ priv struct Drag {
   index : Int32
   ranges : Array[@selection.Range]
   mut last : @selection.Pos
+  /// Where the pointer is, and when the drag may next scroll the view
+  /// while it is held outside (in the host's milliseconds).
+  mut point : @primitives.Point?
+  mut next_scroll : Double
 }
 
 ///|
@@ -162,6 +166,8 @@ fn EditorView::press(
     index,
     ranges,
     last: start,
+    point: None,
+    next_scroll: 0.0,
   })
 }
 
@@ -170,6 +176,7 @@ fn EditorView::press(
 /// extendTo). Whether the selection changed.
 fn EditorView::drag_to(self : EditorView, point : @primitives.Point) -> Bool {
   guard self.drag is Some(drag) else { return false }
+  drag.point = Some(point)
   let pos = if drag.unit is Rectangle {
     self.rect_pos_at(point)
   } else {
@@ -257,4 +264,30 @@ fn EditorView::end_drag(self : EditorView) -> Unit {
     self.ed.doc().history().clear_last_sel_origin()
   }
   self.drag = None
+}
+
+///|
+/// Time passed (`now_ms`, in any steady milliseconds): while a drag holds
+/// the pointer above or below the view, scroll 20 toward it every 50 ms and
+/// extend the selection to it, as upstream's leftButtonSelect does. Whether
+/// the view changed.
+pub fn EditorView::tick(self : EditorView, now_ms : Double) -> Bool {
+  guard self.drag is Some({ point: Some(point), .. } as drag) else {
+    return false
+  }
+  let outside = if point.y() < 0.0 {
+    -20.0
+  } else if point.y() > self.height {
+    20.0
+  } else {
+    0.0
+  }
+  if outside == 0.0 || now_ms < drag.next_scroll {
+    return false
+  }
+  drag.next_scroll = now_ms + 50.0
+  let before = self.ed.scroll_top()
+  self.ed.scroll_to(before + outside)
+  ignore(self.drag_to(point))
+  self.ed.scroll_top() != before
 }

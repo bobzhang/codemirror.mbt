@@ -318,6 +318,7 @@ test "painting: gutter, selection, text by token, cursors" {
       #|text 14,40 10x20 "4"
       #|text 38,40 98x20 "    return 1" runs 4-10,11-12
       #|quad 70,42 2x16 #20,80,220
+      #|quad 192,12 6x36 #0,0,0
     ),
   )
 }
@@ -631,21 +632,22 @@ test "scrolling horizontally" {
   inspect(wheel(-100.0), content="true")
   inspect(ed.scroll_left(), content="100")
   inspect(wheel(-10000.0), content="true")
-  inspect(ed.scroll_left(), content="646")
+  inspect(ed.scroll_left(), content="656")
   // Drawn from the cells shown, clipped to the text area.
   let items = text_items(view, 200.0, 40.0)
   inspect(
     items.map(i => "\{i.0} \{i.2}").join("\n"),
     content=(
-      #|32 01234567890123456789
+      #|38 234567890123456789
     ),
   )
-  // A click goes to the scrolled position.
-  press(view, at(1, 0.0))
+  // A click goes to the scrolled position (above the horizontal bar at the
+  // view's bottom).
+  press(view, @primitives.Point::new(38.0, 22.0).unwrap())
   inspect(
     sels(view),
     content=(
-      #|1:81-1:81 (primary 0)
+      #|1:82-1:82 (primary 0)
     ),
   )
   // Moving to the line's start scrolls back (within 10 of the edge: all
@@ -661,7 +663,7 @@ test "scrolling horizontally" {
   inspect(
     ed.scroll_left(),
     content=(
-      #|646
+      #|656
     ),
   )
   // Shortening the widest line brings the scroll back.
@@ -689,7 +691,7 @@ test "text items never split a character or pass the byte limit" {
   let view = view_of("aa" + "\u{301}".repeat(1998) + "\u{1D400}x", width=400.0)
   let items = text_items(view, 400.0, 100.0)
   inspect(ok(items), content="true")
-  inspect(
+  debug_inspect(
     items.map(i => i.2.length()),
     content=(
       #|[2000, 3]
@@ -699,7 +701,7 @@ test "text items never split a character or pass the byte limit" {
   let view = view_of("a" + "\u{301}".repeat(1999) + "你好", width=400.0)
   let items = text_items(view, 400.0, 100.0)
   inspect(ok(items), content="true")
-  inspect(
+  debug_inspect(
     items.map(i => i.2.length()),
     content=(
       #|[2000, 1, 1]
@@ -727,4 +729,108 @@ test "a rectangle dragged above the first line keeps its column" {
       #|0:5-0:10 1:5-1:10 (primary 0)
     ),
   )
+}
+
+///|
+test "a drag held below the view keeps scrolling" {
+  let text = Array::makei(30, i => "line \{i}").join("\n")
+  // 30 lines of 20 in a 100-tall view: scrolls from 0 to 500.
+  let view = view_of(text)
+  let ed = view.editor()
+  press(view, at(1, 1.0))
+  // Below the view: the drag extends to the line under the pointer, which
+  // scrolls it into view.
+  let below = @primitives.Point::new(38.0 + 8.0, 130.0).unwrap()
+  ignore(drag_to(view, below))
+  inspect(
+    sels(view),
+    content=(
+      #|1:1-6:1 (primary 0)
+    ),
+  )
+  inspect(
+    ed.scroll_top(),
+    content=(
+      #|40
+    ),
+  )
+  // Held there, it scrolls 20 every 50 ms, and the selection follows.
+  inspect(view.tick(1000.0), content="true")
+  inspect(view.tick(1020.0), content="false")
+  inspect(view.tick(1050.0), content="true")
+  inspect(
+    ed.scroll_top(),
+    content=(
+      #|160
+    ),
+  )
+  inspect(
+    sels(view),
+    content=(
+      #|1:1-12:1 (primary 0)
+    ),
+  )
+  // Released, it stops.
+  release(view, below)
+  inspect(view.tick(2000.0), content="false")
+  // Within the view, ticks do nothing.
+  press(view, at(1, 1.0))
+  ignore(drag_to(view, at(2, 1.0)))
+  inspect(view.tick(3000.0), content="false")
+}
+
+///|
+test "scroll bars: thumbs, dragging them, paging by the track" {
+  // 30 lines of 20 (600) in a 100-tall, 200-wide view: the vertical bar's
+  // track is 100, its thumb 100 * 100 / 600 (rounded up to 24).
+  let text = Array::makei(30, i => "line \{i}").join("\n")
+  let view = view_of(text, width=200.0, height=100.0)
+  let ed = view.editor()
+  let thumbs = () => {
+    scene_of(view, 200.0, 100.0)
+    .split("\n")
+    .filter(l => l.has_suffix("#0,0,0"))
+    .map(s => s.to_owned())
+    .to_array()
+    .join("\n")
+  }
+  inspect(
+    thumbs(),
+    content=(
+      #|quad 192,0 6x24 #0,0,0
+    ),
+  )
+  // Pressing the track below the thumb pages down (100 less a line).
+  press(view, @primitives.Point::new(195.0, 90.0).unwrap())
+  release(view, @primitives.Point::new(195.0, 90.0).unwrap())
+  inspect(ed.scroll_top(), content="80")
+  inspect(sels(view), content="0:0-0:0 (primary 0)")
+  // Dragging the thumb (grabbed 5 into it) to the track's end: the bottom.
+  let grab_y = 80.0 / 500.0 * 76.0 + 5.0
+  press(view, @primitives.Point::new(195.0, grab_y).unwrap())
+  ignore(
+    view.handle_input(
+      PointerMoved(position=@primitives.Point::new(195.0, 300.0).unwrap()),
+    ),
+  )
+  inspect(ed.scroll_top(), content="500")
+  inspect(
+    thumbs(),
+    content=(
+      #|quad 192,76 6x24 #0,0,0
+    ),
+  )
+  // Back to the top; the selection never moved.
+  ignore(
+    view.handle_input(
+      PointerMoved(position=@primitives.Point::new(195.0, -50.0).unwrap()),
+    ),
+  )
+  inspect(ed.scroll_top(), content="0")
+  release(view, @primitives.Point::new(195.0, -50.0).unwrap())
+  inspect(sels(view), content="0:0-0:0 (primary 0)")
+  // A short document has no bar, and the same place takes clicks as text.
+  let short = view_of("ab", width=200.0, height=100.0)
+  press(short, @primitives.Point::new(195.0, 10.0).unwrap())
+  inspect(sels(short), content="0:2-0:2 (primary 0)")
 }

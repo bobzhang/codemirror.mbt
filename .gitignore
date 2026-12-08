@@ -7,3 +7,4 @@ node_modules/
 .claude/
 _site/
 native/build/
+.DS_Store
