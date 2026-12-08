@@ -100,6 +100,7 @@ let key_maps : @commands.KeyMapTable[Editor] = @commands.KeyMapTable::new()
 fn init {
   @commands.install_builtin_commands(commands)
   @commands.install_default_key_maps(key_maps, mac=false)
+  install_fold_commands()
 }
 
 ///|

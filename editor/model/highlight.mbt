@@ -392,6 +392,43 @@ pub fn Token::state(self : Token) -> &@mode.ModeState {
 }
 
 ///|
+/// The style of the token at `pos` (upstream's getTokenTypeAt): the style
+/// of the span the position ends, or the line's first at its start, without
+/// the overlay styles a mode's overlays add.
+pub fn token_type_at(doc : Doc, cfg : HighlightConfig, pos : Pos) -> String? {
+  let pos = clip_pos(doc, pos)
+  let styles = get_line_styles(doc, cfg, get_line(doc, pos.line), None)
+  let mut before = 0
+  let mut after = styles.ends.length()
+  let ch = pos.ch
+  let mut ty : String? = None
+  if ch == 0 {
+    ty = if styles.styles.length() > 0 { styles.styles[0] } else { None }
+  } else {
+    while true {
+      let mid = (before + after) >> 1
+      if (if mid != 0 { styles.ends[mid - 1] } else { 0 }) >= ch {
+        after = mid
+      } else if styles.ends[mid] < ch {
+        before = mid + 1
+      } else {
+        ty = styles.styles[mid]
+        break
+      }
+    }
+  }
+  match ty {
+    None => None
+    Some(t) =>
+      match t.find("overlay ") {
+        None => Some(t)
+        Some(0) => None
+        Some(cut) => Some(t.unsafe_view(start=0, end=cut - 1).to_owned())
+      }
+  }
+}
+
+///|
 pub fn take_token(
   doc : Doc,
   cfg : HighlightConfig,

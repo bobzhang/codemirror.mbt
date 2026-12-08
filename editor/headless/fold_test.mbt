@@ -124,3 +124,108 @@ test "two folds on a line, and a fold without replacement text" {
     ),
   )
 }
+
+///|
+fn shown_lines(ed : @headless.Editor) -> String {
+  let doc = ed.doc()
+  let out = []
+  for i = doc.first_line(); i <= doc.last_line(); i = i + 1 {
+    guard doc.get_line_handle(i) is Some(h) && !@model.line_is_hidden(doc, h) else {
+      continue
+    }
+    let row = ed
+      .visual_layout(i)
+      .map(p => {
+        match p {
+          Run(line~, from~, to~, ..) =>
+            doc
+            .get_line(line)
+            .unwrap_or("")
+            .unsafe_view(start=from, end=to)
+            .to_owned()
+          Widget(text~, ..) => text
+        }
+      })
+      .join("")
+    out.push(row)
+  }
+  out.join("/")
+}
+
+///|
+test "toggling a fold with the mode's finder" {
+  @go.register()
+  let ed = @headless.Editor::new(
+    "func f() {\n\treturn 1\n}\n/* a\nb */\nx",
+    mode=@mode.ModeSpec::new("text/x-go"),
+  )
+  ed.doc().set_selection(@selection.Pos::new(0, 3))
+  ed.exec_command("toggleFold")
+  inspect(
+    shown_lines(ed),
+    content=(
+      #|func f() {↔}//* a/b *//x
+    ),
+  )
+  inspect(ed.is_folded(@selection.Pos::new(0, 10)), content="true")
+  ed.exec_command("toggleFold")
+  inspect(
+    shown_lines(ed),
+    content=(
+      #|func f() {/	return 1/}//* a/b *//x
+    ),
+  )
+  // A block comment (Go has them): the comment finder.
+  ed.doc().set_selection(@selection.Pos::new(3, 1))
+  ed.exec_command("fold")
+  inspect(
+    shown_lines(ed),
+    content=(
+      #|func f() {/	return 1/}//*↔*//x
+    ),
+  )
+  // The cursor entering a fold unfolds it.
+  ed.doc().set_selection(@selection.Pos::new(3, 2))
+  ignore(ed.press_key("Right"))
+  inspect(
+    shown_lines(ed),
+    content=(
+      #|func f() {/	return 1/}//* a/b *//x
+    ),
+  )
+}
+
+///|
+test "folding and unfolding everything" {
+  @go.register()
+  let ed = @headless.Editor::new(
+    "func f() {\n\tif x {\n\t\ty()\n\t}\n}\nfunc g() {\n\tz()\n}",
+    mode=@mode.ModeSpec::new("text/x-go"),
+  )
+  ed.exec_command("foldAll")
+  inspect(
+    shown_lines(ed),
+    content=(
+      #|func f() {↔}/func g() {↔}
+    ),
+  )
+  ed.exec_command("unfoldAll")
+  inspect(
+    shown_lines(ed),
+    content=(
+      #|func f() {/	if x {/		y()/	}/}/func g() {/	z()/}
+    ),
+  )
+}
+
+///|
+test "indentation folds" {
+  let ed = @headless.Editor::new("def f():\n    a = 1\n    return a\nprint(1)")
+  ed.fold_code(@selection.Pos::new(0, 0), finder=@folding.indent_finder)
+  inspect(
+    shown_lines(ed),
+    content=(
+      #|def f():↔/print(1)
+    ),
+  )
+}

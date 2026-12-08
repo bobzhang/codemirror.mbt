@@ -3,6 +3,7 @@ package "bobzhang/codemirror/addon/fold"
 
 import {
   "bobzhang/codemirror/core",
+  "bobzhang/codemirror/folding",
   "bobzhang/codemirror/js",
   "bobzhang/codemirror/model",
   "bobzhang/codemirror/selection",
@@ -10,23 +11,19 @@ import {
 }
 
 // Values
-pub fn auto_finder(@core.Editor, @selection.Pos) -> FoldRange?
+pub fn auto_finder(@core.Editor, @selection.Pos) -> @folding.FoldRange?
 
-pub fn bracket_folding(Array[(String, String)]) -> (@core.Editor, @selection.Pos) -> FoldRange?
-
-pub fn combine(Array[(@core.Editor, @selection.Pos) -> FoldRange?]) -> (@core.Editor, @selection.Pos) -> FoldRange?
-
-pub fn comment_finder(@core.Editor, @selection.Pos) -> FoldRange?
+pub fn combine(Array[(@core.Editor, @selection.Pos) -> @folding.FoldRange?]) -> (@core.Editor, @selection.Pos) -> @folding.FoldRange?
 
 pub fn find_enclosing_tag(@core.Editor, @selection.Pos, range? : LineRange, tag? : String) -> (TagPos, TagPos)?
 
 pub fn find_matching_tag(@core.Editor, @selection.Pos, range? : LineRange) -> TagMatchResult?
 
-pub fn finder_of_js(@js.JsVal) -> (@core.Editor, @selection.Pos) -> FoldRange?
+pub fn finder_of_js(@js.JsVal) -> (@core.Editor, @selection.Pos) -> @folding.FoldRange?
 
-pub fn finder_to_js((@core.Editor, @selection.Pos) -> FoldRange?, null_if_none? : Bool) -> @js.JsVal
+pub fn finder_to_js((@core.Editor, @selection.Pos) -> @folding.FoldRange?, null_if_none? : Bool) -> @js.JsVal
 
-pub fn fold_code(@core.Editor, @selection.Pos, options? : FoldOptions, force? : FoldForce) -> Unit
+pub fn fold_code(@core.Editor, @selection.Pos, options? : FoldOptions, force? : @folding.FoldForce) -> Unit
 
 pub fn fold_options_of_js(@js.JsVal) -> FoldOptions?
 
@@ -34,37 +31,23 @@ pub fn fold_options_of_json(@json.Json) -> FoldOptions
 
 pub fn get_min_fold_size(@core.Editor, FoldOptions?) -> Int32
 
-pub fn get_range_finder(@core.Editor, FoldOptions?) -> (@core.Editor, @selection.Pos) -> FoldRange?
-
-pub fn import_finder(@core.Editor, @selection.Pos) -> FoldRange?
-
-pub fn include_finder(@core.Editor, @selection.Pos) -> FoldRange?
-
-pub fn indent_finder(@core.Editor, @selection.Pos) -> FoldRange?
+pub fn get_range_finder(@core.Editor, FoldOptions?) -> (@core.Editor, @selection.Pos) -> @folding.FoldRange?
 
 pub fn is_fold_marker(@model.TextMarker) -> Bool
 
 pub fn is_folded(@core.Editor, @selection.Pos) -> Bool
 
-pub fn markdown_finder(@core.Editor, @selection.Pos) -> FoldRange?
-
-pub fn register_finder(String, (@core.Editor, @selection.Pos) -> FoldRange?, null_if_none? : Bool) -> Unit
+pub fn register_finder(String, (@core.Editor, @selection.Pos) -> @folding.FoldRange?, null_if_none? : Bool) -> Unit
 
 pub fn scan_for_closing_tag(@core.Editor, @selection.Pos, String?, end? : Int32) -> TagPos?
 
-pub fn xml_finder(@core.Editor, @selection.Pos) -> FoldRange?
+pub fn xml_finder(@core.Editor, @selection.Pos) -> @folding.FoldRange?
 
 // Errors
 
 // Types and methods
-pub(all) enum FoldForce {
-  Toggle
-  Fold
-  Unfold
-}
-
 pub struct FoldOptions {
-  range_finder : ((@core.Editor, @selection.Pos) -> FoldRange?)?
+  range_finder : ((@core.Editor, @selection.Pos) -> @folding.FoldRange?)?
   widget : FoldWidget?
   min_fold_size : Int32?
   scan_up : Bool?
@@ -75,12 +58,7 @@ pub struct FoldOptions {
   fold_on_change_time_span : Int32?
   update_viewport_time_span : Int32?
 }
-pub fn FoldOptions::new(range_finder? : (@core.Editor, @selection.Pos) -> FoldRange?, widget? : FoldWidget, min_fold_size? : Int32, scan_up? : Bool, clear_on_enter? : Bool, gutter? : String, indicator_open? : Indicator, indicator_folded? : Indicator, fold_on_change_time_span? : Int32, update_viewport_time_span? : Int32) -> Self
-
-pub(all) struct FoldRange {
-  from : @selection.Pos
-  to : @selection.Pos
-}
+pub fn FoldOptions::new(range_finder? : (@core.Editor, @selection.Pos) -> @folding.FoldRange?, widget? : FoldWidget, min_fold_size? : Int32, scan_up? : Bool, clear_on_enter? : Bool, gutter? : String, indicator_open? : Indicator, indicator_folded? : Indicator, fold_on_change_time_span? : Int32, update_viewport_time_span? : Int32) -> Self
 
 pub(all) enum FoldWidget {
   WidgetText(String)
@@ -118,6 +96,6 @@ pub(all) enum TagSide {
 }
 
 // Type aliases
-pub type RangeFinder = (@core.Editor, @selection.Pos) -> FoldRange?
+pub type RangeFinder = (@core.Editor, @selection.Pos) -> @folding.FoldRange?
 
 // Traits
