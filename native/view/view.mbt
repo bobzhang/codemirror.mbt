@@ -127,14 +127,14 @@ pub fn EditorView::set_size(
 ) -> Unit {
   self.width = width
   self.height = height
-  self.sync_viewport()
+  ignore(self.sync_viewport())
 }
 
 ///|
 /// Keep the editor's viewport the view's text area less the scroll bars
 /// shown (which an edit can change: a wider line, more lines, a wider
 /// gutter).
-fn EditorView::sync_viewport(self : EditorView) -> Unit {
+fn EditorView::sync_viewport(self : EditorView) -> Bool {
   let width = self.width
   let height = self.height
   // The editor's viewport is the text area less the scroll bars shown, as
@@ -146,6 +146,25 @@ fn EditorView::sync_viewport(self : EditorView) -> Unit {
   let h = (height - (if horizontal { bar_size } else { 0.0 })).max(0.0)
   if h != self.ed.viewport_height() || w != self.ed.viewport_width() {
     self.ed.set_viewport(width=w, height=h)
+    true
+  } else {
+    false
+  }
+}
+
+///|
+/// Around input: the viewport is in step before it, and when the input
+/// brought a bar in or out, the cursor is shown again in the new viewport
+/// (as upstream measures its bars before its last scroll).
+fn EditorView::around_input(self : EditorView, f : () -> Bool) -> Bool {
+  ignore(self.sync_viewport())
+  let changed = f()
+  if self.sync_viewport() {
+    let cur = self.ed.doc().get_cursor()
+    self.ed.scroll_into_view(cur, cur)
+    true
+  } else {
+    changed
   }
 }
 
@@ -204,18 +223,22 @@ pub fn EditorView::handle_composition(
   self : EditorView,
   event : @primitives.CompositionEvent,
 ) -> Unit {
-  match event {
-    Start => self.ed.compose_start()
-    Update(text~, ..) => self.ed.compose_update(text)
-    Commit(text~) =>
-      if self.ed.is_composing() {
-        self.ed.compose_commit(text)
-      } else {
-        self.commit(text)
+  ignore(
+    self.around_input(() => {
+      match event {
+        Start => self.ed.compose_start()
+        Update(text~, ..) => self.ed.compose_update(text)
+        Commit(text~) =>
+          if self.ed.is_composing() {
+            self.ed.compose_commit(text)
+          } else {
+            self.commit(text)
+          }
+        Cancel => self.ed.compose_cancel()
       }
-    Cancel => self.ed.compose_cancel()
-  }
-  self.sync_viewport()
+      true
+    }),
+  )
 }
 
 ///|
@@ -242,9 +265,7 @@ pub fn EditorView::handle_input(
   self : EditorView,
   event : @primitives.InputEvent,
 ) -> Bool {
-  let changed = self.input(event)
-  self.sync_viewport()
-  changed
+  self.around_input(() => self.input(event))
 }
 
 ///|

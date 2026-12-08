@@ -126,6 +126,8 @@ pub fn update_doc(Doc, ChangeObj, Array[Array[MarkedSpan]?]?, ((Line) -> Double)
 
 pub fn update_line_height(Line, Double) -> Unit
 
+pub fn visible_text(Line) -> String
+
 pub fn visual_line(Line) -> Line
 
 pub fn visual_line_continued(Line) -> Array[Line]?

@@ -676,6 +676,33 @@ pub fn height_at_line(line_obj : Line) -> Double {
 }
 
 ///|
+/// The text a line shows: joined across the collapsed ranges that start or
+/// end on it (the text `line_length` counts), or none when it is folded
+/// into another line.
+pub fn visible_text(line : Line) -> String {
+  if line.height == 0.0 {
+    return ""
+  }
+  let mut text = line.text
+  let mut cur = line
+  while collapsed_span_at_start(cur) is Some(merged) {
+    let (from, to) = merged.find_line_range().unwrap()
+    cur = from.0
+    text = from.0.text.unsafe_view(start=0, end=from.1).to_owned() +
+      text.unsafe_view(start=to.1, end=text.length()).to_owned()
+  }
+  cur = line
+  while collapsed_span_at_end(cur) is Some(merged) {
+    let (from, to) = merged.find_line_range().unwrap()
+    let cut = text.length() - (cur.text.length() - from.1)
+    cur = to.0
+    text = text.unsafe_view(start=0, end=cut).to_owned() +
+      cur.text.unsafe_view(start=to.1, end=cur.text.length()).to_owned()
+  }
+  text
+}
+
+///|
 /// Compute the character length of a line, taking into account collapsed
 /// ranges that might hide parts, and join other lines onto it.
 pub fn line_length(line : Line) -> Int32 {

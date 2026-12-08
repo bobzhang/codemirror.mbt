@@ -958,3 +958,64 @@ test "pieces: lone surrogates, very wide tabs, a mark at a line's start" {
     ),
   )
 }
+
+///|
+test "autoscroll starts just below the view" {
+  let text = Array::makei(30, i => "line \{i}").join("\n")
+  let view = view_of(text)
+  let ed = view.editor()
+  press(view, at(1, 1.0))
+  // 10 below the view: line 5, the first not shown.
+  let below = @primitives.Point::new(38.0 + 8.0, 110.0).unwrap()
+  ignore(drag_to(view, below))
+  inspect(sels(view), content="1:1-5:1 (primary 0)")
+  inspect(ed.scroll_top(), content="20")
+  ignore(view.tick(1000.0))
+  inspect(view.tick(1150.0), content="true")
+  inspect(sels(view), content="1:1-6:1 (primary 0)")
+  // The next look is 150 on from that tick.
+  inspect(view.tick(1299.0), content="false")
+  inspect(view.tick(1300.0), content="true")
+  inspect(sels(view), content="1:1-7:1 (primary 0)")
+}
+
+///|
+test "bars an edit brings in work before the next paint" {
+  let view = view_of("a\nb\nc\nd\ne", width=200.0, height=100.0)
+  let ed = view.editor()
+  ed.doc().replace_range("x".repeat(25), @selection.Pos::new(0, 1))
+  // The vertical track below its thumb: a page down, not a grab.
+  press(view, @primitives.Point::new(195.0, 85.0).unwrap())
+  release(view, @primitives.Point::new(195.0, 85.0).unwrap())
+  inspect(ed.scroll_top(), content="10")
+}
+
+///|
+test "typing on the last line until a bar comes keeps the cursor clear" {
+  let view = view_of("a\nb\nc\nd\ne", width=200.0, height=100.0)
+  let ed = view.editor()
+  ed.doc().set_selection(@selection.Pos::new(4, 1))
+  ignore(view.handle_input(TextInput(text="x".repeat(25))))
+  // The horizontal bar takes 10: the cursor's line ends within 90.
+  let r = view.cursor_rect().unwrap()
+  inspect(r.bottom() <= ed.viewport_height(), content="true")
+  inspect(r.right() <= 200.0 - 10.0, content="true")
+}
+
+///|
+test "pieces of marks alone, or before a wide character" {
+  debug_inspect(
+    text_items(view_of("\u{301}"), 400.0, 100.0).map(i => (i.1, i.2.length())),
+    content=(
+      #|[(10, 1)]
+    ),
+  )
+  debug_inspect(
+    text_items(view_of("\u{301}你x"), 400.0, 100.0).map(i => {
+      (i.0, i.2.length())
+    }),
+    content=(
+      #|[(38, 2), (54, 1)]
+    ),
+  )
+}

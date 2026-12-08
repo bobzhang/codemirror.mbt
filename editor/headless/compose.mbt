@@ -8,7 +8,9 @@
 /// before the cursors (upstream's prevInput; empty after another operation
 /// moved on), and the mark over it at the primary cursor.
 priv struct Composing {
+  /// The composed text (lines joined with "\n"), and its line count.
   mut text : String
+  mut lines : Int32
   mut mark : @model.TextMarker?
 }
 
@@ -62,7 +64,11 @@ pub fn Editor::compose_start(self : Editor) -> Unit {
     doc.get_cursor(which="from"),
     doc.get_cursor(which="to"),
   )
-  self.composing = Some({ text: "", mark, })
+  self.composing = Some({ text: "", lines: 1, mark, })
+  // Starting is not another operation's edit.
+  if self.ops.active() {
+    self.ops.touched = false
+  }
 }
 
 ///|
@@ -74,6 +80,12 @@ pub fn Editor::compose_update(self : Editor, text : String) -> Unit {
 }
 
 ///|
+/// The length `text` (lines joined with "\n") takes in the document.
+fn Editor::doc_length(self : Editor, text : String, lines : Int32) -> Int32 {
+  text.length() + (lines - 1) * (self.doc().line_separator().length() - 1)
+}
+
+///|
 fn Editor::compose_to(self : Editor, text : String, mark~ : Bool) -> Unit {
   if self.is_read_only() {
     return
@@ -82,29 +94,38 @@ fn Editor::compose_to(self : Editor, text : String, mark~ : Bool) -> Unit {
     self.compose_start()
   }
   self.ops.run(() => {
+    // Another operation's edits earlier in this one: start afresh.
+    if self.ops.touched {
+      self.compose_reset()
+    }
     guard self.composing is Some(c) else { return }
     c.unmark()
     let doc = self.doc()
-    // The text as the document holds it (its line separator).
-    let text = doc.split_lines(text).join(doc.line_separator())
+    // Split as the input is (any line break).
+    let split = @model.split_lines_auto(text)
+    let text = split.join("\n")
+    let lines = split.length()
     let prev = c.text
-    // The composition's own edits are not another operation's (which
-    // would reset it): the flag is as before them.
-    let touched = self.ops.touched
-    if prev.contains(doc.line_separator()) {
-      // Text over several lines, before the primary cursor: replaced as a
-      // range (a count of units deleted stays on one line).
-      let head = doc.get_cursor()
-      let start = doc.pos_from_index(doc.index_from_pos(head) - prev.length())
-      doc.set_selection(start, head~, scroll=false)
-      self.apply_input(text, 0, "*compose")
-    } else {
-      let mut same = 0
-      let n = prev.length().min(text.length())
-      while same < n && prev.code_unit_at(same) == text.code_unit_at(same) {
-        same += 1
-      }
-      if same < prev.length() || same < text.length() {
+    let changes = self.ops.changes
+    if text != prev {
+      if c.lines > 1 {
+        // Text over several lines before each cursor: replaced as ranges
+        // (a count of units deleted stays on one line).
+        let back = self.doc_length(prev, c.lines)
+        let ranges = doc.sel
+          .ranges()
+          .map(r => {
+            let start = doc.pos_from_index(doc.index_from_pos(r.head) - back)
+            @selection.Range::new(start, r.head)
+          })
+        let sel = @model.Selection::new(ranges, doc.sel.prim_index())
+        self.apply_input(text, 0, "*compose", sel~)
+      } else {
+        let mut same = 0
+        let n = prev.length().min(text.length())
+        while same < n && prev.code_unit_at(same) == text.code_unit_at(same) {
+          same += 1
+        }
         self.apply_input(
           text.unsafe_view(start=same, end=text.length()).to_owned(),
           prev.length() - same,
@@ -112,21 +133,43 @@ fn Editor::compose_to(self : Editor, text : String, mark~ : Bool) -> Unit {
         )
       }
     }
-    self.ops.touched = touched
+    // The composition's own edits are not another operation's.
+    self.ops.touched = false
     // A listener may have ended the composition meanwhile.
     guard self.composing is Some(c) else { return }
     // The composed text ends at the primary cursor (whatever the input
-    // re-indented before it), unless the change was canceled or blocked:
-    // then what comes next is inserted afresh.
+    // re-indented before it). When the change was canceled or blocked, the
+    // text before stays the composition if it is still there; otherwise
+    // what comes next is inserted afresh.
     let head = doc.get_cursor()
-    let start = doc.pos_from_index(doc.index_from_pos(head) - text.length())
-    if doc.get_range(start, head) == text {
-      c.text = text
-      if mark {
-        c.mark = self.mark_composing(start, head)
+    let before = (t : String, n : Int32) => {
+      let start = doc.pos_from_index(
+        doc.index_from_pos(head) - self.doc_length(t, n),
+      )
+      if doc.get_range(start, head, line_sep="\n") == t {
+        Some(start)
+      } else {
+        None
       }
+    }
+    let applied = text == prev || self.ops.changes != changes
+    let (kept, kept_lines) = if applied {
+      (text, lines)
     } else {
-      c.text = ""
+      (prev, c.lines)
+    }
+    match before(kept, kept_lines) {
+      Some(start) => {
+        c.text = kept
+        c.lines = kept_lines
+        if mark {
+          c.mark = self.mark_composing(start, head)
+        }
+      }
+      None => {
+        c.text = ""
+        c.lines = 1
+      }
     }
   })
 }
@@ -167,6 +210,7 @@ fn Editor::compose_reset(self : Editor) -> Unit {
     Some(c) => {
       c.unmark()
       c.text = ""
+      c.lines = 1
     }
     _ => ()
   }

@@ -212,3 +212,102 @@ test "a blocked composition update deletes nothing later" {
   ed.compose_cancel()
   inspect(shown(ed), content="hello @0:5")
 }
+
+///|
+test "a multi-line composition at several cursors undoes in one step" {
+  let ed = @headless.Editor::new("a\nb")
+  ed
+  .doc()
+  .set_selections([
+    @selection.Range::new(@selection.Pos::new(0, 1), @selection.Pos::new(0, 1)),
+    @selection.Range::new(@selection.Pos::new(1, 1), @selection.Pos::new(1, 1)),
+  ])
+  ed.compose_update("p\nq")
+  ed.compose_update("p\nqr")
+  inspect(
+    shown(ed),
+    content=(
+      #|ap/qr/bp/qr @1:2 composing 0:1-1:2
+    ),
+  )
+  // A commit of the same text changes nothing more.
+  ed.compose_commit("p\nqr")
+  inspect(
+    shown(ed),
+    content=(
+      #|ap/qr/bp/qr @1:2
+    ),
+  )
+  ignore(ed.press_key("Ctrl-Z"))
+  inspect(shown(ed), content="a/b @0:1")
+  // Line breaks as an input method may send them.
+  ed.compose_update("x\r\ny")
+  ed.compose_cancel()
+  inspect(shown(ed), content="a/b @0:1")
+}
+
+///|
+test "an outer operation's edits before a composition update" {
+  let ed = @headless.Editor::new("ab")
+  ed.operation(() => {
+    ed.doc().set_selection(@selection.Pos::new(0, 2))
+    ed.compose_update("ni")
+  })
+  ed.compose_commit("你好")
+  inspect(shown(ed), content="ab你好 @0:4")
+  // Composing, then moving and composing in one operation: the move ends
+  // the old baseline first, so nothing before the new cursor is deleted.
+  ed.doc().set_value("abcdef")
+  ed.doc().set_selection(@selection.Pos::new(0, 6))
+  ed.compose_update("ni")
+  ed.operation(() => {
+    ed.doc().set_selection(@selection.Pos::new(0, 3))
+    ed.compose_update("x")
+  })
+  inspect(
+    shown(ed),
+    content=(
+      #|abcxdefni @0:4 composing 0:3-0:4
+    ),
+  )
+}
+
+///|
+test "a blocked update keeps the composition it had" {
+  // Blocked where the text before the cursor already reads like it.
+  let ed = @headless.Editor::new("hello")
+  ignore(
+    ed
+    .doc()
+    .mark_text(
+      @selection.Pos::new(0, 0),
+      @selection.Pos::new(0, 5),
+      options=@model.MarkOptions::new(read_only=true, inclusive_right=true),
+    ),
+  )
+  ed.doc().set_selection(@selection.Pos::new(0, 5))
+  ed.compose_update("o")
+  ed.compose_cancel()
+  inspect(shown(ed), content="hello @0:5")
+  // A first update goes through; a second is blocked: the first stays the
+  // composition.
+  let ed = @headless.Editor::new("x")
+  ed.doc().set_selection(@selection.Pos::new(0, 1))
+  ed.compose_update("ab")
+  ignore(
+    ed
+    .doc()
+    .mark_text(
+      @selection.Pos::new(0, 1),
+      @selection.Pos::new(0, 3),
+      options=@model.MarkOptions::new(read_only=true, inclusive_right=true),
+    ),
+  )
+  ed.compose_update("abc")
+  inspect(
+    shown(ed),
+    content=(
+      #|xab @0:3 composing 0:1-0:3
+    ),
+  )
+}

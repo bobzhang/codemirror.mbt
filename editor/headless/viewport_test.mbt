@@ -309,3 +309,74 @@ test "the widest line follows edits, folds and the tab size" {
   )
   inspect(ed.content_width(), content="34")
 }
+
+///|
+test "the widest line through folds that join and part lines" {
+  let ed = @headless.Editor::new(
+    "x".repeat(20) + "\n" + "a".repeat(15) + "\n" + "b".repeat(15),
+    metrics={ char_width: 1.0, line_height: 20.0, page_height: 60.0, },
+  )
+  inspect(ed.content_width(), content="21")
+  // Lines 1 and 2 folded into one: 14 + 14 shown.
+  let fold = ed
+    .doc()
+    .mark_text(
+      @selection.Pos::new(1, 14),
+      @selection.Pos::new(2, 1),
+      options=@model.MarkOptions::new(collapsed=true),
+    )
+  inspect(
+    ed.content_width(),
+    content=(
+      #|29
+    ),
+  )
+  // Unfolded: back.
+  fold.clear()
+  inspect(ed.content_width(), content="21")
+}
+
+///|
+test "a folded line is measured in cells, and again for another tab size" {
+  let ed = @headless.Editor::new(
+    "\t\ta\nb\n" + "x".repeat(20),
+    config=@mode.ModeConfig::new(tab_size=16),
+    metrics={ char_width: 1.0, line_height: 20.0, page_height: 60.0, },
+  )
+  ignore(
+    ed
+    .doc()
+    .mark_text(
+      @selection.Pos::new(0, 3),
+      @selection.Pos::new(1, 0),
+      options=@model.MarkOptions::new(collapsed=true),
+    ),
+  )
+  // "\t\ta" then "b": 32 + 2 cells, and one for the cursor.
+  inspect(
+    ed.content_width(),
+    content=(
+      #|35
+    ),
+  )
+  // Tab size 4, an edit, and back to 16 without a measure between.
+  ed
+  .session()
+  .set_mode(
+    @mode.ModeSpec::new("null"),
+    config=@mode.ModeConfig::new(tab_size=4),
+  )
+  ed.doc().replace_range("\t", @selection.Pos::new(2, 0))
+  ed
+  .session()
+  .set_mode(
+    @mode.ModeSpec::new("null"),
+    config=@mode.ModeConfig::new(tab_size=16),
+  )
+  inspect(
+    ed.content_width(),
+    content=(
+      #|37
+    ),
+  )
+}

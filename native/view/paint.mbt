@@ -70,7 +70,7 @@ fn EditorView::paint_items(
   self : EditorView,
   builder : @scene.SceneBuilder,
 ) -> Unit raise Refused {
-  self.sync_viewport()
+  ignore(self.sync_viewport())
   let doc = self.ed.doc()
   let theme = self.theme
   let height = self.height
@@ -168,7 +168,8 @@ fn EditorView::paint_items(
     )
     let line_text = doc.get_line(row.line).unwrap_or("")
     for piece in line_pieces(line_text, tab, from_col, to_col, max_cells) {
-      let w = piece.cells.to_double() * self.char_width
+      // (At least a cell: a piece of marks alone has none.)
+      let w = piece.cells.max(1).to_double() * self.char_width
       emit(
         builder.text(
           rect(
@@ -324,7 +325,7 @@ fn line_pieces(
     // What the unit adds: a tab its spaces (up to the view's edge), a
     // surrogate pair four bytes on its first half.
     let spaces = if unit == '\t' {
-      cells.min(to_col - col).min(max_cells)
+      cells.min(to_col - col).min(max_cells).min(4000)
     } else {
       0
     }
@@ -347,7 +348,8 @@ fn line_pieces(
     let fresh = match cur {
       None => true
       Some(p) =>
-        wide ||
+        // (Marks at a line's start stay with the wide character after.)
+        (wide && p.cells > 0) ||
         (wide_open && cells > 0) ||
         (
           cells > 0 &&
@@ -373,6 +375,9 @@ fn line_pieces(
       wide_open = wide
       p
     } else {
+      if wide {
+        wide_open = true
+      }
       cur.unwrap()
     }
     piece.map.push(piece.drawn)

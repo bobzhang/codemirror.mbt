@@ -167,6 +167,7 @@ pub fn Editor::new(
   ed.attach_key_map(None)
   ops.after_operation = Some(() => ed.after_operation())
   ops.width_of = Some(text => column_at(text, text.length(), ed.tab_width()))
+  ops.tab_of = Some(() => ed.tab_width())
   ed
 }
 
@@ -511,6 +512,7 @@ fn Editor::apply_input(
   text : String,
   deleted : Int32,
   origin : String,
+  sel? : @model.Selection,
 ) -> Unit {
   // Refused in a read-only editor (Shift is kept: no input happened).
   if self.is_read_only() {
@@ -520,9 +522,14 @@ fn Editor::apply_input(
   self.ops.shift = false
   self.ops.run(() => {
     let doc = self.doc()
-    @model.apply_text_input(doc, text, doc.sel, origin, deleted~, overwrite=() => {
-      self.overwrite
-    })
+    @model.apply_text_input(
+      doc,
+      text,
+      sel.unwrap_or(doc.sel),
+      origin,
+      deleted~,
+      overwrite=() => self.overwrite,
+    )
     if text != "" && self.options.electric_chars && self.options.smart_indent {
       @model.reindent_electric(
         doc,
@@ -547,6 +554,7 @@ pub fn Editor::dispose(self : Editor) -> Unit {
   self.ops.doc = None
   self.ops.after_operation = None
   self.ops.width_of = None
+  self.ops.tab_of = None
   self.compose_end()
   // Key maps may hold closures over this editor: drop them, slots included.
   self.extra_keys = None

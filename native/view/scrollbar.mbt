@@ -166,7 +166,9 @@ fn EditorView::press_bar(self : EditorView, point : @primitives.Point) -> Bool {
   // The corner between two bars is neither's, and not text either.
   if bars.length() == 2 &&
     point.x() >= self.width - bar_size &&
-    point.y() >= self.height - bar_size {
+    point.x() < self.width &&
+    point.y() >= self.height - bar_size &&
+    point.y() < self.height {
     return true
   }
   guard bars.iter().find_first(b => b.hit(point)) is Some(bar) else {

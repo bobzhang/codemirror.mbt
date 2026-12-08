@@ -215,8 +215,11 @@ fn EditorView::drag_to(self : EditorView, point : @primitives.Point) -> Bool {
   let top = self.ed.scroll_top()
   let doc = self.ed.doc()
   let shown_from = @model.line_at_height(doc, top)
-  let shown_to = @model.line_at_height(doc, top + self.ed.viewport_height())
-  if pos.line < shown_from || pos.line > shown_to {
+  // (Upstream's visibleLines: the end is past the last line shown.)
+  let shown_to = @model.line_at_height(doc, top + self.ed.viewport_height()).max(
+    shown_from + 1,
+  )
+  if pos.line < shown_from || pos.line >= shown_to {
     self.schedule(drag, Extend, 150.0)
   }
   self.extend_to(drag, pos)
@@ -347,5 +350,11 @@ pub fn EditorView::tick(self : EditorView, now_ms : Double) -> Bool {
     Extend => ()
   }
   let moved = self.drag_to(point)
+  // A timeout it set again counts from now.
+  match self.drag {
+    Some({ later: Some(_), due: None, delay, .. } as d) =>
+      d.due = Some(now_ms + delay)
+    _ => ()
+  }
   moved || self.ed.scroll_top() != before
 }
