@@ -68,6 +68,9 @@ pub struct EditorView {
   /// scroll bars).
   mut width : Double
   mut height : Double
+  /// Whether the host has given the view a size yet (until then the
+  /// editor's viewport is left as it was made).
+  priv mut sized : Bool
   priv mut drag : Drag?
   /// A scroll bar's thumb being dragged.
   priv mut thumb : ThumbDrag?
@@ -93,6 +96,7 @@ pub fn EditorView::new(
     char_width,
     width: 0.0,
     height: 0.0,
+    sized: false,
     drag: None,
     thumb: None,
   }
@@ -131,6 +135,7 @@ pub fn EditorView::set_size(
 ) -> Unit {
   self.width = width
   self.height = height
+  self.sized = true
   ignore(self.sync_viewport())
 }
 
@@ -139,6 +144,9 @@ pub fn EditorView::set_size(
 /// shown (which an edit can change: a wider line, more lines, a wider
 /// gutter).
 fn EditorView::sync_viewport(self : EditorView) -> Bool {
+  if !self.sized {
+    return false
+  }
   let width = self.width
   let height = self.height
   // The editor's viewport is the text area less the scroll bars shown, as

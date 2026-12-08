@@ -76,6 +76,7 @@ pub struct Editor {
   /// Run when an operation ends, before its scrolls apply: a host sizes the
   /// viewport there (as upstream updates its scroll bars first).
   priv mut before_scroll : (() -> Unit)?
+  priv mut in_before_scroll : Bool
   /// The height of the part of the document a host shows (page motion moves
   /// by it and scrolls it). How far it is scrolled is the document's
   /// `scroll_top`.
@@ -163,6 +164,7 @@ pub fn Editor::new(
     last_error: None,
     composing: None,
     before_scroll: None,
+    in_before_scroll: false,
     viewport_height: metrics.page_height,
     viewport_width: 1.0e12,
   }
@@ -181,13 +183,19 @@ pub fn Editor::new(
 /// against the offsets so far), which are kept within the (possibly
 /// smaller) document.
 fn Editor::after_operation(self : Editor) -> Unit {
-  match self.before_scroll {
-    Some(f) => f()
-    None => ()
-  }
+  // What the operation did and asked, taken before the host's hook (which
+  // may run operations of its own).
   let touched = self.ops.touched
   let requests = self.ops.scroll_requests.copy()
   self.ops.scroll_requests.clear()
+  match self.before_scroll {
+    Some(f) if !self.in_before_scroll => {
+      self.in_before_scroll = true
+      f()
+      self.in_before_scroll = false
+    }
+    _ => ()
+  }
   let mut top = self.scroll_top()
   let mut left = self.scroll_left()
   for request in requests {

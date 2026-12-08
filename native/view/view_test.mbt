@@ -1093,3 +1093,22 @@ test "a tab wider than the byte budget is drawn within it" {
   let items = text_items(view, 4000.0, 20.0)
   inspect(items.iter().all(i => i.2.length() <= 4000), content="true")
 }
+
+///|
+test "operations before the view has a size leave the viewport alone" {
+  let ed = @headless.Editor::new(
+    Array::makei(10, i => "line \{i}").join("\n"),
+    metrics={ char_width: 8.0, line_height: 20.0, page_height: 100.0, },
+  )
+  let view = @view.EditorView::new(
+    ed,
+    font_family="Menlo",
+    font_size=14.0,
+    line_height=20.0,
+    char_width=8.0,
+  )
+  ed.doc().set_selection(@selection.Pos::new(3, 4))
+  view.set_size(400.0, 100.0)
+  inspect(ed.scroll_top(), content="0")
+  inspect(ed.scroll_left(), content="0")
+}

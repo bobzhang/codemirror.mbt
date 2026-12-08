@@ -8,9 +8,8 @@
 /// before the cursors (upstream's prevInput; empty after another operation
 /// moved on), and the mark over it at the primary cursor.
 priv struct Composing {
-  /// The composed text (lines joined with "\n"), and its line count.
+  /// The composed text (lines joined with "\n").
   mut text : String
-  mut lines : Int32
   mut mark : @model.TextMarker?
 }
 
@@ -64,7 +63,7 @@ pub fn Editor::compose_start(self : Editor) -> Unit {
     doc.get_cursor(which="from"),
     doc.get_cursor(which="to"),
   )
-  self.composing = Some({ text: "", lines: 1, mark, })
+  self.composing = Some({ text: "", mark, })
   // Starting is not another operation's edit.
   if self.ops.active() {
     self.ops.touched = false
@@ -110,14 +109,18 @@ fn Editor::compose_to(self : Editor, text : String, mark~ : Bool) -> Unit {
     if text == prev {
       return
     }
-    c.unmark()
     let changes = self.ops.changes
+    let canceled = self.ops.canceled
     // Only what differs from the text before is replaced: after the common
-    // start, the rest of it before each cursor.
+    // start (not within a surrogate pair), the rest of it before each
+    // cursor.
     let mut same = 0
     let n = prev.length().min(text.length())
     while same < n && prev.code_unit_at(same) == text.code_unit_at(same) {
       same += 1
+    }
+    if same > 0 && prev.code_unit_at(same - 1).is_leading_surrogate() {
+      same -= 1
     }
     let del = prev.unsafe_view(start=same, end=prev.length()).to_owned()
     let ins = text.unsafe_view(start=same, end=text.length()).to_owned()
@@ -137,50 +140,38 @@ fn Editor::compose_to(self : Editor, text : String, mark~ : Bool) -> Unit {
     } else {
       self.apply_input(ins, del.length(), "*compose")
     }
-    let applied = self.ops.changes != changes
-    // A listener that canceled the input and moved on: start afresh.
-    if !applied && self.ops.touched {
-      c.text = ""
-      c.lines = 1
-      self.ops.touched = false
+    // A listener may have ended or replaced the composition meanwhile:
+    // this update is then over.
+    guard self.composing is Some(now) && physical_equal(now, c) else { return }
+    let applied = self.ops.changes != changes && self.ops.canceled == canceled
+    if !applied {
+      // Canceled or blocked. A listener that moved on: start afresh.
+      // Otherwise the composition stays as it was, marked as it was (as
+      // upstream marks from its start to the cursor again).
+      if self.ops.touched {
+        c.unmark()
+        c.text = ""
+        self.ops.touched = false
+      }
       return
     }
     // The composition's own edits are not another operation's.
     self.ops.touched = false
-    // A listener may have ended the composition meanwhile.
-    guard self.composing is Some(c) else { return }
+    c.unmark()
     // The composed text ends at the primary cursor (whatever the input
-    // re-indented before it). When the change was canceled or blocked, the
-    // text before stays the composition if it is still there; otherwise
-    // what comes next is inserted afresh.
+    // re-indented before it); if it is not there, what comes next is
+    // inserted afresh.
     let head = doc.get_cursor()
-    let before = (t : String, n : Int32) => {
-      let start = doc.pos_from_index(
-        doc.index_from_pos(head) - self.doc_length(t, n),
-      )
-      if doc.get_range(start, head, line_sep="\n") == t {
-        Some(start)
-      } else {
-        None
+    let start = doc.pos_from_index(
+      doc.index_from_pos(head) - self.doc_length(text, lines),
+    )
+    if doc.get_range(start, head, line_sep="\n") == text {
+      c.text = text
+      if mark {
+        c.mark = self.mark_composing(start, head)
       }
-    }
-    let (kept, kept_lines) = if applied {
-      (text, lines)
     } else {
-      (prev, c.lines)
-    }
-    match before(kept, kept_lines) {
-      Some(start) => {
-        c.text = kept
-        c.lines = kept_lines
-        if mark {
-          c.mark = self.mark_composing(start, head)
-        }
-      }
-      None => {
-        c.text = ""
-        c.lines = 1
-      }
+      c.text = ""
     }
   })
 }
@@ -221,7 +212,6 @@ fn Editor::compose_reset(self : Editor) -> Unit {
     Some(c) => {
       c.unmark()
       c.text = ""
-      c.lines = 1
     }
     _ => ()
   }

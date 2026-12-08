@@ -376,3 +376,116 @@ test "an empty first update keeps the selection marked" {
     ),
   )
 }
+
+///|
+test "a listener that cancels the update and edits elsewhere" {
+  let ed = @headless.Editor::new("abcXX")
+  ed.doc().set_selection(@selection.Pos::new(0, 5))
+  ed.compose_update("ab")
+  let listener = ed
+    .doc()
+    .on("beforeChange", args => {
+      if args[1] is BeforeChangeArg(change) &&
+        change.origin() == Some("*compose") {
+        change.cancel()
+        ed.doc().replace_range("!", @selection.Pos::new(0, 0))
+        ed.doc().set_selection(@selection.Pos::new(0, 4))
+      }
+    })
+  ed.compose_update("abc")
+  ed.doc().off("beforeChange", listener)
+  // Nothing of the document is taken for the composition.
+  ed.compose_cancel()
+  inspect(
+    shown(ed),
+    content=(
+      #|!abcXXab @0:4
+    ),
+  )
+}
+
+///|
+test "a blocked first update keeps the selection marked" {
+  let ed = @headless.Editor::new("one two")
+  let listener = ed
+    .doc()
+    .on("beforeChange", args => {
+      if args[1] is BeforeChangeArg(change) {
+        change.cancel()
+      }
+    })
+  ed
+  .doc()
+  .set_selection(@selection.Pos::new(0, 4), head=@selection.Pos::new(0, 7))
+  ed.compose_start()
+  ed.compose_update("k")
+  ed.doc().off("beforeChange", listener)
+  inspect(
+    shown(ed),
+    content=(
+      #|one two @0:7 composing 0:4-0:7
+    ),
+  )
+}
+
+///|
+test "a listener that starts a new composition ends the update" {
+  let ed = @headless.Editor::new("abXX")
+  ed.doc().set_selection(@selection.Pos::new(0, 4))
+  ed.compose_update("ab")
+  let listener = ed
+    .doc()
+    .on("beforeChange", args => {
+      if args[1] is BeforeChangeArg(change) &&
+        change.origin() == Some("*compose") {
+        change.cancel()
+        ed
+        .doc()
+        .set_selection(
+          @selection.Pos::new(0, 0),
+          head=@selection.Pos::new(0, 2),
+        )
+        ed.compose_start()
+      }
+    })
+  ed.compose_update("abc")
+  ed.doc().off("beforeChange", listener)
+  ed.compose_cancel()
+  // Nothing deleted, and no mark left behind.
+  inspect(
+    shown(ed),
+    content=(
+      #|abXXab @0:2
+    ),
+  )
+  inspect(ed.doc().get_all_marks().length(), content="0")
+}
+
+///|
+test "emoji sharing a first half are replaced whole" {
+  let ed = @headless.Editor::new("")
+  let seen = []
+  let listener = ed
+    .doc()
+    .on("change", args => {
+      if args[1] is Change(change) {
+        seen.push("\{change.from().ch}")
+      }
+    })
+  ed.compose_update("\u{1F600}")
+  ed.compose_update("\u{1F601}")
+  ed.doc().off("change", listener)
+  inspect(
+    shown(ed),
+    content=(
+      #|😁 @0:2 composing 0:0-0:2
+    ),
+  )
+  // Both changes start at a character's boundary.
+  debug_inspect(
+    seen,
+    content=(
+      #|["0", "0"]
+    ),
+  )
+}

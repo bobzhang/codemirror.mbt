@@ -380,3 +380,23 @@ test "a folded line is measured in cells, and again for another tab size" {
     ),
   )
 }
+
+///|
+test "a before-scroll hook that runs an operation" {
+  let ed = viewport_editor()
+  let mut runs = 0
+  ed.on_before_scroll(() => {
+    runs += 1
+    // An operation of its own: not run again from inside, and the scroll
+    // asked before it still applies.
+    ed.operation(() => ())
+  })
+  ed.doc().set_selection(@selection.Pos::new(40, 0))
+  inspect(ed.scroll_top(), content="520")
+  inspect(
+    runs,
+    content=(
+      #|1
+    ),
+  )
+}

@@ -67,6 +67,8 @@ struct Ops {
   /// How many changes the document has applied (to tell whether an edit
   /// went through).
   mut changes : Int32
+  /// How many changes a beforeChange listener canceled.
+  mut canceled : Int32
   /// Run when an operation has ended: the editor scrolls (a cycle that
   /// `Editor::dispose` breaks).
   mut after_operation : (() -> Unit)?
@@ -92,6 +94,7 @@ fn Ops::new(line_height : Double) -> Ops {
     tab_of: None,
     touched: false,
     changes: 0,
+    canceled: 0,
     after_operation: None,
   }
 }
@@ -291,8 +294,8 @@ impl @model.DocHost for Ops with fn signal_before_selection_change(_, _) {
 }
 
 ///|
-impl @model.DocHost for Ops with fn change_canceled(_) {
-  ()
+impl @model.DocHost for Ops with fn change_canceled(self) {
+  self.canceled += 1
 }
 
 ///|
