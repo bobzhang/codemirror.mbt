@@ -331,6 +331,7 @@ fn EditorView::end_drag(self : EditorView) -> Unit {
 /// upstream's leftButtonSelect does while the pointer is held outside the
 /// view. Whether the view changed.
 pub fn EditorView::tick(self : EditorView, now_ms : Double) -> Bool {
+  ignore(self.sync_viewport())
   guard self.drag
     is Some({ later: Some(later), point: Some(point), .. } as drag) else {
     return false

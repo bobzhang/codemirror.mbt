@@ -61,6 +61,7 @@ pub fn Editor::insert_text(Self, String) -> Unit
 pub fn Editor::is_composing(Self) -> Bool
 pub fn Editor::is_read_only(Self) -> Bool
 pub fn Editor::new(String, mode? : @mode.ModeSpec, config? : @mode.ModeConfig, metrics? : Metrics) -> Self
+pub fn Editor::on_before_scroll(Self, () -> Unit) -> Unit
 pub fn Editor::operation(Self, () -> Unit) -> Unit
 pub fn Editor::options(Self) -> EditOptions
 pub fn Editor::overwrite(Self) -> Bool

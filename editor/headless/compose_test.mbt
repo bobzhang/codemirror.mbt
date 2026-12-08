@@ -311,3 +311,68 @@ test "a blocked update keeps the composition it had" {
     ),
   )
 }
+
+///|
+test "a multi-line composition replaces only what changed" {
+  let ed = @headless.Editor::new("x")
+  ed.doc().set_selection(@selection.Pos::new(0, 1))
+  ed.compose_update("a\nb")
+  // "a" made read-only: appending after it still works.
+  ignore(
+    ed
+    .doc()
+    .mark_text(
+      @selection.Pos::new(0, 1),
+      @selection.Pos::new(0, 2),
+      options=@model.MarkOptions::new(read_only=true),
+    ),
+  )
+  ed.compose_update("a\nbc")
+  inspect(
+    shown(ed),
+    content=(
+      #|xa/bc @1:2 composing 0:1-1:2
+    ),
+  )
+}
+
+///|
+test "a canceled update whose listener moved the cursor starts afresh" {
+  let ed = @headless.Editor::new("abXX")
+  ed.doc().set_selection(@selection.Pos::new(0, 4))
+  ed.compose_update("ab")
+  let listener = ed
+    .doc()
+    .on("beforeChange", args => {
+      if args[1] is BeforeChangeArg(change) {
+        change.cancel()
+        ed.doc().set_selection(@selection.Pos::new(0, 2))
+      }
+    })
+  ed.compose_update("abc")
+  ed.doc().off("beforeChange", listener)
+  // The "ab" before the moved cursor is not taken for the composition.
+  ed.compose_cancel()
+  inspect(
+    shown(ed),
+    content=(
+      #|abXXab @0:2
+    ),
+  )
+}
+
+///|
+test "an empty first update keeps the selection marked" {
+  let ed = @headless.Editor::new("one two")
+  ed
+  .doc()
+  .set_selection(@selection.Pos::new(0, 4), head=@selection.Pos::new(0, 7))
+  ed.compose_start()
+  ed.compose_update("")
+  inspect(
+    shown(ed),
+    content=(
+      #|one two @0:7 composing 0:4-0:7
+    ),
+  )
+}

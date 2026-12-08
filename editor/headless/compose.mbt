@@ -97,41 +97,53 @@ fn Editor::compose_to(self : Editor, text : String, mark~ : Bool) -> Unit {
     // Another operation's edits earlier in this one: start afresh.
     if self.ops.touched {
       self.compose_reset()
+      self.ops.touched = false
     }
     guard self.composing is Some(c) else { return }
-    c.unmark()
     let doc = self.doc()
     // Split as the input is (any line break).
     let split = @model.split_lines_auto(text)
     let text = split.join("\n")
     let lines = split.length()
     let prev = c.text
+    // Nothing new: the composition stays as it is (marked as it was).
+    if text == prev {
+      return
+    }
+    c.unmark()
     let changes = self.ops.changes
-    if text != prev {
-      if c.lines > 1 {
-        // Text over several lines before each cursor: replaced as ranges
-        // (a count of units deleted stays on one line).
-        let back = self.doc_length(prev, c.lines)
-        let ranges = doc.sel
-          .ranges()
-          .map(r => {
-            let start = doc.pos_from_index(doc.index_from_pos(r.head) - back)
-            @selection.Range::new(start, r.head)
-          })
-        let sel = @model.Selection::new(ranges, doc.sel.prim_index())
-        self.apply_input(text, 0, "*compose", sel~)
-      } else {
-        let mut same = 0
-        let n = prev.length().min(text.length())
-        while same < n && prev.code_unit_at(same) == text.code_unit_at(same) {
-          same += 1
-        }
-        self.apply_input(
-          text.unsafe_view(start=same, end=text.length()).to_owned(),
-          prev.length() - same,
-          "*compose",
-        )
-      }
+    // Only what differs from the text before is replaced: after the common
+    // start, the rest of it before each cursor.
+    let mut same = 0
+    let n = prev.length().min(text.length())
+    while same < n && prev.code_unit_at(same) == text.code_unit_at(same) {
+      same += 1
+    }
+    let del = prev.unsafe_view(start=same, end=prev.length()).to_owned()
+    let ins = text.unsafe_view(start=same, end=text.length()).to_owned()
+    let del_lines = @model.split_lines_auto(del).length()
+    if del_lines > 1 {
+      // Over several lines: replaced as ranges (a count of units deleted
+      // stays on one line), at every cursor.
+      let back = self.doc_length(del, del_lines)
+      let ranges = doc.sel
+        .ranges()
+        .map(r => {
+          let start = doc.pos_from_index(doc.index_from_pos(r.head) - back)
+          @selection.Range::new(start, r.head)
+        })
+      let sel = @model.Selection::new(ranges, doc.sel.prim_index())
+      self.apply_input(ins, 0, "*compose", sel~)
+    } else {
+      self.apply_input(ins, del.length(), "*compose")
+    }
+    let applied = self.ops.changes != changes
+    // A listener that canceled the input and moved on: start afresh.
+    if !applied && self.ops.touched {
+      c.text = ""
+      c.lines = 1
+      self.ops.touched = false
+      return
     }
     // The composition's own edits are not another operation's.
     self.ops.touched = false
@@ -152,7 +164,6 @@ fn Editor::compose_to(self : Editor, text : String, mark~ : Bool) -> Unit {
         None
       }
     }
-    let applied = text == prev || self.ops.changes != changes
     let (kept, kept_lines) = if applied {
       (text, lines)
     } else {

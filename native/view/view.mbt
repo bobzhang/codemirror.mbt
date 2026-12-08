@@ -84,7 +84,7 @@ pub fn EditorView::new(
   char_width~ : Double,
   theme~ : Theme = Theme::light(),
 ) -> EditorView {
-  {
+  let view = {
     ed,
     theme,
     font_family,
@@ -96,6 +96,10 @@ pub fn EditorView::new(
     drag: None,
     thumb: None,
   }
+  // Every operation's scrolls resolve against the viewport its edits left
+  // (a scroll bar come or gone), as upstream updates its bars first.
+  ed.on_before_scroll(() => ignore(view.sync_viewport()))
+  view
 }
 
 ///|
@@ -153,19 +157,13 @@ fn EditorView::sync_viewport(self : EditorView) -> Bool {
 }
 
 ///|
-/// Around input: the viewport is in step before it, and when the input
-/// brought a bar in or out, the cursor is shown again in the new viewport
-/// (as upstream measures its bars before its last scroll).
+/// Around input: the viewport is in step before it and after it (the
+/// operations it runs resize it before they scroll, through the editor's
+/// before-scroll hook). Whether the view changed.
 fn EditorView::around_input(self : EditorView, f : () -> Bool) -> Bool {
   ignore(self.sync_viewport())
   let changed = f()
-  if self.sync_viewport() {
-    let cur = self.ed.doc().get_cursor()
-    self.ed.scroll_into_view(cur, cur)
-    true
-  } else {
-    changed
-  }
+  self.sync_viewport() || changed
 }
 
 ///|

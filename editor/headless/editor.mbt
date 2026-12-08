@@ -73,6 +73,9 @@ pub struct Editor {
   mut last_error : Error?
   /// The input method's composition in progress, if any.
   priv mut composing : Composing?
+  /// Run when an operation ends, before its scrolls apply: a host sizes the
+  /// viewport there (as upstream updates its scroll bars first).
+  priv mut before_scroll : (() -> Unit)?
   /// The height of the part of the document a host shows (page motion moves
   /// by it and scrolls it). How far it is scrolled is the document's
   /// `scroll_top`.
@@ -159,6 +162,7 @@ pub fn Editor::new(
     detaching: None,
     last_error: None,
     composing: None,
+    before_scroll: None,
     viewport_height: metrics.page_height,
     viewport_width: 1.0e12,
   }
@@ -177,6 +181,10 @@ pub fn Editor::new(
 /// against the offsets so far), which are kept within the (possibly
 /// smaller) document.
 fn Editor::after_operation(self : Editor) -> Unit {
+  match self.before_scroll {
+    Some(f) => f()
+    None => ()
+  }
   let touched = self.ops.touched
   let requests = self.ops.scroll_requests.copy()
   self.ops.scroll_requests.clear()
@@ -555,6 +563,7 @@ pub fn Editor::dispose(self : Editor) -> Unit {
   self.ops.after_operation = None
   self.ops.width_of = None
   self.ops.tab_of = None
+  self.before_scroll = None
   self.compose_end()
   // Key maps may hold closures over this editor: drop them, slots included.
   self.extra_keys = None
@@ -772,4 +781,12 @@ fn Editor::scroll_target(
   } else {
     screen_top
   }
+}
+
+///|
+/// Run `f` whenever an operation ends, before its scrolls apply (as
+/// upstream updates its scroll bars before scrolling): a host whose
+/// viewport depends on the document (scroll bars) sizes it there.
+pub fn Editor::on_before_scroll(self : Editor, f : () -> Unit) -> Unit {
+  self.before_scroll = Some(f)
 }

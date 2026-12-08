@@ -1019,3 +1019,77 @@ test "pieces of marks alone, or before a wide character" {
     ),
   )
 }
+
+///|
+test "an undo that takes a scroll bar away still shows the undone change" {
+  let text = Array::makei(20, i => "line \{i}").join("\n")
+  let view = view_of(text, width=200.0, height=100.0)
+  let ed = view.editor()
+  ed.set_key_map("default")
+  ed.doc().set_selection(@selection.Pos::new(19, 6))
+  // An edit far up that brings in the horizontal bar, the cursor staying.
+  ed.doc().replace_range("x".repeat(25), @selection.Pos::new(0, 6))
+  inspect(ed.viewport_height(), content="90")
+  // Undone: the bar goes, and the view shows line 0 where the change was.
+  ignore(
+    view.handle_input(
+      KeyPressed(
+        key=Character("z"),
+        modifiers=@primitives.Modifiers::new(
+          shift=false,
+          control=true,
+          alt=false,
+          meta=false,
+        ),
+        repeat=false,
+      ),
+    ),
+  )
+  inspect(ed.viewport_height(), content="100")
+  inspect(ed.scroll_top(), content="0")
+}
+
+///|
+test "autoscroll after an edit brought in a bar uses the new viewport" {
+  let view = view_of("a\nb\nc\nd\ne\nf", width=200.0, height=100.0)
+  let ed = view.editor()
+  press(view, at(0, 0.0))
+  let below = @primitives.Point::new(46.0, 130.0).unwrap()
+  ignore(drag_to(view, below))
+  // A wide line, without a paint between: the horizontal bar comes.
+  ed.doc().replace_range("x".repeat(25), @selection.Pos::new(0, 1))
+  ignore(drag_to(view, below))
+  ignore(view.tick(1000.0))
+  ignore(view.tick(1100.0))
+  // 6 lines (120) in a 90-tall viewport: scrolled to its end.
+  inspect(ed.scroll_top(), content="30")
+}
+
+///|
+test "presses outside the view are not the bars' corner" {
+  let text = Array::makei(30, i => "x".repeat(40) + "\{i}").join("\n")
+  let view = view_of(text, width=200.0, height=100.0)
+  press(view, at(1, 1.0))
+  release(view, at(1, 1.0))
+  press(view, @primitives.Point::new(250.0, 150.0).unwrap())
+  inspect(sels(view) != "1:1-1:1 (primary 0)", content="true")
+}
+
+///|
+test "a tab wider than the byte budget is drawn within it" {
+  let ed = @headless.Editor::new(
+    "\tx",
+    config=@mode.ModeConfig::new(tab_size=6000),
+    metrics={ char_width: 0.25, line_height: 20.0, page_height: 20.0, },
+  )
+  let view = @view.EditorView::new(
+    ed,
+    font_family="Menlo",
+    font_size=14.0,
+    line_height=20.0,
+    char_width=0.25,
+  )
+  view.set_size(4000.0, 20.0)
+  let items = text_items(view, 4000.0, 20.0)
+  inspect(items.iter().all(i => i.2.length() <= 4000), content="true")
+}
