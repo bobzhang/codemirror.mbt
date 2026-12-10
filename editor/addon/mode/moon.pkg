@@ -2,7 +2,7 @@ import {
   "bobzhang/codemirror/js",
   "bobzhang/codemirror/core",
   "bobzhang/codemirror/jsapi",
-  "bobzhang/codemirror/mode",
+  "bobzhang/codemirror/mode" @cm_mode,
   "bobzhang/codemirror/mode/simple",
 }
 

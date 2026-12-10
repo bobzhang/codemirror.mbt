@@ -19,7 +19,7 @@ extern "js" fn has_own(o : JsVal, k : String) -> Bool = "(o, k) => Object.protot
 
 ///|
 fn mode_loaded(name : String) -> Bool {
-  has_own(js_modes(), name) || @mode.has_mode(name)
+  has_own(js_modes(), name) || @cm_mode.has_mode(name)
 }
 
 ///|

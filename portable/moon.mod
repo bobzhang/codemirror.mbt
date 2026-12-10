@@ -17,5 +17,5 @@ preferred_target = "js"
 supported_targets = "js+native+wasm-gc"
 
 import {
-  "moonbit-community/unicode-data@0.8.1",
+  "moonbit-community/unicode-data@0.9.0",
 }
