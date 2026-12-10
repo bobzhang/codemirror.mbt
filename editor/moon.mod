@@ -16,5 +16,5 @@ preferred_target = "js"
 
 import {
   "bobzhang/codemirror-lang@0.1.1",
-  "moonbit-community/unicode-data@0.8.1",
+  "moonbit-community/unicode-data@0.9.0",
 }

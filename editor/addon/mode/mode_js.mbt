@@ -9,7 +9,7 @@ using @js {type JsVal, type RegExp}
 extern "js" fn is_regexp(v : JsVal) -> Bool = "(v) => v instanceof RegExp"
 
 ///|
-fn delim_of_js(v : JsVal) -> @mode.Delim {
+fn delim_of_js(v : JsVal) -> @cm_mode.Delim {
   if is_regexp(v) {
     Re(RegExp::from_jsval(v))
   } else {
@@ -86,11 +86,11 @@ fn regexp_parts(v : JsVal) -> (String?, String) {
 }
 
 ///|
-fn spec_of_js(v : JsVal) -> @mode.ModeSpec {
+fn spec_of_js(v : JsVal) -> @cm_mode.ModeSpec {
   if v.is_string() {
-    @mode.ModeSpec::new(v.as_string())
+    @cm_mode.ModeSpec::new(v.as_string())
   } else {
-    @mode.ModeSpec::from_json(@jsapi.rich_json_of(v))
+    @cm_mode.ModeSpec::from_json(@jsapi.rich_json_of(v))
   }
 }
 
@@ -210,7 +210,7 @@ fn init {
       "overlayMode",
       @jsapi.js_function(args => {
         @jsapi.mode_to_js_value(
-          @mode.overlay_mode(
+          @cm_mode.overlay_mode(
             @jsapi.mode_of_js_value(args.index(0)),
             @jsapi.mode_of_js_value(args.index(1)),
             combine=args.index(2).truthy(),
@@ -225,7 +225,7 @@ fn init {
         for i in 1..<args.length() {
           let o = args.index(i)
           others.push(
-            @mode.InnerMode::new(
+            @cm_mode.InnerMode::new(
               delim_of_js(o.get("open")),
               close?=if o.get("close").is_nullish() {
                 None
@@ -240,7 +240,7 @@ fn init {
           )
         }
         @jsapi.mode_to_js_value(
-          @mode.multiplexing_mode(
+          @cm_mode.multiplexing_mode(
             @jsapi.mode_of_js_value(args.index(0)),
             others,
           ),
