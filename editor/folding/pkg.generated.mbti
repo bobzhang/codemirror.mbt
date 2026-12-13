@@ -1,0 +1,64 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "bobzhang/codemirror/folding"
+
+import {
+  "bobzhang/codemirror/mode",
+  "bobzhang/codemirror/model",
+  "bobzhang/codemirror/selection",
+}
+
+// Values
+pub fn auto_finder(&FoldHost, @selection.Pos) -> FoldRange?
+
+pub fn brace_finder(&FoldHost, @selection.Pos) -> FoldRange?
+
+pub fn brace_paren_finder(&FoldHost, @selection.Pos) -> FoldRange?
+
+pub fn bracket_folding(Array[(String, String)]) -> (&FoldHost, @selection.Pos) -> FoldRange?
+
+pub fn combine(Array[(&FoldHost, @selection.Pos) -> FoldRange?]) -> (&FoldHost, @selection.Pos) -> FoldRange?
+
+pub fn comment_finder(&FoldHost, @selection.Pos) -> FoldRange?
+
+pub fn find_fold(&FoldHost, @selection.Pos, (&FoldHost, @selection.Pos) -> FoldRange?, min_fold_size? : Int32, scan_up? : Bool, force? : FoldForce) -> FoldRange?
+
+pub fn finder_named(String) -> ((&FoldHost, @selection.Pos) -> FoldRange?)?
+
+pub fn import_finder(&FoldHost, @selection.Pos) -> FoldRange?
+
+pub fn include_finder(&FoldHost, @selection.Pos) -> FoldRange?
+
+pub fn indent_finder(&FoldHost, @selection.Pos) -> FoldRange?
+
+pub fn is_folded(&FoldHost, @selection.Pos) -> Bool
+
+pub fn markdown_finder(&FoldHost, @selection.Pos) -> FoldRange?
+
+pub fn mode_finders(&FoldHost, @selection.Pos) -> Array[(&FoldHost, @selection.Pos) -> FoldRange?]
+
+// Errors
+
+// Types and methods
+pub(all) enum FoldForce {
+  Toggle
+  Fold
+  Unfold
+}
+
+pub(all) struct FoldRange {
+  from : @selection.Pos
+  to : @selection.Pos
+}
+
+// Type aliases
+pub type RangeFinder = (&FoldHost, @selection.Pos) -> FoldRange?
+
+// Traits
+pub(open) trait FoldHost {
+  fn doc(Self) -> @model.Doc
+  fn token_type_at(Self, @selection.Pos) -> String?
+  fn token_at(Self, @selection.Pos) -> @model.Token
+  fn mode_at(Self, @selection.Pos) -> @mode.Mode
+  fn tab_size(Self) -> Int32
+  fn is_fold(Self, @model.TextMarker) -> Bool
+}

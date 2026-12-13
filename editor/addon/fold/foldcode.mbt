@@ -13,11 +13,7 @@ using @selection {type Pos}
 using @js {type JsVal, type Node}
 
 ///|
-/// A foldable range.
-pub(all) struct FoldRange {
-  from : Pos
-  to : Pos
-}
+using @folding {type FoldRange, type FoldForce}
 
 ///|
 /// Finds the foldable range starting at a position.
@@ -137,9 +133,10 @@ fn get_widget(cm : Editor, options : FoldOptions?) -> FoldWidget {
 }
 
 ///|
-/// Whether a marker is a fold (made by `fold_code`).
+/// Whether a marker is a fold: made by `fold_code`, or marked by JS code
+/// with an `__isFold` option (upstream copies mark options onto markers).
 pub fn is_fold_marker(m : TextMarker) -> Bool {
-  @jsapi.marker_to_js(m).get("__isFold").truthy()
+  m.opts.is_fold || @jsapi.marker_to_js(m).get("__isFold").truthy()
 }
 
 ///|
@@ -167,17 +164,6 @@ fn make_widget(widget : FoldWidget, range : FoldRange) -> Node? {
 extern "js" fn clone_node(n : Node) -> Node = "(n) => n.cloneNode(true)"
 
 ///|
-/// How `fold_code` treats an existing fold.
-pub(all) enum FoldForce {
-  /// Fold if unfolded, unfold if folded.
-  Toggle
-  /// Only fold.
-  Fold
-  /// Only unfold.
-  Unfold
-}
-
-///|
 /// Fold (or unfold) the code at `pos`.
 pub fn fold_code(
   cm : Editor,
@@ -186,37 +172,15 @@ pub fn fold_code(
   force~ : FoldForce = Toggle,
 ) -> Unit {
   let finder = get_range_finder(cm, options)
-  let min_size = get_min_fold_size(cm, options)
-  let get_range = (pos : Pos, allow_folded : Bool) => {
-    let range = match finder(cm, pos) {
-      Some(r) if r.to.line - r.from.line >= min_size => r
-      _ => return (None, false)
-    }
-    if force is Fold {
-      return (Some(range), false)
-    }
-    let mut cleared = false
-    for m in cm.find_marks_at(range.from) {
-      if is_fold_marker(m) {
-        if !allow_folded {
-          return (None, false)
-        }
-        cleared = true
-        m.clear()
-      }
-    }
-    (Some(range), cleared)
-  }
-  let mut pos = pos
-  let mut found = get_range(pos, true)
-  if opt(cm, options, o => o.scan_up, false) {
-    while found.0 is None && pos.line > cm.first_line() {
-      pos = Pos::new(pos.line - 1, 0)
-      found = get_range(pos, false)
-    }
-  }
-  guard found is (Some(range), false) else { return }
-  if force is Unfold {
+  guard @folding.find_fold(
+      ({ cm, } : CoreFold),
+      pos,
+      (_, p) => finder(cm, p),
+      min_fold_size=get_min_fold_size(cm, options),
+      scan_up=opt(cm, options, o => o.scan_up, false),
+      force~,
+    )
+    is Some(range) else {
     return
   }
   let widget = make_widget(get_widget(cm, options), range)
@@ -226,6 +190,7 @@ pub fn fold_code(
     options=@model.MarkOptions::new(
       replaced_with?=widget.map(@model.ViewNode::of_node),
       clear_on_enter=opt(cm, options, o => o.clear_on_enter, true),
+      is_fold=true,
     ),
   )
   mark_as_fold(my_range)
@@ -250,7 +215,7 @@ pub fn fold_code(
 ///|
 /// Whether there is a fold at `pos`.
 pub fn is_folded(cm : Editor, pos : Pos) -> Bool {
-  cm.find_marks_at(pos).iter().any(is_fold_marker)
+  @folding.is_folded(({ cm, } : CoreFold), pos)
 }
 
 ///|
