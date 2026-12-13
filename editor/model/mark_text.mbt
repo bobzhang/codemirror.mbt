@@ -380,9 +380,6 @@ fn mark_text(
       false
     })
   }
-  if options.clear_on_enter {
-    marker.emitter.on("beforeCursorEnter", _ => marker.clear())
-  }
   if options.read_only {
     saw_read_only_spans.val = true
     if doc.history.done.length() > 0 || doc.history.undone.length() > 0 {

@@ -21,9 +21,13 @@ pub fn is_folded(host : &FoldHost, pos : Pos) -> Bool {
 ///|
 /// The range to fold at `pos`, as upstream's foldCode picks it: the range
 /// `finder` finds there (spanning at least `min_fold_size` lines), unless
-/// it is folded already, which (but when `force` is Fold) unfolds it. With
-/// `scan_up`, the lines above are tried in turn while nothing is found.
-/// None when nothing is to be folded (also when a fold was undone).
+/// it is folded already.
+///
+/// Note: has the side effect of clearing (unfolding) any existing fold at
+/// `range.from` whenever `force` is not `Fold`. Pass `force=Fold` for a
+/// pure range query without unfolding. With `scan_up`, lines above are tried
+/// in turn while nothing is found. Returns `None` when nothing is to be
+/// folded (including when an existing fold was cleared).
 pub fn find_fold(
   host : &FoldHost,
   pos : Pos,

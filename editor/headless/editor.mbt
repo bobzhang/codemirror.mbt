@@ -1,16 +1,15 @@
 // An editor without a browser: a session's document and highlighting, plus
 // CodeMirror's editing commands, key maps and typed input, run through the
 // portable command layer (@commands). Positions on screen come from a
-// monospace layout (`Metrics`): every line is one line high, no line wraps,
-// and a character is one cell wide (a tab reaches the next tab stop, a
-// surrogate pair is one cell, and an extending character takes none). Text is
-// laid out in storage order: right-to-left runs are not reordered (while the
-// commands' notions of a visual line end still follow bidi order). Folded
-// lines take no room, but a row is measured as its first line's text alone
-// (text folded within a line, or the rest of a row that a fold joins, is not
-// laid out), heights follow edits and single folds (not one fold hiding
-// another's first line), and line widgets add height but are not hit-tested
-// (vertical motion does not step over them). Headless
+// monospace layout (`Metrics`): every visible row is one line high, no line
+// wraps, tabs reach the next tab stop, wide characters take two cells,
+// ordinary characters (including non-wide surrogate pairs) take one cell,
+// and extending characters take none. Visual lines are laid out across
+// collapsed/folded ranges (with any `replaced_text` widget measured inline).
+// Text is laid out in storage order: right-to-left runs are not reordered
+// (while the commands' notions of a visual line end still follow bidi order),
+// and line widgets add height but are not hit-tested (vertical motion does
+// not step over them). Headless
 // editors share operation groups with each other; inside a browser editor's
 // operation a headless one shares its batch of events, but not the reverse.
 //
@@ -198,8 +197,7 @@ fn Editor::after_operation(self : Editor) -> Unit {
   match self.before_scroll {
     Some(f) if !self.in_before_scroll => {
       self.in_before_scroll = true
-      f()
-      self.in_before_scroll = false
+      try_finally(f, () => self.in_before_scroll = false)
     }
     _ => ()
   }
@@ -578,6 +576,8 @@ pub fn Editor::dispose(self : Editor) -> Unit {
   self.ops.after_operation = None
   self.ops.width_of = None
   self.ops.tab_of = None
+  self.ops.widest = None
+  self.foldable.clear()
   self.before_scroll = None
   self.compose_end()
   // Key maps may hold closures over this editor: drop them, slots included.
