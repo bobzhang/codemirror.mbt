@@ -6,3 +6,5 @@ node_modules/
 *.log
 .claude/
 _site/
+native/build/
+.DS_Store

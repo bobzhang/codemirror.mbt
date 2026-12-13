@@ -1,0 +1,6 @@
+members = [
+  "../editor",
+  "../portable",
+  ".",
+  "../vendor/gpui.mbt",
+]

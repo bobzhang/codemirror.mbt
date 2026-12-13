@@ -76,3 +76,29 @@ jobs:
 
       - name: Browser tests
         run: node test/ci.mjs
+
+  native-view:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+
+      - name: Install MoonBit
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+
+      - run: moon version --all
+
+      - name: Refresh the MoonBit package registry
+        run: moon update
+
+      - name: Check formatting
+        run: moon fmt --check native/view native/spike
+
+      - name: Test native view on JS, Native, and Wasm GC
+        run: |
+          moon -C native test --target js view
+          moon -C native test --target native view
+          moon -C native test --target wasm-gc view
