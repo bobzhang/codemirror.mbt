@@ -85,7 +85,9 @@ pub struct EditorView {
 
 ///|
 /// A view of `ed`, whose layout metrics (character width, line height) it
-/// shares.
+/// shares. Only one `EditorView` may be attached to an `Editor` at a time
+/// (it installs `ed.on_before_scroll`). On native, call `EditorView::dispose()`
+/// when done to break the view <-> editor reference cycle.
 pub fn EditorView::new(
   ed : @headless.Editor,
   font_family~ : String,
@@ -121,6 +123,16 @@ pub fn EditorView::editor(self : EditorView) -> @headless.Editor {
 }
 
 ///|
+/// Detach this view from its editor, breaking the `before_scroll` reference
+/// cycle on native. Call `view.editor().dispose()` afterwards if this view
+/// was the sole owner of the editor.
+pub fn EditorView::dispose(self : EditorView) -> Unit {
+  self.ed.on_before_scroll(() => ())
+  self.drag = None
+  self.thumb = None
+}
+
+///|
 /// The width of the line-number gutter: room for the last line's number
 /// (at least two digits), so it grows as the document does.
 fn EditorView::gutter_width(self : EditorView) -> Double {
@@ -152,7 +164,10 @@ fn EditorView::press_gutter(
   if point.x() >= gutter {
     return false
   }
-  if self.fold_gutter && point.x() >= gutter - self.fold_column() {
+  if self.fold_gutter &&
+    point.x() >= gutter - self.fold_column() &&
+    point.y() >= 0.0 &&
+    point.y() < self.height {
     let doc = self.ed.doc()
     let y = point.y() + self.ed.scroll_top()
     if y >= 0.0 && y < doc.height() {
@@ -396,7 +411,7 @@ pub fn EditorView::cursor_rect(self : EditorView) -> @primitives.Rect? {
   if y + self.line_height <= 0.0 ||
     y >= self.ed.viewport_height() ||
     x < self.text_left() ||
-    x >= self.width {
+    x >= self.text_left() + self.ed.viewport_width() {
     return None
   }
   @primitives.Rect::new(x, y, 2.0, self.line_height).to_option()

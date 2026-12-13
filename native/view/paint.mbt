@@ -33,10 +33,10 @@ fn EditorView::shown_lines(self : EditorView) -> Array[Shown] {
         }
         let end_line = @model.line_no_(@model.visual_line_end(handle))
         out.push({ line: n, end_line, y, })
+        n = end_line + 1
       }
-      _ => ()
+      _ => n += 1
     }
-    n += 1
   }
   out
 }
@@ -355,6 +355,10 @@ fn EditorView::color_runs(
     let start = piece.map[from - piece.from]
     let end = piece.map[to - piece.from]
     if end > start {
+      // gpui.mbt's SceneSnapshot rejects text items with more than 1024 color runs.
+      if runs.length() >= 1024 {
+        break
+      }
       runs.push({ start, end, color, })
     }
   }
@@ -417,7 +421,7 @@ fn line_pieces(
       continue
     }
     let paired = unit.is_leading_surrogate() &&
-      i + 1 < text.length() &&
+      i + 1 < end &&
       text.code_unit_at(i + 1).is_trailing_surrogate()
     // What the unit adds: a tab its spaces (up to the view's edge), a
     // surrogate pair four bytes on its first half.
@@ -431,7 +435,7 @@ fn line_pieces(
     } else if paired {
       4
     } else if unit.is_trailing_surrogate() &&
-      i > 0 &&
+      i > start &&
       text.code_unit_at(i - 1).is_leading_surrogate() {
       0
     } else if unit.to_int() < 0x80 {

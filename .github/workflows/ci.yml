@@ -95,7 +95,10 @@ jobs:
         run: moon update
 
       - name: Check formatting
-        run: moon fmt --check native/view native/spike
+        run: moon -C native fmt --check view spike
+
+      - name: Type check spike
+        run: moon -C native check --target native spike
 
       - name: Test native view on JS, Native, and Wasm GC
         run: |

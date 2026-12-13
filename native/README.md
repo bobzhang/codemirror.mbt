@@ -54,7 +54,11 @@ methods).
 
 This directory is its own MoonBit workspace (`moon.work` names `../editor`,
 `../portable` and `../vendor/gpui.mbt`), so the repository's main workspace
-and CI do not build gpui.mbt.
+and CI `build` job do not build gpui.mbt (a separate `native-view` CI job
+tests `view/` on JS, Native, and Wasm-GC and type-checks `spike/`).
+`native/script/macos_text_prebuild.mbtx` mirrors
+`vendor/gpui.mbt/script/macos_text_prebuild.mbtx` because MoonBit resolves
+gpui's prebuild script path relative to the workspace root (`native/`).
 
 ## Build and run (macOS 13+, Xcode command-line tools)
 

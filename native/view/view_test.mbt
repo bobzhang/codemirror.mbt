@@ -1271,24 +1271,33 @@ test "selections and composition on the lines a fold joins" {
   ed
   .doc()
   .set_selection(@selection.Pos::new(2, 5), head=@selection.Pos::new(2, 9))
-  inspect(quads("#200,220,255"), content=(
-    #|quad 166,0 32x20 #200,220,255
-  ))
+  inspect(
+    quads("#200,220,255"),
+    content=(
+      #|quad 166,0 32x20 #200,220,255
+    ),
+  )
   // Across the fold: from line 0's "f" to line 2's end, and line 3 begun.
   ed
   .doc()
   .set_selection(@selection.Pos::new(0, 5), head=@selection.Pos::new(3, 1))
-  inspect(quads("#200,220,255"), content=(
-    #|quad 78,0 128x20 #200,220,255
-    #|quad 38,20 8x20 #200,220,255
-  ))
+  inspect(
+    quads("#200,220,255"),
+    content=(
+      #|quad 78,0 128x20 #200,220,255
+      #|quad 38,20 8x20 #200,220,255
+    ),
+  )
   // Composing after the fold, on line 2.
   ed.doc().set_selection(@selection.Pos::new(2, 9))
   view.handle_composition(Start)
   view.handle_composition(Update(text="ab", cursor_utf16=2))
-  inspect(quads("#30,30,30"), content=(
-    #|quad 198,17 16x1 #30,30,30
-  ))
+  inspect(
+    quads("#30,30,30"),
+    content=(
+      #|quad 198,17 16x1 #30,30,30
+    ),
+  )
 }
 
 ///|
@@ -1305,4 +1314,77 @@ test "a fold's last line is colored by token too" {
       #|text 126,0 74x20 "} // tail" runs 2-9
     ),
   )
+}
+
+///|
+test "dispose detaches the view hook and clears active drags" {
+  let view = view_of("one\ntwo\nthree", width=200.0, height=60.0)
+  let ed = view.editor()
+  view.dispose()
+  ed.dispose()
+}
+
+///|
+test "cursor_rect returns None when caret sits under the vertical scrollbar" {
+  let lines = Array::makei(20, i => "012345678901234567890123456789 \{i}")
+  let view = view_of(lines.join("\n"), width=120.0, height=80.0)
+  let ed = view.editor()
+  // Gutter is 32px + 6px = 38px; width 120px leaves 82px minus vertical bar (12px) = 70px text viewport.
+  // Place cursor at column 9 (x = 38 + 72 = 110, inside width 120 but under the vertical scrollbar at 108..120).
+  ed.doc().set_cursor(@selection.Pos::new(0, 9))
+  ed.set_scroll_left(0.0)
+  assert_true(view.cursor_rect() is None)
+  view.dispose()
+  ed.dispose()
+}
+
+///|
+test "press_gutter ignores clicks outside vertical view bounds" {
+  @go.register()
+  let ed = @headless.Editor::new(
+    "func a() {\n\treturn 1\n}\nfunc b() {\n\treturn 2\n}",
+    mode=@mode.ModeSpec::new("text/x-go"),
+    config=@mode.ModeConfig::new(tab_size=4),
+    metrics={ char_width: 8.0, line_height: 20.0, page_height: 20.0, },
+  )
+  let view = @view.EditorView::new(
+    ed,
+    font_family="Menlo",
+    font_size=14.0,
+    line_height=20.0,
+    char_width=8.0,
+    fold_gutter=true,
+  )
+  view.set_size(300.0, 20.0)
+  assert_true(ed.fold_mark(3) is CanFold)
+  // Line 3 starts at y = 60, below the 20px viewport; clicking the fold column there must not toggle it.
+  press(view, @primitives.Point::new(36.0, 65.0).unwrap())
+  assert_true(ed.fold_mark(3) is CanFold)
+  view.dispose()
+  ed.dispose()
+}
+
+///|
+test "painting caps color runs at gpui's 1024-run limit" {
+  // With small char_width (1.0), max_cells = 2048 so one piece can hold >1024 colored tokens.
+  let pieces = Array::makei(1100, _ => "a+").join("")
+  let ed = @headless.Editor::new(
+    pieces,
+    mode=@mode.ModeSpec::new("text/x-go"),
+    metrics={ char_width: 1.0, line_height: 16.0, page_height: 80.0, },
+  )
+  let view = @view.EditorView::new(
+    ed,
+    font_family="Menlo",
+    font_size=14.0,
+    char_width=1.0,
+    line_height=16.0,
+  )
+  view.set_size(3000.0, 80.0)
+  let rect = @primitives.Rect::new(0.0, 0.0, 3000.0, 80.0).unwrap()
+  let builder = @scene.SceneBuilder::new(rect, 1.0).unwrap()
+  assert_true(view.paint(builder) is Ok(_))
+  assert_true(builder.snapshot() is Ok(_))
+  view.dispose()
+  ed.dispose()
 }

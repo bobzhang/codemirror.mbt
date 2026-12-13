@@ -94,6 +94,8 @@ struct Spike {
   /// The host and window, for placing the input method's candidate window.
   host : @macos.Host
   window : @platform.WindowId
+  /// Timestamp (ms) of the last key input, for CodeMirror's 50 ms sequence pause.
+  mut last_key_ms : UInt64
 }
 
 ///|
@@ -180,13 +182,18 @@ fn measure_cell() -> Double {
 impl @app.WindowView for Spike with fn handle_event(self, event, metrics) {
   self.view.set_size(metrics.width(), metrics.height())
   match event.kind() {
-    CloseRequested => Ok(@app.EventOutcome::exit())
-    Input(input) =>
+    CloseRequested | ExitRequested => Ok(@app.EventOutcome::exit())
+    Resized(..) | ScaleChanged => Ok(@app.EventOutcome::repaint())
+    Input(input) => {
+      if input is KeyPressed(..) {
+        self.last_key_ms = @env.now()
+      }
       if self.view.handle_input(input) {
         Ok(@app.EventOutcome::repaint())
       } else {
         Ok(@app.EventOutcome::none())
       }
+    }
     // Typed text and input methods' compositions, through AppKit's text
     // input.
     Composition(composition) => {
@@ -228,10 +235,16 @@ impl @app.WindowView for Spike with fn after_present(self, _) {
 
 ///|
 impl @app.WindowView for Spike with fn on_idle(self, _) {
-  // CodeMirror ends a pending key sequence after a pause.
-  self.view.editor().pause()
+  // CodeMirror ends a pending key sequence after a 50 ms pause.
+  let now = @env.now()
+  if self.last_key_ms > 0UL &&
+    now >= self.last_key_ms &&
+    now - self.last_key_ms >= 50UL {
+    self.view.editor().pause()
+    self.last_key_ms = 0UL
+  }
   // A drag held outside the view keeps scrolling it.
-  if self.view.tick(@env.now().to_double()) {
+  if self.view.tick(now.to_double()) {
     return Ok(@app.EventOutcome::repaint())
   }
   match self.smoke {
@@ -280,7 +293,7 @@ fn main {
           } else {
             None
           }
-          let spike = { view, smoke, host, window, }
+          let spike = { view, smoke, host, window, last_key_ms: 0UL, }
           let max_ticks = if smoke_run { Some(8000) } else { None }
           match @app.run_window(host, window, spike, max_ticks~) {
             Ok(outcome) => println("closed after \{outcome.frames()} frames")
@@ -288,6 +301,8 @@ fn main {
           }
         }
       }
+      view.dispose()
+      ed.dispose()
       ignore(host.stop())
     }
   }
