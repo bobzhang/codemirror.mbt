@@ -49,6 +49,12 @@ impl @mode.ModeState for Editor with fn get(self, key) {
 }
 
 ///|
+fn is_electric_input(text : String) -> Bool {
+  let i = @tokenizer.whitespace_end(text, 0)
+  i + 1 == text.length() && text.code_unit_at(i) is ('}' | ']' | ')')
+}
+
+///|
 pub fn register() -> Unit {
   @mode.define_mode("moonbit", (config, _) => {
     @mode.Mode::new(
@@ -56,7 +62,9 @@ pub fn register() -> Unit {
       _ => Editor::{ state: State::new(indent_unit=config.indent_unit), },
       has_indent=true,
       has_inner_mode=true,
-      electric_input=@mode.ElectricInput::new("^\\s*[\\}\\]\\)]$"),
+      electric_input=@mode.ElectricInput::of(
+        "^\\s*[\\}\\]\\)]$", is_electric_input,
+      ),
       line_comment="//",
       props={
         "fold": Json::string("brace"),

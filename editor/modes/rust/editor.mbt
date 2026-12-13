@@ -39,6 +39,12 @@ impl @mode.ModeState for Editor with fn get(self, key) {
 }
 
 ///|
+fn is_electric_input(text : String) -> Bool {
+  let i = @tokenizer.whitespace_end(text, 0)
+  i + 1 == text.length() && text.code_unit_at(i) == '}'
+}
+
+///|
 pub fn register() -> Unit {
   @mode.define_mode("rust", (config, _) => {
     @mode.Mode::new(
@@ -46,7 +52,7 @@ pub fn register() -> Unit {
       _ => Editor::{ state: State::new(indent_unit=config.indent_unit), },
       has_inner_mode=true,
       has_indent=true,
-      electric_input=@mode.ElectricInput::new("^\\s*\\}$"),
+      electric_input=@mode.ElectricInput::of("^\\s*\\}$", is_electric_input),
       line_comment="//",
       block_comment_start="/*",
       block_comment_end="*/",

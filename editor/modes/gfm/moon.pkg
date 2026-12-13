@@ -1,9 +1,5 @@
 import {
   "bobzhang/codemirror-lang/modes/gfm" @shared,
-}
-
-#cfg(target="js")
-import {
   "bobzhang/codemirror/modes/markdown",
   "bobzhang/codemirror/mode",
 }
@@ -13,7 +9,3 @@ import {
 warnings = "-unused_package"
 
 supported_targets = "js+native+wasm-gc"
-
-options(
-  targets: { "editor.mbt": [ "js" ] },
-)

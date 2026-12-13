@@ -33,7 +33,6 @@ pub fn State::read_raw(
 
 ///|
 /// Read a CodeMirror editor property, preserving JavaScript's exact UTF-16 tag names.
-#cfg(target="js")
 pub fn State::get_property_for_editor(self : State, key : String) -> Json {
   match key {
     "tagName" =>
@@ -87,7 +86,6 @@ pub fn State::get_property_for_editor(self : State, key : String) -> Json {
 }
 
 ///|
-#cfg(target="js")
 fn context_json(c : Context) -> Json {
   {
     "tagName": Json::string(c.tag_name),

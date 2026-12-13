@@ -11,12 +11,14 @@ fn str_index_of(s : String, sub : String, from : Int32) -> Int32 {
 }
 
 ///|
-fn str_slice(s : String, start : Int32, end : Int32) -> String {
+/// UTF-16 slice with JavaScript `String.prototype.slice` semantics.
+pub fn str_slice(s : String, start : Int32, end : Int32) -> String {
   slice_portable(s, start, end)
 }
 
 ///|
-fn to_lower(s : String) -> String {
+/// Unicode lowercasing with JavaScript `String.prototype.toLowerCase` semantics.
+pub fn to_lower(s : String) -> String {
   lower_portable(s)
 }
 

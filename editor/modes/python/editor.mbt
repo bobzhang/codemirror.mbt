@@ -26,52 +26,25 @@ impl @mode.ModeState for EditorState with fn indent(self, text_after, _) {
 }
 
 ///|
-fn regexp_matcher(re : @js.RegExp) -> @shared.Matcher {
-  let flags = re.flags()
-  let anchored = @js.RegExp::new(
-    re.source(),
-    flags=if flags.contains_code_unit('y') { flags } else { flags + "y" },
-  )
-  (line, pos) => {
-    anchored.set_last_index(0)
-    let tail = @js.str_slice(line, pos, line.length())
-    match anchored.exec(tail) {
-      Some(m) if m.index == 0 => Some(m.text().length())
-      _ => None
-    }
-  }
-}
-
-///|
-extern "js" fn is_regexp(value : @js.JsVal) -> Bool =
-  #| value => {
-  #|   try {
-  #|     Object.getOwnPropertyDescriptor(RegExp.prototype, "source").get.call(value)
-  #|     return true
-  #|   } catch { return false }
-  #| }
-
-///|
-fn pattern(spec : @mode.ModeSpec, key : String) -> @shared.Matcher? {
-  match spec.get(key) {
-    Some(String(s)) => Some(regexp_matcher(@js.RegExp::new(s)))
-    Some(v) =>
-      match @mode.foreign_value(v) {
-        Some(raw) if is_regexp(raw) =>
-          Some(regexp_matcher(@js.RegExp::from_jsval(raw)))
-        _ => None
-      }
-    None => None
-  }
-}
-
-///|
 fn extra_words(spec : @mode.ModeSpec, key : String) -> Array[String] {
   match spec.get(key) {
     Some(Array(a)) =>
       a.filter_map(x => if x is String(s) { Some(s) } else { None })
     _ => []
   }
+}
+
+///|
+fn is_electric_input(text : String) -> Bool {
+  let i = @tokenizer.whitespace_end(text, 0)
+  let rest = text.unsafe_view(start=i, end=text.length())
+  rest == "}" ||
+  rest == "]" ||
+  rest == ")" ||
+  rest == "else:" ||
+  rest == "elif " ||
+  rest == "except " ||
+  rest == "finally:"
 }
 
 ///|
@@ -83,7 +56,7 @@ pub fn python_mode(
 ) -> @mode.Mode {
   let version = match spec.get("version") {
     Some(Number(n, ..)) => n
-    Some(String(s)) => @js.parse_float(s)
+    Some(String(s)) => parse_version(s)
     _ => 3.0
   }
   let py3 = !(version < 3.0)
@@ -110,16 +83,14 @@ pub fn python_mode(
     identifiers?=pattern(spec, "identifiers"),
     extra_keywords=extra_words(spec, "extra_keywords"),
     extra_builtins=extra_words(spec, "extra_builtins"),
-    word_pattern=words => {
-      regexp_matcher(@js.RegExp::new("^((" + words.join(")|(") + "))\\b"))
-    },
+    word_pattern~,
   )
   @mode.Mode::new(
     "python",
     base => EditorState(start(base)),
     has_indent=true,
-    electric_input=@mode.ElectricInput::new(
-      "^\\s*([\\}\\]\\)]|else:|elif |except |finally:)$",
+    electric_input=@mode.ElectricInput::of(
+      "^\\s*([\\}\\]\\)]|else:|elif |except |finally:)$", is_electric_input,
     ),
     line_comment="#",
     props={

@@ -1,16 +1,19 @@
 import {
+  "moonbitlang/core/json",
   "bobzhang/codemirror-lang/modes/sql" @shared,
+  "bobzhang/codemirror/mode",
 }
 
 #cfg(target="js")
 import {
-  "moonbitlang/core/json",
   "bobzhang/codemirror/js",
-  "bobzhang/codemirror/mode",
 }
 
 supported_targets = "js+native+wasm-gc"
 
 options(
-  targets: { "editor.mbt": [ "js" ], "editor_test.mbt": [ "js" ] },
+  targets: {
+    "js_hooks_js.mbt": [ "js" ],
+    "js_hooks_native.mbt": [ "native", "wasm-gc" ],
+  },
 )

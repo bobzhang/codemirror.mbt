@@ -36,6 +36,26 @@ impl @mode.ModeState for EditorState with fn set(self, key, v) {
 }
 
 ///|
+fn is_electric_input(text : String) -> Bool {
+  let len = text.length()
+  guard len >= 4 && text.code_unit_at(len - 1) == '>' else { return false }
+  let mut i = len - 1
+  while i > 0 {
+    let c = text.code_unit_at(i - 1)
+    if @tokenizer.is_space(c) ||
+      c is ('a'..<='z' | 'A'..<='Z' | '0'..<='9' | '_' | ':') {
+      i -= 1
+    } else {
+      break
+    }
+  }
+  i < len - 1 &&
+  i >= 2 &&
+  text.code_unit_at(i - 2) == '<' &&
+  text.code_unit_at(i - 1) == '/'
+}
+
+///|
 /// Create an XML (or HTML, with `htmlMode`) mode.
 pub fn xml_mode(config : @mode.ModeConfig, spec : @mode.ModeSpec) -> @mode.Mode {
   let template = @shared.State::new(
@@ -47,7 +67,9 @@ pub fn xml_mode(config : @mode.ModeConfig, spec : @mode.ModeSpec) -> @mode.Mode 
     "xml",
     base => EditorState(template.start_for_editor(base_indent=base)),
     has_indent=true,
-    electric_input=@mode.ElectricInput::new("<\\/[\\s\\w:]+>$"),
+    electric_input=@mode.ElectricInput::of(
+      "<\\/[\\s\\w:]+>$", is_electric_input,
+    ),
     block_comment_start="<!--",
     block_comment_end="-->",
     helper_type=if html { "html" } else { "xml" },

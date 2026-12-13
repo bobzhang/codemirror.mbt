@@ -885,3 +885,391 @@ test "MIME aliases registered in loops resolve to their mode" {
     }
   }
 }
+
+///|
+test "clike registers and tokenizes the same on every target" {
+  debug_inspect(
+    tokens("clike"),
+    content=(
+      #|"clike | 0-2:variable 2-3:- 3-6:variable 6-7:- 7-8:variable 8-9:- 9-10:operator 10-11:- 11-12:number 12-13:- 13-14:variable 14-15:- 15-16:variable 16-17:- 17-19:operator 19-20:- 20-21:variable 21-22:- 22-77:comment "
+    ),
+  )
+  debug_inspect(
+    tokens("text/x-csrc"),
+    content=(
+      #|"clike | 0-2:variable 2-3:- 3-6:variable 6-7:- 7-8:variable 8-9:- 9-10:operator 10-11:- 11-12:number 12-13:- 13-14:variable 14-15:- 15-16:variable 16-17:- 17-19:operator 19-20:- 20-21:variable 21-22:- 22-77:comment "
+    ),
+  )
+  debug_inspect(
+    tokens("text/x-c++src"),
+    content=(
+      #|"clike | 0-2:variable 2-3:- 3-6:variable 6-7:- 7-8:variable 8-9:- 9-10:operator 10-11:- 11-12:number 12-13:- 13-14:variable 14-15:- 15-16:variable 16-17:- 17-19:operator 19-20:- 20-21:variable 21-22:- 22-77:comment "
+    ),
+  )
+  debug_inspect(
+    tokens("text/x-java"),
+    content=(
+      #|"clike | 0-2:variable 2-3:- 3-6:variable 6-7:- 7-8:variable 8-9:- 9-10:operator 10-11:- 11-12:number 12-13:- 13-14:variable 14-15:- 15-16:variable 16-17:- 17-19:operator 19-20:- 20-21:variable 21-22:- 22-77:comment "
+    ),
+  )
+  debug_inspect(
+    tokens("text/x-csharp"),
+    content=(
+      #|"clike | 0-2:variable 2-3:- 3-6:variable 6-7:- 7-8:variable 8-9:- 9-10:operator 10-11:- 11-12:number 12-13:- 13-14:variable 14-15:- 15-16:variable 16-17:- 17-19:operator 19-20:- 20-21:variable 21-22:- 22-77:comment "
+    ),
+  )
+  debug_inspect(
+    tokens("text/x-kotlin"),
+    content=(
+      #|"clike | 0-2:variable 2-3:- 3-6:variable 6-7:- 7-8:variable 8-9:- 9-10:operator 10-11:- 11-12:number 12-13:- 13-14:variable 14-15:- 15-16:variable 16-17:- 17-19:operator 19-20:- 20-21:variable 21-22:- 22-77:comment "
+    ),
+  )
+  debug_inspect(
+    tokens("text/x-scala"),
+    content=(
+      #|"clike | 0-2:variable 2-3:- 3-6:variable 6-7:- 7-8:variable 8-9:- 9-10:operator 10-11:- 11-12:number 12-13:- 13-14:operator 14-15:- 15-16:variable 16-17:- 17-19:operator 19-20:- 20-21:variable 21-22:- 22-77:comment "
+    ),
+  )
+  debug_inspect(
+    tokens("text/x-php"),
+    content=(
+      #|"clike | 0-2:variable 2-3:- 3-6:variable 6-7:- 7-8:variable 8-9:- 9-10:operator 10-11:- 11-12:number 12-13:- 13-77:comment "
+    ),
+  )
+  debug_inspect(
+    tokens("application/dart"),
+    content=(
+      #|"clike | 0-2:variable 2-3:- 3-6:variable 6-7:- 7-8:variable 8-9:- 9-10:operator 10-11:- 11-12:number 12-13:- 13-14:variable 14-15:- 15-16:variable 16-17:- 17-19:operator 19-20:- 20-21:variable 21-22:- 22-77:comment "
+    ),
+  )
+  debug_inspect(
+    tokens("dart"),
+    content=(
+      #|"dart | 0-2:variable 2-3:- 3-6:variable 6-7:- 7-8:variable 8-9:- 9-10:operator 10-11:- 11-12:number 12-13:- 13-14:variable 14-15:- 15-16:variable 16-17:- 17-19:operator 19-20:- 20-21:variable 21-22:- 22-77:comment "
+    ),
+  )
+}
+
+///|
+test "css registers and tokenizes the same on every target" {
+  debug_inspect(
+    tokens("css"),
+    content=(
+      #|"css | 0-2:tag 2-3:- 3-6:tag 6-7:- 7-8:tag 8-9:- 9-10:- 10-11:- 11-12:number 12-13:- 13-14:builtin 14-15:- 15-16:tag 16-17:- 17-19:variable-2 19-20:- 20-21:tag 21-22:- 22-23:- 23-24:- 24-25:- 25-26:tag 26-27:- 27-34:comment 34-35:- 35-38:string 38-39:- 39-42:string 42-43:- 43-44:- 44-45:tag 45-46:- 46-47:- 47-48:- 48-49:property error 49-50:- 50-51:- 51-52:- 52-53:tag 53-54:- 54-55:- 55-56:- 56-57:tag 57-58:- 58-59:- 59-64:number 64-65:- 65-66:- 66-67:variable-3 67-68:- 68-70:def 70-71:- 71-72:- 72-73:tag 73-74:- 74-75:- 75-76:- 76-77:- "
+    ),
+  )
+  debug_inspect(
+    tokens("text/css"),
+    content=(
+      #|"css | 0-2:tag 2-3:- 3-6:tag 6-7:- 7-8:tag 8-9:- 9-10:- 10-11:- 11-12:number 12-13:- 13-14:builtin 14-15:- 15-16:tag 16-17:- 17-19:variable-2 19-20:- 20-21:tag 21-22:- 22-23:- 23-24:- 24-25:- 25-26:tag 26-27:- 27-34:comment 34-35:- 35-38:string 38-39:- 39-42:string 42-43:- 43-44:- 44-45:tag 45-46:- 46-47:- 47-48:- 48-49:property error 49-50:- 50-51:- 51-52:- 52-53:tag 53-54:- 54-55:- 55-56:- 56-57:tag 57-58:- 58-59:- 59-64:number 64-65:- 65-66:- 66-67:variable-3 67-68:- 68-70:def 70-71:- 71-72:- 72-73:tag 73-74:- 74-75:- 75-76:- 76-77:- "
+    ),
+  )
+  debug_inspect(
+    tokens("text/x-scss"),
+    content=(
+      #|"css | 0-2:tag 2-3:- 3-6:tag 6-7:- 7-8:tag 8-9:- 9-10:- 10-11:- 11-12:number 12-13:- 13-14:builtin 14-15:- 15-16:tag 16-17:- 17-19:variable-2 19-20:- 20-21:tag 21-22:- 22-77:comment "
+    ),
+  )
+  debug_inspect(
+    tokens("text/x-less"),
+    content=(
+      #|"css | 0-2:tag 2-3:- 3-6:tag 6-7:- 7-8:tag 8-9:- 9-10:- 10-11:- 11-12:number 12-13:- 13-14:builtin 14-15:- 15-16:tag 16-17:- 17-19:variable-2 19-20:- 20-21:tag 21-22:- 22-77:comment "
+    ),
+  )
+  debug_inspect(
+    tokens("text/x-gss"),
+    content=(
+      #|"css | 0-2:tag 2-3:- 3-6:tag 6-7:- 7-8:tag 8-9:- 9-10:- 10-11:- 11-12:number 12-13:- 13-14:builtin 14-15:- 15-16:tag 16-17:- 17-19:variable-2 19-20:- 20-21:tag 21-22:- 22-23:- 23-24:- 24-25:- 25-26:tag 26-27:- 27-34:comment 34-35:- 35-38:string 38-39:- 39-42:string 42-43:- 43-44:- 44-45:tag 45-46:- 46-47:- 47-48:- 48-49:property error 49-50:- 50-51:- 51-52:- 52-53:tag 53-54:- 54-55:- 55-56:- 56-57:tag 57-58:- 58-59:- 59-64:number 64-65:- 65-66:- 66-67:variable-3 67-68:- 68-70:def 70-71:- 71-72:- 72-73:tag 73-74:- 74-75:- 75-76:- 76-77:- "
+    ),
+  )
+}
+
+///|
+test "django registers and tokenizes the same on every target" {
+  debug_inspect(
+    tokens("django"),
+    content=(
+      #|"django | 0-43:- 43-44:tag bracket 44-45:tag 45-46:tag bracket 46-47:- 47-77:- "
+    ),
+  )
+  debug_inspect(
+    tokens("text/x-django"),
+    content=(
+      #|"django | 0-43:- 43-44:tag bracket 44-45:tag 45-46:tag bracket 46-47:- 47-77:- "
+    ),
+  )
+}
+
+///|
+test "gfm registers and tokenizes the same on every target" {
+  debug_inspect(
+    tokens("gfm"),
+    content=(
+      #|"gfm | 0-1:- 1-2:- 2-3:- 3-4:- 4-5:- 5-6:- 6-7:- 7-8:- 8-9:- 9-10:- 10-11:- 11-12:- 12-13:- 13-14:- 14-15:- 15-16:- 16-17:- 17-18:- 18-19:- 19-20:- 20-21:- 21-22:- 22-23:- 23-24:- 24-25:- 25-26:- 26-27:- 27-28:- 28-29:- 29-30:- 30-31:- 31-32:- 32-33:em 33-34:em 34-35:em 35-36:em 36-37:em 37-38:em 38-39:em 39-40:em 40-41:em 41-42:em 42-43:em 43-44:tag bracket 44-45:tag 45-46:tag bracket 46-47:- 47-48:- 48-49:- 49-50:- 50-51:- 51-52:- 52-53:- 53-54:- 54-55:- 55-56:- 56-57:- 57-58:- 58-59:- 59-60:- 60-61:- 61-62:- 62-63:- 63-64:- 64-65:- 65-66:- 66-67:- 67-68:- 68-69:- 69-70:- 70-71:- 71-72:- 72-73:- 73-74:- 74-75:- 75-76:- 76-77:- "
+    ),
+  )
+  debug_inspect(
+    tokens("text/x-gfm"),
+    content=(
+      #|"gfm | 0-1:- 1-2:- 2-3:- 3-4:- 4-5:- 5-6:- 6-7:- 7-8:- 8-9:- 9-10:- 10-11:- 11-12:- 12-13:- 13-14:- 14-15:- 15-16:- 16-17:- 17-18:- 18-19:- 19-20:- 20-21:- 21-22:- 22-23:- 23-24:- 24-25:- 25-26:- 26-27:- 27-28:- 28-29:- 29-30:- 30-31:- 31-32:- 32-33:em 33-34:em 34-35:em 35-36:em 36-37:em 37-38:em 38-39:em 39-40:em 40-41:em 41-42:em 42-43:em 43-44:tag bracket 44-45:tag 45-46:tag bracket 46-47:- 47-48:- 48-49:- 49-50:- 50-51:- 51-52:- 52-53:- 53-54:- 54-55:- 55-56:- 56-57:- 57-58:- 58-59:- 59-60:- 60-61:- 61-62:- 62-63:- 63-64:- 64-65:- 65-66:- 66-67:- 67-68:- 68-69:- 69-70:- 70-71:- 71-72:- 72-73:- 73-74:- 74-75:- 75-76:- 76-77:- "
+    ),
+  )
+}
+
+///|
+test "htmlmixed registers and tokenizes the same on every target" {
+  debug_inspect(
+    tokens("htmlmixed"),
+    content=(
+      #|"htmlmixed | 0-43:- 43-44:tag bracket 44-45:tag 45-46:tag bracket 46-47:- 47-77:- "
+    ),
+  )
+  debug_inspect(
+    tokens("text/html"),
+    content=(
+      #|"htmlmixed | 0-43:- 43-44:tag bracket 44-45:tag 45-46:tag bracket 46-47:- 47-77:- "
+    ),
+  )
+}
+
+///|
+test "javascript registers and tokenizes the same on every target" {
+  debug_inspect(
+    tokens("javascript"),
+    content=(
+      #|"javascript | 0-2:variable 2-3:- 3-6:variable 6-7:- 7-8:variable 8-9:- 9-10:operator 10-11:- 11-12:number 12-13:- 13-14:- 14-15:- 15-16:variable 16-17:- 17-19:operator 19-20:- 20-21:variable 21-22:- 22-77:comment "
+    ),
+  )
+  debug_inspect(
+    tokens("text/javascript"),
+    content=(
+      #|"javascript | 0-2:variable 2-3:- 3-6:variable 6-7:- 7-8:variable 8-9:- 9-10:operator 10-11:- 11-12:number 12-13:- 13-14:- 14-15:- 15-16:variable 16-17:- 17-19:operator 19-20:- 20-21:variable 21-22:- 22-77:comment "
+    ),
+  )
+  debug_inspect(
+    tokens("application/json"),
+    content=(
+      #|"javascript | 0-2:variable 2-3:- 3-6:variable 6-7:- 7-8:variable 8-9:- 9-10:operator 10-11:- 11-12:number 12-13:- 13-14:- 14-15:- 15-16:variable 16-17:- 17-19:operator 19-20:- 20-21:variable 21-22:- 22-77:comment "
+    ),
+  )
+  debug_inspect(
+    tokens("application/ld+json"),
+    content=(
+      #|"javascript | 0-2:variable 2-3:- 3-6:variable 6-7:- 7-8:variable 8-9:- 9-10:operator 10-11:- 11-12:number 12-13:- 13-14:- 14-15:- 15-16:variable 16-17:- 17-19:operator 19-20:- 20-21:variable 21-22:- 22-77:comment "
+    ),
+  )
+  debug_inspect(
+    tokens("text/typescript"),
+    content=(
+      #|"javascript | 0-2:variable 2-3:- 3-6:variable 6-7:- 7-8:variable 8-9:- 9-10:operator 10-11:- 11-12:number 12-13:- 13-14:- 14-15:- 15-16:variable 16-17:- 17-19:operator 19-20:- 20-21:variable 21-22:- 22-77:comment "
+    ),
+  )
+}
+
+///|
+test "jsx registers and tokenizes the same on every target" {
+  debug_inspect(
+    tokens("jsx"),
+    content=(
+      #|"jsx | 0-2:variable 2-3:- 3-6:variable 6-7:- 7-8:variable 8-9:- 9-10:operator 10-11:- 11-12:number 12-13:- 13-14:- 14-15:- 15-16:variable 16-17:- 17-19:operator 19-20:- 20-21:variable 21-22:- 22-77:comment "
+    ),
+  )
+  debug_inspect(
+    tokens("text/jsx"),
+    content=(
+      #|"jsx | 0-2:variable 2-3:- 3-6:variable 6-7:- 7-8:variable 8-9:- 9-10:operator 10-11:- 11-12:number 12-13:- 13-14:- 14-15:- 15-16:variable 16-17:- 17-19:operator 19-20:- 20-21:variable 21-22:- 22-77:comment "
+    ),
+  )
+  debug_inspect(
+    tokens("text/typescript-jsx"),
+    content=(
+      #|"jsx | 0-2:variable 2-3:- 3-6:variable 6-7:- 7-8:variable 8-9:- 9-10:operator 10-11:- 11-12:number 12-13:- 13-14:- 14-15:- 15-16:variable 16-17:- 17-19:operator 19-20:- 20-21:variable 21-22:- 22-77:comment "
+    ),
+  )
+}
+
+///|
+test "markdown registers and tokenizes the same on every target" {
+  debug_inspect(
+    tokens("markdown"),
+    content=(
+      #|"markdown | 0-2:- 2-3:- 3-6:- 6-7:- 7-8:- 8-9:- 9-10:- 10-11:- 11-12:- 12-13:- 13-14:- 14-15:- 15-16:- 16-17:- 17-19:- 19-20:- 20-21:- 21-22:- 22-24:- 24-25:- 25-26:- 26-27:- 27-28:- 28-29:- 29-30:- 30-31:- 31-32:- 32-33:em 33-34:em 34-35:em 35-36:em 36-37:em 37-38:em 38-39:em 39-40:em 40-41:em 41-42:em 42-43:em 43-44:tag bracket 44-45:tag 45-46:tag bracket 46-47:- 47-77:- "
+    ),
+  )
+  debug_inspect(
+    tokens("text/markdown"),
+    content=(
+      #|"markdown | 0-2:- 2-3:- 3-6:- 6-7:- 7-8:- 8-9:- 9-10:- 10-11:- 11-12:- 12-13:- 13-14:- 14-15:- 15-16:- 16-17:- 17-19:- 19-20:- 20-21:- 21-22:- 22-24:- 24-25:- 25-26:- 26-27:- 27-28:- 28-29:- 29-30:- 30-31:- 31-32:- 32-33:em 33-34:em 34-35:em 35-36:em 36-37:em 37-38:em 38-39:em 39-40:em 40-41:em 41-42:em 42-43:em 43-44:tag bracket 44-45:tag 45-46:tag bracket 46-47:- 47-77:- "
+    ),
+  )
+  debug_inspect(
+    tokens("text/x-markdown"),
+    content=(
+      #|"markdown | 0-2:- 2-3:- 3-6:- 6-7:- 7-8:- 8-9:- 9-10:- 10-11:- 11-12:- 12-13:- 13-14:- 14-15:- 15-16:- 16-17:- 17-19:- 19-20:- 20-21:- 21-22:- 22-24:- 24-25:- 25-26:- 26-27:- 27-28:- 28-29:- 29-30:- 30-31:- 31-32:- 32-33:em 33-34:em 34-35:em 35-36:em 36-37:em 37-38:em 38-39:em 39-40:em 40-41:em 41-42:em 42-43:em 43-44:tag bracket 44-45:tag 45-46:tag bracket 46-47:- 47-77:- "
+    ),
+  )
+}
+
+///|
+test "moonbit registers and tokenizes the same on every target" {
+  debug_inspect(
+    tokens("moonbit"),
+    content=(
+      #|"moonbit | 0-2:variable 2-3:- 3-6:variable 6-7:- 7-8:variable 8-9:- 9-10:operator 10-11:- 11-12:number 12-13:- 13-14:- 14-15:- 15-16:variable 16-17:- 17-19:operator 19-20:- 20-21:variable 21-22:- 22-77:comment "
+    ),
+  )
+  debug_inspect(
+    tokens("text/x-moonbit"),
+    content=(
+      #|"moonbit | 0-2:variable 2-3:- 3-6:variable 6-7:- 7-8:variable 8-9:- 9-10:operator 10-11:- 11-12:number 12-13:- 13-14:- 14-15:- 15-16:variable 16-17:- 17-19:operator 19-20:- 20-21:variable 21-22:- 22-77:comment "
+    ),
+  )
+}
+
+///|
+test "php registers and tokenizes the same on every target" {
+  debug_inspect(
+    tokens("php"),
+    content=(
+      #|"php | 0-43:- 43-44:tag bracket 44-45:tag 45-46:tag bracket 46-47:- 47-77:- "
+    ),
+  )
+  debug_inspect(
+    tokens("application/x-httpd-php"),
+    content=(
+      #|"php | 0-43:- 43-44:tag bracket 44-45:tag 45-46:tag bracket 46-47:- 47-77:- "
+    ),
+  )
+  debug_inspect(
+    tokens("application/x-httpd-php-open"),
+    content=(
+      #|"php | 0-2:variable 2-3:- 3-6:variable 6-7:- 7-8:variable 8-9:- 9-10:operator 10-11:- 11-12:number 12-13:- 13-77:comment "
+    ),
+  )
+}
+
+///|
+test "python registers and tokenizes the same on every target" {
+  debug_inspect(
+    tokens("python"),
+    content=(
+      #|"python | 0-2:variable 2-3:- 3-6:variable 6-7:- 7-8:variable 8-9:- 9-10:operator 10-11:- 11-12:number 12-13:- 13-77:comment "
+    ),
+  )
+  debug_inspect(
+    tokens("text/x-python"),
+    content=(
+      #|"python | 0-2:variable 2-3:- 3-6:variable 6-7:- 7-8:variable 8-9:- 9-10:operator 10-11:- 11-12:number 12-13:- 13-77:comment "
+    ),
+  )
+  debug_inspect(
+    tokens("text/x-cython"),
+    content=(
+      #|"python | 0-2:variable 2-3:- 3-6:variable 6-7:- 7-8:variable 8-9:- 9-10:operator 10-11:- 11-12:number 12-13:- 13-77:comment "
+    ),
+  )
+}
+
+///|
+test "rust registers and tokenizes the same on every target" {
+  debug_inspect(
+    tokens("rust"),
+    content=(
+      #|"rust | 0-2:variable 2-3:- 3-6:variable 6-7:- 7-8:variable 8-9:- 9-10:operator 10-11:- 11-12:number 12-13:- 13-14:- 14-15:- 15-16:variable 16-17:- 17-19:operator 19-20:- 20-21:variable 21-22:- 22-77:comment "
+    ),
+  )
+  debug_inspect(
+    tokens("text/x-rustsrc"),
+    content=(
+      #|"rust | 0-2:variable 2-3:- 3-6:variable 6-7:- 7-8:variable 8-9:- 9-10:operator 10-11:- 11-12:number 12-13:- 13-14:- 14-15:- 15-16:variable 16-17:- 17-19:operator 19-20:- 20-21:variable 21-22:- 22-77:comment "
+    ),
+  )
+  debug_inspect(
+    tokens("text/rust"),
+    content=(
+      #|"rust | 0-2:variable 2-3:- 3-6:variable 6-7:- 7-8:variable 8-9:- 9-10:operator 10-11:- 11-12:number 12-13:- 13-14:- 14-15:- 15-16:variable 16-17:- 17-19:operator 19-20:- 20-21:variable 21-22:- 22-77:comment "
+    ),
+  )
+}
+
+///|
+test "sql registers and tokenizes the same on every target" {
+  debug_inspect(
+    tokens("sql"),
+    content=(
+      #|"sql | 0-2:- 2-3:- 3-6:- 6-7:- 7-8:- 8-9:- 9-10:operator 10-11:- 11-12:number 12-13:- 13-14:- 14-15:- 15-16:- 16-17:- 17-77:comment "
+    ),
+  )
+  debug_inspect(
+    tokens("text/x-sql"),
+    content=(
+      #|"sql | 0-2:- 2-3:- 3-6:- 6-7:- 7-8:- 8-9:- 9-10:operator 10-11:- 11-12:number 12-13:- 13-14:- 14-15:- 15-16:- 16-17:- 17-77:comment "
+    ),
+  )
+  debug_inspect(
+    tokens("text/x-mysql"),
+    content=(
+      #|"sql | 0-2:- 2-3:- 3-6:- 6-7:- 7-8:- 8-9:- 9-10:operator 10-11:- 11-12:number 12-13:- 13-77:comment "
+    ),
+  )
+  debug_inspect(
+    tokens("text/x-pgsql"),
+    content=(
+      #|"sql | 0-2:- 2-3:- 3-6:- 6-7:- 7-8:- 8-9:- 9-10:operator 10-11:- 11-12:number 12-13:- 13-14:operator 14-15:- 15-16:keyword 16-17:- 17-77:comment "
+    ),
+  )
+  debug_inspect(
+    tokens("text/x-sqlite"),
+    content=(
+      #|"sql | 0-2:- 2-3:- 3-6:- 6-7:- 7-8:- 8-9:- 9-10:operator 10-11:- 11-12:number 12-13:- 13-14:- 14-15:- 15-16:- 16-17:- 17-77:comment "
+    ),
+  )
+}
+
+///|
+test "tornado registers and tokenizes the same on every target" {
+  debug_inspect(
+    tokens("tornado"),
+    content=(
+      #|"tornado | 0-43:- 43-44:tag bracket 44-45:tag 45-46:tag bracket 46-47:- 47-48:- 48-77:- "
+    ),
+  )
+  debug_inspect(
+    tokens("text/x-tornado"),
+    content=(
+      #|"tornado | 0-43:- 43-44:tag bracket 44-45:tag 45-46:tag bracket 46-47:- 47-48:- 48-77:- "
+    ),
+  )
+}
+
+///|
+test "xml registers and tokenizes the same on every target" {
+  debug_inspect(
+    tokens("xml"),
+    content=(
+      #|"xml | 0-43:- 43-44:tag bracket 44-45:tag 45-46:tag bracket 46-47:- 47-77:- "
+    ),
+  )
+  debug_inspect(
+    tokens("text/xml"),
+    content=(
+      #|"xml | 0-43:- 43-44:tag bracket 44-45:tag 45-46:tag bracket 46-47:- 47-77:- "
+    ),
+  )
+  debug_inspect(
+    tokens("application/xml"),
+    content=(
+      #|"xml | 0-43:- 43-44:tag bracket 44-45:tag 45-46:tag bracket 46-47:- 47-77:- "
+    ),
+  )
+}
+
+///|
+test "yaml-frontmatter registers and tokenizes the same on every target" {
+  debug_inspect(
+    tokens("yaml-frontmatter"),
+    content=(
+      #|"yaml-frontmatter | 0-1:- 1-2:- 2-3:- 3-4:- 4-5:- 5-6:- 6-7:- 7-8:- 8-9:- 9-10:- 10-11:- 11-12:- 12-13:- 13-14:- 14-15:- 15-16:- 16-17:- 17-18:- 18-19:- 19-20:- 20-21:- 21-22:- 22-23:- 23-24:- 24-25:- 25-26:- 26-27:- 27-28:- 28-29:- 29-30:- 30-31:- 31-32:- 32-33:em 33-34:em 34-35:em 35-36:em 36-37:em 37-38:em 38-39:em 39-40:em 40-41:em 41-42:em 42-43:em 43-44:tag bracket 44-45:tag 45-46:tag bracket 46-47:- 47-48:- 48-49:- 49-50:- 50-51:- 51-52:- 52-53:- 53-54:- 54-55:- 55-56:- 56-57:- 57-58:- 58-59:- 59-60:- 60-61:- 61-62:- 62-63:- 63-64:- 64-65:- 65-66:- 66-67:- 67-68:- 68-69:- 69-70:- 70-71:- 71-72:- 72-73:- 73-74:- 74-75:- 75-76:- 76-77:- "
+    ),
+  )
+}
