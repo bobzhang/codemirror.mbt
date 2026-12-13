@@ -1,9 +1,5 @@
 import {
   "bobzhang/codemirror-lang/modes/php" @shared,
-}
-
-#cfg(target="js")
-import {
   "bobzhang/codemirror/modes/clike",
   "bobzhang/codemirror/modes/htmlmixed",
   "bobzhang/codemirror/mode",
@@ -14,7 +10,3 @@ import {
 warnings = "-unused_package"
 
 supported_targets = "js+native+wasm-gc"
-
-options(
-  targets: { "editor.mbt": [ "js" ], "editor_test.mbt": [ "js" ] },
-)

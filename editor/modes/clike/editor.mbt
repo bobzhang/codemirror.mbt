@@ -1,19 +1,4 @@
 ///|
-using @js {type JsVal}
-
-///|
-extern "js" fn prop_is_enumerable(o : JsVal, k : String) -> Bool = "(o, k) => Object.prototype.propertyIsEnumerable.call(o, k)"
-
-///|
-fn style_of_js(v : JsVal) -> String? {
-  if v.is_nullish() || (v.is_bool() && !v.as_bool()) {
-    None
-  } else {
-    Some(v.as_string())
-  }
-}
-
-///|
 impl @mode.ModeState for Editor with fn get(self, key) {
   self.state.property(key)
 }
@@ -24,65 +9,21 @@ impl @mode.ModeState for Editor with fn set(self, key, value) {
 }
 
 ///|
-let native_keys : Array[String] = [
-  "context", "indented", "startOfLine", "prevToken", "typeAtEndOfLine", "cpp11RawStringDelim",
-]
-
-///|
 impl @mode.ModeState for Editor with fn get_foreign(self, key) {
-  if key == "tokenize" {
-    return if self.state.has_continuation() {
-      self.continuation.map(@mode.Foreign::from_jsval)
-    } else {
-      None
-    }
-  }
-  if native_keys.contains(key) {
-    return None
-  }
-  match self.extra {
-    Some(e) => Some(@mode.Foreign::from_jsval(e.get(key)))
-    None => Some(@mode.Foreign::from_jsval(JsVal::undefined()))
-  }
+  self.js.get_foreign(self.state, key)
 }
 
 ///|
 impl @mode.ModeState for Editor with fn set_foreign(self, key, value) {
-  let value = value.to_jsval()
-  if key == "tokenize" {
-    let active = value.is_function()
-    self.state.set_continuation(active)
-    self.continuation = if active { Some(value) } else { None }
-    return true
-  }
-  if native_keys.contains(key) {
-    return false
-  }
-  let e = match self.extra {
-    Some(e) => e
-    None => {
-      let e = JsVal::object()
-      self.extra = Some(e)
-      e
-    }
-  }
-  e.set(key, value)
-  true
+  self.js.set_foreign(self.state, key, value)
 }
 
 ///|
 fn spec_words(spec : @mode.ModeSpec, key : String) -> ((String) -> Bool)? {
   match spec.get(key) {
     Some(Object(o) as j) =>
-      match @mode.foreign_value(j) {
-        Some(v) =>
-          Some(word => {
-            if v.is_function() {
-              v.call1(JsVal::from_string(word)).truthy()
-            } else {
-              prop_is_enumerable(v, word)
-            }
-          })
+      match foreign_words(j) {
+        Some(_) as foreign => foreign
         None => {
           let m : Map[String, Unit] = Map([])
           for k, _ in o {
@@ -96,37 +37,42 @@ fn spec_words(spec : @mode.ModeSpec, key : String) -> ((String) -> Bool)? {
 }
 
 ///|
-fn spec_regexp(spec : @mode.ModeSpec, key : String) -> @js.RegExp? {
-  match spec.get(key) {
-    Some(j) =>
-      match @mode.foreign_value(j) {
-        Some(v) if v.is_regexp() => Some(@js.RegExp::from_jsval(v))
-        _ => None
-      }
-    None => None
-  }
+fn is_line_terminator(c : UInt16) -> Bool {
+  c is ('\n' | '\r' | 0x2028 | 0x2029)
 }
 
 ///|
-fn spec_function(spec : @mode.ModeSpec, key : String) -> JsVal? {
-  match spec.get(key) {
-    Some(j) =>
-      match @mode.foreign_value(j) {
-        Some(v) if v.is_function() => Some(v)
-        _ => None
-      }
-    None => None
+fn is_electric_switch(text : String) -> Bool {
+  let i = @tokenizer.whitespace_end(text, 0)
+  let rest = text.unsafe_view(start=i, end=text.length())
+  if rest == "{" || rest == "{}" || rest == "}" || rest == "default:" {
+    return true
   }
+  if rest.has_prefix("case ") && rest.has_suffix(":") {
+    for j in 5..<(rest.length() - 1) {
+      if is_line_terminator(rest.code_unit_at(j)) {
+        return false
+      }
+    }
+    return true
+  }
+  false
 }
 
 ///|
-let electric_switch_re : @mode.ElectricInput = @mode.ElectricInput::new(
-  "^\\s*(?:case .*?:|default:|\\{\\}?|\\})$",
+fn is_electric_brace(text : String) -> Bool {
+  let i = @tokenizer.whitespace_end(text, 0)
+  i + 1 == text.length() && text.code_unit_at(i) is ('{' | '}')
+}
+
+///|
+let electric_switch_re : @mode.ElectricInput = @mode.ElectricInput::of(
+  "^\\s*(?:case .*?:|default:|\\{\\}?|\\})$", is_electric_switch,
 )
 
 ///|
-let electric_brace_re : @mode.ElectricInput = @mode.ElectricInput::new(
-  "^\\s*[{}]$",
+let electric_brace_re : @mode.ElectricInput = @mode.ElectricInput::of(
+  "^\\s*[{}]$", is_electric_brace,
 )
 
 ///|
@@ -139,14 +85,7 @@ pub fn clike_mode(
 ) -> @mode.Mode {
   let name = spec.get_string("dialect").unwrap_or("")
   let indent_unit = config.indent_unit
-  let hooks = match spec.get("hooks") {
-    Some(j) =>
-      match @mode.foreign_value(j) {
-        Some(obj) => Some(editor_hooks(obj))
-        None => None
-      }
-    None => None
-  }
+  let hooks = parse_js_hooks(spec)
   let indent_switch = match spec.get("indentSwitch") {
     Some(False) => false
     Some(_) => true
@@ -160,21 +99,19 @@ pub fn clike_mode(
     statement_indent_unit?=spec.get_int("statementIndentUnit"),
     dont_align_calls=spec.get_bool("dontAlignCalls"),
     words=key => spec_words(spec, key),
-    units=key => spec_regexp(spec, key).map(unit_rule),
-    number?=spec_regexp(spec, "number").map(number_rule),
-    reserved_identifier?=spec_function(spec, "isReservedIdentifier").map(f => {
-      w => f.call1(JsVal::from_string(w)).truthy()
-    }),
-    hook_names?=hooks.map(m => m.keys().collect()),
+    units=key => spec_unit_rule(spec, key),
+    number?=spec_number_rule(spec, "number"),
+    reserved_identifier?=spec_reserved_identifier(spec, "isReservedIdentifier"),
+    hook_names?=hooks.map(ClikeJsHandlers::names),
     multi_line_strings?=enabled("multiLineStrings"),
     indent_statements?=unless_false("indentStatements"),
     namespace_separator?=spec.get_string("namespaceSeparator"),
     type_first_definitions?=enabled("typeFirstDefinitions"),
     style_defs?=unless_false("styleDefs"),
     allman_indentation=spec.get_bool("allmanIndentation"),
-    dont_indent_statements?=spec_regexp(spec, "dontIndentStatements").map(re => {
-      s => re.matches(s)
-    }),
+    dont_indent_statements?=spec_dont_indent_statements(
+      spec, "dontIndentStatements",
+    ),
   )
   let props : Map[String, Json] = { "fold": Json::string("brace") }
   match name {
@@ -199,9 +136,7 @@ pub fn clike_mode(
     basecolumn => {
       let e : Editor = {
         state: new_state(basecolumn),
-        handlers: hooks,
-        continuation: None,
-        extra: None,
+        js: ClikeJsState::new(hooks),
       }
       e
     },
@@ -230,11 +165,7 @@ pub fn register() -> Unit {
     let options : Map[String, Json] = { "dialect": Json::string(name) }
     if hint_words.length() > 0 {
       options["helperType"] = Json::string(mimes[0])
-      let arr = JsVal::array()
-      for w in hint_words {
-        arr.push(JsVal::from_string(w))
-      }
-      @mode.register_helper("hintWords", mimes[0], arr)
+      register_hint_words(mimes[0], hint_words)
     }
     for mime in mimes {
       @mode.define_mime(mime, { name: "clike", options: options.copy(), })
@@ -249,16 +180,8 @@ fn init {
 
 ///|
 fn register_php() -> Unit {
-  let hint = JsVal::array()
-  for w in @shared.hint_words("php") {
-    hint.push(JsVal::from_string(w))
-  }
-  @mode.register_helper("hintWords", "php", hint)
-  @mode.register_helper(
-    "wordChars",
-    "php",
-    @js.RegExp::new("[\\w$]").to_jsval(),
-  )
+  register_hint_words("php", @shared.hint_words("php").collect())
+  register_php_word_chars()
   @mode.define_mime("text/x-php", {
     name: "clike",
     options: {
@@ -270,11 +193,7 @@ fn register_php() -> Unit {
 
 ///|
 fn register_dart() -> Unit {
-  let hint = JsVal::array()
-  for w in @shared.hint_words("dart") {
-    hint.push(JsVal::from_string(w))
-  }
-  @mode.register_helper("hintWords", "application/dart", hint)
+  register_hint_words("application/dart", @shared.hint_words("dart").collect())
   @mode.define_mime("application/dart", {
     name: "clike",
     options: { "dialect": Json::string("dart") },
@@ -288,85 +207,18 @@ fn register_dart() -> Unit {
 ///|
 priv struct Editor {
   state : State
-  handlers : Map[String, JsVal]?
-  mut continuation : JsVal?
-  mut extra : JsVal?
-}
-
-///|
-fn unit_rule(re : @js.RegExp) -> (String, Int32) -> Bool {
-  (line, pos) => re.matches(@js.str_char_at(line, pos))
-}
-
-///|
-fn number_rule(re : @js.RegExp) -> (String, Int32) -> Int32? {
-  (line, pos) => {
-    match re.match_str(@js.str_slice(line, pos, line.length())) {
-      Some(m) if m.index <= 0 => Some(m.text().length())
-      _ => None
-    }
-  }
-}
-
-///|
-fn editor_hooks(obj : JsVal) -> Map[String, JsVal] {
-  let handlers = Map([])
-  for key in obj.keys() {
-    let f = obj.get(key)
-    if f.is_function() && key != "indent" {
-      handlers[key] = f
-    }
-  }
-  handlers
-}
-
-///|
-fn Editor::call_hook(
-  self : Editor,
-  editor : @mode.StringStream,
-  call : @shared.HookCall,
-  start : Int32,
-  pos : Int32,
-) -> (Int32, Int32, String??) {
-  let (f, args) = match call {
-    Resume => (self.continuation, [])
-    Character(key) => (self.handlers.bind(m => m.get(key)), [])
-    After(style) =>
-      (
-        self.handlers.bind(m => m.get("token")),
-        [
-          match style {
-            Some(s) => JsVal::from_string(s)
-            None => JsVal::null()
-          },
-        ],
-      )
-  }
-  guard f is Some(handler) else { return (start, pos, None) }
-  editor.pos = pos
-  editor.start = start
-  let value = @mode.call_foreign(handler, editor, self, args)
-  let style = match call {
-    Character(_) if value.is_bool() && !value.as_bool() => None
-    After(_) if value.is_undefined() => None
-    _ => Some(style_of_js(value))
-  }
-  (editor.start, editor.pos, style)
+  js : ClikeJsState
 }
 
 ///|
 impl @mode.ModeState for Editor with fn copy(self) {
-  {
-    ..self,
-    state: self.state.copy_for_editor(),
-    extra: self.extra.map(@js.copy_props),
-  }
+  { state: self.state.copy_for_editor(), js: self.js.copy(), }
 }
 
 ///|
 impl @mode.ModeState for Editor with fn token(self, editor) {
-  let hook = if self.handlers is Some(_) || self.continuation is Some(_) {
-    Some((ev, start, pos) => self.call_hook(editor, ev, start, pos))
+  let hook = if self.js.has_hook() {
+    Some((ev, start, pos) => self.js.call_hook(self, editor, ev, start, pos))
   } else {
     None
   }
@@ -382,7 +234,7 @@ impl @mode.ModeState for Editor with fn token(self, editor) {
       i
     },
     line_start=editor.line_start,
-    slice=(a, b) => @js.str_slice(editor.string, a, b),
+    slice=(a, b) => @mode.str_slice(editor.string, a, b),
     indentation=() => editor.indentation(),
     column=() => editor.column(),
     hook?,

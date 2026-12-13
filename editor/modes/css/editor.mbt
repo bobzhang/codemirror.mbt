@@ -13,7 +13,7 @@ impl @mode.ModeState for EditorState with fn token(self, stream) {
     stream.start,
     stream.pos,
     indentation=() => stream.indentation(),
-    lowercase=@js.to_lower,
+    lowercase=@mode.to_lower,
   )
   stream.pos = end
   style
@@ -81,7 +81,7 @@ pub fn css_mode(config : @mode.ModeConfig, spec : @mode.ModeSpec) -> @mode.Mode 
 fn key_set_json(words : Iter[String]) -> Json {
   let o : Map[String, Json] = Map([])
   for w in words {
-    o[@js.to_lower(w)] = Json::boolean(true)
+    o[@mode.to_lower(w)] = Json::boolean(true)
   }
   Json::object(o)
 }

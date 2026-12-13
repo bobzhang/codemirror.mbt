@@ -79,7 +79,6 @@ pub fn EditorState::read_raw(
 ///|
 /// JavaScript editor properties preserve raw token text, including names whose
 /// UTF-16 boundaries were set by an enclosing editor mode.
-#cfg(target="js")
 pub fn EditorState::property(self : EditorState, key : String) -> Json {
   let state = self.parser
   match key {
@@ -108,7 +107,6 @@ pub fn EditorState::property(self : EditorState, key : String) -> Json {
 }
 
 ///|
-#cfg(target="js")
 fn var_names_json(v : Var?) -> Json {
   let out = []
   let mut v = v
@@ -120,7 +118,6 @@ fn var_names_json(v : Var?) -> Json {
 }
 
 ///|
-#cfg(target="js")
 fn lexical_json(l : Lexical) -> Json {
   let o : Json = {
     "indented": Json::number(l.indented.to_double()),

@@ -174,7 +174,6 @@ test "a whitespace delimiter can interrupt an XML text whitespace run" {
 }
 
 ///|
-#cfg(target="js")
 test "XML editor states share the mode token type, independent documents start empty" {
   let original = @xml.State::new()
   let read = original.raw_line_reader(@tokenizer.Line::new("<a>"))

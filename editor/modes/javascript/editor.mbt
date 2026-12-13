@@ -31,6 +31,29 @@ impl @mode.ModeState for EditorState with fn get(self, key) {
 }
 
 ///|
+fn is_line_terminator(c : UInt16) -> Bool {
+  c is ('\n' | '\r' | 0x2028 | 0x2029)
+}
+
+///|
+fn is_electric_input(text : String) -> Bool {
+  let i = @tokenizer.whitespace_end(text, 0)
+  let rest = text.unsafe_view(start=i, end=text.length())
+  if rest == "{" || rest == "}" || rest == "default:" {
+    return true
+  }
+  if rest.has_prefix("case ") && rest.has_suffix(":") {
+    for j in 5..<(rest.length() - 1) {
+      if is_line_terminator(rest.code_unit_at(j)) {
+        return false
+      }
+    }
+    return true
+  }
+  false
+}
+
+///|
 /// Create a JavaScript mode. Options: `json`, `jsonld`, `typescript`,
 /// `statementIndent`, `trackScope`, `doubleIndentSwitch`, `wordCharacters`
 /// (a regexp source).
@@ -57,19 +80,14 @@ pub fn javascript_mode(
     double_indent_switch=spec.get_bool("doubleIndentSwitch", default=true),
     json~,
     jsonld~,
-    word_at?=spec
-      .get_string("wordCharacters")
-      .map(src => {
-        let regex = @js.RegExp::new(src)
-        (line, pos) => regex.matches(@js.str_char_at(line, pos))
-      }),
+    word_at?=word_at_option(spec),
   )
   let m = @mode.Mode::new(
     "javascript",
     base => EditorState(start(base)),
     has_indent=true,
-    electric_input=@mode.ElectricInput::new(
-      "^\\s*(?:case .*?:|default:|\\{|\\})$",
+    electric_input=@mode.ElectricInput::of(
+      "^\\s*(?:case .*?:|default:|\\{|\\})$", is_electric_input,
     ),
     block_comment_start?=if json { None } else { Some("/*") },
     block_comment_end?=if json { None } else { Some("*/") },
@@ -105,11 +123,7 @@ pub fn javascript_mode(
 ///|
 pub fn register() -> Unit {
   @mode.define_mode("javascript", javascript_mode)
-  @mode.register_helper(
-    "wordChars",
-    "javascript",
-    @js.RegExp::new("[\\w$]").to_jsval(),
-  )
+  register_js_helpers()
   for
     mime in [
       "text/javascript", "text/ecmascript", "application/javascript", "application/x-javascript",

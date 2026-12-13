@@ -59,6 +59,10 @@ pub fn space_str(Int32) -> String
 
 pub fn start_state(Mode, base? : Int32) -> &ModeState
 
+pub fn str_slice(String, Int32, Int32) -> String
+
+pub fn to_lower(String) -> String
+
 pub fn visible_prefix_cache() -> (StringStream, String, Int32) -> String
 
 // Errors
@@ -74,6 +78,7 @@ pub type ElectricInput
 pub fn ElectricInput::from_regexp(@js.RegExp) -> Self
 pub fn ElectricInput::matches(Self, String) -> Bool
 pub fn ElectricInput::new(String, flags? : String) -> Self
+pub fn ElectricInput::of(String, (String) -> Bool, flags? : String) -> Self
 pub fn ElectricInput::to_regexp(Self) -> @js.RegExp
 
 #external

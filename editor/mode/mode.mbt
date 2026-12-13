@@ -68,13 +68,6 @@ impl ModeState with fn get(_, _) {
 pub type Foreign
 
 ///|
-/// The pattern that, matched against the text before the cursor, makes typing
-/// re-indent the line (the mode's `electricInput`). On JavaScript it is a
-/// `RegExp`.
-#external
-pub type ElectricInput
-
-///|
 /// Configuration passed to mode factories (a subset of the editor options).
 pub(all) struct ModeConfig {
   indent_unit : Int32

@@ -1,6 +1,13 @@
 // Conversions between the mode package's host values and JavaScript values.
 
 ///|
+/// The pattern that, matched against the text before the cursor, makes typing
+/// re-indent the line (the mode's `electricInput`). On JavaScript it is a
+/// `RegExp`.
+#external
+pub type ElectricInput
+
+///|
 pub fn Foreign::from_jsval(v : @js.JsVal) -> Foreign = "%identity"
 
 ///|
@@ -18,6 +25,20 @@ pub fn ElectricInput::new(
   source : String,
   flags~ : String = "",
 ) -> ElectricInput {
+  ElectricInput::from_regexp(@js.RegExp::new(source, flags~))
+}
+
+///|
+/// An electric-input pattern carrying both a JavaScript regexp source/flags
+/// and a portable matcher used on native and Wasm-GC. `flags` only configures
+/// the JavaScript `RegExp`; `matcher` must implement any flags (such as `i`)
+/// itself.
+pub fn ElectricInput::of(
+  source : String,
+  matcher : (String) -> Bool,
+  flags~ : String = "",
+) -> ElectricInput {
+  ignore(matcher)
   ElectricInput::from_regexp(@js.RegExp::new(source, flags~))
 }
 

@@ -1,14 +1,14 @@
 import {
   "bobzhang/codemirror-lang/modes/htmlmixed" @shared,
+  "bobzhang/codemirror/modes/xml",
+  "bobzhang/codemirror/modes/javascript",
+  "bobzhang/codemirror/modes/css",
+  "bobzhang/codemirror/mode",
 }
 
 #cfg(target="js")
 import {
-  "bobzhang/codemirror/modes/xml",
-  "bobzhang/codemirror/modes/javascript",
-  "bobzhang/codemirror/modes/css",
   "bobzhang/codemirror/js",
-  "bobzhang/codemirror/mode",
 }
 
 // Child editor modes register themselves during initialization.
@@ -18,5 +18,8 @@ warnings = "-unused_package"
 supported_targets = "js+native+wasm-gc"
 
 options(
-  targets: { "editor.mbt": [ "js" ], "editor_test.mbt": [ "js" ] },
+  targets: {
+    "js_hooks_js.mbt": [ "js" ],
+    "js_hooks_native.mbt": [ "native", "wasm-gc" ],
+  },
 )

@@ -2,7 +2,19 @@
 // and regexps. Other backends use the portable versions in text_portable.mbt.
 
 ///|
-using @js {str_char_at, str_index_of, str_slice, to_lower}
+using @js {str_char_at, str_index_of}
+
+///|
+/// UTF-16 slice with JavaScript `String.prototype.slice` semantics.
+pub fn str_slice(s : String, start : Int32, end : Int32) -> String {
+  @js.str_slice(s, start, end)
+}
+
+///|
+/// Unicode lowercasing with JavaScript `String.prototype.toLowerCase` semantics.
+pub fn to_lower(s : String) -> String {
+  @js.to_lower(s)
+}
 
 ///|
 let leading_ws_re : @js.RegExp = @js.RegExp::new("[^\\s\\u00a0]")

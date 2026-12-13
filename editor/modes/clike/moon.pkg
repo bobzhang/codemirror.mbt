@@ -1,16 +1,19 @@
 import {
   "bobzhang/codemirror-lang/modes/clike" @shared,
+  "bobzhang/codemirror-lang/tokenizer",
+  "bobzhang/codemirror/mode",
 }
 
 #cfg(target="js")
 import {
   "bobzhang/codemirror/js",
-  "bobzhang/codemirror/mode",
-  "bobzhang/codemirror/tokenizer",
 }
 
 supported_targets = "js+native+wasm-gc"
 
 options(
-  targets: { "editor.mbt": [ "js" ], "editor_wbtest.mbt": [ "js" ] },
+  targets: {
+    "js_hooks_js.mbt": [ "js" ],
+    "js_hooks_native.mbt": [ "native", "wasm-gc" ],
+  },
 )
