@@ -199,45 +199,7 @@ pub fn Editor::get_line_tokens(
 
 ///|
 pub fn Editor::get_token_type_at(self : Editor, pos : Pos) -> String? {
-  let pos = clip_pos(self.doc, pos)
-  let styles = get_line_styles(
-    self.doc,
-    highlight_config(self),
-    get_line(self.doc, pos.line),
-    None,
-  )
-  let mut before = 0
-  let mut after = styles.ends.length()
-  let ch = pos.ch
-  let mut ty : String? = None
-  if ch == 0 {
-    ty = if styles.styles.length() > 0 { styles.styles[0] } else { None }
-  } else {
-    while true {
-      let mid = (before + after) >> 1
-      if (if mid != 0 { styles.ends[mid - 1] } else { 0 }) >= ch {
-        after = mid
-      } else if styles.ends[mid] < ch {
-        before = mid + 1
-      } else {
-        ty = styles.styles[mid]
-        break
-      }
-    }
-  }
-  match ty {
-    None => None
-    Some(t) => {
-      let cut = index_of(t, "overlay ")
-      if cut < 0 {
-        Some(t)
-      } else if cut == 0 {
-        None
-      } else {
-        Some(slice(t, 0, end=cut - 1))
-      }
-    }
-  }
+  @model.token_type_at(self.doc, highlight_config(self), pos)
 }
 
 ///|

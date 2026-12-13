@@ -359,6 +359,11 @@ fn skip_atomic_inner(
         Some(t) => if prevent_cursor_right { t >= pos.ch } else { t > pos.ch }
       }) {
       if may_clear {
+        // Handle clear_on_enter directly (before user listeners, matching
+        // upstream's registration order) to avoid a marker <-> closure cycle.
+        if m.opts.clear_on_enter {
+          m.clear()
+        }
         m.emitter.signal("beforeCursorEnter", [])
         if m.explicitly_cleared {
           if line.marked_spans is None {

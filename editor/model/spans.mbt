@@ -599,6 +599,13 @@ pub fn visual_line_end_no(doc : Doc, line_n : Int32) -> Int32 {
 }
 
 ///|
+/// Whether a collapsed marker shows a replacement (a widget, or replacement
+/// text), which keeps the line it covers shown (upstream's widgetNode).
+fn has_replacement(marker : TextMarker) -> Bool {
+  marker.opts.widget_node is Some(_) || marker.opts.replaced_text is Some(_)
+}
+
+///|
 /// Compute whether a line is hidden.
 pub fn line_is_hidden(doc : Doc, line : Line) -> Bool {
   if !collapsed_spans_seen.val {
@@ -612,7 +619,7 @@ pub fn line_is_hidden(doc : Doc, line : Line) -> Bool {
     if sp.from is None {
       return true
     }
-    if sp.marker.opts.widget_node is Some(_) {
+    if has_replacement(sp.marker) {
       continue
     }
     if sp.from == Some(0) &&
@@ -639,7 +646,7 @@ fn line_is_hidden_inner(doc : Doc, line : Line, span : MarkedSpan) -> Bool {
   guard line.marked_spans is Some(sps) else { return false }
   for sp in sps {
     if sp.marker.opts.collapsed &&
-      sp.marker.opts.widget_node is None &&
+      !has_replacement(sp.marker) &&
       sp.from == span.to &&
       (sp.to is None || sp.to != span.from) &&
       (sp.marker.opts.inclusive_left || span.marker.opts.inclusive_right) &&
@@ -673,6 +680,101 @@ pub fn height_at_line(line_obj : Line) -> Double {
     chunk = p
   }
   h
+}
+
+///|
+/// A piece of a visual line, as upstream's insertLineContent lays it out:
+/// a line's text between two offsets, or a collapsed range (shown by its
+/// replacement, if it has one).
+pub(all) enum VisualPiece {
+  Shown(Line, Int32, Int32)
+  Collapsed(TextMarker)
+}
+
+///|
+/// The pieces of the visual line `line` is on, in order: from its start,
+/// each line's text up to the outermost collapsed range starting there,
+/// that range, and on from where it ends (on its line, or a later one).
+pub fn visual_pieces(line : Line) -> Array[VisualPiece] {
+  let out = []
+  let mut cur = visual_line(line)
+  let mut pos = 0
+  // Collapsed ranges of no length already placed at `pos` (each once, as
+  // upstream places them before moving past the position).
+  let placed : Array[TextMarker] = []
+  while true {
+    // The outermost collapsed range starting on `cur` at or after `pos`.
+    let mut best : MarkedSpan? = None
+    match cur.marked_spans {
+      Some(sps) =>
+        for sp in sps {
+          guard sp.marker.opts.collapsed && sp.from is Some(f) && f >= pos else {
+            continue
+          }
+          if sp.to == sp.from &&
+            placed.iter().any(m => physical_equal(m, sp.marker)) {
+            continue
+          }
+          match best {
+            Some({ from: Some(bf), .. } as b) if bf < f ||
+              (bf == f && compare_collapsed_markers(b.marker, sp.marker) >= 0) =>
+              ()
+            _ => best = Some(sp)
+          }
+        }
+      None => ()
+    }
+    match best {
+      None => {
+        out.push(Shown(cur, pos, cur.text.length()))
+        break
+      }
+      Some(sp) => {
+        let from = sp.from.unwrap()
+        out.push(Shown(cur, pos, from))
+        out.push(Collapsed(sp.marker))
+        if from != pos {
+          placed.clear()
+        }
+        match sp.to {
+          Some(t) if t == from => {
+            pos = t
+            placed.push(sp.marker)
+          }
+          Some(t) => {
+            pos = t
+            placed.clear()
+          }
+          None => {
+            let (_, to) = sp.marker.find_line_range().unwrap()
+            cur = to.0
+            pos = to.1
+            placed.clear()
+          }
+        }
+      }
+    }
+  }
+  out
+}
+
+///|
+/// The text a line shows: its visual line's, joined across the collapsed
+/// ranges in it (the text `line_length` counts; replacements not included),
+/// or none when it is folded into another line.
+pub fn visible_text(line : Line) -> String {
+  if line.height == 0.0 {
+    return ""
+  }
+  let out = StringBuilder()
+  for piece in visual_pieces(line) {
+    match piece {
+      Shown(l, from, to) =>
+        out.write_string(l.text.unsafe_view(start=from, end=to).to_owned())
+      Collapsed(_) => ()
+    }
+  }
+  out.to_string()
 }
 
 ///|

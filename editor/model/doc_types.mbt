@@ -59,6 +59,13 @@ pub struct MarkOptions {
   mut clear_on_enter : Bool
   mut clear_when_empty : Bool
   mut replaced_with : ViewNode?
+  /// A replacement shown as text for headless/non-DOM hosts (the native
+  /// view); like `replaced_with`, it collapses the range. The browser
+  /// renderer draws `widget_node` only and ignores `replaced_text`.
+  mut replaced_text : String?
+  /// Whether the mark is a fold (upstream's `__isFold`, set by the fold
+  /// addon).
+  mut is_fold : Bool
   mut widget_node : ViewNode?
   mut handle_mouse_events : Bool
   mut read_only : Bool
@@ -84,6 +91,8 @@ pub fn MarkOptions::new(
   clear_on_enter~ : Bool = false,
   clear_when_empty~ : Bool = true,
   replaced_with? : ViewNode,
+  replaced_text? : String,
+  is_fold~ : Bool = false,
   handle_mouse_events~ : Bool = false,
   read_only~ : Bool = false,
   add_to_history~ : Bool = false,
@@ -106,6 +115,8 @@ pub fn MarkOptions::new(
     clear_on_enter,
     clear_when_empty,
     replaced_with,
+    replaced_text,
+    is_fold,
     widget_node: None,
     handle_mouse_events,
     read_only,

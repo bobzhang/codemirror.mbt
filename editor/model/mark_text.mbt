@@ -308,6 +308,10 @@ fn mark_text(
   if diff > 0 || (diff == 0 && options.clear_when_empty) {
     return marker
   }
+  // A replacement shown as text collapses the range too.
+  if options.replaced_text is Some(_) {
+    options.collapsed = true
+  }
   match options.replaced_with {
     Some(w) => {
       // Showing up as a widget implies collapsed (widget replaces text)
@@ -375,9 +379,6 @@ fn mark_text(
       }
       false
     })
-  }
-  if options.clear_on_enter {
-    marker.emitter.on("beforeCursorEnter", _ => marker.clear())
   }
   if options.read_only {
     saw_read_only_spans.val = true

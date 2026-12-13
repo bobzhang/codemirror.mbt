@@ -74,3 +74,24 @@ test "dispose clears the handlers of a line emitter the caller kept" {
   doc.dispose()
   assert_eq(emitter.has_handler("delete"), false)
 }
+
+///|
+test "clear_on_enter clears without registering a self-capturing handler" {
+  let doc = @model.Doc::new("abcdef")
+  let marker = doc.mark_text(
+    pos(0, 1),
+    pos(0, 5),
+    options=@model.MarkOptions::new(collapsed=true, clear_on_enter=true),
+  )
+  // No hidden handler on the marker's emitter that would form an RC cycle.
+  assert_eq(marker.emitter().has_handler("beforeCursorEnter"), false)
+  let log = []
+  ignore(
+    marker.on("beforeCursorEnter", _ => log.push(marker.find_range() is None)),
+  )
+  // Entering the collapsed mark clears it first, then runs user listeners.
+  doc.set_cursor(pos(0, 3))
+  assert_true(marker.find_range() is None)
+  assert_eq(log, [true])
+  doc.dispose()
+}

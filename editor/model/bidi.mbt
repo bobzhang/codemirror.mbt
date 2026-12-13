@@ -98,7 +98,7 @@ let arabic_types : String = "nnnnnnNNr%%r,rNNmmmmmmmmmmmrrrrrrrrrrrrrrrrrrrrrrrr
 ///|
 /// The one-character string at `i` of an ASCII table.
 fn char_at(table : String, i : Int32) -> String {
-  Char::from_int(table[i].to_int()).to_string()
+  table[i].to_int().unsafe_to_char().to_string()
 }
 
 ///|
