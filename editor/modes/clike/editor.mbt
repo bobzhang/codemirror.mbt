@@ -9,12 +9,6 @@ impl @mode.ModeState for Editor with fn set(self, key, value) {
 }
 
 ///|
-#warnings("-unused_value")
-let native_keys : Array[String] = [
-  "context", "indented", "startOfLine", "prevToken", "typeAtEndOfLine", "cpp11RawStringDelim",
-]
-
-///|
 impl @mode.ModeState for Editor with fn get_foreign(self, key) {
   self.js.get_foreign(self.state, key)
 }

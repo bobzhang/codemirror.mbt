@@ -35,20 +35,37 @@ test "headless editor re-indents electric input on every target" {
 
 ///|
 test "headless session highlights embedded htmlmixed, markdown, css and sql on every target" {
-  let samples = [
-    (
-      "text/html", "<style>p { color: red; }</style><script>const x = 1;</script>",
-    ),
-    ("text/markdown", "# Heading\n\n```javascript\nconst x = 1;\n```"),
-    ("text/css", "body { color: red; }"),
-    ("text/x-pgsql", "SELECT id FROM users WHERE active = TRUE;"),
-  ]
-  for entry in samples {
-    let (mime, src) = entry
+  let html = @headless.Session::new(
+    "<style>p { color: red; }</style><script>const x = 1;</script>",
+    mode=@mode.ModeSpec::new("text/html"),
+  )
+  ignore(html.highlight_to(html.doc().line_count()))
+  let html_spans = html.line_spans(0).unwrap()
+  assert_true(html_spans.any(s => s.style == Some("property")))
+  assert_true(html_spans.any(s => s.style == Some("keyword")))
+  html.dispose()
+
+  let md = @headless.Session::new(
+    "# Heading\n\n```javascript\nconst x = 1;\n```",
+    mode=@mode.ModeSpec::new("text/markdown"),
+  )
+  ignore(md.highlight_to(md.doc().line_count()))
+  assert_true(md.line_spans(0).unwrap().length() > 0)
+  // Embedded fenced JavaScript on line 3 is highlighted by the javascript mode.
+  let js_spans = md.line_spans(3).unwrap()
+  assert_true(js_spans.any(s => s.style == Some("keyword")))
+  md.dispose()
+
+  for
+    entry in [
+      ("text/css", "body { color: red; }", "property"),
+      ("text/x-pgsql", "SELECT id FROM users WHERE active = TRUE;", "keyword"),
+    ] {
+    let (mime, src, expected_style) = entry
     let sess = @headless.Session::new(src, mode=@mode.ModeSpec::new(mime))
     ignore(sess.highlight_to(sess.doc().line_count()))
     let spans = sess.line_spans(0).unwrap()
-    assert_true(spans.length() > 0, msg=mime)
+    assert_true(spans.any(s => s.style == Some(expected_style)), msg=mime)
     sess.dispose()
   }
 }

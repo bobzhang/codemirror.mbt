@@ -30,3 +30,33 @@ test "a custom single-code-unit identifier stays in the editor while portable sp
   assert_eq(state.token(line), Some("variable"))
   assert_eq(line.pos, 2)
 }
+
+///|
+test "parse_version_portable matches JS parseFloat" {
+  let samples = [
+    "", "2", "2.", ".5", "-.5", "+2", "+.5e1", "2.e1", "2.7.18", "  +2.7x", "2e+",
+    "3.11", "Infinity", "+Infinity", "-Infinity", "1e999", "-1e999", "1e-999", "-1e-999",
+    "invalid", "  \t\u{00A0}2.5",
+  ]
+  for s in samples {
+    let a = parse_version_portable(s)
+    let b = @js.parse_float(s)
+    if b.is_nan() {
+      assert_true(a.is_nan(), msg=s)
+    } else {
+      assert_eq(a, b, msg=s)
+    }
+  }
+}
+
+///|
+test "word_pattern_portable matches JS word_pattern on literal words" {
+  let words = ["foo-bar", "async", ""]
+  let portable = word_pattern_portable(words)
+  let js = word_pattern(words)
+  for line in ["foo-bar ", "foo-barx", "xasync", "x ", "async!", ""] {
+    for pos in -2..<=(line.length() + 1) {
+      assert_eq(portable(line, pos), js(line, pos), msg="\{line}@\{pos}")
+    }
+  }
+}

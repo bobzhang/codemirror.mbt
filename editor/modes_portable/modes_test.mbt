@@ -1224,6 +1224,18 @@ test "sql registers and tokenizes the same on every target" {
       #|"sql | 0-2:- 2-3:- 3-6:- 6-7:- 7-8:- 8-9:- 9-10:operator 10-11:- 11-12:number 12-13:- 13-14:- 14-15:- 15-16:- 16-17:- 17-77:comment "
     ),
   )
+  debug_inspect(
+    tokens("text/x-mssql"),
+    content=(
+      #|"sql | 0-2:- 2-3:- 3-6:- 6-7:- 7-8:- 8-9:- 9-10:operator 10-11:- 11-12:number 12-13:- 13-14:- 14-15:- 15-16:- 16-17:- 17-77:comment "
+    ),
+  )
+  debug_inspect(
+    tokens("text/x-trino"),
+    content=(
+      #|"sql | 0-2:- 2-3:- 3-6:- 6-7:- 7-8:- 8-9:- 9-10:operator 10-11:- 11-12:number 12-13:- 13-14:- 14-15:- 15-16:- 16-17:- 17-77:comment "
+    ),
+  )
 }
 
 ///|

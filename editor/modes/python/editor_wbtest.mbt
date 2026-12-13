@@ -86,3 +86,50 @@ test "cython MIME registers extra keywords on every target" {
     Some("keyword"),
   )
 }
+
+///|
+test "string version option selects Python 2 or 3 on every target" {
+  // `print` is a keyword in Python 2 and a builtin in Python 3.
+  let cases = [
+    ("2", Some("keyword")),
+    ("2.7.18", Some("keyword")),
+    ("  +2.7x", Some("keyword")),
+    ("-Infinity", Some("keyword")),
+    ("-1e999", Some("keyword")),
+    ("3", Some("builtin")),
+    ("3.11", Some("builtin")),
+    ("Infinity", Some("builtin")),
+    ("invalid", Some("builtin")),
+  ]
+  for entry in cases {
+    let (ver, expected) = entry
+    let m = python_mode(
+      @mode.ModeConfig::new(),
+      @mode.ModeSpec::new("python", options={ "version": Json::string(ver) }),
+    )
+    let st = @mode.start_state(m)
+    assert_eq(st.token(@mode.StringStream::new("print")), expected, msg=ver)
+  }
+}
+
+///|
+test "word_pattern_portable matches literal words and empty-word boundaries" {
+  let matcher = word_pattern_portable(["foo-bar"])
+  assert_eq(matcher("foo-bar ", 0), Some(7))
+  assert_eq(matcher("foo-barx", 0), None)
+  // Empty word boundary is computed relative to the slice starting at `pos`.
+  let empty_first = word_pattern_portable(["", "async"])
+  assert_eq(empty_first("xasync", 1), Some(0))
+  assert_eq(empty_first("x ", 1), None)
+  // Non-identifier extra_keywords routes through word_pattern in python_mode.
+  let m = python_mode(
+    @mode.ModeConfig::new(),
+    @mode.ModeSpec::new("python", options={
+      "extra_keywords": [Json::string("foo-bar")],
+    }),
+  )
+  let st = @mode.start_state(m)
+  let s = @mode.StringStream::new("foo-bar")
+  assert_eq(st.token(s), Some("keyword"))
+  assert_eq(s.pos, 7)
+}

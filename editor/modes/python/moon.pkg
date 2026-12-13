@@ -1,4 +1,6 @@
 import {
+  "moonbitlang/core/double",
+  "moonbitlang/core/string",
   "bobzhang/codemirror-lang/modes/python" @shared,
   "bobzhang/codemirror-lang/tokenizer",
   "bobzhang/codemirror/mode",
@@ -7,11 +9,6 @@ import {
 #cfg(target="js")
 import {
   "bobzhang/codemirror/js",
-}
-
-#cfg(not(target="js"))
-import {
-  "moonbitlang/core/string",
 }
 
 supported_targets = "js+native+wasm-gc"

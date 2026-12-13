@@ -30,7 +30,9 @@ pub fn ElectricInput::new(
 
 ///|
 /// An electric-input pattern carrying both a JavaScript regexp source/flags
-/// and a portable matcher used on native and Wasm-GC.
+/// and a portable matcher used on native and Wasm-GC. `flags` only configures
+/// the JavaScript `RegExp`; `matcher` must implement any flags (such as `i`)
+/// itself.
 pub fn ElectricInput::of(
   source : String,
   matcher : (String) -> Bool,

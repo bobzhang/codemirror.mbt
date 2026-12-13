@@ -73,3 +73,57 @@ test "a past-EOL embedded token stays rewound when its partial delimiter cannot 
   assert_eq(state.token(stream), Some("tag"))
   assert_eq(stream.pos, 1)
 }
+
+///|
+test "unconditional custom tags and scriptTypes route on every target" {
+  let cases : Array[(Map[String, Json], String, String)] = [
+    (
+      { "tags": { "custom": [[Json::null(), Json::null(), "css"]] } },
+      "<custom>p { color: red; }</custom>",
+      "css",
+    ),
+    (
+      { "tags": { "custom": [[Json::null(), ".*", "css"]] } },
+      "<custom>p { color: red; }</custom>",
+      "css",
+    ),
+    (
+      { "tags": { "custom": [["", ".*", "css"]] } },
+      "<custom>p { color: red; }</custom>",
+      "css",
+    ),
+    (
+      { "tags": { "custom": [[false, ".*", "css"]] } },
+      "<custom>p { color: red; }</custom>",
+      "css",
+    ),
+    (
+      { "tags": { "custom": [["type", Json::null(), "css"]] } },
+      "<custom type='ignored'>p { color: red; }</custom>",
+      "css",
+    ),
+    (
+      { "scriptTypes": [{ "matches": Json::null(), "mode": "css" }] },
+      "<script type='text/plain'>p { color: red; }</script>",
+      "css",
+    ),
+  ]
+  for entry in cases {
+    let (options, src, expected_inner) = entry
+    let mode = @mode.get_mode(
+      @mode.ModeConfig::new(),
+      @mode.ModeSpec::new("htmlmixed", options~),
+    )
+    let state = @mode.start_state(mode)
+    let stream = @mode.StringStream::new(src)
+    let mut saw_inner = false
+    while !stream.eol() {
+      stream.start = stream.pos
+      ignore(state.token(stream))
+      if state.get("localMode") == { "name": Json::string(expected_inner) } {
+        saw_inner = true
+      }
+    }
+    assert_true(saw_inner, msg=src)
+  }
+}

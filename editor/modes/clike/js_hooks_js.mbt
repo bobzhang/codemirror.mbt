@@ -44,6 +44,11 @@ fn ClikeJsState::has_hook(self : ClikeJsState) -> Bool {
 }
 
 ///|
+let native_keys : Array[String] = [
+  "context", "indented", "startOfLine", "prevToken", "typeAtEndOfLine", "cpp11RawStringDelim",
+]
+
+///|
 fn ClikeJsState::get_foreign(
   self : ClikeJsState,
   state : State,
