@@ -98,8 +98,8 @@ priv enum At {
   Literal
   /// Inside a command.
   Tag(Command)
-  /// Inside a top-level `import ... ;`.
-  Import
+  /// Inside a top-level `import ... ;`, and in a `/* */` comment there.
+  Import(comment~ : Bool)
 }
 
 ///|
@@ -120,6 +120,9 @@ priv struct Command {
   expect : Expect
   /// After the `:` of a parameter declaration: names are types.
   types : Bool
+  /// After a parameter's `=`: its default value, where no `:` starts a
+  /// type.
+  value : Bool
   /// What the next word follows: `.` for a field, `|` for a print
   /// directive, or 0.
   after : UInt16
@@ -250,7 +253,7 @@ fn Run::run(self : Run) -> State {
       Comment => self.comment_part()
       Literal => self.literal_part()
       Tag(command) => self.command_part(command)
-      Import => self.import_part()
+      Import(comment~) => self.import_part(comment)
     }
     if self.pos >= len {
       break
@@ -338,7 +341,7 @@ fn Run::text_part(self : Run) -> Unit {
     !is_word(self.char_at(6)) {
     self.sink.push(0, 6, keyword)
     self.pos = 6
-    self.at = Import
+    self.at = Import(comment=false)
     return
   }
   let mut i = start
@@ -416,19 +419,46 @@ fn Run::text_part(self : Run) -> Unit {
     quote: 0,
     expect,
     types: false,
+    value: false,
     after: 0,
     switch: None,
   })
 }
 
 ///|
-/// The rest of `import {a, b as c} from 'd.soy';`, up to its `;`.
-fn Run::import_part(self : Run) -> Unit {
+/// The rest of `import {a, b as c} from 'd.soy';`, up to its `;`, with
+/// `/* */` and `//` comments in it as in a command.
+fn Run::import_part(self : Run, comment_open : Bool) -> Unit {
   let text = self.text
   let len = text.length()
+  if comment_open {
+    match text[self.pos:].find("*/") {
+      Some(offset) => {
+        self.sink.push(self.pos, self.pos + offset + 2, comment)
+        self.pos += offset + 2
+        self.at = Import(comment=false)
+      }
+      None => {
+        self.sink.push(self.pos, len, comment)
+        self.pos = len
+        return
+      }
+    }
+  }
   while self.pos < len {
     let pos = self.pos
     let c = text[pos]
+    if self.at(pos, "/*") {
+      self.sink.push(pos, pos + 2, comment)
+      self.pos = pos + 2
+      self.at = Import(comment=true)
+      return
+    }
+    if self.line_comment_at(pos) {
+      self.sink.push(pos, len, comment)
+      self.pos = len
+      return
+    }
     if c == ';' {
       self.sink.push(pos, pos + 1, punctuation)
       self.pos = pos + 1
@@ -454,9 +484,10 @@ fn Run::import_part(self : Run) -> Unit {
       continue
     }
     if c is ('"' | '\'') {
+      // The string ends at its quote or with the line.
       let mut j = pos + 1
       while j < len && text[j] != c {
-        j += 1
+        j = if text[j] == '\\' { j + 2 } else { j + 1 }
       }
       let end = (j + 1).min(len)
       self.sink.push(pos, end, string)
@@ -551,6 +582,7 @@ fn Run::command_part(self : Run, command : Command) -> Unit {
   let mut quote = command.quote
   let mut expect = command.expect
   let mut types = command.types
+  let mut value = command.value
   let mut after = command.after
   let mut switch = command.switch
   let mut comment_open = command.comment
@@ -683,8 +715,17 @@ fn Run::command_part(self : Run, command : Command) -> Unit {
       } else if expected is ParamRef {
         property
       } else if types {
-        // `string|int`, `foo.Bar`, `string|null`.
-        type_
+        // `string|int`, `foo.Bar`, `string|null`, and the fields of a
+        // record type, `[a: int]`.
+        let mut k = end
+        while is_space(self.char_at(k)) {
+          k += 1
+        }
+        if self.char_at(k) == ':' {
+          property
+        } else {
+          type_
+        }
       } else if follows == '.' {
         property
       } else if follows == '|' {
@@ -721,7 +762,7 @@ fn Run::command_part(self : Run, command : Command) -> Unit {
         Some(punctuation)
       }
       ':' => {
-        if command.declares {
+        if command.declares && !value {
           types = true
         }
         Some(punctuation)
@@ -729,6 +770,7 @@ fn Run::command_part(self : Run, command : Command) -> Unit {
       '=' => {
         // The value after a parameter's type is an expression.
         types = false
+        value = true
         Some(operator)
       }
       '+' | '-' | '*' | '/' | '%' | '<' | '>' | '!' | '?' => Some(operator)
@@ -746,6 +788,7 @@ fn Run::command_part(self : Run, command : Command) -> Unit {
     quote,
     expect,
     types,
+    value,
     after,
     switch,
   })

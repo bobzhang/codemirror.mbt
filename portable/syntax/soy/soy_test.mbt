@@ -201,3 +201,78 @@ test "soy import" {
     ),
   )
 }
+
+///|
+/// Comments inside an import, as in CodeMirror: an apostrophe in one opens
+/// no string, a `;` in one ends nothing, and the next line is template
+/// text again.
+test "soy import comments" {
+  inspect(
+    show(
+      (
+        #|import { /* don't */ foo } from 'bar.soy';
+        #|{template .a}<b>{/template}
+        #|import {
+        #|  // foo; bar
+        #|  baz /* across
+        #|  lines; */ } from 'x.soy';
+        #|{template .b}<b>{/template}
+      ),
+    ),
+    content=(
+      #|1|[keyword import] [punctuation {] [comment /* don't */] [variable+declaration foo] [punctuation }] [keyword from] [string 'bar.soy'][punctuation ;]
+      #|2|[keyword {template] [variable+declaration .a][keyword }][punctuation <][tag b][punctuation >][keyword {/template}]
+      #|3|[keyword import] [punctuation {]
+      #|4|  [comment // foo; bar]
+      #|5|  [variable+declaration baz] [comment /* across]
+      #|6|[comment   lines; */] [punctuation }] [keyword from] [string 'x.soy'][punctuation ;]
+      #|7|[keyword {template] [variable+declaration .b][keyword }][punctuation <][tag b][punctuation >][keyword {/template}]
+      #|
+    ),
+  )
+}
+
+///|
+/// An import's string honours backslash escapes, and the next line is
+/// template text again.
+test "soy import string escapes" {
+  inspect(
+    show(
+      (
+        #|import {foo} from 'a\'b.soy';
+        #|{template .a}<b>{/template}
+      ),
+    ),
+    content=(
+      #|1|[keyword import] [punctuation {][variable+declaration foo][punctuation }] [keyword from] [string 'a\'b.soy'][punctuation ;]
+      #|2|[keyword {template] [variable+declaration .a][keyword }][punctuation <][tag b][punctuation >][keyword {/template}]
+      #|
+    ),
+  )
+}
+
+///|
+/// After a parameter's `=`, a `:` in its default value starts no type, as
+/// in CodeMirror, where `=` leaves the type for good; the next declaration
+/// has its type again.
+test "soy parameter default values" {
+  inspect(
+    show(
+      (
+        #|{@param x: bool = $a ? true : false}
+        #|{@param y: string = $a ? $b.c : $d.e}
+        #|{@param z: int = $a ? f(1) : g(2)}
+        #|{@param r: [a: int] = record(a: true)}
+        #|{@param s: string|int}
+      ),
+    ),
+    content=(
+      #|1|[keyword {@param] [variable+declaration x][punctuation :] [type bool] [operator =] [variable $a] [operator ?] [variable+builtin+readonly true] [punctuation :] [variable+builtin+readonly false][keyword }]
+      #|2|[keyword {@param] [variable+declaration y][punctuation :] [type string] [operator =] [variable $a] [operator ?] [variable $b][punctuation .][property c] [punctuation :] [variable $d][punctuation .][property e][keyword }]
+      #|3|[keyword {@param] [variable+declaration z][punctuation :] [type int] [operator =] [variable $a] [operator ?] [function f][punctuation (][number 1][punctuation )] [punctuation :] [function g][punctuation (][number 2][punctuation )][keyword }]
+      #|4|[keyword {@param] [variable+declaration r][punctuation :] [punctuation [][property a][punctuation :] [type int][punctuation ]] [operator =] [keyword record][punctuation (][variable a][punctuation :] [variable+builtin+readonly true][punctuation )][keyword }]
+      #|5|[keyword {@param] [variable+declaration s][punctuation :] [type string][operator |][type int][keyword }]
+      #|
+    ),
+  )
+}
