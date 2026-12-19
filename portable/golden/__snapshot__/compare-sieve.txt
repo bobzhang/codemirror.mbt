@@ -1,28 +1,20 @@
-sieve: 35 of 142 non-blank units agree, 107 differ
+sieve: 93 of 142 non-blank units agree, 49 differ
 
-string -> (gap): 49 units in 8 runs
-  L2:10 ""fileinto""
-  L2:22 ""reject""
-  L3:21 ""subject""
-  L3:31 ""spam""
-  L4:12 ""Junk""
-  L7:10 "text:"
-  ...
+(gap) -> function: 24 units in 4 runs
+  L3:4 "header"
+  L4:3 "fileinto"
+  L6:9 "size"
+  L7:3 "reject"
 
-comment -> (gap): 22 units in 3 runs
-  L1:1 "# comment"
-  L7:16 "# note"
-  L12:1 "/* block */"
-
-keyword -> (gap): 18 units in 4 runs
-  L2:1 "require"
-  L3:1 "if"
-  L5:3 "stop"
-  L6:3 "elsif"
-
-operator -> (gap): 14 units in 2 runs
+operator -> attribute: 14 units in 2 runs
   L3:11 ":contains"
   L6:14 ":over"
 
-number -> (gap): 4 units in 1 runs
-  L6:20 "100K"
+(gap) -> punctuation: 11 units in 10 runs
+  L2:9 "["
+  L2:20 ","
+  L2:30 "];"
+  L3:38 "{"
+  L4:18 ";"
+  L5:7 ";"
+  ...

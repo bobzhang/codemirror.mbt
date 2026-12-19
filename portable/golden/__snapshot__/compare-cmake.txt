@@ -1,38 +1,26 @@
-cmake: 28 of 131 non-blank units agree, 103 differ
+cmake: 65 of 131 non-blank units agree, 66 differ
 
-variable+declaration -> (gap): 46 units in 6 runs
+variable+declaration -> function: 39 units in 4 runs
   L2:1 "cmake_minimum_required"
-  L3:1 "project "
+  L3:1 "project"
   L4:1 "set"
-  L5:1 "if"
   L7:3 "message"
+
+(gap) -> keyword: 8 units in 1 runs
+  L5:9 "STREQUAL"
+
+variable+declaration -> keyword: 7 units in 2 runs
+  L5:1 "if"
   L8:1 "endif"
 
-string -> (gap): 20 units in 5 runs
-  L4:9 ""a "
-  L4:17 "\$c""
+(gap) -> variable: 6 units in 1 runs
+  L7:15 "{HOME}"
+
+string -> (gap): 3 units in 1 runs
   L4:22 "'q'"
-  L5:18 ""multi"
-  L6:1 "line""
 
-variable -> (gap): 12 units in 3 runs
-  L4:12 "${B}"
-  L5:4 "${X}"
-  L7:11 "$ENV"
+string -> escape: 2 units in 1 runs
+  L4:17 "\$"
 
-punctuation -> (gap): 12 units in 11 runs
-  L2:23 "("
-  L2:36 ")"
-  L3:9 "("
-  L3:13 ")"
-  L4:4 "("
-  L4:25 ")"
-  ...
-
-comment -> (gap): 8 units in 1 runs
-  L1:1 "# comment"
-
-number -> (gap): 5 units in 3 runs
-  L2:32 "3"
-  L2:34 "10"
-  L7:22 "42"
+(gap) -> number: 1 units in 1 runs
+  L2:33 "."

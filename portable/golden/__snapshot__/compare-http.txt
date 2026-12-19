@@ -1,18 +1,12 @@
-http: 34 of 112 non-blank units agree, 78 differ
+http: 85 of 112 non-blank units agree, 27 differ
 
-string -> (gap): 39 units in 4 runs
+variable+builtin+readonly -> property: 16 units in 2 runs
+  L2:1 "Host"
+  L5:1 "Content-Type"
+
+string -> link: 9 units in 1 runs
   L1:6 "/path?q=1"
-  L2:7 "example.com"
-  L3:3 "continued"
-  L5:15 "text/plain"
 
-variable+builtin+readonly -> (gap): 18 units in 2 runs
-  L2:1 "Host:"
-  L5:1 "Content-Type:"
-
-keyword -> (gap): 12 units in 2 runs
-  L1:1 "POST"
-  L1:16 "HTTP/1.1"
-
-invalid -> (gap): 9 units in 1 runs
-  L4:1 "bad header"
+variable+builtin+readonly -> punctuation: 2 units in 2 runs
+  L2:5 ":"
+  L5:13 ":"

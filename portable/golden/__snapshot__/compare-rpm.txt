@@ -1,34 +1,32 @@
-rpm: 21 of 134 non-blank units agree, 113 differ
+rpm: 62 of 134 non-blank units agree, 72 differ
 
-variable+declaration -> (gap): 39 units in 4 runs
-  L4:6 "$RPM_BUILD_ROOT"
-  L4:22 "${X}"
+variable+declaration -> variable: 20 units in 2 runs
   L5:6 "%{?fedora}"
   L8:23 "%{_bindir}"
 
-keyword -> (gap): 28 units in 6 runs
-  L5:1 "%if"
-  L6:1 "%ifarch"
-  L7:1 "%endif"
-  L8:1 "%attr("
-  L8:21 ")"
-  L9:1 "%else"
+variable+declaration -> (gap): 19 units in 2 runs
+  L4:6 "$RPM_BUILD_ROOT"
+  L4:22 "${X}"
 
-number -> (gap): 19 units in 5 runs
-  L5:5 "0"
-  L5:20 "20"
-  L6:9 "x86_64"
-  L8:7 "0755"
-  L10:1 "noarch"
-
-variable+builtin+readonly -> (gap): 12 units in 1 runs
+variable+builtin+readonly -> heading: 12 units in 1 runs
   L3:1 "%description"
 
-comment -> (gap): 8 units in 1 runs
-  L2:1 "# comment"
+number -> (gap): 6 units in 1 runs
+  L10:1 "noarch"
 
-heading -> (gap): 5 units in 1 runs
-  L1:1 "Name:"
+number -> variable+builtin+readonly: 6 units in 1 runs
+  L6:9 "x86_64"
 
-operator -> (gap): 2 units in 1 runs
-  L5:17 ">="
+heading -> property: 4 units in 1 runs
+  L1:1 "Name"
+
+(gap) -> punctuation: 2 units in 2 runs
+  L8:11 ","
+  L8:16 ","
+
+keyword -> punctuation: 2 units in 2 runs
+  L8:6 "("
+  L8:21 ")"
+
+heading -> punctuation: 1 units in 1 runs
+  L1:5 ":"
