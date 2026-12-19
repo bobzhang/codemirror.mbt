@@ -54,3 +54,23 @@ test "compare/ecl" (it : @test.Test) {
 test "compare/fcl" (it : @test.Test) {
   compare_science(it, "fcl")
 }
+
+///|
+test "compare/mirc" (it : @test.Test) {
+  compare_science(it, "mirc")
+}
+
+///|
+test "compare/nsis" (it : @test.Test) {
+  compare_science(it, "nsis")
+}
+
+///|
+test "compare/spreadsheet" (it : @test.Test) {
+  compare_science(it, "spreadsheet")
+}
+
+///|
+test "compare/xquery" (it : @test.Test) {
+  compare_science(it, "xquery")
+}

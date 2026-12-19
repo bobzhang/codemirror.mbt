@@ -1,0 +1,90 @@
+xquery: 251 of 437 non-blank units agree, 186 differ
+
+variable+builtin+readonly -> type+builtin: 38 units in 4 runs
+  L4:28 "xs:integer"
+  L5:39 "xs:string"
+  L5:53 "xs:string"
+  L9:11 "xs:decimal"
+
+(gap) -> punctuation: 33 units in 31 runs
+  L5:29 "("
+  L5:48 ")"
+  L5:63 "{"
+  L6:9 "("
+  L6:19 ","
+  L6:26 ","
+  ...
+
+variable -> variable+declaration: 15 units in 4 runs
+  L4:18 "$limit"
+  L5:30 "$name"
+  L8:5 "$b"
+  L9:5 "$p"
+
+variable+declaration -> function+builtin: 15 units in 3 runs
+  L6:3 "concat"
+  L8:11 "doc"
+  L13:41 "string"
+
+keyword -> operator: 12 units in 9 runs
+  L3:22 "="
+  L4:39 ":="
+  L8:27 "//"
+  L8:45 "="
+  L9:8 ":="
+  L9:24 "/"
+  ...
+
+variable+declaration -> function: 11 units in 1 runs
+  L13:29 "local:greet"
+
+variable+declaration -> function+declaration: 11 units in 1 runs
+  L5:18 "local:greet"
+
+variable -> attribute: 10 units in 1 runs
+  L8:34 "@available"
+
+variable+builtin+readonly -> number: 9 units in 6 runs
+  L4:42 "10"
+  L10:12 "1.5"
+  L14:12 "1"
+  L14:21 "1"
+  L14:24 "2"
+  L14:27 "3"
+
+keyword -> function+builtin: 8 units in 2 runs
+  L10:22 "not"
+  L10:26 "empty"
+
+variable -> string: 6 units in 2 runs
+  L14:7 ""a""
+  L14:15 ""b""
+
+variable -> punctuation: 4 units in 4 runs
+  L1:21 ";"
+  L3:47 ";"
+  L4:44 ";"
+  L7:2 ";"
+
+string -> attribute: 3 units in 1 runs
+  L13:20 "@id"
+
+string -> variable: 2 units in 1 runs
+  L13:17 "$b"
+
+variable -> number: 2 units in 1 runs
+  L10:15 "e1"
+
+variable -> operator: 2 units in 2 runs
+  L14:10 ":"
+  L14:18 ":"
+
+string -> punctuation: 2 units in 2 runs
+  L13:15 "{"
+  L13:24 "}"
+
+variable -> meta+declaration: 2 units in 1 runs
+  L3:19 "ex"
+
+string -> operator: 1 units in 1 runs
+  L13:19 "/"

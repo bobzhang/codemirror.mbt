@@ -1,0 +1,35 @@
+nsis: 130 of 186 non-blank units agree, 56 differ
+
+variable -> keyword: 13 units in 2 runs
+  L7:3 "${If}"
+  L9:3 "${EndIf}"
+
+variable -> variable+builtin: 12 units in 3 runs
+  L5:14 "$INSTDIR"
+  L7:9 "$0"
+  L14:10 "$0"
+
+keyword -> meta: 7 units in 1 runs
+  L2:1 "!define"
+
+(gap) -> function+declaration: 7 units in 1 runs
+  L13:10 ".onInit"
+
+string -> variable: 6 units in 1 runs
+  L3:11 "${VER}"
+
+(gap) -> variable+declaration: 6 units in 2 runs
+  L2:9 "VER"
+  L4:16 "SEC"
+
+number -> variable+declaration: 2 units in 1 runs
+  L4:19 "01"
+
+(gap) -> number: 1 units in 1 runs
+  L14:16 "F"
+
+(gap) -> attribute: 1 units in 1 runs
+  L6:9 "r"
+
+operator -> attribute: 1 units in 1 runs
+  L6:8 "/"

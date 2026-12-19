@@ -17,6 +17,10 @@ fn canonical(name : String) -> String? {
     "smalltalk" | "st" => Some("smalltalk")
     "ecl" => Some("ecl")
     "fcl" => Some("fcl")
+    "mirc" | "mrc" => Some("mirc")
+    "nsis" | "nsi" | "nsh" => Some("nsis")
+    "spreadsheet" => Some("spreadsheet")
+    "xquery" | "xq" | "xqy" => Some("xquery")
     _ => None
   }
 }
@@ -41,6 +45,10 @@ pub fn tokenizer(name : String) -> @syntax.Tokenizer? {
     "smalltalk" => @smalltalk.tokenizer
     "ecl" => @ecl.tokenizer
     "fcl" => @fcl.tokenizer
+    "mirc" => @mirc.tokenizer
+    "nsis" => @nsis.tokenizer
+    "spreadsheet" => @spreadsheet.tokenizer
+    "xquery" => @xquery.tokenizer
     _ => @markdown.mode(gfm=true, resolve=tokenizer).tokenizer()
   }
   built[key] = tokenizer
@@ -50,5 +58,5 @@ pub fn tokenizer(name : String) -> @syntax.Tokenizer? {
 ///|
 /// The names `tokenizer` accepts.
 pub let names : ReadOnlyArray[String] = [
-  "moonbit", "mbt", "markdown", "md", "gfm", "mathematica", "nb", "wl", "wls", "octave", "matlab", "modelica", "mo", "yacas", "ys", "oz", "smalltalk", "st", "ecl", "fcl",
+  "moonbit", "mbt", "markdown", "md", "gfm", "mathematica", "nb", "wl", "wls", "octave", "matlab", "modelica", "mo", "yacas", "ys", "oz", "smalltalk", "st", "ecl", "fcl", "mirc", "mrc", "nsis", "nsi", "nsh", "spreadsheet", "xquery", "xq", "xqy",
 ]
