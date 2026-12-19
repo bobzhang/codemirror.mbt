@@ -6,7 +6,9 @@ import {
 }
 
 // Values
-pub let names : ReadOnlyArray[String]
+pub fn all() -> Array[@syntax.Language]
+
+pub fn names() -> Array[String]
 
 pub fn tokenizer(String) -> @syntax.Tokenizer?
 

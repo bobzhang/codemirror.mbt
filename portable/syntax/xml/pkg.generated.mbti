@@ -7,6 +7,8 @@ import {
 }
 
 // Values
+pub fn languages() -> Array[@syntax.Language]
+
 pub fn mode(html? : Bool, match_tags? : Bool) -> @syntax.Mode[State]
 
 // Errors
