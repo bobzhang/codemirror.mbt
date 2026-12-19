@@ -178,3 +178,13 @@ test "an interpolation hides the HTML's tokens under it" {
     ),
   )
 }
+
+///|
+test "a line of many braces without a closing pair is read once" {
+  // With no `}}` after a `{{`, none follows a later one either, so the
+  // search stops there instead of starting again at every brace.
+  let source = "<template>{{ a }}" + "{".repeat(50000) + "</template>"
+  let tokenizer = @vue.mode(resolve~).tokenizer()
+  let tokens = tokenizer.tokenize(source)[0]
+  inspect(tokens.length(), content="7")
+}

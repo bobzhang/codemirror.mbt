@@ -151,60 +151,62 @@ fn template(
   resolve~ : (String) -> @syntax.Tokenizer?,
 ) -> @syntax.Mode[@syntax.TokenizerState] {
   let html = @htmlmixed.mode(resolve~).tokenizer()
+  // A line with interpolations has its HTML tokens written to a sink of
+  // this mode's own, made once, which reads ahead as far as the host's sink
+  // for the line, `host`, may; and then copied around the interpolations.
+  let host : Ref[@syntax.TokenSink?] = { val: None, }
+  let own = @syntax.TokenSink::new(Repair, next_line=k => {
+    match host.val {
+      Some(sink) if k <= sink.lookahead() => sink.next_line(k)
+      _ => None
+    }
+  })
   @syntax.Mode::new(
     template_name,
     initial=html.initial,
     lookahead=html.lookahead,
     tokenize_line=(text, state, sink) => {
-      let n = text.length()
-      let spans : Array[(Int32, Int32)] = []
-      let mut i = 0
-      while i < n {
-        // Code units, not `text[i:]`: a slice from the second half of a
-        // character would start at the next character.
-        guard text[i] == '{' &&
-          i + 1 < n &&
-          text[i + 1] == '{' &&
-          text[i + 2:].find("}}") is Some(close) else {
-          i += 1
-          continue
-        }
-        let end = i + 2 + close + 2
-        spans.push((i, end))
-        i = end
+      let (first, first_end) = interpolation(text, 0)
+      // `host` is set while `own` is in use: the HTML cannot embed this
+      // mode, but a fresh sink keeps a nested line safe all the same.
+      guard first >= 0 else { return sink.embed(0, html, text, state) }
+      let own = if host.val is None {
+        own.clear()
+        own
+      } else {
+        @syntax.TokenSink::new(Repair, next_line=k => {
+          if k <= sink.lookahead() {
+            sink.next_line(k)
+          } else {
+            None
+          }
+        })
       }
-      if spans.is_empty() {
-        return sink.embed(0, html, text, state)
-      }
-      // The HTML's tokens go to a sink of their own, which reads ahead as
-      // far as this one may, and are then copied around the interpolations.
-      let own = @syntax.TokenSink::new(Repair, next_line=k => {
-        if k <= sink.lookahead() {
-          sink.next_line(k)
-        } else {
-          None
-        }
-      })
+      let outer = host.val
+      host.val = Some(sink)
       let next = html.tokenize_line(text, state, own)
-      let mut k = 0
+      host.val = outer
+      let mut start = first
+      let mut end = first_end
       // The end of the last interpolation written, which hides the HTML's
       // tokens under it.
       let mut covered = 0
       for token in own.tokens() {
         let mut from = if token.start > covered { token.start } else { covered }
         while from < token.end {
-          while k < spans.length() && spans[k].0 <= from {
-            let (start, end) = spans[k]
+          while start >= 0 && start <= from {
             sink.push(start, end, meta)
             covered = end
             from = if end > from { end } else { from }
-            k += 1
+            let (next_start, next_end) = interpolation(text, end)
+            start = next_start
+            end = next_end
           }
           if from >= token.end {
             break
           }
-          let to = if k < spans.length() && spans[k].0 < token.end {
-            spans[k].0
+          let to = if start >= 0 && start < token.end {
+            start
           } else {
             token.end
           }
@@ -212,10 +214,32 @@ fn template(
           from = to
         }
       }
-      for span in spans[k:] {
-        sink.push(span.0, span.1, meta)
+      while start >= 0 {
+        sink.push(start, end, meta)
+        let (next_start, next_end) = interpolation(text, end)
+        start = next_start
+        end = next_end
       }
       next
     },
   )
+}
+
+///|
+/// The first one-line `{{ ... }}` at or after `from`, as its start and end,
+/// or `(-1, -1)`.
+fn interpolation(text : StringView, from : Int32) -> (Int32, Int32) {
+  let n = text.length()
+  let mut i = from
+  while i + 1 < n {
+    // Code units, not `text[i:]`: a slice from the second half of a
+    // character would start at the next character.
+    if text[i] == '{' && text[i + 1] == '{' {
+      // With no `}}` after this `{{`, there is none after a later one.
+      guard text[i + 2:].find("}}") is Some(close) else { return (-1, -1) }
+      return (i, i + 2 + close + 2)
+    }
+    i += 1
+  }
+  (-1, -1)
 }

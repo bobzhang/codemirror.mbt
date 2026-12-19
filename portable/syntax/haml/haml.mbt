@@ -325,43 +325,68 @@ fn scan(
   open : String,
 ) -> (Int32, String) {
   let n = text.length()
-  let stack : Array[UInt16] = []
+  // Allocated only when something opens.
+  let mut stack : Array[UInt16]? = None
   for c in open {
-    stack.push(c.to_int().to_uint16())
+    stack = Some(pushed(stack, c.to_int().to_uint16()))
   }
   let mut i = from
   while i < n {
     let c = text[i]
-    match stack.last() {
+    let top = match stack {
+      Some(stack) => stack.last()
+      None => None
+    }
+    match top {
       Some(quote) if quote is ('"' | '\'') =>
         if c == '\\' {
           i += 1
         } else if c == quote {
-          ignore(stack.pop())
+          popped(stack)
         } else if quote == '"' && c == '#' && i + 1 < n && text[i + 1] == '{' {
-          stack.push('{')
+          stack = Some(pushed(stack, '{'))
           i += 1
         }
       Some(_) =>
         if c == '{' {
-          stack.push('{')
+          stack = Some(pushed(stack, '{'))
         } else if c == '}' {
-          ignore(stack.pop())
+          popped(stack)
         } else if c is ('"' | '\'') {
-          stack.push(c)
+          stack = Some(pushed(stack, c))
         }
       None =>
         if c == close {
           return (i, "")
         } else if c is ('"' | '\'') {
-          stack.push(c)
+          stack = Some(pushed(stack, c))
         }
     }
     i += 1
   }
+  guard stack is Some(stack) && !stack.is_empty() else { return (n, "") }
   let buf = StringBuilder()
   for c in stack {
     buf.write_char(c.to_int().unsafe_to_char())
   }
   (n, buf.to_string())
+}
+
+///|
+/// `stack`, made if there is none yet, with `c` pushed on it.
+fn pushed(stack : Array[UInt16]?, c : UInt16) -> Array[UInt16] {
+  match stack {
+    Some(stack) => {
+      stack.push(c)
+      stack
+    }
+    None => [c]
+  }
+}
+
+///|
+fn popped(stack : Array[UInt16]?) -> Unit {
+  if stack is Some(stack) {
+    ignore(stack.pop())
+  }
 }

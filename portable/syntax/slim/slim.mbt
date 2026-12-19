@@ -744,28 +744,33 @@ fn Line::interpolation(self : Line) -> Unit {
   let text = self.text
   let n = text.length()
   // What is open inside the interpolation, innermost last: `"` or `'` for a
-  // string and `{` for a brace or a `#{` inside one.
-  let stack : Array[UInt16] = []
+  // string and `{` for a brace or a `#{` inside one. Allocated only when
+  // something opens.
+  let mut stack : Array[UInt16]? = None
   let mut i = self.pos
   while i < n {
     let c = text[i]
-    match stack.last() {
+    let top = match stack {
+      Some(stack) => stack.last()
+      None => None
+    }
+    match top {
       Some(quote) if quote is ('"' | '\'') =>
         if c == '\\' {
           i += 1
         } else if c == quote {
-          ignore(stack.pop())
+          popped(stack)
         } else if quote == '"' && c == '#' && i + 1 < n && text[i + 1] == '{' {
-          stack.push('{')
+          stack = Some(pushed(stack, '{'))
           i += 1
         }
       Some(_) =>
         if c == '{' {
-          stack.push('{')
+          stack = Some(pushed(stack, '{'))
         } else if c == '}' {
-          ignore(stack.pop())
+          popped(stack)
         } else if c is ('"' | '\'') {
-          stack.push(c)
+          stack = Some(pushed(stack, c))
         }
       None =>
         if c == '}' {
@@ -773,7 +778,7 @@ fn Line::interpolation(self : Line) -> Unit {
           self.pos = i + 1
           return
         } else if c is ('"' | '\'') {
-          stack.push(c)
+          stack = Some(pushed(stack, c))
         }
     }
     i += 1
@@ -941,5 +946,24 @@ fn char_end(text : StringView, pos : Int32) -> Int32 {
     pos + 2
   } else {
     pos + 1
+  }
+}
+
+///|
+/// `stack`, made if there is none yet, with `c` pushed on it.
+fn pushed(stack : Array[UInt16]?, c : UInt16) -> Array[UInt16] {
+  match stack {
+    Some(stack) => {
+      stack.push(c)
+      stack
+    }
+    None => [c]
+  }
+}
+
+///|
+fn popped(stack : Array[UInt16]?) -> Unit {
+  if stack is Some(stack) {
+    ignore(stack.pop())
   }
 }

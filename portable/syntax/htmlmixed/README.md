@@ -11,9 +11,10 @@ allowed inside, case ignored) is handed to the language that the tag's
 attributes choose, with that language's own state carried from line to
 line. The embedded language sees its text cut at the end tag, as if the
 line ended there. Reading ahead, it sees the next line only up to the end
-tag, and nothing when the element ends on the current line; CodeMirror
-let it read past the end tag, so Stylus in `<style lang="stylus">ul
-li</style>` took the next line's indentation as its own.
+tag, and nothing when the element ends on the current line, so no line
+outside the element decides how its content reads (the native Stylus
+looks at the next line's indentation to tell a selector from a
+declaration). CodeMirror's languages did not read ahead at all.
 `language(name, attributes)` is CodeMirror's table:
 
 - `script` is JavaScript when `lang` contains `javascript` or `babel`, or

@@ -10,8 +10,10 @@ continue on the lines indented under them; attributes in brackets may
 span lines; a Ruby line continues after a trailing `\` or `,`, and a
 quoted attribute value after a trailing `\`. A filter's language sees its
 lines from the filter's indentation, set by its first line, so deeper
-indentation is the language's own; text after the filter's name is the
-filter's only line.
+indentation is the language's own. Text after the filter's name is the
+filter's first line and sets its indentation at that text's column, as in
+CodeMirror, so the lines after it stay in the filter only when indented at
+least as far.
 
 Attribute values are strings (with `#{...}`), `true`, `false`, `nil`, or
 Ruby up to a space outside brackets and strings, each from Ruby's initial

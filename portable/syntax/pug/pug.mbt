@@ -115,6 +115,9 @@ priv struct Value {
   js : @syntax.TokenizerState?
   /// The value of a `script`'s `type`.
   is_type : Bool
+  /// After `.` or `?.`, maybe with spaces or a line break since: the next
+  /// name is a property, never an operator word.
+  dotted : Bool
 }
 
 ///|
@@ -426,7 +429,7 @@ fn Line::token(self : Line) -> Unit {
   }
   if self.js_line {
     if self.js_line_colon {
-      match find_outside_strings(text, pos, ':') {
+      match scan_js(text, pos, 0, Code, None, ':').0 {
         Some(colon) if colon == pos => {
           self.js_line = false
           self.js_line_colon = false
@@ -671,44 +674,27 @@ fn Line::start_arguments(self : Line) -> Unit {
 }
 
 ///|
-/// The first `c` at or after `from` outside a quoted string, or `None`.
-fn find_outside_strings(text : StringView, from : Int32, c : UInt16) -> Int32? {
-  let mut quote : UInt16 = 0
-  let mut i = from
-  while i < text.length() {
-    let d = text[i]
-    if quote != 0 {
-      if d == '\\' {
-        i += 1
-      } else if d == quote {
-        quote = 0
-      }
-    } else if d == c {
-      return Some(i)
-    } else if d is ('"' | '\'' | '`') {
-      quote = d
-    }
-    i += 1
-  }
-  None
-}
-
-///|
 /// Where JavaScript from `from`, with `depth` of `opener` and `open` open,
 /// reaches a `closer` with none open, if on this line; and what is open at
-/// the line's end. Brackets in strings, template literals and comments do
-/// not count.
+/// the line's end. Brackets in strings, template literals (but not in their
+/// `${...}`), regular expressions and comments do not count. A `/` starts a
+/// regular expression where an operand may start, and is division after one.
 fn scan_js(
   text : StringView,
   from : Int32,
   depth : Int32,
   open : Open,
-  opener : UInt16,
+  opener : UInt16?,
   closer : UInt16,
 ) -> (Int32?, Int32, Open) {
   let n = text.length()
   let mut depth = depth
   let mut open = open
+  // Inside the `${...}` of template literals: the braces open in each,
+  // innermost last. Allocated at the first `${`.
+  let mut holes : Array[Int32]? = None
+  // Whether an operand may start here, so that `/` is a regular expression.
+  let mut operand = true
   let mut i = from
   while i < n {
     let c = text[i]
@@ -720,14 +706,24 @@ fn scan_js(
         }
         i += 1
       }
-      Template => {
+      Template =>
         if c == '\\' {
-          i += 1
+          i += 2
         } else if c == '`' {
           open = Code
+          operand = false
+          i += 1
+        } else if c == '$' && i + 1 < n && text[i + 1] == '{' {
+          match holes {
+            Some(stack) => stack.push(0)
+            None => holes = Some([0])
+          }
+          open = Code
+          operand = true
+          i += 2
+        } else {
+          i += 1
         }
-        i += 1
-      }
       Code =>
         if c is ('"' | '\'') {
           i += 1
@@ -735,6 +731,7 @@ fn scan_js(
             i += if text[i] == '\\' { 2 } else { 1 }
           }
           i += 1
+          operand = false
         } else if c == '`' {
           open = Template
           i += 1
@@ -743,21 +740,82 @@ fn scan_js(
         } else if c == '/' && i + 1 < n && text[i + 1] == '*' {
           open = Comment
           i += 2
-        } else if c == opener {
+        } else if c == '/' && operand {
+          i = regexp_end(text, i)
+          operand = false
+        } else if holes is Some(stack) &&
+          stack.last() is Some(braces) &&
+          c == '}' {
+          // The end of a `${...}`, or of a brace inside it.
+          if braces == 0 {
+            ignore(stack.pop())
+            open = Template
+          } else {
+            stack[stack.length() - 1] = braces - 1
+          }
+          i += 1
+        } else if holes is Some(stack) &&
+          stack.last() is Some(braces) &&
+          c == '{' {
+          stack[stack.length() - 1] = braces + 1
+          operand = true
+          i += 1
+        } else if c == closer && depth == 0 {
+          return (Some(i), 0, Code)
+        } else if opener is Some(o) && c == o {
           depth += 1
+          operand = true
           i += 1
         } else if c == closer {
-          if depth == 0 {
-            return (Some(i), 0, Code)
-          }
           depth -= 1
+          operand = false
+          i += 1
+        } else if is_ident(c) {
+          let start = i
+          while i < n && is_ident(text[i]) {
+            i += 1
+          }
+          let word = text[start:i]
+          operand = is_operator_word(word) || word is ("return" | "case")
+        } else if c is (')' | ']') {
+          operand = false
           i += 1
         } else {
+          if !is_space(c) {
+            operand = c != '.'
+          }
           i += 1
         }
     }
   }
+  // A template literal's `${...}` open at the line's end is read on as code.
   (None, depth, open)
+}
+
+///|
+/// The end of the regular expression literal starting with the `/` at
+/// `from`: after its closing `/`, skipping escapes and `[...]` classes, or
+/// the line's end.
+fn regexp_end(text : StringView, from : Int32) -> Int32 {
+  let n = text.length()
+  let mut class = false
+  let mut i = from + 1
+  while i < n {
+    let c = text[i]
+    if c == '\\' {
+      i += 2
+      continue
+    }
+    if c == '[' {
+      class = true
+    } else if c == ']' {
+      class = false
+    } else if c == '/' && !class {
+      return i + 1
+    }
+    i += 1
+  }
+  n
 }
 
 ///|
@@ -775,7 +833,7 @@ fn Line::arguments(
   } else {
     (self.pos, depth - 1)
   }
-  match scan_js(self.text, from, inside, open, '(', ')') {
+  match scan_js(self.text, from, inside, open, Some('('), ')') {
     (Some(close), _, _) => {
       ignore(self.js(close, js))
       self.push(close + 1, punctuation)
@@ -798,7 +856,7 @@ fn Line::interpolation(
   open : Open,
 ) -> Unit {
   let n = self.text.length()
-  match scan_js(self.text, self.pos, depth, open, '{', '}') {
+  match scan_js(self.text, self.pos, depth, open, Some('{'), '}') {
     (Some(close), _, _) => {
       ignore(self.js(close, js))
       self.push(close + 1, punctuation)
@@ -862,6 +920,7 @@ fn Line::attributes(self : Line, value : Value?) -> Unit {
             complete: false,
             ternary: 0,
             quote: 0,
+            dotted: false,
             js: None,
             is_type,
           })
@@ -954,13 +1013,14 @@ fn scan_value(
   let mut complete = v.complete
   let mut ternary = v.ternary
   let mut quote = v.quote
-  // After `.` or `?.`: the next name is a property, never an operator word.
-  let mut dotted = false
+  let mut dotted = v.dotted
   let mut i = from
   while i < n {
     let c = text[i]
     let after_dot = dotted
-    dotted = false
+    if !is_space(c) {
+      dotted = false
+    }
     if quote != 0 {
       if c == '\\' {
         i += 2
@@ -990,7 +1050,7 @@ fn scan_value(
       continue
     }
     match c {
-      ')' => return (i, { ..v, nest, complete, ternary, quote, }, Close)
+      ')' => return (i, { ..v, nest, complete, ternary, quote, dotted, }, Close)
       '(' | '[' | '{' => {
         nest = nest.prepend(closer(c))
         complete = false
@@ -999,7 +1059,7 @@ fn scan_value(
       ' ' | '\t' | ',' => i += 1
       '"' | '\'' | '`' => {
         if complete && ternary == 0 {
-          return (i, { ..v, nest, complete, ternary, quote, }, Boundary)
+          return (i, { ..v, nest, complete, ternary, quote, dotted, }, Boundary)
         }
         quote = c
         i += 1
@@ -1029,7 +1089,7 @@ fn scan_value(
       }
       c if is_ident_start(c) => {
         if complete && ternary == 0 {
-          return (i, { ..v, nest, complete, ternary, quote, }, Boundary)
+          return (i, { ..v, nest, complete, ternary, quote, dotted, }, Boundary)
         }
         let start = i
         while i < n && is_ident(text[i]) {
@@ -1050,7 +1110,7 @@ fn scan_value(
       }
     }
   }
-  (n, { ..v, nest, complete, ternary, quote, }, Continue)
+  (n, { ..v, nest, complete, ternary, quote, dotted, }, Continue)
 }
 
 ///|

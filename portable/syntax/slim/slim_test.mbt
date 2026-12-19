@@ -142,19 +142,21 @@ test "a filter's language sees indentation past the filter's own" {
 }
 
 ///|
-test "text after a filter's name is its only line" {
-  // As in CodeMirror, the text's column is the filter's indentation, so the
-  // next line, indented less, is Slim again.
+test "text after a filter's name sets the filter's indentation" {
+  // As in CodeMirror, the text's column is the filter's indentation: a line
+  // indented as far stays in the filter, and one indented less is Slim.
   inspect(
     show(
       (
         #|javascript: var x = 1
+        #|            var y = 2
         #|p after
       ),
     ),
     content=(
       #|1|[keyword javascript:] [keyword var] [variable+declaration x] [operator =] [number 1]
-      #|2|[tag p] after
+      #|2|            [keyword var] [variable+declaration y] [operator =] [number 2]
+      #|3|[tag p] after
       #|
     ),
   )

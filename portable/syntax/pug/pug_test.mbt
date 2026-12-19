@@ -242,3 +242,102 @@ test "brackets in template literals and comments do not count" {
     ),
   )
 }
+
+///|
+test "a slash in a regular expression starts no comment" {
+  // Each line after JavaScript is Pug again.
+  inspect(
+    show(
+      (
+        #|+m(s.replace(/https:\/\//, ''))
+        #|p after
+        #|+m(/a\/*/.test(s))
+        #|p after
+        #|#{/a\//.test(s)}
+        #|p after
+        #|+m(a / b, c / d)
+        #|p after
+        #|+n(f(/[)/]/))
+        #|p after
+      ),
+    ),
+    content=(
+      #|1|[variable +m][punctuation (][variable s][punctuation .][function replace][punctuation (][regexp /https:\/\//][punctuation ,] [string ''][punctuation ))]
+      #|2|[tag p][string  after]
+      #|3|[variable +m][punctuation (][regexp /a\/*/][punctuation .][function test][punctuation (][variable s][punctuation ))]
+      #|4|[tag p][string  after]
+      #|5|[punctuation #{][regexp /a\//][punctuation .][function test][punctuation (][variable s][punctuation )}]
+      #|6|[tag p][string  after]
+      #|7|[variable +m][punctuation (][variable a] [operator /] [variable b][punctuation ,] [variable c] [operator /] [variable d][punctuation )]
+      #|8|[tag p][string  after]
+      #|9|[variable +n][punctuation (][function f][punctuation (][regexp /[)/]/][punctuation ))]
+      #|10|[tag p][string  after]
+      #|
+    ),
+  )
+}
+
+///|
+test "when's colon is outside strings and comments" {
+  inspect(
+    show(
+      (
+        #|case x
+        #|  when 1 // : p not a tag
+        #|  when 1 /* : */: p ok
+        #|  when "a:b": p ok
+      ),
+    ),
+    content=(
+      #|1|[keyword case] [variable x]
+      #|2|  [keyword when] [number 1] [comment // : p not a tag]
+      #|3|  [keyword when] [number 1] [comment /* : */][punctuation :] [tag p][string  ok]
+      #|4|  [keyword when] [string "a:b"][punctuation :] [tag p][string  ok]
+      #|
+    ),
+  )
+}
+
+///|
+test "a template literal's ${...} holds code" {
+  inspect(
+    show(
+      (
+        #|+m(`a ${`)`}`)
+        #|p after
+        #|+m(`a ${"`"}`)
+        #|p after
+        #|#{`${ {a: 1}.a }`}
+        #|p after
+      ),
+    ),
+    content=(
+      #|1|[variable +m][punctuation (][string `a ][punctuation ${][string `)`][punctuation }][string `][punctuation )]
+      #|2|[tag p][string  after]
+      #|3|[variable +m][punctuation (][string `a ][punctuation ${][string "`"][punctuation }][string `][punctuation )]
+      #|4|[tag p][string  after]
+      #|5|[punctuation #{][string `][punctuation ${] [punctuation {][property a][punctuation :] [number 1][punctuation }.][property a] [punctuation }][string `][punctuation }]
+      #|6|[tag p][string  after]
+      #|
+    ),
+  )
+}
+
+///|
+test "a property after a dot may follow spaces or a line break" {
+  inspect(
+    show(
+      (
+        #|a(x=obj. delete y=2)
+        #|a(x=obj.
+        #|  delete y=2)
+      ),
+    ),
+    content=(
+      #|1|[tag a][punctuation (][attribute x][operator =][variable obj][punctuation .] [property delete] [attribute y][operator =][number 2][punctuation )]
+      #|2|[tag a][punctuation (][attribute x][operator =][variable obj][punctuation .]
+      #|3|  [property delete] [attribute y][operator =][number 2][punctuation )]
+      #|
+    ),
+  )
+}
