@@ -123,7 +123,7 @@ import {
   "bobzhang/codemirror-lang/modes/z80",
 }
 
-supported_targets = "js+native+wasm-gc"
+supported_targets = "js+native+wasm+wasm-gc"
 
 import {
   "bobzhang/codemirror-lang" @highlight,

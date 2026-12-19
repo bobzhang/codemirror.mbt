@@ -11,4 +11,4 @@ import {
   "bobzhang/codemirror-lang/syntax/markdown",
 } for "test"
 
-supported_targets = "js+native+wasm-gc"
+supported_targets = "js+native+wasm+wasm-gc"
