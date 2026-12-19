@@ -165,3 +165,94 @@ test "markdown re-tokenizes through fences and underlines" {
     ),
   )
 }
+
+///|
+let turtle_text : String =
+  #|@prefix ex: <http://example.org/> .
+  #|ex:s ex:p """long
+  #|string""" ;
+  #|  ex:q ( 1 2
+  #|    3 ) ;
+  #|  ex:r [ ex:p "x" ] .
+  #|ex:t ex:u ex:v .
+
+///|
+test "turtle re-tokenizes through long strings and statements" {
+  let counts = check("turtle", turtle_text, [
+    // Opening a long string turns the rest of the document into a string.
+    (6, 7, "ex:t ex:u \"\"\"open"),
+    // Closing the long string early.
+    (1, 2, "ex:s ex:p \"\"\"long\"\"\" ;"),
+    // Ending the statement early changes the position of the next line.
+    (3, 4, "  ex:q ( 1 2 ) ."),
+    // An edit that keeps the state stops right after the edited line.
+    (5, 6, "  ex:r [ ex:p \"y\" ] ."),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[1, 6, 2, 1]
+    ),
+  )
+}
+
+///|
+let sparql_text : String =
+  #|PREFIX ex: <http://example.org/>
+  #|SELECT ?x WHERE {
+  #|  ?x ex:p ?y ;
+  #|     ex:q """a
+  #|b""" .
+  #|  FILTER(?y >
+  #|    1)
+  #|}
+  #|ORDER BY ?x
+
+///|
+test "sparql re-tokenizes through groups, expressions and long strings" {
+  let counts = check("sparql", sparql_text, [
+    // Opening a long string turns the rest of the document into a string.
+    (4, 5, "b\" ."),
+    // Closing the filter's parenthesis on its own line.
+    (5, 6, "  FILTER(?y > 1)"),
+    // Removing the closing brace leaves the group open to the end.
+    (7, 8, ""),
+    // An edit that keeps the state stops right after the edited line.
+    (2, 3, "  ?x ex:p ?z ;"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[5, 3, 1, 1]
+    ),
+  )
+}
+
+///|
+let cypher_text : String =
+  #|/* header
+  #|   comment */
+  #|MATCH (p:Person {name: 'Alice'})
+  #|WHERE p.bio = "multi
+  #|line"
+  #|RETURN p.name;
+
+///|
+test "cypher re-tokenizes through block comments and strings" {
+  let counts = check("cypher", cypher_text, [
+    // Unclosing the comment comments out the rest of the document.
+    (1, 2, "   comment"),
+    // Opening a comment on a code line.
+    (2, 3, "MATCH (p:Person) /* open"),
+    // Closing the string on its first line.
+    (3, 4, "WHERE p.bio = \"single\""),
+    // An edit that keeps the state stops right after the edited line.
+    (5, 6, "RETURN p.age;"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[5, 4, 3, 1]
+    ),
+  )
+}

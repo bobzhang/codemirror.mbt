@@ -1,49 +1,107 @@
-cypher: 76 of 462 non-blank units agree, 386 differ
+cypher: 210 of 462 non-blank units agree, 252 differ
 
-keyword -> (gap): 146 units in 33 runs
-  L2:1 "MATCH"
-  L3:1 "WHERE"
-  L3:28 "name"
-  L3:33 "STARTS"
-  L3:40 "WITH"
-  L4:1 "WITH"
+(gap) -> punctuation: 58 units in 50 runs
+  L2:7 "("
+  L2:17 "{"
+  L2:31 "})"
+  L2:34 "["
+  L2:46 "]"
+  L2:49 "("
   ...
 
-variable -> (gap): 107 units in 36 runs
-  L2:35 ":KNOWS"
-  L2:42 "1"
-  L2:45 "3"
-  L3:7 "f"
-  L3:9 "age"
-  L3:15 "30"
-  ...
-
-variable+builtin+readonly -> (gap): 63 units in 11 runs
-  L2:8 "p:Person"
-  L2:18 "name:"
-  L2:50 "f:Person"
-  L5:21 "r:LIKES"
-  L5:32 "m:Movie"
-  L8:9 "n:Node"
-  ...
-
-type+builtin -> (gap): 34 units in 6 runs
+type+builtin -> function+builtin: 28 units in 5 runs
   L4:9 "collect"
   L4:32 "count"
   L6:16 "size"
   L6:31 "avg"
   L9:49 "timestamp"
+
+variable+builtin+readonly -> type: 26 units in 5 runs
+  L2:10 "Person"
+  L2:52 "Person"
+  L5:23 "LIKES"
+  L5:34 "Movie"
+  L8:11 "Node"
+
+variable+builtin+readonly -> property: 21 units in 6 runs
+  L2:18 "name"
+  L8:17 "id"
+  L8:27 "score"
+  L8:41 "tags"
+  L8:59 "ok"
+  L8:69 "none"
+
+variable -> property: 16 units in 3 runs
+  L3:9 "age"
+  L6:37 "rating"
+  L9:39 "created"
+
+(gap) -> operator: 15 units in 11 runs
+  L2:33 "-"
+  L2:41 "*"
+  L2:43 ".."
+  L2:47 "->"
+  L3:13 ">"
+  L4:38 "*"
+  ...
+
+variable -> number: 15 units in 8 runs
+  L2:42 "1"
+  L2:45 "3"
+  L3:15 "30"
+  L7:27 "0"
+  L7:35 "10"
+  L8:21 "0x1F"
+  ...
+
+variable -> comment: 14 units in 4 runs
+  L11:1 "/"
+  L11:4 "block"
+  L12:4 "comment"
+  L12:13 "/"
+
+variable+builtin+readonly -> punctuation: 11 units in 11 runs
+  L2:9 ":"
+  L2:22 ":"
+  L2:51 ":"
+  L5:22 ":"
+  L5:33 ":"
+  L8:10 ":"
+  ...
+
+keyword -> variable: 10 units in 2 runs
+  L10:24 "label"
+  L10:37 "label"
+
+variable -> type: 8 units in 2 runs
+  L2:36 "KNOWS"
+  L9:13 "REL"
+
+keyword -> property: 8 units in 2 runs
+  L3:28 "name"
+  L6:10 "name"
+
+type+builtin -> function: 6 units in 1 runs
   L10:9 "labels"
 
-string -> (gap): 16 units in 4 runs
-  L2:24 "'Alice'"
-  L3:45 ""B""
-  L8:48 "'a'"
-  L8:53 "'b'"
-
-comment -> (gap): 14 units in 1 runs
-  L1:1 "// Cypher sample"
-
-variable+declaration -> (gap): 6 units in 2 runs
+variable+declaration -> keyword: 6 units in 2 runs
   L3:18 "AND"
   L3:22 "NOT"
+
+variable+builtin+readonly -> variable: 5 units in 5 runs
+  L2:8 "p"
+  L2:50 "f"
+  L5:21 "r"
+  L5:32 "m"
+  L8:9 "n"
+
+(gap) -> comment: 2 units in 2 runs
+  L11:2 "* "
+  L12:12 "*"
+
+variable -> punctuation: 2 units in 2 runs
+  L2:35 ":"
+  L9:12 ":"
+
+(gap) -> number: 1 units in 1 runs
+  L8:35 "."
