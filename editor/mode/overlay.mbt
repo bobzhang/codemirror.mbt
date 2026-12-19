@@ -79,14 +79,41 @@ impl ModeState for OverlayState with fn indent(self, text_after, line) {
 }
 
 ///|
+impl ModeState for OverlayState with fn indent_decision(
+  self,
+  text_after,
+  line,
+  tab_size,
+) {
+  self.base.indent_decision(text_after, line, tab_size)
+}
+
+///|
 impl ModeState for OverlayState with fn inner_mode(self) {
   Some((self.base_mode, self.base))
 }
 
 ///|
 impl ModeState for OverlayState with fn blank_line(self) {
-  let base_token = self.base.blank_line()
-  let overlay_token = self.overlay.blank_line()
+  self.combine_blank(self.base.blank_line(), self.overlay.blank_line())
+}
+
+///|
+impl ModeState for OverlayState with fn blank_line_in(self, stream) {
+  Handled(
+    self.combine_blank(
+      blank_line_of(self.base, stream),
+      blank_line_of(self.overlay, stream),
+    ),
+  )
+}
+
+///|
+fn OverlayState::combine_blank(
+  self : OverlayState,
+  base_token : String?,
+  overlay_token : String?,
+) -> String? {
   match overlay_token {
     None => base_token
     Some(o) =>
@@ -133,6 +160,7 @@ pub fn overlay_mode(
     },
     has_inner_mode=true,
     has_indent=base.has_indent,
+    exact_indent=base.exact_indent,
     electric_chars?=base.electric_chars,
   )
 }

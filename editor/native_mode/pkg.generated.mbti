@@ -9,7 +9,7 @@ import {
 // Values
 pub fn define_mode(@syntax.Registry, name? : String) -> Unit
 
-pub fn mode(@syntax.Tokenizer, name? : String, like? : @mode.Mode) -> @mode.Mode
+pub fn mode(@syntax.Tokenizer, name? : String, like? : @mode.Mode, indent_unit? : Int32, tab_size? : Int32) -> @mode.Mode
 
 pub fn style(@syntax.Tag) -> String
 

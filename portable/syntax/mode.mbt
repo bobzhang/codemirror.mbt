@@ -16,6 +16,9 @@ pub struct Mode[S] {
   initial : S
   lookahead : Int32
   tokenize_line : (StringView, S, TokenSink) -> S
+  // The indenter, waiting for the lookup from interned ids to states that
+  // only `Mode::tokenizer` has.
+  priv indentation : (((TokenizerState) -> S) -> Indentation)?
 }
 
 ///|
@@ -26,7 +29,18 @@ pub fn[S] Mode::new(
   tokenize_line~ : (StringView, S, TokenSink) -> S,
 ) -> Mode[S] {
   guard lookahead >= 0 else { abort("negative lookahead") }
-  { name, initial, lookahead, tokenize_line, }
+  { name, initial, lookahead, tokenize_line, indentation: None, }
+}
+
+///|
+/// The mode with `indenter` as its indentation, replacing any it had. The
+/// tokenizer built from it carries the indenter with its state type erased:
+/// see `Tokenizer::indentation`.
+pub fn[S, I] Mode::with_indenter(
+  self : Mode[S],
+  indenter : Indenter[S, I],
+) -> Mode[S] {
+  { ..self, indentation: Some(lookup => Indentation::erase(indenter, lookup)), }
 }
 
 ///|
@@ -49,6 +63,7 @@ pub struct Tokenizer {
   initial : TokenizerState
   priv run : (StringView, TokenizerState, TokenSink) -> TokenizerState
   priv count : () -> Int32
+  priv indentation : Indentation?
 }
 
 ///|
@@ -74,6 +89,7 @@ pub fn[S : Eq + Hash] Mode::tokenizer(self : Mode[S]) -> Tokenizer {
   }
 
   let tokenize_line = self.tokenize_line
+  let indentation = self.indentation.map(erase => erase(id => states[id.0]))
   {
     name: self.name,
     lookahead: self.lookahead,
@@ -89,6 +105,7 @@ pub fn[S : Eq + Hash] Mode::tokenizer(self : Mode[S]) -> Tokenizer {
       }
     },
     count: () => states.length(),
+    indentation,
   }
 }
 
@@ -114,6 +131,13 @@ pub fn Tokenizer::tokenize_line(
   sink.own = own
   sink.line_end = line_end
   next
+}
+
+///|
+/// The language's indentation, if its mode has an indenter
+/// (`Mode::with_indenter`). Its states read this tokenizer's states.
+pub fn Tokenizer::indentation(self : Tokenizer) -> Indentation? {
+  self.indentation
 }
 
 ///|

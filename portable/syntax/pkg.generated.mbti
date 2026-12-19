@@ -82,6 +82,14 @@ pub struct IndentConfig {
 }
 pub fn IndentConfig::new(unit? : Int32, tab_size? : Int32, base? : Int32) -> Self
 
+type IndentState
+pub fn IndentState::advance(Self, TokenizerState, LineFacts, TokenizerState, IndentConfig) -> Self
+pub fn IndentState::suggest(Self, TokenizerState, Target, IndentConfig) -> Indent
+
+type Indentation
+pub fn Indentation::electric(Self) -> Electric
+pub fn Indentation::initial(Self, IndentConfig) -> IndentState
+
 pub struct Indenter[S, I] {
   initial : (IndentConfig) -> I
   advance : (I, S, LineFacts, S, IndentConfig) -> I
@@ -116,9 +124,11 @@ pub struct Mode[S] {
   initial : S
   lookahead : Int32
   tokenize_line : (StringView, S, TokenSink) -> S
+  // private fields
 }
 pub fn[S] Mode::new(String, initial~ : S, lookahead? : Int32, tokenize_line~ : (StringView, S, TokenSink) -> S) -> Self[S]
 pub fn[S : Eq + Hash] Mode::tokenizer(Self[S]) -> Tokenizer
+pub fn[S, I] Mode::with_indenter(Self[S], Indenter[S, I]) -> Self[S]
 
 #derive(Compare, Eq, Hash, @debug.Debug)
 pub(all) enum Modifier {
@@ -211,6 +221,7 @@ pub struct Tokenizer {
   initial : TokenizerState
   // private fields
 }
+pub fn Tokenizer::indentation(Self) -> Indentation?
 pub fn Tokenizer::state_count(Self) -> Int32
 pub fn Tokenizer::tokenize(Self, String) -> Array[Array[Token]]
 pub fn Tokenizer::tokenize_line(Self, StringView, TokenizerState, TokenSink) -> TokenizerState

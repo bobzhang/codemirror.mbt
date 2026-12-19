@@ -97,7 +97,16 @@ pub fn[S] BracketRules::indenter(
     initial=_ => bracket_start,
     advance=(state, _, facts, _, _) => self.advance(state, facts),
     suggest=(state, _, target, config) => self.suggest(state, target, config),
-    electric=Electric::new(chars=closers.to_string(), words=self.outdent),
+    // One kind of trigger: closers anywhere, or, with outdent words, a
+    // closer or an outdent word alone before the cursor.
+    electric=if self.outdent.is_empty() {
+      Electric::new(chars=closers.to_string())
+    } else {
+      Electric::new(
+        words=self.closers.map(unit => unit.unsafe_to_char().to_string()) +
+          self.outdent,
+      )
+    },
   )
 }
 

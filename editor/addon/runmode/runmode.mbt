@@ -32,7 +32,7 @@ pub fn run_mode(
     // (The original's streams get no tab size, so they use 8.)
     let stream = @mode.StringStream::new(lines[i], oracle={ lines, i, })
     if stream.string == "" {
-      ignore(state.blank_line())
+      ignore(@mode.blank_line_of(state, stream))
     }
     while !stream.eol() {
       let style = state.token(stream)

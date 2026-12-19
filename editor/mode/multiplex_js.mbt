@@ -229,15 +229,53 @@ impl ModeState for MultiplexState with fn indent(self, text_after, line) {
 }
 
 ///|
+/// Routed as `indent` is.
+impl ModeState for MultiplexState with fn indent_decision(
+  self,
+  text_after,
+  line,
+  tab_size,
+) {
+  match (self.inner_active, self.inner) {
+    (Some(i), Some(inner)) =>
+      if self.others[i].mode.has_indent {
+        inner.indent_decision(text_after, line, tab_size)
+      } else {
+        Some(Pass)
+      }
+    _ =>
+      if self.outer_mode.has_indent {
+        self.outer.indent_decision(text_after, line, tab_size)
+      } else {
+        Some(Pass)
+      }
+  }
+}
+
+///|
 impl ModeState for MultiplexState with fn blank_line(self) {
+  self.blank(state => state.blank_line())
+}
+
+///|
+impl ModeState for MultiplexState with fn blank_line_in(self, stream) {
+  Handled(self.blank(state => blank_line_of(state, stream)))
+}
+
+///|
+/// The blank-line handler, calling the active mode's with `call`.
+fn MultiplexState::blank(
+  self : MultiplexState,
+  call : (&ModeState) -> String?,
+) -> String? {
   let state = self
   let mode = match state.inner_active {
     Some(i) => state.others[i].mode
     None => state.outer_mode
   }
   match (state.inner_active, state.inner) {
-    (Some(_), Some(inner)) => ignore(inner.blank_line())
-    _ => ignore(state.outer.blank_line())
+    (Some(_), Some(inner)) => ignore(call(inner))
+    _ => ignore(call(state.outer))
   }
   match state.inner_active {
     None =>
@@ -293,6 +331,8 @@ pub fn multiplexing_mode(outer : Mode, others : Array[InnerMode]) -> Mode {
     },
     has_inner_mode=true,
     has_indent=true,
+    exact_indent=outer.exact_indent ||
+      others.iter().any(o => o.mode.exact_indent),
     electric_chars?=outer.electric_chars,
   )
 }

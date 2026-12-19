@@ -5,21 +5,29 @@
 /// Each line is tokenized whole, when CodeMirror asks for its first token,
 /// and its tokens are then handed out one by one. A mode that reads ahead
 /// sees the lines after the current one through CodeMirror's own lookahead,
-/// so the editor re-highlights a line when a line it read changes. A blank
-/// line is tokenized without lookahead, because CodeMirror gives
-/// `blank_line` no stream. When the mode is nested in another, as in
-/// `@mode.multiplexing_mode`, and is handed the rest of a line or a line
-/// cut short, it reads that part as a line of its own.
+/// so the editor re-highlights a line when a line it read changes. When the
+/// mode is nested in another, as in `@mode.multiplexing_mode`, and is
+/// handed the rest of a line or a line cut short, it reads that part as a
+/// line of its own.
 ///
-/// The mode does not indent and has no comment syntax of its own: pass
-/// `like` to take the comment syntax and properties (such as `fold` and
-/// `closeBrackets`) of a CodeMirror mode for the same language.
+/// When the tokenizer has an indentation (`@syntax.Tokenizer::indentation`),
+/// the mode indents with it, from exact states, with `indent_unit` columns a
+/// level, and its electric input re-indents as typed. Otherwise smart
+/// indentation keeps the previous line's. `tab_size` is used only for a
+/// blank line handed over without a stream before any other line.
+///
+/// The mode has no comment syntax of its own: pass `like` to take the
+/// comment syntax and properties (such as `fold` and `closeBrackets`) of a
+/// CodeMirror mode for the same language.
 pub fn mode(
   tokenizer : @syntax.Tokenizer,
   name~ : String = "native",
   like? : @mode.Mode,
+  indent_unit~ : Int32 = 2,
+  tab_size~ : Int32 = 4,
 ) -> @mode.Mode {
-  let start_state = _ => {
+  let indentation = tokenizer.indentation()
+  let start_state = base => {
     (
       {
         tokenizer,
@@ -29,22 +37,63 @@ pub fn mode(
         tokens: [],
         next: 0,
         offset: 0,
+        indentation,
+        indent: None,
+        unit: imax(indent_unit, 0),
+        base: imax(base, 0),
+        tab_size: tab_or_default(tab_size),
       } : LineReader)
     as &@mode.ModeState
   }
-  match like {
-    None => @mode.Mode::new(name, start_state)
-    Some(like) =>
-      @mode.Mode::new(
-        name,
-        start_state,
-        line_comment?=like.line_comment,
-        block_comment_start?=like.block_comment_start,
-        block_comment_end?=like.block_comment_end,
-        block_comment_lead?=like.block_comment_lead,
-        block_comment_continue?=like.block_comment_continue,
-        props=like.props.copy(),
-      )
+  let electric = indentation.map(i => i.electric())
+  let electric_chars = match electric {
+    Some(e) if e.chars() != "" => Some(e.chars())
+    _ => None
+  }
+  let electric_input = match electric {
+    Some(e) =>
+      e
+      .regexp_source()
+      .map(source => @mode.ElectricInput::of(source, text => e.matches(text[:])))
+    None => None
+  }
+  let has_indent = indentation is Some(_)
+  @mode.Mode::new(
+    name,
+    start_state,
+    has_indent~,
+    exact_indent=has_indent,
+    independent_copies=true,
+    electric_chars?,
+    electric_input?,
+    line_comment?=like.bind(like => like.line_comment),
+    block_comment_start?=like.bind(like => like.block_comment_start),
+    block_comment_end?=like.bind(like => like.block_comment_end),
+    block_comment_lead?=like.bind(like => like.block_comment_lead),
+    block_comment_continue?=like.bind(like => like.block_comment_continue),
+    props=match like {
+      Some(like) => like.props.copy()
+      None => Map([])
+    },
+  )
+}
+
+///|
+fn imax(a : Int32, b : Int32) -> Int32 {
+  if a > b {
+    a
+  } else {
+    b
+  }
+}
+
+///|
+/// A tab size of 0 counts as 8, as in `@mode.StringStream`.
+fn tab_or_default(tab_size : Int32) -> Int32 {
+  if tab_size <= 0 {
+    8
+  } else {
+    tab_size
   }
 }
 
@@ -85,7 +134,13 @@ pub fn define_mode(
     } else {
       None
     }
-    mode(tokenizer, name~, like?)
+    mode(
+      tokenizer,
+      name~,
+      like?,
+      indent_unit=config.indent_unit,
+      tab_size=config.tab_size,
+    )
   })
 }
 
@@ -113,6 +168,74 @@ priv struct LineReader {
   mut next : Int32
   // Where the tokenized text starts in the stream's string.
   mut offset : Int32
+  // The tokenizer's indentation, if any.
+  indentation : @syntax.Indentation?
+  // The indentation state at the start of the line being read: `None`
+  // until the first line, which starts it with that line's tab size.
+  mut indent : @syntax.IndentState?
+  // Columns a level, at least 0 (`indentUnit` rebuilds the mode).
+  unit : Int32
+  // The column the document's top level starts at.
+  base : Int32
+  // The tab size of the last stream read, for a blank line handed over
+  // without one.
+  mut tab_size : Int32
+}
+
+///|
+fn LineReader::config(
+  self : LineReader,
+  tab_size : Int32,
+) -> @syntax.IndentConfig {
+  @syntax.IndentConfig::new(
+    unit=self.unit,
+    tab_size=tab_or_default(tab_size),
+    base=self.base,
+  )
+}
+
+///|
+/// Advance the indentation state over a finished line.
+fn LineReader::advance(
+  self : LineReader,
+  before : @syntax.TokenizerState,
+  facts : @syntax.LineFacts,
+  tab_size : Int32,
+) -> Unit {
+  guard self.indentation is Some(indentation) else { return }
+  self.tab_size = tab_or_default(tab_size)
+  let config = self.config(tab_size)
+  let state = match self.indent {
+    Some(state) => state
+    None => indentation.initial(config)
+  }
+  self.indent = Some(state.advance(before, facts, self.state, config))
+}
+
+///|
+/// Tokenize a blank line, with lookahead when there is a stream, and
+/// advance the indentation over it once.
+fn LineReader::blank(self : LineReader, stream : @mode.StringStream?) -> Unit {
+  let before = self.state
+  let sink = match stream {
+    Some(stream) =>
+      @syntax.TokenSink::new(Repair, next_line=n => {
+        stream.look_ahead(n).map(line => line[:])
+      })
+    None => @syntax.TokenSink::new(Repair)
+  }
+  self.state = self.tokenizer.tokenize_line("", before, sink)
+  self.line = None
+  self.last = 0
+  self.tokens = []
+  self.next = 0
+  if self.indentation is Some(_) {
+    let tab_size = match stream {
+      Some(stream) => stream.tab_size
+      None => self.tab_size
+    }
+    self.advance(before, @syntax.LineFacts::new("", [], tab_size~), tab_size)
+  }
 }
 
 ///|
@@ -130,16 +253,59 @@ fn LineReader::read(
   let sink = @syntax.TokenSink::new(Repair, next_line=n => {
     stream.look_ahead(n).map(line => line[:])
   })
+  let before = self.state
   self.state = self.tokenizer.tokenize_line(
     stream.string[offset:],
-    self.state,
+    before,
     sink,
   )
+  if self.indentation is Some(_) {
+    self.advance(before, facts_of(stream, offset, sink), stream.tab_size)
+  }
   self.line = Some(stream.string)
   self.last = offset
   self.tokens = sink.take()
   self.next = 0
   self.offset = offset
+}
+
+///|
+/// The facts of a line read from `offset` in the stream's string, measured
+/// as CodeMirror measures columns: from the stream's line start. Text
+/// before `offset` belongs to a host and counts as embedded.
+fn facts_of(
+  stream : @mode.StringStream,
+  offset : Int32,
+  sink : @syntax.TokenSink,
+) -> @syntax.LineFacts {
+  let start = stream.line_start.clamp(min=0, max=offset)
+  let shift = offset - start
+  let text = stream.string[start:]
+  if shift == 0 {
+    return @syntax.LineFacts::new(
+      text,
+      sink.tokens(),
+      tab_size=stream.tab_size,
+      embedded=sink.embedded(),
+    )
+  }
+  let tokens = sink
+    .tokens()
+    .map(token => {
+      ..token,
+      start: token.start + shift,
+      end: token.end + shift,
+    })
+  let embedded = [(0, shift)]
+  for range in sink.embedded() {
+    embedded.push((range.0 + shift, range.1 + shift))
+  }
+  @syntax.LineFacts::new(
+    text,
+    tokens[:],
+    tab_size=stream.tab_size,
+    embedded=embedded[:],
+  )
 }
 
 ///|
@@ -192,16 +358,51 @@ impl @mode.ModeState for LineReader with fn token(self, stream) {
 
 ///|
 impl @mode.ModeState for LineReader with fn blank_line(self) {
-  self.state = self.tokenizer.tokenize_line(
-    "",
-    self.state,
-    @syntax.TokenSink::new(Repair),
-  )
-  self.line = None
-  self.last = 0
-  self.tokens = []
-  self.next = 0
+  self.blank(None)
   None
+}
+
+///|
+impl @mode.ModeState for LineReader with fn blank_line_in(self, stream) {
+  self.blank(Some(stream))
+  Handled(None)
+}
+
+///|
+/// The indenter's answer. The target line is `line` when it ends with
+/// `text_after`, else `text_after` (JavaScript callers may pass only that).
+impl @mode.ModeState for LineReader with fn indent_decision(
+  self,
+  text_after,
+  line,
+  tab_size,
+) {
+  guard self.indentation is Some(indentation) else { return None }
+  let config = self.config(tab_size)
+  let state = match self.indent {
+    Some(state) => state
+    None => indentation.initial(config)
+  }
+  let target = if line.has_suffix(text_after) { line } else { text_after }
+  let answer = state.suggest(self.state, @syntax.Target::new(target), config)
+  Some(
+    match answer {
+      Column(n) => Column(n)
+      Default => Default
+      Keep => Keep
+      Pass => Pass
+    },
+  )
+}
+
+///|
+/// `indent_decision` as a column, for callers of the plain interface.
+impl @mode.ModeState for LineReader with fn indent(self, text_after, line) {
+  match
+    @mode.ModeState::indent_decision(self, text_after, line, self.tab_size) {
+    Some(Column(n)) => Some(n)
+    _ => None
+  }
 }
 
 ///|

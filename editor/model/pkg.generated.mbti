@@ -32,6 +32,8 @@ pub fn current_deferred_batch() -> Array[() -> Unit]?
 
 pub fn exact_state_before(Doc, HighlightConfig, Int32) -> &@mode.ModeState
 
+pub fn exact_state_stamped(Doc, HighlightConfig, Int32) -> (&@mode.ModeState, ExactStamp)
+
 pub fn extend_range(@selection.Range, @selection.Pos, @selection.Pos?, Bool) -> @selection.Range
 
 pub fn extend_selection(Doc, @selection.Pos, other? : @selection.Pos, extend_? : Bool, scroll? : Bool, origin? : String) -> Unit
@@ -368,6 +370,9 @@ pub fn[A] Emitter::signal(Self[A], String, Array[A]) -> Unit
 type ExactCache
 
 type ExactCheckpoint
+
+type ExactStamp
+pub fn ExactStamp::current(Self, Doc) -> Bool
 
 pub(all) struct HighlightConfig {
   tab_size : Int32

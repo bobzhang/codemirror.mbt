@@ -13,6 +13,10 @@
 /// patterns, so the portable test and the editor's regular expression
 /// agree. Words must not start with whitespace, and pattern sources must
 /// not use backreferences, which combining them would renumber.
+///
+/// A language has one kind of trigger: `chars`, or `words` and `patterns`.
+/// CodeMirror ignores a mode's electric input when it has electric
+/// characters, so an `Electric` with both would silently lose its words.
 struct Electric {
   chars : String
   words : Array[String]
@@ -25,6 +29,9 @@ pub fn Electric::new(
   words~ : Array[String] = [],
   patterns~ : Array[(String, (StringView) -> Bool)] = [],
 ) -> Electric {
+  guard chars == "" || (words.is_empty() && patterns.is_empty()) else {
+    abort("electric characters exclude electric words and patterns")
+  }
   for word in words {
     guard word != "" && !is_js_space(word[0]) else {
       abort("an electric word is empty or starts with whitespace")

@@ -329,31 +329,13 @@ fn process_line(
   stream.start = start_at
   stream.pos = start_at
   if text == "" {
-    ignore(call_blank_line(mode, context.state))
+    ignore(@mode.call_blank_line(mode, context.state, stream))
   }
   while !stream.eol() {
     ignore(read_token(mode, stream, context.state, None))
     stream.start = stream.pos
   }
   release_stream(stream)
-}
-
-///|
-fn call_blank_line(mode : @mode.Mode, state : &@mode.ModeState) -> String? {
-  match state.blank_line() {
-    Some(s) => Some(s)
-    None =>
-      if mode.has_inner_mode {
-        let (_, inner_state) = @mode.inner_mode(mode, state)
-        if physical_equal(inner_state, state) {
-          None
-        } else {
-          inner_state.blank_line()
-        }
-      } else {
-        None
-      }
-  }
 }
 
 ///|
@@ -561,7 +543,10 @@ fn run_mode(
   }
   if text == "" {
     ignore(
-      extract_line_classes(call_blank_line(mode, context.state), line_classes),
+      extract_line_classes(
+        @mode.call_blank_line(mode, context.state, stream),
+        line_classes,
+      ),
     )
   }
   while !stream.eol() {

@@ -10,9 +10,19 @@ pub(open) trait ModeState {
   fn token(Self, StringStream) -> String?
   /// Called for blank lines. Returns an optional line style.
   fn blank_line(Self) -> String? = _
+  /// Called for a blank line with its stream (no text, but its tab size and
+  /// lookahead). `Unhandled`, the default, means the state has no handler
+  /// of this kind: callers fall back to `blank_line`. A wrapper that handles
+  /// blank lines says so here, so its inner mode is not called again.
+  fn blank_line_in(Self, StringStream) -> BlankLine = _
   /// Compute indentation for a line starting with `text_after`.
   /// `None` means the mode cannot determine indentation (CodeMirror.Pass).
   fn indent(Self, String, String) -> Int32? = _
+  /// The indentation of a line starting with `text_after` (its whole text
+  /// is `line`), measured with tabs every `tab_size` columns, as a richer
+  /// answer than `indent`. `None`, the default, means the mode does not
+  /// answer this way: the editor asks `indent`.
+  fn indent_decision(Self, String, String, Int32) -> IndentDecision? = _
   /// For modes that nest other modes: the innermost mode and state.
   fn inner_mode(Self) -> (Mode, &ModeState)? = _
   /// Inspect a named field of the state, for addons that need it.
@@ -47,8 +57,82 @@ impl ModeState with fn blank_line(_) {
 }
 
 ///|
+impl ModeState with fn blank_line_in(_, _) {
+  Unhandled
+}
+
+///|
+/// What `ModeState::blank_line_in` did with a blank line.
+#derive(Eq, Debug)
+pub(all) enum BlankLine {
+  /// The state has no such handler.
+  Unhandled
+  /// The state handled the line, with this line style.
+  Handled(String?)
+}
+
+///|
+/// Run `state`'s blank-line handler once: `blank_line_in` if it has one,
+/// else `blank_line`.
+pub fn blank_line_of(state : &ModeState, stream : StringStream) -> String? {
+  match state.blank_line_in(stream) {
+    Handled(style) => style
+    Unhandled => state.blank_line()
+  }
+}
+
+///|
+/// Handle a blank line as the highlighter does (CodeMirror's
+/// `callBlankLine`): the state's own handler, or, when it has none of the
+/// stream kind and `blank_line` gives no style, the innermost mode's.
+pub fn call_blank_line(
+  mode : Mode,
+  state : &ModeState,
+  stream : StringStream,
+) -> String? {
+  match state.blank_line_in(stream) {
+    Handled(style) => style
+    Unhandled =>
+      match state.blank_line() {
+        Some(style) => Some(style)
+        None if mode.has_inner_mode => {
+          let (_, inner) = inner_mode(mode, state)
+          if physical_equal(inner, state) {
+            None
+          } else {
+            blank_line_of(inner, stream)
+          }
+        }
+        None => None
+      }
+  }
+}
+
+///|
 impl ModeState with fn indent(_, _, _) {
   None
+}
+
+///|
+impl ModeState with fn indent_decision(_, _, _, _) {
+  None
+}
+
+///|
+/// What a mode says a line's indentation should be: see
+/// `ModeState::indent_decision`.
+#derive(Eq, Debug)
+pub(all) enum IndentDecision {
+  /// This visual column (at most 150 is used; a negative one is 0).
+  Column(Int32)
+  /// No opinion: the previous line's indentation.
+  Default
+  /// Leave the line's whitespace as it is, even when it is only whitespace
+  /// and even on Enter.
+  Keep
+  /// CodeMirror's `Pass`: keep an ordinary line, clear a whitespace-only
+  /// one, and on Enter use the previous line's indentation.
+  Pass
 }
 
 ///|
@@ -184,6 +268,10 @@ pub(all) struct Mode {
   has_inner_mode : Bool
   /// Whether the mode can compute indentation.
   has_indent : Bool
+  /// Whether smart indentation must read the exact state before a line
+  /// (`exact_state_before`) rather than the highlighter's, which may be
+  /// guessed or stale.
+  exact_indent : Bool
   /// Whether `ModeState::copy` gives a state that shares nothing mutable
   /// with the original, inner modes' states included, so that a saved copy
   /// cannot change. CodeMirror's modes may copy shallowly (Go shares its
@@ -214,6 +302,7 @@ pub fn Mode::new(
   has_state~ : Bool = true,
   has_inner_mode~ : Bool = false,
   has_indent~ : Bool = false,
+  exact_indent~ : Bool = false,
   independent_copies~ : Bool = false,
   electric_chars? : String,
   electric_input? : ElectricInput,
@@ -232,6 +321,7 @@ pub fn Mode::new(
     has_state,
     has_inner_mode,
     has_indent,
+    exact_indent,
     independent_copies,
     electric_chars,
     electric_input,

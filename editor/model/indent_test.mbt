@@ -272,3 +272,185 @@ test "a huge indent unit is refused, not wrapped" {
     ),
   )
 }
+
+///|
+/// Answers `decision` to every richer question (recording the tab size it
+/// was asked with), and 5 to the plain one.
+priv struct Decide {
+  decision : Ref[@mode.IndentDecision?]
+  asked : Array[Int32]
+}
+
+///|
+impl @mode.ModeState for Decide with fn copy(self) {
+  self
+}
+
+///|
+impl @mode.ModeState for Decide with fn token(_, stream) {
+  stream.skip_to_end()
+  None
+}
+
+///|
+impl @mode.ModeState for Decide with fn indent(_, _, _) {
+  Some(5)
+}
+
+///|
+impl @mode.ModeState for Decide with fn indent_decision(self, _, _, tab_size) {
+  self.asked.push(tab_size)
+  self.decision.val
+}
+
+///|
+fn name(decision : @mode.IndentDecision?) -> String {
+  match decision {
+    Some(Column(n)) => "Column(\{n})"
+    Some(Default) => "Default"
+    Some(Keep) => "Keep"
+    Some(Pass) => "Pass"
+    None => "None"
+  }
+}
+
+///|
+test "decisions: columns, the previous line's, kept, passed, or the plain answer" {
+  let out = StringBuilder()
+  let decisions : Array[@mode.IndentDecision?] = [
+    Some(Column(3)),
+    Some(Column(150)),
+    Some(Column(151)),
+    Some(Column(-2)),
+    Some(Default),
+    Some(Keep),
+    Some(Pass),
+    None,
+  ]
+  for exact in [false, true] {
+    for decision in decisions {
+      for case in [("  x", false), ("   ", false), ("   ", true)] {
+        let (line, aggressive) = case
+        let state : Decide = { decision: { val: decision, }, asked: [], }
+        let doc = @model.Doc::new("      p\n\{line}")
+        doc.set_mode(
+          @mode.Mode::new(
+            "decide",
+            _ => state,
+            has_indent=true,
+            exact_indent=exact,
+          ),
+        )
+        let changed = @model.indent_line(
+          doc,
+          1,
+          Smart,
+          () => spaces(tab_size=8),
+          config(),
+          aggressive~,
+        )
+        let after = doc.get_line(1).unwrap()
+        if !exact {
+          out.write_string(
+            "\{name(decision)} \{if aggressive { "enter" } else { "line" }} [\{line}]: \{changed} [\{after}] asked \{state.asked.map(t => t.to_string()).join(",")}\n",
+          )
+        } else {
+          // The exact read answers the same.
+          let doc2 = @model.Doc::new("      p\n\{line}")
+          doc2.set_mode(@mode.Mode::new("decide", _ => state, has_indent=true))
+          ignore(
+            @model.indent_line(
+              doc2,
+              1,
+              Smart,
+              () => spaces(tab_size=8),
+              config(),
+              aggressive~,
+            ),
+          )
+          assert_eq(after, doc2.get_line(1).unwrap())
+        }
+      }
+    }
+  }
+  inspect(
+    out.to_string(),
+    content=(
+      #|Column(3) line [  x]: true [   x] asked 8
+      #|Column(3) line [   ]: true [] asked 8
+      #|Column(3) enter [   ]: false [   ] asked 8
+      #|Column(150) line [  x]: true [                                                                                                                                                      x] asked 8
+      #|Column(150) line [   ]: true [] asked 8
+      #|Column(150) enter [   ]: true [                                                                                                                                                      ] asked 8
+      #|Column(151) line [  x]: false [  x] asked 8
+      #|Column(151) line [   ]: true [] asked 8
+      #|Column(151) enter [   ]: true [      ] asked 8
+      #|Column(-2) line [  x]: true [x] asked 8
+      #|Column(-2) line [   ]: true [] asked 8
+      #|Column(-2) enter [   ]: true [] asked 8
+      #|Default line [  x]: true [      x] asked 8
+      #|Default line [   ]: true [] asked 8
+      #|Default enter [   ]: true [      ] asked 8
+      #|Keep line [  x]: false [  x] asked 8
+      #|Keep line [   ]: false [   ] asked 8
+      #|Keep enter [   ]: false [   ] asked 8
+      #|Pass line [  x]: false [  x] asked 8
+      #|Pass line [   ]: true [] asked 8
+      #|Pass enter [   ]: true [      ] asked 8
+      #|None line [  x]: true [     x] asked 8
+      #|None line [   ]: true [] asked 8
+      #|None enter [   ]: true [     ] asked 8
+      #|
+    ),
+  )
+}
+
+///|
+/// Brace depth from exact states: a line's column is two per open brace.
+priv struct ExactBraces {
+  mut level : Int32
+}
+
+///|
+impl @mode.ModeState for ExactBraces with fn copy(self) {
+  { level: self.level, }
+}
+
+///|
+impl @mode.ModeState for ExactBraces with fn token(self, stream) {
+  match stream.next() {
+    Some("{") => self.level += 1
+    Some("}") => self.level -= 1
+    _ => ()
+  }
+  None
+}
+
+///|
+impl @mode.ModeState for ExactBraces with fn indent_decision(self, _, _, _) {
+  Some(Column(self.level * 2))
+}
+
+///|
+test "decisions: an exact mode reads the state a replay gives, not a guess" {
+  // Past 100 unindented lines with no saved state, the highlighter's read
+  // restarts below the brace: the plain read guesses depth 0.
+  let text = "{\n" + "x\n".repeat(300) + "y"
+  for exact in [true, false] {
+    let doc = @model.Doc::new(text)
+    doc.set_mode(
+      @mode.Mode::new(
+        "exact braces",
+        _ => { level: 0, },
+        has_indent=true,
+        exact_indent=exact,
+        independent_copies=true,
+      ),
+    )
+    ignore(@model.indent_line(doc, 301, Smart, () => spaces(), config()))
+    inspect(
+      "\{exact} [\{doc.get_line(301).unwrap()}]",
+      content=if exact { "true [  y]" } else { "false [y]" },
+    )
+  }
+}
