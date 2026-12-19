@@ -1,0 +1,96 @@
+ruby: 274 of 486 non-blank units agree, 212 differ
+
+variable+builtin+readonly -> variable+readonly: 41 units in 9 runs
+  L4:28 ":x"
+  L4:32 ":y"
+  L5:17 ":name"
+  L16:30 ":to_s"
+  L17:16 ":upcase"
+  L22:7 ":symbol"
+  ...
+
+(gap) -> punctuation: 29 units in 29 runs
+  L4:27 "("
+  L4:30 ","
+  L4:34 ")"
+  L7:19 "("
+  L7:30 ","
+  L7:38 ")"
+  ...
+
+property -> function: 24 units in 5 runs
+  L4:24 "new"
+  L12:31 "each"
+  L15:17 "new"
+  L16:18 "respond_to?"
+  L17:11 "map"
+
+variable -> function+builtin: 19 units in 3 runs
+  L5:5 "attr_reader"
+  L16:1 "puts"
+  L17:50 "puts"
+
+string -> escape: 18 units in 12 runs
+  L11:23 "#{"
+  L11:26 "}"
+  L11:29 "#{"
+  L11:32 "}"
+  L11:35 "#{"
+  L11:42 "}"
+  ...
+
+variable+declaration -> function+declaration: 18 units in 3 runs
+  L7:9 "initialize"
+  L11:9 "to_s"
+  L12:9 "each"
+
+operator -> punctuation: 9 units in 9 runs
+  L4:23 "."
+  L12:30 "."
+  L15:16 "."
+  L16:7 "."
+  L16:17 "."
+  L16:42 "."
+  ...
+
+tag -> type+declaration: 9 units in 2 runs
+  L3:8 "Demo"
+  L4:9 "Point"
+
+variable+builtin+readonly -> type: 9 units in 2 runs
+  L15:5 "Demo"
+  L15:11 "Point"
+
+keyword -> function+builtin: 7 units in 1 runs
+  L2:1 "require"
+
+tag -> type: 6 units in 1 runs
+  L4:17 "Struct"
+
+string -> regexp: 6 units in 1 runs
+  L18:6 "/ab+c/"
+
+(gap) -> operator: 6 units in 5 runs
+  L12:14 "&"
+  L12:36 "&"
+  L16:37 "&&"
+  L16:40 "!"
+  L17:15 "&"
+
+tag -> variable+readonly: 5 units in 1 runs
+  L6:5 "CONST"
+
+variable+builtin+readonly -> punctuation: 2 units in 1 runs
+  L15:9 "::"
+
+string -> property: 1 units in 1 runs
+  L20:15 "x"
+
+string -> variable: 1 units in 1 runs
+  L20:13 "p"
+
+variable -> regexp: 1 units in 1 runs
+  L18:12 "i"
+
+string -> punctuation: 1 units in 1 runs
+  L20:14 "."

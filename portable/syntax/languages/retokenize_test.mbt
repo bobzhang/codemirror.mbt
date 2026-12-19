@@ -736,3 +736,742 @@ test "q re-tokenizes through block comments, strings and the tail" {
     ),
   )
 }
+
+///|
+let cpp_text : String =
+  #|#include <cstdio>
+  #|/* a block
+  #|   comment */
+  #|auto raw = R"x(first
+  #|second)x";
+  #|const char *s = "one \
+  #|two";
+  #|int main() { return 0; }
+
+///|
+test "cpp re-tokenizes through comments, raw strings and continued strings" {
+  let counts = check("cpp", cpp_text, [
+    // Opening a comment changes every line until it closes.
+    (0, 1, "/* open"),
+    // Closing the raw string early ends it on its first line.
+    (3, 4, "auto raw = R\"x(first)x\";"),
+    // Dropping the continuation ends the string on its line.
+    (5, 6, "const char *s = \"one\";"),
+    // An edit inside the comment keeps its state.
+    (2, 3, "   still comment */"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[2, 2, 2, 1]
+    ),
+  )
+}
+
+///|
+let jvm_text : String =
+  #|String text = """
+  #|    block "quoted"
+  #|    """;
+  #|int x = 1;
+
+///|
+let kotlin_text : String =
+  #|/* outer /* inner */
+  #|still outer */
+  #|val raw = """raw ${x}
+  #|  $y"""
+  #|val n = 1
+
+///|
+test "clike dialects re-tokenize through text blocks, nesting and verbatim strings" {
+  debug_inspect(
+    check("java", jvm_text, [(0, 1, "String text = \"\";"), (2, 3, "")]),
+    content=(
+      #|[4, 1]
+    ),
+  )
+  debug_inspect(
+    check("kotlin", kotlin_text, [
+      // Closing the inner comment twice closes the outer one too.
+      (0, 1, "/* outer /* inner */ */"),
+      (3, 4, "  $y"),
+    ]),
+    content=(
+      #|[2, 2]
+    ),
+  )
+  debug_inspect(
+    check("csharp", "var v = @\"one\n\"\"two\"\" \";\nint x;", [
+      (0, 1, "var v = @\"one\";"),
+    ]),
+    content=(
+      #|[2]
+    ),
+  )
+  debug_inspect(
+    check("dart", "var t = '''a\n$b''';\nvar u = 1;", [(1, 2, "b';")]),
+    content=(
+      #|[2]
+    ),
+  )
+  debug_inspect(
+    check("ceylon", "value s = \"one\n``two``\";\nvalue t = 1;", [
+      (0, 1, "value s = \"one\";"),
+    ]),
+    content=(
+      #|[3]
+    ),
+  )
+}
+
+///|
+let rust_text : String =
+  #|/* a /* nested */
+  #|   comment */
+  #|let s = "multi
+  #|line";
+  #|let r = r##"raw "#
+  #|still"##;
+  #|fn main() {}
+
+///|
+test "rust re-tokenizes through nested comments and strings" {
+  let counts = check("rust", rust_text, [
+    (1, 2, "   comment"),
+    (2, 3, "let s = \"one\";"),
+    (5, 6, "still\"#;"),
+    (6, 7, "/* open"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[6, 4, 2, 1]
+    ),
+  )
+}
+
+///|
+test "go and swift re-tokenize through comments and multi-line strings" {
+  debug_inspect(
+    check("go", "x := `raw\nstring`\n/* c\n*/\nfunc main() {}", [
+      (0, 1, "x := `raw`"),
+      (3, 4, "still"),
+    ]),
+    content=(
+      #|[5, 2]
+    ),
+  )
+  debug_inspect(
+    check(
+      "swift",
+      "let s = \"\"\"\n  a \\(b)\n  \"\"\"\n/* a /* b */\n*/\nlet x = 1",
+      [(0, 1, "let s = \"\""), (4, 5, "")],
+    ),
+    content=(
+      #|[6, 1]
+    ),
+  )
+}
+
+///|
+let python_text : String =
+  #|def f(x):
+  #|    """Doc
+  #|    more."""
+  #|    s = f"{x!r:>{width}}" + 'a\
+  #|b'
+  #|    return s
+  #|
+  #|t = f'''
+  #|{x
+  #| + 1}
+  #|'''
+
+///|
+test "python re-tokenizes through triple-quoted strings" {
+  let counts = check("python", python_text, [
+    // Closing the docstring early turns the rest of it into code.
+    (1, 2, "    \"\"\"Doc\"\"\""),
+    // Unclosing it runs the string to the end of the document.
+    (2, 3, "    more."),
+    // A backslash continues a one-quote string onto the next line.
+    (4, 5, "b' + 'c"),
+    // A replacement field spans lines inside a triple-quoted f-string.
+    (8, 9, "{x["),
+    // Edits inside plain code stop at once.
+    (5, 6, "    return s + 1"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[10, 9, 1, 3, 1]
+    ),
+  )
+}
+
+///|
+let shell_text : String =
+  #|cat <<-EOF | grep x
+  #|	body $USER
+  #|	EOF
+  #|echo "multi
+  #|line $(date
+  #|  +%s)" \
+  #|  --flag
+  #|case "$1" in
+  #|  start) run ;;
+  #|esac
+
+///|
+test "shell re-tokenizes through heredocs and quotes" {
+  let counts = check("shell", shell_text, [
+    // Renaming the terminator leaves the heredoc open to the end.
+    (0, 1, "cat <<-END | grep x"),
+    // Quoting the terminator stops expansion in the body.
+    (0, 1, "cat <<-'EOF' | grep x"),
+    // Closing the quote early.
+    (3, 4, "echo \"multi\""),
+    // Removing the backslash makes `--flag` a command.
+    (5, 6, "  +%s)\""),
+    // A pattern line inside `case`.
+    (8, 9, "  stop) halt ;;"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[10, 3, 7, 2, 1]
+    ),
+  )
+}
+
+///|
+let ruby_text : String =
+  #|text = <<~EOS + %q(a (b)
+  #|  body #{x}
+  #|EOS
+  #|  c)
+  #|s = "#{
+  #|  y }"
+  #|=begin
+  #|doc
+  #|=end
+  #|puts 1
+
+///|
+test "ruby re-tokenizes through heredocs, literals and =begin" {
+  let counts = check("ruby", ruby_text, [
+    // A different terminator leaves the heredoc open.
+    (2, 3, "EOT"),
+    // Unbalancing the nested parentheses of `%q(...)`.
+    (3, 4, "  c"),
+    // Closing the interpolation on its first line.
+    (4, 5, "s = \"#{ 1 }\""),
+    // Breaking `=begin` makes the block code.
+    (6, 7, "=beginx"),
+    // Removing `=end` comments out the rest.
+    (8, 9, "end"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[8, 7, 6, 3, 2]
+    ),
+  )
+}
+
+///|
+let lua_text : String =
+  #|--[==[ long
+  #|comment ]] ]==]
+  #|local s = [[raw
+  #|string]] .. "a\z
+  #|  b"
+  #|print(s)
+
+///|
+test "lua re-tokenizes through long brackets" {
+  let counts = check("lua", lua_text, [
+    // A level that no longer matches keeps the comment open.
+    (0, 1, "--[=[ long"),
+    // A line comment instead of a long one.
+    (0, 1, "-- long"),
+    // Closing the long string early.
+    (2, 3, "local s = [[raw]]"),
+    // Without `\z` the quoted string ends with its line.
+    (3, 4, "string]] .. \"a"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[6, 2, 2, 2]
+    ),
+  )
+}
+
+///|
+let perl_text : String =
+  #|my $t = <<EOT . q{a {b}
+  #|body $x
+  #|EOT
+  #|c};
+  #|$s =~ s{a}
+  #|  {b}g;
+  #|
+  #|=pod
+  #|
+  #|=cut
+  #|print 1;
+  #|__END__
+  #|data
+
+///|
+test "perl re-tokenizes through heredocs, quotes and POD" {
+  let counts = check("perl", perl_text, [
+    // A different terminator leaves the heredoc open.
+    (2, 3, "EOS"),
+    // Unbalancing the nested braces of `q{...}`.
+    (3, 4, "c;"),
+    // The replacement part of `s{}{}` on its own line.
+    (5, 6, "  {b"),
+    // Removing `=cut` keeps the rest in POD.
+    (9, 10, "cut"),
+    // Removing `__END__` makes the data code.
+    (11, 12, "END"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[11, 10, 8, 4, 2]
+    ),
+  )
+}
+
+///|
+let php_text : String =
+  #|<p>
+  #|<?php
+  #|/** Doc
+  #| */
+  #|$h = <<<EOT
+  #|  Body {$s}
+  #|  EOT;
+  #|$t = "multi
+  #|line";
+  #|?>
+  #|<p>html</p>
+
+///|
+test "php re-tokenizes through tags, comments and heredocs" {
+  let counts = check("php", php_text, [
+    // Without the opening tag everything stays HTML.
+    (1, 2, "<p>"),
+    // An unclosed comment runs to the end.
+    (3, 4, " *"),
+    // A nowdoc instead of a heredoc.
+    (4, 5, "$h = <<<'EOT'"),
+    // A different terminator leaves the heredoc open.
+    (6, 7, "  EOS;"),
+    // Closing the string early.
+    (7, 8, "$t = \"multi\";"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[9, 8, 3, 5, 4]
+    ),
+  )
+}
+
+///|
+/// `check` for a tokenizer the registry does not name.
+fn check_tokenizer(
+  tokenizer : @syntax.Tokenizer,
+  text : String,
+  edits : Array[(Int32, Int32, String)],
+) -> Array[Int32] raise {
+  let old = scratch(tokenizer, text)
+  let counts = []
+  for e in edits {
+    let (from, to, replacement) = e
+    let inserted = if replacement == "" {
+      []
+    } else {
+      @syntax.lines(replacement)
+    }
+    let (incremental, redone) = edit(tokenizer, old, from, to, inserted)
+    let edited = incremental.lines.map(l => l.to_owned()).join("\n")
+    let fresh = scratch(tokenizer, edited)
+    assert_eq(incremental.tokens, fresh.tokens)
+    assert_eq(incremental.states, fresh.states)
+    counts.push(redone)
+  }
+  counts
+}
+
+///|
+let yaml_text : String =
+  #|key: value
+  #|text: |
+  #|  line one
+  #|
+  #|  line two
+  #|list: [a,
+  #|  b]
+  #|quoted: "one
+  #|  two"
+  #|last: 1
+
+///|
+test "yaml re-tokenizes block scalars, flows and quoted scalars" {
+  let counts = check("yaml", yaml_text, [
+    // A block scalar after `key:`: `text:`, at the key's column, ends it.
+    (0, 1, "key: >"),
+    // Dedenting a content line ends the block scalar there.
+    (4, 5, "line two"),
+    // Closing the flow early.
+    (5, 6, "list: [a]"),
+    // Opening a quote that the rest of the document does not close.
+    (9, 10, "last: 'open"),
+    // Removing the opening quote.
+    (7, 8, "quoted: one"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[2, 2, 2, 1, 2]
+    ),
+  )
+}
+
+///|
+let toml_text : String =
+  #|title = "x"
+  #|text = """
+  #|one
+  #|two"""
+  #|ports = [
+  #|  1,
+  #|  { a = 2 },
+  #|]
+  #|[table]
+  #|key = 'v'
+
+///|
+test "toml re-tokenizes multi-line strings and arrays" {
+  let counts = check("toml", toml_text, [
+    // Opening a multi-line string.
+    (0, 1, "title = '''x"),
+    // Closing the multi-line string earlier.
+    (2, 3, "one\"\"\""),
+    // Closing the array on its first line.
+    (4, 5, "ports = []"),
+    // An inline table left open.
+    (6, 7, "  { a = 2"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[10, 2, 4, 4]
+    ),
+  )
+}
+
+///|
+let xml_text : String =
+  #|<root>
+  #|  <!-- a
+  #|  comment -->
+  #|  <data><![CDATA[x
+  #|  y]]></data>
+  #|  <item a="1"
+  #|        b="2"/>
+  #|  <script>if (a < b) {}</script>
+  #|</root>
+
+///|
+test "xml re-tokenizes comments, CDATA and tags" {
+  let counts = check("xml", xml_text, [
+    // Opening a comment that never closes.
+    (0, 1, "<root><!--"),
+    // Closing the comment on its first line.
+    (1, 2, "  <!-- a -->"),
+    // Ending the CDATA section on its first line.
+    (3, 4, "  <data><![CDATA[x]]>"),
+    // Leaving an attribute value open.
+    (5, 6, "  <item a=\"1"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[2, 2, 2, 4]
+    ),
+  )
+  // HTML: script content is raw text until its end tag.
+  let counts = check("html", xml_text, [
+    (7, 8, "  <script>if (a < b) {}"),
+    (7, 8, "  <SCRIPT>x</SCRIPT>"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[2, 1]
+    ),
+  )
+}
+
+///|
+test "xml with matched tags re-tokenizes to the end" {
+  // The open-element stack is part of the state, so opening an element
+  // changes the state of every line after it: the pass cannot stop early.
+  let edits = [(1, 1, "  <extra>"), (5, 7, "  <item/>")]
+  let plain = check_tokenizer(@xml.mode().tokenizer(), xml_text, edits)
+  let matched = check_tokenizer(
+    @xml.mode(match_tags=true).tokenizer(),
+    xml_text,
+    edits,
+  )
+  debug_inspect(
+    (plain, matched),
+    content=(
+      #|([1, 1], [9, 1])
+    ),
+  )
+}
+
+///|
+let sql_text : String =
+  #|SELECT 1;
+  #|/* a
+  #|   comment */
+  #|SELECT 'multi
+  #|line';
+  #|SELECT 2;
+
+///|
+test "sql re-tokenizes block comments and strings" {
+  let counts = check("sql", sql_text, [
+    // Nesting a comment inside the block comment.
+    (1, 2, "/* a /* b */"),
+    // Opening a block comment on the first line.
+    (0, 1, "SELECT 1; /*"),
+    // Closing the string on its first line.
+    (3, 4, "SELECT 'one';"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[1, 6, 3]
+    ),
+  )
+  // MySQL: a `#` comment does not span lines, a backslash escape does not
+  // end a string.
+  let counts = check("mysql", sql_text, [(3, 4, "SELECT 'it\\'s")])
+  debug_inspect(
+    counts,
+    content=(
+      #|[1]
+    ),
+  )
+}
+
+///|
+test "line-state modes re-tokenize continued lines" {
+  let docker = check(
+    "dockerfile",
+    (
+      #|FROM a AS b
+      #|ENV A=1 \
+      #|    B=2
+      #|RUN x
+    ),
+    [(1, 2, "ENV A=1"), (3, 4, "RUN x \\")],
+  )
+  let properties = check(
+    "properties",
+    (
+      #|a = 1 \
+      #|  2
+      #|b = 3
+    ),
+    [(0, 1, "a = 1"), (2, 3, "b = 3 \\")],
+  )
+  let diff = check(
+    "diff",
+    (
+      #|--- a/x
+      #|+++ b/x
+      #|@@ -1 +1 @@
+      #|--- removed
+      #|+added
+    ),
+    [(2, 3, "not a hunk")],
+  )
+  debug_inspect(
+    (docker, properties, diff),
+    content=(
+      #|([2, 1], [2, 1], [3])
+    ),
+  )
+}
+
+///|
+let css_text : String =
+  #|/* header */
+  #|.card {
+  #|  color: red;
+  #|  background: url(a.png);
+  #|}
+  #|
+  #|@media screen {
+  #|  a:hover { color: blue }
+  #|}
+
+///|
+test "css re-tokenizes through comments and blocks" {
+  let counts = check("css", css_text, [
+    // Opening a comment runs to the end of the document.
+    (1, 1, "/* open"),
+    // Closing a block early changes the contexts below it.
+    (3, 3, "}"),
+    // A value edited in place.
+    (2, 3, "  color: #fff;"),
+    // A string continued by a backslash.
+    (5, 5, "a { content: \"x\\"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[9, 3, 1, 5]
+    ),
+  )
+}
+
+///|
+let scss_text : String =
+  #|$size: 1px;
+  #|.a {
+  #|  &:hover { margin: #{$size}; }
+  #|  // note
+  #|}
+
+///|
+test "scss re-tokenizes nested rules" {
+  let counts = check("scss", scss_text, [
+    (2, 3, "  &:hover { margin: #{$size"),
+    (0, 0, "/*"),
+  ])
+  debug_inspect(counts, content="[3, 6]")
+}
+
+///|
+let javascript_text : String =
+  #|/**
+  #| * Doc.
+  #| */
+  #|export function f({ a, b = 1 }) {
+  #|  const s = `x ${a} and
+  #|  ${b}`
+  #|  return s.replace(/a/g, "b")
+  #|}
+  #|class C {
+  #|  m() { return 1 }
+  #|}
+
+///|
+test "javascript re-tokenizes comments and template strings" {
+  let counts = check("javascript", javascript_text, [
+    // Closing the doc comment early.
+    (1, 2, " */"),
+    // Opening a template string runs to the next backtick.
+    (6, 7, "  return `s"),
+    // Editing inside the template's second line.
+    (5, 6, "  ${b + 1}`"),
+    // Unbalancing a brace changes every context below.
+    (3, 4, "export function f({ a, b = 1 }) {{"),
+    // A line in the class body.
+    (9, 10, "  static n = 2"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[3, 5, 1, 8, 2]
+    ),
+  )
+}
+
+///|
+let typescript_text : String =
+  #|interface Shape {
+  #|  kind: "a" | "b";
+  #|}
+  #|const x: Shape = { kind: "a" };
+
+///|
+test "typescript re-tokenizes object types" {
+  let counts = check("typescript", typescript_text, [
+    (1, 2, "  kind: {"),
+    (3, 4, "const x: Array<Shape> = [];"),
+  ])
+  debug_inspect(counts, content="[3, 1]")
+}
+
+///|
+let jsx_text : String =
+  #|const el = (
+  #|  <div className="a">
+  #|    {items.map(i => (
+  #|      <li>{i}</li>
+  #|    ))}
+  #|    text
+  #|  </div>
+  #|)
+  #|const y = a / b
+
+///|
+test "jsx re-tokenizes through elements and holes" {
+  let counts = check("jsx", jsx_text, [
+    // Closing the element early.
+    (5, 6, "  </div>"),
+    // Inside a hole inside an element.
+    (3, 4, "      <li>{i + 1}</li>"),
+    // An element opened and left open.
+    (8, 9, "const y = <b>"),
+    // Text in the element.
+    (5, 6, "    more text"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[3, 1, 1, 1]
+    ),
+  )
+}
+
+///|
+let continued_text : String =
+  #|type Result =
+  #|  | Foo
+  #|  | number
+  #|const el = <path d="M 0 0
+  #|  L 10 10" />
+  #|let a = 1
+  #|foo()
+
+///|
+test "tsx re-tokenizes continued statements and attribute strings" {
+  let counts = check("tsx", continued_text, [
+    // A line that no longer continues the type.
+    (2, 3, "let n = 2"),
+    // Closing the attribute string on its first line.
+    (3, 4, "const el = <path d=\"M 0 0\""),
+    // Continuing the declaration on the next line.
+    (6, 7, "  + foo()"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[2, 4, 1]
+    ),
+  )
+}

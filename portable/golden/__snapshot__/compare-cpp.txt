@@ -1,0 +1,82 @@
+cpp: 301 of 474 non-blank units agree, 173 differ
+
+(gap) -> punctuation: 57 units in 47 runs
+  L3:16 "{"
+  L4:21 ","
+  L5:17 ":"
+  L5:34 "{"
+  L6:7 ":"
+  L7:15 "("
+  ...
+
+variable -> variable+declaration: 24 units in 8 runs
+  L7:18 "v"
+  L12:5 "value_"
+  L13:15 "hits_"
+  L16:6 "raw"
+  L17:6 "lambda"
+  L17:23 "x"
+  ...
+
+variable -> type: 17 units in 9 runs
+  L4:20 "T"
+  L4:35 "N"
+  L5:26 "Base"
+  L5:31 "T"
+  L7:16 "T"
+  L9:39 "T"
+  ...
+
+type -> type+builtin: 12 units in 4 runs
+  L13:11 "int"
+  L17:19 "int"
+  L18:1 "int"
+  L18:26 "int"
+
+variable -> keyword: 9 units in 1 runs
+  L18:70 "co_return"
+
+meta -> string: 8 units in 1 runs
+  L2:10 "<vector>"
+
+variable -> function: 7 units in 2 runs
+  L7:44 "move"
+  L8:12 "Box"
+
+variable -> meta: 6 units in 2 runs
+  L7:39 "std"
+  L18:14 "std"
+
+operator -> punctuation: 6 units in 6 runs
+  L4:10 "<"
+  L4:40 ">"
+  L5:30 "<"
+  L5:32 ">"
+  L18:25 "<"
+  L18:29 ">"
+
+variable -> function+declaration: 6 units in 2 runs
+  L7:12 "Box"
+  L9:18 "get"
+
+variable -> punctuation: 4 units in 2 runs
+  L7:42 "::"
+  L18:17 "::"
+
+variable+declaration -> meta: 4 units in 1 runs
+  L3:11 "demo"
+
+variable+declaration -> function+declaration: 4 units in 1 runs
+  L18:5 "main"
+
+type -> meta: 3 units in 1 runs
+  L4:23 "std"
+
+variable+declaration -> type+declaration: 3 units in 1 runs
+  L5:7 "Box"
+
+type -> punctuation: 2 units in 1 runs
+  L4:26 "::"
+
+variable -> operator: 1 units in 1 runs
+  L8:11 "~"

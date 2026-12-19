@@ -18,10 +18,31 @@ import {
   "bobzhang/codemirror-lang/syntax/pig",
   "bobzhang/codemirror-lang/syntax/q",
   "bobzhang/codemirror-lang/syntax/solr",
+  "bobzhang/codemirror-lang/syntax/clike",
+  "bobzhang/codemirror-lang/syntax/rust",
+  "bobzhang/codemirror-lang/syntax/go",
+  "bobzhang/codemirror-lang/syntax/swift",
+  "bobzhang/codemirror-lang/syntax/python",
+  "bobzhang/codemirror-lang/syntax/shell",
+  "bobzhang/codemirror-lang/syntax/lua",
+  "bobzhang/codemirror-lang/syntax/ruby",
+  "bobzhang/codemirror-lang/syntax/perl",
+  "bobzhang/codemirror-lang/syntax/php",
+  "bobzhang/codemirror-lang/syntax/yaml",
+  "bobzhang/codemirror-lang/syntax/toml",
+  "bobzhang/codemirror-lang/syntax/xml",
+  "bobzhang/codemirror-lang/syntax/sql",
+  "bobzhang/codemirror-lang/syntax/dockerfile",
+  "bobzhang/codemirror-lang/syntax/diff",
+  "bobzhang/codemirror-lang/syntax/properties",
+  "bobzhang/codemirror-lang/syntax/css",
+  "bobzhang/codemirror-lang/syntax/javascript",
+  "bobzhang/codemirror-lang/syntax/jsx",
 }
 
 import {
   "bobzhang/codemirror-lang/syntax/languages",
+  "bobzhang/codemirror-lang/syntax/xml",
   "moonbitlang/core/cmp",
 } for "test"
 
