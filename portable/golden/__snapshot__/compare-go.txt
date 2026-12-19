@@ -1,0 +1,36 @@
+go: 104 of 152 non-blank units agree, 48 differ
+
+(gap) -> punctuation: 23 units in 20 runs
+  L6:10 "()"
+  L6:13 "{"
+  L7:7 "[]"
+  L7:12 "{"
+  L7:14 ","
+  L7:20 ","
+  ...
+
+variable -> function: 7 units in 1 runs
+  L10:7 "Println"
+
+variable -> meta: 4 units in 1 runs
+  L1:9 "main"
+
+variable -> function+declaration: 4 units in 1 runs
+  L6:6 "main"
+
+keyword -> type+builtin: 3 units in 1 runs
+  L7:9 "int"
+
+string -> escape: 2 units in 1 runs
+  L11:17 "\""
+
+(gap) -> operator: 2 units in 2 runs
+  L7:4 ":"
+  L8:11 ":"
+
+variable -> variable+declaration: 2 units in 2 runs
+  L7:2 "x"
+  L8:9 "y"
+
+number -> punctuation: 1 units in 1 runs
+  L10:6 "."

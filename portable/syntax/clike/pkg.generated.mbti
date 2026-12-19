@@ -1,0 +1,37 @@
+// Generated file, DON'T EDIT IT
+package "bobzhang/codemirror-lang/syntax/clike"
+
+import {
+  "bobzhang/codemirror-lang/syntax",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn mode(Dialect) -> @syntax.Mode[State]
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum Dialect {
+  C
+  Cpp
+  Java
+  CSharp
+  Kotlin
+  Scala
+  ObjectiveC
+  ObjectiveCpp
+  Dart
+  Glsl
+  NesC
+  Squirrel
+  Ceylon
+}
+
+#derive(Eq, Hash, @debug.Debug)
+type State
+
+// Type aliases
+
+// Traits

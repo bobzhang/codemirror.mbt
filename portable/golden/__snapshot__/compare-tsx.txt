@@ -1,0 +1,39 @@
+tsx: 229 of 367 non-blank units agree, 138 differ
+
+(gap) -> punctuation: 74 units in 49 runs
+  L2:31 ";"
+  L3:17 "{"
+  L3:24 ":"
+  L3:32 "[];"
+  L3:43 ":"
+  L3:45 "("
+  ...
+
+type -> type+builtin: 28 units in 5 runs
+  L3:26 "string"
+  L3:49 "string"
+  L3:60 "void"
+  L5:32 "string"
+  L9:61 "string"
+
+property -> function: 14 units in 3 runs
+  L5:24 "useMemo"
+  L5:59 "sort"
+  L8:15 "map"
+
+variable+declaration -> function+declaration: 7 units in 1 runs
+  L14:10 "generic"
+
+variable -> variable+declaration: 6 units in 3 runs
+  L3:46 "s"
+  L8:20 "item"
+  L8:26 "i"
+
+variable+declaration -> type+declaration: 5 units in 1 runs
+  L3:11 "Props"
+
+meta -> operator: 3 units in 1 runs
+  L5:49 "..."
+
+keyword -> operator: 1 units in 1 runs
+  L2:8 "*"
