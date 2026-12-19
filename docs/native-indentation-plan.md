@@ -272,57 +272,75 @@ Exact replay that rewrote the shared caches would also change later approximate 
 
 ### The exact cache
 
-- `Line::exact_after : ExactCheckpoint?` holds a state and `ahead`, the furthest line past its own that the mode asked for, found or not. The replay context counts that (`Context::tried_ahead`) beside CodeMirror's `max_look_ahead`, which stays as it was.
-- `Doc::exact : ExactCache` holds:
-  - `lines`: how many lines from `doc.first` are unchanged since the exact checkpoints among them were computed;
-  - the mode they were computed with;
-  - the largest `ahead` seen.
+- **Checkpoints and the cache:**
+  - `Line::exact_after : ExactCheckpoint?` holds a state and `ahead`: the furthest line past its own that the mode asked for, found or not. The replay context counts that in `Context::tried_ahead`, beside CodeMirror's `max_look_ahead`, which stays as it was.
+  - `Doc::exact : ExactCache` holds:
+    - `lines`: how many lines from `doc.first` are unchanged since the exact checkpoints among them were computed;
+    - the mode and tab size they were computed with;
+    - an edit counter and an "updating" flag.
 - **Validity:** a checkpoint after line `first + k` is valid when `k + ahead < lines`. Positions relative to `first` make renumbering harmless.
-- **Invalidation** happens in `update_doc`, the one place text changes, whatever hosts the document. An edit at line `e`:
-  - lowers `lines` to `e - first`;
-  - drops each checkpoint below `e` that looked ahead to `e` or past it (at most `ahead` lines are checked).
+- **Invalidation** happens in `update_doc`, the one place text changes, whatever hosts the document:
+  - an edit at line `e` lowers `lines` to `e - first`;
+  - a checkpoint below `e` that looked ahead to `e` is then invalid too.
   
-  So no later replay can make a stale checkpoint valid again. `update_line` clears the changed line's checkpoint. `reset_highlighting` and a change of mode (checked by identity, so a bare `set_mode` counts) empty `lines`.
+  It cannot become valid again without being recomputed. A replay carries the lookahead on (`tried_ahead` counts down line by line, also from the checkpoint it starts at), so every checkpoint between a line and the line it looked ahead to reads that line too. A replay past the edit therefore starts below all of them and rewrites them.
+- **Other resets:**
+  - `update_line` clears the changed line's checkpoint;
+  - `reset_highlighting` clears them all and empties the cache;
+  - so does a change of mode (checked by identity, so a bare `set_mode` counts) or of tab size.
+  - A host that changes what a mode does without a new `Mode` (registering an inner mode, say) calls `reset_highlighting`, as the highlighter needs too.
+- **Independent copies:** a checkpoint is only safe if `ModeState::copy` shares nothing mutable. CodeMirror's modes may copy shallowly (Go shares its contexts), so `Mode::independent_copies` (default false) says it holds. For other modes the exact query replays from `doc.first` every time and caches nothing: still exact, never stale. Phase 4's native adapter sets it, since engine states are values.
+- **Reentrancy:** a replay publishes its checkpoints only at the end, and only if no edit happened during it (a tokenizer or callback editing the document) and `update_doc` was not mid-change (a height callback querying).
 - **`exact_state_before(doc, cfg, n)`:**
   - searches back from `min(n, first + lines)` for a valid checkpoint, or else starts at `doc.first` with the start state;
   - replays every line in full, saving a checkpoint every fifth line and before `n`, and clearing the rest;
   - raises `lines` to `n - first`.
-  
-  This is sound because the replay started from a valid state and rewrote every line after it, and invalidation already removed every checkpoint below that read a changed line.
-- **What it leaves alone:** the approximate and precise paths, `state_after`, both frontiers and the worker. They behave exactly as before, because the only shared change is a counter they never read. Phase 4's smart indent calls the exact query for modes that answer `indent_decision`.
+- **What it leaves alone:** the approximate and precise paths, `state_after`, both frontiers and the worker. They behave exactly as before, and a test runs the same random steps on two documents, one also taking exact queries, and compares every line's saved state, styles and both frontiers.
 - **Cost:**
   - the first exact query in a document replays from its first line, as `precise` does;
-  - after an edit, a query replays from the nearest checkpoint below the edit, at most five lines back;
+  - after an edit, a query replays from the nearest checkpoint below the edit that did not look ahead to it;
   - the backward search starts at the trusted prefix, so it does not walk the untrusted lines.
 
 ### Tests
 
-The tests are white-box, in `model`, over a toy mode:
+The tests are white-box, in `model`, over toy modes.
 - **The mode:**
-  - its state is a checksum of every line it read;
-  - a line starting with `>` also folds in the line two below it, so lookahead changes the answer;
+  - its state is a checksum of every line it read and of each line's indentation column, which depends on the tab size;
+  - a line starting with `>` also folds in the line two below it;
   - a counter counts tokenizer calls.
 - **The oracle:**
   - every checkpoint the exact query would trust holds the state a replay from `doc.first` gives;
   - the exact answer at a random line matches that replay.
 - **The scenarios:**
-  - **Cold reads:** an approximate read still guesses (unchanged), while exact does not.
-  - **Precise:** precise still trusts a guessed state under a raised frontier (unchanged), while exact does not.
-  - **Edits:** an edit, then approximate warming over the stale states after it, then exact.
-  - **Long lines:** long lines skipped offscreen and restored on screen, then exact across them.
-  - **Lookahead resurrection:** Codex's sequence.
-  - **Lookahead past the end:** a line appended where the lookahead found nothing.
+  - **Unchanged behaviour:**
+    - cold reads still guess;
+    - precise still trusts a guessed state under a raised frontier, while exact does not;
+    - with and without exact queries, the shared caches and frontiers come out identical over random steps.
+  - **Edits:**
+    - an edit, then approximate warming over the stale states after it, then exact;
+    - undo, redo and `reset_highlighting`.
+  - **Long lines:** skipped offscreen and restored on screen, then exact across them.
+  - **Lookahead:**
+    - an edit inside a checkpoint's lookahead, then a replay past it;
+    - a replay that starts from a checkpoint inherits its lookahead;
+    - a lookahead past the end, then a line appended.
   - **Renumbering:** a linked document renumbered down and up by its parent, then edited.
-  - **Mode change:** a new mode set without `reset_highlighting`.
-  - **Cost:**
-    - after an edit at line 4,000 of 5,000, the query before line 4,001 tokenizes at most 6 lines;
-    - the shared frontier is untouched.
-  - **Random orders:** 40 seeds of 40 random steps over edits, approximate and precise reads, styling, worker slices, token queries and exact queries, with the oracle checked after each step.
+  - **Keys:** a new mode without `reset_highlighting`, and a new tab size.
+  - **Copies:** a mode whose copies share state is replayed from the first line and caches nothing.
+  - **Reentrancy:**
+    - a query from `update_doc`'s height callback;
+    - a tokenizer that edits an earlier line mid-replay.
+  - **Cost:** after an edit at line 4,000 of 5,000, the query before line 4,001 tokenizes at most 6 lines.
+  - **Random orders:** 40 seeds of 40 random steps over edits, approximate and precise reads, styling, worker slices, token queries and exact queries.
 - **Mutation checks:** removing any one guard fails a test:
-  - dropping checkpoints that looked ahead to an edit;
+  - invalidation in `update_doc`;
   - counting lookups that found nothing;
-  - the mode check;
-  - invalidation in `update_doc`.
+  - inheriting a checkpoint's lookahead;
+  - the mode key;
+  - the tab-size key;
+  - the copy capability;
+  - the edit counter;
+  - the updating flag.
 - The existing editor and model suites pass unchanged on every backend.
 
 ## Verification

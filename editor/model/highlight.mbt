@@ -673,12 +673,13 @@ pub fn retreat_frontier(doc : Doc, n : Int32) -> Unit {
 pub fn Doc::reset_highlighting(self : Doc) -> Unit {
   self.iter_all(line => {
     line.set_state_after(None)
+    line.exact_after = None
     line.set_styles(None)
     false
   })
   self.set_mode_frontier(self.first)
   self.set_highlight_frontier(self.first)
-  self.exact.lines = 0
+  self.exact.empty()
 }
 
 ///|

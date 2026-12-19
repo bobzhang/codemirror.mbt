@@ -42,6 +42,10 @@ let token_calls : Ref[Int32] = { val: 0, }
 ///|
 impl @mode.ModeState for Sum with fn token(self, stream) {
   token_calls.val += 1
+  if stream.sol() {
+    // Columns depend on the tab size.
+    self.mix(stream.indentation().to_string())
+  }
   if stream.sol() && stream.peek() == Some(">") {
     self.mix(stream.look_ahead(2).unwrap_or("<none>"))
   }
@@ -52,7 +56,7 @@ impl @mode.ModeState for Sum with fn token(self, stream) {
 
 ///|
 fn sum_mode(seed~ : UInt32 = 7) -> @mode.Mode {
-  @mode.Mode::new("sum", _ => { sum: seed, })
+  @mode.Mode::new("sum", _ => { sum: seed, }, independent_copies=true)
 }
 
 ///|
@@ -110,7 +114,9 @@ fn check_exact(
   what : String,
 ) -> Unit raise {
   let oracle = replayed(doc, cfg)
-  if doc.exact.mode is Some(m) && physical_equal(m, doc.mode) {
+  if doc.exact.mode is Some(m) &&
+    physical_equal(m, doc.mode) &&
+    doc.exact.tab_size == cfg.tab_size {
     for at in doc.first..<(doc.first + doc.size()) {
       match get_line(doc, at).exact_after {
         Some(checkpoint) if exact_valid(doc, at, checkpoint) =>
@@ -221,7 +227,7 @@ test "an edit inside a checkpoint's lookahead, then a replay past it" {
   check_exact(doc, cfg, 5, "after line 4")
   assert_true(get_line(doc, 4).exact_after is Some({ ahead: 2, .. }))
   doc.replace_range("changed ", Pos::new(6, 0))
-  assert_true(get_line(doc, 4).exact_after is None)
+  assert_true(!exact_valid(doc, 4, get_line(doc, 4).exact_after.unwrap()))
   check_exact(doc, cfg, 9, "past the edit")
   check_exact(doc, cfg, 5, "after line 4 again")
 }
@@ -362,4 +368,246 @@ test "random orders of edits, reads, styling, slices and exact queries" {
       )
     }
   }
+}
+
+///|
+/// A state whose copies share a counter, as some CodeMirror modes share
+/// mutable parts between copies (Go's contexts).
+priv struct Shared {
+  count : Ref[Int32]
+  mut sum : UInt32
+}
+
+///|
+impl @mode.ModeState for Shared with fn copy(self) {
+  { count: self.count, sum: self.sum, }
+}
+
+///|
+impl @mode.ModeState for Shared with fn get(self, key) {
+  match key {
+    "sum" => Json::string(self.sum.to_string())
+    _ => Json::null()
+  }
+}
+
+///|
+impl @mode.ModeState for Shared with fn token(self, stream) {
+  stream.skip_to_end()
+  self.count.val += 1
+  self.sum = self.sum * 31 + stream.current().length().reinterpret_as_uint()
+  None
+}
+
+///|
+test "a mode with shared copies is replayed from the first line each time" {
+  let doc = Doc::new(numbered(50))
+  doc.set_mode(@mode.Mode::new("shared", _ => { count: { val: 0, }, sum: 1, }))
+  let cfg = checkpoint_config()
+  check_exact(doc, cfg, 30, "first")
+  check_exact(doc, cfg, 40, "second")
+  assert_true(get_line(doc, 29).exact_after is None)
+}
+
+///|
+test "the tab size keys the checkpoints" {
+  let doc = Doc::new(
+    numbered(20, at=i => if i % 3 == 0 { Some("\tx") } else { None }),
+  )
+  doc.set_mode(sum_mode())
+  check_exact(doc, { ..checkpoint_config(), tab_size: 4, }, 15, "tab 4")
+  check_exact(doc, { ..checkpoint_config(), tab_size: 8, }, 15, "tab 8")
+}
+
+///|
+test "a query during update_doc, from its height callback, publishes nothing" {
+  let doc = Doc::new("a\nb\nc\nd")
+  doc.set_mode(sum_mode())
+  let cfg = checkpoint_config()
+  check_exact(doc, cfg, 4, "before")
+  // Delete the first line; the callback asks while lines are half moved.
+  let change = ChangeObj::new(Pos::new(0, 0), Pos::new(1, 0), ["", ""])
+  update_doc(
+    doc,
+    change,
+    None,
+    Some(_ => {
+      ignore(exact_state_before(doc, cfg, 3))
+      1.0
+    }),
+  )
+  check_exact(doc, cfg, 3, "after")
+}
+
+///|
+/// Run once by the `Editing` tokenizer when it reads a line `EDIT`.
+let edit_hook : Ref[(() -> Unit)?] = { val: None, }
+
+///|
+priv struct Editing {
+  mut total : UInt32
+}
+
+///|
+impl @mode.ModeState for Editing with fn copy(self) {
+  { total: self.total, }
+}
+
+///|
+impl @mode.ModeState for Editing with fn get(self, key) {
+  match key {
+    "sum" => Json::string(self.total.to_string())
+    _ => Json::null()
+  }
+}
+
+///|
+impl @mode.ModeState for Editing with fn token(self, stream) {
+  stream.skip_to_end()
+  let text = stream.current()
+  if text == "EDIT" && edit_hook.val is Some(hook) {
+    edit_hook.val = None
+    hook()
+  }
+  for c in text {
+    self.total = self.total * 31 + c.to_int().reinterpret_as_uint()
+  }
+  self.total = self.total * 31 + 10
+  None
+}
+
+///|
+test "a tokenizer that edits the document mid-replay publishes nothing" {
+  let doc = Doc::new(
+    numbered(30, at=i => if i == 20 { Some("EDIT") } else { None }),
+  )
+  doc.set_mode(
+    @mode.Mode::new("editing", _ => { total: 3, }, independent_copies=true),
+  )
+  let cfg = checkpoint_config()
+  // Reading line 20 changes line 2, which the replay has already passed.
+  edit_hook.val = Some(() => doc.replace_range("changed ", Pos::new(2, 0)))
+  ignore(exact_state_before(doc, cfg, 25))
+  assert_eq(doc.exact.lines, 0)
+  check_exact(doc, cfg, 25, "after")
+}
+
+///|
+test "undo, redo and reset_highlighting" {
+  let doc = Doc::new(
+    numbered(40, at=i => if i == 7 { Some(">look") } else { None }),
+  )
+  doc.set_mode(sum_mode())
+  let cfg = checkpoint_config()
+  check_exact(doc, cfg, 40, "start")
+  doc.replace_range("x\ny\n", Pos::new(8, 0))
+  check_exact(doc, cfg, 40, "edit")
+  doc.undo()
+  check_exact(doc, cfg, 40, "undo")
+  doc.redo()
+  check_exact(doc, cfg, 40, "redo")
+  doc.reset_highlighting()
+  assert_true(get_line(doc, 5).exact_after is None)
+  check_exact(doc, cfg, 20, "reset")
+}
+
+///|
+/// What the highlighter keeps: every line's saved state and styles, and
+/// the frontiers.
+fn shared_caches(doc : Doc) -> String {
+  let out = StringBuilder()
+  out.write_string("\{doc.mode_frontier} \{doc.highlight_frontier}\n")
+  for n in doc.first..<(doc.first + doc.size()) {
+    let line = get_line(doc, n)
+    match line.state_after {
+      Some(s) => out.write_string("\{sum_of(s.state)}/\{s.look_ahead}")
+      None => out.write_string("-")
+    }
+    match line.styles {
+      Some(st) => out.write_string(" \{st.ends} \{st.styles}")
+      None => ()
+    }
+    out.write_string("\n")
+  }
+  out.to_string()
+}
+
+///|
+test "exact queries leave the highlighter's caches and frontiers as they were" {
+  for seed in 1U..<=20U {
+    let with_exact = { seed, }
+    let without = { seed, }
+    let a = Doc::new(
+      numbered(200, at=i => if i % 23 == 5 { Some(">p") } else { None }),
+    )
+    let b = Doc::new(
+      numbered(200, at=i => if i % 23 == 5 { Some(">p") } else { None }),
+    )
+    a.set_mode(sum_mode())
+    b.set_mode(sum_mode())
+    for step in 0..<30 {
+      for pair in [(a, with_exact), (b, without)] {
+        let (doc, rng) = pair
+        let size = doc.size()
+        let n = rng.below(size + 1)
+        let from = rng.below(size)
+        let cfg = checkpoint_config(
+          view_from=from,
+          view_to=from + rng.below(30),
+        )
+        match rng.below(5) {
+          0 => doc.replace_range("e\{step} ", Pos::new(rng.below(size), 0))
+          1 => ignore(state_before(doc, cfg, n))
+          2 => ignore(state_before(doc, cfg, n, precise=true))
+          3 => {
+            let budget = rng.below(40)
+            let mut done = 0
+            ignore(
+              highlight_slice(doc, cfg, n, () => {
+                done += 1
+                done > budget
+              }),
+            )
+          }
+          _ =>
+            if n < size {
+              ignore(
+                get_line_styles(
+                  doc,
+                  cfg,
+                  get_line(doc, n),
+                  Some(doc.highlight_frontier),
+                ),
+              )
+            }
+        }
+      }
+      // Only `a` sees exact queries.
+      ignore(
+        exact_state_before(
+          a,
+          checkpoint_config(),
+          with_exact.below(a.size() + 1),
+        ),
+      )
+      ignore(without.below(b.size() + 1))
+      assert_eq(shared_caches(a), shared_caches(b))
+    }
+  }
+}
+
+///|
+test "a replay from a checkpoint carries its lookahead on" {
+  // Line 5 reads line 7. A replay that starts after line 5's checkpoint
+  // must count that dependency for the checkpoints it saves (after 6).
+  let doc = Doc::new(
+    numbered(14, at=i => if i == 5 { Some(">peek") } else { None }),
+  )
+  doc.set_mode(sum_mode())
+  let cfg = checkpoint_config()
+  check_exact(doc, cfg, 13, "all")
+  check_exact(doc, cfg, 7, "from line 5's checkpoint")
+  assert_true(get_line(doc, 6).exact_after is Some({ ahead: 1, .. }))
+  doc.replace_range("changed ", Pos::new(7, 0))
+  check_exact(doc, cfg, 8, "after the edit")
 }

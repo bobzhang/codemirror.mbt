@@ -107,6 +107,7 @@ pub(all) struct Mode {
   has_state : Bool
   has_inner_mode : Bool
   has_indent : Bool
+  independent_copies : Bool
   mut electric_chars : String?
   mut electric_input : ElectricInput?
   mut line_comment : String?
@@ -121,7 +122,7 @@ pub(all) struct Mode {
   stream_funcs : Map[String, (StringStream, &ModeState) -> @json.Json]
 }
 pub fn Mode::get_prop(Self, String) -> @json.Json?
-pub fn Mode::new(String, (Int32) -> &ModeState, has_state? : Bool, has_inner_mode? : Bool, has_indent? : Bool, electric_chars? : String, electric_input? : ElectricInput, line_comment? : String, block_comment_start? : String, block_comment_end? : String, block_comment_lead? : String, block_comment_continue? : String, flatten_spans? : Bool, helper_type? : String, props? : Map[String, @json.Json]) -> Self
+pub fn Mode::new(String, (Int32) -> &ModeState, has_state? : Bool, has_inner_mode? : Bool, has_indent? : Bool, independent_copies? : Bool, electric_chars? : String, electric_input? : ElectricInput, line_comment? : String, block_comment_start? : String, block_comment_end? : String, block_comment_lead? : String, block_comment_continue? : String, flatten_spans? : Bool, helper_type? : String, props? : Map[String, @json.Json]) -> Self
 pub fn Mode::stateless(String, (StringStream) -> String?) -> Self
 
 pub(all) struct ModeConfig {

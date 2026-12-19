@@ -184,6 +184,11 @@ pub(all) struct Mode {
   has_inner_mode : Bool
   /// Whether the mode can compute indentation.
   has_indent : Bool
+  /// Whether `ModeState::copy` gives a state that shares nothing mutable
+  /// with the original, inner modes' states included, so that a saved copy
+  /// cannot change. CodeMirror's modes may copy shallowly (Go shares its
+  /// contexts); the exact query caches states only for modes that say so.
+  independent_copies : Bool
   mut electric_chars : String?
   mut electric_input : ElectricInput?
   mut line_comment : String?
@@ -209,6 +214,7 @@ pub fn Mode::new(
   has_state~ : Bool = true,
   has_inner_mode~ : Bool = false,
   has_indent~ : Bool = false,
+  independent_copies~ : Bool = false,
   electric_chars? : String,
   electric_input? : ElectricInput,
   line_comment? : String,
@@ -226,6 +232,7 @@ pub fn Mode::new(
     has_state,
     has_inner_mode,
     has_indent,
+    independent_copies,
     electric_chars,
     electric_input,
     line_comment,

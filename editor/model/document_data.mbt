@@ -45,7 +45,7 @@ pub fn update_doc(
   }
   let from = change.from
   let to = change.to
-  exact_changed(doc, if change.full { doc.first } else { from.line })
+  exact_update_started(doc, if change.full { doc.first } else { from.line })
   let first_line = get_line(doc, from.line)
   let last_line = get_line(doc, to.line)
   let last_spans = spans_for(text.length() - 1)
@@ -92,6 +92,7 @@ pub fn update_doc(
       doc.insert(from.line + 1, added)
     }
   }
+  exact_update_finished(doc)
   signal_later(doc.emitter, "change", [DocArg(doc), Change(change)])
 }
 
