@@ -1,0 +1,47 @@
+lua: 105 of 171 non-blank units agree, 66 differ
+
+(gap) -> punctuation: 16 units in 12 runs
+  L4:17 "("
+  L4:19 ","
+  L4:21 "...)"
+  L8:22 "("
+  L8:32 ")"
+  L11:7 "{"
+  ...
+
+type+builtin -> function: 11 units in 2 runs
+  L8:17 "floor"
+  L13:14 "format"
+
+type+builtin -> variable+builtin: 10 units in 2 runs
+  L8:12 "math"
+  L13:7 "string"
+
+(gap) -> operator: 7 units in 5 runs
+  L5:11 "="
+  L6:10 ".."
+  L6:22 ".."
+  L8:25 "+"
+  L11:5 "="
+
+variable -> comment: 7 units in 1 runs
+  L3:1 "comment"
+
+type+builtin -> function+builtin: 5 units in 1 runs
+  L13:1 "print"
+
+(gap) -> comment: 4 units in 1 runs
+  L3:9 "]==]"
+
+string -> escape: 2 units in 1 runs
+  L6:17 "\""
+
+type+builtin -> punctuation: 2 units in 2 runs
+  L8:16 "."
+  L13:13 "."
+
+variable -> function+declaration: 1 units in 1 runs
+  L4:16 "f"
+
+variable -> variable+declaration: 1 units in 1 runs
+  L5:9 "s"

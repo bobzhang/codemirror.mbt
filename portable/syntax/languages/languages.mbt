@@ -4,6 +4,12 @@ fn canonical(name : String) -> String? {
     "moonbit" | "mbt" => Some("moonbit")
     "markdown" | "md" => Some("markdown")
     "gfm" => Some("gfm")
+    "python" | "py" | "python3" | "py3" => Some("python")
+    "shell" | "sh" | "bash" | "zsh" => Some("shell")
+    "lua" => Some("lua")
+    "ruby" | "rb" => Some("ruby")
+    "perl" | "pl" | "pm" => Some("perl")
+    "php" => Some("php")
     "yaml" | "yml" => Some("yaml")
     "toml" => Some("toml")
     "xml" | "xsl" | "xslt" | "xsd" | "svg" | "rss" | "plist" => Some("xml")
@@ -52,6 +58,12 @@ pub fn tokenizer(name : String) -> @syntax.Tokenizer? {
   guard canonical(name) is Some(key) else { return None }
   let tokenizer = match key {
     "moonbit" => @moonbit.mode(resolve=tokenizer).tokenizer()
+    "python" => @python.mode().tokenizer()
+    "shell" => @shell.mode().tokenizer()
+    "lua" => @lua.mode().tokenizer()
+    "ruby" => @ruby.mode().tokenizer()
+    "perl" => @perl.mode().tokenizer()
+    "php" => @php.mode().tokenizer()
     "markdown" => @markdown.mode(resolve=tokenizer).tokenizer()
     "yaml" => @yaml.mode().tokenizer()
     "toml" => @toml.mode().tokenizer()
@@ -91,11 +103,12 @@ pub fn tokenizer(name : String) -> @syntax.Tokenizer? {
 ///|
 /// The names `tokenizer` accepts.
 pub let names : ReadOnlyArray[String] = [
-  "moonbit", "mbt", "markdown", "md", "gfm", "yaml", "yml", "toml", "xml", "xsl",
-  "xslt", "xsd", "svg", "rss", "plist", "html", "htm", "xhtml", "dockerfile", "docker",
-  "diff", "patch", "properties", "ini", "sql", "mysql", "mariadb", "sqlite", "postgres",
-  "postgresql", "pgsql", "mssql", "tsql", "plsql", "hive", "cassandra", "cql", "gql",
-  "greenplum", "sparksql", "esper", "trino", "css", "scss", "less", "javascript",
-  "js", "mjs", "cjs", "ecmascript", "node", "typescript", "ts", "mts", "cts", "json",
-  "jsonld", "json-ld", "jsx", "tsx",
+  "moonbit", "mbt", "markdown", "md", "gfm", "python", "py", "python3", "py3", "shell",
+  "sh", "bash", "zsh", "lua", "ruby", "rb", "perl", "pl", "pm", "php", "yaml", "yml",
+  "toml", "xml", "xsl", "xslt", "xsd", "svg", "rss", "plist", "html", "htm", "xhtml",
+  "dockerfile", "docker", "diff", "patch", "properties", "ini", "sql", "mysql", "mariadb",
+  "sqlite", "postgres", "postgresql", "pgsql", "mssql", "tsql", "plsql", "hive",
+  "cassandra", "cql", "gql", "greenplum", "sparksql", "esper", "trino", "css", "scss",
+  "less", "javascript", "js", "mjs", "cjs", "ecmascript", "node", "typescript", "ts",
+  "mts", "cts", "json", "jsonld", "json-ld", "jsx", "tsx",
 ]
