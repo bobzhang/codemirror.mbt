@@ -1,9 +1,35 @@
 # JavaScript, TypeScript, JSON and JSON-LD
 
 `mode(dialect~)` builds JavaScript (`JavaScript`), TypeScript
-(`TypeScript`), JSON (`Json`) or JSON-LD (`JsonLd`) as a `Mode[State]`.
+(`TypeScript`), JSON as JavaScript reads it (`Json`) or JSON-LD (`JsonLd`)
+as a `Mode[State]`. `json()` builds strict JSON as a `Mode[Bool]`.
 Registered names: `javascript` (`js`, `mjs`, `cjs`, `ecmascript`, `node`),
-`typescript` (`ts`, `mts`, `cts`), `json`, `jsonld` (`json-ld`).
+`typescript` (`ts`, `mts`, `cts`), `json` (`jsonl`, `ndjson`), strict;
+`jsonc` (`json5`), with comments; `jsonld` (`json-ld`).
+
+## Strict JSON
+
+`json` follows RFC 8259, one line at a time:
+
+- **Line-local:** a JSON string cannot span lines and there are no comments. An unterminated `"` or a stray `/*` colours its own line only. In JSON Lines, one bad record never colours the records after it.
+- **Invalid:** anything JSON does not allow:
+  - `//` and `/* */`;
+  - bare words such as `bad` or `trueish`;
+  - numbers such as `01`, `1.`, `.5` or `0x1`;
+  - unknown escapes;
+  - raw control characters in strings.
+- **Tokens:**
+  - a string followed by `:` on the same line is a property, and every other string is a string;
+  - valid escapes are escapes;
+  - a number, its `-` included, is a number;
+  - `true`, `false` and `null` are atoms;
+  - brackets, `,` and `:` are punctuation.
+- **openseek:** `json_test.mbt` carries openseek's strict JSON lexer tests. They agree with openseek under the mapping Identifier → variable, Delimiter → punctuation, Constant → atom, with three deliberate differences:
+  - a key is a property, not a string;
+  - an escape is its own token;
+  - a character JSON does not allow, such as `/` or `🌟`, is invalid, not punctuation.
+
+`jsonc` and `json5` keep the JavaScript reading, with comments; it is also what the comparison below measures.
 
 The state is a stack of open brackets, each saying what it holds: a block,
 a class body, an enum body, an object literal, an object type, a
@@ -112,3 +138,30 @@ Every difference below is intended.
 CodeMirror also marked local variables (`variable-2`) apart from globals.
 Both map to `variable`, so scope tracking has no visible effect and the
 native mode does not track scopes.
+
+## openseek's lexer cases
+
+`openseek_cases_test.mbt` holds every case of openseek's JavaScript lexer
+tests (`editor/syntax/lang_javascript/lexer_test.mbt`): 5 tests, three
+token streams rendered as one `start-end tag text` line per token in
+document offsets, and two checks of the state between lines.
+
+openseek's tags map to ours as follows: `Keyword` → `keyword`;
+`Identifier`, `Variable` → `variable`; `String` → `string`; `Number` →
+`number`; `Comment` → `comment`; `CommentDoc` → `comment+doc`;
+`Punctuation`, `Delimiter` → `punctuation`; `Operator` → `operator`;
+`Type` → `type`; `Function` → `function`; `Constant` →
+`variable+builtin+readonly` or `number`; `StringEscape` → `escape`;
+`Regexp` → `regexp`; `Invalid` → `invalid`; `Plain` → no token. Declared
+names add `declaration` here (`function start`, the parameter `name`,
+`const greeting`, `var x`), which is finer, not a difference.
+
+Every span and type agrees but these, all intended; no lexer fix was
+needed:
+
+| Source | openseek | Here | Why |
+| --- | --- | --- | --- |
+| `new Map(` | `Type` | `function` | A name before `(` is a call, capitalized or not |
+| `${`, `}` in a template | `StringEscape` | `punctuation` | They delimit code, not text |
+| `user.name` | `Identifier` `name` | `property` `name` | A name after `.` is a property |
+| The state tests | `push_mode` and `physical_equal` on `TokenizerState` | equality of the states `tokenize_lines` returns | This API has neither; the checks are the same: inside a template after its first line, back to the start after the closing `` ` ``, unchanged across a plain line |
