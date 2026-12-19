@@ -17,10 +17,6 @@ pub fn mode() -> @syntax.Mode[State] {
 }
 
 ///|
-/// The Clojure mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
 /// The state between two lines.
 #derive(Eq, Hash, Debug)
 struct State {

@@ -1,6 +1,6 @@
 ///|
 fn show(source : String) -> String {
-  @syntax.render(source, @erlang.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @erlang.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|

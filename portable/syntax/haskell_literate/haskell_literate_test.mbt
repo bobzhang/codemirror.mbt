@@ -1,6 +1,9 @@
 ///|
 fn show(source : String) -> String {
-  @syntax.render(source, @haskell_literate.tokenizer.tokenize(source)[:])
+  @syntax.render(
+    source,
+    @haskell_literate.mode().tokenizer().tokenize(source)[:],
+  )
 }
 
 ///|

@@ -1,6 +1,6 @@
 ///|
 fn show(source : String) -> String {
-  @syntax.render(source, @commonlisp.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @commonlisp.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|

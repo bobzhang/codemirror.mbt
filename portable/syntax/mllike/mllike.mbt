@@ -21,10 +21,6 @@ pub fn mode(dialect~ : Dialect = OCaml) -> @syntax.Mode[State] {
 }
 
 ///|
-/// The OCaml mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
 /// Which language of the family to highlight.
 #derive(Eq, Hash, Debug)
 pub(all) enum Dialect {

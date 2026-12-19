@@ -1,6 +1,6 @@
 ///|
 fn show(source : String) -> String {
-  @syntax.render(source, @julia.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @julia.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|

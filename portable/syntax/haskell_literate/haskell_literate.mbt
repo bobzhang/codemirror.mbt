@@ -2,18 +2,18 @@
 /// Literate Haskell as a `Mode[State]`. Code is either a Bird-style line
 /// that starts with `>`, or a line between `\begin{code}` and `\end{code}`.
 /// Everything else is prose, styled as a comment. Code lines run the
-/// Haskell mode, whose state carries over the prose between them.
+/// Haskell mode, whose state carries over the prose between them. Each mode
+/// builds its own Haskell tokenizer.
 pub fn mode() -> @syntax.Mode[State] {
+  let haskell = @haskell.mode().tokenizer()
   @syntax.Mode::new(
     "haskell-literate",
-    initial={ latex_code: false, haskell: @haskell.tokenizer.initial, },
-    tokenize_line~,
+    initial={ latex_code: false, haskell: haskell.initial, },
+    tokenize_line=(line, state, sink) => {
+      tokenize_line(haskell, line, state, sink)
+    },
   )
 }
-
-///|
-/// The literate Haskell mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
 
 ///|
 /// The state between two lines.
@@ -33,6 +33,7 @@ let meta : @syntax.Tag = @syntax.Tag::new(Meta)
 
 ///|
 fn tokenize_line(
+  haskell : @syntax.Tokenizer,
   line : StringView,
   state : State,
   sink : @syntax.TokenSink,
@@ -43,7 +44,7 @@ fn tokenize_line(
       sink.push(0, n, meta)
       return { ..state, latex_code: false, }
     }
-    let haskell = sink.embed(0, @haskell.tokenizer, line, state.haskell)
+    let haskell = sink.embed(0, haskell, line, state.haskell)
     return { ..state, haskell, }
   }
   if line.has_prefix("\\begin{code}") {
@@ -54,7 +55,7 @@ fn tokenize_line(
     sink.push(0, 1, meta)
     // The bird track stands for a space: `> f x` has `f` at column 0.
     let at = if line is [_, ' ', ..] { 2 } else { 1 }
-    let haskell = sink.embed(at, @haskell.tokenizer, line[at:], state.haskell)
+    let haskell = sink.embed(at, haskell, line[at:], state.haskell)
     return { ..state, haskell, }
   }
   sink.push(0, n, comment)

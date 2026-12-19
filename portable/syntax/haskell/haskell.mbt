@@ -13,10 +13,6 @@ pub fn mode() -> @syntax.Mode[State] {
 }
 
 ///|
-/// The Haskell mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
 /// The state between two lines.
 #derive(Eq, Hash, Debug)
 enum State {

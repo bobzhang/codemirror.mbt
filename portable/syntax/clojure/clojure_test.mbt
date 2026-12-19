@@ -1,6 +1,6 @@
 ///|
 fn show(source : String) -> String {
-  @syntax.render(source, @clojure.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @clojure.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|

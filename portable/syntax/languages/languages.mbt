@@ -1,9 +1,4 @@
 ///|
-/// Tokenizers built so far, by canonical name. Each language is built once,
-/// so a fence that names it shares its interned states.
-let built : Map[String, @syntax.Tokenizer] = Map([])
-
-///|
 fn canonical(name : String) -> String? {
   match name.to_lower() {
     "moonbit" | "mbt" => Some("moonbit")
@@ -26,32 +21,33 @@ fn canonical(name : String) -> String? {
 }
 
 ///|
-/// The tokenizer for a language name or alias, ASCII case-insensitive, or
-/// `None` for a language without a native mode yet. Markdown fences resolve
-/// their languages here too.
+/// A new tokenizer for a language name or alias, ASCII case-insensitive, or
+/// `None` for a language without a native mode yet. Markdown fences and
+/// MoonBit's `// language` blocks resolve their languages here too.
+///
+/// Each call builds a new tokenizer with its own table of interned states,
+/// and the languages it embeds are built for it alone. Give each document
+/// its own tokenizer and drop it with the document, so the states a
+/// document produced do not outlive it.
 pub fn tokenizer(name : String) -> @syntax.Tokenizer? {
   guard canonical(name) is Some(key) else { return None }
-  if built.get(key) is Some(tokenizer) {
-    return Some(tokenizer)
-  }
   let tokenizer = match key {
-    "moonbit" => @moonbit.tokenizer
-    "haskell" => @haskell.tokenizer
-    "haskell-literate" => @haskell_literate.tokenizer
-    "elm" => @elm.tokenizer
-    "ocaml" => @mllike.tokenizer
+    "moonbit" => @moonbit.mode(resolve=tokenizer).tokenizer()
+    "haskell" => @haskell.mode().tokenizer()
+    "haskell-literate" => @haskell_literate.mode().tokenizer()
+    "elm" => @elm.mode().tokenizer()
+    "ocaml" => @mllike.mode().tokenizer()
     "fsharp" => @mllike.mode(dialect=FSharp).tokenizer()
     "sml" => @mllike.mode(dialect=SML).tokenizer()
-    "erlang" => @erlang.tokenizer
-    "clojure" => @clojure.tokenizer
-    "scheme" => @scheme.tokenizer
-    "commonlisp" => @commonlisp.tokenizer
-    "julia" => @julia.tokenizer
-    "r" => @r.tokenizer
+    "erlang" => @erlang.mode().tokenizer()
+    "clojure" => @clojure.mode().tokenizer()
+    "scheme" => @scheme.mode().tokenizer()
+    "commonlisp" => @commonlisp.mode().tokenizer()
+    "julia" => @julia.mode().tokenizer()
+    "r" => @r.mode().tokenizer()
     "markdown" => @markdown.mode(resolve=tokenizer).tokenizer()
     _ => @markdown.mode(gfm=true, resolve=tokenizer).tokenizer()
   }
-  built[key] = tokenizer
   Some(tokenizer)
 }
 
