@@ -299,6 +299,291 @@ test "an indented Markdown fence reads ahead without its indentation" {
   )
 }
 
+// Functional and Lisp-family languages: nested block comments, whose depth
+// lives in the state, and strings that span lines.
+
+///|
+let haskell_text : String =
+  #|module Main where
+  #|{- a {- nested -} comment -}
+  #|main :: IO ()
+  #|main = do
+  #|  putStrLn "a gap \
+  #|    \continues"
+  #|  print 1
+  #|-- end
+
+///|
+test "haskell re-tokenizes nested comments and string gaps" {
+  let counts = check("haskell", haskell_text, [
+    // Unbalancing the nesting comments out the rest of the document.
+    (1, 2, "{- a {- nested comment -}"),
+    // Closing the outer level again restores it.
+    (1, 2, "{- a {- nested -} -} -}"),
+    // Breaking the gap ends the string on its line.
+    (4, 5, "  putStrLn \"a gap\""),
+    // A pragma that never closes.
+    (0, 0, "{-# LANGUAGE GADTs"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[7, 1, 2, 9]
+    ),
+  )
+}
+
+///|
+let haskell_literate_text : String =
+  #|Prose.
+  #|> main = print 42
+  #|More prose.
+  #|\begin{code}
+  #|f x = x {- open
+  #|-}
+  #|\end{code}
+  #|> g = 1
+
+///|
+test "haskell-literate re-tokenizes code blocks and comments across prose" {
+  let counts = check("haskell-literate", haskell_literate_text, [
+    // Removing `\end{code}` turns the rest into code.
+    (6, 7, ""),
+    // A comment opened on a bird-track line runs through the prose.
+    (1, 2, "> main = {- open"),
+    // Removing `\begin{code}` turns the block into prose.
+    (3, 4, "Prose again."),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[1, 7, 4]
+    ),
+  )
+}
+
+///|
+let elm_text : String =
+  #|module Main exposing (..)
+  #|{- outer {- inner -} -}
+  #|main =
+  #|  text """multi
+  #|line"""
+  #|shader = [glsl| void main() {
+  #|} |]
+  #|f x = x
+
+///|
+test "elm re-tokenizes nested comments, triple strings and shaders" {
+  let counts = check("elm", elm_text, [
+    (1, 2, "{- outer {- inner -}"),
+    (3, 4, "  text \"\"\"multi \"\"\""),
+    (6, 7, "}"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[7, 5, 2]
+    ),
+  )
+}
+
+///|
+let ocaml_text : String =
+  #|(* a (* nested *) comment *)
+  #|let s = "two
+  #|lines"
+  #|let q = {id|quoted
+  #||} is not the end
+  #||id}
+  #|let x = 1
+
+///|
+test "ocaml re-tokenizes nested comments and quoted strings" {
+  let counts = check("ocaml", ocaml_text, [
+    (0, 1, "(* a (* nested *) comment"),
+    (1, 2, "let s = \"one\""),
+    (5, 6, "|other}"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[7, 6, 2]
+    ),
+  )
+}
+
+///|
+let fsharp_text : String =
+  #|let s = """triple
+  #|"quoted" """
+  #|let v = @"C:\
+  #|path"
+  #|(* block *)
+  #|let x = 1
+
+///|
+test "fsharp re-tokenizes triple-quoted and verbatim strings" {
+  let counts = check("fsharp", fsharp_text, [
+    (1, 2, "\"quoted\""),
+    (3, 4, "path\"\" still"),
+    (4, 5, "(* open"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[5, 3, 2]
+    ),
+  )
+}
+
+///|
+let erlang_text : String =
+  #|-module(foo).
+  #|f() ->
+  #|    {error, "multi
+  #| line"},
+  #|    'multi
+  #| atom'.
+  #|g() -> ok.
+
+///|
+test "erlang re-tokenizes strings and quoted atoms" {
+  let counts = check("erlang", erlang_text, [
+    (3, 4, " line still open"),
+    (4, 5, "    'closed',"),
+    (2, 3, "    {error, \"one\"},"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[4, 3, 5]
+    ),
+  )
+}
+
+///|
+let clojure_text : String =
+  #|(defn f
+  #|  "doc
+  #|  string"
+  #|  [x]
+  #|  #_(ignored
+  #|     (form))
+  #|  (inc x))
+
+///|
+test "clojure re-tokenizes strings and discarded forms" {
+  let counts = check("clojure", clojure_text, [
+    (2, 3, "  string still open"),
+    (5, 6, "     (form)"),
+    (4, 5, "  #_"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[5, 2, 2]
+    ),
+  )
+}
+
+///|
+let scheme_text : String =
+  #|#| outer #| inner |#
+  #|   still outer |#
+  #|(define (f x)
+  #|  #;(commented
+  #|     out)
+  #|  (display "two
+  #|lines"))
+
+///|
+test "scheme re-tokenizes nested comments and datum comments" {
+  let counts = check("scheme", scheme_text, [
+    (1, 2, "   still inner |#"),
+    (4, 5, "     (still out)"),
+    (6, 7, "lines))"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[1, 3, 1]
+    ),
+  )
+}
+
+///|
+let commonlisp_text : String =
+  #|#| outer #| inner |#
+  #|   still outer |#
+  #|(defun f (x)
+  #|  "doc
+  #|string"
+  #|  (* x x))
+
+///|
+test "commonlisp re-tokenizes nested comments and strings" {
+  let counts = check("commonlisp", commonlisp_text, [
+    (1, 2, "   still inner |#"),
+    (3, 4, "  \"doc\""),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[1, 3]
+    ),
+  )
+}
+
+///|
+let julia_text : String =
+  #|#= outer #= inner =#
+  #|   still outer =#
+  #|function f(x)
+  #|  s = """triple $(x)
+  #|  more"""
+  #|  return s
+  #|end
+
+///|
+test "julia re-tokenizes nested comments and triple-quoted strings" {
+  let counts = check("julia", julia_text, [
+    (1, 2, "   still inner =#"),
+    (4, 5, "  more"),
+    (3, 4, "  s = \"one line\""),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[1, 3, 4]
+    ),
+  )
+}
+
+///|
+let r_text : String =
+  #|x <- "two
+  #|lines"
+  #|r <- r"(raw
+  #|)" text "
+  #|)"
+  #|f <- function(a) a
+
+///|
+test "r re-tokenizes strings and raw strings" {
+  let counts = check("r", r_text, [
+    (1, 2, "lines still open"),
+    (3, 4, "still raw"),
+    (2, 3, "r <- 'one'"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[5, 2, 4]
+    ),
+  )
+}
+
 ///|
 test "factor re-tokenizes through strings, vocabularies and stack effects" {
   let text =

@@ -1,0 +1,36 @@
+julia: 127 of 165 non-blank units agree, 38 differ
+
+(gap) -> punctuation: 13 units in 13 runs
+  L3:11 "("
+  L3:20 ","
+  L3:23 ")"
+  L4:7 "["
+  L4:9 ","
+  L4:16 ","
+  ...
+
+string -> escape: 7 units in 2 runs
+  L5:12 "$"
+  L6:17 "\u0041"
+
+variable -> type: 4 units in 2 runs
+  L12:12 "T"
+  L12:18 "Bar"
+
+type+builtin -> variable+readonly: 4 units in 1 runs
+  L8:18 ":sym"
+
+number -> keyword: 3 units in 1 runs
+  L8:13 "end"
+
+variable+declaration -> type+declaration: 3 units in 1 runs
+  L12:8 "Foo"
+
+type+builtin -> operator: 2 units in 1 runs
+  L3:13 "::"
+
+string -> variable: 1 units in 1 runs
+  L5:13 "x"
+
+variable+declaration -> function+declaration: 1 units in 1 runs
+  L3:10 "f"

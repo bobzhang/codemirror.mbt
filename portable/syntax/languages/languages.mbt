@@ -4,6 +4,18 @@ fn canonical(name : String) -> String? {
     "moonbit" | "mbt" => Some("moonbit")
     "markdown" | "md" => Some("markdown")
     "gfm" => Some("gfm")
+    "haskell" | "hs" => Some("haskell")
+    "haskell-literate" | "lhs" => Some("haskell-literate")
+    "elm" => Some("elm")
+    "ocaml" | "mllike" | "ml" => Some("ocaml")
+    "fsharp" | "f#" => Some("fsharp")
+    "sml" => Some("sml")
+    "erlang" | "erl" => Some("erlang")
+    "clojure" | "clj" | "cljs" | "cljc" | "edn" => Some("clojure")
+    "scheme" | "scm" => Some("scheme")
+    "commonlisp" | "common-lisp" | "lisp" | "cl" => Some("commonlisp")
+    "julia" | "jl" => Some("julia")
+    "r" | "rscript" => Some("r")
     "apl" => Some("apl")
     "brainfuck" | "bf" => Some("brainfuck")
     "forth" | "4th" | "fth" => Some("forth")
@@ -128,6 +140,18 @@ pub fn tokenizer(name : String) -> @syntax.Tokenizer? {
   guard canonical(name) is Some(key) else { return None }
   let tokenizer = match key {
     "moonbit" => @moonbit.mode(resolve=tokenizer).tokenizer()
+    "haskell" => @haskell.mode().tokenizer()
+    "haskell-literate" => @haskell_literate.mode().tokenizer()
+    "elm" => @elm.mode().tokenizer()
+    "ocaml" => @mllike.mode().tokenizer()
+    "fsharp" => @mllike.mode(dialect=FSharp).tokenizer()
+    "sml" => @mllike.mode(dialect=SML).tokenizer()
+    "erlang" => @erlang.mode().tokenizer()
+    "clojure" => @clojure.mode().tokenizer()
+    "scheme" => @scheme.mode().tokenizer()
+    "commonlisp" => @commonlisp.mode().tokenizer()
+    "julia" => @julia.mode().tokenizer()
+    "r" => @r.mode().tokenizer()
     "python" => @python.mode().tokenizer()
     "shell" => @shell.mode().tokenizer()
     "lua" => @lua.mode().tokenizer()
@@ -244,11 +268,14 @@ pub fn tokenizer(name : String) -> @syntax.Tokenizer? {
 ///|
 /// The names `tokenizer` accepts.
 pub let names : ReadOnlyArray[String] = [
-  "moonbit", "mbt", "markdown", "md", "gfm", "apl", "brainfuck", "bf", "forth", "4th",
-  "fth", "factor", "gas", "z80", "ez80", "wast", "wat", "mumps", "m", "cobol", "cbl",
-  "cob", "eiffel", "e", "dylan", "dyl", "sas", "rst", "restructuredtext", "stex",
-  "latex", "tex", "textile", "troff", "man", "groff", "mbox", "asciiarmor", "pgp",
-  "sass", "stylus", "styl", "coffeescript", "coffee", "coffee-script", "livescript",
+  "moonbit", "mbt", "markdown", "md", "gfm", "haskell", "hs", "haskell-literate",
+  "lhs", "elm", "ocaml", "mllike", "ml", "fsharp", "f#", "sml", "erlang", "erl",
+  "clojure", "clj", "cljs", "cljc", "edn", "scheme", "scm", "commonlisp", "common-lisp",
+  "lisp", "cl", "julia", "jl", "r", "rscript", "apl", "brainfuck", "bf", "forth",
+  "4th", "fth", "factor", "gas", "z80", "ez80", "wast", "wat", "mumps", "m", "cobol",
+  "cbl", "cob", "eiffel", "e", "dylan", "dyl", "sas", "rst", "restructuredtext",
+  "stex", "latex", "tex", "textile", "troff", "man", "groff", "mbox", "asciiarmor",
+  "pgp", "sass", "stylus", "styl", "coffeescript", "coffee", "coffee-script", "livescript",
   "ls", "d", "pascal", "fortran", "f90", "f95", "verilog", "v", "systemverilog",
   "sv", "vhdl", "vhd", "crystal", "cr", "groovy", "haxe", "hx", "hxml", "protobuf",
   "proto", "powershell", "ps1", "pwsh", "vb", "vb.net", "vbnet", "vbscript", "vbs",
