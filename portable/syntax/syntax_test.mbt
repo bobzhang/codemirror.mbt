@@ -224,3 +224,89 @@ test "an embedded mode reads no further than its host allows" {
     ),
   )
 }
+
+///|
+/// Pushes one token over the whole slice it is given.
+fn whole() -> @syntax.Tokenizer {
+  @syntax.Mode::new("whole", initial=(), tokenize_line=(line, state, sink) => {
+    sink.push(0, line.length(), @syntax.Tag::new(String))
+    state
+  }).tokenizer()
+}
+
+///|
+/// A host that embeds `inner` wrongly: at `at`, over `slice` of its own
+/// choosing.
+fn careless_host(
+  at : Int32,
+  slice : (StringView) -> StringView,
+) -> @syntax.Tokenizer {
+  let inner = whole()
+  @syntax.Mode::new("host", initial=(), tokenize_line=(line, state, sink) => {
+    ignore(sink.embed(at, inner, slice(line), inner.initial))
+    state
+  }).tokenizer()
+}
+
+///|
+fn repaired(tokenizer : @syntax.Tokenizer, line : String) -> String {
+  let sink = @syntax.TokenSink::new(Repair)
+  ignore(tokenizer.tokenize_line(line, tokenizer.initial, sink))
+  "\{@syntax.render_line(line, sink.tokens())} (\{sink.mistakes()} mistakes)"
+}
+
+///|
+test "an embedded mode cannot write outside its host's line" {
+  // The host passes its whole line instead of the slice after `at`.
+  inspect(
+    repaired(careless_host(2, line => line), "abc"),
+    content=(
+      #|ab[string c] (1 mistakes)
+    ),
+  )
+  // A negative offset.
+  inspect(
+    repaired(careless_host(-2, line => line[1:]), "abc"),
+    content=(
+      #|[string ab]c (1 mistakes)
+    ),
+  )
+  // An offset past the line.
+  inspect(
+    repaired(careless_host(9, line => line), "abc"),
+    content=(
+      #|abc (2 mistakes)
+    ),
+  )
+}
+
+///|
+test "a huge end offset does not wrap around" {
+  let inner = @syntax.Mode::new("huge", initial=(), tokenize_line=(
+    _,
+    state,
+    sink,
+  ) => {
+    sink.push(0, 0x7fffffff, @syntax.Tag::new(Keyword))
+    state
+  }).tokenizer()
+  let host = @syntax.Mode::new("host", initial=(), tokenize_line=(
+    line,
+    state,
+    sink,
+  ) => {
+    ignore(sink.embed(1, inner, line[1:], inner.initial))
+    state
+  }).tokenizer()
+  inspect(
+    repaired(host, "abcd"),
+    content=(
+      #|a[keyword bcd] (1 mistakes)
+    ),
+  )
+}
+
+///|
+test "panic an abort sink stops an embedded token past the line" {
+  ignore(careless_host(2, line => line).tokenize("abc"))
+}

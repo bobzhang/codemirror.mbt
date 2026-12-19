@@ -31,9 +31,7 @@ pub struct Mode[S] {
   equal inputs give equal states: an equal state at the start of a line means
   the rest of the document tokenizes the same way.
 - Configuration (a dialect, keyword sets, `gfm`, the fence resolver) is fixed
-  when the `Mode` is built and never lives in `S`. The mode's `name` names
-  that configuration: dialects get names of their own, because a host that
-  embeds languages keeps one tokenizer per name.
+  when the `Mode` is built and never lives in `S`.
 - `lookahead` is how many following lines `tokenize_line` may read, through
   `TokenSink::next_line(n)`. After an edit, callers re-tokenize from
   `lookahead` lines above the first changed line. An embedded mode reads no

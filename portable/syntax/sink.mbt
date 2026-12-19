@@ -80,17 +80,23 @@ pub fn TokenSink::push(
   tag : Tag,
 ) -> Unit {
   guard start < end else { return }
-  let mut start = start + self.base
-  let mut end = end + self.base
   let n = self.tokens.length()
+  // The offsets the mode being run may use, relative to its slice: after
+  // the last token and within the line. Checking them before adding `base`
+  // keeps huge offsets from wrapping around.
   let floor = if n > 0 { self.tokens.unsafe_get(n - 1).end } else { 0 }
-  if start < floor || start < self.base || end > self.line_end {
+  let low = if floor > self.base { floor - self.base } else { 0 }
+  let high = self.line_end - self.base
+  let mut start = start
+  let mut end = end
+  if start < low || end > high {
     self.mistake("token out of order, overlapping or outside the line")
-    start = if start < floor { floor } else { start }
-    start = if start < self.base { self.base } else { start }
-    end = if end > self.line_end { self.line_end } else { end }
+    start = if start < low { low } else { start }
+    end = if end > high { high } else { end }
     guard start < end else { return }
   }
+  let start = start + self.base
+  let end = end + self.base
   if n > 0 {
     let last = self.tokens.unsafe_get(n - 1)
     if last.end == start && last.tag == tag {
@@ -177,6 +183,18 @@ pub fn TokenSink::embed(
 ) -> TokenizerState {
   let base = self.base
   let outer = self.next_line
+  // The slice starts within the host's line.
+  let room = self.line_end - base
+  let at = if at < 0 || at > room {
+    self.mistake("embedded slice outside the line")
+    if at < 0 {
+      0
+    } else {
+      room
+    }
+  } else {
+    at
+  }
   self.base = base + at
   if following is Some(map) {
     self.next_line = n => {

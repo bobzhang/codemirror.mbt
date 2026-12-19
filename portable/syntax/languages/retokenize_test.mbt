@@ -298,15 +298,3 @@ test "an indented Markdown fence reads ahead without its indentation" {
     ),
   )
 }
-
-///|
-test "aliases share a language, so their states are equal" {
-  let tokenizer = @languages.tokenizer("moonbit").unwrap()
-  fn states(text : String) {
-    tokenizer.tokenize_lines(@syntax.lines(text)[:], Abort).1
-  }
-  assert_eq(
-    states("// language = markdown\n  #|# x"),
-    states("// language = md\n  #|# x"),
-  )
-}

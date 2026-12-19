@@ -7,10 +7,6 @@
 /// mean the rest of the document tokenizes the same way. Configuration such
 /// as a dialect is fixed when the `Mode` is built and never lives in `S`.
 ///
-/// `name` identifies the language and its configuration: two modes with the
-/// same name must tokenize alike, since a host that embeds languages keeps
-/// one per name. Dialects of one mode get names of their own.
-///
 /// `lookahead` is how many following lines `tokenize_line` may read through
 /// `TokenSink::next_line`. A line's tokens may then depend on up to
 /// `lookahead` lines after it, so after an edit the caller re-tokenizes from
@@ -110,7 +106,9 @@ pub fn Tokenizer::tokenize_line(
   let line_end = sink.line_end
   sink.limit = if self.lookahead < limit { self.lookahead } else { limit }
   sink.own = self.lookahead
-  sink.line_end = sink.base + line.length()
+  // An embedded line ends no later than its host's.
+  let end = sink.base + line.length()
+  sink.line_end = if end < line_end { end } else { line_end }
   let next = (self.run)(line, state, sink)
   sink.limit = limit
   sink.own = own
