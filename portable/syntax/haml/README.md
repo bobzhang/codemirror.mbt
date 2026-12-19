@@ -19,8 +19,9 @@ Not copied from CodeMirror:
 - A Ruby line continues only when its last character other than spaces
   is `,`; CodeMirror also continued it after any line ending in spaces.
 - The end of `{...}` and `(...)` attributes is found by skipping strings,
-  `'...'` and `"..."` with `#{...}`, rather than by asking Ruby's state,
-  so a `}` inside a `%w{}` literal or a regular expression ends them.
+  `'...'` and `"..."` whose `#{...}` holds code with its own strings and
+  braces, rather than by asking Ruby's state, so a `}` inside a `%w{}`
+  literal or a regular expression ends them.
 
 Filters (`:css`, `:javascript`) stay plain text, as in CodeMirror.
 

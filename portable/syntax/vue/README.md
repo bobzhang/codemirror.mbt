@@ -16,10 +16,9 @@ Not in CodeMirror: `lang="ts"` (or `typescript`) is TypeScript and
 `lang="tsx"` is TSX; CodeMirror highlighted them as JavaScript.
 
 The plain template is CodeMirror's overlay of an interpolation mode on
-HTML. Here the HTML sees the text between interpolations as separate
-pieces of its line, with its state carried through, and each
-interpolation is meta; an interpolation inside an attribute value or a
-script is meta too, as with the overlay.
+HTML: the HTML tokenizes each whole line, and each one-line `{{ ... }}`
+is meta in place of the HTML's tokens where it lies, so an attribute
+value or a script comment goes on after it.
 
 ## Comparison with CodeMirror (300 of 396 units agree)
 

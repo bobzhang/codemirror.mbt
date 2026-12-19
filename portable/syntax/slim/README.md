@@ -7,7 +7,11 @@ a comment, `-`, `=` or `==` Ruby, `doctype`, or a filter such as
 `javascript:`. After a tag come its text, `=` Ruby, or `:` and another
 tag. Text (as `htmlmixed`, with `#{...}` as Ruby), comments and filters
 continue on the lines indented under them; attributes in brackets may
-span lines; a Ruby line continues after a trailing `\` or `,`.
+span lines; a Ruby line continues after a trailing `\` or `,`, and a
+quoted attribute value after a trailing `\`. A filter's language sees its
+lines from the filter's indentation, set by its first line, so deeper
+indentation is the language's own; text after the filter's name is the
+filter's only line.
 
 Attribute values are strings (with `#{...}`), `true`, `false`, `nil`, or
 Ruby up to a space outside brackets and strings, each from Ruby's initial

@@ -39,7 +39,7 @@ pub fn mode(
         each: false,
         call_after: false,
         inner_for_line: false,
-        type_attribute: false,
+        type_attribute: state.construct is Attrs(_, named_type=true),
       }
       line.run()
     },
@@ -72,15 +72,32 @@ priv enum Block {
 /// JavaScript that continues on the next line, with its state there
 /// (`None` for the initial state).
 #derive(Eq, Hash, Debug)
+priv enum Open {
+  /// Code, where brackets count.
+  Code
+  /// A template literal.
+  Template
+  /// A `/* */` comment.
+  Comment
+}
+
+///|
+#derive(Eq, Hash, Debug)
 priv enum Construct {
   NoConstruct
-  /// Inside `(...)` attributes, in a value when `value` is set.
-  Attrs(Value?)
+  /// Inside `(...)` attributes, in a value when `value` is set; `named_type`
+  /// when the last attribute name was `type`.
+  Attrs(Value?, named_type~ : Bool)
   /// Mixin arguments, with `depth` parentheses open.
-  Args(depth~ : Int32, js~ : @syntax.TokenizerState?)
+  Args(depth~ : Int32, js~ : @syntax.TokenizerState?, open~ : Open)
   /// Inside `#{...}`, with `depth` braces open past its own; `call` for
   /// a mixin call `+#{name}`, whose arguments come after it.
-  Interp(depth~ : Int32, js~ : @syntax.TokenizerState?, call~ : Bool)
+  Interp(
+    depth~ : Int32,
+    js~ : @syntax.TokenizerState?,
+    call~ : Bool,
+    open~ : Open,
+  )
 }
 
 ///|
@@ -380,8 +397,8 @@ fn Line::token(self : Line) -> Unit {
     self.pos = n
     return
   }
-  if self.construct is Interp(depth~, js~, call~) {
-    self.interpolation(depth, js, call)
+  if self.construct is Interp(depth~, js~, call~, open~) {
+    self.interpolation(depth, js, call, open)
     return
   }
   if self.each {
@@ -403,7 +420,7 @@ fn Line::token(self : Line) -> Unit {
     }
     self.each = false
   }
-  if self.construct is Attrs(value) {
+  if self.construct is Attrs(value, ..) {
     self.attributes(value)
     return
   }
@@ -430,11 +447,11 @@ fn Line::token(self : Line) -> Unit {
       return
     }
   }
-  if self.construct is Args(depth~, js~) {
+  if self.construct is Args(depth~, js~, open~) {
     if depth == 0 && text[pos] != '(' {
       self.construct = NoConstruct
     } else {
-      self.arguments(depth, js)
+      self.arguments(depth, js, open)
       return
     }
   }
@@ -466,11 +483,11 @@ fn Line::token(self : Line) -> Unit {
       self.push(self.run_of(pos + 1, c => is_word(c) || c == '-'), attribute)
     '(' => {
       self.push(pos + 1, punctuation)
-      self.construct = Attrs(None)
+      self.construct = Attrs(None, named_type=false)
     }
     '&' if self.word_at(pos, "&attributes") => {
       self.push(pos + 11, keyword)
-      self.construct = Args(depth=0, js=None)
+      self.construct = Args(depth=0, js=None, open=Code)
     }
     ' ' | '\t' if pos == 0 => self.pos = self.run_of(pos, is_space)
     '|' | ' ' if self.text_end(pos) is Some(end) => self.push(end, string)
@@ -538,7 +555,7 @@ fn Line::words(self : Line) -> Bool {
   }
   if text[pos:].has_prefix("#{") {
     self.push(pos + 2, punctuation)
-    self.construct = Interp(depth=0, js=None, call=false)
+    self.construct = Interp(depth=0, js=None, call=false, open=Code)
     return true
   }
   for word in ["case", "mixin", "while", "if", "unless"] {
@@ -600,7 +617,7 @@ fn Line::words(self : Line) -> Bool {
     }
     if text[pos + 1:].has_prefix("#{") {
       self.push(pos + 3, punctuation)
-      self.construct = Interp(depth=0, js=None, call=true)
+      self.construct = Interp(depth=0, js=None, call=true, open=Code)
       return true
     }
   }
@@ -650,7 +667,7 @@ fn Line::start_arguments(self : Line) -> Unit {
       return
     }
   }
-  self.construct = Args(depth=0, js=None)
+  self.construct = Args(depth=0, js=None, open=Code)
 }
 
 ///|
@@ -677,42 +694,98 @@ fn find_outside_strings(text : StringView, from : Int32, c : UInt16) -> Int32? {
 }
 
 ///|
-/// Mixin arguments: JavaScript up to the `)` that closes the first `(`.
+/// Where JavaScript from `from`, with `depth` of `opener` and `open` open,
+/// reaches a `closer` with none open, if on this line; and what is open at
+/// the line's end. Brackets in strings, template literals and comments do
+/// not count.
+fn scan_js(
+  text : StringView,
+  from : Int32,
+  depth : Int32,
+  open : Open,
+  opener : UInt16,
+  closer : UInt16,
+) -> (Int32?, Int32, Open) {
+  let n = text.length()
+  let mut depth = depth
+  let mut open = open
+  let mut i = from
+  while i < n {
+    let c = text[i]
+    match open {
+      Comment => {
+        if c == '*' && i + 1 < n && text[i + 1] == '/' {
+          open = Code
+          i += 1
+        }
+        i += 1
+      }
+      Template => {
+        if c == '\\' {
+          i += 1
+        } else if c == '`' {
+          open = Code
+        }
+        i += 1
+      }
+      Code =>
+        if c is ('"' | '\'') {
+          i += 1
+          while i < n && text[i] != c {
+            i += if text[i] == '\\' { 2 } else { 1 }
+          }
+          i += 1
+        } else if c == '`' {
+          open = Template
+          i += 1
+        } else if c == '/' && i + 1 < n && text[i + 1] == '/' {
+          return (None, depth, Code)
+        } else if c == '/' && i + 1 < n && text[i + 1] == '*' {
+          open = Comment
+          i += 2
+        } else if c == opener {
+          depth += 1
+          i += 1
+        } else if c == closer {
+          if depth == 0 {
+            return (Some(i), 0, Code)
+          }
+          depth -= 1
+          i += 1
+        } else {
+          i += 1
+        }
+    }
+  }
+  (None, depth, open)
+}
+
+///|
+/// Mixin arguments: JavaScript up to the `)` that closes the first `(`;
+/// `depth` counts the parentheses open, that one included.
 fn Line::arguments(
   self : Line,
   depth : Int32,
   js : @syntax.TokenizerState?,
+  open : Open,
 ) -> Unit {
-  let text = self.text
-  let n = text.length()
-  let mut depth = depth
-  let mut quote : UInt16 = 0
-  let mut i = self.pos
-  while i < n {
-    let c = text[i]
-    if quote != 0 {
-      if c == '\\' {
-        i += 1
-      } else if c == quote {
-        quote = 0
-      }
-    } else if c is ('"' | '\'' | '`') {
-      quote = c
-    } else if c == '(' {
-      depth += 1
-    } else if c == ')' {
-      depth -= 1
-      if depth == 0 {
-        ignore(self.js(i, js))
-        self.push(i + 1, punctuation)
-        self.construct = NoConstruct
-        return
-      }
-    }
-    i += 1
+  let n = self.text.length()
+  let (from, inside) = if depth == 0 {
+    (self.pos + 1, 0)
+  } else {
+    (self.pos, depth - 1)
   }
-  let js = self.js(n, js)
-  self.construct = Args(depth~, js~)
+  match scan_js(self.text, from, inside, open, '(', ')') {
+    (Some(close), _, _) => {
+      ignore(self.js(close, js))
+      self.push(close + 1, punctuation)
+      self.construct = NoConstruct
+    }
+    (None, inside, open) => {
+      let js = self.js(n, js)
+      self.construct = Args(depth=inside + 1, js~, open~)
+    }
+  }
 }
 
 ///|
@@ -722,38 +795,21 @@ fn Line::interpolation(
   depth : Int32,
   js : @syntax.TokenizerState?,
   call : Bool,
+  open : Open,
 ) -> Unit {
-  let text = self.text
-  let n = text.length()
-  let mut depth = depth
-  let mut quote : UInt16 = 0
-  let mut i = self.pos
-  while i < n {
-    let c = text[i]
-    if quote != 0 {
-      if c == '\\' {
-        i += 1
-      } else if c == quote {
-        quote = 0
-      }
-    } else if c is ('"' | '\'' | '`') {
-      quote = c
-    } else if c == '{' {
-      depth += 1
-    } else if c == '}' {
-      if depth == 0 {
-        ignore(self.js(i, js))
-        self.push(i + 1, punctuation)
-        self.construct = NoConstruct
-        self.call_after = call
-        return
-      }
-      depth -= 1
+  let n = self.text.length()
+  match scan_js(self.text, self.pos, depth, open, '{', '}') {
+    (Some(close), _, _) => {
+      ignore(self.js(close, js))
+      self.push(close + 1, punctuation)
+      self.construct = NoConstruct
+      self.call_after = call
     }
-    i += 1
+    (None, depth, open) => {
+      let js = self.js(n, js)
+      self.construct = Interp(depth~, js~, call~, open~)
+    }
   }
-  let js = self.js(n, js)
-  self.construct = Interp(depth~, js~, call~)
 }
 
 ///|
@@ -769,12 +825,15 @@ fn Line::attributes(self : Line, value : Value?) -> Unit {
       Some(v) => {
         let (end, next, stop) = scan_value(text, pos, v)
         let js = self.js(end, v.js)
-        if v.is_type && stop != Continue {
+        if v.is_type {
           self.script_type(text[pos:end])
         }
         match stop {
           Continue => {
-            self.construct = Attrs(Some({ ..next, js, }))
+            self.construct = Attrs(
+              Some({ ..next, js, }),
+              named_type=self.type_attribute,
+            )
             return
           }
           Boundary => value = None
@@ -821,18 +880,34 @@ fn Line::attributes(self : Line, value : Value?) -> Unit {
       }
     }
   }
-  self.construct = Attrs(value)
+  self.construct = Attrs(value, named_type=self.type_attribute)
 }
 
 ///|
-/// A `script`'s `type` value: the following `.` block is JavaScript when it
-/// names JavaScript.
+/// A piece of a `script`'s `type` value: as in CodeMirror, its last string,
+/// if any, decides whether the following `.` block is JavaScript, which it
+/// is when the type names JavaScript and CodeMirror knows the type.
 fn Line::script_type(self : Line, value : StringView) -> Unit {
-  let mut kind = value.to_lower()
-  kind = kind.replace_all(old="\"", new="").replace_all(old="'", new="")
-  let kind = kind.trim(chars=" \t").to_owned()
+  let n = value.length()
+  let mut last : StringView? = None
+  let mut i = 0
+  while i < n {
+    let quote = value[i]
+    if quote is ('"' | '\'' | '`') {
+      let mut j = i + 1
+      while j < n && value[j] != quote {
+        j += if value[j] == '\\' { 2 } else { 1 }
+      }
+      let end = if j < n { j } else { n }
+      last = Some(value[i + 1:end])
+      i = end + 1
+    } else {
+      i += 1
+    }
+  }
+  guard last is Some(kind) else { return }
   self.last_tag = Script(
-    js=kind
+    js=kind.to_lower().trim(chars=" \t")
       is ("text/javascript"
       | "application/javascript"
       | "application/x-javascript"),
@@ -841,7 +916,6 @@ fn Line::script_type(self : Line, value : StringView) -> Unit {
 
 ///|
 /// Why an attribute value stopped.
-#derive(Eq)
 priv enum Stop {
   /// At the end of the line, still open.
   Continue
@@ -880,9 +954,13 @@ fn scan_value(
   let mut complete = v.complete
   let mut ternary = v.ternary
   let mut quote = v.quote
+  // After `.` or `?.`: the next name is a property, never an operator word.
+  let mut dotted = false
   let mut i = from
   while i < n {
     let c = text[i]
+    let after_dot = dotted
+    dotted = false
     if quote != 0 {
       if c == '\\' {
         i += 2
@@ -934,6 +1012,7 @@ fn scan_value(
       }
       '?' => {
         if i + 1 < n && text[i + 1] is ('.' | '?') {
+          dotted = text[i + 1] == '.'
           i += 2
         } else {
           ternary += 1
@@ -956,8 +1035,15 @@ fn scan_value(
         while i < n && is_ident(text[i]) {
           i += 1
         }
-        complete = !is_operator_word(text[start:i])
+        complete = after_dot || !is_operator_word(text[start:i])
       }
+      '.' => {
+        dotted = true
+        complete = false
+        i += 1
+      }
+      // A postfix `++` or `--` leaves the operand complete.
+      '+' | '-' if complete && i + 1 < n && text[i + 1] == c => i += 2
       _ => {
         complete = false
         i += 1

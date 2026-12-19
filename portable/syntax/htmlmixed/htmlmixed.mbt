@@ -84,13 +84,16 @@ fn is_space(c : UInt16) -> Bool {
 
 ///|
 /// The value of attribute `name` in `attributes`, the text of a start tag
-/// after its name, as CodeMirror reads it: the first `name` after a space,
-/// then `=` with optional spaces around it, then a value in matching quotes,
-/// trimmed. An unquoted or unterminated value reads as empty, and so does
-/// a missing attribute. Names are case-sensitive.
+/// after its name, as CodeMirror's regular expression
+/// `\s+name\s*=\s*('|")?([^'"]+)('|")?` reads it: the first `name` after a
+/// space with `=` and a value, where the value is the run of characters up
+/// to the next quote, after an optional opening one, trimmed. So an unquoted
+/// value runs on over later attributes, `name=""` is skipped, and a missing
+/// attribute reads as empty. Names are case-sensitive.
 pub fn attribute(attributes : StringView, name : String) -> String {
   let text = attributes
   let n = text.length()
+  let is_quote = (c : UInt16) => c is ('"' | '\'')
   for i in 0..<n {
     guard is_space(text[i]) && text[i + 1:].has_prefix(name) else { continue }
     let mut j = i + 1 + name.length()
@@ -99,17 +102,24 @@ pub fn attribute(attributes : StringView, name : String) -> String {
     }
     guard j < n && text[j] == '=' else { continue }
     j += 1
+    let spaces = j
     while j < n && is_space(text[j]) {
       j += 1
     }
-    guard j < n && text[j] is ('"' | '\'') else { return "" }
-    let quote = text[j]
-    let mut end = j + 1
-    while end < n && text[end] != quote {
+    let from = if j < n && is_quote(text[j]) { j + 1 } else { j }
+    let mut end = from
+    while end < n && !is_quote(text[end]) {
       end += 1
     }
-    guard end < n else { return "" }
-    let mut from = j + 1
+    if end == from {
+      // No value after the quote: the expression backs up to read the
+      // spaces after `=` as the value, which trims to empty, or fails here.
+      if j > spaces {
+        return ""
+      }
+      continue
+    }
+    let mut from = from
     while from < end && is_space(text[from]) {
       from += 1
     }

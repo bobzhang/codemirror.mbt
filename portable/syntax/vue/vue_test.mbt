@@ -103,3 +103,78 @@ test "language" {
     ),
   )
 }
+
+///|
+test "an unquoted lang or type chooses the language" {
+  // CodeMirror's regular expression makes the quotes optional.
+  inspect(
+    show(
+      (
+        #|<script lang=coffee>x = -> 1</script>
+        #|<style lang=scss>$c: #fff;</style>
+      ),
+    ),
+    content=(
+      #|1|[punctuation <][tag script] [attribute lang][operator =][string coffee][punctuation >][function+declaration x] [operator =] [operator ->] [number 1][punctuation </][tag script][punctuation >]
+      #|2|[punctuation <][tag style] [attribute lang][operator =][string scss][punctuation >][variable+declaration $c][punctuation :] [variable+builtin+readonly #fff][punctuation ;</][tag style][punctuation >]
+      #|
+    ),
+  )
+}
+
+///|
+test "embedded content reads ahead only within its element" {
+  // Stylus reads the next line to tell a selector from a declaration; it
+  // sees nothing past the end tag, and the next line only up to it.
+  inspect(
+    show(
+      (
+        #|<style lang="stylus">
+        #|ul li</style>
+        #|  <p>indented html</p>
+        #|<style lang="stylus">
+        #|ul li
+        #|  color red</style>
+      ),
+    ),
+    content=(
+      #|1|[punctuation <][tag style] [attribute lang][operator =][string "stylus"][punctuation >]
+      #|2|[property ul] [variable+builtin+readonly li][punctuation </][tag style][punctuation >]
+      #|3|  [punctuation <][tag p][punctuation >]indented html[punctuation </][tag p][punctuation >]
+      #|4|[punctuation <][tag style] [attribute lang][operator =][string "stylus"][punctuation >]
+      #|5|[tag ul] [tag li]
+      #|6|  [property color] [variable+builtin+readonly red][punctuation </][tag style][punctuation >]
+      #|
+    ),
+  )
+}
+
+///|
+test "interpolations lie over HTML that sees the whole line" {
+  inspect(
+    show(
+      (
+        #|<template><p attr=foo{{x}}bar>text</p></template>
+        #|<template><script>var b = 1; // comment {{ y }} still</script></template>
+        #|<template><p title="a {{ b }} c">d {{ e }} f {{ g</p></template>
+      ),
+    ),
+    content=(
+      #|1|[punctuation <][tag template][punctuation ><][tag p] [attribute attr][operator =][string foo][meta {{x}}][string bar][punctuation >]text[punctuation </][tag p][punctuation ></][tag template][punctuation >]
+      #|2|[punctuation <][tag template][punctuation ><][tag script][punctuation >][keyword var] [variable+declaration b] [operator =] [number 1][punctuation ;] [comment // comment ][meta {{ y }}][comment  still][punctuation </][tag script][punctuation ></][tag template][punctuation >]
+      #|3|[punctuation <][tag template][punctuation ><][tag p] [attribute title][operator =][string "a ][meta {{ b }}][string  c"][punctuation >]d [meta {{ e }}] f {{ g[punctuation </][tag p][punctuation ></][tag template][punctuation >]
+      #|
+    ),
+  )
+}
+
+///|
+test "an interpolation hides the HTML's tokens under it" {
+  inspect(
+    show("<template>{{ a</script>b }}c</template>"),
+    content=(
+      #|1|[punctuation <][tag template][punctuation >][meta {{ a</script>b }}]c[punctuation </][tag template][punctuation >]
+      #|
+    ),
+  )
+}

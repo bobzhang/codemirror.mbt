@@ -12,9 +12,10 @@ JavaScript highlights the code after `-`, `=` and `!=`, the expressions
 after keywords, attribute values, mixin arguments and `#{...}`. CodeMirror
 fed JavaScript token by token and asked it, or tried to compile the value
 so far, where each expression ends; here the lexer finds the end itself
-(the matching bracket, the `:` after `when`, or a name or string after a
-complete attribute value) and JavaScript sees only that text, from its
-initial state. Values, arguments and interpolations may span lines.
+(the matching bracket outside strings, template literals and comments,
+the `:` after `when`, or a name or string after a complete attribute
+value) and JavaScript sees only that text, from its initial state. Values,
+arguments and interpolations may span lines.
 
 The block indented under `script.`, `style.` or a filter such as
 `:markdown` is JavaScript, CSS or the filter's language, which sees the
@@ -31,6 +32,13 @@ Not copied from CodeMirror:
 - `#id` and `.class` are attributes, as in Haml and Slim; CodeMirror styled
   them `builtin` (a type) and `qualifier` (meta). A filter name is meta,
   not `atom`; `:` and `.` are punctuation.
+- A `script`'s `type` is its value's last string, as in CodeMirror, and
+  stays the attribute's on a line that starts with the `=`: CodeMirror read
+  that line's indentation as another attribute name, forgot the `type`, and
+  made `script(type\n  ="text/plain").` JavaScript.
+- Arguments and `#{...}` end at the bracket that closes them outside
+  strings, template literals and comments, on any line; CodeMirror lost
+  track at a `)` or `}` in a comment or in a template literal over lines.
 
 ## Comparison with CodeMirror (425 of 539 units agree)
 

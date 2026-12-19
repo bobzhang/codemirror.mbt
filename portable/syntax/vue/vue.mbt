@@ -144,8 +144,9 @@ let meta : @syntax.Tag = @syntax.Tag::new(Meta)
 
 ///|
 /// A plain `template`'s content: `htmlmixed` with each `{{ ... }}` on one
-/// line as meta, laid over the HTML as CodeMirror's overlay does. The HTML
-/// sees the text between interpolations as separate pieces of its line.
+/// line as meta, laid over the HTML as CodeMirror's overlay does: the HTML
+/// sees the whole line, and an interpolation takes the place of the HTML's
+/// tokens where it lies.
 fn template(
   resolve~ : (String) -> @syntax.Tokenizer?,
 ) -> @syntax.Mode[@syntax.TokenizerState] {
@@ -156,8 +157,7 @@ fn template(
     lookahead=html.lookahead,
     tokenize_line=(text, state, sink) => {
       let n = text.length()
-      let mut state = state
-      let mut from = 0
+      let spans : Array[(Int32, Int32)] = []
       let mut i = 0
       while i < n {
         // Code units, not `text[i:]`: a slice from the second half of a
@@ -170,18 +170,52 @@ fn template(
           continue
         }
         let end = i + 2 + close + 2
-        if i > from {
-          state = sink.embed(from, html, text[from:i], state)
-        }
-        sink.push(i, end, meta)
-        from = end
+        spans.push((i, end))
         i = end
       }
-      // An empty line is still a line for the HTML.
-      if from < n || n == 0 {
-        state = sink.embed(from, html, text[from:], state)
+      if spans.is_empty() {
+        return sink.embed(0, html, text, state)
       }
-      state
+      // The HTML's tokens go to a sink of their own, which reads ahead as
+      // far as this one may, and are then copied around the interpolations.
+      let own = @syntax.TokenSink::new(Repair, next_line=k => {
+        if k <= sink.lookahead() {
+          sink.next_line(k)
+        } else {
+          None
+        }
+      })
+      let next = html.tokenize_line(text, state, own)
+      let mut k = 0
+      // The end of the last interpolation written, which hides the HTML's
+      // tokens under it.
+      let mut covered = 0
+      for token in own.tokens() {
+        let mut from = if token.start > covered { token.start } else { covered }
+        while from < token.end {
+          while k < spans.length() && spans[k].0 <= from {
+            let (start, end) = spans[k]
+            sink.push(start, end, meta)
+            covered = end
+            from = if end > from { end } else { from }
+            k += 1
+          }
+          if from >= token.end {
+            break
+          }
+          let to = if k < spans.length() && spans[k].0 < token.end {
+            spans[k].0
+          } else {
+            token.end
+          }
+          sink.push(from, to, token.tag)
+          from = to
+        }
+      }
+      for span in spans[k:] {
+        sink.push(span.0, span.1, meta)
+      }
+      next
     },
   )
 }

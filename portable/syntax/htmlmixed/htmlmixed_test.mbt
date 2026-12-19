@@ -49,7 +49,7 @@ test "the start tag's attributes choose the language" {
     ),
     content=(
       #|1|[punctuation <][tag script] [attribute type][operator =][string "text/template"][punctuation >]var x[punctuation </][tag script][punctuation >]
-      #|2|[punctuation <][tag script] [attribute type][operator =][string text/template][punctuation >][keyword var] [variable+declaration x][punctuation </][tag script][punctuation >]
+      #|2|[punctuation <][tag script] [attribute type][operator =][string text/template][punctuation >]var x[punctuation </][tag script][punctuation >]
       #|3|[punctuation <][tag script] [attribute lang][operator =][string "babel"] [attribute type][operator =][string "x"][punctuation >][keyword var] [variable+declaration x][punctuation </][tag script][punctuation >]
       #|4|[punctuation <][tag style] [attribute type][operator =][string "text/less"][punctuation >]a { b: c }[punctuation </][tag style][punctuation >]
       #|5|[punctuation <][tag script] [attribute data-x][operator =][string " type='y'"][punctuation >]var x[punctuation </][tag script][punctuation >]
@@ -145,9 +145,29 @@ test "attribute" {
       @htmlmixed.attribute(" x type=\"b\"", "type"),
       @htmlmixed.attribute(" TYPE=\"b\"", "type"),
       @htmlmixed.attribute(" typed=\"a\" type=\"b\"", "type"),
+      @htmlmixed.attribute(" type=text/plain defer", "type"),
+      @htmlmixed.attribute(" type=\"\" type=\"b\"", "type"),
+      @htmlmixed.attribute(" type= \"\" type=\"b\"", "type"),
+      @htmlmixed.attribute(" type=", "type"),
+      @htmlmixed.attribute(" type= ", "type"),
     ],
+    // What CodeMirror's regular expression gives for each.
     content=(
-      #|["a", "a b", "", "", "", "b", "", "b"]
+      #|[
+      #|  "a",
+      #|  "a b",
+      #|  "a",
+      #|  "",
+      #|  "a",
+      #|  "b",
+      #|  "",
+      #|  "b",
+      #|  "text/plain defer",
+      #|  "b",
+      #|  "",
+      #|  "",
+      #|  "",
+      #|]
     ),
   )
 }

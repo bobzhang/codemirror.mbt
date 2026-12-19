@@ -146,3 +146,99 @@ test "attributes" {
     ),
   )
 }
+
+///|
+test "a script's type is its type value's last string" {
+  // As in CodeMirror: on any line of the attributes, before or after other
+  // attributes; JavaScript when the type is a JavaScript MIME type, in any
+  // case, and when the value is not a string.
+  inspect(
+    show(
+      (
+        #|script(type="text/javascript", defer).
+        #|  var x = 1
+        #|script(
+        #|  type="TEXT/JavaScript"
+        #|).
+        #|  var y = 2
+        #|script(type=kind).
+        #|  var z = 3
+        #|script(type
+        #|  ="text/plain").
+        #|    plain
+        #|script(type="module").
+        #|  plain
+      ),
+    ),
+    content=(
+      #|1|[tag script][punctuation (][attribute type][operator =][string "text/javascript"][punctuation ,] [attribute defer][punctuation ).]
+      #|2|  [keyword var] [variable+declaration x] [operator =] [number 1]
+      #|3|[tag script][punctuation (]
+      #|4|  [attribute type][operator =][string "TEXT/JavaScript"]
+      #|5|[punctuation ).]
+      #|6|  [keyword var] [variable+declaration y] [operator =] [number 2]
+      #|7|[tag script][punctuation (][attribute type][operator =][variable kind][punctuation ).]
+      #|8|  [keyword var] [variable+declaration z] [operator =] [number 3]
+      #|9|[tag script][punctuation (][attribute type]
+      #|10|  [operator =][string "text/plain"][punctuation ).]
+      #|11|    [string plain]
+      #|12|[tag script][punctuation (][attribute type][operator =][string "module"][punctuation ).]
+      #|13|  [string plain]
+      #|
+    ),
+  )
+}
+
+///|
+test "an attribute value may end in a postfix operator or a property" {
+  inspect(
+    show(
+      (
+        #|a(x=a++, y=2)
+        #|a(x=b-- y=2)
+        #|a(x=obj.delete y=2)
+        #|a(x=o?.new y=2)
+        #|a(x=typeof y=2)
+      ),
+    ),
+    content=(
+      #|1|[tag a][punctuation (][attribute x][operator =][variable a][operator ++][punctuation ,] [attribute y][operator =][number 2][punctuation )]
+      #|2|[tag a][punctuation (][attribute x][operator =][variable b][operator --] [attribute y][operator =][number 2][punctuation )]
+      #|3|[tag a][punctuation (][attribute x][operator =][variable obj][punctuation .][property delete] [attribute y][operator =][number 2][punctuation )]
+      #|4|[tag a][punctuation (][attribute x][operator =][variable o][punctuation ?.][property new] [attribute y][operator =][number 2][punctuation )]
+      #|5|[tag a][punctuation (][attribute x][operator =][keyword typeof] [variable y][operator =][number 2][punctuation )]
+      #|
+    ),
+  )
+}
+
+///|
+test "brackets in template literals and comments do not count" {
+  inspect(
+    show(
+      (
+        #|+m(`a
+        #|)`)
+        #|+n(1, // )
+        #|  2)
+        #|+o(1, /*
+        #| ) */ 2)
+        #|#{`a
+        #|}`} b
+        #|p after
+      ),
+    ),
+    content=(
+      #|1|[variable +m][punctuation (][string `a]
+      #|2|[string )`][punctuation )]
+      #|3|[variable +n][punctuation (][number 1][punctuation ,] [comment // )]
+      #|4|  [number 2][punctuation )]
+      #|5|[variable +o][punctuation (][number 1][punctuation ,] [comment /*]
+      #|6|[comment  ) */] [number 2][punctuation )]
+      #|7|[punctuation #{][string `a]
+      #|8|[string }`][punctuation }][string  b]
+      #|9|[tag p][string  after]
+      #|
+    ),
+  )
+}

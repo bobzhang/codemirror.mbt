@@ -665,11 +665,18 @@ fn Line::embedded(
       embedding.tokenizers[language],
       text[start:end],
       state,
+      // The mode reads one line ahead, so this sees only the next line:
+      // nothing if the content ends on this one, and only the content before
+      // the end tag on the line that holds it.
       following=line => {
-        if find_close(line, 0, name) is Some(_) {
+        if close is Some(_) {
           None
         } else {
-          Some(line)
+          match find_close(line, 0, name) {
+            Some(0) => None
+            Some(at) => Some(line[:at])
+            None => Some(line)
+          }
         }
       },
     )
