@@ -1,0 +1,93 @@
+mscgen: 216 of 269 non-blank units agree, 53 differ
+
+keyword -> property: 17 units in 2 runs
+  L3:3 "hscale"
+  L3:19 "arcgradient"
+
+(gap) -> variable: 12 units in 12 runs
+  L4:3 "a"
+  L4:23 "b"
+  L6:3 "a"
+  L6:8 "b"
+  L7:3 "b"
+  L7:8 "a"
+  ...
+
+keyword -> operator: 12 units in 5 runs
+  L6:5 "=>"
+  L7:5 ">>"
+  L8:5 "-x"
+  L9:3 "---"
+  L13:3 "..."
+
+(gap) -> punctuation: 12 units in 12 runs
+  L3:17 ","
+  L3:36 ";"
+  L4:21 ","
+  L4:40 ","
+  L4:58 ";"
+  L6:29 ";"
+  ...
+
+xu: 216 of 269 non-blank units agree, 53 differ
+
+keyword -> property: 17 units in 2 runs
+  L3:3 "hscale"
+  L3:19 "arcgradient"
+
+(gap) -> variable: 12 units in 12 runs
+  L4:3 "a"
+  L4:23 "b"
+  L6:3 "a"
+  L6:8 "b"
+  L7:3 "b"
+  L7:8 "a"
+  ...
+
+keyword -> operator: 12 units in 5 runs
+  L6:5 "=>"
+  L7:5 ">>"
+  L8:5 "-x"
+  L9:3 "---"
+  L13:3 "..."
+
+(gap) -> punctuation: 12 units in 12 runs
+  L3:17 ","
+  L3:36 ";"
+  L4:21 ","
+  L4:40 ","
+  L4:58 ";"
+  L6:29 ";"
+  ...
+
+msgenny: 148 of 269 non-blank units agree, 121 differ
+
+(gap) -> variable: 64 units in 22 runs
+  L2:1 "msc"
+  L4:3 "a"
+  L4:6 "label"
+  L4:23 "b"
+  L4:26 "label"
+  L4:42 "textcolor"
+  ...
+
+(gap) -> punctuation: 28 units in 20 runs
+  L3:17 ","
+  L3:36 ";"
+  L4:5 "["
+  L4:20 "],"
+  L4:25 "["
+  L4:40 ","
+  ...
+
+keyword -> property: 17 units in 2 runs
+  L3:3 "hscale"
+  L3:19 "arcgradient"
+
+keyword -> operator: 12 units in 5 runs
+  L6:5 "=>"
+  L7:5 ">>"
+  L8:5 "-x"
+  L9:3 "---"
+  L13:3 "..."
+

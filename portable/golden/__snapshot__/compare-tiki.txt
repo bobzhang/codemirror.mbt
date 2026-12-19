@@ -1,0 +1,55 @@
+tiki: 125 of 291 non-blank units agree, 166 differ
+
+comment -> (gap): 25 units in 5 runs
+  L6:3 "table"
+  L6:9 "row"
+  L7:57 "centered"
+  L12:3 "multi"
+  L13:1 "line"
+
+string -> heading: 21 units in 2 runs
+  L1:1 "!!! Header"
+  L7:1 "-=title bar=-"
+
+type -> link: 20 units in 1 runs
+  L5:51 "[http://x.org|label]"
+
+punctuation -> (gap): 20 units in 3 runs
+  L2:3 "list item"
+  L3:3 "numbered"
+  L4:3 "item"
+
+keyword -> attribute: 19 units in 5 runs
+  L9:9 "name"
+  L9:22 "other"
+  L9:32 "bare"
+  L9:43 "foo"
+  L10:6 "src"
+
+(gap) -> emphasis: 15 units in 1 runs
+  L7:35 "===underline==="
+
+comment -> punctuation: 13 units in 7 runs
+  L6:1 "||"
+  L6:8 "|"
+  L6:12 "||"
+  L7:55 "::"
+  L7:65 "::"
+  L12:1 "::"
+  ...
+
+variable -> link: 12 units in 1 runs
+  L5:34 "((WikiLink))"
+
+invalid -> deleted: 11 units in 1 runs
+  L7:19 "--deleted--"
+
+meta -> (gap): 7 units in 1 runs
+  L8:5 "no parse"
+
+(gap) -> punctuation: 2 units in 2 runs
+  L7:72 "^"
+  L7:76 "^"
+
+string -> punctuation: 1 units in 1 runs
+  L9:41 ","

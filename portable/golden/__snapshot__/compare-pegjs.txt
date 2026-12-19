@@ -1,0 +1,54 @@
+pegjs: 70 of 146 non-blank units agree, 76 differ
+
+variable -> variable+declaration: 20 units in 3 runs
+  L1:1 "start"
+  L3:1 "additive"
+  L5:1 "primary"
+
+keyword -> string: 12 units in 2 runs
+  L3:53 "return"
+  L5:32 "return"
+
+variable -> string: 10 units in 3 runs
+  L3:60 "left"
+  L3:67 "right"
+  L5:44 "e"
+
+variable -> attribute: 10 units in 3 runs
+  L3:12 "left"
+  L3:36 "right"
+  L5:15 "e"
+
+(gap) -> punctuation: 7 units in 7 runs
+  L3:16 ":"
+  L3:41 ":"
+  L3:51 "{"
+  L3:74 "}"
+  L5:16 ":"
+  L5:30 "{"
+  ...
+
+(gap) -> string: 5 units in 4 runs
+  L3:72 "; "
+  L5:39 "{ "
+  L5:42 ": "
+  L5:46 "}; "
+
+(gap) -> operator: 5 units in 5 runs
+  L1:7 "="
+  L3:10 "="
+  L4:3 "/"
+  L4:12 "+"
+  L5:9 "="
+
+(gap) -> regexp: 3 units in 1 runs
+  L4:6 "a-z"
+
+(gap) -> escape: 2 units in 1 runs
+  L4:9 "\]"
+
+operator -> string: 1 units in 1 runs
+  L3:65 "+"
+
+property -> string: 1 units in 1 runs
+  L5:41 "v"

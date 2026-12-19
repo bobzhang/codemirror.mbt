@@ -165,3 +165,220 @@ test "markdown re-tokenizes through fences and underlines" {
     ),
   )
 }
+
+///|
+test "asn1 re-tokenizes strings and block comments" {
+  let text =
+    #|M DEFINITIONS ::= BEGIN
+    #|  T ::= SEQUENCE {
+    #|    a INTEGER,
+    #|    b UTF8String DEFAULT "x"
+    #|  }
+    #|  /* note */
+    #|END
+  let counts = check("asn1", text, [
+    // An unclosed string runs to the end.
+    (3, 4, "    b UTF8String DEFAULT \"x"),
+    // Opening a block comment.
+    (5, 6, "  /* note"),
+    // A `--` comment ends at the line end.
+    (2, 3, "    a INTEGER -- x"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[4, 2, 1]
+    ),
+  )
+}
+
+///|
+test "dtd re-tokenizes declarations, comments and literals" {
+  let text =
+    #|<!ELEMENT note (to,body)>
+    #|<!ATTLIST note
+    #|  id ID #REQUIRED
+    #|  kind CDATA "memo">
+    #|<!-- c -->
+    #|<!ENTITY e "v">
+  let counts = check("dtd", text, [
+    // Ending the attribute list early changes the next lines' roles.
+    (1, 2, "<!ATTLIST note>"),
+    // An open comment.
+    (4, 5, "<!-- c"),
+    // An open literal.
+    (3, 4, "  kind CDATA \"memo"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[3, 2, 3]
+    ),
+  )
+}
+
+///|
+test "ebnf re-tokenizes comments and classes" {
+  let text =
+    #|(* c *)
+    #|a = "x" | b ;
+    #|b = [a-z] ;
+    #|c = a , b ;
+  let counts = check("ebnf", text, [
+    (0, 1, "(* c"),
+    (2, 3, "b = [a-z"),
+    (1, 2, "a = 'x' ;"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[4, 2, 1]
+    ),
+  )
+}
+
+///|
+test "pegjs re-tokenizes actions and comments" {
+  let text =
+    #|start = a:word { return {
+    #|  w: a
+    #|}; }
+    #|word = [a-z]+
+    #|/* end */
+  let counts = check("pegjs", text, [
+    // Closing the action on its first line.
+    (0, 1, "start = a:word { return a; }"),
+    // A brace inside a JavaScript string does not count.
+    (1, 2, "  w: \"}\" + a"),
+    // An open grammar comment.
+    (4, 5, "/* end"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[3, 1, 1]
+    ),
+  )
+}
+
+///|
+test "webidl re-tokenizes comments and extended attributes" {
+  let text =
+    #|[Exposed=Window,
+    #| SecureContext]
+    #|interface Foo {
+    #|  /* c */
+    #|  attribute long x;
+    #|};
+  let counts = check("webidl", text, [
+    (0, 1, "[Exposed=Window]"),
+    (3, 4, "  /* c"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[2, 3]
+    ),
+  )
+}
+
+///|
+test "ttcn re-tokenizes comments and strings" {
+  let text =
+    #|module M {
+    #|  /* c */
+    #|  const charstring s := "x";
+    #|  const integer i := 1;
+    #|}
+  let counts = check("ttcn", text, [
+    (1, 2, "  /* c"),
+    (2, 3, "  const charstring s := \"x"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[4, 3]
+    ),
+  )
+}
+
+///|
+test "ttcn-cfg re-tokenizes strings" {
+  let text =
+    #|[LOGGING]
+    #|LogFile := "a"
+    #|FileMask := LOG_ALL
+  let counts = check("ttcn-cfg", text, [
+    (1, 2, "LogFile := \"a"),
+    (0, 1, "/* x"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[2, 3]
+    ),
+  )
+}
+
+///|
+test "mscgen re-tokenizes attribute lists and strings" {
+  let text =
+    #|msc {
+    #|  a [label="x",
+    #|     textcolor="red"];
+    #|  a => b [label="y"];
+    #|}
+  let counts = check("mscgen", text, [
+    (1, 2, "  a [label=\"x\"];"),
+    (3, 4, "  a => b [label=\"y"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[2, 2]
+    ),
+  )
+}
+
+///|
+test "tiddlywiki re-tokenizes code, comments and formatting" {
+  let text =
+    #|! Title
+    #|Some ''bold'' text
+    #|{{{
+    #|code
+    #|}}}
+    #|/% c %/ <<tag x>>
+  let counts = check("tiddlywiki", text, [
+    (1, 2, "Some ''bold text"),
+    (4, 5, "not the end"),
+    (5, 6, "/% c <<tag"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[5, 2, 1]
+    ),
+  )
+}
+
+///|
+test "tiki re-tokenizes tables, plugins and raw sections" {
+  let text =
+    #|!! Title
+    #|||a|b||
+    #|{DIV(class="x")}body{DIV}
+    #|~np~raw~/np~
+    #|text
+  let counts = check("tiki", text, [
+    (1, 2, "||a|b"),
+    (2, 3, "{DIV(class=\"x"),
+    (3, 4, "~np~raw"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[4, 3, 2]
+    ),
+  )
+}

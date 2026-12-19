@@ -2,6 +2,17 @@ import {
   "bobzhang/codemirror-lang/syntax",
   "bobzhang/codemirror-lang/syntax/markdown",
   "bobzhang/codemirror-lang/syntax/moonbit",
+  "bobzhang/codemirror-lang/syntax/asn1",
+  "bobzhang/codemirror-lang/syntax/dtd",
+  "bobzhang/codemirror-lang/syntax/ebnf",
+  "bobzhang/codemirror-lang/syntax/pegjs",
+  "bobzhang/codemirror-lang/syntax/idl",
+  "bobzhang/codemirror-lang/syntax/webidl",
+  "bobzhang/codemirror-lang/syntax/ttcn",
+  "bobzhang/codemirror-lang/syntax/ttcn_cfg",
+  "bobzhang/codemirror-lang/syntax/mscgen",
+  "bobzhang/codemirror-lang/syntax/tiddlywiki",
+  "bobzhang/codemirror-lang/syntax/tiki",
 }
 
 import {
