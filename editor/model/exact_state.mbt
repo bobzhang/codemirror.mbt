@@ -32,17 +32,19 @@ struct ExactCache {
   /// The mode and tab size the checkpoints were computed with.
   mut mode : @mode.Mode?
   mut tab_size : Int32
-  /// Counts the edits, so that a replay during which the document changed
-  /// (a tokenizer or callback editing it) publishes nothing.
-  mut edits : Int32
-  /// Whether `update_doc` is changing the lines: a query from one of its
-  /// callbacks sees them half changed, and publishes nothing.
-  mut updating : Bool
+  /// Moves on with every edit, renumbering, emptying and change of key, so
+  /// that a replay during which any of these happened (a tokenizer or
+  /// callback doing it) publishes nothing.
+  mut generation : Int32
+  /// How many `update_doc` calls are changing the lines, nested ones
+  /// included: a query from one of their callbacks sees them half changed,
+  /// and publishes nothing.
+  mut updating : Int32
 }
 
 ///|
 fn ExactCache::new() -> ExactCache {
-  { lines: 0, mode: None, tab_size: 0, edits: 0, updating: false, }
+  { lines: 0, mode: None, tab_size: 0, generation: 0, updating: 0, }
 }
 
 ///|
@@ -50,6 +52,7 @@ fn ExactCache::new() -> ExactCache {
 /// trusted.
 fn ExactCache::empty(self : ExactCache) -> Unit {
   self.lines = 0
+  self.generation += 1
 }
 
 ///|
@@ -64,7 +67,7 @@ fn ExactCache::empty(self : ExactCache) -> Unit {
 /// checkpoint below all of them, and rewrites them.
 fn exact_changed(doc : Doc, line : Int32) -> Unit {
   let cache = doc.exact
-  cache.edits += 1
+  cache.generation += 1
   cache.lines = imax(0, imin(cache.lines, line - doc.first))
 }
 
@@ -72,20 +75,22 @@ fn exact_changed(doc : Doc, line : Int32) -> Unit {
 /// `update_doc` brackets its changes with these.
 fn exact_update_started(doc : Doc, line : Int32) -> Unit {
   exact_changed(doc, line)
-  doc.exact.updating = true
+  doc.exact.updating += 1
 }
 
 ///|
 fn exact_update_finished(doc : Doc) -> Unit {
-  doc.exact.updating = false
-  doc.exact.edits += 1
+  doc.exact.updating -= 1
+  doc.exact.generation += 1
 }
 
 ///|
 /// Whether the checkpoint after line `at` read only lines the cache still
 /// trusts.
 fn exact_valid(doc : Doc, at : Int32, checkpoint : ExactCheckpoint) -> Bool {
-  at + checkpoint.ahead < doc.first + doc.exact.lines
+  // Relative to the first line, and by subtraction: `ahead` can reach past
+  // the last line, where absolute line numbers would overflow.
+  checkpoint.ahead < doc.exact.lines - (at - doc.first)
 }
 
 ///|
@@ -123,7 +128,14 @@ pub fn exact_state_before(
   // The nearest valid checkpoint: none lies at or past `first + lines`.
   let mut start = doc.first
   let mut from : ExactCheckpoint? = None
-  let mut search = if caching { imin(n, doc.first + cache.lines) } else { 0 }
+  // Before any mode callback (`copy`, the start state, tokenizing) can
+  // edit, renumber or re-key.
+  let generation = cache.generation
+  let mut search = if caching {
+    imin(n, doc.first + cache.lines)
+  } else {
+    doc.first
+  }
   while search > doc.first {
     if get_line(doc, search - 1).exact_after is Some(checkpoint) &&
       exact_valid(doc, search - 1, checkpoint) {
@@ -143,11 +155,13 @@ pub fn exact_state_before(
       )
     None => Context::new(doc, @mode.start_state(mode), start)
   }
-  let edits = cache.edits
   let saved : Array[(Line, ExactCheckpoint?)] = []
-  doc.iter_range(start, n, line => {
-    process_line(doc, cfg, line.text, context)
+  // A callback that changes the document ends the replay: its lines may be
+  // gone, and nothing of it is published.
+  while context.line < n && cache.generation == generation {
     let pos = context.line
+    let line = get_line(doc, pos)
+    process_line(doc, cfg, line.text, context)
     if caching {
       saved.push(
         (
@@ -161,10 +175,9 @@ pub fn exact_state_before(
       )
     }
     context.next_line()
-    false
-  })
+  }
   // Publish only what was computed from one version of the document.
-  if caching && !cache.updating && cache.edits == edits {
+  if caching && cache.updating == 0 && cache.generation == generation {
     for entry in saved {
       entry.0.exact_after = entry.1
     }

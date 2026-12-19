@@ -277,8 +277,11 @@ Exact replay that rewrote the shared caches would also change later approximate 
   - `Doc::exact : ExactCache` holds:
     - `lines`: how many lines from `doc.first` are unchanged since the exact checkpoints among them were computed;
     - the mode and tab size they were computed with;
-    - an edit counter and an "updating" flag.
-- **Validity:** a checkpoint after line `first + k` is valid when `k + ahead < lines`. Positions relative to `first` make renumbering harmless.
+    - a generation that every edit, renumbering, emptying and change of key moves on;
+    - a count of the `update_doc` calls in progress, nested ones included.
+- **Validity:** a checkpoint after line `first + k` is valid when `ahead < lines - k`.
+  - Positions relative to `first` make renumbering harmless.
+  - The subtraction keeps a lookahead past the last representable line from overflowing.
 - **Invalidation** happens in `update_doc`, the one place text changes, whatever hosts the document:
   - an edit at line `e` lowers `lines` to `e - first`;
   - a checkpoint below `e` that looked ahead to `e` is then invalid too.
@@ -290,7 +293,10 @@ Exact replay that rewrote the shared caches would also change later approximate 
   - so does a change of mode (checked by identity, so a bare `set_mode` counts) or of tab size.
   - A host that changes what a mode does without a new `Mode` (registering an inner mode, say) calls `reset_highlighting`, as the highlighter needs too.
 - **Independent copies:** a checkpoint is only safe if `ModeState::copy` shares nothing mutable. CodeMirror's modes may copy shallowly (Go shares its contexts), so `Mode::independent_copies` (default false) says it holds. For other modes the exact query replays from `doc.first` every time and caches nothing: still exact, never stale. Phase 4's native adapter sets it, since engine states are values.
-- **Reentrancy:** a replay publishes its checkpoints only at the end, and only if no edit happened during it (a tokenizer or callback editing the document) and `update_doc` was not mid-change (a height callback querying).
+- **Reentrancy:**
+  - A replay takes the generation before calling into the mode (`copy`, the start state, tokenizing).
+  - It stops as soon as the generation moves: a tokenizer or callback edited, renumbered, reset or re-keyed, and lines it was about to read may be gone.
+  - It publishes its checkpoints only at the end, only if the generation is unchanged, and only if no `update_doc` is in progress: a height callback, possibly after a nested edit of its own, sees lines half changed.
 - **`exact_state_before(doc, cfg, n)`:**
   - searches back from `min(n, first + lines)` for a valid checkpoint, or else starts at `doc.first` with the start state;
   - replays every line in full, saving a checkpoint every fifth line and before `n`, and clearing the rest;
@@ -328,8 +334,16 @@ The tests are white-box, in `model`, over toy modes.
   - **Keys:** a new mode without `reset_highlighting`, and a new tab size.
   - **Copies:** a mode whose copies share state is replayed from the first line and caches nothing.
   - **Reentrancy:**
-    - a query from `update_doc`'s height callback;
-    - a tokenizer that edits an earlier line mid-replay.
+    - a query from `update_doc`'s height callback, also after a nested edit;
+    - a tokenizer that, mid-replay:
+      - edits an earlier line;
+      - deletes lines ahead;
+      - asks under another tab size;
+      - resets highlighting;
+      - renumbers a linked document by editing its parent.
+  - **Extremes:**
+    - a shared-copy mode in a document starting below zero;
+    - a lookahead past the last representable line.
   - **Cost:** after an edit at line 4,000 of 5,000, the query before line 4,001 tokenizes at most 6 lines.
   - **Random orders:** 40 seeds of 40 random steps over edits, approximate and precise reads, styling, worker slices, token queries and exact queries.
 - **Mutation checks:** removing any one guard fails a test:
@@ -339,8 +353,13 @@ The tests are white-box, in `model`, over toy modes.
   - the mode key;
   - the tab-size key;
   - the copy capability;
-  - the edit counter;
-  - the updating flag.
+  - the generation:
+    - stopping the replay;
+    - emptying the cache;
+    - renumbering;
+  - the nesting count;
+  - the uncached search's start;
+  - the overflow-free validity test.
 - The existing editor and model suites pass unchanged on every backend.
 
 ## Verification

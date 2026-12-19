@@ -50,7 +50,15 @@ impl @mode.ModeState for Sum with fn token(self, stream) {
     self.mix(stream.look_ahead(2).unwrap_or("<none>"))
   }
   stream.skip_to_end()
-  self.mix(stream.current())
+  let text = stream.current()
+  if text.has_prefix(">>") {
+    self.mix(stream.look_ahead(5).unwrap_or("<none>"))
+  }
+  if text == "EDIT" && edit_hook.val is Some(hook) {
+    edit_hook.val = None
+    hook()
+  }
+  self.mix(text)
   Some("sum")
 }
 
@@ -610,4 +618,110 @@ test "a replay from a checkpoint carries its lookahead on" {
   assert_true(get_line(doc, 6).exact_after is Some({ ahead: 1, .. }))
   doc.replace_range("changed ", Pos::new(7, 0))
   check_exact(doc, cfg, 8, "after the edit")
+}
+
+///|
+test "a tokenizer that deletes lines ahead of the replay" {
+  let doc = Doc::new("EDIT\na\nb\nc")
+  doc.set_mode(sum_mode())
+  let cfg = checkpoint_config()
+  edit_hook.val = Some(() => {
+    doc.replace_range("", Pos::new(1, 0), to=Pos::new(3, 0))
+  })
+  ignore(exact_state_before(doc, cfg, 4))
+  check_exact(doc, cfg, 2, "after")
+}
+
+///|
+test "a nested query under another tab size, mid-replay" {
+  let text = numbered(12, at=i => {
+    match i {
+      3 => Some("EDIT")
+      _ if i % 2 == 0 => Some("\tx")
+      _ => None
+    }
+  })
+  let doc = Doc::new(text)
+  doc.set_mode(sum_mode())
+  let tab4 = { ..checkpoint_config(), tab_size: 4, }
+  let tab8 = { ..checkpoint_config(), tab_size: 8, }
+  edit_hook.val = Some(() => ignore(exact_state_before(doc, tab8, 6)))
+  ignore(exact_state_before(doc, tab4, 10))
+  check_exact(doc, tab8, 10, "tab 8 after a tab 4 replay")
+}
+
+///|
+test "reset_highlighting mid-replay" {
+  let doc = Doc::new(
+    numbered(12, at=i => if i == 3 { Some("EDIT") } else { None }),
+  )
+  doc.set_mode(sum_mode())
+  let cfg = checkpoint_config()
+  check_exact(doc, cfg, 2, "before")
+  edit_hook.val = Some(() => {
+    doc.set_mode(sum_mode(seed=11))
+    doc.reset_highlighting()
+  })
+  ignore(exact_state_before(doc, cfg, 10))
+  check_exact(doc, cfg, 10, "after")
+}
+
+///|
+test "a nested update from update_doc's height callback" {
+  let doc = Doc::new("a\nb\nc\nd\ne")
+  doc.set_mode(sum_mode())
+  let cfg = checkpoint_config()
+  check_exact(doc, cfg, 5, "before")
+  let once : Ref[Bool] = { val: true, }
+  let change = ChangeObj::new(Pos::new(0, 0), Pos::new(1, 0), ["", ""])
+  update_doc(
+    doc,
+    change,
+    None,
+    Some(_ => {
+      if once.val {
+        once.val = false
+        doc.replace_range("z", Pos::new(2, 0))
+        ignore(exact_state_before(doc, cfg, 4))
+      }
+      1.0
+    }),
+  )
+  check_exact(doc, cfg, 4, "after")
+}
+
+///|
+test "a mode with shared copies in a document starting below zero" {
+  let doc = Doc::new(numbered(3), first_line=-4)
+  doc.set_mode(@mode.Mode::new("shared", _ => { count: { val: 0, }, sum: 1, }))
+  let cfg = checkpoint_config()
+  check_exact(doc, cfg, -2, "below zero")
+  check_exact(doc, cfg, -1, "the end")
+}
+
+///|
+test "a lookahead past the last representable line" {
+  // Line 0 reads lines 2 and 5; the document ends at the largest line,
+  // so line 5 lies past it.
+  let doc = Doc::new(">>x\na\nb\nc", first_line=2147483643)
+  doc.set_mode(sum_mode())
+  let cfg = checkpoint_config()
+  check_exact(doc, cfg, 2147483644, "before")
+  doc.replace_range("changed ", Pos::new(2147483645, 0))
+  check_exact(doc, cfg, 2147483644, "after editing what it read")
+}
+
+///|
+test "a linked document renumbered mid-replay" {
+  let parent = Doc::new(
+    numbered(40, at=i => if i == 25 { Some("EDIT") } else { None }),
+  )
+  let child = parent.linked_doc(from=20, to=35)
+  child.set_mode(sum_mode())
+  let cfg = checkpoint_config()
+  // Reading line 25 inserts two lines above the child.
+  edit_hook.val = Some(() => parent.replace_range("p\nq\n", Pos::new(0, 0)))
+  ignore(exact_state_before(child, cfg, 33))
+  assert_eq(child.first, 22)
+  check_exact(child, cfg, 35, "after")
 }

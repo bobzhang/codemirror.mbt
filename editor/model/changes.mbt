@@ -288,6 +288,9 @@ fn shift_doc(doc : Doc, distance : Int32) -> Unit {
     return
   }
   doc.first += distance
+  // Positions in the exact cache are relative to `first`, but a replay in
+  // progress counts in absolute lines.
+  doc.exact.generation += 1
   doc.sel = Selection::new(
     doc.sel.ranges.map(range => {
       Range::new(
