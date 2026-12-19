@@ -25,6 +25,16 @@ fn canonical(name : String) -> String? {
     "sparksql" => Some("sparksql")
     "esper" => Some("esper")
     "trino" => Some("trino")
+    "css" => Some("css")
+    "scss" => Some("scss")
+    "less" => Some("less")
+    "javascript" | "js" | "mjs" | "cjs" | "ecmascript" | "node" =>
+      Some("javascript")
+    "typescript" | "ts" | "mts" | "cts" => Some("typescript")
+    "json" => Some("json")
+    "jsonld" | "json-ld" => Some("jsonld")
+    "jsx" => Some("jsx")
+    "tsx" => Some("tsx")
     _ => None
   }
 }
@@ -64,6 +74,15 @@ pub fn tokenizer(name : String) -> @syntax.Tokenizer? {
     "sparksql" => @sql.mode(dialect=@sql.sparksql).tokenizer()
     "esper" => @sql.mode(dialect=@sql.esper).tokenizer()
     "trino" => @sql.mode(dialect=@sql.trino).tokenizer()
+    "css" => @css.mode().tokenizer()
+    "scss" => @css.mode(dialect=Scss).tokenizer()
+    "less" => @css.mode(dialect=Less).tokenizer()
+    "javascript" => @javascript.mode().tokenizer()
+    "typescript" => @javascript.mode(dialect=TypeScript).tokenizer()
+    "json" => @javascript.mode(dialect=Json).tokenizer()
+    "jsonld" => @javascript.mode(dialect=JsonLd).tokenizer()
+    "jsx" => @jsx.mode().tokenizer()
+    "tsx" => @jsx.mode(typescript=true).tokenizer()
     _ => @markdown.mode(gfm=true, resolve=tokenizer).tokenizer()
   }
   Some(tokenizer)
@@ -76,5 +95,7 @@ pub let names : ReadOnlyArray[String] = [
   "xslt", "xsd", "svg", "rss", "plist", "html", "htm", "xhtml", "dockerfile", "docker",
   "diff", "patch", "properties", "ini", "sql", "mysql", "mariadb", "sqlite", "postgres",
   "postgresql", "pgsql", "mssql", "tsql", "plsql", "hive", "cassandra", "cql", "gql",
-  "greenplum", "sparksql", "esper", "trino",
+  "greenplum", "sparksql", "esper", "trino", "css", "scss", "less", "javascript",
+  "js", "mjs", "cjs", "ecmascript", "node", "typescript", "ts", "mts", "cts", "json",
+  "jsonld", "json-ld", "jsx", "tsx",
 ]

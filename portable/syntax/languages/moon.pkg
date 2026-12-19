@@ -9,6 +9,9 @@ import {
   "bobzhang/codemirror-lang/syntax/dockerfile",
   "bobzhang/codemirror-lang/syntax/diff",
   "bobzhang/codemirror-lang/syntax/properties",
+  "bobzhang/codemirror-lang/syntax/css",
+  "bobzhang/codemirror-lang/syntax/javascript",
+  "bobzhang/codemirror-lang/syntax/jsx",
 }
 
 import {
