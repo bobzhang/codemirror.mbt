@@ -201,6 +201,12 @@ pub fn Frame::new(kind, base~, column~, aligned~) -> Frame[K]
 
 ### Helpers, not contracts
 
+As built, the API differs from the sketches above in these ways:
+- `structural` and `in_comment` are methods of `LineFacts`.
+- `Frames::iter` lists the frames from the top down.
+- `BracketRules::new(pairs~ = "()[]{}", align~, outdent~, continues?, structural~)` takes its brackets as alternating opener and closer characters.
+- `Electric::triggered_by(inserted)` tests the `chars` trigger.
+
 - **`structural(facts, types~ = [Punctuation])`:** iterates the clipped tokens of the given token types, yielding each code unit with its offset. Brackets are counted only in these tokens.
 - **`BracketRules`:** pairs, aligning openers, outdent words and a continuation predicate, built with `BracketRules::new(...)`. `.indenter()` turns them into an `Indenter[S, BracketState]`. Phase 5 tries it on the languages whose CodeMirror 5 indenters are essentially brackets plus `indentUnit` (Go, Rust's simple mode, simple-mode languages), and keeps it only where it matches the fixtures. C-like, JavaScript, CSS, Ruby and Lua get ported indenters.
 - **`Electric`:** `Electric::new(chars? : String, words? : Array[String], patterns? : Array[(String, (StringView) -> Bool)])`. It has two triggers, as CodeMirror 5 does:

@@ -3,3 +3,7 @@ import {
 } for "test"
 
 supported_targets = "js+native+wasm+wasm-gc"
+
+options(
+  targets: { "electric_js_test.mbt": [ "js" ] },
+)
