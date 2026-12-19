@@ -16,7 +16,7 @@ priv struct Tokenized {
 ///|
 fn scratch(tokenizer : @syntax.Tokenizer, text : String) -> Tokenized {
   let lines = @syntax.lines(text)
-  let (tokens, states) = tokenizer.tokenize_lines(lines[:])
+  let (tokens, states) = tokenizer.tokenize_lines(lines[:], Abort)
   { lines, tokens, states, }
 }
 
@@ -37,7 +37,7 @@ fn edit(
   let tokens = old.tokens[:start].to_owned()
   let states = old.states[:start + 1].to_owned()
   let mut current = start
-  let sink = @syntax.TokenSink::new(next_line=n => lines.get(current + n))
+  let sink = @syntax.TokenSink::new(Abort, next_line=n => lines.get(current + n))
   let mut state = old.states[start]
   let mut redone = 0
   while current < lines.length() {
@@ -261,7 +261,7 @@ test "a `// language` comment injects into the next `#|` block" {
   )
   // Without a resolver the directive is only a comment.
   inspect(
-    @syntax.render(source, @moonbit.tokenizer.tokenize(source)[:])
+    @syntax.render(source, @moonbit.mode().tokenizer().tokenize(source)[:])
     .split("\n")
     .take(4)
     .collect()
@@ -303,7 +303,7 @@ test "an indented Markdown fence reads ahead without its indentation" {
 test "aliases share a language, so their states are equal" {
   let tokenizer = @languages.tokenizer("moonbit").unwrap()
   fn states(text : String) {
-    tokenizer.tokenize_lines(@syntax.lines(text)[:]).1
+    tokenizer.tokenize_lines(@syntax.lines(text)[:], Abort).1
   }
   assert_eq(
     states("// language = markdown\n  #|# x"),

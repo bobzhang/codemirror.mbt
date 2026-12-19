@@ -18,28 +18,61 @@ pub(all) struct Token {
 /// `next_line(n)` returns the `n`th line after the current one. A mode may
 /// read only as far as its declared `lookahead`, and an embedded mode no
 /// further than the mode that embeds it. `lookahead()` says how far that is.
+///
+/// What the sink does with a mode's mistakes (a token out of order,
+/// overlapping the one before or outside the line, or a read past the
+/// mode's own declared lookahead) is chosen when it is made: see
+/// `OnMistake`.
 struct TokenSink {
   mut tokens : Array[Token]
   mut base : Int32
+  /// How far the mode being run may read: its own lookahead, capped by
+  /// every mode embedding it.
   mut limit : Int32
+  /// The lookahead the mode being run declared itself.
+  mut own : Int32
+  /// One past the last offset the mode being run may push, in line offsets.
+  mut line_end : Int32
   mut next_line : (Int32) -> StringView?
+  on_mistake : OnMistake
+  mut mistakes : Int32
 }
 
 ///|
-/// An empty sink. `next_line(n)` answers lookahead requests; without it the
-/// current line is treated as the last one.
-pub fn TokenSink::new(next_line? : (Int32) -> StringView?) -> TokenSink {
+/// What a `TokenSink` does when a mode makes a mistake.
+#derive(Eq, Debug)
+pub(all) enum OnMistake {
+  /// Abort, so that a test fails on the mode's bug.
+  Abort
+  /// Trim or drop the bad token, answer the bad read with `None`, and count
+  /// the mistake in `TokenSink::mistakes()`: an editor uses this, so that a
+  /// bug in one mode cannot take it down.
+  Repair
+}
+
+///|
+/// An empty sink that handles a mode's mistakes as `on_mistake` says.
+/// `next_line(n)` answers lookahead requests; without it the current line
+/// is treated as the last one.
+pub fn TokenSink::new(
+  on_mistake : OnMistake,
+  next_line? : (Int32) -> StringView?,
+) -> TokenSink {
   {
     tokens: [],
     base: 0,
     limit: 0x7fffffff,
+    own: 0x7fffffff,
+    line_end: 0x7fffffff,
     next_line: next_line.unwrap_or(_ => None),
+    on_mistake,
+    mistakes: 0,
   }
 }
 
 ///|
 /// Record `tag` over `start..end` of the line being tokenized. Tokens must
-/// come in order and must not overlap.
+/// come in order, must not overlap and must lie within the line.
 pub fn TokenSink::push(
   self : TokenSink,
   start : Int32,
@@ -47,12 +80,19 @@ pub fn TokenSink::push(
   tag : Tag,
 ) -> Unit {
   guard start < end else { return }
-  let start = start + self.base
-  let end = end + self.base
+  let mut start = start + self.base
+  let mut end = end + self.base
   let n = self.tokens.length()
+  let floor = if n > 0 { self.tokens.unsafe_get(n - 1).end } else { 0 }
+  if start < floor || start < self.base || end > self.line_end {
+    self.mistake("token out of order, overlapping or outside the line")
+    start = if start < floor { floor } else { start }
+    start = if start < self.base { self.base } else { start }
+    end = if end > self.line_end { self.line_end } else { end }
+    guard start < end else { return }
+  }
   if n > 0 {
     let last = self.tokens.unsafe_get(n - 1)
-    guard start >= last.end else { abort("tokens out of order or overlapping") }
     if last.end == start && last.tag == tag {
       self.tokens.unsafe_set(n - 1, { start: last.start, end, tag, })
       return
@@ -62,12 +102,31 @@ pub fn TokenSink::push(
 }
 
 ///|
-/// The `n`th line after the current one (`n` counts from 1), or `None` past
-/// the end of the document. Reading past the declared lookahead aborts.
-pub fn TokenSink::next_line(self : TokenSink, n : Int32) -> StringView? {
-  guard n >= 1 && n <= self.limit else {
-    abort("read past the declared lookahead")
+/// Abort, or count the mistake and let the caller repair it.
+fn TokenSink::mistake(self : TokenSink, message : String) -> Unit {
+  match self.on_mistake {
+    Abort => abort(message)
+    Repair => self.mistakes += 1
   }
+}
+
+///|
+/// How many mistakes a `Repair` sink has repaired so far.
+pub fn TokenSink::mistakes(self : TokenSink) -> Int32 {
+  self.mistakes
+}
+
+///|
+/// The `n`th line after the current one (`n` counts from 1), or `None` past
+/// the end of the document. Beyond what an embedding mode allows, it is
+/// `None` too, as if the document ended there. Reading past the mode's own
+/// declared lookahead is a mistake (see `TokenSink`).
+pub fn TokenSink::next_line(self : TokenSink, n : Int32) -> StringView? {
+  if n < 1 || n > self.own {
+    self.mistake("read past the declared lookahead")
+    return None
+  }
+  guard n <= self.limit else { return None }
   (self.next_line)(n)
 }
 

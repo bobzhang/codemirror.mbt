@@ -87,7 +87,8 @@ priv struct Languages {
 
 ///|
 /// The index of the tokenizer for `name`, or -1 when nothing resolves it.
-/// Aliases of one language share an index, so their states compare equal.
+/// Aliases of one language share an index, so their states compare equal:
+/// two tokenizers with the same name are the same language.
 /// Names that resolve to nothing are not remembered: a half-typed name
 /// would otherwise stay in the table for good.
 fn Languages::index(self : Languages, name : String) -> Int32 {
@@ -96,7 +97,7 @@ fn Languages::index(self : Languages, name : String) -> Int32 {
   }
   guard (self.resolve)(name) is Some(tokenizer) else { return -1 }
   let index = match
-    self.tokenizers.search_by(known => physical_equal(known, tokenizer)) {
+    self.tokenizers.search_by(known => known.name == tokenizer.name) {
     Some(index) => index
     None => {
       self.tokenizers.push(tokenizer)
