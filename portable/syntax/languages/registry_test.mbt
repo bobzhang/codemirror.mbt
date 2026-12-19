@@ -278,10 +278,9 @@ let before_descriptors : Array[(String, String)] = [
 
 ///|
 test "every name builds the mode it built before" {
-  let expected = []
+  // New languages may add names; none of these may go or change meaning.
   for pair in before_descriptors {
     let (name, mode) = pair
-    expected.push(name)
     for spelling in [name, name.to_upper()] {
       guard @languages.tokenizer(spelling) is Some(t) else {
         fail("\{spelling} no longer resolves")
@@ -289,10 +288,17 @@ test "every name builds the mode it built before" {
       assert_eq(t.name, mode)
     }
   }
+}
+
+///|
+test "names lists every name tokenizer accepts" {
   let names = @languages.names()
-  names.sort()
-  expected.sort()
-  assert_eq(names, expected)
+  for name in names {
+    assert_true(@languages.tokenizer(name) is Some(_))
+  }
+  for pair in before_descriptors {
+    assert_true(names.contains(pair.0))
+  }
 }
 
 ///|
