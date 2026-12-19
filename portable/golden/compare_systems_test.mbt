@@ -5,9 +5,9 @@
 // `portable/syntax/swift/README.md`.
 
 ///|
-/// The sample `all_cases` gives `language`.
+/// The sample `@corpus.all_cases` gives `language`.
 fn systems_sample(language : String) -> String {
-  for case in all_cases {
+  for case in @corpus.all_cases {
     if case.0 == language {
       return case.1
     }
@@ -121,7 +121,7 @@ test "systems modes tokenize every sample" {
   ]
   for language in languages {
     let tokenizer = @languages.tokenizer(language).unwrap()
-    for case in all_cases {
+    for case in @corpus.all_cases {
       let texts = @syntax.lines(case.1)
       for i, tokens in tokenizer.tokenize(case.1) {
         for token in tokens {

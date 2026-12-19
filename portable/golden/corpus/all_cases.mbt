@@ -1,7 +1,8 @@
-// Every (language, sample) pair of cases_test.mbt, for tests that scan all modes.
+// Every (language, sample) pair of the golden tests (cases_test.mbt), for tests
+// that scan all modes and for tools that record other editors' output.
 
 ///|
-let all_cases : Array[(String, String)] = [
+pub let all_cases : Array[(String, String)] = [
   ("objective-c++", sample_objective_c + "\n" + sample_cpp),
   ("apl", sample_apl),
   ("asciiarmor", sample_asciiarmor),

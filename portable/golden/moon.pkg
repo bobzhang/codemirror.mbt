@@ -5,6 +5,8 @@ import {
   "bobzhang/codemirror-lang/tokenizer",
   "bobzhang/codemirror-lang/syntax",
   "bobzhang/codemirror-lang/syntax/languages",
+  "bobzhang/codemirror-lang/golden/corpus",
+  "moonbitlang/core/string",
   "moonbitlang/core/test",
 } for "test"
 

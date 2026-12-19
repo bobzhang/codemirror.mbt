@@ -4,7 +4,7 @@
 
 ///|
 fn compare_case(it : @test.Test, language : String) -> Unit raise {
-  for case in all_cases {
+  for case in @corpus.all_cases {
     let (name, source) = case
     if name == language {
       it.write(compare(language, source))
@@ -51,7 +51,7 @@ test "compare/php" (it : @test.Test) {
 test "scripting modes survive every sample" {
   for language in ["python", "shell", "ruby", "lua", "perl", "php"] {
     let tokenizer = @languages.tokenizer(language).unwrap()
-    for case in all_cases {
+    for case in @corpus.all_cases {
       let (_, source) = case
       let texts = @syntax.lines(source)
       for i, tokens in tokenizer.tokenize(source) {

@@ -6,9 +6,9 @@
 // reviewed in `portable/syntax/template/README.md`.
 
 ///|
-/// The golden sample of `language` in `all_cases`.
+/// The golden sample of `language` in `@corpus.all_cases`.
 fn template_sample(language : String) -> String {
-  for case in all_cases {
+  for case in @corpus.all_cases {
     let (name, source) = case
     if name == language {
       return source
