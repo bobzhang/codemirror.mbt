@@ -29,7 +29,11 @@ may: `run` stops before the first `}`, `)` or `:` (as `until` says) outside
 the brackets, strings, template strings, regular expressions and comments
 the expression opens, on any line, and a ternary's `:` does not count.
 `hole` is `expression(Brace)`. `../jsx` builds on it for `{...}`, and
-`../pug` for `#{...}`, mixin arguments and `when`.
+`../pug` for `#{...}`, mixin arguments and `when`. Inside an embedded
+expression, unless `jsx` is set, a `(` does not look ahead on the line for
+an arrow's `=>`: the rest of the line is the host's, and a bracket or `=>`
+there would decide how the expression reads. Parenthesized arrow
+parameters there are plain variables; `x => ...` still declares `x`.
 
 | Construct | Tag |
 | --- | --- |

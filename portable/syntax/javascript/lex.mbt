@@ -9,6 +9,10 @@ priv struct Lexer {
   mut decl : Decl
   mut typing : Bool
   mut ended : Bool
+  /// Whether a `(` may look ahead on the line for an arrow's `=>`: not in
+  /// an expression embedded in another language (other than JSX), whose
+  /// line goes on past the expression.
+  arrows : Bool
 }
 
 ///|
@@ -35,8 +39,22 @@ pub fn run(
     decl: state.decl,
     typing: state.typing,
     ended: state.ended,
+    arrows: jsx || !in_embedding(state.stack),
   }
   lexer.run(state, jsx)
+}
+
+///|
+/// Whether the bottom frame of `stack` is an embedded expression's.
+fn in_embedding(stack : @list.List[Frame]) -> Bool {
+  let mut rest = stack
+  while rest is More(frame, tail~) {
+    if tail is Empty {
+      return frame is Hole(_, _)
+    }
+    rest = tail
+  }
+  false
 }
 
 ///|
@@ -399,9 +417,9 @@ fn number_end(line : StringView, from : Int32) -> Int32 {
 
 ///|
 /// Whether the `(` at `from` opens an arrow function's parameters: its
-/// `)` is on this line and is followed by `=>`, after a return type when
-/// `typed`. The return type ends at a bracket it did not open.
-fn arrow_follows(line : StringView, from : Int32, typed : Bool) -> Bool {
+/// `)` is on this line and is followed by `=>`, after an optional return
+/// type.
+fn arrow_follows(line : StringView, from : Int32) -> Bool {
   let n = line.length()
   let mut depth = 0
   let mut i = from
@@ -427,22 +445,16 @@ fn arrow_follows(line : StringView, from : Int32, typed : Bool) -> Bool {
   }
   guard i < n else { return false }
   let mut j = skip_spaces(line, i + 1)
-  if typed && line.get(j) == Some(':') {
+  if line.get(j) == Some(':') {
     // A return type: skip to the arrow, if nothing ends the statement.
-    let mut depth = 0
-    while j + 1 < n && !(depth == 0 && line[j] == '=' && line[j + 1] == '>') {
-      match line[j] {
-        '(' | '[' | '{' => depth += 1
-        ')' | ']' | '}' => {
-          if depth == 0 {
-            return false
-          }
-          depth -= 1
+    while j + 1 < n && !(line[j] == '=' && line[j + 1] == '>') {
+      if line[j] is (';' | '{' | '=') && !(line[j] == '=' && line[j + 1] == '>') {
+        if line[j] == '{' {
+          // An object type in the return type.
+          j += 1
+          continue
         }
-        ';' => return false
-        '=' if line[j + 1] == '>' => j += 1
-        '=' => return false
-        _ => ()
+        return false
       }
       j += 1
     }
@@ -847,13 +859,8 @@ fn Lexer::operator(self : Lexer, at : Int32) -> Unit {
   let end = operator_end(self.line, at)
   let op = self.line[at:end]
   self.emit(end, operator)
-  if op == "?" {
-    if self.top() is Some(Hole(Colon, ternaries)) {
-      self.replace(Hole(Colon, ternaries + 1))
-    }
-    if self.decl is Case(depth, ternaries) && depth == self.depth() {
-      self.decl = Case(depth, ternaries + 1)
-    }
+  if op == "?" && self.top() is Some(Hole(Colon, ternaries)) {
+    self.replace(Hole(Colon, ternaries + 1))
   }
   if op is ("++" | "--") && self.prev is (Operand | Close) {
     return
@@ -870,17 +877,9 @@ fn Lexer::operator(self : Lexer, at : Int32) -> Unit {
 /// Drop type argument brackets left open, as by a `<` that was a
 /// comparison after all.
 fn Lexer::pop_angles(self : Lexer) -> Unit {
-  // A function or class expression left without its body goes too.
-  while self.top() is Some(Angle(_) | Expression) {
+  while self.top() is Some(Angle(_)) {
     self.pop()
   }
-}
-
-///|
-/// Whether a `:` after arrow parameters may start a return type: in
-/// TypeScript, unless the `:` would end an embedded expression.
-fn Lexer::return_type(self : Lexer) -> Bool {
-  self.typescript() && !(self.top() is Some(Hole(Colon, _)))
 }
 
 ///|
@@ -943,23 +942,6 @@ fn Lexer::comma(self : Lexer) -> Unit {
 
 ///|
 fn Lexer::colon(self : Lexer) -> Unit {
-  match self.decl {
-    Case(depth, 0) if depth == self.depth() => {
-      // The end of a `case` label: a statement follows.
-      self.decl = NoDecl
-      self.typing = false
-      self.prev = Start
-      return
-    }
-    Case(depth, ternaries) if depth == self.depth() =>
-      self.decl = Case(depth, ternaries - 1)
-    _ => ()
-  }
-  if self.prev is Start {
-    // After `default` or a label: a statement follows.
-    self.typing = false
-    return
-  }
   let annotation = self.typescript() &&
     (
       self.prev is CloseParams ||
@@ -1052,11 +1034,6 @@ fn Lexer::close_brace(self : Lexer) -> Unit {
       Block | ClassBody | EnumBody => {
         self.prev = Start
         self.typing = false
-        if frame is (Block | ClassBody) && self.top() is Some(Expression) {
-          // The body of a function or class expression.
-          self.pop()
-          self.prev = Operand
-        }
         break
       }
       Object => {
@@ -1089,7 +1066,7 @@ fn Lexer::open_paren(self : Lexer) -> Unit {
     }
     self.push(Params(init=false, typed=false))
   } else if self.typing && self.prev is Expr {
-    if arrow_follows(self.line, at, self.return_type()) {
+    if self.arrows && arrow_follows(self.line, at) {
       self.push(Params(init=false, typed=true))
       self.typing = false
     } else {
@@ -1100,7 +1077,8 @@ fn Lexer::open_paren(self : Lexer) -> Unit {
     self.emit(at + 1, punctuation)
     return
   } else if self.expression_allowed() &&
-    arrow_follows(self.line, at, self.return_type()) {
+    self.arrows &&
+    arrow_follows(self.line, at) {
     self.push(Params(init=false, typed=false))
   } else {
     self.push(Paren(typed=false))

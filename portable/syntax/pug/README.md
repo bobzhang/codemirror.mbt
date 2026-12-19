@@ -51,11 +51,21 @@ Not copied from CodeMirror:
   also took `+m(x => f(x))` and `+m(a == b)` for attributes, and read the
   rest by attribute rules.
 
-JavaScript's lexer reads a `/` after the `)` of `if (...)`, `while (...)`
-or `for (...)` as a division, as it does in a JavaScript file, so
-in `+m(() => { if (x) /a\//.test(s) })` the `//` starts a comment and the
-arguments stay open on the next lines, until a `)` closes them. Wrapping the
-expression, `if (x) (/a\//)`, avoids it.
+JavaScript's lexer reads a `/` as a division where it does in a JavaScript
+file, which in these places is wrong:
+
+- after the `)` of `if (...)`, `while (...)` or `for (...)`;
+- in a `{` block after `case x:` or a label, which it reads as an object;
+- after a function or class expression's `}`, which it reads as a
+  statement's end, so `/` starts a regular expression.
+
+In `+m(() => { if (x) /a\//.test(s) })`, for example, the `//` starts a
+comment and the arguments stay open on the next lines, until a `)` closes
+them. Wrapping the expression in parentheses, `if (x) (/a\//)`, avoids it.
+
+Inside arguments, attribute values, `#{...}` and `when`, JavaScript does not
+look past the expression for an arrow's `=>`, since the rest of the line is
+Pug's, so parenthesized arrow parameters (`(a) => a`) are plain variables.
 
 ## Comparison with CodeMirror (426 of 539 units agree)
 

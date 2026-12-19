@@ -120,3 +120,20 @@ test "review: TSX generic arrows with strings and defaults" {
     ),
   )
 }
+
+///|
+test "review: an unfinished function in a hole ends at its brace" {
+  inspect(
+    show(
+      (
+        #|const a = <X value={function()} />
+        #|const b = <p>after</p>
+      ),
+    ),
+    content=(
+      #|1|[keyword const] [variable+declaration a] [operator =] [tag <X] [attribute value][punctuation ={][keyword function][punctuation ()}] [tag />]
+      #|2|[keyword const] [variable+declaration b] [operator =] [tag <p>]after[tag </p>]
+      #|
+    ),
+  )
+}

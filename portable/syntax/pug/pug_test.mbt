@@ -531,40 +531,6 @@ test "a line may hold several embedded expressions" {
 }
 
 ///|
-test "JavaScript ends arguments and interpolations after statements" {
-  // Each line after JavaScript is Pug again.
-  inspect(
-    show(
-      (
-        #|+m(() => { switch (x) { case 1: { return /a\//.test(s) } } })
-        #|p after
-        #|+m(() => { label: { return /a\// } })
-        #|p after
-        #|#{String.raw`\u{`}
-        #|p after
-        #|#{class { static valueOf() { return 6 } } / 2} m/s
-        #|p after
-        #|#{function () { return 6 } / 2}
-        #|p after
-      ),
-    ),
-    content=(
-      #|1|[variable +m][punctuation (()] [operator =>] [punctuation {] [keyword switch] [punctuation (][variable x][punctuation )] [punctuation {] [keyword case] [number 1][punctuation :] [punctuation {] [keyword return] [regexp /a\//][punctuation .][function test][punctuation (][variable s][punctuation )] [punctuation }] [punctuation }] [punctuation })]
-      #|2|[tag p][string  after]
-      #|3|[variable +m][punctuation (()] [operator =>] [punctuation {] [variable label][punctuation :] [punctuation {] [keyword return] [regexp /a\//] [punctuation }] [punctuation })]
-      #|4|[tag p][string  after]
-      #|5|[punctuation #{][variable String][punctuation .][property raw][string `][escape \u][string {`][punctuation }]
-      #|6|[tag p][string  after]
-      #|7|[punctuation #{][keyword class] [punctuation {] [keyword static] [function+declaration valueOf][punctuation ()] [punctuation {] [keyword return] [number 6] [punctuation }] [punctuation }] [operator /] [number 2][punctuation }][string  m/s]
-      #|8|[tag p][string  after]
-      #|9|[punctuation #{][keyword function] [punctuation ()] [punctuation {] [keyword return] [number 6] [punctuation }] [operator /] [number 2][punctuation }]
-      #|10|[tag p][string  after]
-      #|
-    ),
-  )
-}
-
-///|
 test "JavaScript never reads past when's colon" {
   // Lookahead stops at the colon, and a non-breaking space is a space.
   inspect(
@@ -613,6 +579,38 @@ test "mixin arguments with => or == are JavaScript" {
       #|6|[tag p][string  after]
       #|7|[tag a][punctuation (][attribute x][operator =][regexp /\(/][punctuation .][function test][punctuation (][variable y][punctuation ))]
       #|8|[tag p][string  after]
+      #|
+    ),
+  )
+}
+
+///|
+test "JavaScript's lookahead stays inside an embedded expression" {
+  // Each line after JavaScript is Pug again.
+  inspect(
+    show(
+      (
+        #|#{([/\(\//].length)} => b
+        #|p after
+        #|case y
+        #|  when ([/\(\//].length): p ) => b
+        #|p after
+        #|+m(f(g(1), (2 + 3) * 4), [(5)], (a) => a)
+        #|p after
+        #|#{String.raw`\u{`}
+        #|p after
+      ),
+    ),
+    content=(
+      #|1|[punctuation #{([][regexp /\(\//][punctuation ].][property length][punctuation )}][string  => b]
+      #|2|[tag p][string  after]
+      #|3|[keyword case] [variable y]
+      #|4|  [keyword when] [punctuation ([][regexp /\(\//][punctuation ].][property length][punctuation ):] [tag p][string  ) => b]
+      #|5|[tag p][string  after]
+      #|6|[variable +m][punctuation (][function f][punctuation (][function g][punctuation (][number 1][punctuation ),] [punctuation (][number 2] [operator +] [number 3][punctuation )] [operator *] [number 4][punctuation ),] [punctuation [(][number 5][punctuation )],] [punctuation (][variable a][punctuation )] [operator =>] [variable a][punctuation )]
+      #|7|[tag p][string  after]
+      #|8|[punctuation #{][variable String][punctuation .][property raw][string `][escape \u][string {`][punctuation }]
+      #|9|[tag p][string  after]
       #|
     ),
   )

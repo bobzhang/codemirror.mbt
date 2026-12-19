@@ -159,9 +159,6 @@ priv enum Frame {
   /// An embedded expression up to its delimiter, with the number of
   /// ternary `?` still waiting for their `:`.
   Hole(Delimiter, Int32)
-  /// A function or class expression, below its parameters and body: the
-  /// body's `}` leaves an operand.
-  Expression
 }
 
 ///|
@@ -217,9 +214,6 @@ priv enum Decl {
   Import
   /// In an `export` clause, before `from`.
   Export
-  /// After `case` at this stack depth, with the number of ternary `?`
-  /// still waiting for their `:`: the next `:` ends the label.
-  Case(Int32, Int32)
 }
 
 ///|
