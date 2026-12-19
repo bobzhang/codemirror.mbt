@@ -138,3 +138,30 @@ Every difference below is intended.
 CodeMirror also marked local variables (`variable-2`) apart from globals.
 Both map to `variable`, so scope tracking has no visible effect and the
 native mode does not track scopes.
+
+## openseek's lexer cases
+
+`openseek_cases_test.mbt` holds every case of openseek's JavaScript lexer
+tests (`editor/syntax/lang_javascript/lexer_test.mbt`): 5 tests, three
+token streams rendered as one `start-end tag text` line per token in
+document offsets, and two checks of the state between lines.
+
+openseek's tags map to ours as follows: `Keyword` → `keyword`;
+`Identifier`, `Variable` → `variable`; `String` → `string`; `Number` →
+`number`; `Comment` → `comment`; `CommentDoc` → `comment+doc`;
+`Punctuation`, `Delimiter` → `punctuation`; `Operator` → `operator`;
+`Type` → `type`; `Function` → `function`; `Constant` →
+`variable+builtin+readonly` or `number`; `StringEscape` → `escape`;
+`Regexp` → `regexp`; `Invalid` → `invalid`; `Plain` → no token. Declared
+names add `declaration` here (`function start`, the parameter `name`,
+`const greeting`, `var x`), which is finer, not a difference.
+
+Every span and type agrees but these, all intended; no lexer fix was
+needed:
+
+| Source | openseek | Here | Why |
+| --- | --- | --- | --- |
+| `new Map(` | `Type` | `function` | A name before `(` is a call, capitalized or not |
+| `${`, `}` in a template | `StringEscape` | `punctuation` | They delimit code, not text |
+| `user.name` | `Identifier` `name` | `property` `name` | A name after `.` is a property |
+| The state tests | `push_mode` and `physical_equal` on `TokenizerState` | equality of the states `tokenize_lines` returns | This API has neither; the checks are the same: inside a template after its first line, back to the start after the closing `` ` ``, unchanged across a plain line |
