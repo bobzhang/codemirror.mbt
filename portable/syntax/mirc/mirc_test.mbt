@@ -1,6 +1,6 @@
 ///|
 fn show(source : String) -> String {
-  @syntax.render(source, @mirc.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @mirc.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|

@@ -1,6 +1,6 @@
 ///|
 fn show(source : String) -> String {
-  @syntax.render(source, @spreadsheet.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @spreadsheet.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|

@@ -17,10 +17,6 @@ pub fn mode() -> @syntax.Mode[State] {
 }
 
 ///|
-/// The XQuery mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
 /// One open construct.
 #derive(Eq, Hash, Debug)
 priv enum Frame {

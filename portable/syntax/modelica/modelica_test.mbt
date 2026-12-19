@@ -1,6 +1,6 @@
 ///|
 fn show(source : String) -> String {
-  @syntax.render(source, @modelica.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @modelica.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|

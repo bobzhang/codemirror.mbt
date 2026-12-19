@@ -89,9 +89,9 @@ test "science modes survive every sample" {
     let tokenizer = @languages.tokenizer(language).unwrap()
     for case in all_cases {
       let lines = @syntax.lines(case.1)
-      let (_, states) = tokenizer.tokenize_lines(lines[:])
+      let (_, states) = tokenizer.tokenize_lines(lines[:], Abort)
       let seen : Set[@syntax.TokenizerState] = Set::from_array(states)
-      let sink = @syntax.TokenSink::new()
+      let sink = @syntax.TokenSink::new(Abort)
       for state in seen {
         for line in lines {
           for i in 0..<line.length() {

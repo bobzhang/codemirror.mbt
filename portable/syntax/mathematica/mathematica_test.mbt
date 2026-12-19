@@ -1,6 +1,6 @@
 ///|
 fn show(source : String) -> String {
-  @syntax.render(source, @mathematica.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @mathematica.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|

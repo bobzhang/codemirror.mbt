@@ -47,7 +47,7 @@ fn[S] raw(
 ) -> (Array[Array[@syntax.Token]], Array[S]) {
   let lines = @syntax.lines(text)
   let mut current = 0
-  let sink = @syntax.TokenSink::new(next_line=n => lines.get(current + n))
+  let sink = @syntax.TokenSink::new(Abort, next_line=n => lines.get(current + n))
   let tokens = Array(capacity=lines.length())
   let states = Array(capacity=lines.length() + 1)
   let mut state = mode.initial
@@ -68,7 +68,16 @@ test "codemirror moonbit mode" (b : @bench.T) {
 
 ///|
 test "native moonbit, erased" (b : @bench.T) {
-  b.bench(() => b.keep(@moonbit.tokenizer.tokenize(moonbit_text)), count=5)
+  b.bench(
+    () => b.keep(@moonbit.mode().tokenizer().tokenize(moonbit_text)),
+    count=5,
+  )
+}
+
+///|
+test "native moonbit, erased, with language injection" (b : @bench.T) {
+  let tokenizer = @languages.tokenizer("moonbit").unwrap()
+  b.bench(() => b.keep(tokenizer.tokenize(moonbit_text)), count=5)
 }
 
 ///|

@@ -19,10 +19,6 @@ pub fn mode() -> @syntax.Mode[State] {
 }
 
 ///|
-/// The Smalltalk mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
 /// What is open at a line start.
 #derive(Eq, Hash, Debug)
 priv enum Open {

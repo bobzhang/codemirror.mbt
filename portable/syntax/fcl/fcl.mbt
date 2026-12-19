@@ -13,10 +13,6 @@ pub fn mode() -> @syntax.Mode[State] {
 }
 
 ///|
-/// The FCL mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
 /// What is open at a line start.
 #derive(Eq, Hash, Debug)
 enum State {
