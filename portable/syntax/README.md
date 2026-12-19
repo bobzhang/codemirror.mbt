@@ -100,7 +100,9 @@ let registry = @syntax.Registry::new([
   ..@moonbit.languages(),
   ..@markdown.languages(),
   ..@python.languages(),
-])
+]) catch {
+  clash => abort("\{clash}") // two languages claim one name
+}
 let tokenizer = registry.tokenizer("mbt") // a new tokenizer, or None
 ```
 
@@ -108,9 +110,10 @@ let tokenizer = registry.tokenizer("mbt") // a new tokenizer, or None
 `// language` blocks and the other embedding modes find their languages in
 the same registry. A block that names a language the host left out stays
 plain, and the packages the host does not import stay out of its bundle.
-Names match ASCII case-insensitively, and `Registry::new` aborts when two
-languages claim one name. `@languages.all()` lists every native language,
-for a host that wants them all.
+Names match ASCII case-insensitively, and `Registry::new` raises a
+`NameClash` when two languages claim one name. A registry never changes
+once made. `@languages.all()` lists every native language, for a host that
+wants them all.
 
 ## Comparison with the CodeMirror modes
 

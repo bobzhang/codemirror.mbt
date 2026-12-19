@@ -71,20 +71,26 @@ test "a registry finds languages by name or alias, in any case" {
   let found = ["python", "PY", "Python3", "rb", "Ruby", "perl", ""].map(name => {
     "\{name}: \{registry.tokenizer(name).map(t => t.name).unwrap_or("-")}"
   })
-  debug_inspect(found, content=(
-    #|[
-    #|  "python: python",
-    #|  "PY: python",
-    #|  "Python3: python",
-    #|  "rb: ruby",
-    #|  "Ruby: ruby",
-    #|  "perl: -",
-    #|  ": -",
-    #|]
-  ))
-  debug_inspect(registry.names(), content=(
-    #|["python", "py", "python3", "ruby", "rb"]
-  ))
+  debug_inspect(
+    found,
+    content=(
+      #|[
+      #|  "python: python",
+      #|  "PY: python",
+      #|  "Python3: python",
+      #|  "rb: ruby",
+      #|  "Ruby: ruby",
+      #|  "perl: -",
+      #|  ": -",
+      #|]
+    ),
+  )
+  debug_inspect(
+    registry.names(),
+    content=(
+      #|["python", "py", "python3", "ruby", "rb"]
+    ),
+  )
 }
 
 ///|
@@ -142,15 +148,43 @@ test "two languages may not share a name" {
   } catch {
     clash => Some(clash)
   }
-  debug_inspect(clash, content=(
-    #|Some(NameClash(name="JS", first="javascript", second="jsx"))
-  ))
-  inspect(clash.unwrap(), content=(
-    #|the name JS belongs to both javascript and jsx
-  ))
+  debug_inspect(
+    clash,
+    content=(
+      #|Some(NameClash(name="JS", first="javascript", second="jsx"))
+    ),
+  )
+  inspect(
+    clash.unwrap(),
+    content=(
+      #|the name JS belongs to both javascript and jsx
+    ),
+  )
+  // The same language listed twice is a clash as well.
+  let twice = [marking("python", [], Keyword)]
+  let repeated = try {
+    ignore(@syntax.Registry::new([..twice, ..twice]))
+    None
+  } catch {
+    clash => Some(clash)
+  }
+  inspect(
+    repeated.unwrap(),
+    content=(
+      #|the name python belongs to both python and python
+    ),
+  )
   // A language may list its own name again.
   let again = registry([marking("python", ["PYTHON", "py"], Keyword)])
-  debug_inspect(again.names(), content=(
-    #|["python", "PYTHON", "py"]
-  ))
+  debug_inspect(
+    again.names(),
+    content=(
+      #|["python", "PYTHON", "py"]
+    ),
+  )
+}
+
+///|
+test "panic a language may not have an empty alias" {
+  ignore(marking("python", ["py", ""], Keyword))
 }

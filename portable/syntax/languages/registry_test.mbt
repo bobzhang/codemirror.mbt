@@ -312,16 +312,19 @@ test "a host registry embeds only the languages it lists" {
   guard registry.tokenizer("moonbit") is Some(tokenizer) else {
     fail("no moonbit")
   }
-  inspect(@syntax.render(source, tokenizer.tokenize(source)[:]), content=(
-    #|1|[comment // language = markdown]
-    #|2|[keyword let] [variable+declaration doc] [operator =]
-    #|3|  [string #|][emphasis *kept*]
-    #|4|  [string #|][meta ```python]
-    #|5|  [string #|x = 1]
-    #|6|  [string #|][meta ```]
-    #|7|[comment // language = python]
-    #|8|[keyword let] [variable+declaration code] [operator =] [string #|x = 1]
-    #|
-  ))
+  inspect(
+    @syntax.render(source, tokenizer.tokenize(source)[:]),
+    content=(
+      #|1|[comment // language = markdown]
+      #|2|[keyword let] [variable+declaration doc] [operator =]
+      #|3|  [string #|][emphasis *kept*]
+      #|4|  [string #|][meta ```python]
+      #|5|  [string #|x = 1]
+      #|6|  [string #|][meta ```]
+      #|7|[comment // language = python]
+      #|8|[keyword let] [variable+declaration code] [operator =] [string #|x = 1]
+      #|
+    ),
+  )
   inspect(registry.tokenizer("python") is None, content="true")
 }
