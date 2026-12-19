@@ -16,25 +16,25 @@ variable -> keyword: 22 units in 5 runs
   L7:29 ","
   ...
 
-(gap) -> variable: 18 units in 5 runs
-  L4:12 "name"
-  L5:13 "age"
-  L7:23 "Person"
-  L9:13 "ds"
-  L9:17 "age"
-
 type -> type+builtin: 17 units in 2 runs
   L4:3 "STRING20"
   L5:3 "UNSIGNED4"
+
+(gap) -> variable+declaration: 15 units in 4 runs
+  L3:1 "Person"
+  L4:12 "name"
+  L5:13 "age"
+  L7:1 "ds"
 
 keyword -> function+builtin: 13 units in 3 runs
   L7:7 "DATASET"
   L9:8 "SORT"
   L10:1 "IF"
 
-(gap) -> variable+declaration: 8 units in 2 runs
-  L3:1 "Person"
-  L7:1 "ds"
+(gap) -> variable: 11 units in 3 runs
+  L7:23 "Person"
+  L9:13 "ds"
+  L9:17 "age"
 
 variable -> function+builtin: 6 units in 1 runs
   L9:1 "OUTPUT"

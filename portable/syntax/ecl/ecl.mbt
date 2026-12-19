@@ -6,7 +6,8 @@
 ///
 /// Within a line, a name before `:=` is a definition, built-in functions
 /// and actions before `(` are calls, and a data type with a size such as
-/// `STRING20` or `UNSIGNED4` is a built-in type. `#option` and the other
+/// `STRING20` or `UNSIGNED4` is a built-in type; the name after a type is a
+/// declaration. `#option` and the other
 /// template words are meta.
 pub fn mode() -> @syntax.Mode[State] {
   @syntax.Mode::new("ecl", initial=Code, tokenize_line~)
@@ -133,7 +134,14 @@ fn tokenize_line(
   state : State,
   sink : @syntax.TokenSink,
 ) -> State {
+  // Whether the token before is a data type: the name after it is the
+  // field or parameter it declares, as in `STRING20 name;`.
+  let mut after_type = false
   for at = 0, view = line, state = state {
+    let typed = after_type
+    if !(view is [' ' | '\t', ..]) {
+      after_type = false
+    }
     match state {
       Comment =>
         lexmatch view {
@@ -187,7 +195,14 @@ fn tokenize_line(
           }
           (re"^[a-zA-Z_][a-zA-Z0-9_$]*" as s, after=rest) => {
             let end = at + s.length()
-            sink.push(at, end, name_tag(s.to_lower(), rest))
+            let tag = name_tag(s.to_lower(), rest)
+            let tag = if typed && tag == variable {
+              variable.add(Declaration)
+            } else {
+              tag
+            }
+            sink.push(at, end, tag)
+            after_type = tag == type_.add(Builtin)
             continue end, rest, state
           }
           (re"^(?::=|<>|<=|>=|=>|!=|<<|>>|[+\-*&%=<>!?|/^])" as s, after=rest) => {
