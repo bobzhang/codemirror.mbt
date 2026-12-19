@@ -23,8 +23,20 @@ pub fn tag_of_codemirror_style(StringView) -> Tag?
 pub let token_types : ReadOnlyArray[TokenType]
 
 // Errors
+#derive(@debug.Debug)
+pub(all) suberror NameClash {
+  NameClash(name~ : String, first~ : String, second~ : String)
+}
+pub impl Show for NameClash
 
 // Types and methods
+pub struct Language {
+  name : String
+  aliases : ReadOnlyArray[String]
+  build : ((String) -> Tokenizer?) -> Tokenizer
+}
+pub fn Language::new(String, aliases? : ReadOnlyArray[String], build~ : ((String) -> Tokenizer?) -> Tokenizer) -> Self
+
 pub struct Mode[S] {
   name : String
   initial : S
@@ -48,6 +60,12 @@ pub(all) enum OnMistake {
   Abort
   Repair
 }
+
+type Registry
+pub fn Registry::languages(Self) -> ArrayView[Language]
+pub fn Registry::names(Self) -> Array[String]
+pub fn Registry::new(ArrayView[Language]) -> Self raise NameClash
+pub fn Registry::tokenizer(Self, String) -> Tokenizer?
 
 #derive(Compare, Eq, Hash)
 type Tag

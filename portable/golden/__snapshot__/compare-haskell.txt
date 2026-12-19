@@ -1,0 +1,60 @@
+haskell: 108 of 189 non-blank units agree, 81 differ
+
+(gap) -> punctuation: 13 units in 12 runs
+  L5:18 "("
+  L5:23 ")"
+  L6:12 "()"
+  L8:12 "["
+  L8:14 ","
+  L8:20 ","
+  ...
+
+type+builtin -> function+builtin: 11 units in 2 runs
+  L8:38 "map"
+  L9:3 "putStrLn"
+
+variable -> variable+declaration: 10 units in 3 runs
+  L6:1 "main"
+  L7:1 "main"
+  L8:7 "xs"
+
+variable -> type: 8 units in 2 runs
+  L4:8 "Main"
+  L5:13 "List"
+
+type+builtin -> operator: 7 units in 3 runs
+  L8:35 "++"
+  L8:43 "*"
+  L11:13 "elem"
+
+keyword -> operator: 6 units in 4 runs
+  L6:6 "::"
+  L7:6 "="
+  L8:10 "="
+  L8:49 ".."
+
+variable -> string: 5 units in 1 runs
+  L10:4 "world"
+
+invalid -> function+builtin: 5 units in 1 runs
+  L10:14 "print"
+
+(gap) -> number: 4 units in 1 runs
+  L8:16 "0x1F"
+
+invalid -> string: 4 units in 2 runs
+  L10:9 """
+  L10:20 "'c'"
+
+string -> escape: 3 units in 1 runs
+  L9:18 "\n\"
+
+(gap) -> operator: 2 units in 2 runs
+  L11:12 "`"
+  L11:17 "`"
+
+invalid -> operator: 2 units in 1 runs
+  L10:11 ">>"
+
+keyword -> escape: 1 units in 1 runs
+  L10:3 "\"

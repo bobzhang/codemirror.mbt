@@ -11,6 +11,8 @@ pub let hole : State
 
 pub let initial : State
 
+pub fn languages() -> Array[@syntax.Language]
+
 pub fn mode(dialect? : Dialect) -> @syntax.Mode[State]
 
 pub fn run(Dialect, StringView, Int32, State, @syntax.TokenSink, jsx? : Bool) -> (State, Stop)

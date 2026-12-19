@@ -1,0 +1,9 @@
+import {
+  "bobzhang/codemirror-lang/syntax",
+}
+
+import {
+  "bobzhang/codemirror-lang/syntax/mathematica",
+} for "test"
+
+supported_targets = "js+native+wasm-gc"

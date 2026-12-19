@@ -1,0 +1,30 @@
+smalltalk: 53 of 115 non-blank units agree, 62 differ
+
+(gap) -> function: 42 units in 4 runs
+  L1:8 "subclass"
+  L2:3 "instanceVariableNames"
+  L7:17 "value"
+  L7:28 "yourself"
+
+operator -> punctuation: 7 units in 7 runs
+  L1:16 ":"
+  L2:24 ":"
+  L4:4 ":"
+  L6:13 "."
+  L7:22 ":"
+  L7:26 ";"
+  ...
+
+variable -> type: 6 units in 1 runs
+  L1:1 "Object"
+
+variable -> function+declaration: 3 units in 1 runs
+  L4:1 "foo"
+
+variable -> variable+declaration: 3 units in 3 runs
+  L4:6 "x"
+  L5:5 "t"
+  L7:6 "y"
+
+(gap) -> variable+declaration: 1 units in 1 runs
+  L5:7 "u"

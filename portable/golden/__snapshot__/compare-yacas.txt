@@ -1,0 +1,26 @@
+yacas: 67 of 95 non-blank units agree, 28 differ
+
+variable -> function+builtin: 17 units in 3 runs
+  L4:1 "Integrate"
+  L4:14 "Sin"
+  L5:1 "While"
+
+operator -> punctuation: 5 units in 5 runs
+  L3:20 ";"
+  L4:20 ";"
+  L5:20 ";"
+  L5:23 ";"
+  L6:18 ";"
+
+string -> escape: 2 units in 1 runs
+  L7:5 "\""
+
+variable -> function: 2 units in 2 runs
+  L3:1 "f"
+  L6:6 "g"
+
+type -> operator: 1 units in 1 runs
+  L6:8 "_"
+
+type -> variable+declaration: 1 units in 1 runs
+  L6:9 "n"

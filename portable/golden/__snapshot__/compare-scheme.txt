@@ -1,0 +1,47 @@
+scheme: 85 of 158 non-blank units agree, 73 differ
+
+variable+builtin+readonly -> variable+readonly: 20 units in 4 runs
+  L8:5 "quoted"
+  L8:12 "list"
+  L8:18 "nested"
+  L9:22 "atom"
+
+type+builtin -> keyword: 15 units in 3 runs
+  L4:2 "define"
+  L6:2 "let"
+  L10:4 "lambda"
+
+(gap) -> variable: 8 units in 1 runs
+  L7:23 "|sym bol|"
+
+type+builtin -> function+builtin: 7 units in 1 runs
+  L7:4 "display"
+
+variable -> function+declaration: 6 units in 1 runs
+  L4:10 "square"
+
+variable -> variable+declaration: 5 units in 5 runs
+  L4:17 "x"
+  L6:8 "a"
+  L6:18 "b"
+  L6:27 "c"
+  L10:12 "y"
+
+variable+builtin+readonly -> punctuation: 4 units in 3 runs
+  L8:4 "("
+  L8:17 "("
+  L8:24 "))"
+
+string -> escape: 2 units in 1 runs
+  L7:16 "\""
+
+variable -> function+builtin: 2 units in 2 runs
+  L5:4 "*"
+  L10:16 "+"
+
+variable+builtin+readonly -> meta: 2 units in 2 runs
+  L8:3 "'"
+  L9:21 "'"
+
+variable+builtin+readonly -> keyword: 2 units in 1 runs
+  L6:29 "#t"

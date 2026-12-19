@@ -42,7 +42,7 @@ pub impl Show for TokenizerState with fn output(self, logger) {
 }
 
 ///|
-/// A mode with its state type erased, as a registry stores it.
+/// A mode with its state type erased, as `Registry::tokenizer` returns it.
 pub struct Tokenizer {
   name : String
   lookahead : Int32
@@ -56,7 +56,7 @@ pub struct Tokenizer {
 /// in a table owned by the new tokenizer, so equal states get the same id.
 /// The table only grows: it holds every distinct state seen so far, and it
 /// is freed with the tokenizer. A long-lived editor should give each
-/// document its own tokenizer, as `@languages.tokenizer` does, rather than
+/// document its own tokenizer, as `Registry::tokenizer` does, rather than
 /// share one for good.
 pub fn[S : Eq + Hash] Mode::tokenizer(self : Mode[S]) -> Tokenizer {
   let ids : Map[S, Int32] = Map([])

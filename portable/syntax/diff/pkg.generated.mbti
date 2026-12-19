@@ -6,6 +6,8 @@ import {
 }
 
 // Values
+pub fn languages() -> Array[@syntax.Language]
+
 pub fn mode() -> @syntax.Mode[Bool]
 
 // Errors
