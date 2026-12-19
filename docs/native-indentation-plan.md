@@ -114,7 +114,7 @@ pub struct Electric {
    - Tests include an edit, then approximate cache warming, then exact indentation.
    - Approximate restarts, worker skips and long-line restores mark everything after them inexact until a replay from an exact checkpoint.
    - The three long-line paths are made consistent: a skipped line yields an inexact state.
-   - `state_before(precise=true)` replays from the nearest *exact* checkpoint. Smart indent for a mode with `indent_decision` asks for it.
+   - A new exact query replays from the nearest *exact* checkpoint; `state_before(precise=true)` is unchanged. Smart indent for a mode with `indent_decision` asks for the exact query (phase 4).
    - Tests cover visible and offscreen long lines, distant openers, lookahead edits and different cache-warming orders.
 3. **The adapter:**
    - `LineReader` carries `indent : IndentState` and the `IndentConfig` from `ModeConfig`: unit, the stream's tab size, and base.
@@ -250,6 +250,74 @@ As built, the API differs from the sketches above in these ways:
 - **Clipping:** partial, nested and merged-token overlaps with embedded ranges.
 - **Electric:** for every table in the tests, `matches` agrees with `regexp_source` compiled in JS.
 
+## Phase 3 in detail: checkpoint provenance
+
+### Where a saved state can be wrong today
+
+A line's `state_after` is the mode state after that line. Four ways it can differ from a replay from the document's start:
+
+1. **A guessed start.** With no saved state in the 100 lines before `n` (1,000 for nested modes), the approximate read restarts from the start state at the least-indented line (`find_start_line`), and saves what it computes.
+2. **A stale state.** An edit at line `e` retreats `mode_frontier` to `e`, but saved states after `e` stay. An approximate read takes the nearest saved state, stale or not, and saves what it computes from it.
+3. **A skipped long line.** A line longer than `max_highlight_length` is handled three ways:
+   - `get_line_styles` and the worker's visible path restore the state from before the line;
+   - the worker's offscreen path skips it;
+   - replay (`get_context_before`) processes it.
+   The first two save a state that ignores the line.
+4. **Lookahead.** A state that looked `k` lines ahead depends on those lines too.
+
+`precise` (CodeMirror's `getStateAfter(line, true)`) answers 2 and 4: it takes only a saved state at `search - 1` with `search + look_ahead <= mode_frontier`. It does not answer 1 and 3: a state computed from a guess, or across a skipped line, below the frontier passes.
+
+### The rule
+
+- `SavedContext` gains `exact : Bool`; the replay context (`Context`) carries `mut exact : Bool`, and `Context::save` records it.
+- A context starts **exact** only:
+  - at `doc.first`, from the mode's start state (a mode without state is always exact);
+  - from a saved state with `saved.exact && start + saved.look_ahead <= mode_frontier`: the `precise` test plus the bit.
+  
+  A guessed start is inexact, and so is a start from a stale state.
+- Processing a line keeps exactness. Restoring the state from before a long line, or skipping it, makes the context inexact for the rest of that pass.
+- **Why both conditions:** the bit alone would let a stale state pass, since an edit does not clear the lines after it. The frontier alone would let a guessed state pass, since the worker moves `mode_frontier` over lines it computed from whatever it started with.
+- **Why the frontier stays sound:** it rises in three ways:
+  - the worker, over the lines it rewrites;
+  - `get_line_styles`, by one line at the highlight frontier;
+  - a precise or exact replay, over the lines it rewrites.
+  
+  Each rewrites every line it passes: a state, or none.
+
+### Queries
+
+- Inside `model`, `get_context_before` takes an accuracy: `Approximate`, `Precise` or `Exact`.
+  - **Approximate** and **Precise** are today's two paths, unchanged, including Precise setting `mode_frontier` to the line it reached.
+  - **Exact** searches back without a limit for a saved state that passes the rule, or else starts at `doc.first`, and replays processing every line.
+  - Exact then raises `mode_frontier` to the line it reached and never lowers it. This is sound: it started at or below the frontier and rewrote every line after its start.
+- Public API:
+  - `state_before(doc, cfg, n, precise~)` and `Editor::get_state_after` are unchanged;
+  - a new `exact_state_before(doc, cfg, n)` is added, which phase 4's smart indent calls for modes that answer `indent_decision`.
+- **Behaviour:**
+  - Approximate and Precise compute the same states and styles, and move the frontiers as before;
+  - the bit is never read by them;
+  - only an exact query, which nothing calls until phase 4, can raise `mode_frontier` further.
+
+### Tests
+
+The tests are white-box, in `model`, over a toy mode:
+- **The mode:**
+  - its state is a checksum of every line it has read;
+  - a marker makes it look ahead two lines;
+  - `#` opens a block, so a distant opener matters.
+- **The oracle:** `exact_state_before(n)` equals a replay from `doc.first`, for every `n`.
+- **The scenarios:**
+  - **Cold reads:** an approximate read past 100 lines guesses, saves inexact states, and exact still matches. Precise and approximate answers are as before: the guess is still made.
+  - **Edits:** an edit, then approximate cache warming over the stale states after it, then exact.
+  - **Long lines:**
+    - visible (`get_line_styles`, worker visible);
+    - offscreen (worker skip);
+    - exact replays across them.
+  - **Lookahead:** an edit inside a state's lookahead window.
+  - **Warming orders:** many seeded random sequences of edits, approximate reads, precise reads, `get_line_styles` and worker slices of varying size, with the oracle checked after each step.
+  - **Frontiers:** exact never lowers `mode_frontier`; precise still sets it.
+- The existing editor and model suites pass unchanged on every backend, with no snapshot changes.
+
 ## Verification
 
 1. **Frozen CodeMirror 5 fixtures** (phase 1):
@@ -284,7 +352,7 @@ As built, the API differs from the sketches above in these ways:
 
 1. **Fixtures:** recorder and frozen CodeMirror 5 indentation data. No behaviour change.
 2. **Engine:** `Indent`, `IndentConfig`, `Target`, `LineFacts`, `Indenter`, `Electric`, the frame library, `BracketRules`, and embedded ranges in `TokenSink`. Unit tests only; attaching to modes and erasure wait for phase 4.
-3. **Checkpoint provenance:** exact versus inexact saved states, consistent long-line handling, and `precise` replay from exact checkpoints. Behaviour is unchanged for CodeMirror 5 modes, and tests prove it.
+3. **Checkpoint provenance:** exact versus inexact saved states, consistent long-line handling, and an exact query that replays from exact checkpoints. Behaviour is unchanged for CodeMirror 5 modes, and tests prove it.
 4. **Editor wiring:** `indent_decision`, the adapter's state, config and blank lines, electric mapping, and wrapper forwarding. Native languages without an indenter behave as today.
 5. **First languages, chosen by fixture fit:** CSS, SCSS and Less; Go; Rust; then the C-like family as a custom indenter from frames; then JavaScript, TypeScript and JSX (custom); MoonBit (custom).
 6. **Keyword-block languages:** Ruby (custom), Lua, Julia, Crystal, VB, Verilog, VHDL.
