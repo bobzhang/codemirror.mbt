@@ -1,37 +1,45 @@
-q: 42 of 134 non-blank units agree, 92 differ
+q: 79 of 134 non-blank units agree, 55 differ
 
-number -> (gap): 24 units in 11 runs
-  L2:14 "2"
-  L3:9 "1"
-  L3:11 "2"
-  L3:13 "3"
-  L4:23 "1"
-  L5:21 "0x1F"
+(gap) -> number: 18 units in 2 runs
+  L5:1 "2020.01.01"
+  L5:12 "12:30:00"
+
+(gap) -> punctuation: 10 units in 7 runs
+  L2:3 "{["
+  L2:6 ";"
+  L2:8 "]"
+  L2:15 "}"
+  L3:3 "([]"
+  L3:14 ";"
   ...
 
-comment -> (gap): 24 units in 5 runs
-  L1:1 "/ comment"
-  L7:1 "/"
-  L8:1 "block"
-  L9:1 "\"
-  L10:6 "/ trailing"
+(gap) -> operator: 8 units in 8 runs
+  L2:2 ":"
+  L2:11 "+"
+  L2:13 "*"
+  L3:2 ":"
+  L3:8 ":"
+  L3:17 ":"
+  ...
 
-variable -> (gap): 18 units in 13 runs
-  L2:1 "f"
-  L2:5 "x"
-  L2:7 "y"
-  L2:10 "x"
-  L2:12 "y"
+variable -> (gap): 6 units in 1 runs
+  L11:4 "script"
+
+(gap) -> variable+readonly: 6 units in 1 runs
+  L3:18 "`x`y`z"
+
+string -> escape: 2 units in 1 runs
+  L6:5 "\""
+
+variable -> variable+declaration: 2 units in 2 runs
   L3:1 "t"
-  ...
+  L10:1 "x"
 
-keyword -> (gap): 15 units in 3 runs
-  L4:1 "select"
-  L4:8 "from"
-  L4:15 "where"
+variable -> meta: 1 units in 1 runs
+  L11:2 "l"
 
-string -> (gap): 10 units in 1 runs
-  L6:1 ""str\"ing""
-
-type+builtin -> (gap): 1 units in 1 runs
+type+builtin -> meta: 1 units in 1 runs
   L11:1 "\"
+
+variable -> function+declaration: 1 units in 1 runs
+  L2:1 "f"

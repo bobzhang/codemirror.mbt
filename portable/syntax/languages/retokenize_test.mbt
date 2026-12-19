@@ -165,3 +165,122 @@ test "markdown re-tokenizes through fences and underlines" {
     ),
   )
 }
+
+///|
+let tcl_text : String =
+  #|# setup \
+  #|  still a comment
+  #|proc greet {name} {
+  #|  set msg "Hello,
+  #|$name"
+  #|  exec echo \
+  #|    $msg
+  #|}
+  #|greet world
+
+///|
+test "tcl re-tokenizes through strings, comments and continuations" {
+  let counts = check("tcl", tcl_text, [
+    // Ending the comment's continuation frees the next line.
+    (0, 1, "# setup"),
+    // Closing the string on its first line.
+    (3, 4, "  set msg \"Hello\""),
+    // Opening a string that runs to the end.
+    (8, 9, "greet \"world"),
+    // Removing a continuation backslash.
+    (5, 6, "  exec echo"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[2, 6, 1, 2]
+    ),
+  )
+}
+
+///|
+let puppet_text : String =
+  #|/* header
+  #|   comment */
+  #|class web {
+  #|  $motd = "Welcome
+  #|  to ${::fqdn}"
+  #|  $body = @("END")
+  #|    Hello $name
+  #|    | END
+  #|  file { '/etc/motd': content => $motd }
+  #|}
+
+///|
+test "puppet re-tokenizes through comments, strings and heredocs" {
+  let counts = check("puppet", puppet_text, [
+    // Closing the block comment on its first line.
+    (0, 1, "/* header */"),
+    // Closing the string on its first line.
+    (3, 4, "  $motd = \"Welcome\""),
+    // Removing the heredoc's end tag runs it to the end.
+    (7, 8, "    | NOT_END"),
+    // Opening a single-quoted string.
+    (8, 9, "  file { '/etc/motd: content => $motd }"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[2, 7, 3, 2]
+    ),
+  )
+}
+
+///|
+let pig_text : String =
+  #|/* Load
+  #|   the data */
+  #|A = LOAD 'in' AS (x:int);
+  #|B = FILTER A BY x > 1;
+  #|DUMP B;
+
+///|
+test "pig re-tokenizes through block comments" {
+  let counts = check("pig", pig_text, [
+    (0, 1, "/* Load */"),
+    (2, 3, "A = LOAD 'in'; /* open"),
+    (3, 4, "B = FILTER A BY x > 2;"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[2, 3, 1]
+    ),
+  )
+}
+
+///|
+let q_text : String =
+  #|/ functions
+  #|f:{x+1}
+  #|/
+  #|block comment
+  #|\
+  #|s:"two
+  #|lines"
+  #|g:f each 1 2 3
+
+///|
+test "q re-tokenizes through block comments, strings and the tail" {
+  let counts = check("q", q_text, [
+    // Turning the block opener into a line comment.
+    (2, 3, "/ not a block"),
+    // Closing the string on its first line.
+    (5, 6, "s:\"one\""),
+    // A lone backslash comments out the rest of the file.
+    (1, 2, "\\"),
+    // An ordinary edit.
+    (7, 8, "g:f each til 3"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[6, 3, 7, 1]
+    ),
+  )
+}
