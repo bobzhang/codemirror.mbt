@@ -1,7 +1,45 @@
 # CodeMirror language modes for MoonBit
 
-This module highlights source in 121 language modes on JavaScript, Native,
-and Wasm-GC. To select a mode by name, import the root package in `moon.pkg`.
+This module highlights source on JavaScript, Native and Wasm-GC, in two ways:
+
+- **The native engine** (`syntax`, new in 0.2.0): 165 languages under 299
+  names, each a pure line function over an immutable state, producing typed
+  tokens. Built for editors: states compare in O(1), so re-highlighting after
+  an edit stops as soon as a line ends in the same state, and languages embed
+  each other (Markdown fences, HTML `<script>`, MoonBit `#|` blocks).
+- **The CodeMirror 5 modes** (`modes`, and the root package below): the 121
+  original modes, ported line for line, producing CodeMirror style strings.
+
+## The native engine
+
+List the languages you need, so that only those are linked in, and build a
+registry once:
+
+```moonbit nocheck
+import {
+  "bobzhang/codemirror-lang/syntax",
+  "bobzhang/codemirror-lang/syntax/markdown",
+  "bobzhang/codemirror-lang/syntax/go",
+}
+```
+
+```moonbit nocheck
+let registry = @syntax.Registry::new([..@markdown.languages(), ..@go.languages()])
+let go = registry.tokenizer("go").unwrap()
+let lines = go.tokenize("package main\n")
+// lines[0]: `package` (0..7) is a keyword and `main` (8..12) meta;
+// lines[1], after the line break, is empty
+```
+
+For an editor, keep the state at the end of each line and call
+`tokenize_line(line, state, sink)` from the first changed line until a line
+ends in the state it had before. `syntax/languages` has every language at
+once. [syntax/README.md](syntax/README.md) describes the contract, the
+token types and how each language compares with its CodeMirror 5 mode.
+
+## The CodeMirror 5 modes
+
+To select a mode by name, import the root package in `moon.pkg`.
 
 ```moonbit
 import {
