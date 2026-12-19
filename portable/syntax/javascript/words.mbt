@@ -242,7 +242,11 @@ priv enum Special {
 }
 
 ///|
-let specials : @syntax.WordMap[Special] = @syntax.WordMap::new([
+let specials : @syntax.WordMap[Special] = @syntax.WordMap::new(special_groups)
+
+///|
+/// The keywords and atoms, by group.
+let special_groups : ReadOnlyArray[(ReadOnlyArray[String], Special)] = [
   (["function"], Function),
   (["class"], Class),
   (["let", "const", "var"], Binding),
@@ -274,7 +278,7 @@ let specials : @syntax.WordMap[Special] = @syntax.WordMap::new([
   (["async"], Async),
   (["declare", "abstract", "namespace", "module"], Ambient),
   (["public", "private", "protected", "readonly", "override"], Modifier),
-])
+]
 
 ///|
 /// A keyword or atom, in its context. Returns false for an ordinary name.
@@ -371,9 +375,15 @@ fn Lexer::keyword(self : Lexer, word : StringView, end : Int32) -> Bool {
 }
 
 ///|
-/// Whether an expression may start after the keyword `word` (`typeof`,
-/// `in`, `return` and the like), so that a `/` there begins a regular
-/// expression. Contextual words such as `of` are names.
+/// Whether, after `word` where an expression may start, the lexer would
+/// read a `/` as a regular expression. The lexer itself answers: it reads
+/// `word` from that state, and the state it leaves is checked with the
+/// rule the lexer applies to a `/`. So `typeof`, `in`, `else` and `do` are
+/// followed by an expression, and `of` (a name there), `this` and
+/// `function` are not. Words that are not keywords are names.
 pub fn expression_follows(word : StringView) -> Bool {
-  specials.get(word) is Some(Operator | In)
+  guard specials.get(word) is Some(_) else { return false }
+  let sink = @syntax.TokenSink::new(Repair)
+  let (state, _) = run(JavaScript, word, 0, paren, sink)
+  state.prev.allows_expression()
 }

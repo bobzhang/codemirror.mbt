@@ -729,3 +729,29 @@ test "attribute values read the same at any depth" {
     ),
   )
 }
+
+///|
+test "comments and keywords in an attribute value" {
+  // Each line after the attributes is Pug again.
+  inspect(
+    show(
+      (
+        #|a(x=f(/* base */ "/") title="ok") link
+        #|p after
+        #|a(x=() => { if (ok) f(); else /'/.test(s) } y=1) link
+        #|p after
+        #|a(x=1 /* a ) b */ y=2) link
+        #|p after
+      ),
+    ),
+    content=(
+      #|1|[tag a][punctuation (][attribute x][operator =][function f][punctuation (][comment /* base */] [string "/"][punctuation )] [attribute title][operator =][string "ok"][punctuation )][string  link]
+      #|2|[tag p][string  after]
+      #|3|[tag a][punctuation (][attribute x][operator =][punctuation ()] [operator =>] [punctuation {] [keyword if] [punctuation (][variable ok][punctuation )] [function f][punctuation ();] [keyword else] [regexp /'/][punctuation .][function test][punctuation (][variable s][punctuation )] [punctuation }] [attribute y][operator =][number 1][punctuation )][string  link]
+      #|4|[tag p][string  after]
+      #|5|[tag a][punctuation (][attribute x][operator =][number 1] [comment /* a ) b */] [attribute y][operator =][number 2][punctuation )][string  link]
+      #|6|[tag p][string  after]
+      #|
+    ),
+  )
+}

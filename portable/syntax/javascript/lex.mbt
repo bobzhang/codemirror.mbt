@@ -168,7 +168,13 @@ fn Lexer::json(self : Lexer) -> Bool {
 /// Whether an expression may start here: a `/` is a regular expression and
 /// a `<` may open a JSX element.
 fn Lexer::expression_allowed(self : Lexer) -> Bool {
-  self.prev is (Start | Expr | Arrow)
+  self.prev.allows_expression()
+}
+
+///|
+/// Whether an expression may start after what `self` describes.
+fn Prev::allows_expression(self : Prev) -> Bool {
+  self is (Start | Expr | Arrow)
 }
 
 ///|

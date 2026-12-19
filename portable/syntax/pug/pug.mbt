@@ -835,6 +835,17 @@ fn scan_value(
   let mut i = from
   while i < n {
     let c = text[i]
+    // Outside strings, a comment is a space; `//`, or a `/*` not closed on
+    // this line, ends the line's part of the value.
+    if quote == 0 && c == '/' && text.get(i + 1) is Some('/' | '*' as kind) {
+      match (kind, text[i + 2:].find("*/")) {
+        ('*', Some(at)) => {
+          i += 2 + at + 2
+          continue
+        }
+        _ => break
+      }
+    }
     let after_dot = dotted
     if !@javascript.is_space(c) {
       dotted = false
