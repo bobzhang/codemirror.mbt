@@ -42,6 +42,8 @@ priv enum Kind {
   Quote
   Code
   Footnote
+  /// A `table.` signature: the rows follow.
+  Table
 }
 
 ///|
@@ -151,7 +153,8 @@ fn signature(text : StringView) -> (Kind, Int32, Int32, Int32)? {
   }
   let kind = match text[:name] {
     "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => Heading
-    "p" | "div" | "table" => Paragraph
+    "p" | "div" => Paragraph
+    "table" => Table
     "bq" => Quote
     "bc" | "pre" | "notextile" => Code
     ['f', 'n', '0'..<='9', ..] as word => {
@@ -226,6 +229,9 @@ fn Line::content(self : Line, kind : Kind, start : Int32) -> Unit {
     Code => self.sink.push(start, end, string)
     Quote => self.inline(start, end, Some(quote))
     Paragraph | Footnote => self.inline(start, end, None)
+    Table if start < end && self.text[start] == '|' =>
+      self.table_row(start, end)
+    Table => self.inline(start, end, None)
   }
 }
 
@@ -251,7 +257,7 @@ fn Line::flow(self : Line) -> Unit {
       }
     }
     '|' => {
-      self.table_row(end)
+      self.table_row(0, end)
       return
     }
     '[' =>
@@ -285,10 +291,10 @@ fn Line::flow(self : Line) -> Unit {
 
 ///|
 /// `|_. heading | cell |`.
-fn Line::table_row(self : Line, end : Int32) -> Unit {
+fn Line::table_row(self : Line, start : Int32, end : Int32) -> Unit {
   let text = self.text
   let sink = self.sink
-  let mut at = 0
+  let mut at = start
   while at < end {
     // `at` is a `|`.
     sink.push(at, at + 1, punctuation)

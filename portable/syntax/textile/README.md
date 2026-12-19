@@ -8,6 +8,7 @@ instead of the next blank line.
   `table`, and its `.`) is `meta`; in a heading (`h1.`–`h6.`) the whole
   line is `heading`. Attributes such as `(class#id)` are `attribute`.
 - `bq.` text is `quote`; `bc.`, `pre.` and `notextile.` text is `string`.
+- The rows after a `table.` signature are table rows.
 - List markers (`*`, `##`), table bars and definition-list marks are
   `punctuation`; table cell marks such as `_.` are `meta`. The text of a
   list item or a table cell is ordinary text.

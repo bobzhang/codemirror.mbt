@@ -1,6 +1,8 @@
 # LaTeX (stex)
 
-TeX and LaTeX as a `Mode[State]`. The state is the block a line continues:
+TeX and LaTeX as a `Mode[State]` with one line of lookahead, which TeX
+itself never uses: it lets an embedded language read ahead as it would on
+its own. The state is the block a line continues:
 text, math opened by a delimiter (`$`, `$$`, `\(`, `\[`), a math
 environment with its name, or a raw environment (`verbatim`, `comment`,
 `minted`, `lstlisting`) with its name and, for code, the embedded
@@ -19,7 +21,8 @@ an unbalanced `{` does not change the state.
 - `equation`, `align`, `gather`, `multline`, `eqnarray`, `displaymath`,
   `math` and their starred forms are math until their `\end{}`.
 - The body of `verbatim` and its kin is a `string`, of `comment` a
-  `comment`. `minted{lang}` and `lstlisting[language=lang]` embed the
+  `comment`; the body starts right after `\begin{}`, so `[...]` there is
+  body text. `minted{lang}` and `lstlisting[language=lang]` embed the
   language through `resolve`, and are strings while it has no native mode.
 - A blank line ends math opened by a delimiter, as TeX would reject it.
 - `mode(math=true)` starts and stays in math: `math_tokenizer` is what rst

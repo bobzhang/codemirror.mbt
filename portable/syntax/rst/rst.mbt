@@ -272,7 +272,13 @@ fn Line::code_line(
   match inner {
     Some(state) => {
       let tokenizer = self.languages.tokenizers[language]
-      let next = self.sink.embed(strip, tokenizer, text[strip:], state)
+      let next = self.embed_block(
+        strip,
+        content,
+        tokenizer,
+        text[strip:],
+        state,
+      )
       Code(indent~, content~, language~, inner=Some(next))
     }
     None => {
@@ -280,6 +286,41 @@ fn Line::code_line(
       Code(indent~, content~, language~, inner~)
     }
   }
+}
+
+///|
+/// Run `tokenizer` over `line`, this line from `at` on. The lines it reads
+/// ahead lose up to `content` columns of indentation too, so the embedded
+/// language sees its block as a document of its own; `TokenSink::embed`
+/// would hand it the following lines with the block's indentation.
+fn Line::embed_block(
+  self : Line,
+  at : Int32,
+  content : Int32,
+  tokenizer : @syntax.Tokenizer,
+  line : StringView,
+  state : @syntax.TokenizerState,
+) -> @syntax.TokenizerState {
+  let host = self.sink
+  let inner = @syntax.TokenSink::new(next_line=n => {
+    match host.next_line(n) {
+      Some(next) => {
+        let column = indentation(next)
+        let cut = if content < 0 {
+          column
+        } else {
+          @cmp.minimum(column, content)
+        }
+        Some(next[cut:])
+      }
+      None => None
+    }
+  })
+  let after = tokenizer.tokenize_line(line, state, inner)
+  for token in inner.tokens() {
+    host.push(at + token.start, at + token.end, token.tag)
+  }
+  after
 }
 
 ///|
@@ -704,8 +745,20 @@ fn Line::interpreted(
       return Some(after + n)
     }
   }
+  // A role after the text: `` `text`:role: ``.
+  let suffix = if role is None && after + 1 < to && text[after] == ':' {
+    let stop = name_end(text, after + 1, to)
+    if stop > after + 1 && stop < to && text[stop] == ':' {
+      Some(stop)
+    } else {
+      None
+    }
+  } else {
+    None
+  }
+  let is_math = role is Some("math") ||
+    (suffix is Some(stop) && text[after + 1:stop] == "math")
   sink.push(at, at + 1, meta)
-  let is_math = role is Some("math")
   if is_math && at + 1 < close {
     let math = @stex.math_tokenizer
     ignore(sink.embed(at + 1, math, text[at + 1:close], math.initial))
@@ -713,15 +766,11 @@ fn Line::interpreted(
     sink.push(at + 1, close, string)
   }
   sink.push(close, after, meta)
-  // A role after the text: `` `text`:role: ``.
-  if role is None && after + 1 < to && text[after] == ':' {
-    let stop = name_end(text, after + 1, to)
-    if stop > after + 1 && stop < to && text[stop] == ':' {
-      sink.push(after, after + 1, meta)
-      sink.push(after + 1, stop, keyword)
-      sink.push(stop, stop + 1, meta)
-      return Some(stop + 1)
-    }
+  if suffix is Some(stop) {
+    sink.push(after, after + 1, meta)
+    sink.push(after + 1, stop, keyword)
+    sink.push(stop, stop + 1, meta)
+    return Some(stop + 1)
   }
   Some(after)
 }

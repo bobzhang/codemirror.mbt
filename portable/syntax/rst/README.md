@@ -14,11 +14,13 @@ embedded language and its state), or a doctest block.
   label `link`; a substitution `|name|` `variable`; a comment `comment`,
   over its indented lines.
 - The bodies of `code`, `code-block` and `sourcecode` embed the language
-  their argument names, through `resolve`. They are strings while the
+  their argument names, through `resolve`. The lines the language reads
+  ahead lose the block's indentation too, as its own lines do. They are strings while the
   language has no native mode, as Python has none yet; `@languages`
   resolves them, so they highlight once it lands. Options (`:linenos:`)
   before the content are `attribute`.
-- `.. math::` bodies and the `:math:` role are TeX math, embedded from
+- `.. math::` bodies and the `:math:` role, before or after the text, are
+  TeX math, embedded from
   `syntax/stex`.
 - `>>>` and `...` prompts are `meta`, and the code after them is Python
   through `resolve`, a string until then. Output lines are plain.

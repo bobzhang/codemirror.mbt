@@ -18,6 +18,9 @@
 ///
 /// With `math=true` the whole document is math that never closes, for
 /// embedding TeX math in another language.
+///
+/// The mode declares one line of lookahead so that a language it embeds
+/// may read ahead as it would on its own; TeX itself never does.
 pub fn mode(
   math~ : Bool = false,
   resolve~ : (String) -> @syntax.Tokenizer? = _ => None,
@@ -30,6 +33,8 @@ pub fn mode(
       "stex"
     },
     initial=if math { Math(Open) } else { Text },
+    // Embedded languages may read one line ahead, as Markdown and rst do.
+    lookahead=1,
     tokenize_line=(line, state, sink) => {
       Lexer::{ line, sink, languages, }.run(state)
     },
@@ -442,7 +447,13 @@ fn Lexer::text_command(self : Lexer, at : Int32, end : Int32) -> (Int32, State) 
       guard raw_environment(environment) is Some(body) else {
         return (after, Text)
       }
-      let (after, language) = self.raw_arguments(after, environment)
+      // Only `minted` and `lstlisting` take arguments; `verbatim` text
+      // starts right after its `\begin{}`.
+      let (after, language) = if environment is ("minted" | "lstlisting") {
+        self.raw_arguments(after, environment)
+      } else {
+        (after, -1)
+      }
       let body = if language >= 0 {
         Code(language, self.languages.tokenizers[language].initial)
       } else {

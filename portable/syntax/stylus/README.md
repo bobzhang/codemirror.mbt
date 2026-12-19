@@ -7,7 +7,8 @@ or a mixin definition; the mode reads that next line through the
 lookahead. Other lines are declarations (`name value`, `name: value`),
 assignments (`$x = 1`, `a ?= b`), control flow (`if`, `else`, `return`),
 at-rules, and mixin calls (`+mixin()`, `mixin()`). A line that ends in `{`
-or `,` is a selector too. The state is only an open `/* */` comment.
+or `,` is a selector too. The state is only an open `/* */` comment,
+whether it starts a line or follows code.
 
 The tags follow the CSS mode, as in Sass: at-rules `keyword`, selectors
 `meta`/`tag`/`type`, values constants, `$x =` `variable+declaration`,

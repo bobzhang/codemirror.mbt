@@ -102,7 +102,15 @@ fn escape_end(line : StringView, at : Int32) -> (Int32, Font?) {
       if end < n && line[end] is ('+' | '-') {
         end += 1
       }
-      if end < n && line[end] is ('[' | '(' | '\'') {
+      if end < n && line[end] == '\'' {
+        // `\s'12'`: up to the closing quote.
+        let mut close = end + 1
+        while close < n && line[close] != '\'' {
+          close += 1
+        }
+        return (min(close + 1, n), None)
+      }
+      if end < n && line[end] is ('[' | '(') {
         return (name_end(line, end, 1), None)
       }
       while end < n && line[end] is ('0'..<='9') {

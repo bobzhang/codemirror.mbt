@@ -331,9 +331,17 @@ fn Lexer::selector(self : Lexer, from : Int32, to : Int32) -> Unit {
     let next : UInt16 = if i + 1 < to { line[i + 1] } else { 0 }
     match c {
       ' ' | '\t' => i += 1
-      '/' if next is ('/' | '*') => {
+      '/' if next == '/' => {
         sink.push(i, to, comment)
         return
+      }
+      '/' if next == '*' => {
+        let end = match line[i + 2:to].find("*/") {
+          Some(offset) => i + 2 + offset + 2
+          None => to
+        }
+        sink.push(i, end, comment)
+        i = end
       }
       '#' if next == '{' => i = self.interpolation(i, to)
       '.' | '#' | '%' if self.name_end(i + 1) > i + 1 => {

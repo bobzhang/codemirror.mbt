@@ -6,6 +6,7 @@ import {
 
 import {
   "bobzhang/codemirror-lang/syntax/rst",
+  "bobzhang/codemirror-lang/syntax/stylus",
   "bobzhang/codemirror-lang/syntax/moonbit",
 } for "test"
 

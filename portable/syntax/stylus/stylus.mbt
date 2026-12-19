@@ -220,26 +220,41 @@ fn Lexer::block_comment(self : Lexer, at : Int32) -> Int32? {
 }
 
 ///|
-/// The end of the line's code, before a `//` comment.
-fn Lexer::code_end(self : Lexer, from : Int32) -> Int32 {
+/// The end of the line's code: where a `//` comment or a `/*` comment
+/// that does not close on this line starts, and whether it is the latter.
+/// Quotes and closed `/* */` comments hide the delimiters inside them.
+fn Lexer::code_end(self : Lexer, from : Int32) -> (Int32, Bool) {
   let line = self.line
+  let n = line.length()
   let mut quote : UInt16 = 0
-  for i in from..<line.length() {
+  let mut i = from
+  while i < n {
     let c = line[i]
     if quote != 0 {
-      if c == quote {
+      if c == '\\' {
+        i += 1
+      } else if c == quote {
         quote = 0
       }
     } else if c is ('"' | '\'') {
       quote = c
+    } else if c == '/' && i + 1 < n && line[i + 1] == '*' {
+      match line[i + 2:].find("*/") {
+        Some(offset) => {
+          i += 2 + offset + 2
+          continue
+        }
+        None => return (i, true)
+      }
     } else if c == '/' &&
-      i + 1 < line.length() &&
+      i + 1 < n &&
       line[i + 1] == '/' &&
       (i == 0 || line[i - 1] != ':') {
-      return i
+      return (i, false)
     }
+    i += 1
   }
-  line.length()
+  (n, false)
 }
 
 ///|
@@ -255,10 +270,14 @@ fn Lexer::statement(self : Lexer, start : Int32, opens_block : Bool) -> State {
     }
     return Code
   }
-  let n = self.code_end(start)
+  let (n, opens_comment) = self.code_end(start)
   self.code(start, n, opens_block)
   self.sink.push(n, line.length(), comment)
-  Code
+  if opens_comment {
+    Comment
+  } else {
+    Code
+  }
 }
 
 ///|
@@ -434,9 +453,17 @@ fn Lexer::selector(self : Lexer, from : Int32, to : Int32) -> Unit {
     let next : UInt16 = if i + 1 < to { line[i + 1] } else { 0 }
     match c {
       ' ' | '\t' => i += 1
-      '/' if next is ('/' | '*') => {
+      '/' if next == '/' => {
         sink.push(i, to, comment)
         return
+      }
+      '/' if next == '*' => {
+        let end = match line[i + 2:to].find("*/") {
+          Some(offset) => i + 2 + offset + 2
+          None => to
+        }
+        sink.push(i, end, comment)
+        i = end
       }
       '{' => i = self.interpolation(i, to)
       '.' | '#' | '%' if self.name_end(i + 1) > i + 1 => {

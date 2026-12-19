@@ -14,8 +14,9 @@ pub(all) enum Dialect {
 ///
 /// The state is the multi-line token a line ends in: a block comment, a
 /// string (single-quoted and double-quoted strings may span lines), a
-/// heredoc (`'''`, `"""`), or a heregex (`///` in CoffeeScript, `//` in
-/// LiveScript). `#{}` interpolation is read within a line.
+/// heredoc (`'''`, `"""`), a heregex (`///` in CoffeeScript, `//` in
+/// LiveScript), embedded JavaScript between backticks, or a LiveScript
+/// `<[ ]>` word list. `#{}` interpolation is read within a line.
 ///
 /// Within a line, a name after `.` is a property, a name before `:` is a
 /// property being defined (or a function, when a `->` follows), a name
@@ -57,6 +58,10 @@ enum State {
   Heredoc(UInt16)
   /// A heregex.
   Heregex
+  /// Embedded JavaScript between backticks.
+  JavaScript
+  /// A LiveScript word list, `<[ ... ]>`.
+  WordList
 }
 
 ///|
@@ -339,6 +344,20 @@ fn Lexer::continue_token(self : Lexer, state : State) -> (Int32, State) {
         (end, Code)
       }
     }
+    JavaScript | WordList => {
+      let close = if state is JavaScript { "`" } else { "]>" }
+      match line.find(close) {
+        Some(i) => {
+          self.sink.push(0, i + close.length(), string)
+          self.prev_value = true
+          (i + close.length(), Code)
+        }
+        None => {
+          self.sink.push(0, n, string)
+          (n, state)
+        }
+      }
+    }
     Heregex => {
       let end = self.heregex_body(0, n)
       if end < 0 {
@@ -447,6 +466,10 @@ fn Lexer::interpolation(self : Lexer, at : Int32, to : Int32) -> Int32 {
       depth -= 1
     }
     close += 1
+  }
+  // A backslash at the line end can step past it.
+  if close > to {
+    close = to
   }
   let inner = Lexer::{ ..self, prev_value: false, expect: Nothing, }
   ignore(inner.code(at + 2, close))
@@ -673,7 +696,10 @@ fn Lexer::code(self : Lexer, from : Int32, to : Int32) -> State {
     if c == '`' {
       let end = match line[i + 1:to].find("`") {
         Some(offset) => i + 1 + offset + 1
-        None => to
+        None => {
+          sink.push(i, to, string)
+          return JavaScript
+        }
       }
       sink.push(i, end, string)
       i = end
@@ -684,7 +710,10 @@ fn Lexer::code(self : Lexer, from : Int32, to : Int32) -> State {
       // A word list: `<[ a b ]>`.
       let end = match line[i + 2:to].find("]>") {
         Some(offset) => i + 2 + offset + 2
-        None => to
+        None => {
+          sink.push(i, to, string)
+          return WordList
+        }
       }
       sink.push(i, end, string)
       i = end
@@ -868,24 +897,28 @@ fn Lexer::operator(
     return (at + 1, punctuation)
   }
   let mut end = at + 1
+  // A `/` continues only an operator that starts with `/` (`/=`, `//`):
+  // after `=` or `!` it starts a regular expression.
   while end < to &&
-        line[end]
-        is ('='
-        | '<'
-        | '>'
-        | '+'
-        | '-'
-        | '*'
-        | '/'
-        | '%'
-        | '&'
-        | '|'
-        | '^'
-        | '!'
-        | '?'
-        | '~'
-        | '.'
-        | ':') {
+        (
+          (line[end] == '/' && c == '/') ||
+          line[end]
+          is ('='
+          | '<'
+          | '>'
+          | '+'
+          | '-'
+          | '*'
+          | '%'
+          | '&'
+          | '|'
+          | '^'
+          | '!'
+          | '?'
+          | '~'
+          | '.'
+          | ':')
+        ) {
     end += 1
   }
   (end, operator)

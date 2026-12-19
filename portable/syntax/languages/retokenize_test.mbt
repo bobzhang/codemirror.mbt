@@ -240,7 +240,7 @@ test "stex re-tokenizes through math and verbatim" {
   debug_inspect(
     counts,
     content=(
-      #|[5, 5, 8, 1]
+      #|[6, 6, 8, 2]
     ),
   )
 }

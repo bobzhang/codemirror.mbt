@@ -3,7 +3,8 @@
 CoffeeScript as a `Mode[State]`, built by the lexer this package shares
 with LiveScript (`mode(dialect=LiveScript)`). The state is the multi-line
 token a line ends in: a `###` block comment, a string (strings may span
-lines), a `'''` or `"""` heredoc, or a `///` heregex. `#{}` interpolation
+lines), a `'''` or `"""` heredoc, a `///` heregex, or embedded
+JavaScript between backticks (and, in LiveScript, a `<[ ]>` word list). `#{}` interpolation
 is read within a line.
 
 - A name after `.` is a `property`; before `:` a `property`, or a
@@ -16,7 +17,8 @@ is read within a line.
 - `true`, `yes`, `on`, `null` and the like are constants
   (`variable+builtin+readonly`); `and`, `or`, `not`, `is`, `isnt`, `in`
   and `instanceof` are `operator`.
-- `/` starts a `regexp` where a value cannot end, so `a / b` divides.
+- `/` starts a `regexp` where a value cannot end, so `a / b` divides and
+  `x=/re/` matches.
 - `=` and the other operators are `operator`; brackets, `,`, `:` and `.`
   `punctuation`.
 
