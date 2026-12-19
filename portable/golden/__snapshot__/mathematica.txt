@@ -1,0 +1,7 @@
+1|[comment (* comment (* nested *) *)]
+2|[keyword f][bracket [][variable-2 x_][bracket ]] [operator :][operator =] [keyword x][operator ^][number 2] [operator +] [number 1.5`10*^3]
+3|[atom In[1]] [atom Out[2]]
+4|[meta f::usage] [operator =] [string "doc"]
+5|[string-2 msg::err]
+6|[keyword g][bracket [][variable-2 a_Integer][operator ,] [variable-2 b__][bracket ]] [operator :][operator =] [keyword Module][bracket [][bracket {][keyword y][bracket }][operator ,] [variable-2 #1] [operator &] [operator /][operator @] [bracket {][keyword a][operator ,] [keyword b][bracket }][bracket ]]
+7|[variable-3 \[Gamma]] [number 2^^101] [keyword $Version`] 

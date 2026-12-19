@@ -1,0 +1,6 @@
+1|[def compilation : square ][comment compilation ( n -- n*n )] [builtin compilation dup ][builtin compilation * ][builtin compilation ;]
+2|[def VARIABLE x ][number 10 ][variable x ][builtin !]
+3|[comment \ comment]
+4|[string .( hello)] [string S" str"] [number 0x1F ][number 12 ][atom foo]
+5|[variable square ][keyword IF ][keyword ELSE ][keyword THEN]
+6|[builtin compilation ] ][builtin compilation [] [builtin ' square]

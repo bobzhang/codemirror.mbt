@@ -1,0 +1,35 @@
+1|[comment #!/usr/bin/perl]
+2|[keyword use] [meta strict];
+3|[keyword use] [meta warnings];
+4|[def my] [variable $x] [operator =] [number 1_000] [operator +] [number 0x1F] [operator +] [number 0b101] [operator +] [number 3.14e-2] [operator +] [number .5];
+5|[def my] [variable @arr] [operator =] [bracket qw(a b c)];
+6|[def my] [variable %h] [operator =] ([meta key] [operator =>] [string 'val'], [meta other] [operator =>] [string "str $x"]);
+7|[keyword print] [variable-2 STDERR] [string "hello\n"] [keyword if] [keyword defined] [variable $x];
+8|[def my] [variable $re] [operator =] [string-2 qr/ab+c/i];
+9|[variable $x] [operator =~] [string-2 s/foo/][string-2 bar/g];
+10|[variable $x] [operator =~] [string-2 tr/a-z/][string-2 A-Z/];
+11|[variable $x] [operator =~] [string-2 y{a}][string-2 {b}];
+12|[variable $x] [operator =~] [string-2 m{pattern}x];
+13|[def my] [variable $s] [operator =] [string q{single}] [operator .] [string qq[double $x]] [operator .] [string-2 qx<ls>];
+14|[def my] [variable $t] [operator =] [variable $x] [operator /] [number 2];
+15|[keyword if] ([variable $x] [operator =~] [string-2 /match/]) { [keyword print] [variable-2 $1]; }
+16|[def my] [variable $special] [operator =] [variable-2 $_] [operator .] [variable-2 $0] [operator .] [variable-2 $@] [operator .] [variable-2 $!] [operator .] [variable-2 $^W] [operator .] [variable-2 ${10}];
+17|[def my] [variable $text] [operator =] [string <<EOT;]
+18|[string heredoc body]
+19|[string EOT]
+20|[def my] [variable $t2] [operator =] [operator <<][string 'END';]
+21|[string raw]
+22|[string END]
+23|[keyword sub] [meta foo] { [def my] ([variable-2 $a], [variable-2 $b]) [operator =] [variable-2 @_]; [keyword return] [variable $h]{[string key]} [operator .] [variable $h]{ [meta other] }; }
+24|[def local] [variable-2 $|] [operator =] [number 1];
+25|[variable @{$ref}]; [variable %$ref]; [variable &foo]([number 1]);
+26|[meta Package][operator ::][meta Name][operator ->][keyword new];
+27|[meta foo][operator ::][meta bar]([number 1]);
+28|[variable-2 `backtick $x`];
+29|[def my] [variable $str] [operator =] [string "multi]
+30|[string line"];
+31|[string =item doc]
+32|[string stuff]
+33|[string =cut]
+34|[comment __END__]
+35|[comment rest is comment]

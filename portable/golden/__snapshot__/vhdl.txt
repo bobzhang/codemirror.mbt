@@ -1,0 +1,11 @@
+1|[comment -- comment]
+2|[keyword library] [variable IEEE];
+3|[keyword use] [variable IEEE].[variable std_logic_1164].[keyword all];
+4|[keyword entity] [variable foo] [keyword is]
+5|  [keyword port] ([variable a] : [keyword in] [variable std_logic]; [variable b] : [keyword out] [variable bit]);
+6|[keyword end] [variable foo];
+7|[keyword architecture] [variable rtl] [keyword of] [variable foo] [keyword is]
+8|[keyword begin]
+9|  [variable b] [operator <=] [string '1'] [keyword when] [variable a] [operator =] [string-2 "0101"] [keyword else] [string '0'];
+10|  [meta `meta] [meta $x]
+11|[keyword end] [variable rtl];

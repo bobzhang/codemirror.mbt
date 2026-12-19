@@ -1,0 +1,12 @@
+1|[comment # comment]
+2|[keyword require] [[string "fileinto"], [string "reject"]];
+3|[keyword if] header [operator :contains] [string "subject"] [string "spam"] {
+4|  fileinto [string "Junk"];
+5|  [keyword stop];
+6|} [keyword elsif] size [operator :over] [number 100K] {
+7|  reject [string text:] [comment # note]
+8|[string l][string ine]
+9|[string .]
+10|;
+11|}
+12|[comment /* block */]

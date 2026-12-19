@@ -1,0 +1,12 @@
+1|[comment # comment]
+2|[comment #= block ][comment #= nested =#][comment  =#]
+3|[keyword function] [def f]([variable x][builtin ::Int64], [variable y])
+4|  [variable a] [operator =] [[number 1], [number 2.5e3], [number 0x1F], [number 3im]]
+5|  [variable s] [operator =] [string "str $x][string "] [operator *] [string """triple][string """]
+6|  [variable c] [operator =] [string 'c']; [variable d] [operator =] [string '\u0041']
+7|  [keyword for] [variable i] [operator in] [number 1][operator :][number 10]
+8|    [meta @show] [variable a][[number end]] [builtin :sym]
+9|  [keyword end]
+10|  [keyword return] [variable x][operator ']
+11|[keyword end]
+12|[keyword struct] [def Foo]{[variable T]} [operator <:] [variable Bar] [keyword end]

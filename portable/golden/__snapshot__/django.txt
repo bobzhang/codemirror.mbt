@@ -1,0 +1,6 @@
+1|[tag bracket <][tag ul][tag bracket >][tag {%][null  ][keyword for][null  ][variable item][null  ][keyword in][null  ][variable items][null  ][tag %}]
+2|  [tag bracket <][tag li] [attribute class]=[string "x"][tag bracket >][tag {{][null  ][variable item][null .][property name][null |][variable-2 upper][null  ][tag }}] [tag {{][null  ][number 12.5][null  ][tag }}] [tag {{][null  ][string '][string s][string t][string r][string '][null  ][tag }}][tag bracket </][tag li][tag bracket >]
+3|[tag {%][null  ][keyword endfor][null  ][tag %}][tag bracket </][tag ul][tag bracket >]
+4|[comment {#][comment  comment #}]
+5|[tag {%][null  ][keyword comment][null  ][tag %}][comment b][comment l][comment o][comment c][comment k][comment  ][comment <][comment b][comment >][comment x][comment <][comment /][comment b][comment >][tag {%][null  ][keyword endcomment][null  ][tag %}]
+6|[tag {%][null  ][keyword if][null  ][variable a][null  ][null =][null =][null  ][variable b][null  ][keyword and][null  ][keyword not][null  ][variable c][null  ][tag %}]y[tag {%][null  ][keyword endif][null  ][tag %}]

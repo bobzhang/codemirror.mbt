@@ -1,0 +1,2 @@
+1|[field title]:[string "foo bar"] [operator AND] [field body]:[string baz][operator ~][number 2] [operator negative -][string excluded] [operator positive +][string required]
+2|[field price]:[[number 10] [operator TO] [number 20]] [operator &&] [string x] [operator ||] [string y] [number 1.5] [operator boost ^][number 3] [field field]:[number 12]

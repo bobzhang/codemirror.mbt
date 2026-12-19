@@ -1,0 +1,3 @@
+1|[variable <http://ex.org/s>] [variable <http://ex.org/p>] [string "lit"][string-2 @en ].
+2|[builtin _:b1 ][variable <http://ex.org/p][variable-2 #frag][variable >] [string "typed"][variable ^^<http://ex.org/t>] .
+3|[variable <http://ex.org/s>] [variable <http://ex.org/p>] [builtin _:b2 ].

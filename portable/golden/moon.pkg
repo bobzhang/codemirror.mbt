@@ -1,0 +1,9 @@
+// Test-only package: golden snapshots of every mode's current output.
+
+import {
+  "bobzhang/codemirror-lang" @highlight,
+  "bobzhang/codemirror-lang/tokenizer",
+  "moonbitlang/core/test",
+} for "test"
+
+supported_targets = "js+native+wasm-gc"

@@ -1,0 +1,16 @@
+1|[comment // comment]
+2|[meta @Grab]([string 'x'])
+3|[keyword class] [variable Foo] {
+4|  [keyword def] [variable x] [operator =] [number 1.5]
+5|  [variable String] [variable s] [operator =] [string "hello ${][variable name].[property toUpperCase]()[string } $][variable obj.][variable prop][string "]
+6|  [keyword def] [variable t] [operator =] [string '''triple]
+7|  [string quoted''']
+8|  [keyword def] [variable r] [operator =] [string /regex/]
+9|  [keyword def] [variable f]([variable a]) {
+10|    [variable list].[property each] { [variable it] ->
+11|      [variable println] [variable it]
+12|    }
+13|    [keyword return] [variable a]
+14|  }
+15|  [comment /* block */]
+16|}

@@ -1,0 +1,14 @@
+1|[def ---]
+2|[comment # comment]
+3|[atom key][meta : ]value
+4|[atom list][meta :]
+5|[meta   - ]item 1
+6|[meta   - ]&anchor item
+7|[atom num][meta : ][number 12.5]
+8|[atom bool][meta : ][keyword yes]
+9|[atom obj][meta : ][meta {]a[meta : ][number 1][meta ,][atom  b][meta : ][meta []x[meta ,] y[meta ]][meta ,][atom  c][meta : ][string 'q'][meta }]
+10|[atom lit][meta : ][meta |]
+11|[string   block text]
+12|[string   more]
+13|[atom next][meta : ][string "dq"] [comment # c]
+14|[def ...]

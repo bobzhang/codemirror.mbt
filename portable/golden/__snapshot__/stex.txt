@@ -1,0 +1,20 @@
+1|[comment % LaTeX sample]
+2|[tag \documentclass][bracket [][atom 11pt][bracket ]][bracket {][atom article][bracket }]
+3|[tag \usepackage][bracket {][atom amsmath][bracket }]
+4|[tag \newcommand][bracket {][tag \R][bracket }][bracket {][tag \mathbb][bracket {]R[bracket }][bracket }]
+5|[tag \begin][bracket {][atom document][bracket }]
+6|[tag \title][bracket {]Hello [tag \LaTeX][bracket }]
+7|[tag \maketitle]
+8|[tag \section][bracket {]Intro[bracket }][tag \label][bracket {][atom sec][atom :intro][bracket }]
+9|Some [tag \textbf][bracket {]bold[bracket }] and [tag \emph][bracket {]emphasis[bracket }], see~[tag \ref][bracket {][atom sec][atom :intro][bracket }] and [tag \cite][bracket {][atom knuth][bracket }].
+10|Inline math [keyword $][variable-2 x][tag ^][number 2] + [variable-2 y][tag _][variable-2 i] = [tag \frac][bracket {][number 1][bracket }][bracket {][number 2][bracket }][keyword $] and display:
+11|[keyword \[] [tag \int][tag _][number 0][tag ^][tag \infty] [variable-2 e][tag ^][bracket {]-[variable-2 x][bracket }][tag \,][variable-2 dx] = [number 1] [keyword \]]
+12|[tag \begin][bracket {][atom equation][bracket }]
+13|  f(x) = [tag \sum]_[bracket {]n=0[bracket }]^[bracket {]N[bracket }] a_n x^n [tag \quad] [tag \text][bracket {]for [bracket }] x [tag \in] [tag \R]
+14|[tag \end][bracket {][atom equation][bracket }]
+15|[tag \begin][bracket {][atom verbatim][bracket }]
+16|raw [tag \text][bracket {]not parsed[bracket }]
+17|[tag \end][bracket {][atom verbatim][bracket }]
+18|Escaped [tag \%] percent and [tag \{] braces [tag \}].
+19|[tag \end][bracket {][atom document][bracket }]
+20|

@@ -1,0 +1,13 @@
+1|[comment -- comment]
+2|[comment --[==[ long]
+3|[variable comment] ]==]
+4|[keyword local] [keyword function] [variable f]([variable a], ...)
+5|  [keyword local] [variable s] = [string [[raw]
+6|[string string]]] .. [string "esc\"q"] .. [string 'x']
+7|  [keyword if] [variable a] [keyword then]
+8|    [keyword return] [builtin math.floor]([variable a] + [number 1.5e3])
+9|  [keyword elseif] [variable b] [keyword do]
+10|  [keyword end]
+11|  [variable t] = { [number 1], [number 2] }
+12|[keyword end]
+13|[builtin print]([builtin string.format]([string "%d"], [number 0x10]))

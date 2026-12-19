@@ -1,0 +1,12 @@
+1|[comment ' comment]
+2|[keyword Module] [variable Main]
+3|  [keyword Sub] [variable Main]()
+4|    [keyword Dim] [variable x] [keyword As] [keyword Integer] = [number &H1F] [operator +] [number 1.5F] [operator +] [number 10L]
+5|    [keyword If] [variable x] [operator >] [number 0] [keyword Then]
+6|      [variable Console][variable .WriteLine]([string "Hello "][string "q"][string ""])
+7|    [keyword Else]
+8|    [keyword End] [keyword If]
+9|    [keyword Do]
+10|    [keyword Loop]
+11|  [keyword End] [keyword Sub]
+12|[keyword End] [keyword Module]

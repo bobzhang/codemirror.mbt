@@ -1,0 +1,19 @@
+1|[keyword doctype] html
+2|[tag html] [attribute lang]=[string "en"]
+3|  [tag head]
+4|    [tag title] [operator special =] [variable-2 @title]
+5|    [keyword special javascript:]
+6|      [keyword var] [def x] [operator =] [number 1];
+7|  [tag body]
+8|    [comment / comment]
+9|    [comment /! html comment]
+10|    [attribute def #main][attribute qualifier .container] [attribute data-id]=[number 42]
+11|      [tag h1][attribute qualifier .title] Hello #{[variable-2 @name]}!
+12|      [operator special -] [variable-2 @items][operator .][property each] [keyword do] |[def item]|
+13|        [tag li] [operator special =] [variable link_to] [variable item][operator .][property name], [variable item_path]([variable item])
+14|      [operator special ==] [variable render] [string 'footer']
+15|      [tag p] [attribute class]=[string "note"] Text with | pipe
+16|      | Plain text line
+17|      [tag a] [attribute href]=[string "/x"] [attribute title]=[string 'y'] Link
+18|      [operator special =] [keyword yield]
+19|

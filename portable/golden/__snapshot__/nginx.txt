@@ -1,0 +1,14 @@
+1|[comment # comment]
+2|[keyword user] www;
+3|[variable-2 http] {
+4|  [variable-2 server] {
+5|    [string-2 listen] 80;
+6|    [string-2 server_name] example.com;
+7|    [variable-2 location] / {
+8|      [string-2 root] /var/www;
+9|      [variable-2 if] [number (][number $x ]~= [string "a"][number )] { [keyword return] 301; }
+10|    }
+11|  }
+12|}
+13|[meta @media] [variable x ]{ a: [tag 1 ]}
+14|[comment /* c */] [comment <!-- s -->]

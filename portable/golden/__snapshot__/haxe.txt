@@ -1,0 +1,31 @@
+1|[variable package] [variable foo].[property bar];
+2|[keyword import] [variable haxe].[variable ds].[variable-3 StringMap];
+3|[keyword using] [variable-3 StringTools];
+4|[meta #if js]
+5|[meta @:keep]
+6|[meta @:meta]([variable a], [variable b]) [keyword class] [variable-3 Main] [keyword extends] [variable-3 Base] [keyword implements] [variable-3 IFoo] {
+7|  [attribute static] [attribute inline] [keyword var] [variable-3 X]:[variable-3 Int] = [number 0x1F];
+8|  [attribute public] [keyword var] [def y]([keyword default], [keyword never]):[variable-3 Float] = [number -1.5e3];
+9|  [comment /* block]
+10|     [comment comment */]
+11|  [attribute public] [attribute static] [keyword function] [def main]():[variable-3 Void] {
+12|    [keyword var] [def a] = [[number 1], [number 2], [number 3]], [def b] = {[property x]: [number 1], [property y]: [string 'two']};
+13|    [keyword for] ([def i] [keyword in] [number 0]...[number 10]) {
+14|      [keyword trace]([string "i="] + [variable-2 i]);
+15|      [variable-2 a][[variable-2 i]]++;
+16|    }
+17|    [keyword switch] ([variable-2 a].[property length]) {
+18|      [keyword case] [number 1]: [keyword return];
+19|      [keyword default]:
+20|        [keyword throw] [keyword new] [variable-3 Error]([string "x"]);
+21|    }
+22|    [keyword try] { [variable foo](); } [keyword catch] ([def e]:[variable-3 Dynamic]) { [keyword trace]([variable-2 e]); }
+23|    [keyword var] [def r] = [string-2 ~/ab+c/gi];
+24|    [keyword if] ([variable-2 a] != [atom null] && ![variable-2 b].[property x]) [variable label]: [keyword while] ([atom true]) [keyword break];
+25|    [keyword cast]([variable-2 a], [variable-3 Array<Int>]);
+26|    [keyword untyped] [variable __js__]([string "x"]);
+27|    [keyword function] [def inner]([def q]:[variable-3 String], ?[variable z]) [keyword return] [variable-2 q];
+28|  }
+29|}
+30|[meta #end]
+31|[keyword typedef] [variable-3 T] = { [property a]:[variable-3 Int], [property b]:[variable-3 String] };

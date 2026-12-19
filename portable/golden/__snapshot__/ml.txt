@@ -1,0 +1,6 @@
+1|[comment (* comment (* nested *) *)]
+2|[keyword let] [keyword rec] [variable fact] [variable n] [operator =] [keyword if] [variable n] [operator =] [number 0] [keyword then] [number 1] [keyword else] [variable n] [operator *] [variable fact] ([variable n] [operator -] [number 1])
+3|[keyword type] [variable t] [operator =] { [variable x] [operator :] [variable int]; [variable mutable] [variable y] [operator :] [variable float] }
+4|[keyword let] [variable s] [operator =] [string "str\"ing"] [variable and] [variable q] [operator =] [string {|long]
+5|[string string|}]
+6|[variable match] [variable x] [keyword with] [quote `Tag] [operator -][operator >] [variable-2 ~label] [variable-2 ?opt] [number 0x1F] [number 0b101] [number 1.5e3] [operator |] [variable _] [operator -][operator >] [variable raise] [variable Not_found]

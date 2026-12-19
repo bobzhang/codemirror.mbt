@@ -1,0 +1,11 @@
+1|[keyword program] [variable Hello];
+2|[comment { brace comment }]
+3|[comment (* paren]
+4| [comment comment *)]
+5|[keyword var] [variable x]: [variable Integer] [operator =] [variable $FF];
+6|[keyword begin]
+7|  [variable x] :[operator =] [number 12.5] [operator +] [string 'str'][string 's'];
+8|  [comment // line]
+9|  [variable WriteLn]([string "dq"], [keyword NIL], [atom null]);
+10|[keyword end].
+11|[variable #notmeta]

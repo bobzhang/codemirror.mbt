@@ -1,0 +1,5 @@
+1|[variable-2 start] = [variable-2 additive]
+2|[comment // comment]
+3|[variable-2 additive] = [variable left]:[variable-2 multiplicative] [property string "+"] [variable right]:[variable-2 additive] { [keyword return] [variable left] [operator +] [variable right]; }
+4|  / [bracket []a-z\][bracket ]]+ [comment /* block */] [property string 'x']
+5|[variable-2 primary] = [property string "("] [variable e]:[variable-2 additive] [property string ")"] { [keyword return] { [property v]: [variable e] }; }

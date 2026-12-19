@@ -1,0 +1,8 @@
+1|[keyword USING:] [tag kernel] [tag math] [keyword ;]
+2|[keyword IN:] [tag foo]
+3|[comment ! comment]
+4|[keyword :] [def sq] [bracket (] [meta x] [bracket --] [meta y] [bracket )] [variable dup] [keyword *] [keyword ;] [variable inline]
+5|[string "][string str\" ing"] [number 12] [number 3.5] [number -1/2] [keyword t] [keyword f]
+6|[keyword [] [number 1] [keyword +] [keyword ]] [variable map]
+7|[keyword TUPLE:] [def point] [variable x] [variable y] [keyword ;]
+8|[keyword M:] [def point] [tag foo] [builtin x>>] [keyword ;]

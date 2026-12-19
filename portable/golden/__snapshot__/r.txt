@@ -1,0 +1,10 @@
+1|[comment # comment]
+2|[variable x] [operator arrow <-] [variable c]([number 1], [number 2.5][variable e3], [number 0x1F], [number .5], [number 10L])
+3|[variable f] [operator arrow <-] [keyword function]([variable a], [variable b] [operator =] [number 2]) {
+4|  [keyword if] ([variable a] [operator >] [variable b]) [variable a] [keyword else] [variable b]
+5|}
+6|[variable y] [operator variable-2 %in%] [variable z][semi ;] [variable-3 `odd name`] [operator arrow ->] [variable w]
+7|[variable s] [operator arrow <-] [string "][string esc ][string-2 \x41] [string-2 \u{1F}] [string str"]
+8|[keyword for] ([variable i] [keyword in] [number 1][operator :][number 10])
+9|  [variable print]([variable i])
+10|[builtin list]([variable a] [operator =] [atom TRUE], [variable b] [operator =] [atom NA])

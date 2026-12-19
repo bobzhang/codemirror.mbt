@@ -1,0 +1,17 @@
+1|[comment // D sample]
+2|[keyword module] [variable demo].[variable app];
+3|[keyword import] [variable std].[variable stdio], [variable std].[variable algorithm];
+4|[comment /++ nested /+ doc +/] [variable comment] [operator +/]
+5|[comment /** Doc comment */]
+6|[keyword struct] [variable Point]([variable T]) { [variable T] [variable x], [variable y]; [meta @property] [variable T] [variable len]() [keyword const] [keyword pure] [keyword nothrow] [meta @safe] { [keyword return] [variable x] [operator +] [variable y]; } }
+7|[keyword class] [variable Animal] { [keyword abstract] [variable string] [variable speak](); }
+8|[builtin void] [variable main]([variable string][] [variable args]) {
+9|  [keyword auto] [variable xs] [operator =] [[number 1], [number 2], [number 3]].[variable map][operator !]([variable a] [operator =>] [variable a] [operator *] [number 2]).[variable array];
+10|  [keyword immutable] [variable s] [operator =] [string "dq\n"] [variable ~] [string `wysiwyg \n`] [variable ~] [variable r][string "raw"] [variable ~] [variable q]{[variable token] [variable string]};
+11|  [builtin ulong] [variable n] [operator =] [number 0xFF_FFUL] [operator +] [number 0b1010] [operator +] [number 1.5e3L];
+12|  [keyword foreach] ([variable i], [variable x]; [variable xs]) [variable writeln]([variable i], [string ": "], [variable x]);
+13|  [keyword static] [keyword if] ([keyword is]([keyword typeof]([variable n]) [operator ==] [builtin ulong])) { [keyword pragma]([variable msg], [string "ulong"]); }
+14|  [keyword scope]([atom exit]) [variable writeln]([string "bye"]);
+15|  [builtin char] [variable c] [operator =] [string '\''];
+16|}
+17|

@@ -1,0 +1,161 @@
+1|[comment /* BASICS */]
+2|
+3|[qualifier .CodeMirror] {
+4|  [comment /* Set height, width, borders, and global font properties here */]
+5|  [property font-family]: [atom monospace];
+6|  [property height]: [number 300px];
+7|  [property color]: [keyword black];
+8|  [property direction]: [atom ltr];
+9|}
+10|
+11|[comment /* PADDING */]
+12|
+13|[qualifier .CodeMirror-lines] {
+14|  [property padding]: [number 4px] [number 0]; [comment /* Vertical padding around content */]
+15|}
+16|[qualifier .CodeMirror] [tag pre][qualifier .CodeMirror-line],
+17|[qualifier .CodeMirror] [tag pre][qualifier .CodeMirror-line-like] {
+18|  [property padding]: [number 0] [number 4px]; [comment /* Horizontal padding of content */]
+19|}
+20|
+21|[qualifier .CodeMirror-scrollbar-filler], [qualifier .CodeMirror-gutter-filler] {
+22|  [property background-color]: [keyword white]; [comment /* The little square between H and V scrollbars */]
+23|}
+24|
+25|[comment /* GUTTER */]
+26|
+27|[qualifier .CodeMirror-gutters] {
+28|  [property border-right]: [number 1px] [atom solid] [atom #ddd];
+29|  [property background-color]: [atom #f7f7f7];
+30|  [property white-space]: [atom nowrap];
+31|}
+32|[qualifier .CodeMirror-linenumbers] {}
+33|[qualifier .CodeMirror-linenumber] {
+34|  [property padding]: [number 0] [number 3px] [number 0] [number 5px];
+35|  [property min-width]: [number 20px];
+36|  [property text-align]: [atom right];
+37|  [property color]: [atom #999];
+38|  [property white-space]: [atom nowrap];
+39|}
+40|
+41|[qualifier .CodeMirror-guttermarker] { [property color]: [keyword black]; }
+42|[qualifier .CodeMirror-guttermarker-subtle] { [property color]: [atom #999]; }
+43|
+44|[comment /* CURSOR */]
+45|
+46|[qualifier .CodeMirror-cursor] {
+47|  [property border-left]: [number 1px] [atom solid] [keyword black];
+48|  [property border-right]: [atom none];
+49|  [property width]: [number 0];
+50|}
+51|[comment /* Shown when moving in bi-directional text */]
+52|[qualifier .CodeMirror] [tag div][qualifier .CodeMirror-secondarycursor] {
+53|  [property border-left]: [number 1px] [atom solid] [keyword silver];
+54|}
+55|[qualifier .cm-fat-cursor] [qualifier .CodeMirror-cursor] {
+56|  [property width]: [atom auto];
+57|  [property border]: [number 0] [keyword !important];
+58|  [property background]: [atom #7e7];
+59|}
+60|[qualifier .cm-fat-cursor] [tag div][qualifier .CodeMirror-cursors] {
+61|  [property z-index]: [number 1];
+62|}
+63|[qualifier .cm-fat-cursor] [qualifier .CodeMirror-line]::[variable-3 selection],
+64|[qualifier .cm-fat-cursor] [qualifier .CodeMirror-line] > [tag span]::[variable-3 selection], 
+65|[qualifier .cm-fat-cursor] [qualifier .CodeMirror-line] > [tag span] > [tag span]::[variable-3 selection] { [property background]: [atom transparent]; }
+66|[qualifier .cm-fat-cursor] [qualifier .CodeMirror-line]::[meta -moz-][variable-3 selection],
+67|[qualifier .cm-fat-cursor] [qualifier .CodeMirror-line] > [tag span]::[meta -moz-][variable-3 selection],
+68|[qualifier .cm-fat-cursor] [qualifier .CodeMirror-line] > [tag span] > [tag span]::[meta -moz-][variable-3 selection] { [property background]: [atom transparent]; }
+69|[qualifier .cm-fat-cursor] { [property caret-color]: [atom transparent]; }
+70|[def @-moz-keyframes] [variable blink] {
+71|  [number 0%] {}
+72|  [number 50%] { [property background-color]: [atom transparent]; }
+73|  [number 100%] {}
+74|}
+75|[def @-webkit-keyframes] [variable blink] {
+76|  [number 0%] {}
+77|  [number 50%] { [property background-color]: [atom transparent]; }
+78|  [number 100%] {}
+79|}
+80|[def @keyframes] [variable blink] {
+81|  [number 0%] {}
+82|  [number 50%] { [property background-color]: [atom transparent]; }
+83|  [number 100%] {}
+84|}
+85|
+86|[comment /* Can style cursor different in overwrite (non-insert) mode */]
+87|[qualifier .CodeMirror-overwrite] [qualifier .CodeMirror-cursor] {}
+88|
+89|[qualifier .cm-tab] { [property display]: [atom inline-block]; [property text-decoration]: [atom inherit]; }
+90|
+91|[qualifier .CodeMirror-rulers] {
+92|  [property position]: [atom absolute];
+93|  [property left]: [number 0]; [property right]: [number 0]; [property top]: [number -50px]; [property bottom]: [number 0];
+94|  [property overflow]: [atom hidden];
+95|}
+96|[qualifier .CodeMirror-ruler] {
+97|  [property border-left]: [number 1px] [atom solid] [atom #ccc];
+98|  [property top]: [number 0]; [property bottom]: [number 0];
+99|  [property position]: [atom absolute];
+100|}
+101|
+102|[comment /* DEFAULT THEME */]
+103|
+104|[qualifier .cm-s-default] [qualifier .cm-header] {[property color]: [keyword blue];}
+105|[qualifier .cm-s-default] [qualifier .cm-quote] {[property color]: [atom #090];}
+106|[qualifier .cm-negative] {[property color]: [atom #d44];}
+107|[qualifier .cm-positive] {[property color]: [atom #292];}
+108|[qualifier .cm-header], [qualifier .cm-strong] {[property font-weight]: [atom bold];}
+109|[qualifier .cm-em] {[property font-style]: [atom italic];}
+110|[qualifier .cm-link] {[property text-decoration]: [atom underline];}
+111|[qualifier .cm-strikethrough] {[property text-decoration]: [atom line-through];}
+112|
+113|[qualifier .cm-s-default] [qualifier .cm-keyword] {[property color]: [atom #708];}
+114|[qualifier .cm-s-default] [qualifier .cm-atom] {[property color]: [atom #219];}
+115|[qualifier .cm-s-default] [qualifier .cm-number] {[property color]: [atom #164];}
+116|[qualifier .cm-s-default] [qualifier .cm-def] {[property color]: [atom #00f];}
+117|[qualifier .cm-s-default] [qualifier .cm-variable],
+118|[qualifier .cm-s-default] [qualifier .cm-punctuation],
+119|[qualifier .cm-s-default] [qualifier .cm-property],
+120|[qualifier .cm-s-default] [qualifier .cm-operator] {}
+121|[qualifier .cm-s-default] [qualifier .cm-variable-2] {[property color]: [atom #05a];}
+122|[qualifier .cm-s-default] [qualifier .cm-variable-3], [qualifier .cm-s-default] [qualifier .cm-type] {[property color]: [atom #085];}
+123|[qualifier .cm-s-default] [qualifier .cm-comment] {[property color]: [atom #a50];}
+124|[qualifier .cm-s-default] [qualifier .cm-string] {[property color]: [atom #a11];}
+125|[qualifier .cm-s-default] [qualifier .cm-string-2] {[property color]: [atom #f50];}
+126|[qualifier .cm-s-default] [qualifier .cm-meta] {[property color]: [atom #555];}
+127|[qualifier .cm-s-default] [qualifier .cm-qualifier] {[property color]: [atom #555];}
+128|[qualifier .cm-s-default] [qualifier .cm-builtin] {[property color]: [atom #30a];}
+129|[qualifier .cm-s-default] [qualifier .cm-bracket] {[property color]: [atom #997];}
+130|[qualifier .cm-s-default] [qualifier .cm-tag] {[property color]: [atom #170];}
+131|[qualifier .cm-s-default] [qualifier .cm-attribute] {[property color]: [atom #00c];}
+132|[qualifier .cm-s-default] [qualifier .cm-hr] {[property color]: [atom #999];}
+133|[qualifier .cm-s-default] [qualifier .cm-link] {[property color]: [atom #00c];}
+134|
+135|[qualifier .cm-s-default] [qualifier .cm-error] {[property color]: [atom #f00];}
+136|[qualifier .cm-invalidchar] {[property color]: [atom #f00];}
+137|
+138|[qualifier .CodeMirror-composing] { [property border-bottom]: [number 2px] [atom solid]; }
+139|
+140|[comment /* Default styles for common addons */]
+141|
+142|[tag div][qualifier .CodeMirror] [tag span][qualifier .CodeMirror-matchingbracket] {[property color]: [atom #0b0];}
+143|[tag div][qualifier .CodeMirror] [tag span][qualifier .CodeMirror-nonmatchingbracket] {[property color]: [atom #a22];}
+144|[qualifier .CodeMirror-matchingtag] { [property background]: [variable callee rgba]([number 255], [number 150], [number 0], [number .3]); }
+145|[qualifier .CodeMirror-activeline-background] {[property background]: [atom #e8f2ff];}
+146|
+147|[comment /* STOP */]
+148|
+149|[comment /* The rest of this file contains styles related to the mechanics of]
+150|[comment    the editor. You probably shouldn't touch them. */]
+151|
+152|[qualifier .CodeMirror] {
+153|  [property position]: [atom relative];
+154|  [property overflow]: [atom hidden];
+155|  [property background]: [keyword white];
+156|}
+157|
+158|[qualifier .CodeMirror-scroll] {
+159|  [property overflow]: [atom scroll] [keyword !important]; [comment /* Things will break if this is overridden */]
+160|  [comment /* 50px is the magic margin used to hide the element's real scrollbars */]
+161|

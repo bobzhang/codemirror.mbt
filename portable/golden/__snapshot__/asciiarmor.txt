@@ -1,0 +1,8 @@
+1|[tag -----BEGIN PGP MESSAGE-----]
+2|[atom Version:][string  GnuPG v2]
+3|[atom Comment:][string  hi]
+4|
+5|hQEMA+/x=
+6|[error  ]bad[error !]
+7|[tag -----END PGP MESSAGE-----]
+8|[error trailing]

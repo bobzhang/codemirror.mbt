@@ -1,0 +1,4 @@
+1|[comment // comment]
+2|[keyword let] [variable x] [operator =] [number 42] [comment // trailing]
+3|[keyword member] [variable this][operator .][variable F]() [operator =] [variable async] { [keyword return][operator !] [variable g]() }
+4|[builtin List][operator .][variable map] ([keyword fun] [variable x] [operator -][operator >] [variable x] [operator +] [number 1])

@@ -1,0 +1,6 @@
+1|[meta @prefix] [variable-3 ex][operator :] [atom <http://example.org/>] .
+2|[comment # comment]
+3|[variable-3 ex][operator :][comment Book] [meta a] [variable-3 ex][operator :][comment Thing] ;
+4|  [variable-3 ex][operator :][keyword title] [string "Title"][keyword @en] ;
+5|  [variable-3 ex][operator :][keyword tags] ( [string "a"] [string 'b'] ) ;
+6|  [variable-3 ex][operator :][keyword obj] [ [variable-3 ex][operator :][keyword p] [comment Upper] ] .

@@ -1,0 +1,9 @@
+1|diff --git a/x b/x
+2|[negative --- a/x]
+3|[positive +++ b/x]
+4|[meta @@ -1,2 +1,2 @@]
+5|[negative -old line][error negative   ]
+6|[positive +new line]
+7| context
+8|[error 	 ]
+9|[positive +trail][error positive 	]

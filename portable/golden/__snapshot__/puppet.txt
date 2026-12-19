@@ -1,0 +1,13 @@
+1|[comment # comment]
+2|[keyword class] apache::vhost ([variable $port] [operator =] [number 80]) [bracket {]
+3|  [keyword include] [def apache]
+4|  [builtin package] [bracket {] [string 'httpd']:
+5|    [tag ensure] [operator =>] [atom present],
+6|  [bracket }]
+7|  [builtin file] [bracket {] [string "/etc/][variable-2 ${name}][string .conf"]:
+8|    [tag content] [operator =>] [def template]([string 'x']),
+9|  [bracket }]
+10|  [special @@][builtin user] [bracket {] [string 'bob']: [bracket }]
+11|  [keyword if] [variable $::osfamily] [operator =][operator =] [string 'RedHat'] [bracket {] [builtin notify] [bracket {] [string 'x']: [bracket }] [bracket }]
+12|  [def Service][[string 'httpd']] -> [variable-3 /regex/] [number 42]
+13|[bracket }]

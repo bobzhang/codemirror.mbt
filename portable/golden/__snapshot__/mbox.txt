@@ -1,0 +1,8 @@
+1|[atom From ][link user@example.com][atom  Mon Jan 1 00:00:00 2017]
+2|[atom From: ][string Me ][string link <me@example.com>]
+3|[atom Subject: ][header Hello]
+4| [header  folded]
+5|[atom X-Custom:][string  value]
+6|[atom To: ][string a@b.c]
+7|
+8|Body text

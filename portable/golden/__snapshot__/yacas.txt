@@ -1,0 +1,7 @@
+1|[comment // comment]
+2|[comment /* block */]
+3|[variable f][bracket (][variable-2 x][bracket )] [operator :][operator =] [variable-2 x][operator ^][number 2] [operator +] [number 1.5e3][operator ;]
+4|[variable Integrate][bracket (][variable-2 x][bracket )] [variable Sin][bracket (][variable-2 x][bracket )][operator ;]
+5|[variable While][bracket (][variable-2 i] [operator <] [number 10][bracket )] [bracket [] [variable-2 i][operator +][operator +][operator ;] [bracket ]][operator ;]
+6|[qualifier 10 #] [variable g][bracket (][variable-3 _n][bracket )] [operator <][operator -][operator -] [variable-2 n][operator !][operator ;]
+7|[string "str\"ing"]

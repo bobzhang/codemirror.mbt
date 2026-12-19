@@ -1,0 +1,6 @@
+1|[comment ; comment]
+2|[bracket (][keyword defun] [variable square] [bracket (][variable x][bracket )]
+3|  [string "doc"]
+4|  [bracket (][keyword let] [bracket (][bracket (][variable y] [bracket (][variable *] [variable x] [variable x][bracket )][bracket )][bracket )]
+5|    [comment #| block]
+6|[comment     |#] [bracket (][variable format] [atom t] [string "~a"] [variable y][bracket )] #'[variable car] [atom :key] [variable-2 &rest] [number 1][number .5e3] [number #x1][variable F] [symbol |sym|][bracket )][bracket )]

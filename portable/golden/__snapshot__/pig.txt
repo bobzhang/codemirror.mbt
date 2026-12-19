@@ -1,0 +1,6 @@
+1|[comment -- comment]
+2|[variable A] [operator =] [keyword LOAD] [error 'data'] [keyword USING] [variable-2 PigStorage]([error ',']) [keyword AS] ([variable x][operator :][variable-3 int], [variable y][operator :][variable-3 chararray]);
+3|[comment /* block */]
+4|[variable B] [operator =] [keyword FILTER] [variable A] [keyword BY] [variable x] [operator >] [number 10] [keyword AND] [variable y] [keyword MATCHES] [error "a.*"];
+5|[variable C] [operator =] [keyword FOREACH] ([keyword GROUP] [variable B] [keyword BY] [variable x]) [keyword GENERATE] [keyword group], [variable-2 COUNT]([variable B]), [keyword flatten]([variable group)];
+6|[keyword DUMP] [variable C];

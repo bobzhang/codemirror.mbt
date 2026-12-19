@@ -1,0 +1,26 @@
+1|[header ! Header]
+2|[header !! Sub header]
+3|[comment *] list item
+4|[comment ##] numbered
+5|[comment ;] term
+6|[comment :] description
+7|[quote >] quote
+8|[header |]table|cell|
+9|[hr ----]
+10|[comment /***]
+11|[comment ***/]
+12|[quote <<<]
+13|quoted block
+14|[quote <<<]
+15|[comment {{{]
+16|[comment c][comment o][comment d][comment e] [comment b][comment l][comment o][comment c][comment k]
+17|[comment }}}]
+18|[comment //{{{]
+19|js
+20|[comment //}}}]
+21|[comment <!--{{{-->]
+22|[comment <!--}}}-->]
+23|Some [strong ''bold''] and [em //italic//] and [underlined __underline__] and [strikethrough --strike--] and [brace --] mdash.
+24|A [brace [[]link[brace ]]] and [link http://example.com/x] and [link file://foo], [link @space-name], [number 123] and [string "]q[string "] [brace ~]NoCamel.
+25|[comment /% hidden %/] [comment {{{inline code}}}] [macro <<][keyword tag] foo[macro >>] [macro <<][keyword newTiddler] label:x[macro >>]
+26|[macro <<]macro

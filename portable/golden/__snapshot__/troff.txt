@@ -1,0 +1,8 @@
+1|[quote .TH TITLE 1]
+2|[quote .SH NAME]
+3|[attribute .B ]bold
+4|[string \fB]bold[string \fR] [string \m[red]]x[string \s+2]y [string \(em] [string \*(Tm]
+5|[comment .\" comment]
+6|[attribute .PP]
+7|[attribute .br]
+8|text-word here

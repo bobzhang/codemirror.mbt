@@ -1,0 +1,10 @@
+1|[comment # comment]
+2|[keyword proc] foo {a b} {
+3|  [keyword set] x [[keyword expr] {[builtin $a] [comment +] [number 12.5]}]
+4|  [keyword if] ([builtin $x] [comment >] [number 0]) { [keyword puts] [comment "]str [builtin $x][comment "] }
+5|  [comment #* block]
+6|  [comment comment *#]
+7|  [keyword return] [builtin $::env](HOME)
+8|}
+9|[meta #[[ unparsed ]] #]
+10|[comment "]odd

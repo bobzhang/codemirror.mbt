@@ -1,0 +1,2 @@
+1|[tag bracket <][tag p][tag bracket >]<%[operator =] [variable-2 @user][operator .][property name] %>[tag bracket </][tag p][tag bracket >]
+2|<% [number 3][operator .][property times] [keyword do] |[def i]| %>x<% [keyword end] %>

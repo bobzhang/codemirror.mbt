@@ -1,0 +1,7 @@
+1|[def 0][def 0][def 0][def 1][def 0][def 0] [keyword IDENTIFICATION] [keyword DIVISION][link .]
+2|[def 0][def 0][def 0][def 2][def 0][def 0] [keyword PROGRAM-ID][link .] HELLO[link .]
+3|      [comment * comment line]
+4|[def 0][def 0][def 0][def 3][def 0][def 0] [keyword PROCEDURE] [keyword DIVISION][link .]
+5|           [keyword DISPLAY] [string "][string Hello"] [string '][string x'][link .]
+6|           [keyword MOVE] [number 12.5] [keyword TO] WS-X [number -3] [number +4] [number 0x1F][link .]
+7|           [keyword STOP] [keyword RUN][link .]                                            AAAAAAAA

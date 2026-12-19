@@ -1,0 +1,10 @@
+1|[meta #option ('x', true);]
+2|[comment // comment]
+3|Person :[operator =] [variable-2 RECORD]
+4|  [variable-3 STRING20] name;
+5|  [variable-3 UNSIGNED4] age;
+6|[variable-2 END];
+7|ds :[operator =] [keyword DATASET]([string 'file'], Person, [variable-2 THOR]);
+8|[comment /* block */]
+9|[variable OUTPUT]([keyword SORT](ds, age), [variable-2 NAMED]([string 'x']));
+10|[keyword IF]([variable-2 TRUE], [number 1.5], [number 0])

@@ -1,0 +1,16 @@
+1|[comment // Less sample]
+2|[def @import] ([error reference]) [string "base.less"];
+3|[variable-2 @primary]: [atom #3c4fe0];
+4|[variable-2 @width]: [number 10px];
+5|[qualifier .mixin]([variable-2 @color]; [variable-2 @padding]: [number 2px]) { [property color]: [variable-2 @color]; [property padding]: [variable-2 @padding]; }
+6|[qualifier .box] {
+7|  [qualifier .mixin]([variable-2 @primary]);
+8|  [property width]: ([variable-2 @width] * [number 2]);
+9|  [atom &]:[variable callee extend]([qualifier .base] [atom all]);
+10|  [def @media] ([property min-width]: [number 768px]) { [property width]: ~[string "calc(100% - @{width})"]; }
+11|  [qualifier .inner] [tag when] ([variable callee iscolor]([variable-2 @primary])) { [property background]: [variable callee fade]([variable-2 @primary], [number 50%]); }
+12|  [comment /* block comment */]
+13|}
+14|[variable-2 @plugin] [string "my-plugin"];
+15|[variable-2 @detached]: { [property background]: [keyword red]; };
+16|

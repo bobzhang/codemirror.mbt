@@ -1,0 +1,201 @@
+1|[comment ///|]
+2|[comment /// An immutable source line shared by an outer language and its embedded]
+3|[comment /// readers. Offsets count UTF-16 units. A virtual start hides its prefix from]
+4|[comment /// column and indentation, after tabs expand from the physical column zero.]
+5|[keyword pub] [keyword struct] [def Line] {
+6|  [variable text] : [atom String]
+7|  [variable start] : [variable-3 Int32]
+8|  [keyword priv] [variable offset] : [variable-3 Int32]
+9|  [keyword priv] [variable origin_column] : [variable-3 Int32]
+10|  [keyword priv] [variable indentation_end] : [variable-3 Int32]
+11|  [keyword priv] [variable columns] : [variable-3 Columns]
+12|}
+13|
+14|[comment ///|]
+15|[keyword priv] [keyword struct] [def Columns] {
+16|  [variable text] : [atom String]
+17|  [variable tab_size] : [variable-3 Int32]
+18|  [keyword mut] [variable block_comments] : ([variable-3 Int32], [atom Map][[variable-3 Int32], [variable-3 Int32]])?
+19|  [keyword mut] [variable space_run] : ([variable-3 Int32], [variable-3 Int32])
+20|  [keyword mut] [variable searches] : [atom Map][([atom String], [atom Bool]), [variable-3 DelimiterHits]]?
+21|  [keyword mut] [variable backslashes] : [meta @sorted_map].[variable-3 SortedMap][[variable-3 Int32], [variable-3 Int32]]?
+22|  [keyword mut] [variable scanned] : [variable-3 Int32]
+23|  [comment // Physical offset after each tab and the extra width accumulated there.]
+24|  [variable tabs] : [atom Array][([variable-3 Int32], [variable-3 Int32])]
+25|}
+26|
+27|[comment ///|]
+28|[comment /// Compute a physical column. A clipped or negative offset outside the line]
+29|[comment /// has one column per additional code unit, as in an editor StringStream.]
+30|[keyword fn] [variable-3 Columns::][def at]([builtin self] : [variable-3 Columns], [variable offset] : [variable-3 Int32]) [operator ->] [variable-3 Int32] {
+31|  [keyword let] [def end] [operator =] [variable offset].[variable clamp]([variable min][operator =][number 0], [variable max][operator =][builtin self].[variable text].[variable length]())
+32|  [keyword let] [def size] [operator =] [keyword if] [builtin self].[variable tab_size] [operator ==] [number 0] { [number 8] } [keyword else] { [builtin self].[variable tab_size] }
+33|  [keyword let] [keyword mut ][def extra] [operator =] [builtin self].[variable tabs].[variable last]().[variable map]([variable t] [operator =>] [variable t].[number 1]).[variable unwrap_or]([number 0])
+34|  [keyword if] [variable end] [operator >] [builtin self].[variable scanned] {
+35|    [keyword for] [variable i] [keyword in] [builtin self].[variable scanned][operator ..<][variable end] {
+36|      [keyword if] [builtin self].[variable text][[variable i]] [operator ==] [string-2 '\t'] {
+37|        [variable extra] [operator +=] [variable size] [operator -] ([variable i] [operator +] [variable extra]) [operator %] [variable size] [operator -] [number 1]
+38|        [builtin self].[variable tabs].[variable push](([variable i] [operator +] [number 1], [variable extra]))
+39|      }
+40|    }
+41|    [builtin self].[variable scanned] [operator =] [variable end]
+42|  } [keyword else] [keyword if] [builtin self].[variable tabs].[variable last]() [keyword is] [builtin Some]([variable last]) [operator &&] [variable end] [operator <] [variable last].[number 0] {
+43|    [variable extra] [operator =] [keyword match] [builtin self].[variable tabs].[variable binary_search_by]([variable t] [operator =>] [variable t].[number 0.][variable compare]([variable end])) {
+44|      [builtin Ok]([variable i]) [operator =>] [builtin self].[variable tabs][[variable i]].[number 1]
+45|      [builtin Err]([variable i]) [operator =>] [keyword if] [variable i] [operator ==] [number 0] { [number 0] } [keyword else] { [builtin self].[variable tabs][[variable i] [operator -] [number 1]].[number 1] }
+46|    }
+47|  }
+48|  [variable offset] [operator +] [variable extra]
+49|}
+50|
+51|[comment ///|]
+52|[comment /// The optional virtual start is a signed UTF-16 offset. Embedding modes]
+53|[comment /// can place it outside a short line. Each unit beyond either end has width one.]
+54|[keyword pub] [keyword fn] [variable-3 Line::][def new](
+55|  [variable text] : [atom String],
+56|  [attribute tab_size~] : [variable-3 Int32] [operator =] [number 8],
+57|  [attribute start~] : [variable-3 Int32] [operator =] [number 0],
+58|) [operator ->] [variable-3 Line] {
+59|  [keyword let] [def columns] : [variable-3 Columns] [operator =] {
+60|    [variable text],
+61|    [variable tab_size],
+62|    [variable block_comments]: [builtin None],
+63|    [variable space_run]: ([number 0], [number 0]),
+64|    [variable searches]: [builtin None],
+65|    [variable backslashes]: [builtin None],
+66|    [variable scanned]: [number 0],
+67|    [variable tabs]: [],
+68|  }
+69|  {
+70|    [variable text],
+71|    [variable start],
+72|    [variable offset]: [number 0],
+73|    [variable origin_column]: [variable columns].[variable at]([variable start]),
+74|    [variable indentation_end]: [variable whitespace_end]([variable text], [number 0]),
+75|    [variable columns],
+76|  }
+77|}
+78|
+79|[comment ///|]
+80|[comment /// The visual width of this line's leading ECMAScript whitespace.]
+81|[keyword pub] [keyword fn] [variable-3 Line::][def indentation]([builtin self] : [variable-3 Line]) [operator ->] [variable-3 Int32] {
+82|  [builtin self].[variable columns].[variable at]([builtin self].[variable indentation_end]) [operator -] [builtin self].[variable origin_column]
+83|}
+84|
+85|[comment ///|]
+86|[keyword fn] [variable-3 Line::][def physical_offset]([builtin self] : [variable-3 Line], [variable offset] : [variable-3 Int32]) [operator ->] [variable-3 Int32] {
+87|  [builtin self].[variable offset] [operator +] [variable offset].[variable clamp]([variable min][operator =-][builtin self].[variable offset], [variable max][operator =][builtin self].[variable text].[variable length]())
+88|}
+89|
+90|[comment ///|]
+91|[comment /// The visual column of a UTF-16 offset. Embedded fragments share the physical]
+92|[comment /// tab index, including when an outer mode alternates between virtual origins.]
+93|[keyword pub] [keyword fn] [variable-3 Line::][def column]([builtin self] : [variable-3 Line], [variable offset] : [variable-3 Int32]) [operator ->] [variable-3 Int32] {
+94|  [builtin self].[variable columns].[variable at]([builtin self].[variable physical_offset]([variable offset])) [operator -] [builtin self].[variable origin_column]
+95|}
+96|
+97|[comment ///|]
+98|[comment /// Read an embedded fragment with local offsets, inherited indentation]
+99|[comment /// and the same physical tab stops.]
+100|[keyword pub] [keyword fn] [variable-3 Line::][def segment]([builtin self] : [variable-3 Line], [variable from] : [variable-3 Int32], [variable to] : [variable-3 Int32]) [operator ->] [variable-3 Line] {
+101|  [builtin self].[variable fragment]([variable from], [variable to], [builtin None])
+102|}
+103|
+104|[comment ///|]
+105|[comment /// Read an embedded fragment with a virtual start relative to this source.]
+106|[comment /// Code units beyond its visible end each have width one.]
+107|[keyword pub] [keyword fn] [variable-3 Line::][def segment_with_start](
+108|  [builtin self] : [variable-3 Line],
+109|  [variable from] : [variable-3 Int32],
+110|  [variable to] : [variable-3 Int32],
+111|  [variable start] : [variable-3 Int32],
+112|) [operator ->] [variable-3 Line] {
+113|  [builtin self].[variable fragment]([variable from], [variable to], [builtin Some]([variable start]))
+114|}
+115|
+116|[comment ///|]
+117|[keyword fn] [variable-3 Line::][def fragment](
+118|  [builtin self] : [variable-3 Line],
+119|  [variable from] : [variable-3 Int32],
+120|  [variable to] : [variable-3 Int32],
+121|  [variable start] : [attribute Int32?],
+122|) [operator ->] [variable-3 Line] {
+123|  [keyword let] [def view] [operator =] [builtin self].[variable text].[variable clamped_view]([variable start][operator =][variable from], [variable end][operator =][variable to])
+124|  [keyword let] [def from] [operator =] [variable view].[variable start_offset]()
+125|  [keyword let] [def end] [operator =] [builtin self].[variable offset] [operator +] [variable from] [operator +] [variable view].[variable length]()
+126|  [keyword let] ([variable origin], [variable indent_end]) [operator =] [keyword match] [variable start] {
+127|    [builtin None] [operator =>] {
+128|      [keyword let] [def limit] [operator =] [variable end] [operator -] [builtin self].[variable offset]
+129|      [keyword let] [def origin] [operator =] [keyword if] [builtin self].[variable start] [operator >] [variable limit] {
+130|        [builtin self].[variable columns].[variable at]([variable end]) [operator +] ([builtin self].[variable start] [operator -] [variable limit])
+131|      } [keyword else] {
+132|        [builtin self].[variable origin_column]
+133|      }
+134|      ([variable origin], [builtin self].[variable indentation_end].[variable min]([variable end]))
+135|    }
+136|    [builtin Some]([variable start]) [operator =>] {
+137|      [keyword let] [def limit] [operator =] [variable end] [operator -] [builtin self].[variable offset]
+138|      [keyword let] [def origin] [operator =] [keyword if] [variable start] [operator <=] [variable limit] {
+139|        [builtin self].[variable columns].[variable at]([builtin self].[variable offset] [operator +] [variable start])
+140|      } [keyword else] {
+141|        [builtin self].[variable columns].[variable at]([variable end]) [operator +] ([variable start] [operator -] [variable limit])
+142|      }
+143|      ([variable origin], [builtin self].[variable indentation_end].[variable min]([variable end]))
+144|    }
+145|  }
+146|  {
+147|    [variable text]: [keyword if] [variable from] [operator ==] [number 0] [operator &&] [variable view].[variable length]() [operator ==] [builtin self].[variable text].[variable length]() {
+148|      [builtin self].[variable text]
+149|    } [keyword else] {
+150|      [variable view].[variable to_owned]()
+151|    },
+152|    [variable start]: [variable start].[variable unwrap_or]([builtin self].[variable start]).[variable max]([meta @int].[variable-3 MIN_VALUE] [operator +] [variable from]) [operator -] [variable from],
+153|    [variable offset]: [builtin self].[variable offset] [operator +] [variable from],
+154|    [variable origin_column]: [variable origin],
+155|    [variable indentation_end]: [variable indent_end],
+156|    [variable columns]: [builtin self].[variable columns],
+157|  }
+158|}
+159|
+160|[comment ///|]
+161|[comment /// Offset of the physical line's first non-whitespace code unit, relative to]
+162|[comment /// this segment. A negative value places it before the embedded fragment.]
+163|[keyword pub] [keyword fn] [variable-3 Line::][def whitespace_end]([builtin self] : [variable-3 Line]) [operator ->] [variable-3 Int32] {
+164|  [builtin self].[variable indentation_end] [operator -] [builtin self].[variable offset]
+165|}
+166|
+167|[comment ///|]
+168|[comment /// A view of this fragment backed by the physical line. Its start offset]
+169|[comment /// and backing text support lookbehind without allocating a prefix.]
+170|[keyword pub] [keyword fn] [variable-3 Line::][def physical_view]([builtin self] : [variable-3 Line]) [operator ->] [atom StringView] {
+171|  [builtin self].[variable columns].[variable text].[variable unsafe_view](
+172|    [variable start][operator =][builtin self].[variable offset],
+173|    [variable end][operator =][builtin self].[variable offset] [operator +] [builtin self].[variable text].[variable length](),
+174|  )
+175|}
+176|
+177|[comment ///|]
+178|[comment /// Find a nonempty literal at or after a UTF-16 offset, within this fragment.]
+179|[comment /// Embedded readers of one physical line share forward delimiter searches.]
+180|[comment /// Set shared=false for a progressive reader restricted to its current segment.]
+181|[keyword pub] [keyword fn] [variable-3 Line::][def find_literal](
+182|  [builtin self] : [variable-3 Line],
+183|  [variable needle] : [atom String],
+184|  [variable from] : [variable-3 Int32],
+185|  [attribute shared~] : [atom Bool] [operator =] [builtin true],
+186|) [operator ->] [attribute Int32?] {
+187|  [keyword if] [variable shared] {
+188|    [keyword return] [builtin self].[variable cached_find]([variable needle], [variable from], [builtin false])
+189|  }
+190|  [keyword guard] [operator !][variable needle].[variable is_empty]() [operator &&] [variable from] [operator >=] [number 0] [operator &&] [variable from] [operator <=] [builtin self].[variable text].[variable length]() [keyword else] {
+191|    [keyword return] [builtin None]
+192|  }
+193|  [builtin self].[variable text]
+194|  .[variable unsafe_view]([variable start][operator =][variable from], [variable end][operator =][builtin self].[variable text].[variable length]())
+195|  .[variable find]([variable needle][:])
+196|  .[variable map]([variable i] [operator =>] [variable from] [operator +] [variable i])
+197|}
+198|
+199|[comment ///|]
+200|[comment // An entry covers candidate starts [first, end). Its last candidate can be]
+201|

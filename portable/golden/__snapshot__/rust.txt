@@ -1,0 +1,25 @@
+1|[comment //! Crate doc]
+2|[keyword use] [variable std]::[variable collections]::[variable HashMap];
+3|[comment /// Doc comment]
+4|[meta #[derive(Debug, Clone, PartialEq)]]
+5|[keyword pub] [keyword struct] [def Point][operator <][variable T]: [variable Copy][operator >] { [variable x]: [variable T], [variable y]: [variable T] }
+6|[keyword impl][operator <][variable T]: [variable Copy] [operator +] [variable std]::[variable ops]::[variable Add][operator <][variable Output] [operator =] [variable T][operator >>] [variable Point][operator <][variable T][operator >] {
+7|    [keyword pub] [keyword const] [keyword fn] [def new]([variable x]: [variable T], [variable y]: [variable T]) [operator ->] [atom Self] { [atom Self] { [variable x], [variable y] } }
+8|    [keyword fn] [def sum](&[keyword self]) [operator ->] [variable T] { [keyword self].[variable x] [operator +] [keyword self].[variable y] }
+9|}
+10|[keyword pub] [keyword enum] [def Shape] { [variable Circle]([atom f64]), [variable Rect] { [variable w]: [atom f64], [variable h]: [atom f64] } }
+11|[keyword fn] [def main]() [operator ->] [variable Result][operator <](), [variable Box][operator <][keyword dyn] [variable std]::[variable error]::[variable Error][operator >>] {
+12|    [keyword let mut] [def map]: [variable HashMap][operator <]&[atom str], [atom i32][operator >] [operator =] [variable HashMap]::[variable new]();
+13|    [keyword let] [def n] [operator =] [number 0x1F_u32] [operator +] [number 0b1010] [operator +] [number 1_000];
+14|    [keyword let] [def f] [operator =] [number 1.5e3_f64];
+15|    [keyword let] [def s] [operator =] [string "][string escaped \"quote\"\n][string "];
+16|    [keyword let] [def raw] [operator =] [string r#"][string raw "string"][string "#];
+17|    [keyword let] [def c] [operator =] [string-2 'c']; [keyword let] [def b] [operator =] [string-2 b'x'];
+18|    [comment /*][comment  block /* nested */] [variable comment] [operator */]
+19|    [keyword for] ([variable i], [variable v]) [keyword in] [[number 1], [number 2], [number 3]].[variable iter]().[variable enumerate]() { [variable map].[variable insert]([string "][string k][string "], [variable i] [keyword as] [atom i32] [operator *] [variable v]); }
+20|    [keyword match] [variable Shape]::[variable Circle]([number 1.0]) { [variable Shape]::[variable Circle]([variable r]) [keyword if] [variable r] [operator >] [number 0.0] [operator =>] [variable-3 println!]([string "][string {r}][string "]), [variable _] [operator =>] {} }
+21|    [keyword let] [def lifetime]: &'[keyword static] [atom str] [operator =] [string "][string static][string "];
+22|    [keyword unsafe] { [variable std]::[variable ptr]::[variable null]::[operator <][atom u8][operator >](); }
+23|    [builtin Ok](())
+24|}
+25|

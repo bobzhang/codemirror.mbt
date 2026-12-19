@@ -1,0 +1,10 @@
+1|[comment ! comment]
+2|[keyword program] [variable hello]
+3|  [keyword implicit] [keyword none]
+4|  [builtin integer] [operator ::] [variable i] [operator =] [number 0]
+5|  [builtin real]([number 8]) [operator ::] [variable x] [operator =] [number 1.5d0]
+6|  [keyword if] ([variable i] [operator .eq.] [number 0] [operator .and.] [variable x] [operator >] [number 1]) [keyword then]
+7|    [keyword print] [operator *], [string 'Hello'], [string "world"]
+8|  [keyword end] [keyword if]
+9|  [keyword call] [builtin sqrt]([variable x])
+10|[keyword end] [keyword program]

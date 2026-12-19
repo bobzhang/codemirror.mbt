@@ -1,0 +1,21 @@
+1|[comment // Scala sample]
+2|[keyword package] [def demo]
+3|[keyword import] [variable scala].[variable collection].[variable mutable]
+4|[comment /** Doc comment */]
+5|[keyword sealed] [keyword trait] [def Shape]
+6|[keyword case] [keyword class] [def Circle]([variable r]: [type Double]) [keyword extends] [variable Shape]
+7|[keyword object] [def Main] [keyword extends] [type App] {
+8|  [keyword implicit] [keyword val] [def ord]: [type Ordering][[type Int]] [operator =] [type Ordering].[type Int]
+9|  [keyword def] [def area]([variable s]: [variable Shape]): [type Double] [operator =] [variable s] [keyword match] {
+10|    [keyword case] [variable Circle]([variable r]) [keyword if] [variable r] [operator >] [number 0] [operator =>] [variable math].[variable Pi] [operator *] [variable r] [operator *] [variable r]
+11|    [keyword case] [keyword _] [operator =>] [number 0.0]
+12|  }
+13|  [keyword val] [def xs] [operator =] [type List]([number 1], [number 2], [number 3]).[variable map]([keyword _] [operator *] [number 2]).[variable filter]([variable x] [operator =>] [variable x] [operator >] [number 2])
+14|  [keyword val] [def s] [operator =] [variable s][string "interp ${xs.size} and $xs"]
+15|  [keyword val] [def raw] [operator =] [string """triple]
+16|    [string quoted"""]
+17|  [keyword val] [def sym] [operator =] [atom 'sym]
+18|  [keyword lazy] [keyword val] [def n] [operator =] [number 0xFFL] [operator +] [number 1.5e3]
+19|  [keyword for] ([variable x] [operator <-] [variable xs]; [keyword if] [variable x] [operator %] [number 2] [operator ==] [number 0]) [keyword yield] [variable x]
+20|}
+21|

@@ -1,0 +1,11 @@
+1|[comment -- comment]
+2|[comment {- block {- nested -} -}]
+3|[meta {-# LANGUAGE GADTs #-}]
+4|[keyword module] [variable-2 Main] [keyword where]
+5|[keyword import] [qualifier Data.][variable-2 List] ([variable sort])
+6|[variable main] [keyword ::] [builtin IO] ()
+7|[variable main] [keyword =] [keyword do]
+8|  [keyword let] [variable xs] [keyword =] [[number 1], [integer 0x1F], [number 0o17], [number 2.5e3]] [builtin ++] [builtin map] ([builtin *][number 2]) [[number 3][keyword ..][number 5]]
+9|  [builtin putStrLn] [string "hello\n\]
+10|[error  ] [keyword \][variable world][string error " >> print 'c']
+11|  [qualifier M.][variable foo] [variable x'] `[builtin elem]` [variable ys]

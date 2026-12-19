@@ -1,0 +1,6 @@
+1|[comment {* comment *}]
+2|<div>[tag {][variable-2 $name][operator |][qualifier upper][tag }] [tag {][tag if] [variable-2 $x] [operator >] [number 1][tag }]yes[tag {][tag /if][tag }]
+3|[tag {][keyword include] [attribute file][operator =][string "][string x.tpl"] [attribute var][operator =][string '][string a'][tag }]
+4|[tag {][variable-2 $obj][operator .][property prop][tag }] [tag {][variable-2 $arr][bracket [][number 0][bracket ]][tag }] [tag {][tag foreach] [variable-2 $items] [attribute as] [variable-2 $i][tag }][tag {][variable-2 $i][property @index][tag }][tag {][tag /foreach][tag }]</div>
+5|<p class="x">[tag {][variable-2 $a][tag }] [tag {] [attribute not] [attribute smarty] [tag }]</p>
+6|[tag {][keyword function] [attribute name][operator =][tag f][tag }][tag {][keyword /function][tag }]

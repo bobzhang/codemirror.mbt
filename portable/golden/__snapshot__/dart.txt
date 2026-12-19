@@ -1,0 +1,12 @@
+1|[keyword import] [string 'dart:math'];
+2|[comment // comment]
+3|[meta @override]
+4|[keyword class] [variable-2 Foo] [keyword extends] [variable-2 Bar] {
+5|  [keyword final] [builtin int] [variable x] [operator =] [number 0x1F_FF];
+6|  [builtin String] [variable s] [operator =] [string "a ]$[variable x] ${[variable x] [operator +] [number 1]} [string b"];
+7|  [builtin var] [variable r] [operator =] [string r'raw $x'];
+8|  [builtin var] [variable t] [operator =] [string """multi]
+9|[string line ]$[variable y][string """];
+10|  [comment /* nested /* c */ */]
+11|  [builtin void] [variable f]() [operator =>] [variable print]([variable-2 Foo]());
+12|}

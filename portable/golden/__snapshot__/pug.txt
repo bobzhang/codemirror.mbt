@@ -1,0 +1,38 @@
+1|[meta doctype html]
+2|[tag html][punctuation (][attribute lang][operator =][string "en"][punctuation )]
+3|[indent   ][tag head]
+4|[indent     ][tag title][punctuation =] [variable pageTitle]
+5|[indent     ][tag script][punctuation (][attribute type][operator =][string 'text/javascript'][punctuation )][dot .]
+6|      [keyword if] ([variable foo]) { [variable bar]([number 1] [operator +] [number 5]) }
+7|[indent     ][tag style][dot .]
+8|      [tag body] { [property color]: [keyword red] }
+9|[indent   ][tag body]
+10|[indent     ][comment // a comment]
+11|[comment       continued comment]
+12|[indent     ][tag h1][builtin #main][qualifier .big][qualifier .red][punctuation (][attribute class][operator =][variable active] [operator ?] [string 'on'] : [string 'off'], [attribute data-x][operator =]{[property a]: [[number 1], [number 2]]}[punctuation )][string  Pug - #{name}]
+13|[indent     ][keyword extends][string  layout]
+14|[indent     ][keyword block ][variable content]
+15|[indent     ][keyword include][string :markdown-it article.md]
+16|[indent     ][keyword include][string  foo/bar]
+17|[indent     ][keyword mixin] [variable list]([variable items])
+18|[indent     ][variable +list]([[string 'a'], [string 'b']])
+19|[indent     ][punctuation +#{][variable dyn][punctuation }]([variable x])
+20|[indent     ][keyword each][variable  item, i][keyword  in] [variable items]
+21|[indent       ][tag li][punctuation =] [variable item]
+22|[indent     ][keyword case] [variable friends]
+23|[indent       ][keyword when] [number 0][colon : ][tag p][string  none]
+24|[indent       ][keyword default][colon : ][tag p][string  many]
+25|[indent     ][keyword if] [variable user].[variable admin]
+26|[indent       ][tag p][string  Admin]
+27|[indent     ][keyword else]
+28|[indent       ][string | plain text #{interp}]
+29|[indent     ][punctuation -] [keyword var] [variable x] [operator =] [number 1]
+30|[indent     ][punctuation !=] [variable raw]
+31|[indent     ][tag a][punctuation (][attribute href][operator =][string '/x'][punctuation )][keyword &attributes]({[string property 'data-y']: [number 1]})
+32|[indent     ][tag bracket <][tag div] [attribute class]=[string "raw"][tag bracket >]html[tag bracket </][tag div][tag bracket >]
+33|[indent     ]p.
+34|[indent       ]dotted text
+35|[indent     ]:markdown
+36|[indent       ]# heading
+37|[indent     ]while n < 4
+38|[indent     ]yield

@@ -1,0 +1,9 @@
+1|[comment ## comment]
+2|[comment #* block *#]
+3|[keyword #set]([builtin $x] [operator =] [string "str ][builtin $name][string "])
+4|[keyword #if]([builtin $x] [operator ==] [number 1])
+5|  [keyword $foreach.count] [builtin $obj.method]([string 'a'], [number 2])
+6|[keyword #elseif]([operator !][builtin $y])
+7|  [meta #[[ unparsed ]]#]
+8|[keyword #end]
+9|[keyword #@macro]([builtin $a]) text [keyword #{end}]

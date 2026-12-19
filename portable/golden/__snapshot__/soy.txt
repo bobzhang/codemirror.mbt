@@ -1,0 +1,19 @@
+1|[keyword {namespace] [variable demo.templates][keyword }]
+2|[comment /*][comment * Greets a person. */]
+3|[keyword {template] [def .hello][keyword }]
+4|  [keyword {@param] [def name]: [type string][keyword }]
+5|  [keyword {@param?] [def count]: [type int][keyword }]
+6|[comment   // line comment]
+7|  [tag bracket <][tag div] [attribute class]=[string "greeting"][tag bracket >]
+8|    Hello [keyword {][variable-2 $name][keyword }]!
+9|    [keyword {if] [variable-2 $count] [operator >] [atom 0][keyword }]
+10|      You have [keyword {][variable-2 $count][keyword }] new [keyword {plural] [variable-2 $count][keyword }][keyword {case] [atom 1][keyword }]message[keyword {default][keyword }]messages[keyword {/plural][keyword }].
+11|    [keyword {elseif] [keyword not] [variable-2 $count][keyword }]
+12|      Nothing.
+13|    [keyword {/if][keyword }]
+14|    [keyword {for] [def $i] [keyword in] [variable callee range]([atom 3])[keyword }][tag bracket <][tag span][tag bracket >][keyword {][variable-2 $i][keyword }][tag bracket </][tag span][tag bracket >][keyword {/for][keyword }]
+15|    [keyword {call] [variable-2 .footer][keyword }][keyword {param] [property year]: [atom 2024] [keyword /}][keyword {/call][keyword }]
+16|    [keyword {literal}]{not a command}[keyword {/literal][keyword }]
+17|  [tag bracket </][tag div][tag bracket >]
+18|[keyword {/template][keyword }]
+19|

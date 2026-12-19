@@ -1,0 +1,18 @@
+1|// [tag SCSS] [tag sample]
+2|[def @use] [string 'sass:math'];
+3|$[tag primary]: [builtin #3c4fe0] [keyword !default];
+4|$[tag sizes]: ([tag small]: [number 12px], [tag large]: [number 24px]);
+5|[def @mixin] [variable callee center]($[tag w]: [number 100%]) { [property display]: [atom flex]; [property width]: $[variable w]; }
+6|[qualifier .card] {
+7|  [def @include] [variable callee center]([number 50%]);
+8|  [property color]: [variable callee darken]($[variable primary], [number 10%]);
+9|  &:[variable-3 hover] { [property color]: [variable callee rgba]([number 0], [number 0], [number 0], [number .5]); }
+10|  &[property error __title] { [property font]: [atom bold] [atom error #]{[variable callee math.div]([number 16px], [number 2])}/[number 1.5] [string "Helvetica"], [property error sans-serif]; }
+11|  [comment /* block]
+12|[comment      comment */]
+13|  [def @each] $[tag name], $[tag size] [tag in] $[tag sizes] { [error .text-][error #]{$[property error name]} { [property font-size]: $[variable size]; } }
+14|  [def @if] $[tag primary] == [tag blue] { [property border]: [number 1px] [atom solid]; } [def @else] { [property border]: [atom none]; }
+15|}
+16|%[tag placeholder] { [property margin]: [number 0] [atom auto]; }
+17|[qualifier .btn] { [def @extend] %[tag placeholder]; }
+18|

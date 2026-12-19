@@ -1,0 +1,4 @@
+1|[comment Some prose.]
+2|[meta >] [variable main] [keyword =] [builtin print] [number 42]
+3|[comment More prose.]
+4|[meta >] [variable f] [variable x] [keyword =] [variable x] [builtin +] [number 1]

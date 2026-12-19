@@ -1,0 +1,47 @@
+1|[meta #!/bin/sh]
+2|[comment # Assemble the GitHub Pages demo in _site/. Needs upstream CodeMirror 5 in]
+3|[comment # .repos/codemirror5 for the addon stylesheets.]
+4|[keyword set] [attribute -e]
+5|[def out][operator =]_site
+6|[builtin rm] [attribute -rf] [string "][def $out][string "]
+7|[builtin mkdir] [attribute -p] [string "][def $out][string /css/theme"]
+8|[def package][operator =]bundle
+9|[keyword if] [ [attribute -f] editor/moon.mod ]; [keyword then] [def package][operator =]editor/bundle; [keyword fi]
+10|[def artifacts][operator =][quote $(moon build ][string "][def $package][string "][quote  --target js --release --output-json)]
+11|[def bundle][operator =][quote $(printf ][string '%s\n'][quote  ][string "][def $artifacts][string "][quote  | jq -er ][string 'select(.["$message_type"] == "artifact" and .package == "bobzhang/codemirror/bundle") | .path'][quote )]
+12|[builtin cp] site/index.html site/unicode-data-LICENSE.txt [string "][def $out][string /"]
+13|[builtin cp] [string "][def $bundle][string "] [string "][def $out][string /codemirror.js"]
+14|[builtin cp] css/codemirror.css [string "][def $out][string /css/"]
+15|[builtin cp] css/theme/*.css [string "][def $out][string /css/theme/"]
+16|[keyword for] f [keyword in] fold/foldgutter.css hint/show-hint.css dialog/dialog.css \
+17|         search/matchesonscrollbar.css scroll/simplescrollbars.css; [keyword do]
+18|  [builtin mkdir] [attribute -p] [string "][def $out][string /addon/][quote $(dirname ][string "][def $f][string "][quote )][string "]
+19|  [builtin cp] [string ".repos/codemirror5/addon/][def $f][string "] [string "][def $out][string /addon/][def $f][string "]
+20|[keyword done]
+21|[builtin touch] [string "][def $out][string /.nojekyll"]
+22|[builtin echo] [string "built ][def $out][string "]
+23|
+24|[meta #!/bin/sh]
+25|[comment # Assemble the GitHub Pages demo in _site/. Needs upstream CodeMirror 5 in]
+26|[comment # .repos/codemirror5 for the addon stylesheets.]
+27|[keyword set] [attribute -e]
+28|[def out][operator =]_site
+29|[builtin rm] [attribute -rf] [string "][def $out][string "]
+30|[builtin mkdir] [attribute -p] [string "][def $out][string /css/theme"]
+31|[def package][operator =]bundle
+32|[keyword if] [ [attribute -f] editor/moon.mod ]; [keyword then] [def package][operator =]editor/bundle; [keyword fi]
+33|[def artifacts][operator =][quote $(moon build ][string "][def $package][string "][quote  --target js --release --output-json)]
+34|[def bundle][operator =][quote $(printf ][string '%s\n'][quote  ][string "][def $artifacts][string "][quote  | jq -er ][string 'select(.["$message_type"] == "artifact" and .package == "bobzhang/codemirror/bundle") | .path'][quote )]
+35|[builtin cp] site/index.html site/unicode-data-LICENSE.txt [string "][def $out][string /"]
+36|[builtin cp] [string "][def $bundle][string "] [string "][def $out][string /codemirror.js"]
+37|[builtin cp] css/codemirror.css [string "][def $out][string /css/"]
+38|[builtin cp] css/theme/*.css [string "][def $out][string /css/theme/"]
+39|[keyword for] f [keyword in] fold/foldgutter.css hint/show-hint.css dialog/dialog.css \
+40|         search/matchesonscrollbar.css scroll/simplescrollbars.css; [keyword do]
+41|  [builtin mkdir] [attribute -p] [string "][def $out][string /addon/][quote $(dirname ][string "][def $f][string "][quote )][string "]
+42|  [builtin cp] [string ".repos/codemirror5/addon/][def $f][string "] [string "][def $out][string /addon/][def $f][string "]
+43|[keyword done]
+44|[builtin touch] [string "][def $out][string /.nojekyll"]
+45|[builtin echo] [string "built ][def $out][string "]
+46|
+47|

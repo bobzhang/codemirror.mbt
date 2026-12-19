@@ -1,0 +1,15 @@
+1|[tag @tag]
+2|[keyword Feature:] Login
+3|  As a user
+4|[keyword   Background:]
+5|[keyword     Given ]a [string "user"]
+6|[keyword   Scenario Outline:] test [variable <x>]
+7|[keyword     When ]I enter [variable <name>]
+8|[keyword     Then ]I see
+9|[string       """]
+10|[string       doc string]
+11|[string       """]
+12|[keyword     Examples:]
+13|[bracket       |][header  name ][bracket | ][header x ][bracket |]
+14|[bracket       | ][string bob  ][bracket | ][string 1 ][bracket |]
+15|[comment   # comment]

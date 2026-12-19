@@ -1,0 +1,12 @@
+1|[comment % comment]
+2|[builtin function] [variable y] = [variable f]([variable x])
+3|  [variable y] = [variable x][operator '] [operator +] [[number 1] [number 2]][operator '] [operator *] [number 3.5e2i];
+4|  [variable s] = [string "dq""x"]; [variable t] = [string 'sq''y'];
+5|  [comment %{]
+6|[comment   block]
+7|[comment   %}]
+8|  [keyword if] [variable x] [operator >]= [number 0x1F] [operator &][operator &] [operator ~][variable isnan]([number NaN])
+9|    [keyword disp]([keyword sprintf]([string '%d'], [variable x]));
+10|  [keyword end]
+11|[keyword endfunction]
+12|[variable bad] = [string error 'unterminated]

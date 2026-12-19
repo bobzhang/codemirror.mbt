@@ -1,0 +1,29 @@
+1|[tag bracket <][tag template][tag bracket >]
+2|  [tag bracket <][tag div] [attribute id]=[string "app"] [attribute :class]=[string "{ active: isActive }"] [attribute @click]=[string "go"][tag bracket >]
+3|    [meta mustache {{ message | upper }}] and [meta mustache {{ other }}]
+4|    [tag bracket <][tag p] [attribute v-if]=[string "seen"][tag bracket >]Now[tag bracket </][tag p][tag bracket >]
+5|  [tag bracket </][tag div][tag bracket >]
+6|[tag bracket </][tag template][tag bracket >]
+7|[tag bracket <][tag template] [attribute lang]=[string "pug"][tag bracket >]
+8|div#app
+9|  p= msg
+10|[tag bracket </][tag template][tag bracket >]
+11|[tag bracket <][tag script][tag bracket >]
+12|[keyword export] [keyword default] {
+13|  [property data]() { [keyword return] { [property message]: [string 'Hi'] } }
+14|}
+15|[tag bracket </][tag script][tag bracket >]
+16|[tag bracket <][tag script] [attribute lang]=[string "coffee"][tag bracket >]
+17|[variable x] [punctuation =] [punctuation (][variable a][punctuation )] [operator ->] [variable a] [operator *] [number 2]
+18|[tag bracket </][tag script][tag bracket >]
+19|[tag bracket <][tag style] [attribute lang]=[string "stylus"][tag bracket >]
+20|[qualifier .app]
+21|  [property color] [keyword red]
+22|[tag bracket </][tag style][tag bracket >]
+23|[tag bracket <][tag style] [attribute lang]=[string "scss"] [attribute scoped][tag bracket >]
+24|[variable-2 $c]: [atom #fff];
+25|[qualifier .a] { [qualifier .b] { [property color]: [variable-2 $c]; } }
+26|[tag bracket </][tag style][tag bracket >]
+27|[tag bracket <][tag style][tag bracket >]
+28|[tag body] { [property margin]: [number 0] }
+29|[tag bracket </][tag style][tag bracket >]
