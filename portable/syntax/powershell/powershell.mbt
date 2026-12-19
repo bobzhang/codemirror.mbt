@@ -19,10 +19,6 @@ pub fn mode() -> @syntax.Mode[State] {
 }
 
 ///|
-/// The PowerShell mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
 /// What is open at the end of a line.
 #derive(Eq, Hash, Debug)
 enum State {

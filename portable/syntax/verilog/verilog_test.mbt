@@ -1,11 +1,14 @@
 ///|
 fn show(source : String) -> String {
-  @syntax.render(source, @verilog.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @verilog.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|
 fn show_sv(source : String) -> String {
-  @syntax.render(source, @verilog.systemverilog_tokenizer.tokenize(source)[:])
+  @syntax.render(
+    source,
+    @verilog.mode(systemverilog=true).tokenizer().tokenize(source)[:],
+  )
 }
 
 ///|

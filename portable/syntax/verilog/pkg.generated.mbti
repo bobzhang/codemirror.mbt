@@ -9,10 +9,6 @@ import {
 // Values
 pub fn mode(systemverilog? : Bool) -> @syntax.Mode[State]
 
-pub let systemverilog_tokenizer : @syntax.Tokenizer
-
-pub let tokenizer : @syntax.Tokenizer
-
 // Errors
 
 // Types and methods

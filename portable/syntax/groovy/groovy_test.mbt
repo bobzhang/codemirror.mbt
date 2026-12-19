@@ -1,6 +1,6 @@
 ///|
 fn show(source : String) -> String {
-  @syntax.render(source, @groovy.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @groovy.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|

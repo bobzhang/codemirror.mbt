@@ -1,6 +1,6 @@
 ///|
 fn show(source : String) -> String {
-  @syntax.render(source, @d.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @d.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|
@@ -72,7 +72,7 @@ test "multi-line comments and strings" {
 ///|
 test "review: non-nesting delimited strings keep one state" {
   let lines = @syntax.lines("auto s = q\"/a/b\nc/d\ne/\";")
-  let (_, states) = @d.tokenizer.tokenize_lines(lines[:])
+  let (_, states) = @d.mode().tokenizer().tokenize_lines(lines[:], Abort)
   // Lines 2 and 3 start inside the same string.
   assert_eq(states[1], states[2])
 }

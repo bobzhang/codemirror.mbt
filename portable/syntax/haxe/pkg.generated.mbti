@@ -9,11 +9,7 @@ import {
 // Values
 pub fn hxml_mode() -> @syntax.Mode[Unit]
 
-pub let hxml_tokenizer : @syntax.Tokenizer
-
 pub fn mode() -> @syntax.Mode[State]
-
-pub let tokenizer : @syntax.Tokenizer
 
 // Errors
 

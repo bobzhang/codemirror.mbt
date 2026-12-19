@@ -21,10 +21,6 @@ pub fn mode() -> @syntax.Mode[State] {
 }
 
 ///|
-/// The VHDL mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
 /// What is open at the end of a line. `list` is how many parentheses deep
 /// the line ends inside an interface list, or 0.
 #derive(Eq, Hash, Debug)

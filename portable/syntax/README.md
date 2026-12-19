@@ -10,7 +10,7 @@ are unchanged.
 | Package | What it holds |
 | --- | --- |
 | `syntax` | The contract: `Mode[S]`, `Tokenizer`, `TokenizerState`, `TokenSink`, `Tag`, and the CodeMirror style table |
-| `syntax/moonbit` | MoonBit as a `Mode[Unit]` |
+| `syntax/moonbit` | MoonBit as a `Mode[State]`; a `// language = <name>` comment highlights the next `#\|` block in that language |
 | `syntax/markdown` | Markdown and GFM as a `Mode[State]`, with fenced languages and one line of lookahead |
 | `syntax/languages` | Tokenizers by name (`moonbit`, `mbt`, `markdown`, `md`, `gfm`); Markdown fences resolve here |
 | `syntax/benchmark` | `moon bench -p bobzhang/codemirror-lang/syntax/benchmark --release` |
@@ -33,16 +33,27 @@ pub struct Mode[S] {
 - Configuration (a dialect, keyword sets, `gfm`, the fence resolver) is fixed
   when the `Mode` is built and never lives in `S`.
 - `lookahead` is how many following lines `tokenize_line` may read, through
-  `TokenSink::next_line(n)`. Reading further aborts. After an edit, callers
-  re-tokenize from `lookahead` lines above the first changed line. An embedded
-  mode may read no further than both it and its host declared.
+  `TokenSink::next_line(n)`. After an edit, callers re-tokenize from
+  `lookahead` lines above the first changed line. An embedded mode reads no
+  further than its host allows either: past that, `next_line` answers `None`,
+  as if the document ended there, and `TokenSink::lookahead()` tells a mode
+  how far it may read.
 - `Mode::tokenizer()` erases `S` into a `Tokenizer`, the type a registry
   stores. It interns every state it sees, so a `TokenizerState` is a small
   integer, and two states of one tokenizer are equal exactly when the mode's
-  states are.
+  states are. The table only grows and is freed with the tokenizer, so an
+  editor gives each document its own: `@languages.tokenizer(name)` builds a
+  new one, embedded languages included, on every call.
 - `TokenSink::push(start, end, tag)` drops empty tokens and merges a token
   into the previous one when they touch and share a tag. Text not covered by a
   token is a gap and renders as plain text.
+- A mode's mistakes (a token out of order, overlapping or outside its line,
+  or a read past its own declared lookahead) are handled as the sink's
+  `OnMistake` says, chosen when the sink is made. `Abort` is for tests, so
+  they fail on the bug; `Tokenizer::tokenize` aborts. `Repair` is for
+  editors: the sink trims or drops the bad token, answers the read with
+  `None` and counts the mistake in `TokenSink::mistakes()`, so one mode's bug
+  cannot take the editor down.
 - A `Tag` is a `TokenType` plus `Modifier`s, packed in one `Int`.
   Types: keyword, variable, function, type, property, string, number, comment,
   operator, punctuation, tag, attribute, regexp, escape, meta, heading, link,
@@ -56,6 +67,25 @@ An embedded language is an ordinary state field. Markdown's state holds the
 fence's language as a small index into the languages it has resolved, plus
 that language's own `TokenizerState`. It runs the language with
 `TokenSink::embed`, which shifts the tokens to the fence's indentation.
+
+MoonBit embeds the same way. A `// language = markdown` comment (or
+`language: markdown`) marks the next `#|` block, before the block or before
+the `let` that holds it:
+
+```moonbit nocheck
+let doc =
+  // language = markdown
+  #|# Title
+  #|Some *emphasis* and `code`.
+```
+
+Each `#|` stays a string marker and the text after it is highlighted as
+Markdown, with Markdown's state carried from one `#|` line to the next. A
+blank line cancels a waiting comment, the block ends at its first line
+without `#|`, and a name with no native mode leaves the block a plain string.
+`embed`'s `following` argument lets the embedded language read ahead through
+the next `#|` lines with the prefix removed, so a Markdown underline inside the
+block still makes a heading.
 
 ## Comparison with the CodeMirror modes
 
@@ -118,7 +148,8 @@ from `lookahead` lines above the edit, and stops at the first unchanged line
 whose state equals its old state. The result must equal tokenizing the edited
 document from scratch, tokens and states alike. The Markdown edits cover an
 underline that changes the line above it, a fence opened, edited and left
-unclosed, and emphasis left open.
+unclosed, and emphasis left open; the MoonBit edits cover a `// language`
+block that is underlined, broken, closed early and stripped of its comment.
 
 ## Performance
 
@@ -129,7 +160,7 @@ repository's MoonBit, 40 copies of 3,114 lines), on an Apple-silicon Mac:
 | --- | ---: | ---: | ---: |
 | CodeMirror's MoonBit mode (`modes/moonbit`) | 61.0 ms | 86.7 ms | 83.8 ms |
 | Native MoonBit, erased `Tokenizer` | 25.2 ms | 35.5 ms | 47.1 ms |
-| Native MoonBit, raw `Mode[Unit]` | 25.0 ms | 35.5 ms | 48.3 ms |
+| Native MoonBit, raw `Mode[State]` | 25.0 ms | 35.5 ms | 48.3 ms |
 | Markdown with MoonBit fences, erased | 29.8 ms | 40.0 ms | 64.7 ms |
 | Markdown with MoonBit fences, raw | 30.2 ms | 39.8 ms | 57.2 ms |
 

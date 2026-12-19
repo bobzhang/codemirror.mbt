@@ -24,14 +24,6 @@ pub fn mode(systemverilog~ : Bool = false) -> @syntax.Mode[State] {
 }
 
 ///|
-/// The Verilog mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
-/// The SystemVerilog configuration, with its state erased.
-pub let systemverilog_tokenizer : @syntax.Tokenizer = mode(systemverilog=true).tokenizer()
-
-///|
 /// What is open at the end of a line.
 #derive(Eq, Hash, Debug)
 enum State {

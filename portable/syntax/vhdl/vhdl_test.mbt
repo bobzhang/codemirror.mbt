@@ -1,6 +1,6 @@
 ///|
 fn show(source : String) -> String {
-  @syntax.render(source, @vhdl.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @vhdl.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|

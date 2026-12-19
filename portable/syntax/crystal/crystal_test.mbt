@@ -1,6 +1,6 @@
 ///|
 fn show(source : String) -> String {
-  @syntax.render(source, @crystal.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @crystal.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|

@@ -17,10 +17,6 @@ pub fn mode() -> @syntax.Mode[State] {
 }
 
 ///|
-/// The Groovy mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
 /// What is open at the end of a line: nothing, or a frame inside the rest.
 #derive(Eq, Hash, Debug)
 enum State {

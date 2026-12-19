@@ -6,18 +6,19 @@
 /// is a declaration, quoted arguments are strings, and the argument of
 /// `--macro`, `-main` and `--run` is Haxe code, tokenized by the Haxe mode.
 pub fn hxml_mode() -> @syntax.Mode[Unit] {
-  @syntax.Mode::new("hxml", initial=(), tokenize_line=hxml_line)
+  // Each HXML mode builds its own Haxe tokenizer for the embedded code.
+  let haxe = mode().tokenizer()
+  @syntax.Mode::new("hxml", initial=(), tokenize_line=(line, state, sink) => {
+    hxml_line(haxe, line, state, sink)
+  })
 }
-
-///|
-/// The HXML mode with its state erased.
-pub let hxml_tokenizer : @syntax.Tokenizer = hxml_mode().tokenizer()
 
 ///|
 let attribute : @syntax.Tag = @syntax.Tag::new(Attribute)
 
 ///|
 fn hxml_line(
+  haxe : @syntax.Tokenizer,
   line : StringView,
   _state : Unit,
   sink : @syntax.TokenSink,
@@ -43,7 +44,7 @@ fn hxml_line(
   match flag {
     "--macro" | "-main" | "--main" | "-m" | "--run" | "-x" =>
       if pos < n {
-        ignore(sink.embed(pos, tokenizer, line[pos:], tokenizer.initial))
+        ignore(sink.embed(pos, haxe, line[pos:], haxe.initial))
       }
     "-D" | "--define" => {
       let rest = line[pos:]

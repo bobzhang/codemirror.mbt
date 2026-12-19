@@ -1,6 +1,6 @@
 ///|
 fn show(source : String) -> String {
-  @syntax.render(source, @powershell.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @powershell.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|

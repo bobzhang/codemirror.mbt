@@ -1,6 +1,6 @@
 ///|
 fn show(source : String) -> String {
-  @syntax.render(source, @pascal.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @pascal.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|

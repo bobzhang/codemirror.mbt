@@ -1,6 +1,6 @@
 ///|
 fn show(source : String) -> String {
-  @syntax.render(source, @protobuf.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @protobuf.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|

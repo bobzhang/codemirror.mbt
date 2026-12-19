@@ -1,6 +1,6 @@
 ///|
 fn show(source : String) -> String {
-  @syntax.render(source, @fortran.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @fortran.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|

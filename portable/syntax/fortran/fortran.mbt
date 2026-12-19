@@ -21,10 +21,6 @@ pub fn mode() -> @syntax.Mode[State] {
 }
 
 ///|
-/// The Fortran mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
 /// What carries over a line end.
 #derive(Eq, Hash, Debug)
 struct State {

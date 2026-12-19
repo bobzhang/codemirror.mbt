@@ -1,11 +1,11 @@
 ///|
 fn show(source : String) -> String {
-  @syntax.render(source, @haxe.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @haxe.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|
 fn show_hxml(source : String) -> String {
-  @syntax.render(source, @haxe.hxml_tokenizer.tokenize(source)[:])
+  @syntax.render(source, @haxe.hxml_mode().tokenizer().tokenize(source)[:])
 }
 
 ///|

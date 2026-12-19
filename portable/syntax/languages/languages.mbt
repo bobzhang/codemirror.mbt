@@ -1,9 +1,4 @@
 ///|
-/// Tokenizers built so far, by canonical name. Each language is built once,
-/// so a fence that names it shares its interned states.
-let built : Map[String, @syntax.Tokenizer] = Map([])
-
-///|
 fn canonical(name : String) -> String? {
   match name.to_lower() {
     "moonbit" | "mbt" => Some("moonbit")
@@ -28,34 +23,35 @@ fn canonical(name : String) -> String? {
 }
 
 ///|
-/// The tokenizer for a language name or alias, ASCII case-insensitive, or
-/// `None` for a language without a native mode yet. Markdown fences resolve
-/// their languages here too.
+/// A new tokenizer for a language name or alias, ASCII case-insensitive, or
+/// `None` for a language without a native mode yet. Markdown fences and
+/// MoonBit's `// language` blocks resolve their languages here too.
+///
+/// Each call builds a new tokenizer with its own table of interned states,
+/// and the languages it embeds are built for it alone. Give each document
+/// its own tokenizer and drop it with the document, so the states a
+/// document produced do not outlive it.
 pub fn tokenizer(name : String) -> @syntax.Tokenizer? {
   guard canonical(name) is Some(key) else { return None }
-  if built.get(key) is Some(tokenizer) {
-    return Some(tokenizer)
-  }
   let tokenizer = match key {
-    "moonbit" => @moonbit.tokenizer
+    "moonbit" => @moonbit.mode(resolve=tokenizer).tokenizer()
     "markdown" => @markdown.mode(resolve=tokenizer).tokenizer()
-    "d" => @d.tokenizer
-    "pascal" => @pascal.tokenizer
-    "fortran" => @fortran.tokenizer
-    "verilog" => @verilog.tokenizer
-    "systemverilog" => @verilog.systemverilog_tokenizer
-    "vhdl" => @vhdl.tokenizer
-    "crystal" => @crystal.tokenizer
-    "groovy" => @groovy.tokenizer
-    "haxe" => @haxe.tokenizer
-    "hxml" => @haxe.hxml_tokenizer
-    "protobuf" => @protobuf.tokenizer
-    "powershell" => @powershell.tokenizer
-    "vb" => @vb.tokenizer
-    "vbscript" => @vbscript.tokenizer
+    "d" => @d.mode().tokenizer()
+    "pascal" => @pascal.mode().tokenizer()
+    "fortran" => @fortran.mode().tokenizer()
+    "verilog" => @verilog.mode().tokenizer()
+    "systemverilog" => @verilog.mode(systemverilog=true).tokenizer()
+    "vhdl" => @vhdl.mode().tokenizer()
+    "crystal" => @crystal.mode().tokenizer()
+    "groovy" => @groovy.mode().tokenizer()
+    "haxe" => @haxe.mode().tokenizer()
+    "hxml" => @haxe.hxml_mode().tokenizer()
+    "protobuf" => @protobuf.mode().tokenizer()
+    "powershell" => @powershell.mode().tokenizer()
+    "vb" => @vb.mode().tokenizer()
+    "vbscript" => @vbscript.mode().tokenizer()
     _ => @markdown.mode(gfm=true, resolve=tokenizer).tokenizer()
   }
-  built[key] = tokenizer
   Some(tokenizer)
 }
 
