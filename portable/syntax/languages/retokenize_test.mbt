@@ -300,6 +300,293 @@ test "an indented Markdown fence reads ahead without its indentation" {
 }
 
 ///|
+let rst_text : String =
+  #|Title
+  #|
+  #|Some *text* here
+  #|and more.
+  #|
+  #|.. code-block:: moonbit
+  #|
+  #|   fn f() -> Int {
+  #|     1
+  #|   }
+  #|
+  #|Literal::
+  #|
+  #|   kept as is
+  #|
+  #|.. a comment
+  #|   continued
+  #|
+  #|Last line.
+
+///|
+test "rst re-tokenizes through underlines, directives and literal blocks" {
+  let counts = check("rst", rst_text, [
+    // Underlining a line makes the line above it a title (lookahead).
+    (1, 1, "====="),
+    // Removing the underline again.
+    (4, 4, "---------"),
+    // Editing inside a code block changes the embedded MoonBit state.
+    (8, 9, "     \"open"),
+    // Dedenting the body ends the code block early.
+    (8, 9, "plain"),
+    // Turning the comment into a directive.
+    (15, 16, ".. note:: Now a directive"),
+    // Opening a literal block over the rest of the document.
+    (17, 17, "Code::\n\n   x"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[2, 2, 2, 5, 5, 6]
+    ),
+  )
+}
+
+///|
+let stex_text : String =
+  #|\section{Intro}
+  #|Inline $x + y$ and
+  #|\begin{equation}
+  #|  a^2 + b^2 = c^2
+  #|\end{equation}
+  #|
+  #|\begin{verbatim}
+  #|raw $text
+  #|\end{verbatim}
+  #|Done.
+
+///|
+test "stex re-tokenizes through math and verbatim" {
+  let counts = check("stex", stex_text, [
+    // Math left open runs to the blank line.
+    (1, 2, "Inline $x + y and"),
+    // Removing `\end{equation}` keeps the rest in math.
+    (4, 5, ""),
+    // Opening a verbatim environment.
+    (0, 0, "\\begin{verbatim}"),
+    // Closing math inside the verbatim body changes nothing outside it.
+    (7, 8, "raw $text$"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[6, 6, 8, 2]
+    ),
+  )
+}
+
+///|
+let textile_text : String =
+  #|h1. Heading
+  #|
+  #|bq. A quote
+  #|continued
+  #|
+  #|p. Text
+  #|
+  #|* list
+
+///|
+test "textile re-tokenizes through extended blocks" {
+  let counts = check("textile", textile_text, [
+    // An extended code block runs to the next signature.
+    (2, 3, "bc.. code"),
+    // Ending a block early with a blank line.
+    (3, 4, " "),
+    // A heading continued on the next line.
+    (1, 1, "more heading"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[4, 2, 1]
+    ),
+  )
+}
+
+///|
+let troff_text : String =
+  #|.TH TITLE 1
+  #|Some \fBbold
+  #|text\fR here
+  #|.PP
+  #|plain
+
+///|
+test "troff re-tokenizes through font changes" {
+  let counts = check("troff", troff_text, [
+    // A font left on runs until the next font escape.
+    (2, 3, "text here"),
+    (1, 2, "Some \\fIitalic"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[3, 2]
+    ),
+  )
+}
+
+///|
+let mbox_text : String =
+  #|From a@b.c Mon Jan 1 00:00:00 2017
+  #|Subject: Hello
+  #|  folded
+  #|To: x@y.z
+  #|
+  #|Body
+  #|From: not a header
+
+///|
+test "mbox re-tokenizes through folded headers" {
+  let counts = check("mbox", mbox_text, [
+    // Changing the field a fold continues.
+    (1, 2, "Date: today"),
+    // Ending the headers early with a blank line.
+    (3, 4, " "),
+    // Removing the envelope line.
+    (0, 1, ""),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[3, 2, 1]
+    ),
+  )
+}
+
+///|
+let asciiarmor_text : String =
+  #|-----BEGIN PGP MESSAGE-----
+  #|Version: 1
+  #|
+  #|abcd
+  #|-----END PGP MESSAGE-----
+  #|after
+
+///|
+test "asciiarmor re-tokenizes through block boundaries" {
+  let counts = check("asciiarmor", asciiarmor_text, [
+    // A mismatched end leaves the block open.
+    (4, 5, "-----END PGP SIGNATURE-----"),
+    // Removing the blank line after the headers.
+    (2, 3, ""),
+    // Removing the opening line.
+    (0, 1, ""),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[2, 1, 4]
+    ),
+  )
+}
+
+///|
+let sass_text : String =
+  #|.a
+  #|  // comment
+  #|  color: red
+  #|.b
+  #|  width: 1px
+
+///|
+test "sass re-tokenizes through indented comments" {
+  let counts = check("sass", sass_text, [
+    // Indenting the line after a comment makes it part of the comment.
+    (2, 3, "    color: red"),
+    // A block comment opened at the top level.
+    (0, 0, "/* top"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[2, 2]
+    ),
+  )
+}
+
+///|
+let stylus_text : String =
+  #|body
+  #|  color red
+  #|  margin 0
+  #|/* note */
+  #|a
+  #|  b 1
+
+///|
+test "stylus re-tokenizes through the selector lookahead" {
+  let counts = check("stylus", stylus_text, [
+    // An indented line under a declaration makes it a selector (lookahead).
+    (2, 2, "    padding 1px"),
+    // An unclosed block comment.
+    (3, 4, "/* note"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[2, 4]
+    ),
+  )
+}
+
+///|
+let coffeescript_text : String =
+  #|x = 1
+  #|s = """
+  #|  text #{x}
+  #|"""
+  #|###
+  #|block
+  #|###
+  #|y = /re/g
+
+///|
+test "coffeescript re-tokenizes through heredocs and block comments" {
+  let counts = check("coffeescript", coffeescript_text, [
+    // Opening a string that the next quote closes.
+    (0, 1, "x = 'open"),
+    // Removing the end of the heredoc.
+    (3, 4, ""),
+    // Removing the end of the block comment.
+    (6, 7, "still comment"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[8, 4, 2]
+    ),
+  )
+}
+
+///|
+let livescript_text : String =
+  #|/* a
+  #|comment */
+  #|re = //
+  #|  ab # c
+  #|//g
+  #|x = \word
+
+///|
+test "livescript re-tokenizes through comments and heregexes" {
+  let counts = check("livescript", livescript_text, [
+    (1, 2, "still comment"),
+    (4, 5, "  more"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[5, 2]
+    ),
+  )
+}
+
+///|
 let d_text : String =
   #|/+ outer
   #|   /+ inner +/

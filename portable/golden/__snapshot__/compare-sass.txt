@@ -1,0 +1,69 @@
+sass: 176 of 275 non-blank units agree, 99 differ
+
+operator -> punctuation: 22 units in 20 runs
+  L3:9 ":"
+  L4:8 "("
+  L4:11 ":"
+  L4:17 ")"
+  L5:10 ":"
+  L6:8 ":"
+  ...
+
+variable+declaration -> keyword: 12 units in 3 runs
+  L2:1 "@use"
+  L14:3 "@if"
+  L16:3 "@else"
+
+variable+builtin+readonly -> function: 10 units in 2 runs
+  L9:10 "darken"
+  L11:12 "rgba"
+
+variable -> variable+declaration: 8 units in 1 runs
+  L3:1 "$primary"
+
+number -> variable+builtin+readonly: 7 units in 1 runs
+  L3:11 "#3c4fe0"
+
+type -> function: 6 units in 1 runs
+  L8:4 "center"
+
+(gap) -> punctuation: 6 units in 6 runs
+  L9:25 ","
+  L11:18 ","
+  L11:21 ","
+  L11:24 ","
+  L13:29 ","
+  L13:50 ","
+
+meta -> function+declaration: 6 units in 1 runs
+  L4:2 "center"
+
+(gap) -> number: 4 units in 2 runs
+  L13:27 "px"
+  L15:14 "px"
+
+tag -> variable: 4 units in 1 runs
+  L13:16 "math"
+
+tag -> variable+builtin+readonly: 4 units in 1 runs
+  L14:19 "blue"
+
+tag -> function: 3 units in 1 runs
+  L13:21 "div"
+
+operator -> number: 3 units in 3 runs
+  L4:16 "%"
+  L8:13 "%"
+  L9:29 "%"
+
+meta -> keyword: 1 units in 1 runs
+  L4:1 "="
+
+type -> keyword: 1 units in 1 runs
+  L8:3 "+"
+
+number -> punctuation: 1 units in 1 runs
+  L13:20 "."
+
+(gap) -> variable+builtin+readonly: 1 units in 1 runs
+  L10:3 "&"

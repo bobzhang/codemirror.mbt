@@ -4,6 +4,16 @@ fn canonical(name : String) -> String? {
     "moonbit" | "mbt" => Some("moonbit")
     "markdown" | "md" => Some("markdown")
     "gfm" => Some("gfm")
+    "rst" | "restructuredtext" => Some("rst")
+    "stex" | "latex" | "tex" => Some("stex")
+    "textile" => Some("textile")
+    "troff" | "man" | "groff" => Some("troff")
+    "mbox" => Some("mbox")
+    "asciiarmor" | "pgp" => Some("asciiarmor")
+    "sass" => Some("sass")
+    "stylus" | "styl" => Some("stylus")
+    "coffeescript" | "coffee" | "coffee-script" => Some("coffeescript")
+    "livescript" | "ls" => Some("livescript")
     "d" => Some("d")
     "pascal" => Some("pascal")
     "fortran" | "f90" | "f95" => Some("fortran")
@@ -112,6 +122,16 @@ pub fn tokenizer(name : String) -> @syntax.Tokenizer? {
     "perl" => @perl.mode().tokenizer()
     "php" => @php.mode().tokenizer()
     "markdown" => @markdown.mode(resolve=tokenizer).tokenizer()
+    "rst" => @rst.mode(resolve=tokenizer).tokenizer()
+    "stex" => @stex.mode(resolve=tokenizer).tokenizer()
+    "textile" => @textile.mode().tokenizer()
+    "troff" => @troff.mode().tokenizer()
+    "mbox" => @mbox.mode().tokenizer()
+    "asciiarmor" => @asciiarmor.mode().tokenizer()
+    "sass" => @sass.mode().tokenizer()
+    "stylus" => @stylus.mode().tokenizer()
+    "coffeescript" => @coffeescript.mode().tokenizer()
+    "livescript" => @livescript.mode().tokenizer()
     "d" => @d.mode().tokenizer()
     "pascal" => @pascal.mode().tokenizer()
     "fortran" => @fortran.mode().tokenizer()
@@ -198,21 +218,23 @@ pub fn tokenizer(name : String) -> @syntax.Tokenizer? {
 ///|
 /// The names `tokenizer` accepts.
 pub let names : ReadOnlyArray[String] = [
-  "moonbit", "mbt", "markdown", "md", "gfm", "d", "pascal", "fortran", "f90", "f95",
-  "verilog", "v", "systemverilog", "sv", "vhdl", "vhd", "crystal", "cr", "groovy",
-  "haxe", "hx", "hxml", "protobuf", "proto", "powershell", "ps1", "pwsh", "vb", "vb.net",
-  "vbnet", "vbscript", "vbs", "nginx", "cmake", "http", "puppet", "pp", "rpm", "rpm-spec",
-  "spec", "rpm-changes", "sieve", "siv", "asterisk", "tcl", "gherkin", "feature",
-  "ntriples", "n-triples", "nt", "turtle", "ttl", "sparql", "rq", "cypher", "cyp",
-  "pig", "q", "solr", "clike", "c", "h", "cpp", "c++", "cc", "cxx", "hpp", "java",
-  "csharp", "c#", "cs", "kotlin", "kt", "scala", "objective-c", "objc", "objective-c++",
-  "objcpp", "dart", "glsl", "nesc", "squirrel", "ceylon", "rust", "rs", "go", "golang",
-  "swift", "python", "py", "python3", "py3", "shell", "sh", "bash", "zsh", "lua",
-  "ruby", "rb", "perl", "pl", "pm", "php", "yaml", "yml", "toml", "xml", "xsl", "xslt",
-  "xsd", "svg", "rss", "plist", "html", "htm", "xhtml", "dockerfile", "docker", "diff",
-  "patch", "properties", "ini", "sql", "mysql", "mariadb", "sqlite", "postgres",
-  "postgresql", "pgsql", "mssql", "tsql", "plsql", "hive", "cassandra", "cql", "gql",
-  "greenplum", "sparksql", "esper", "trino", "css", "scss", "less", "javascript",
-  "js", "mjs", "cjs", "ecmascript", "node", "typescript", "ts", "mts", "cts", "json",
-  "jsonld", "json-ld", "jsx", "tsx",
+  "moonbit", "mbt", "markdown", "md", "gfm", "rst", "restructuredtext", "stex", "latex",
+  "tex", "textile", "troff", "man", "groff", "mbox", "asciiarmor", "pgp", "sass",
+  "stylus", "styl", "coffeescript", "coffee", "coffee-script", "livescript", "ls",
+  "d", "pascal", "fortran", "f90", "f95", "verilog", "v", "systemverilog", "sv",
+  "vhdl", "vhd", "crystal", "cr", "groovy", "haxe", "hx", "hxml", "protobuf", "proto",
+  "powershell", "ps1", "pwsh", "vb", "vb.net", "vbnet", "vbscript", "vbs", "nginx",
+  "cmake", "http", "puppet", "pp", "rpm", "rpm-spec", "spec", "rpm-changes", "sieve",
+  "siv", "asterisk", "tcl", "gherkin", "feature", "ntriples", "n-triples", "nt",
+  "turtle", "ttl", "sparql", "rq", "cypher", "cyp", "pig", "q", "solr", "clike",
+  "c", "h", "cpp", "c++", "cc", "cxx", "hpp", "java", "csharp", "c#", "cs", "kotlin",
+  "kt", "scala", "objective-c", "objc", "objective-c++", "objcpp", "dart", "glsl",
+  "nesc", "squirrel", "ceylon", "rust", "rs", "go", "golang", "swift", "python",
+  "py", "python3", "py3", "shell", "sh", "bash", "zsh", "lua", "ruby", "rb", "perl",
+  "pl", "pm", "php", "yaml", "yml", "toml", "xml", "xsl", "xslt", "xsd", "svg", "rss",
+  "plist", "html", "htm", "xhtml", "dockerfile", "docker", "diff", "patch", "properties",
+  "ini", "sql", "mysql", "mariadb", "sqlite", "postgres", "postgresql", "pgsql",
+  "mssql", "tsql", "plsql", "hive", "cassandra", "cql", "gql", "greenplum", "sparksql",
+  "esper", "trino", "css", "scss", "less", "javascript", "js", "mjs", "cjs", "ecmascript",
+  "node", "typescript", "ts", "mts", "cts", "json", "jsonld", "json-ld", "jsx", "tsx",
 ]

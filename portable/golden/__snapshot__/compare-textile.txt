@@ -1,0 +1,66 @@
+textile: 148 of 322 non-blank units agree, 174 differ
+
+type -> (gap): 41 units in 5 runs
+  L8:4 "nested bullet"
+  L10:4 "nested numbered"
+  L14:5 "Header "
+  L14:16 "Other "
+  L15:3 "cell "
+
+variable -> (gap): 30 units in 3 runs
+  L7:3 "bullet one"
+  L9:3 "numbered"
+  L22:6 "Footnote text."
+
+variable+builtin+readonly -> string: 18 units in 2 runs
+  L17:5 "block code"
+  L18:3 "continued"
+
+string -> link: 16 units in 1 runs
+  L12:36 "!image.png(alt)!"
+
+punctuation -> quote: 12 units in 1 runs
+  L5:5 "A block quote."
+
+string -> meta: 10 units in 1 runs
+  L20:1 "notextile."
+
+type -> punctuation: 10 units in 8 runs
+  L8:1 "**"
+  L10:1 "##"
+  L14:1 "|"
+  L14:12 "|"
+  L14:22 "|"
+  L15:1 "|"
+  ...
+
+type+builtin -> (gap): 10 units in 2 runs
+  L3:98 "^sup^"
+  L3:108 "~sub~"
+
+type+builtin+readonly -> string: 6 units in 1 runs
+  L15:10 "@code@"
+
+type -> meta: 4 units in 2 runs
+  L14:2 "_."
+  L14:13 "_."
+
+variable -> meta: 4 units in 1 runs
+  L22:1 "fn1."
+
+meta -> link: 3 units in 1 runs
+  L22:20 "[1]"
+
+punctuation -> meta: 3 units in 1 runs
+  L5:1 "bq."
+
+variable+builtin+readonly -> meta: 3 units in 1 runs
+  L17:1 "bc."
+
+(gap) -> meta: 2 units in 2 runs
+  L3:1 "p"
+  L3:12 "."
+
+variable -> punctuation: 2 units in 2 runs
+  L7:1 "*"
+  L9:1 "#"
