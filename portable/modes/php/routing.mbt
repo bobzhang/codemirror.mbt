@@ -6,12 +6,12 @@ priv enum Pending {
 
 ///|
 /// Keep the active PHP child and pending HTML token when a host interleaves the modes.
-pub struct Routing[P] {
-  priv mut inside : Bool
-  priv mut php : P?
-  priv mut pending : Pending?
-  priv in_token : (P) -> Bool
-  priv at_top : (P) -> Bool
+struct Routing[P] {
+  mut inside : Bool
+  mut php : P?
+  mut pending : Pending?
+  in_token : (P) -> Bool
+  at_top : (P) -> Bool
 }
 
 ///|

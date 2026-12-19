@@ -1,8 +1,8 @@
 ///|
-pub struct State {
-  priv mut comment : Bool
-  priv indent_stack : Array[Int32]
-  priv indent_unit : Int32
+struct State {
+  mut comment : Bool
+  indent_stack : Array[Int32]
+  indent_unit : Int32
 }
 
 ///|

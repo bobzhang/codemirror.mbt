@@ -96,7 +96,7 @@ test "embedded HTML presets and Verilog dialects retain their tokenizers" {
 ///|
 test "standalone language labels agree with the built-in Markdown fence aliases" {
   for
-    (alias, name) in [
+    (lang_alias, name) in [
       ("ecmascript", "javascript"),
       ("node", "js"),
       ("json5", "json"),
@@ -104,6 +104,6 @@ test "standalone language labels agree with the built-in Markdown fence aliases"
       ("closure stylesheets (gss)", "gss"),
     ] {
     let expected = @highlight.tokenize(name, "<x>{a: 1}</x>").unwrap()
-    assert_eq(@highlight.tokenize(alias, "<x>{a: 1}</x>"), Some(expected))
+    assert_eq(@highlight.tokenize(lang_alias, "<x>{a: 1}</x>"), Some(expected))
   }
 }

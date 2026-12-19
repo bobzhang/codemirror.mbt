@@ -5,9 +5,9 @@ priv enum Phase {
 }
 
 ///|
-pub struct State {
-  priv rules : Rules
-  priv mut phase : Phase?
+struct State {
+  rules : Rules
+  mut phase : Phase?
 }
 
 ///|

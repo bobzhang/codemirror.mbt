@@ -5,10 +5,10 @@ pub(all) enum Format {
 }
 
 ///|
-pub struct State {
-  priv format : Format
-  priv mut control_flow : Bool
-  priv mut macro_parameters : Bool
+struct State {
+  format : Format
+  mut control_flow : Bool
+  mut macro_parameters : Bool
 }
 
 ///|

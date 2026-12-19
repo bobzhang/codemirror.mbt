@@ -2,13 +2,13 @@
 /// Incremental boundary of an embedded JavaScript assignment value. Feed the
 /// tokens accepted by the JavaScript highlighter, starting with the host's
 /// assignment operator. A trailing comma can separate the next attribute.
-pub struct ExpressionBoundary {
-  priv parser : State
-  priv cursor : Cursor
-  priv mut phase : BoundaryPhase
-  priv mut quote : UInt16?
-  priv mut block_comment : Bool
-  priv mut complete : Bool
+struct ExpressionBoundary {
+  parser : State
+  cursor : Cursor
+  mut phase : BoundaryPhase
+  mut quote : UInt16?
+  mut block_comment : Bool
+  mut complete : Bool
 }
 
 ///|

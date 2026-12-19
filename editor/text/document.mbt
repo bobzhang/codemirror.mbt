@@ -1,14 +1,14 @@
 ///|
 /// A standalone, zero-based line document. Columns count UTF-16 code units.
-pub struct Document {
-  priv lines : Array[String]
+struct Document {
+  lines : Array[String]
   // Zero means independent storage. Otherwise track the largest visible
   // source string a slice may retain, in UTF-16 units.
-  priv backing : Array[Int32]
-  priv mut selection : @selection.Range
-  priv history : @deque.Deque[HistoryEntry?]
-  priv mut applied_edits : Int32
-  priv undo_depth : Int32
+  backing : Array[Int32]
+  mut selection : @selection.Range
+  history : @deque.Deque[HistoryEntry?]
+  mut applied_edits : Int32
+  undo_depth : Int32
 }
 
 ///|

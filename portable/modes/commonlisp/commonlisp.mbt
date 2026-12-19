@@ -30,11 +30,11 @@ priv enum Kind {
 }
 
 ///|
-pub struct State {
-  priv indent_unit : Int32
-  priv mut phase : Phase
-  priv mut ctx : Context
-  priv mut last : Kind
+struct State {
+  indent_unit : Int32
+  mut phase : Phase
+  mut ctx : Context
+  mut last : Kind
 }
 
 ///|

@@ -8,8 +8,8 @@ priv enum Child {
 
 ///|
 /// The state of a Soy document, including its active embedded language.
-pub struct State {
-  priv model : Model[Child]
+struct State {
+  model : Model[Child]
 }
 
 ///|

@@ -20,12 +20,12 @@ priv enum Kind {
 }
 
 ///|
-pub struct State {
-  priv indent_unit : Int32
-  priv base : Int32
-  priv last : Ref[Kind]
-  priv mut context : Context
-  priv mut depth : Int32
+struct State {
+  indent_unit : Int32
+  base : Int32
+  last : Ref[Kind]
+  mut context : Context
+  mut depth : Int32
 }
 
 ///|

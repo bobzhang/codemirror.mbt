@@ -81,11 +81,11 @@ priv struct Conf {
 }
 
 ///|
-pub struct State {
-  priv conf : Conf
-  priv mut tokenize : Tok?
-  priv mut state : String
-  priv mut context : Ctx
+struct State {
+  conf : Conf
+  mut tokenize : Tok?
+  mut state : String
+  mut context : Ctx
 }
 
 ///|

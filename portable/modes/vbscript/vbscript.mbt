@@ -68,13 +68,13 @@ let plain_words : Vocabulary = vocabulary(false)
 let asp_words : Vocabulary = vocabulary(true)
 
 ///|
-pub struct State {
-  priv vocab : Vocabulary
-  priv indent_unit : Int32
-  priv errors : Bool
-  priv mut delimiter : String?
-  priv mut depth : Int32
-  priv mut after_do : Bool
+struct State {
+  vocab : Vocabulary
+  indent_unit : Int32
+  errors : Bool
+  mut delimiter : String?
+  mut depth : Int32
+  mut after_do : Bool
 }
 
 ///|

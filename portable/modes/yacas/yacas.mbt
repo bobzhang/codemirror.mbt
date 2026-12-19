@@ -21,9 +21,9 @@ priv enum Scope {
 }
 
 ///|
-pub struct State {
-  priv mut phase : Phase
-  priv scopes : Array[Scope]
+struct State {
+  mut phase : Phase
+  scopes : Array[Scope]
 }
 
 ///|

@@ -1,15 +1,15 @@
 // YAML highlighting follows CodeMirror 5's mode/yaml/yaml.js.
 
 ///|
-pub struct State {
-  priv editor_key_search : Ref[KeySearch?]
-  priv mut pair : Bool
-  priv mut pair_start : Bool
-  priv mut key_col : Int32
-  priv mut inline_pairs : Int32
-  priv mut inline_list : Int32
-  priv mut literal : Bool
-  priv mut escaped : Bool
+struct State {
+  editor_key_search : Ref[KeySearch?]
+  mut pair : Bool
+  mut pair_start : Bool
+  mut key_col : Int32
+  mut inline_pairs : Int32
+  mut inline_list : Int32
+  mut literal : Bool
+  mut escaped : Bool
 }
 
 ///|

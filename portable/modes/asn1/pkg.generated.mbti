@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "bobzhang/codemirror-lang/modes/asn1"
 
 import {
@@ -14,9 +14,7 @@ pub fn tokenize(String) -> Array[Array[@tokenizer.Span]]
 // Errors
 
 // Types and methods
-pub struct State {
-  // private fields
-}
+type State
 pub fn State::copy(Self) -> Self
 pub fn State::from_options(Map[String, @json.Json], multi_line_strings~ : Bool) -> Self
 pub fn State::new(word_styles? : Map[String, String], multi_line_strings? : Bool) -> Self

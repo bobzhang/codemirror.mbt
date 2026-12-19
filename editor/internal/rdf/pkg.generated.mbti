@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "bobzhang/codemirror/internal/rdf"
 
 import {
@@ -17,9 +17,7 @@ pub fn slice_index(Int32, Int32) -> Int32
 // Errors
 
 // Types and methods
-pub struct Layout {
-  // private fields
-}
+type Layout
 pub fn Layout::copy(Self) -> Self
 pub fn Layout::indent(Self, String) -> Int32
 pub fn Layout::new(Int32, close_parent_pattern~ : Bool) -> Self

@@ -55,9 +55,9 @@ let functions : Map[UInt16, (String, String)] = {
 }
 
 ///|
-pub struct State {
-  priv mut after_value : Bool
-  priv mut after_function : Bool
+struct State {
+  mut after_value : Bool
+  mut after_function : Bool
 }
 
 ///|

@@ -68,9 +68,9 @@ priv enum Context {
 }
 
 ///|
-pub struct State {
-  priv config : Config
-  priv mut context : Context
+struct State {
+  config : Config
+  mut context : Context
 }
 
 ///|

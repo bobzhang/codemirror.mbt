@@ -42,8 +42,8 @@ priv enum Phase {
 }
 
 ///|
-pub struct State {
-  priv tokens : Array[Phase]
+struct State {
+  tokens : Array[Phase]
 }
 
 ///|

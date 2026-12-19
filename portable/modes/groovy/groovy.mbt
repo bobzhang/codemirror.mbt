@@ -55,10 +55,10 @@ fn expect_expression(last : String?, newline : Bool) -> Bool {
 }
 
 ///|
-pub struct State {
-  priv stack : Array[Tok]
-  priv mut last_token : String?
-  priv mut punctuation : String?
+struct State {
+  stack : Array[Tok]
+  mut last_token : String?
+  mut punctuation : String?
 }
 
 ///|

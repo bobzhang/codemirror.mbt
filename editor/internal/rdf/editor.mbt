@@ -9,12 +9,12 @@ priv struct Ctx {
 }
 
 ///|
-pub struct Layout {
-  priv indent_unit : Int32
-  priv cur_punc : Ref[UInt16?]
-  priv close_parent_pattern : Bool
-  priv mut context : Ctx?
-  priv mut indent : Int32
+struct Layout {
+  indent_unit : Int32
+  cur_punc : Ref[UInt16?]
+  close_parent_pattern : Bool
+  mut context : Ctx?
+  mut indent : Int32
 }
 
 ///|

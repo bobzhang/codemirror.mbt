@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "bobzhang/codemirror-lang/modes/perl"
 
 import {
@@ -11,9 +11,7 @@ pub fn tokenize(String) -> Array[Array[@tokenizer.Span]]
 // Errors
 
 // Types and methods
-pub struct State {
-  // private fields
-}
+type State
 pub fn State::copy(Self) -> Self
 pub fn State::new() -> Self
 pub fn State::read_raw(Self, String, Int32, Int32, origin~ : Int32) -> (Int32, String?)

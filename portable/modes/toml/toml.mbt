@@ -1,8 +1,8 @@
 ///|
-pub struct State {
-  priv mut quote : UInt16?
-  priv mut lhs : Bool
-  priv mut array_depth : Int32
+struct State {
+  mut quote : UInt16?
+  mut lhs : Bool
+  mut array_depth : Int32
 }
 
 ///|

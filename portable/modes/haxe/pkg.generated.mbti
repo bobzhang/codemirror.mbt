@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "bobzhang/codemirror-lang/modes/haxe"
 
 import {
@@ -15,17 +15,13 @@ pub fn tokenize_hxml(String) -> Array[Array[@tokenizer.Span]]
 // Errors
 
 // Types and methods
-pub struct HxmlState {
-  // private fields
-}
+type HxmlState
 pub fn HxmlState::copy(Self) -> Self
 pub fn HxmlState::new() -> Self
 pub fn HxmlState::read_token(Self, String, Int32, Int32, sol~ : Bool) -> (Int32, String?)
 pub fn HxmlState::tokenize_line(Self, String) -> Array[@tokenizer.Span]
 
-pub struct State {
-  // private fields
-}
+type State
 pub fn State::copy(Self) -> Self
 pub fn State::copy_for_editor(Self) -> Self
 pub fn State::indent(Self, String) -> Int32

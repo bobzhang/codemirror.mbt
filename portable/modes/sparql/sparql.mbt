@@ -1,8 +1,8 @@
 // SPARQL tokenization from CodeMirror 5.
 
 ///|
-pub struct State {
-  priv mut quote : UInt16?
+struct State {
+  mut quote : UInt16?
 }
 
 ///|

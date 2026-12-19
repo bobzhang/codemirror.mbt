@@ -288,14 +288,8 @@ pub fn[T] run_in_op_raise(cm : Editor, f : () -> T raise) -> T raise {
     return f()
   }
   start_operation(cm)
-  let r = f() catch {
-    e => {
-      end_operation(cm)
-      raise e
-    }
-  }
-  end_operation(cm)
-  r
+  defer end_operation(cm)
+  f()
 }
 
 ///|

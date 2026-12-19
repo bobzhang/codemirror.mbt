@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "bobzhang/codemirror-lang/modes/vue"
 
 import {
@@ -17,9 +17,7 @@ pub fn tokenize(String, indent_unit? : Int32, tab_size? : Int32, resolve_mode? :
 // Errors
 
 // Types and methods
-pub struct State {
-  // private fields
-}
+type State
 pub fn State::indent(Self, String, full_line? : String) -> Int32?
 pub fn State::new(indent_unit? : Int32, resolve_mode? : (String, Int32) -> @htmlmixed.EmbeddedMode?) -> Self
 pub fn State::tokenize_line(Self, String, tab_size? : Int32) -> Array[@tokenizer.Span]

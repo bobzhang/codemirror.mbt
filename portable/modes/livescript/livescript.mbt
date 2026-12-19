@@ -8,8 +8,8 @@ priv enum Phase {
 }
 
 ///|
-pub struct State {
-  priv mut phase : Phase
+struct State {
+  mut phase : Phase
 }
 
 ///|
@@ -171,8 +171,8 @@ priv struct FailedRegexp {
 }
 
 ///|
-pub struct TokenReader {
-  priv mut range : FailedRegexp?
+struct TokenReader {
+  mut range : FailedRegexp?
 }
 
 ///|

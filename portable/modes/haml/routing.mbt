@@ -7,12 +7,12 @@ priv enum Region {
 
 ///|
 /// Route raw Haml tokens to an HTML or Ruby child.
-pub struct Routing {
-  priv mut region : Region
-  priv mut indented : Int32
-  priv mut line_start : Bool
-  priv mut previous_style : String?
-  priv mut previous_indent : Int32
+struct Routing {
+  mut region : Region
+  mut indented : Int32
+  mut line_start : Bool
+  mut previous_style : String?
+  mut previous_indent : Int32
 }
 
 ///|

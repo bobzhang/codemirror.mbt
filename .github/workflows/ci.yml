@@ -8,13 +8,18 @@ on:
 
 jobs:
   build:
+    name: build (${{ matrix.moonbit }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        moonbit: [latest, pre-release]
     steps:
       - uses: actions/checkout@v5
 
       - name: Install MoonBit
         run: |
-          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s -- "${{ matrix.moonbit }}"
           echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
 
       - run: moon version --all
@@ -29,6 +34,7 @@ jobs:
         run: moon check --target js
 
       - name: Interfaces are up to date
+        if: matrix.moonbit == 'pre-release'
         run: |
           moon info --target js
           git diff --exit-code -- '*.mbti'

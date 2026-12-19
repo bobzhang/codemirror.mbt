@@ -2,10 +2,10 @@
 /// Standalone counterpart of a single parseDelimiters multiplex region.
 /// The base receives bounded fragments of a physical line. Each opener
 /// starts fresh template state and its first callback sees the full line.
-pub struct Template[T] {
-  priv mut inner : T
-  priv base : ((@tokenizer.Line) -> (Int32) -> (Int32, String?))?
-  priv mut inside : Bool
+struct Template[T] {
+  mut inner : T
+  base : ((@tokenizer.Line) -> (Int32) -> (Int32, String?))?
+  mut inside : Bool
 }
 
 ///|

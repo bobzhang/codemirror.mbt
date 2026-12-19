@@ -214,9 +214,9 @@ fn Grammar::read(
 pub type BracesMode = (@tokenizer.Line) -> (Int32) -> (Int32, String?)
 
 ///|
-pub struct State {
-  priv grammar : Grammar
-  priv braces_mode : BracesMode?
+struct State {
+  grammar : Grammar
+  braces_mode : BracesMode?
 }
 
 ///|

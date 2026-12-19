@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "bobzhang/codemirror-lang/modes/sql"
 
 import {
@@ -33,9 +33,7 @@ pub(all) enum Dialect {
   Trino
 }
 
-pub struct EditorState {
-  // private fields
-}
+type EditorState
 pub fn EditorState::copy_for_editor(Self) -> Self
 pub fn EditorState::indent(Self, String) -> Int32?
 pub fn EditorState::line_comment(Self) -> String
@@ -49,9 +47,7 @@ pub(all) struct HookResult {
   style : String??
 }
 
-pub struct State {
-  // private fields
-}
+type State
 pub fn State::indent(Self, String) -> Int32?
 pub fn State::new(dialect? : Dialect, indent_unit? : Int32) -> Self
 pub fn State::tokenize_line(Self, String, tab_size? : Int32) -> Array[@tokenizer.Span]

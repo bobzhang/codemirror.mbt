@@ -21,13 +21,13 @@ priv enum Tok {
 }
 
 ///|
-pub struct State {
-  priv indent_unit : Int32
-  priv single_line_string_errors : Bool
-  priv mut tokenize : Tok
-  priv mut scope : Scope
-  priv mut prop : Bool
-  priv mut dedent : Bool
+struct State {
+  indent_unit : Int32
+  single_line_string_errors : Bool
+  mut tokenize : Tok
+  mut scope : Scope
+  mut prop : Bool
+  mut dedent : Bool
 }
 
 ///|

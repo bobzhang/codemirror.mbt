@@ -40,10 +40,10 @@ priv enum Phase {
 }
 
 ///|
-pub struct State {
-  priv indent_unit : Int32
-  priv mut depth : Int32
-  priv mut phase : Phase
+struct State {
+  indent_unit : Int32
+  mut depth : Int32
+  mut phase : Phase
 }
 
 ///|

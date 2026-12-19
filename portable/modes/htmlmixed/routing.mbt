@@ -12,9 +12,9 @@ fn PendingTag::attributes(self : PendingTag) -> String {
 
 ///|
 /// Accumulate an XML opening tag and select an embedded language.
-pub struct Routing {
+struct Routing {
   // Exposed by the editor while it gathers an opening tag's attributes.
-  priv mut in_tag : PendingTag?
+  mut in_tag : PendingTag?
 }
 
 ///|
@@ -266,10 +266,10 @@ fn closing_at(
 
 ///|
 /// Locate closing tags in the range visible to a child tokenizer.
-pub struct Closing {
+struct Closing {
   // Offsets into the original line, limited to the current child token.
-  priv at : (String, Int32, Int32) -> Bool
-  priv find : (String, Int32, Int32) -> Int32?
+  at : (String, Int32, Int32) -> Bool
+  find : (String, Int32, Int32) -> Int32?
 }
 
 ///|

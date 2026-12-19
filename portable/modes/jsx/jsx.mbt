@@ -5,8 +5,8 @@ priv enum Child {
 }
 
 ///|
-pub struct State {
-  priv routing : Routing[Child]
+struct State {
+  routing : Routing[Child]
 }
 
 ///|

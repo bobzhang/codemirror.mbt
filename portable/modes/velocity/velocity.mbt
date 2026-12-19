@@ -16,12 +16,12 @@ priv enum Context {
 }
 
 ///|
-pub struct State {
-  priv mut context : Context
-  priv mut before_params : Bool
-  priv mut in_params : Bool
-  priv mut in_string : Bool
-  priv mut last_builtin : Bool
+struct State {
+  mut context : Context
+  mut before_params : Bool
+  mut in_params : Bool
+  mut in_string : Bool
+  mut last_builtin : Bool
 }
 
 ///|

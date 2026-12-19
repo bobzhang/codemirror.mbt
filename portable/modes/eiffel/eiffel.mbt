@@ -16,8 +16,8 @@ let longest_keyword : Int32 = keywords
   .fold(init=0, (n, word) => n.max(word.length()))
 
 ///|
-pub struct State {
-  priv mut quote : UInt16?
+struct State {
+  mut quote : UInt16?
 }
 
 ///|

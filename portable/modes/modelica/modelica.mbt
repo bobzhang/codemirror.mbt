@@ -8,12 +8,12 @@ priv enum Context {
 }
 
 ///|
-pub struct State {
-  priv indent_unit : Int32
-  priv styles : Map[String, String]
-  priv mut context : Context
-  priv mut level : Int32
-  priv mut first_word : Bool
+struct State {
+  indent_unit : Int32
+  styles : Map[String, String]
+  mut context : Context
+  mut level : Int32
+  mut first_word : Bool
 }
 
 ///|

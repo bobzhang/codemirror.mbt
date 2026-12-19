@@ -15,15 +15,15 @@ priv struct Frame[T] {
 
 ///|
 /// Route host-provided JavaScript and XML child states.
-pub struct Routing[T] {
-  priv mut frame : Frame[T]
-  priv mut generics : (String, Int32, Int32, Bool)?
-  priv mut tag_end : (String, Int32, Int32, Bool)?
+struct Routing[T] {
+  mut frame : Frame[T]
+  mut generics : (String, Int32, Int32, Bool)?
+  mut tag_end : (String, Int32, Int32, Bool)?
   // Entering a child also advances the parent's parser over its embedded value.
-  priv enter_xml : (T, Bool) -> T
-  priv skip_expression : (T) -> Unit
-  priv enter_js : (Frame[T], () -> Bool) -> T
-  priv xml_open : (T) -> Bool
+  enter_xml : (T, Bool) -> T
+  skip_expression : (T) -> Unit
+  enter_js : (Frame[T], () -> Bool) -> T
+  xml_open : (T) -> Bool
 }
 
 ///|

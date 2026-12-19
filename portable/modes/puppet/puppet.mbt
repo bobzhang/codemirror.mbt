@@ -26,11 +26,11 @@ let words : Map[String, String] = {
 }
 
 ///|
-pub struct State {
-  priv mut in_definition : Bool
-  priv mut in_include : Bool
-  priv mut continue_string : Bool
-  priv mut quote : UInt16
+struct State {
+  mut in_definition : Bool
+  mut in_include : Bool
+  mut continue_string : Bool
+  mut quote : UInt16
 }
 
 ///|

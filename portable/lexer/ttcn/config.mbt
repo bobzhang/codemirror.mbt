@@ -1,8 +1,8 @@
 ///|
-pub struct Config {
-  priv styles : Map[String, String]
-  priv longest : Int32
-  priv multiline : Bool
+struct Config {
+  styles : Map[String, String]
+  longest : Int32
+  multiline : Bool
 }
 
 ///|

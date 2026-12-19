@@ -5,8 +5,8 @@ pub fn State::copy(self : State) -> State {
 }
 
 ///|
-pub struct State {
-  priv mut quoted : Bool
+struct State {
+  mut quoted : Bool
 }
 
 ///|

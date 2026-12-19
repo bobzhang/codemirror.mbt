@@ -32,9 +32,9 @@ priv enum Context {
 }
 
 ///|
-pub struct State {
-  priv mut label : Bool
-  priv mut context : Context
+struct State {
+  mut label : Bool
+  mut context : Context
 }
 
 ///|

@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "bobzhang/codemirror-lang/lexer/ttcn"
 
 import {
@@ -10,9 +10,7 @@ import {
 // Errors
 
 // Types and methods
-pub struct Config {
-  // private fields
-}
+type Config
 pub fn Config::from_mime(Array[(String, String)], String) -> Self?
 pub fn Config::new(Array[(String, String)], (String) -> @json.Json?, Bool) -> Self
 pub fn Config::string_end(Self, String, Int32, UInt16) -> (Int32, Bool)

@@ -6,9 +6,9 @@ priv enum Tok {
 }
 
 ///|
-pub struct State {
-  priv mut prev : String?
-  priv stack : Array[Tok]
+struct State {
+  mut prev : String?
+  stack : Array[Tok]
 }
 
 ///|

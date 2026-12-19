@@ -22,16 +22,16 @@ priv struct Scope {
 }
 
 ///|
-pub struct State {
-  priv conf : Config
-  priv mut tokenize : Tok
-  priv scopes : Array[Scope]
-  priv mut indent : Int32
-  priv mut last_token : String?
-  priv mut lambda : Bool
-  priv mut dedent : Bool
-  priv mut error_token : Bool
-  priv mut beginning_of_line : Bool
+struct State {
+  conf : Config
+  mut tokenize : Tok
+  scopes : Array[Scope]
+  mut indent : Int32
+  mut last_token : String?
+  mut lambda : Bool
+  mut dedent : Bool
+  mut error_token : Bool
+  mut beginning_of_line : Bool
 }
 
 ///|

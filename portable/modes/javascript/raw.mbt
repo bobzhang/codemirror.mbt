@@ -1,7 +1,7 @@
 ///|
 /// Raw JavaScript editor state driven by the host's UTF-16 token boundaries.
-pub struct EditorState {
-  priv parser : State
+struct EditorState {
+  parser : State
 }
 
 ///|

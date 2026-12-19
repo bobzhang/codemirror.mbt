@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "bobzhang/codemirror-lang/modes/tornado"
 
 import {
@@ -11,16 +11,12 @@ pub fn tokenize(String, inner_only? : Bool, tab_size? : Int32) -> Array[Array[@t
 // Errors
 
 // Types and methods
-pub struct InnerState {
-  // private fields
-}
+type InnerState
 pub fn InnerState::copy(Self) -> Self
 pub fn InnerState::new() -> Self
 pub fn InnerState::read_token(Self, String, Int32) -> (Int32, String?)
 
-pub struct State {
-  // private fields
-}
+type State
 pub fn State::indent(Self, String, full_line? : String) -> Int32?
 pub fn State::new(inner_only? : Bool, indent_unit? : Int32) -> Self
 pub fn State::tokenize_line(Self, String, tab_size? : Int32) -> Array[@tokenizer.Span]

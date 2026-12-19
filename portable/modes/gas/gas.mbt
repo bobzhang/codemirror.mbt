@@ -34,9 +34,9 @@ fn Config::for_architecture(name : String) -> Config {
 }
 
 ///|
-pub struct State {
-  priv config : Config
-  priv mut in_comment : Bool
+struct State {
+  config : Config
+  mut in_comment : Bool
 }
 
 ///|

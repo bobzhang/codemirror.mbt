@@ -1,8 +1,8 @@
 // Bird-style literate Haskell from CodeMirror 5.
 
 ///|
-pub struct State {
-  priv haskell : @haskell.State
+struct State {
+  haskell : @haskell.State
 }
 
 ///|

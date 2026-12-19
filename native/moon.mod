@@ -12,5 +12,5 @@ description = "A native code editor on gpui.mbt, running CodeMirror's engine (sp
 
 import {
   "bobzhang/codemirror@0.4.0",
-  "f4ah6o/gpui@0.10.6",
+  "f4ah6o/gpui@0.10.9",
 }

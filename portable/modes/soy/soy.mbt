@@ -129,16 +129,16 @@ pub(all) struct Config[T] {
 }
 
 ///|
-pub struct Model[T] {
-  priv conf : Config[T]
-  priv mut tag : String?
-  priv soy_state : Array[String]
-  priv mut variables : Vars?
-  priv mut indent : Int32
-  priv mut quote_kind : String?
-  priv mut context : Context?
-  priv mut lookup_variables : Bool
-  priv local_states : Array[T]
+struct Model[T] {
+  conf : Config[T]
+  mut tag : String?
+  soy_state : Array[String]
+  mut variables : Vars?
+  mut indent : Int32
+  mut quote_kind : String?
+  mut context : Context?
+  mut lookup_variables : Bool
+  local_states : Array[T]
 }
 
 ///|

@@ -103,12 +103,12 @@ priv struct Child {
 }
 
 ///|
-pub struct State {
-  priv html : @htmlmixed.State
-  priv start_script : (Int32) -> Child
-  priv marks : Marks[String]
-  priv mut part : Part
-  priv mut inner : Child?
+struct State {
+  html : @htmlmixed.State
+  start_script : (Int32) -> Child
+  marks : Marks[String]
+  mut part : Part
+  mut inner : Child?
 }
 
 ///|

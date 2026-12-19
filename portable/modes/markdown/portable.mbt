@@ -90,11 +90,11 @@ fn html_child(indent_unit : Int32) -> Child {
 }
 
 ///|
-pub struct State {
-  priv markdown : MdState[Child]
-  priv mut current_reader : Ref[Unit]?
-  priv mut heading : (String, Int32?)?
-  priv mut definition : (String, Int32, (Int32, Int32)?)?
+struct State {
+  markdown : MdState[Child]
+  mut current_reader : Ref[Unit]?
+  mut heading : (String, Int32?)?
+  mut definition : (String, Int32, (Int32, Int32)?)?
 }
 
 ///|

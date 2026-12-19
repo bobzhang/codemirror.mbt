@@ -111,18 +111,18 @@ fn Comb::is_lex(self : Comb) -> Bool {
 }
 
 ///|
-pub struct State {
-  priv indent_unit : Int32
-  priv mut tokenize : Tok
-  priv mut re_allowed : Bool
-  priv mut kw_allowed : Bool
-  priv cc : Array[Comb]
-  priv mut lexical : Lexical
-  priv mut local_vars : Var?
-  priv mut importedtypes : Imported
-  priv mut context : Ctx?
-  priv mut indented : Int32
-  priv mut global_vars : Var?
+struct State {
+  indent_unit : Int32
+  mut tokenize : Tok
+  mut re_allowed : Bool
+  mut kw_allowed : Bool
+  cc : Array[Comb]
+  mut lexical : Lexical
+  mut local_vars : Var?
+  mut importedtypes : Imported
+  mut context : Ctx?
+  mut indented : Int32
+  mut global_vars : Var?
 }
 
 ///|

@@ -11,13 +11,13 @@ priv enum Tok {
 }
 
 ///|
-pub struct State {
-  priv stack : Array[Tok]
-  priv lib_blocks : Array[Bool]
-  priv mut lib_depth : Int32
-  priv mut current_indent : Int32
-  priv mut last_token : String?
-  priv mut last_style : String?
+struct State {
+  stack : Array[Tok]
+  lib_blocks : Array[Bool]
+  mut lib_depth : Int32
+  mut current_indent : Int32
+  mut last_token : String?
+  mut last_style : String?
 }
 
 ///|

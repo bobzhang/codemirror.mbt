@@ -36,11 +36,11 @@ priv enum Rule {
 }
 
 ///|
-pub struct Lookahead {
-  priv mut line : String
-  priv mut failed_attribute : (Bool, Int32, Int32)?
-  priv mut comment_gap : (Int32, Int32)?
-  priv mut boundary : (Bool, Int32, Int32)?
+struct Lookahead {
+  mut line : String
+  mut failed_attribute : (Bool, Int32, Int32)?
+  mut comment_gap : (Int32, Int32)?
+  mut boundary : (Bool, Int32, Int32)?
 }
 
 ///|

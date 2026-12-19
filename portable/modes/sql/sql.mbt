@@ -16,10 +16,10 @@ priv struct Ctx {
 }
 
 ///|
-pub struct State {
-  priv conf : Conf
-  priv mut tokenize : Tok
-  priv mut context : Ctx?
+struct State {
+  conf : Conf
+  mut tokenize : Tok
+  mut context : Ctx?
 }
 
 ///|

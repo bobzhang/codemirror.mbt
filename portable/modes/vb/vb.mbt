@@ -53,12 +53,12 @@ let words : Map[String, Word] = {
 let max_word : Int32 = words.keys().fold(init=0, (n, w) => n.max(w.length()))
 
 ///|
-pub struct State {
-  priv indent_unit : Int32
-  priv errors : Bool
-  priv mut delimiter : String?
-  priv mut depth : Int32
-  priv mut after_do : Bool
+struct State {
+  indent_unit : Int32
+  errors : Bool
+  mut delimiter : String?
+  mut depth : Int32
+  mut after_do : Bool
 }
 
 ///|

@@ -6,14 +6,14 @@ priv struct OverlayConf {
 
 ///|
 /// GitHub Flavored Markdown additions applied over a Markdown child.
-pub struct Overlay {
-  priv hostname : Ref[Hostname?]
-  priv conf : OverlayConf
-  priv mut code : Bool
-  priv mut code_block : Bool
-  priv mut ate_space : Bool
+struct Overlay {
+  hostname : Ref[Hostname?]
+  conf : OverlayConf
+  mut code : Bool
+  mut code_block : Bool
+  mut ate_space : Bool
   /// null or true
-  priv mut combine_tokens : Bool
+  mut combine_tokens : Bool
 }
 
 ///|
@@ -194,10 +194,10 @@ pub fn markdown_options(base : Map[String, Json]) -> Map[String, Json] {
 }
 
 ///|
-pub struct State {
-  priv markdown : @markdown.State
-  priv overlay : Overlay
-  priv mut current_reader : Ref[Int32?]?
+struct State {
+  markdown : @markdown.State
+  overlay : Overlay
+  mut current_reader : Ref[Int32?]?
 }
 
 ///|

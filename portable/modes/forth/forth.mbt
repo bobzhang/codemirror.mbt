@@ -26,9 +26,9 @@ let immediate_words : Set[String] = Set::from_iter(
 )
 
 ///|
-pub struct State {
-  priv mut compiling : Bool
-  priv words : Set[String]
+struct State {
+  mut compiling : Bool
+  words : Set[String]
 }
 
 ///|

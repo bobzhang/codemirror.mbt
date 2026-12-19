@@ -156,8 +156,8 @@ fn Tags::read(self : Tags, line : StringView, pos : Int32) -> (Int32, String?) {
 }
 
 ///|
-pub struct State {
-  priv template : @lexer.Template[Tags]
+struct State {
+  template : @lexer.Template[Tags]
 }
 
 ///|
@@ -259,10 +259,10 @@ pub fn tag_reader() -> (@tokenizer.Line) -> (Int32, Int32) -> (Int32, String?) {
 
 ///|
 /// Preserve single-code-unit failed matches for hosts that interleave delimiters.
-pub struct RawTags {
-  priv tags : Tags
+struct RawTags {
+  tags : Tags
   // A known failed run contains only repeated "../" triples.
-  priv mut failed : (String, Int32, Int32)?
+  mut failed : (String, Int32, Int32)?
 }
 
 ///|

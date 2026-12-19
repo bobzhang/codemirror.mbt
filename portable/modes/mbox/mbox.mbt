@@ -32,8 +32,8 @@ let standard_fields : Map[String, Phase] = {
 }
 
 ///|
-pub struct State {
-  priv mut phase : Phase
+struct State {
+  mut phase : Phase
 }
 
 ///|

@@ -32,11 +32,11 @@ fn Config::new(left : String, right : String, version : Int32) -> Config {
 }
 
 ///|
-pub struct State {
-  priv config : Config
-  priv mut phase : Phase
-  priv mut last : Last
-  priv mut depth : Int32
+struct State {
+  config : Config
+  mut phase : Phase
+  mut last : Last
+  mut depth : Int32
 }
 
 ///|

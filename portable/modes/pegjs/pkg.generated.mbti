@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "bobzhang/codemirror-lang/modes/pegjs"
 
 import {
@@ -11,16 +11,12 @@ pub fn tokenize(String, tab_size? : Int32) -> Array[Array[@tokenizer.Span]]
 // Errors
 
 // Types and methods
-pub struct Grammar {
-  // private fields
-}
+type Grammar
 pub fn Grammar::copy(Self) -> Self
 pub fn Grammar::new() -> Self
 pub fn Grammar::read(Self, String, Int32, (Int32) -> (Int32, String?, StringView)) -> (Int32, String?)
 
-pub struct State {
-  // private fields
-}
+type State
 pub fn State::new() -> Self
 pub fn State::tokenize_line(Self, String, tab_size? : Int32) -> Array[@tokenizer.Span]
 

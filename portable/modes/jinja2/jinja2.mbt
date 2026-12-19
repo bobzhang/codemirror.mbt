@@ -20,13 +20,13 @@ priv enum Tag {
 }
 
 ///|
-pub struct State {
-  priv mut comment : Bool
-  priv mut tag : Tag?
-  priv mut value_after : Bool
-  priv mut quote : UInt16?
-  priv mut parens : Int32
-  priv mut brackets : Int32
+struct State {
+  mut comment : Bool
+  mut tag : Tag?
+  mut value_after : Bool
+  mut quote : UInt16?
+  mut parens : Int32
+  mut brackets : Int32
 }
 
 ///|

@@ -11,11 +11,11 @@ priv struct Block {
 }
 
 ///|
-pub struct State {
-  priv indent_unit : Int32
-  priv mut in_comment : Bool
-  priv mut block : Block
-  priv mut indented : Int32
+struct State {
+  indent_unit : Int32
+  mut in_comment : Bool
+  mut block : Block
+  mut indented : Int32
 }
 
 ///|

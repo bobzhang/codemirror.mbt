@@ -20,33 +20,33 @@ fn attrs_nest(c : UInt16?) -> UInt16? {
 
 ///|
 /// Pug scanner with host-provided JavaScript and filter states.
-pub struct PugState[T] {
-  priv fresh_js : () -> T
-  priv resolve : (String) -> ((Int32) -> T)?
-  priv steps : Array[(Stream[T], PugState[T]) -> String?]
-  priv mut java_script_line : Bool
-  priv mut java_script_line_excludes_colon : Bool
-  priv mut java_script_arguments : Bool
-  priv mut java_script_arguments_depth : Int32
-  priv mut is_interpolating : Bool
-  priv mut interpolation_nesting : Int32
-  priv mut js_state : T
-  priv mut rest_of_line : String
-  priv mut is_each : Bool
-  priv mut last_tag : String
-  priv mut script_type : String
-  priv mut is_attrs : Bool
-  priv mut attrs_nest : Array[UInt16]
-  priv mut in_attribute_name : Bool
-  priv mut attribute_is_type : Bool
-  priv mut boundary : @javascript.ExpressionBoundary
-  priv mut indent_of : Int32
-  priv mut indent_token : String?
-  priv mut inner_mode : ((Int32) -> T)?
-  priv mut inner_state : T?
-  priv mut inner_mode_for_line : Bool
+struct PugState[T] {
+  fresh_js : () -> T
+  resolve : (String) -> ((Int32) -> T)?
+  steps : Array[(Stream[T], PugState[T]) -> String?]
+  mut java_script_line : Bool
+  mut java_script_line_excludes_colon : Bool
+  mut java_script_arguments : Bool
+  mut java_script_arguments_depth : Int32
+  mut is_interpolating : Bool
+  mut interpolation_nesting : Int32
+  mut js_state : T
+  mut rest_of_line : String
+  mut is_each : Bool
+  mut last_tag : String
+  mut script_type : String
+  mut is_attrs : Bool
+  mut attrs_nest : Array[UInt16]
+  mut in_attribute_name : Bool
+  mut attribute_is_type : Bool
+  mut boundary : @javascript.ExpressionBoundary
+  mut indent_of : Int32
+  mut indent_token : String?
+  mut inner_mode : ((Int32) -> T)?
+  mut inner_state : T?
+  mut inner_mode_for_line : Bool
   /// Not part of the original's State (so not copied).
-  priv mut mixin_call_after : Bool
+  mut mixin_call_after : Bool
 }
 
 ///|
