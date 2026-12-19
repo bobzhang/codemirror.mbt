@@ -4,6 +4,19 @@ fn canonical(name : String) -> String? {
     "moonbit" | "mbt" => Some("moonbit")
     "markdown" | "md" => Some("markdown")
     "gfm" => Some("gfm")
+    "asn1" | "asn.1" => Some("asn1")
+    "dtd" => Some("dtd")
+    "ebnf" => Some("ebnf")
+    "pegjs" | "peggy" => Some("pegjs")
+    "idl" => Some("idl")
+    "webidl" | "web-idl" => Some("webidl")
+    "ttcn" | "ttcn3" | "ttcnpp" => Some("ttcn")
+    "ttcn-cfg" => Some("ttcn-cfg")
+    "mscgen" | "msc" => Some("mscgen")
+    "xu" => Some("xu")
+    "msgenny" => Some("msgenny")
+    "tiddlywiki" => Some("tiddlywiki")
+    "tiki" | "tikiwiki" => Some("tiki")
     "haskell" | "hs" => Some("haskell")
     "haskell-literate" | "lhs" => Some("haskell-literate")
     "elm" => Some("elm")
@@ -159,6 +172,19 @@ pub fn tokenizer(name : String) -> @syntax.Tokenizer? {
     "perl" => @perl.mode().tokenizer()
     "php" => @php.mode().tokenizer()
     "markdown" => @markdown.mode(resolve=tokenizer).tokenizer()
+    "asn1" => @asn1.mode().tokenizer()
+    "dtd" => @dtd.mode().tokenizer()
+    "ebnf" => @ebnf.mode().tokenizer()
+    "pegjs" => @pegjs.mode(resolve=tokenizer).tokenizer()
+    "idl" => @idl.mode().tokenizer()
+    "webidl" => @webidl.mode().tokenizer()
+    "ttcn" => @ttcn.mode().tokenizer()
+    "ttcn-cfg" => @ttcn_cfg.mode().tokenizer()
+    "mscgen" => @mscgen.mode().tokenizer()
+    "xu" => @mscgen.mode(dialect=Xu).tokenizer()
+    "msgenny" => @mscgen.mode(dialect=Msgenny).tokenizer()
+    "tiddlywiki" => @tiddlywiki.mode().tokenizer()
+    "tiki" => @tiki.mode().tokenizer()
     "apl" => @apl.mode().tokenizer()
     "brainfuck" => @brainfuck.mode().tokenizer()
     "forth" => @forth.mode().tokenizer()
@@ -268,7 +294,9 @@ pub fn tokenizer(name : String) -> @syntax.Tokenizer? {
 ///|
 /// The names `tokenizer` accepts.
 pub let names : ReadOnlyArray[String] = [
-  "moonbit", "mbt", "markdown", "md", "gfm", "haskell", "hs", "haskell-literate",
+  "moonbit", "mbt", "markdown", "md", "gfm", "asn1", "asn.1", "dtd", "ebnf", "pegjs",
+  "peggy", "idl", "webidl", "web-idl", "ttcn", "ttcn3", "ttcnpp", "ttcn-cfg", "mscgen",
+  "msc", "xu", "msgenny", "tiddlywiki", "tiki", "tikiwiki", "haskell", "hs", "haskell-literate",
   "lhs", "elm", "ocaml", "mllike", "ml", "fsharp", "f#", "sml", "erlang", "erl",
   "clojure", "clj", "cljs", "cljc", "edn", "scheme", "scm", "commonlisp", "common-lisp",
   "lisp", "cl", "julia", "jl", "r", "rscript", "apl", "brainfuck", "bf", "forth",

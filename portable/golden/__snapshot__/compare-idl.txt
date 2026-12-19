@@ -1,0 +1,21 @@
+idl: 73 of 100 non-blank units agree, 27 differ
+
+type+builtin -> function+builtin: 12 units in 3 runs
+  L3:3 "print"
+  L4:7 "sin"
+  L6:5 "plot"
+
+(gap) -> punctuation: 6 units in 6 runs
+  L2:10 ","
+  L3:8 ","
+  L3:27 ","
+  L4:10 "("
+  L4:12 ")"
+  L6:9 ","
+
+variable -> function+declaration: 5 units in 1 runs
+  L2:5 "hello"
+
+string -> escape: 4 units in 2 runs
+  L3:17 "''"
+  L3:24 "''"

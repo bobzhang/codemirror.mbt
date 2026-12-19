@@ -1,0 +1,46 @@
+webidl: 117 of 229 non-blank units agree, 112 differ
+
+type -> type+builtin: 53 units in 9 runs
+  L4:13 "unsigned"
+  L4:22 "long"
+  L5:22 "DOMString"
+  L6:3 "void"
+  L6:19 "boolean"
+  L6:37 "any"
+  ...
+
+type+builtin -> meta: 18 units in 2 runs
+  L2:2 "Constructor"
+  L2:15 "Exposed"
+
+(gap) -> punctuation: 15 units in 13 runs
+  L2:1 "["
+  L2:13 ","
+  L2:29 "]"
+  L3:21 "{"
+  L4:28 ";"
+  L5:37 ";"
+  ...
+
+variable -> type: 9 units in 3 runs
+  L3:17 "Bar"
+  L12:1 "Foo"
+  L12:16 "Baz"
+
+variable+declaration -> type+declaration: 8 units in 2 runs
+  L3:11 "Foo"
+  L11:24 "Longs"
+
+(gap) -> operator: 3 units in 1 runs
+  L6:40 "..."
+
+operator -> punctuation: 3 units in 3 runs
+  L3:15 ":"
+  L11:17 "<"
+  L11:22 ">"
+
+variable -> variable+declaration+readonly: 2 units in 1 runs
+  L7:16 "PI"
+
+variable -> function+declaration: 1 units in 1 runs
+  L6:8 "f"

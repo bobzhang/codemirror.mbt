@@ -1,0 +1,28 @@
+ttcn: 143 of 189 non-blank units agree, 46 differ
+
+variable+declaration -> function+builtin: 19 units in 3 runs
+  L7:16 "start"
+  L8:7 "send"
+  L9:5 "setverdict"
+
+variable+builtin+readonly -> meta: 14 units in 1 runs
+  L12:3 "#define X %macro"
+
+string -> variable+builtin+readonly: 4 units in 1 runs
+  L9:16 "pass"
+
+variable -> meta+declaration: 3 units in 1 runs
+  L2:8 "Foo"
+
+variable -> function+declaration: 2 units in 1 runs
+  L5:12 "tc"
+
+variable -> variable+declaration: 2 units in 2 runs
+  L6:17 "i"
+  L7:11 "t"
+
+punctuation -> operator: 1 units in 1 runs
+  L6:19 ":"
+
+variable -> type+declaration: 1 units in 1 runs
+  L3:15 "R"

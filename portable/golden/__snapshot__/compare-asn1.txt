@@ -1,0 +1,52 @@
+asn1: 149 of 251 non-blank units agree, 102 differ
+
+variable+builtin+readonly -> keyword: 26 units in 3 runs
+  L4:24 "OPTIONAL"
+  L5:20 "DEFAULT"
+  L10:7 "OBJECT-TYPE"
+
+type -> keyword: 13 units in 2 runs
+  L1:22 "AUTOMATIC"
+  L1:32 "TAGS"
+
+variable -> string: 13 units in 3 runs
+  L14:9 "foo"
+  L15:3 "ACTIONS"
+  L15:11 "GET"
+
+punctuation -> operator: 9 units in 3 runs
+  L1:37 "::="
+  L3:7 "::="
+  L6:18 "::="
+
+type -> string: 8 units in 1 runs
+  L15:19 "IMPLICIT"
+
+variable -> meta+declaration: 8 units in 1 runs
+  L1:1 "MyModule"
+
+punctuation -> string: 7 units in 5 runs
+  L14:3 "::="
+  L14:7 "{"
+  L14:15 "}"
+  L15:15 "["
+  L15:17 "]"
+
+comment -> variable+builtin+readonly: 7 units in 1 runs
+  L12:12 "current"
+
+keyword -> string: 3 units in 1 runs
+  L16:1 "END"
+
+variable -> type+declaration: 3 units in 1 runs
+  L3:3 "Rec"
+
+number -> string: 2 units in 2 runs
+  L14:13 "1"
+  L15:16 "3"
+
+number -> operator: 2 units in 1 runs
+  L4:17 ".."
+
+string -> variable: 1 units in 1 runs
+  L13:25 "q"
