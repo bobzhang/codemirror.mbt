@@ -1,0 +1,31 @@
+twig: 119 of 151 non-blank units agree, 32 differ
+
+(gap) -> punctuation: 10 units in 8 runs
+  L6:1 "<"
+  L6:5 ">"
+  L6:13 "</"
+  L6:18 ">"
+  L7:11 "<"
+  L7:13 ">"
+  ...
+
+(gap) -> tag: 8 units in 4 runs
+  L6:2 "div"
+  L6:15 "div"
+  L7:12 "b"
+  L7:17 "b"
+
+variable -> function: 5 units in 1 runs
+  L2:16 "upper"
+
+variable -> property: 4 units in 1 runs
+  L2:11 "name"
+
+variable -> number: 2 units in 1 runs
+  L4:18 "10"
+
+variable -> operator: 2 units in 1 runs
+  L4:16 ".."
+
+variable -> punctuation: 1 units in 1 runs
+  L2:10 "."

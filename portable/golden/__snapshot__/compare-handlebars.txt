@@ -1,0 +1,43 @@
+handlebars: 126 of 170 non-blank units agree, 44 differ
+
+(gap) -> punctuation: 12 units in 10 runs
+  L1:1 "<"
+  L1:21 ">"
+  L2:20 "|"
+  L2:22 "|"
+  L2:25 "<"
+  L2:27 ">"
+  ...
+
+(gap) -> tag: 8 units in 4 runs
+  L1:2 "div"
+  L2:26 "b"
+  L2:35 "b"
+  L3:3 "div"
+
+(gap) -> attribute: 5 units in 1 runs
+  L1:6 "class"
+
+variable -> attribute: 5 units in 2 runs
+  L6:15 "name"
+  L6:24 "n"
+
+variable -> variable+builtin+readonly: 4 units in 1 runs
+  L8:20 "null"
+
+(gap) -> variable: 3 units in 1 runs
+  L7:6 "raw"
+
+(gap) -> string: 2 units in 2 runs
+  L1:12 """
+  L1:20 """
+
+variable -> keyword: 2 units in 1 runs
+  L2:17 "as"
+
+variable+builtin+readonly -> operator: 2 units in 2 runs
+  L6:19 "="
+  L6:25 "="
+
+(gap) -> operator: 1 units in 1 runs
+  L1:11 "="

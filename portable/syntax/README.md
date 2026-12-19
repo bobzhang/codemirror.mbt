@@ -2,8 +2,8 @@
 
 One highlighting engine for codemirror.mbt and openseek's code viewer. A
 language is a pure line function over its own immutable state, and its output
-is typed tokens with gaps between them. It has the core, 112 native language
-packages ported from CodeMirror's modes (157 languages under 285 names), a
+is typed tokens with gaps between them. It has the core, 120 native language
+packages ported from CodeMirror's modes (165 languages under 299 names), a
 comparison with CodeMirror's output, a re-tokenizing check and a benchmark.
 The 121 CodeMirror modes in `../modes` are unchanged.
 
@@ -13,6 +13,7 @@ The 121 CodeMirror modes in `../modes` are unchanged.
 | `syntax/moonbit` | MoonBit as a `Mode[State]`; a `// language = <name>` comment highlights the next `#\|` block in that language |
 | `syntax/markdown` | Markdown and GFM as a `Mode[State]`, with fenced languages and one line of lookahead |
 | `syntax/<language>` | One package per language: its `mode(...)`, and `languages()` describing it for a `Registry` |
+| `syntax/template` | What the template languages share: the HTML base they embed, and the engine of the `{{ }}`/`{% %}` family; see its README |
 | `syntax/languages` | `all()`, every native language, and `tokenizer(name)` and `names()` over them |
 | `syntax/benchmark` | `moon bench -p bobzhang/codemirror-lang/syntax/benchmark --release` |
 
