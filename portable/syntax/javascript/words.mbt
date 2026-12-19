@@ -99,7 +99,14 @@ fn Lexer::word(self : Lexer, end : Int32) -> Unit {
   let arrow = line[skip_spaces(line, end):] is ['=', '>', ..]
   let tag = if arrow { declaration } else if call { function } else { variable }
   self.emit(end, tag)
-  self.prev = Operand
+  self.prev = if self.prev is Start &&
+    self.top() is (None | Some(Block)) &&
+    after == Some(':') {
+    // A label: the `:` after it leaves a statement start.
+    Start
+  } else {
+    Operand
+  }
 }
 
 ///|
@@ -287,10 +294,18 @@ fn Lexer::keyword(self : Lexer, word : StringView, end : Int32) -> Bool {
   let prev = self.prev
   match special {
     Function => {
+      if prev is (Expr | Arrow) {
+        self.push(Expression)
+      }
       self.decl = FunctionName
       self.prev = Signature
     }
-    Class => self.decl = ClassName
+    Class => {
+      if prev is (Expr | Arrow) {
+        self.push(Expression)
+      }
+      self.decl = ClassName
+    }
     Binding => {
       self.decl = Binding(self.depth())
       self.prev = Expr
@@ -348,7 +363,12 @@ fn Lexer::keyword(self : Lexer, word : StringView, end : Int32) -> Bool {
       self.decl = NoDecl
       self.prev = Expr
     }
-    Operator => self.prev = Expr
+    Operator => {
+      if word == "case" {
+        self.decl = Case(self.depth(), 0)
+      }
+      self.prev = Expr
+    }
     Control => self.prev = Start
     Catch => self.prev = Signature
     Statement => self.prev = Start

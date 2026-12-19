@@ -3316,7 +3316,7 @@ let pug_js_text : String =
   #|+m(`a ${
   #|  b / 2
   #|} c`, /x\//)
-  #|p #{a
+  #|#{a
   #|  / 2}
   #|case x
   #|  when a ? b : c: p ok
@@ -3331,15 +3331,15 @@ test "pug re-tokenizes JavaScript arguments, interpolations and when" {
     (1, 2, "  {b: 1}.b / {"),
     // Arguments that close before the template ends.
     (2, 3, "} c`)"),
-    // An interpolation left open.
-    (3, 4, "p #{a ? {"),
+    // An interpolation left open, in an object.
+    (3, 4, "#{a ? {"),
     // A when whose expression gains a colon of its own.
     (6, 7, "  when a ? b : c ? d : e: p ok"),
   ])
   debug_inspect(
     counts,
     content=(
-      #|[3, 8, 2, 2, 2]
+      #|[3, 8, 2, 6, 2]
     ),
   )
 }

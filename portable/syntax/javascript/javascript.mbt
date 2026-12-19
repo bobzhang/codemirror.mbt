@@ -45,7 +45,7 @@ pub let initial : State = {
 ///|
 /// The state for a JSX expression container, after its `{`: `run` stops at
 /// the `}` that closes it. The same as `expression(Brace)`.
-pub let hole : State = expression(Brace)
+pub let hole : State = embedded(Brace)
 
 ///|
 /// The delimiter that ends an expression embedded in another language.
@@ -66,6 +66,21 @@ pub(all) enum Delimiter {
 /// template strings, regular expressions and comments the expression opens.
 /// The host reads the delimiter itself.
 pub fn expression(until : Delimiter) -> State {
+  match until {
+    Brace => hole
+    Paren => paren
+    Colon => colon
+  }
+}
+
+///|
+let paren : State = embedded(Paren)
+
+///|
+let colon : State = embedded(Colon)
+
+///|
+fn embedded(until : Delimiter) -> State {
   { ..initial, stack: @list.List([Hole(until, 0)]), prev: Expr, }
 }
 
@@ -144,6 +159,9 @@ priv enum Frame {
   /// An embedded expression up to its delimiter, with the number of
   /// ternary `?` still waiting for their `:`.
   Hole(Delimiter, Int32)
+  /// A function or class expression, below its parameters and body: the
+  /// body's `}` leaves an operand.
+  Expression
 }
 
 ///|
@@ -199,6 +217,9 @@ priv enum Decl {
   Import
   /// In an `export` clause, before `from`.
   Export
+  /// After `case` at this stack depth, with the number of ternary `?`
+  /// still waiting for their `:`: the next `:` ends the label.
+  Case(Int32, Int32)
 }
 
 ///|

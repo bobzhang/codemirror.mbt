@@ -47,6 +47,9 @@ Not copied from CodeMirror:
   template literal over lines, and in `#{/a\//}` after JavaScript that
   left its state where a division would follow (it never reset that
   state).
+- `+m(name = ...)` passes named attributes only for a lone `=`: CodeMirror
+  also took `+m(x => f(x))` and `+m(a == b)` for attributes, and read the
+  rest by attribute rules.
 
 JavaScript's lexer reads a `/` after the `)` of `if (...)`, `while (...)`
 or `for (...)` as a division, as it does in a JavaScript file, so

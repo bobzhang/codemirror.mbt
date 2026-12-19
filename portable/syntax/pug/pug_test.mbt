@@ -529,3 +529,91 @@ test "a line may hold several embedded expressions" {
     ),
   )
 }
+
+///|
+test "JavaScript ends arguments and interpolations after statements" {
+  // Each line after JavaScript is Pug again.
+  inspect(
+    show(
+      (
+        #|+m(() => { switch (x) { case 1: { return /a\//.test(s) } } })
+        #|p after
+        #|+m(() => { label: { return /a\// } })
+        #|p after
+        #|#{String.raw`\u{`}
+        #|p after
+        #|#{class { static valueOf() { return 6 } } / 2} m/s
+        #|p after
+        #|#{function () { return 6 } / 2}
+        #|p after
+      ),
+    ),
+    content=(
+      #|1|[variable +m][punctuation (()] [operator =>] [punctuation {] [keyword switch] [punctuation (][variable x][punctuation )] [punctuation {] [keyword case] [number 1][punctuation :] [punctuation {] [keyword return] [regexp /a\//][punctuation .][function test][punctuation (][variable s][punctuation )] [punctuation }] [punctuation }] [punctuation })]
+      #|2|[tag p][string  after]
+      #|3|[variable +m][punctuation (()] [operator =>] [punctuation {] [variable label][punctuation :] [punctuation {] [keyword return] [regexp /a\//] [punctuation }] [punctuation })]
+      #|4|[tag p][string  after]
+      #|5|[punctuation #{][variable String][punctuation .][property raw][string `][escape \u][string {`][punctuation }]
+      #|6|[tag p][string  after]
+      #|7|[punctuation #{][keyword class] [punctuation {] [keyword static] [function+declaration valueOf][punctuation ()] [punctuation {] [keyword return] [number 6] [punctuation }] [punctuation }] [operator /] [number 2][punctuation }][string  m/s]
+      #|8|[tag p][string  after]
+      #|9|[punctuation #{][keyword function] [punctuation ()] [punctuation {] [keyword return] [number 6] [punctuation }] [operator /] [number 2][punctuation }]
+      #|10|[tag p][string  after]
+      #|
+    ),
+  )
+}
+
+///|
+test "JavaScript never reads past when's colon" {
+  // Lookahead stops at the colon, and a non-breaking space is a space.
+  inspect(
+    show(
+      (
+        #|case y
+        #|  when ([/a\//].length): p a => b
+        #|  when (x): p a => b
+        #|  when typeof /:/.source: p ok
+        #|p after
+      ),
+    ),
+    content=(
+      #|1|[keyword case] [variable y]
+      #|2|  [keyword when] [punctuation ([][regexp /a\//][punctuation ].][property length][punctuation ):] [tag p][string  a => b]
+      #|3|  [keyword when] [punctuation (][variable x][punctuation ):] [tag p][string  a => b]
+      #|4|  [keyword when] [keyword typeof] [regexp /:/][punctuation .][property source][punctuation :] [tag p][string  ok]
+      #|5|[tag p][string  after]
+      #|
+    ),
+  )
+}
+
+///|
+test "mixin arguments with => or == are JavaScript" {
+  // Named attributes need a lone `=`; JavaScript finds the `)` an attribute value ends at.
+  inspect(
+    show(
+      (
+        #|+m(x => /\(/.test(x))
+        #|p after
+        #|+m(a == b)
+        #|p after
+        #|+m(x=1)
+        #|p after
+        #|a(x=/\(/.test(y))
+        #|p after
+      ),
+    ),
+    content=(
+      #|1|[variable +m][punctuation (][variable+declaration x] [operator =>] [regexp /\(/][punctuation .][function test][punctuation (][variable x][punctuation ))]
+      #|2|[tag p][string  after]
+      #|3|[variable +m][punctuation (][variable a] [operator ==] [variable b][punctuation )]
+      #|4|[tag p][string  after]
+      #|5|[variable +m][punctuation (][attribute x][operator =][number 1][punctuation )]
+      #|6|[tag p][string  after]
+      #|7|[tag a][punctuation (][attribute x][operator =][regexp /\(/][punctuation .][function test][punctuation (][variable y][punctuation ))]
+      #|8|[tag p][string  after]
+      #|
+    ),
+  )
+}

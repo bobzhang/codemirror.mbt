@@ -14,7 +14,8 @@ line ended there. Reading ahead, it sees the next line only up to the end
 tag, and nothing when the element ends on the current line, so no line
 outside the element decides how its content reads (the native Stylus
 looks at the next line's indentation to tell a selector from a
-declaration). CodeMirror's languages did not read ahead at all.
+declaration). CodeMirror's CSS, JavaScript and Stylus, the languages
+`htmlmixed` embeds, did not read ahead.
 `language(name, attributes)` is CodeMirror's table:
 
 - `script` is JavaScript when `lang` contains `javascript` or `babel`, or

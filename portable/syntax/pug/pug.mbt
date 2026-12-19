@@ -331,21 +331,24 @@ fn Line::open_block(self : Line, name : String?) -> Unit {
 }
 
 ///|
-/// JavaScript over `pos..end` from `state`.
+/// JavaScript over `pos..end` from `state`, and where it stopped before
+/// the delimiter that ends an `expression`, if it did.
 fn Line::js(
   self : Line,
   end : Int32,
   state : @javascript.State,
-) -> @javascript.State {
-  let next = @javascript.run(
-      JavaScript,
-      self.text[:end],
-      self.pos,
-      state,
-      self.sink,
-    ).0
-  self.pos = end
-  next
+) -> (@javascript.State, Int32?) {
+  match
+    @javascript.run(JavaScript, self.text[:end], self.pos, state, self.sink) {
+    (next, Hole(at)) => {
+      self.pos = at
+      (next, Some(at))
+    }
+    (next, _) => {
+      self.pos = end
+      (next, None)
+    }
+  }
 }
 
 ///|
@@ -410,19 +413,18 @@ fn Line::token(self : Line) -> Unit {
   if self.js_line {
     if self.js_line_colon {
       // `when`'s expression, up to its `:`, which the next token reads.
+      self.js_line = false
+      self.js_line_colon = false
       let colon = @javascript.expression(Colon)
       match @javascript.run(JavaScript, text, pos, colon, self.sink) {
-        (_, Hole(at)) if at == pos => {
-          self.js_line = false
-          self.js_line_colon = false
-        }
         (_, Hole(at)) => {
           self.pos = at
-          return
+          if at > pos {
+            return
+          }
         }
         _ => {
           self.pos = n
-          self.js_line = false
           return
         }
       }
@@ -653,7 +655,10 @@ fn Line::start_arguments(self : Line) -> Unit {
     let start = self.run_of(pos + 1, c => c == ' ')
     let name = self.run_of(start, c => is_word(c) || c == '-')
     let after = self.run_of(name, c => c == ' ')
-    if name > start && after < text.length() && text[after] == '=' {
+    // `=>` and `==` are JavaScript.
+    if name > start &&
+      text[after:] is ['=', ..] &&
+      !(text[after + 1:] is ['=' | '>', ..]) {
       return
     }
   }
@@ -711,9 +716,16 @@ fn Line::attributes(self : Line, value : Value?) -> Unit {
     match value {
       Some(v) => {
         let (end, next, stop) = scan_value(text, pos, v)
-        let js = self.js(end, v.js)
+        let (js, hole) = self.js(end, v.js)
         if v.is_type {
-          self.script_type(text[pos:end])
+          self.script_type(text[pos:self.pos])
+        }
+        if hole is Some(close) {
+          // JavaScript found the `)` that ends the attributes, inside what
+          // Pug's rules took for a bracket of the value.
+          self.push(close + 1, punctuation)
+          self.construct = NoConstruct
+          return
         }
         match stop {
           Continue => {

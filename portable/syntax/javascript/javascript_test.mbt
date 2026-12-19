@@ -288,3 +288,118 @@ test "an embedded expression stops before its delimiter" {
     content="stop 9; stop 9; stop 17; stop 6; ",
   )
 }
+
+///|
+test "review: a block after case, default or a label" {
+  inspect(
+    show(
+      (
+        #|switch (x) {
+        #|  case a ? 1 : 2: { return /a/ }
+        #|  default: { return /b/ }
+        #|}
+        #|outer: { break outer }
+      ),
+    ),
+    content=(
+      #|1|[keyword switch] [punctuation (][variable x][punctuation )] [punctuation {]
+      #|2|  [keyword case] [variable a] [operator ?] [number 1] [punctuation :] [number 2][punctuation :] [punctuation {] [keyword return] [regexp /a/] [punctuation }]
+      #|3|  [keyword default][punctuation :] [punctuation {] [keyword return] [regexp /b/] [punctuation }]
+      #|4|[punctuation }]
+      #|5|[variable outer][punctuation :] [punctuation {] [keyword break] [variable outer] [punctuation }]
+      #|
+    ),
+  )
+}
+
+///|
+test "review: a code point escape holds only hex digits" {
+  inspect(
+    show(
+      (
+        #|String.raw`\u{`; x / 2
+        #|'\u{1F600}' + `\u{41}`
+      ),
+    ),
+    content=(
+      #|1|[variable String][punctuation .][property raw][string `][escape \u][string {`][punctuation ;] [variable x] [operator /] [number 2]
+      #|2|[string '][escape \u{1F600}][string '] [operator +] [string `][escape \u{41}][string `]
+      #|
+    ),
+  )
+}
+
+///|
+test "review: division after a function or class expression" {
+  inspect(
+    show(
+      (
+        #|x = class { m() {} } / 2
+        #|y = function () { return 6 } / 2
+        #|function f() {}
+        #|/re/.test(s)
+      ),
+    ),
+    content=(
+      #|1|[variable x] [operator =] [keyword class] [punctuation {] [function+declaration m][punctuation ()] [punctuation {}] [punctuation }] [operator /] [number 2]
+      #|2|[variable y] [operator =] [keyword function] [punctuation ()] [punctuation {] [keyword return] [number 6] [punctuation }] [operator /] [number 2]
+      #|3|[keyword function] [function+declaration f][punctuation ()] [punctuation {}]
+      #|4|[regexp /re/][punctuation .][function test][punctuation (][variable s][punctuation )]
+      #|
+    ),
+  )
+}
+
+///|
+test "review: a non-breaking space ends a name" {
+  inspect(
+    show(
+      (
+        #|typeof /a/
+        #|a﻿/ 2
+      ),
+    ),
+    content=(
+      #|1|[keyword typeof] [regexp /a/]
+      #|2|[variable a]﻿[operator /] [number 2]
+      #|
+    ),
+  )
+}
+
+///|
+test "review: a colon after parentheses is no return type in JavaScript" {
+  inspect(
+    show(
+      (
+        #|c ? (x) : y => z
+        #|case (x): y => z
+      ),
+    ),
+    content=(
+      #|1|[variable c] [operator ?] [punctuation (][variable x][punctuation )] [punctuation :] [variable+declaration y] [operator =>] [variable z]
+      #|2|[keyword case] [punctuation (][variable x][punctuation ):] [variable+declaration y] [operator =>] [variable z]
+      #|
+    ),
+  )
+}
+
+///|
+test "review: a return type ends at a bracket it did not open" {
+  inspect(
+    show(
+      (
+        #|f((x): T)
+        #|const g = (x): number => x
+        #|h((x): { a: () => void } => x)
+      ),
+      dialect=TypeScript,
+    ),
+    content=(
+      #|1|[function f][punctuation ((][variable x][punctuation ):] [variable T][punctuation )]
+      #|2|[keyword const] [variable+declaration g] [operator =] [punctuation (][variable+declaration x][punctuation ):] [type+builtin number] [operator =>] [variable x]
+      #|3|[function h][punctuation ((][variable+declaration x][punctuation ):] [punctuation {] [property a][punctuation :] [punctuation ()] [operator =>] [type+builtin void] [punctuation }] [operator =>] [variable x][punctuation )]
+      #|
+    ),
+  )
+}
