@@ -33,10 +33,6 @@ pub fn mode(typescript~ : Bool = false) -> @syntax.Mode[State] {
 }
 
 ///|
-/// The JSX mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
 /// The state between two lines.
 #derive(Eq, Hash, Debug)
 struct State {

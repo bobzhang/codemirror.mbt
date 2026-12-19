@@ -54,7 +54,10 @@ pub struct Tokenizer {
 ///|
 /// Erase the state type of `mode`. Each state the mode returns is interned
 /// in a table owned by the new tokenizer, so equal states get the same id.
-/// The table only grows: it holds every distinct state seen so far.
+/// The table only grows: it holds every distinct state seen so far, and it
+/// is freed with the tokenizer. A long-lived editor should give each
+/// document its own tokenizer, as `@languages.tokenizer` does, rather than
+/// share one for good.
 pub fn[S : Eq + Hash] Mode::tokenizer(self : Mode[S]) -> Tokenizer {
   let ids : Map[S, Int32] = Map([])
   let states : Array[S] = []
@@ -99,9 +102,17 @@ pub fn Tokenizer::tokenize_line(
   sink : TokenSink,
 ) -> TokenizerState {
   let limit = sink.limit
+  let own = sink.own
+  let line_end = sink.line_end
   sink.limit = if self.lookahead < limit { self.lookahead } else { limit }
+  sink.own = self.lookahead
+  // An embedded line ends no later than its host's.
+  let end = sink.base + line.length()
+  sink.line_end = if end < line_end { end } else { line_end }
   let next = (self.run)(line, state, sink)
   sink.limit = limit
+  sink.own = own
+  sink.line_end = line_end
   next
 }
 
@@ -113,14 +124,16 @@ pub fn Tokenizer::state_count(self : Tokenizer) -> Int32 {
 
 ///|
 /// Tokenize `lines` from `state`. Returns the tokens of each line and the
-/// state at the start of each line, plus one for the end.
+/// state at the start of each line, plus one for the end. The mode's
+/// mistakes are handled as `on_mistake` says.
 pub fn Tokenizer::tokenize_lines(
   self : Tokenizer,
   lines : ArrayView[StringView],
+  on_mistake : OnMistake,
   state~ : TokenizerState = self.initial,
 ) -> (Array[Array[Token]], Array[TokenizerState]) {
   let mut current = 0
-  let sink = TokenSink::new(next_line=n => lines.get(current + n))
+  let sink = TokenSink::new(on_mistake, next_line=n => lines.get(current + n))
   let tokens = Array(capacity=lines.length())
   let states = Array(capacity=lines.length() + 1)
   let mut state = state
@@ -135,12 +148,14 @@ pub fn Tokenizer::tokenize_lines(
 }
 
 ///|
-/// Tokenize a whole document, split with `lines`.
+/// Tokenize a whole document, split with `lines`, for tests and tools: it
+/// aborts on a mode's mistakes. An editor uses `tokenize_lines` or
+/// `tokenize_line` with `OnMistake::Repair`.
 pub fn Tokenizer::tokenize(
   self : Tokenizer,
   text : String,
 ) -> Array[Array[Token]] {
-  self.tokenize_lines(lines(text)[:]).0
+  self.tokenize_lines(lines(text)[:], Abort).0
 }
 
 ///|

@@ -96,7 +96,7 @@ test "review: escape before an unpaired high surrogate" {
   text.write_char((0xD800).unsafe_to_char())
   let line = text.to_string()
   // Tokens must stay inside the line.
-  let tokens = @javascript.tokenizer.tokenize(line)[0]
+  let tokens = @javascript.mode().tokenizer().tokenize(line)[0]
   inspect(tokens.iter().all(t => t.end <= line.length()), content="true")
 }
 

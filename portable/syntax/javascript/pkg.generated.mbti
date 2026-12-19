@@ -15,8 +15,6 @@ pub fn mode(dialect? : Dialect) -> @syntax.Mode[State]
 
 pub fn run(Dialect, StringView, Int32, State, @syntax.TokenSink, jsx? : Bool) -> (State, Stop)
 
-pub let tokenizer : @syntax.Tokenizer
-
 // Errors
 
 // Types and methods

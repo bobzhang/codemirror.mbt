@@ -31,10 +31,6 @@ pub fn mode(dialect~ : Dialect = JavaScript) -> @syntax.Mode[State] {
 }
 
 ///|
-/// The JavaScript mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
 /// The state at the start of a document.
 pub let initial : State = {
   comment: NoComment,
