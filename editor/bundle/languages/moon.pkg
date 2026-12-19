@@ -17,6 +17,12 @@ import {
   "bobzhang/codemirror-lang/syntax/shell",
   "bobzhang/codemirror-lang/syntax/toml",
   "bobzhang/codemirror-lang/syntax/dockerfile",
+  "bobzhang/codemirror-lang/syntax/htmlmixed",
+  "bobzhang/codemirror-lang/syntax/vue",
+  "bobzhang/codemirror-lang/syntax/pug",
+  "bobzhang/codemirror-lang/syntax/slim",
+  "bobzhang/codemirror-lang/syntax/ruby",
+  "bobzhang/codemirror-lang/syntax/yaml_frontmatter",
 }
 
 supported_targets = "js+native+wasm-gc"
