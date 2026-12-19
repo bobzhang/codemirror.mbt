@@ -63,14 +63,31 @@ fn is_ident_start(c : UInt16) -> Bool {
 }
 
 ///|
+/// Names, like their first character, include no character `is_space`
+/// skips.
 fn is_ident_char(c : UInt16) -> Bool {
   c is ('a'..<='z' | 'A'..<='Z' | '0'..<='9' | '_' | '$') ||
   (c >= 0x80 && !is_space(c))
 }
 
 ///|
+/// ECMAScript's white space, and the line terminators a line can hold
+/// (U+2028 and U+2029).
 fn is_space(c : UInt16) -> Bool {
-  c is (' ' | '\t' | '\u{a0}' | '\u{feff}')
+  c
+  is (' '
+  | '\t'
+  | '\u{0b}'
+  | '\u{0c}'
+  | '\u{a0}'
+  | '\u{1680}'
+  | '\u{2000}'..<='\u{200a}'
+  | '\u{2028}'
+  | '\u{2029}'
+  | '\u{202f}'
+  | '\u{205f}'
+  | '\u{3000}'
+  | '\u{feff}')
 }
 
 ///|

@@ -19,7 +19,9 @@ a template literal's `${...}` or a ternary's `:` is read as JavaScript reads
 it, on any line. An attribute value ends by Pug's rules, which this lexer
 does not know (`a(x=f(y) disabled=true)` ends `x`'s value at the space
 before a name): the matching bracket, or a name or string after a complete
-value. JavaScript highlights that text as an expression. Values, arguments
+value. Brackets and quotes in strings do not count, nor in a regular
+expression, which a `/` starts where an operand may and which ends on the
+same line. JavaScript highlights that text as an expression. Values, arguments
 and interpolations may span lines.
 
 The block indented under `script.`, `style.` or a filter such as

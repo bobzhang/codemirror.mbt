@@ -615,3 +615,47 @@ test "JavaScript's lookahead stays inside an embedded expression" {
     ),
   )
 }
+
+///|
+test "any JavaScript white space ends a word" {
+  // The space after `return` is U+2003; the next line is Pug again.
+  inspect(
+    show(
+      (
+        #|+m(x => { return /a\//.test(x) })
+        #|p after
+      ),
+    ),
+    content=(
+      #|1|[variable +m][punctuation (][variable+declaration x] [operator =>] [punctuation {] [keyword return] [regexp /a\//][punctuation .][function test][punctuation (][variable x][punctuation )] [punctuation })]
+      #|2|[tag p][string  after]
+      #|
+    ),
+  )
+}
+
+///|
+test "an attribute value's regular expression may hold brackets and quotes" {
+  // Each line after the attributes is Pug again.
+  inspect(
+    show(
+      (
+        #|a(x=/\)/.test(s) title="ok") link
+        #|p after
+        #|a(x=/[)"] b/.test(s) y=1) link
+        #|p after
+        #|a(x=a / 2 y=b / 3) link
+        #|p after
+      ),
+    ),
+    content=(
+      #|1|[tag a][punctuation (][attribute x][operator =][regexp /\)/][punctuation .][function test][punctuation (][variable s][punctuation )] [attribute title][operator =][string "ok"][punctuation )][string  link]
+      #|2|[tag p][string  after]
+      #|3|[tag a][punctuation (][attribute x][operator =][regexp /[)"] b/][punctuation .][function test][punctuation (][variable s][punctuation )] [attribute y][operator =][number 1][punctuation )][string  link]
+      #|4|[tag p][string  after]
+      #|5|[tag a][punctuation (][attribute x][operator =][variable a] [operator /] [number 2] [attribute y][operator =][variable b] [operator /] [number 3][punctuation )][string  link]
+      #|6|[tag p][string  after]
+      #|
+    ),
+  )
+}

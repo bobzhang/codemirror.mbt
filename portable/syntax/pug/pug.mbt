@@ -947,6 +947,14 @@ fn scan_value(
       }
       // A postfix `++` or `--` leaves the operand complete.
       '+' | '-' if complete && i + 1 < n && text[i + 1] == c => i += 2
+      // Where an operand may start, a `/` closed on this line starts a
+      // regular expression, whose brackets and quotes do not count.
+      '/' if !complete &&
+        !(text.get(i + 1) is Some('/' | '*')) &&
+        regexp_end(text, i) is Some(end) => {
+        i = end
+        complete = true
+      }
       _ => {
         complete = false
         i += 1
@@ -963,6 +971,37 @@ fn closer(c : UInt16) -> UInt16 {
     '[' => ']'
     _ => '}'
   }
+}
+
+///|
+/// Just past the regular expression whose `/` is at `from` and its flags,
+/// if it ends on this line.
+fn regexp_end(text : StringView, from : Int32) -> Int32? {
+  let n = text.length()
+  let mut class = false
+  let mut i = from + 1
+  while i < n {
+    match text[i] {
+      '\\' => i += 2
+      '[' => {
+        class = true
+        i += 1
+      }
+      ']' => {
+        class = false
+        i += 1
+      }
+      '/' if !class => {
+        i += 1
+        while i < n && is_word(text[i]) {
+          i += 1
+        }
+        return Some(i)
+      }
+      _ => i += 1
+    }
+  }
+  None
 }
 
 ///|

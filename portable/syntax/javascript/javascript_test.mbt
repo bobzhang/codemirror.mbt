@@ -376,3 +376,20 @@ test "review: a return type that is a string with a bracket" {
     ),
   )
 }
+
+///|
+test "review: any ECMAScript white space ends a name" {
+  inspect(
+    show(
+      (
+        #|return /a/.test(x)
+        #|typeof　/b/
+      ),
+    ),
+    content=(
+      #|1|[keyword return] [regexp /a/][punctuation .][function test][punctuation (][variable x][punctuation )]
+      #|2|[keyword typeof]　[regexp /b/]
+      #|
+    ),
+  )
+}
