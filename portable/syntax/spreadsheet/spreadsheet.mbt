@@ -56,10 +56,10 @@ let constant : @syntax.Tag = variable.add(Builtin).add(Readonly)
 /// doubled quote stands for itself, and return its end.
 fn quoted(
   line : StringView,
-  start : Int,
+  start : Int32,
   tag : @syntax.Tag,
   sink : @syntax.TokenSink,
-) -> Int {
+) -> Int32 {
   let quote = line[start]
   let mut run = start
   for i = start + 1; i < line.length(); {
@@ -82,7 +82,11 @@ fn quoted(
 ///|
 /// Write the inside of a structured reference after `[` at `start` and
 /// return where it ends, after `]`. `\]` and `']` escape a bracket.
-fn structured(line : StringView, start : Int, sink : @syntax.TokenSink) -> Int {
+fn structured(
+  line : StringView,
+  start : Int32,
+  sink : @syntax.TokenSink,
+) -> Int32 {
   sink.push(start, start + 1, punctuation)
   let mut run = start + 1
   for i = start + 1; i < line.length(); {
@@ -106,7 +110,11 @@ fn structured(line : StringView, start : Int, sink : @syntax.TokenSink) -> Int {
 }
 
 ///|
-fn tokenize_line(line : StringView, _state : Unit, sink : @syntax.TokenSink) -> Unit {
+fn tokenize_line(
+  line : StringView,
+  _state : Unit,
+  sink : @syntax.TokenSink,
+) -> Unit {
   for at = 0, view = line {
     lexmatch view {
       re"^$" => break
@@ -124,17 +132,23 @@ fn tokenize_line(line : StringView, _state : Unit, sink : @syntax.TokenSink) -> 
         let end = structured(line, at, sink)
         continue end, line[end:]
       }
-      (re"^#(?:NULL!|DIV/0!|VALUE!|REF!|NAME\?|NUM!|N/A|SPILL!|CALC!|GETTING_DATA)" as s, after=rest) => {
+      (
+        re"^#(?:NULL!|DIV/0!|VALUE!|REF!|NAME\?|NUM!|N/A|SPILL!|CALC!|GETTING_DATA)" as s,
+        after=rest,
+      ) => {
         let end = at + s.length()
         sink.push(at, end, constant)
         continue end, rest
       }
-      (re"^(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+\-]?[0-9]+)?%?" as s, after=rest) => {
+      (
+        re"^(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+\-]?[0-9]+)?%?" as s,
+        after=rest,
+      ) => {
         let end = at + s.length()
         // `12abc` is no number and no name.
         let mut word = 0
         while word < rest.length() &&
-              rest[word] is ('A'..='Z' | 'a'..='z' | '0'..='9' | '_') {
+              rest[word] is ('A'..<='Z' | 'a'..<='z' | '0'..<='9' | '_') {
           word += 1
         }
         if word > 0 {
@@ -145,7 +159,10 @@ fn tokenize_line(line : StringView, _state : Unit, sink : @syntax.TokenSink) -> 
         continue end, rest
       }
       // A cell, column or row reference, absolute or not: `A1`, `$C$3`.
-      (re"^\$?[A-Za-z]{1,3}\$?[0-9]+|^\$[A-Za-z]{1,3}|^\$[0-9]+" as s, after=rest) => {
+      (
+        re"^\$?[A-Za-z]{1,3}\$?[0-9]+|^\$[A-Za-z]{1,3}|^\$[0-9]+" as s,
+        after=rest,
+      ) => {
         let end = at + s.length()
         let tag = if rest is ['!', ..] { meta } else { variable }
         sink.push(at, end, tag)

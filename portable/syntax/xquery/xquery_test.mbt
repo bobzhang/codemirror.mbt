@@ -46,7 +46,6 @@ test "sample" {
       #|16|  [tag </result>][punctuation ,]
       #|17|[keyword map] [punctuation {] [string "a"][operator :] [number 1][punctuation ,] [string "b"][operator :] [punctuation [][number 1][punctuation ,] [number 2][punctuation ,] [number 3][punctuation ]] [punctuation }]
       #|
-
     ),
   )
 }

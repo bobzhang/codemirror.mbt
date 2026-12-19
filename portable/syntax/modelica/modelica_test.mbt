@@ -34,7 +34,6 @@ test "sample" {
       #|10|  [keyword if] [variable x] [operator >] [number 0] [keyword then] [keyword connect][punctuation (][variable a][punctuation .][variable p][punctuation ,] [variable b][punctuation .][variable n][punctuation );] [keyword end] [keyword if][punctuation ;]
       #|11|[keyword end] [type Foo][punctuation ;]
       #|
-
     ),
   )
 }

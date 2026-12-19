@@ -30,7 +30,6 @@ test "sample" {
       #|8|[string "str][escape \"][string ing]
       #|9|[string   on two lines"]
       #|
-
     ),
   )
 }

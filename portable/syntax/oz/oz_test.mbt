@@ -38,8 +38,6 @@ test "sample" {
       #|12|[comment   comment */] [string "str][escape \"][string ing"] [variable+readonly 'atom'] [keyword []] [variable `Escaped Var`]
       #|13|[keyword end]
       #|
-
-
     ),
   )
 }

@@ -30,8 +30,6 @@ test "sample" {
       #|8|[punctuation }]
       #|9|[keyword on] [operator *]:TEXT:hello[operator *]:#:[punctuation {] [keyword notice] [variable+builtin $nick] Hi[operator !] [punctuation }]
       #|
-
-
     ),
   )
 }

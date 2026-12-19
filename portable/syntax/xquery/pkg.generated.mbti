@@ -1,0 +1,34 @@
+// Generated file, DON'T EDIT IT
+package "bobzhang/codemirror-lang/syntax/xquery"
+
+import {
+  "bobzhang/codemirror-lang/syntax",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/list",
+}
+
+// Values
+pub fn mode() -> @syntax.Mode[@list.List[Frame]]
+
+pub let tokenizer : @syntax.Tokenizer
+
+// Errors
+
+// Types and methods
+#derive(Eq, Hash, @debug.Debug)
+pub enum Frame {
+  Block
+  Comment(Int32)
+  Str(UInt16)
+  StartTag
+  AttributeValue(UInt16)
+  Content
+  XmlComment
+  Cdata
+  ProcessingInstruction
+}
+
+// Type aliases
+pub type State = @list.List[Frame]
+
+// Traits

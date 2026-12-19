@@ -74,3 +74,35 @@ test "compare/spreadsheet" (it : @test.Test) {
 test "compare/xquery" (it : @test.Test) {
   compare_science(it, "xquery")
 }
+
+///|
+/// Run each science mode over every golden sample, of every language, and
+/// over every suffix of every line from each state the sample reaches.
+/// `TokenSink::push` aborts on tokens out of order; this also checks that
+/// every token stays within its line.
+test "science modes survive every sample" {
+  let languages = [
+    "mathematica", "octave", "modelica", "yacas", "oz", "smalltalk", "ecl", "fcl",
+    "mirc", "nsis", "spreadsheet", "xquery",
+  ]
+  for language in languages {
+    let tokenizer = @languages.tokenizer(language).unwrap()
+    for case in all_cases {
+      let lines = @syntax.lines(case.1)
+      let (_, states) = tokenizer.tokenize_lines(lines[:])
+      let seen : Set[@syntax.TokenizerState] = Set::from_array(states)
+      let sink = @syntax.TokenSink::new()
+      for state in seen {
+        for line in lines {
+          for i in 0..<line.length() {
+            let suffix = line[i:]
+            ignore(tokenizer.tokenize_line(suffix, state, sink))
+            for token in sink.take() {
+              assert_true(token.start >= 0 && token.end <= suffix.length())
+            }
+          }
+        }
+      }
+    }
+  }
+}

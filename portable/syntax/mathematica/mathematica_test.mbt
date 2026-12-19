@@ -24,7 +24,6 @@ test "sample" {
       #|5|[function g][punctuation [][variable+declaration a][operator _][punctuation ]] [operator :=] [function+builtin Module][punctuation [{][variable y] [operator =] [variable+builtin Pi][punctuation },] [variable #1] [operator &] [operator /@] [punctuation {][variable a][punctuation ,] [variable+builtin $Version][punctuation ,] [number 2^^101][punctuation }]][operator ;] [string f::err]
       #|6|[escape \[Gamma]] [function+builtin In][punctuation [][number 1][punctuation ]] [variable list][punctuation [[][number 2][punctuation ]]] [function+builtin System`Plus][punctuation [][number 1][punctuation ,] [number 2][punctuation ]]
       #|
-
     ),
   )
 }

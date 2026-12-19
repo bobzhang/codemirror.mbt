@@ -96,7 +96,8 @@ fn tokenize_line(
       Code =>
         lexmatch view {
           re"^$" => break state
-          (re"^[ \t]+" as s, after=rest) => continue at + s.length(), rest, state
+          (re"^[ \t]+" as s, after=rest) =>
+            continue at + s.length(), rest, state
           (re"^//.*" as s, after=rest) => {
             let end = at + s.length()
             sink.push(at, end, comment)
@@ -150,7 +151,7 @@ fn tokenize_line(
             }
             let tag = if !call {
               variable
-            } else if s[0] is ('A'..='Z') {
+            } else if s[0] is ('A'..<='Z') {
               function.add(Builtin)
             } else {
               function

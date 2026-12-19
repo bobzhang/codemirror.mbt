@@ -58,5 +58,7 @@ pub fn tokenizer(name : String) -> @syntax.Tokenizer? {
 ///|
 /// The names `tokenizer` accepts.
 pub let names : ReadOnlyArray[String] = [
-  "moonbit", "mbt", "markdown", "md", "gfm", "mathematica", "nb", "wl", "wls", "octave", "matlab", "modelica", "mo", "yacas", "ys", "oz", "smalltalk", "st", "ecl", "fcl", "mirc", "mrc", "nsis", "nsi", "nsh", "spreadsheet", "xquery", "xq", "xqy",
+  "moonbit", "mbt", "markdown", "md", "gfm", "mathematica", "nb", "wl", "wls", "octave",
+  "matlab", "modelica", "mo", "yacas", "ys", "oz", "smalltalk", "st", "ecl", "fcl",
+  "mirc", "mrc", "nsis", "nsi", "nsh", "spreadsheet", "xquery", "xq", "xqy",
 ]

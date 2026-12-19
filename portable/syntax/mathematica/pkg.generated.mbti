@@ -1,0 +1,26 @@
+// Generated file, DON'T EDIT IT
+package "bobzhang/codemirror-lang/syntax/mathematica"
+
+import {
+  "bobzhang/codemirror-lang/syntax",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn mode() -> @syntax.Mode[State]
+
+pub let tokenizer : @syntax.Tokenizer
+
+// Errors
+
+// Types and methods
+#derive(Eq, Hash, @debug.Debug)
+pub enum State {
+  Code
+  Comment(Int32)
+  Str
+}
+
+// Type aliases
+
+// Traits

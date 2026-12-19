@@ -50,7 +50,6 @@ test "sample" {
       #|18|  [meta !insertmacro] [function MUI_PAGE_WELCOME]
       #|19|[keyword FunctionEnd]
       #|
-
     ),
   )
 }

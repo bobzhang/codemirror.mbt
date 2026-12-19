@@ -66,7 +66,7 @@ let invalid : @syntax.Tag = @syntax.Tag::new(Invalid)
 /// A data type followed by its size: `STRING20`, `UNSIGNED4`, `REAL8`.
 fn is_sized_type(word : StringView) -> Bool {
   let mut stem = word.length()
-  while stem > 0 && word[stem - 1] is ('0'..='9' | '_') {
+  while stem > 0 && word[stem - 1] is ('0'..<='9' | '_') {
     stem -= 1
   }
   stem > 1 && stem < word.length() && word_class(word[:stem]) is Type
@@ -100,10 +100,10 @@ fn name_tag(lower : StringView, rest : StringView) -> @syntax.Tag {
 /// ends, with the state at that point.
 fn quoted(
   view : StringView,
-  at : Int,
+  at : Int32,
   quote : UInt16,
   sink : @syntax.TokenSink,
-) -> (Int, State) {
+) -> (Int32, State) {
   let mut run = at
   for i = 0; i < view.length(); {
     let c = view[i]
@@ -156,7 +156,8 @@ fn tokenize_line(
       Code =>
         lexmatch view {
           re"^$" => break state
-          (re"^[ \t]+" as s, after=rest) => continue at + s.length(), rest, state
+          (re"^[ \t]+" as s, after=rest) =>
+            continue at + s.length(), rest, state
           (re"^//.*" as s, after=rest) => {
             let end = at + s.length()
             sink.push(at, end, comment)

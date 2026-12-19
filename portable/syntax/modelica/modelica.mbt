@@ -209,10 +209,10 @@ fn name_follows(rest : StringView) -> Bool {
   }
   let start = i
   while i < rest.length() &&
-        rest[i] is ('A'..='Z' | 'a'..='z' | '_' | '0'..='9') {
+        rest[i] is ('A'..<='Z' | 'a'..<='z' | '_' | '0'..<='9') {
     i += 1
   }
-  i > start && !(rest[start] is ('0'..='9')) && !is_keyword(rest[start:i])
+  i > start && !(rest[start] is ('0'..<='9')) && !is_keyword(rest[start:i])
 }
 
 ///|
@@ -258,7 +258,8 @@ fn tokenize_line(
       Code =>
         lexmatch view {
           re"^$" => break state
-          (re"^[ \t]+" as s, after=rest) => continue at + s.length(), rest, state
+          (re"^[ \t]+" as s, after=rest) =>
+            continue at + s.length(), rest, state
           (re"^//.*" as s, after=rest) => {
             let end = at + s.length()
             sink.push(at, end, comment)

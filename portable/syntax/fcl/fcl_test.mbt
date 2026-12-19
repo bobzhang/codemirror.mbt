@@ -44,7 +44,6 @@ test "sample" {
       #|15|[keyword END_RULEBLOCK]
       #|16|[keyword END_FUNCTION_BLOCK]
       #|
-
     ),
   )
 }

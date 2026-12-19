@@ -42,7 +42,6 @@ test "sample" {
       #|14|[keyword endfunction]
       #|15|[variable bad] [operator =] [invalid 'unterminated]
       #|
-
     ),
   )
 }

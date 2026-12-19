@@ -27,7 +27,7 @@ pub enum Frame {
   /// A `{ }` block of expressions.
   Block
   /// A comment, with its nesting depth.
-  Comment(Int)
+  Comment(Int32)
   /// A string literal, with its quote.
   Str(UInt16)
   /// Inside a start tag, among its attributes.
@@ -139,7 +139,7 @@ priv enum Expect {
 ///|
 /// Write an entity or character reference at `at` if `view` starts with
 /// one, and return its length.
-fn reference(view : StringView, at : Int, sink : @syntax.TokenSink) -> Int {
+fn reference(view : StringView, at : Int32, sink : @syntax.TokenSink) -> Int32 {
   lexmatch view {
     (re"^&(?:[a-zA-Z][a-zA-Z0-9]*|#[0-9]+|#x[0-9a-fA-F]+);" as s, after=_) => {
       sink.push(at, at + s.length(), escape)
@@ -217,7 +217,8 @@ fn tokenize_line(
             continue end, rest, stack
           }
         }
-      More(Str(quote) as frame, tail~) | More(AttributeValue(quote) as frame, tail~) => {
+      More(Str(quote) as frame, tail~)
+      | More(AttributeValue(quote) as frame, tail~) => {
         let n = reference(view, at, sink)
         if n > 0 {
           continue at + n, view[n:], stack
@@ -244,7 +245,9 @@ fn tokenize_line(
           }
         }
         let mut i = 1
-        while i < view.length() && !(view[i] is ('&' | '{' | '}')) && view[i] != quote {
+        while i < view.length() &&
+              !(view[i] is ('&' | '{' | '}')) &&
+              view[i] != quote {
           i += 1
         }
         sink.push(at, at + i, string)
@@ -271,7 +274,8 @@ fn tokenize_line(
       More(StartTag, tail~) =>
         lexmatch view {
           re"^$" => break stack
-          (re"^[ \t]+" as s, after=rest) => continue at + s.length(), rest, stack
+          (re"^[ \t]+" as s, after=rest) =>
+            continue at + s.length(), rest, stack
           (re"^/>", after=rest) => {
             sink.push(at, at + 2, tag)
             continue at + 2, rest, tail
@@ -336,13 +340,15 @@ fn tokenize_line(
             sink.push(at, at + 1, punctuation)
             continue at + 1, rest, stack.prepend(Block)
           }
-          (re"^(?:[^<{}&]+|.)" as s, after=rest) => continue at + s.length(), rest, stack
+          (re"^(?:[^<{}&]+|.)" as s, after=rest) =>
+            continue at + s.length(), rest, stack
         }
       }
       More(Block, tail=_) | Empty =>
         lexmatch view {
           re"^$" => break stack
-          (re"^[ \t]+" as s, after=rest) => continue at + s.length(), rest, stack
+          (re"^[ \t]+" as s, after=rest) =>
+            continue at + s.length(), rest, stack
           (re"^\(:", after=rest) => {
             sink.push(at, at + 2, comment)
             continue at + 2, rest, stack.prepend(Comment(1))
@@ -369,16 +375,30 @@ fn tokenize_line(
             sink.push(at, end, tag)
             continue end, rest, stack.prepend(StartTag)
           }
-          (re"^%[a-zA-Z_][a-zA-Z0-9_.\-]*(?::[a-zA-Z_][a-zA-Z0-9_.\-]*)?" as s, after=rest) => {
+          (
+            re"^%[a-zA-Z_][a-zA-Z0-9_.\-]*(?::[a-zA-Z_][a-zA-Z0-9_.\-]*)?" as s,
+            after=rest,
+          ) => {
             // An annotation: `%public`.
             let end = at + s.length()
             sink.push(at, end, meta)
             continue end, rest, stack
           }
-          (re"^\$[a-zA-Z_][a-zA-Z0-9_.\-]*(?::[a-zA-Z_][a-zA-Z0-9_.\-]*)?" as s, after=rest) => {
+          (
+            re"^\$[a-zA-Z_][a-zA-Z0-9_.\-]*(?::[a-zA-Z_][a-zA-Z0-9_.\-]*)?" as s,
+            after=rest,
+          ) => {
             let end = at + s.length()
             let declared = expect is Binding || params > 0
-            sink.push(at, end, if declared { variable.add(Declaration) } else { variable })
+            sink.push(
+              at,
+              end,
+              if declared {
+                variable.add(Declaration)
+              } else {
+                variable
+              },
+            )
             expect = Nothing
             continue end, rest, stack
           }
@@ -390,7 +410,10 @@ fn tokenize_line(
             sink.push(at, end, number)
             continue end, rest, stack
           }
-          (re"^[a-zA-Z_][a-zA-Z0-9_.\-]*(?::[a-zA-Z_][a-zA-Z0-9_.\-]*)?" as s, after=rest) => {
+          (
+            re"^[a-zA-Z_][a-zA-Z0-9_.\-]*(?::[a-zA-Z_][a-zA-Z0-9_.\-]*)?" as s,
+            after=rest,
+          ) => {
             let end = at + s.length()
             match expect {
               FunctionName => {
@@ -422,20 +445,28 @@ fn tokenize_line(
             if tag == keyword {
               expect = match s {
                 "for" | "let" | "some" | "every" | "variable" | "at" => Binding
-                "function" if !(rest is ['(', ..]) && expect is Nothing => FunctionName
+                "function" if !(rest is ['(', ..]) && expect is Nothing =>
+                  FunctionName
                 "namespace" => Prefix
                 _ => expect
               }
             }
             continue end, rest, stack
           }
-          (re"^@", after=rest) => {
+          (re"^@", after=rest) =>
             // The attribute axis: `@id`.
             match rest {
-              [ 'a'..='z' | 'A'..='Z' | '_', ..] => {
+              ['a'..<='z' | 'A'..<='Z' | '_', ..] => {
                 let mut i = 1
                 while i < rest.length() &&
-                      rest[i] is ('a'..='z' | 'A'..='Z' | '0'..='9' | '_' | '.' | '-' | ':') {
+                      rest[i]
+                      is ('a'..<='z'
+                      | 'A'..<='Z'
+                      | '0'..<='9'
+                      | '_'
+                      | '.'
+                      | '-'
+                      | ':') {
                   i += 1
                 }
                 sink.push(at, at + 1 + i, attribute)
@@ -446,7 +477,6 @@ fn tokenize_line(
                 continue at + 1, rest, stack
               }
             }
-          }
           (re"^[{]", after=rest) => {
             sink.push(at, at + 1, punctuation)
             continue at + 1, rest, stack.prepend(Block)

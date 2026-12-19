@@ -66,7 +66,7 @@ let constant : @syntax.Tag = variable.add(Builtin).add(Readonly)
 /// Variables NSIS defines: `$INSTDIR`, `$0`, `$R0`. `name` must be uppercase.
 fn is_builtin_variable(name : StringView) -> Bool {
   match name {
-    [ '0'..='9'] | ['R', '0'..='9'] => true
+    ['0'..<='9'] | ['R', '0'..<='9'] => true
     "INSTDIR"
     | "OUTDIR"
     | "CMDLINE"
@@ -130,7 +130,7 @@ priv enum Expect {
 ///|
 /// The tag of a variable reference that starts at `$` in `view`, and its
 /// length; `None` when `$` starts none.
-fn variable_reference(view : StringView) -> (@syntax.Tag, Int)? {
+fn variable_reference(view : StringView) -> (@syntax.Tag, Int32)? {
   lexmatch view {
     (re"^\$[{][^}]+[}]" as s, after=_) => {
       let name = s[2:s.length() - 1].to_lower()
@@ -158,7 +158,7 @@ fn variable_reference(view : StringView) -> (@syntax.Tag, Int)? {
 
 ///|
 /// Write a string that opens with the quote at `start` and return its end.
-fn quoted(line : StringView, start : Int, sink : @syntax.TokenSink) -> Int {
+fn quoted(line : StringView, start : Int32, sink : @syntax.TokenSink) -> Int32 {
   let quote = line[start]
   let mut run = start
   for i = start + 1; i < line.length(); {
@@ -266,7 +266,10 @@ fn tokenize_line(
             sink.push(at, end, attribute)
             continue end, rest, state
           }
-          (re"^[+\-]?(?:0[xX][0-9a-fA-F]+|[0-9]+(?:\.[0-9]+)?)" as s, after=rest) => {
+          (
+            re"^[+\-]?(?:0[xX][0-9a-fA-F]+|[0-9]+(?:\.[0-9]+)?)" as s,
+            after=rest,
+          ) => {
             let end = at + s.length()
             sink.push(at, end, number)
             continue end, rest, state

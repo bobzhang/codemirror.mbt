@@ -36,9 +36,6 @@ test "sample" {
       #|11|[function+declaration isEmpty]
       #|12|  [operator ^][variable+builtin self] [function size] [operator =] [number 0] [function and][punctuation :] [punctuation [][keyword nil] [function isNil][punctuation ]]
       #|
-
-
-
     ),
   )
 }

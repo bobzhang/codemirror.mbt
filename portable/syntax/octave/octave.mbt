@@ -8,7 +8,7 @@
 ///
 /// Within a line, `'` after a value is the transpose operator and anywhere
 /// else opens a string; the names `function` defines are declarations.
-pub fn mode() -> @syntax.Mode[Int] {
+pub fn mode() -> @syntax.Mode[Int32] {
   @syntax.Mode::new("octave", initial=0, tokenize_line~)
 }
 
@@ -100,8 +100,14 @@ fn is_keyword(word : StringView) -> Bool {
 fn builtin(word : StringView) -> @syntax.Tag? {
   match word {
     "NaN" | "nan" | "Inf" | "inf" | "NA" => Some(number)
-    "pi" | "eps" | "true" | "false" | "realmax" | "realmin" | "intmax" | "intmin" =>
-      Some(constant)
+    "pi"
+    | "eps"
+    | "true"
+    | "false"
+    | "realmax"
+    | "realmin"
+    | "intmax"
+    | "intmin" => Some(constant)
     "abs"
     | "acos"
     | "all"
@@ -192,7 +198,7 @@ fn builtin(word : StringView) -> @syntax.Tag? {
 ///|
 /// Where a line stands on a block comment marker: `1` for a line of only
 /// `%{` or `#{`, `-1` for `%}` or `#}`, else `0`.
-fn block_marker(line : StringView) -> Int {
+fn block_marker(line : StringView) -> Int32 {
   lexmatch line {
     re"^[ \t]*[%#][{][ \t]*$" => 1
     re"^[ \t]*[%#][}][ \t]*$" => -1
@@ -211,9 +217,9 @@ priv enum Expect {
 ///|
 fn tokenize_line(
   line : StringView,
-  depth : Int,
+  depth : Int32,
   sink : @syntax.TokenSink,
-) -> Int {
+) -> Int32 {
   let marker = block_marker(line)
   if depth > 0 || marker == 1 {
     sink.push(0, line.length(), comment)
@@ -314,24 +320,18 @@ fn tokenize_line(
 /// backslash escapes. A string still open at the line end is invalid.
 fn quoted(
   line : StringView,
-  start : Int,
+  start : Int32,
   q : UInt16,
   sink : @syntax.TokenSink,
-) -> Int {
+) -> Int32 {
+  guard string_end(line, start, q) is Some(end) else {
+    sink.push(start, line.length(), invalid)
+    return line.length()
+  }
   let mut run = start
-  for i = start + 1; i < line.length(); {
+  for i = start + 1; i < end - 1; {
     let c = line[i]
-    if c == q {
-      if i + 1 < line.length() && line[i + 1] == q {
-        sink.push(run, i, string)
-        sink.push(i, i + 2, escape)
-        run = i + 2
-        continue i + 2
-      }
-      sink.push(run, i + 1, string)
-      return i + 1
-    }
-    if q == '"' && c == '\\' && i + 1 < line.length() {
+    if c == q || (q == '"' && c == '\\') {
       sink.push(run, i, string)
       sink.push(i, i + 2, escape)
       run = i + 2
@@ -339,6 +339,26 @@ fn quoted(
     }
     continue i + 1
   }
-  sink.push(start, line.length(), invalid)
-  line.length()
+  sink.push(run, end, string)
+  end
+}
+
+///|
+/// Where the string opening with `q` at `start` ends, after its closing
+/// quote, or `None` when the line ends first.
+fn string_end(line : StringView, start : Int32, q : UInt16) -> Int32? {
+  for i = start + 1; i < line.length(); {
+    let c = line[i]
+    if c == q {
+      if i + 1 < line.length() && line[i + 1] == q {
+        continue i + 2
+      }
+      return Some(i + 1)
+    }
+    if q == '"' && c == '\\' && i + 1 < line.length() {
+      continue i + 2
+    }
+    continue i + 1
+  }
+  None
 }

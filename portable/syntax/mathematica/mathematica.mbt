@@ -70,7 +70,7 @@ fn is_system(symbol : StringView) -> Bool {
       last = i + 1
     }
   }
-  last < symbol.length() && symbol[last] is ('A'..='Z' | '$')
+  last < symbol.length() && symbol[last] is ('A'..<='Z' | '$')
 }
 
 ///|
@@ -139,7 +139,10 @@ fn tokenize_line(
             sink.push(at, at + 1, string)
             continue at + 1, rest, Code
           }
-          (re"^\\(?:\[[A-Za-z0-9]+\]|:[0-9a-fA-F]{4}|[0-7]{3}|.)?" as s, after=rest) => {
+          (
+            re"^\\(?:\[[A-Za-z0-9]+\]|:[0-9a-fA-F]{4}|[0-7]{3}|.)?" as s,
+            after=rest,
+          ) => {
             let end = at + s.length()
             sink.push(at, end, escape)
             continue end, rest, state
@@ -153,7 +156,8 @@ fn tokenize_line(
       Code =>
         lexmatch view {
           re"^$" => break state
-          (re"^[ \t]+" as s, after=rest) => continue at + s.length(), rest, state
+          (re"^[ \t]+" as s, after=rest) =>
+            continue at + s.length(), rest, state
           (re"^\(\*", after=rest) => {
             sink.push(at, at + 2, comment)
             continue at + 2, rest, Comment(1)
@@ -202,7 +206,10 @@ fn tokenize_line(
             after=rest,
           ) => {
             let name = s.find("_").unwrap()
-            let head = name + s[name:].find_by(c => c != '_' && c != '.').unwrap_or(s.length() - name)
+            let head = name +
+              s[name:]
+              .find_by(c => c != '_' && c != '.')
+              .unwrap_or(s.length() - name)
             sink.push(at, at + name, declaration)
             sink.push(at + name, at + head, operator)
             sink.push(at + head, at + s.length(), type_)

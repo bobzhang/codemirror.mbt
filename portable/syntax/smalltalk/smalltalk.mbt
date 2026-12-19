@@ -11,7 +11,11 @@
 /// a lone unary selector) declares the selector and its arguments, as do
 /// temporaries `| a b |` and block arguments `:x`.
 pub fn mode() -> @syntax.Mode[State] {
-  @syntax.Mode::new("smalltalk", initial={ open: Code, receiver: true }, tokenize_line~)
+  @syntax.Mode::new(
+    "smalltalk",
+    initial={ open: Code, receiver: true, },
+    tokenize_line~,
+  )
 }
 
 ///|
@@ -93,11 +97,11 @@ fn header(line : StringView) -> Header {
 /// or `None` when it is still open at the line end.
 fn delimited(
   view : StringView,
-  at : Int,
+  at : Int32,
   close : UInt16,
   tag : @syntax.Tag,
   sink : @syntax.TokenSink,
-) -> Int? {
+) -> Int32? {
   for i = 0; i < view.length(); {
     if view[i] == close {
       // A doubled quote stands for itself.
@@ -136,13 +140,13 @@ fn tokenize_line(
         }
         match delimited(view, at, close, tag, sink) {
           Some(end) => continue end, line[end:], Code
-          None => break { open, receiver }
+          None => break { open, receiver, }
         }
       }
       Code =>
         lexmatch view {
           // The body follows a method pattern.
-          re"^$" => break { open, receiver: receiver || !(header is NoHeader) }
+          re"^$" => break { open, receiver: receiver || !(header is NoHeader), }
           (re"^[ \t]+" as s, after=rest) => continue at + s.length(), rest, open
           (re"^\"", after=rest) => {
             sink.push(at, at + 1, comment)
@@ -158,7 +162,10 @@ fn tokenize_line(
             receiver = false
             continue at + 2, rest, QuotedSymbol
           }
-          (re"^#(?:[a-zA-Z_][a-zA-Z0-9_:]*|[\-+*/\\~<>=@%|&?!,]+)" as s, after=rest) => {
+          (
+            re"^#(?:[a-zA-Z_][a-zA-Z0-9_:]*|[\-+*/\\~<>=@%|&?!,]+)" as s,
+            after=rest,
+          ) => {
             let end = at + s.length()
             sink.push(at, end, string)
             receiver = false
@@ -211,7 +218,7 @@ fn tokenize_line(
               "true" | "false" | "nil" => keyword
               "self" | "super" | "thisContext" => variable.add(Builtin)
               _ if !receiver => function
-              _ if s[0] is ('A'..='Z') => type_
+              _ if s[0] is ('A'..<='Z') => type_
               _ => variable
             }
             sink.push(at, end, tag)

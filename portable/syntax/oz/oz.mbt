@@ -152,11 +152,11 @@ priv enum Expect {
 ///|
 fn quoted(
   view : StringView,
-  at : Int,
+  at : Int32,
   close : UInt16,
   tag : @syntax.Tag,
   sink : @syntax.TokenSink,
-) -> (Int, Bool) {
+) -> (Int32, Bool) {
   let mut run = at
   for i = 0; i < view.length(); {
     let c = view[i]
@@ -218,7 +218,8 @@ fn tokenize_line(
         }
         lexmatch view {
           re"^$" => break state
-          (re"^[ \t]+" as s, after=rest) => continue at + s.length(), rest, state
+          (re"^[ \t]+" as s, after=rest) =>
+            continue at + s.length(), rest, state
           (re"^%.*" as s, after=rest) => {
             let end = at + s.length()
             sink.push(at, end, comment)

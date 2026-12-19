@@ -38,8 +38,6 @@ test "sample" {
       #|12|[variable+declaration s] [operator :=] [string 'continued ][escape \]
       #|13|[string   string'][punctuation ;]
       #|
-
-
     ),
   )
 }

@@ -18,8 +18,6 @@ test "sample" {
       #|2|[operator =][meta 'Sheet 1'][punctuation !][variable A1][operator &][string "say ][escape ""][string hi][escape ""][string "][operator &][meta Sheet2][punctuation !][variable B$4]
       #|3|[operator =][variable Table1][punctuation [][property Col][escape \]][property umn][punctuation ]][operator +][function+builtin IF][punctuation (][variable A1][operator >=][number 0][punctuation ,][keyword TRUE][punctuation ,{][number 1][punctuation ,][number 2][punctuation ;][number 3][punctuation ,][number 4][punctuation })] [invalid 12abc] [variable+builtin+readonly #N/A] [variable myName]
       #|
-
-
     ),
   )
 }
