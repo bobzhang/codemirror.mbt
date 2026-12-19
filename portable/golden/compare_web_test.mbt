@@ -34,8 +34,16 @@ test "compare/typescript" (it : @test.Test) {
 
 ///|
 test "compare/json" (it : @test.Test) {
-  it.write(compare("json", @corpus.sample_json))
+  // CodeMirror's JSON reads it as JavaScript does; so does the native
+  // `jsonc`. The native `json` is strict, compared below.
+  it.write(compare("json", @corpus.sample_json, native="jsonc"))
   it.snapshot(filename="compare-json.txt")
+}
+
+///|
+test "compare/json-strict" (it : @test.Test) {
+  it.write(compare("json", @corpus.sample_json))
+  it.snapshot(filename="compare-json-strict.txt")
 }
 
 ///|

@@ -103,6 +103,7 @@ pub fn all() -> Array[@syntax.Language] {
     ..@php.languages(),
     ..@yaml.languages(),
     ..@toml.languages(),
+    ..@moon_config.languages(),
     ..@xml.languages(),
     ..@dockerfile.languages(),
     ..@diff.languages(),

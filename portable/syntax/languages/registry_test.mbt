@@ -4,6 +4,7 @@
 let before_descriptors : Array[(String, String)] = [
   ("moonbit", "moonbit"),
   ("mbt", "moonbit"),
+  ("mbtx", "moonbit"),
   ("markdown", "markdown"),
   ("md", "markdown"),
   ("gfm", "gfm"),
@@ -270,6 +271,10 @@ let before_descriptors : Array[(String, String)] = [
   ("mts", "typescript"),
   ("cts", "typescript"),
   ("json", "json"),
+  ("jsonl", "json"),
+  ("ndjson", "json"),
+  ("jsonc", "json"),
+  ("json5", "json"),
   ("jsonld", "jsonld"),
   ("json-ld", "jsonld"),
   ("jsx", "jsx"),

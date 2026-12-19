@@ -1,9 +1,35 @@
 # JavaScript, TypeScript, JSON and JSON-LD
 
 `mode(dialect~)` builds JavaScript (`JavaScript`), TypeScript
-(`TypeScript`), JSON (`Json`) or JSON-LD (`JsonLd`) as a `Mode[State]`.
+(`TypeScript`), JSON as JavaScript reads it (`Json`) or JSON-LD (`JsonLd`)
+as a `Mode[State]`. `json()` builds strict JSON as a `Mode[Unit]`.
 Registered names: `javascript` (`js`, `mjs`, `cjs`, `ecmascript`, `node`),
-`typescript` (`ts`, `mts`, `cts`), `json`, `jsonld` (`json-ld`).
+`typescript` (`ts`, `mts`, `cts`), `json` (`jsonl`, `ndjson`), strict;
+`jsonc` (`json5`), with comments; `jsonld` (`json-ld`).
+
+## Strict JSON
+
+`json` follows RFC 8259, one line at a time:
+
+- **Line-local:** a JSON string cannot span lines and there are no comments. An unterminated `"` or a stray `/*` colours its own line only. In JSON Lines, one bad record never colours the records after it.
+- **Invalid:** anything JSON does not allow:
+  - `//` and `/* */`;
+  - bare words such as `bad` or `trueish`;
+  - numbers such as `01`, `1.`, `.5` or `0x1`;
+  - unknown escapes;
+  - raw control characters in strings.
+- **Tokens:**
+  - a string followed by `:` on the same line is a property, and every other string is a string;
+  - valid escapes are escapes;
+  - a number, its `-` included, is a number;
+  - `true`, `false` and `null` are atoms;
+  - brackets, `,` and `:` are punctuation.
+- **openseek:** `json_test.mbt` carries openseek's strict JSON lexer tests. They agree with openseek under the mapping Identifier → variable, Delimiter → punctuation, Constant → atom, with three deliberate differences:
+  - a key is a property, not a string;
+  - an escape is its own token;
+  - a character JSON does not allow, such as `/` or `🌟`, is invalid, not punctuation.
+
+`jsonc` and `json5` keep the JavaScript reading, with comments; it is also what the comparison below measures.
 
 The state is a stack of open brackets, each saying what it holds: a block,
 a class body, an enum body, an object literal, an object type, a

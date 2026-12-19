@@ -1,0 +1,9 @@
+import {
+  "bobzhang/codemirror-lang/syntax",
+}
+
+import {
+  "bobzhang/codemirror-lang/syntax/moon_config",
+} for "test"
+
+supported_targets = "js+native+wasm+wasm-gc"
