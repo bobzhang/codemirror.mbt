@@ -1,0 +1,218 @@
+///|
+/// Indentation by brackets alone, for languages whose CodeMirror 5
+/// indenter is little more than that: one unit inside each open bracket,
+/// a closer back at its opener's line, contents after an aligning opener
+/// lined up after it.
+///
+/// Brackets count only in tokens of the `structural` types (punctuation by
+/// default), never in strings, comments or embedded languages.
+struct BracketRules {
+  openers : Array[UInt16]
+  closers : Array[UInt16]
+  align : Array[UInt16]
+  outdent : Array[String]
+  continues : ((LineFacts) -> Bool)?
+  structural : Array[TokenType]
+}
+
+///|
+/// - `pairs`: opener and closer characters, alternating: `"()[]{}"`.
+/// - `align`: the openers whose contents line up after them when code
+///   follows them on their line, as `foo(a,` puts the next line under `a`'s
+///   column.
+/// - `outdent`: words that, starting a line, take one unit off it (`else`).
+/// - `continues`: whether a line leaves a statement unfinished, so that the
+///   next line is indented one unit more.
+///
+/// Brackets are characters of the Basic Multilingual Plane, one code unit
+/// each.
+pub fn BracketRules::new(
+  pairs~ : String = "()[]{}",
+  align~ : String = "",
+  outdent~ : Array[String] = [],
+  continues? : (LineFacts) -> Bool,
+  structural~ : Array[TokenType] = [Punctuation],
+) -> BracketRules {
+  let units = bmp_units(pairs)
+  guard units.length() % 2 == 0 else {
+    abort("bracket pairs must alternate opener and closer")
+  }
+  let openers = []
+  let closers = []
+  for i = 0; i < units.length(); i = i + 2 {
+    guard units[i] != units[i + 1] else {
+      abort("a bracket's opener and closer must differ")
+    }
+    openers.push(units[i])
+    closers.push(units[i + 1])
+  }
+  {
+    openers,
+    closers,
+    align: bmp_units(align),
+    outdent: outdent.copy(),
+    continues,
+    structural: structural.copy(),
+  }
+}
+
+///|
+fn bmp_units(text : String) -> Array[UInt16] {
+  let units = []
+  for i in 0..<text.length() {
+    let unit = text[i]
+    guard !(unit.is_leading_surrogate() || unit.is_trailing_surrogate()) else {
+      abort("brackets must be characters of the Basic Multilingual Plane")
+    }
+    units.push(unit)
+  }
+  units
+}
+
+///|
+/// The state `BracketRules` keeps between lines: the open brackets, each
+/// as its closer, and whether the last line left a statement unfinished.
+#derive(Eq, Hash, Debug)
+struct BracketState {
+  frames : Frames[UInt16]
+  continued : Bool
+}
+
+///|
+let bracket_start : BracketState = {
+  frames: Frames::empty(),
+  continued: false,
+}
+
+///|
+/// These rules as an indenter, over any lexical state.
+pub fn[S] BracketRules::indenter(
+  self : BracketRules,
+) -> Indenter[S, BracketState] {
+  let closers = StringBuilder()
+  for unit in self.closers {
+    closers.write_char(unit.unsafe_to_char())
+  }
+  Indenter::new(
+    initial=_ => bracket_start,
+    advance=(state, _, facts, _, _) => self.advance(state, facts),
+    suggest=(state, _, target, config) => self.suggest(state, target, config),
+    electric=Electric::new(chars=closers.to_string(), words=self.outdent),
+  )
+}
+
+///|
+fn BracketRules::advance(
+  self : BracketRules,
+  state : BracketState,
+  facts : LineFacts,
+) -> BracketState {
+  if facts.blank {
+    return state
+  }
+  let mut frames = state.frames
+  // Columns count on from the last bracket, so a line is read once.
+  let mut last = 0
+  let mut column = 0
+  // Closers known to close nothing in `frames`, so that a run of
+  // unmatched closers does not search the stack again each time.
+  let absent : Array[UInt16] = []
+  for unit in facts.structural(types=self.structural) {
+    let (at, code) = unit
+    if self.closers.contains(code) {
+      if !absent.contains(code) {
+        let below = frames.pop_to(closer => closer == code)
+        if physical_equal(below, frames) {
+          absent.push(code)
+        }
+        frames = below
+      }
+    } else if self.openers.search(code) is Some(i) {
+      // A bracket of this kind is open again.
+      absent.retain(closer => closer != self.closers[i])
+      column = column_from(facts.text, last, column, at, facts.tab_size)
+      last = at
+      frames = frames.push(
+        Frame::new(
+          self.closers[i],
+          base=facts.indent,
+          column~,
+          aligned=self.align.contains(code) && facts.code_from(at + 1),
+        ),
+      )
+    }
+  }
+  let continued = match self.continues {
+    Some(continues) => continues(facts)
+    None => false
+  }
+  if physical_equal(frames, state.frames) && continued == state.continued {
+    state
+  } else {
+    { frames, continued, }
+  }
+}
+
+///|
+fn BracketRules::suggest(
+  self : BracketRules,
+  state : BracketState,
+  target : Target,
+  config : IndentConfig,
+) -> Indent {
+  let after = target.after
+  // Closers at the start of the line: the line goes where the outermost
+  // bracket they close was opened. As in `advance`, each closes the
+  // nearest bracket of its kind, dropping any left open above it, and one
+  // that closes nothing is passed over.
+  let mut frames = state.frames
+  let mut closed = None
+  let mut i = 0
+  // Closers found to close nothing: frames only shrink here, so they stay
+  // absent.
+  let absent : Array[UInt16] = []
+  while i < after.length() && self.closers.contains(after[i]) {
+    let code = after[i]
+    if !absent.contains(code) {
+      match frames.iter().find_first(frame => frame.kind == code) {
+        Some(frame) => {
+          closed = Some(frame)
+          frames = frames.pop_to(kind => kind == code)
+        }
+        None => absent.push(code)
+      }
+    }
+    i += 1
+    while i < after.length() && is_js_space(after[i]) {
+      i += 1
+    }
+  }
+  if closed is Some(frame) {
+    return Column(if frame.aligned { frame.column } else { frame.base })
+  }
+  let (column, floor) = match state.frames.top() {
+    None => (config.base, config.base)
+    Some(frame) if frame.aligned => (frame.column + 1, frame.column + 1)
+    Some(frame) => (frame.base + config.unit, frame.base)
+  }
+  let column = if state.continued { column + config.unit } else { column }
+  if starts_with_word(after, self.outdent) && column - config.unit >= floor {
+    Column(column - config.unit)
+  } else {
+    Column(column)
+  }
+}
+
+///|
+/// Whether `text` starts with one of `words`, as a whole word.
+fn starts_with_word(text : StringView, words : Array[String]) -> Bool {
+  for word in words {
+    if text.has_prefix(word) {
+      match text.get(word.length()) {
+        Some(c) if c is ('a'..<='z' | 'A'..<='Z' | '0'..<='9' | '_') => ()
+        _ => return true
+      }
+    }
+  }
+  false
+}

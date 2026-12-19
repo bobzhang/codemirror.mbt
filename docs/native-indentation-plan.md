@@ -127,6 +127,129 @@ pub struct Electric {
    - Delegation comes later. It needs the child tokenizer, its indenter and indent state, the base, and the slice boundaries (Markdown fences, htmlmixed `<script>`), plus host routing of closing delimiters as in `editor/modes/htmlmixed/editor.mbt:94–104`.
    - `inner()` is not on the plan until that design is reviewed.
 
+## Phase 2 in detail: the engine
+
+Codex's review of the first draft (replaying 829 frozen rows of clike, javascript, css, go, rust, ruby and lua) showed that no single declarative rule set reproduces the brace languages:
+- C-like has statement frames, and an unbraced `if` indents its body but not a following `{`.
+- JavaScript has `vardef`: `const x =` continues at 6, `let x =` at 4.
+- `switch` has separate label and body levels, while Go puts both at the same column.
+- CSS resumes the parent context after `}`.
+- Lua counts depth.
+
+So the core is a per-language indenter over its own immutable state, ported from each CodeMirror 5 `indent` function as the tokenizers were. Declarative rules are one helper for simple languages, not the contract.
+
+### Types (all opaque, built through constructors with defaulted labelled arguments)
+
+```moonbit
+pub(all) enum Indent {
+  Column(Int)  // this visual column
+  Default      // the editor's fallback: the previous line's indentation
+  Keep         // leave the line's whitespace as it is, even when re-indenting
+  Pass         // CodeMirror's Pass: keep an ordinary line, clear a blank line, and use
+               // the previous line's indentation when re-indenting on purpose
+}
+
+pub struct IndentConfig { unit : Int; tab_size : Int; base : Int }
+pub fn IndentConfig::new(unit? = 2, tab_size? = 4, base? = 0) -> IndentConfig
+
+/// The line being indented: its full text and the text after its whitespace.
+pub struct Target { text : StringView; after : StringView }
+
+/// One finished line, as an indenter's `advance` reads it.
+pub struct LineFacts { text; tokens; indent : Int; tab_size : Int; blank : Bool }
+pub fn LineFacts::new(text, tokens, tab_size~, embedded? = []) -> LineFacts
+// `tokens` is already clipped: every token part inside an `embedded` range is removed
+// (partial overlaps split; nested embeds count once), so an indenter never sees a
+// foreign language's punctuation.
+pub fn LineFacts::column(self, offset : Int) -> Int   // the visual column of an offset, tab-aware
+
+/// A language's indentation, over its own immutable state `I`.
+pub struct Indenter[S, I] {
+  initial : (IndentConfig) -> I                                  // C-like, JS and Go start from base - unit
+  advance : (I, S, LineFacts, S, IndentConfig) -> I               // lexical states before and after the line
+  suggest : (I, S, Target, IndentConfig) -> Indent                // S: the lexical state at the line start
+  electric : Electric
+}
+pub fn[S, I] Indenter::new(initial~, advance~, suggest~, electric? = Electric::none()) -> Indenter[S, I]
+```
+
+- `I` must be `Eq + Hash`, immutable, and hold no line numbers. Equal `I` and equal lexical state at a line start mean every later answer is equal.
+- The indenter reads the typed lexical state, so CodeMirror's "inside a comment or string" checks (C comments give `P`, Lua's long strings give a column) are each language's own decision. No shared `LineContext` enum is needed.
+- `Indent` has four cases, so the 22 frozen `P` rows have an exact answer. A fifth answer would be a breaking change, made deliberately, together with the editor mapping.
+- A change of `IndentConfig` invalidates every saved indentation state, because `initial` and `advance` read it: the editor re-indents from the top, as it does for a tab-size change today.
+
+### The frame library (for indenters in any package)
+
+```moonbit
+pub struct Frames[K]                     // an immutable stack: Eq + Hash when K is
+pub fn Frames::empty() -> Frames[K]
+pub fn Frames::push(self, Frame[K]) -> Frames[K]
+pub fn Frames::pop(self) -> Frames[K]
+pub fn Frames::top(self) -> Frame[K]?
+pub fn Frames::pop_to(self, (K) -> Bool) -> Frames[K]   // pop through the nearest match; unchanged if none
+pub fn Frames::depth(self) -> Int
+
+pub struct Frame[K] { kind : K; base : Int; column : Int; aligned : Bool }
+pub fn Frame::new(kind, base~, column~, aligned~) -> Frame[K]
+```
+
+- `kind` is the language's own enum: brace, paren, statement, case body, vardef and so on.
+- `base` is the indentation of the line that opened the frame. `column` is the opener's visual column. `aligned` says whether significant code followed the opener on its line; comments alone don't count.
+- CodeMirror's `foo(  x,` (continuation 4, closing `)` at 3) needs exactly `column` and `aligned`.
+- Frames share their tails. `push` allocates one cell. `pop` and `pop_to` allocate nothing. An unchanged line returns the same `I` physically.
+- A language state that changes without a push, such as Ruby's `continuedLine` or Go's case context, may allocate a new `I`. The benchmark measures those transitions separately; zero allocation is promised only for unchanged lines and pops.
+
+### Helpers, not contracts
+
+As built, the API differs from the sketches above in these ways:
+- `structural` and `in_comment` are methods of `LineFacts`.
+- `Frames::iter` lists the frames from the top down.
+- `BracketRules::new(pairs~ = "()[]{}", align~, outdent~, continues?, structural~)` takes its brackets as alternating opener and closer characters.
+- `Electric::triggered_by(inserted)` tests the `chars` trigger.
+
+- **`structural(facts, types~ = [Punctuation])`:** iterates the clipped tokens of the given token types, yielding each code unit with its offset. Brackets are counted only in these tokens.
+- **`BracketRules`:** pairs, aligning openers, outdent words and a continuation predicate, built with `BracketRules::new(...)`. `.indenter()` turns them into an `Indenter[S, BracketState]`. Phase 5 tries it on the languages whose CodeMirror 5 indenters are essentially brackets plus `indentUnit` (Go, Rust's simple mode, simple-mode languages), and keeps it only where it matches the fixtures. C-like, JavaScript, CSS, Ruby and Lua get ported indenters.
+- **`Electric`:** `Electric::new(chars? : String, words? : Array[String], patterns? : Array[(String, (StringView) -> Bool)])`. It has two triggers, as CodeMirror 5 does:
+  - **`chars`:** CodeMirror's `electricChars`, such as Go's `"{}):"` and CSS's `"}"`. Typing any of these characters anywhere re-indents the line. `chars()` returns them for the editor's `electric_chars`. Tests cover multi-character insertions and triggers typed after existing text.
+  - **`words` and `patterns`:** CodeMirror's `electricInput`, tested against the text before the cursor. `matches(before_cursor)` and `regexp_source()` both come from the same words and patterns.
+  - It keeps its source characters and words, so `matches(before_cursor)` and `regexp_source()` come from one table.
+  - `patterns` pairs a JS regexp source with its portable predicate, for CodeMirror's custom `electricInput`, such as C-like's `case …:` and Go's `"{}):"`. Each pair is tested against the other in unit tests over sample inputs.
+
+### TokenSink
+
+- `embed` records its range in host line offsets, in a lazily allocated array; nested embeds record the outermost range only.
+- `embedded()` returns the ranges; `take` and `clear` reset them. Read them before `take`.
+- `TokenSink::push` merges equal adjacent tags, so clipping works on ranges, not on token boundaries.
+
+### Not in phase 2
+
+- **Attaching an indenter to a `Mode`, and erasing `I`:** phase 4 wires the editor. It does so first with a concrete state per language, by attaching through `Mode::with_indentation`. Erasure into the `Tokenizer` comes only after equality of independently built states is proven on all backends.
+- **Embedded delegation.**
+- **Any language.**
+
+### Tests
+
+- **A toy brace language:** `if`, `case` and parens, with an indenter built from frames.
+- **`BracketRules`:**
+  - aligned and unaligned openers;
+  - leading and multiple closers;
+  - unmatched closers;
+  - trailing comments after an opener.
+- **Codex's counterexamples:**
+  - C's unterminated declaration (`2/-`);
+  - `foo(  x,` (continuation 4, `)` at 3);
+  - Go's case rows (`6/6`);
+  - JS's `const`/`let` continuation;
+  - SCSS's comment row (`2/2`);
+  - Lua's depth rows.
+
+  Each becomes a toy-language test of the frame operations that the ported indenter will need.
+- **Frames:** independently rebuilt equal states compare equal, hash equally, and find each other in a `Map`, on js, native, wasm-gc and wasm, including 10,000-deep stacks. Hash values are never compared across backends.
+- **Allocation:** an unchanged line returns its state physically equal, and pops allocate nothing. Custom state changes are benchmarked, not promised free.
+- **`Pass`:** the editor-side mapping (ordinary line kept, blank line cleared, re-indent uses the previous line) is tested in phase 4 against the 22 frozen `P` rows.
+- **Clipping:** partial, nested and merged-token overlaps with embedded ranges.
+- **Electric:** for every table in the tests, `matches` agrees with `regexp_source` compiled in JS.
+
 ## Verification
 
 1. **Frozen CodeMirror 5 fixtures** (phase 1):
@@ -160,7 +283,7 @@ pub struct Electric {
 ## Rollout (one PR each)
 
 1. **Fixtures:** recorder and frozen CodeMirror 5 indentation data. No behaviour change.
-2. **Engine:** `Indent`, `IndentConfig`, `LineFacts`, `Indentation`, `Electric`, the frame library, `rules(...)`, embedded ranges in `TokenSink`, and erasure in `Mode::tokenizer`. Unit tests only.
+2. **Engine:** `Indent`, `IndentConfig`, `Target`, `LineFacts`, `Indenter`, `Electric`, the frame library, `BracketRules`, and embedded ranges in `TokenSink`. Unit tests only; attaching to modes and erasure wait for phase 4.
 3. **Checkpoint provenance:** exact versus inexact saved states, consistent long-line handling, and `precise` replay from exact checkpoints. Behaviour is unchanged for CodeMirror 5 modes, and tests prove it.
 4. **Editor wiring:** `indent_decision`, the adapter's state, config and blank lines, electric mapping, and wrapper forwarding. Native languages without an indenter behave as today.
 5. **First languages, chosen by fixture fit:** CSS, SCSS and Less; Go; Rust; then the C-like family as a custom indenter from frames; then JavaScript, TypeScript and JSX (custom); MoonBit (custom).

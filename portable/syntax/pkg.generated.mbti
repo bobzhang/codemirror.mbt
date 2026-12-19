@@ -30,12 +30,86 @@ pub(all) suberror NameClash {
 pub impl Show for NameClash
 
 // Types and methods
+type BracketRules
+pub fn[S] BracketRules::indenter(Self) -> Indenter[S, BracketState]
+pub fn BracketRules::new(pairs? : String, align? : String, outdent? : Array[String], continues? : (LineFacts) -> Bool, structural? : Array[TokenType]) -> Self
+
+#derive(Eq, Hash, @debug.Debug)
+type BracketState
+
+type Electric
+pub fn Electric::chars(Self) -> String
+pub fn Electric::matches(Self, StringView) -> Bool
+pub fn Electric::new(chars? : String, words? : Array[String], patterns? : Array[(String, (StringView) -> Bool)]) -> Self
+pub fn Electric::none() -> Self
+pub fn Electric::regexp_source(Self) -> String?
+pub fn Electric::triggered_by(Self, StringView) -> Bool
+
+#derive(Eq, Hash, @debug.Debug)
+pub struct Frame[K] {
+  kind : K
+  base : Int32
+  column : Int32
+  aligned : Bool
+}
+pub fn[K] Frame::new(K, base~ : Int32, column~ : Int32, aligned~ : Bool) -> Self[K]
+
+type Frames[K]
+pub fn[K] Frames::depth(Self[K]) -> Int32
+pub fn[K] Frames::empty() -> Self[K]
+pub fn[K] Frames::iter(Self[K]) -> Iter[Frame[K]]
+pub fn[K] Frames::pop(Self[K]) -> Self[K]
+pub fn[K] Frames::pop_to(Self[K], (K) -> Bool) -> Self[K]
+pub fn[K] Frames::push(Self[K], Frame[K]) -> Self[K]
+pub fn[K] Frames::top(Self[K]) -> Frame[K]?
+pub impl[K : Eq] Eq for Frames[K]
+pub impl[K : Hash] Hash for Frames[K]
+pub impl[K : @debug.Debug] @debug.Debug for Frames[K]
+
+#derive(Eq, Hash, @debug.Debug)
+pub(all) enum Indent {
+  Column(Int32)
+  Default
+  Keep
+  Pass
+}
+
+#derive(Eq, Hash, @debug.Debug)
+pub struct IndentConfig {
+  unit : Int32
+  tab_size : Int32
+  base : Int32
+}
+pub fn IndentConfig::new(unit? : Int32, tab_size? : Int32, base? : Int32) -> Self
+
+pub struct Indenter[S, I] {
+  initial : (IndentConfig) -> I
+  advance : (I, S, LineFacts, S, IndentConfig) -> I
+  suggest : (I, S, Target, IndentConfig) -> Indent
+  electric : Electric
+}
+pub fn[S, I] Indenter::new(initial~ : (IndentConfig) -> I, advance~ : (I, S, LineFacts, S, IndentConfig) -> I, suggest~ : (I, S, Target, IndentConfig) -> Indent, electric? : Electric) -> Self[S, I]
+
 pub struct Language {
   name : String
   aliases : ReadOnlyArray[String]
   build : ((String) -> Tokenizer?) -> Tokenizer
 }
 pub fn Language::new(String, aliases? : ReadOnlyArray[String], build~ : ((String) -> Tokenizer?) -> Tokenizer) -> Self
+
+pub struct LineFacts {
+  text : StringView
+  tokens : ArrayView[Token]
+  indent : Int32
+  tab_size : Int32
+  blank : Bool
+  // private fields
+}
+pub fn LineFacts::code_from(Self, Int32) -> Bool
+pub fn LineFacts::column(Self, Int32) -> Int32
+pub fn LineFacts::in_comment(Self, Int32) -> Bool
+pub fn LineFacts::new(StringView, ArrayView[Token], tab_size? : Int32, embedded? : ArrayView[(Int32, Int32)]) -> Self
+pub fn LineFacts::structural(Self, types? : ArrayView[TokenType]) -> Iter[(Int32, UInt16)]
 
 pub struct Mode[S] {
   name : String
@@ -78,6 +152,12 @@ pub fn Tag::token_type(Self) -> TokenType
 pub impl Show for Tag
 pub impl @debug.Debug for Tag
 
+pub struct Target {
+  text : StringView
+  after : StringView
+}
+pub fn Target::new(StringView) -> Self
+
 #derive(Eq, @debug.Debug)
 pub(all) struct Token {
   start : Int32
@@ -88,6 +168,7 @@ pub(all) struct Token {
 type TokenSink
 pub fn TokenSink::clear(Self) -> Unit
 pub fn TokenSink::embed(Self, Int32, Tokenizer, StringView, TokenizerState, following? : (StringView) -> StringView?) -> TokenizerState
+pub fn TokenSink::embedded(Self) -> ArrayView[(Int32, Int32)]
 pub fn TokenSink::lookahead(Self) -> Int32
 pub fn TokenSink::mistakes(Self) -> Int32
 pub fn TokenSink::new(OnMistake, next_line? : (Int32) -> StringView?) -> Self

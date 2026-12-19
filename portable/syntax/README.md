@@ -122,6 +122,43 @@ Names match ASCII case-insensitively, and `Registry::new` raises a
 once made. `@languages.all()` lists every native language, for a host that
 wants them all.
 
+## Indentation (engine only)
+
+The indentation engine is in place; no language uses it yet. The design and its rollout are in [the plan](../../docs/native-indentation-plan.md).
+
+**The model:**
+- A language indents with an `Indenter[S, I]` over its own immutable state `I`, beside its lexical state `S`. `I` holds no line numbers, so equal states at a line start give equal answers afterwards.
+- `advance` reads each finished line as `LineFacts`: its tokens, its indentation and its tab size. Any part of a token that an embedded language wrote is clipped out, using the ranges `TokenSink::embedded` records.
+- `suggest` answers with an `Indent`:
+  - `Column(n)`;
+  - `Default`, the previous line's indentation;
+  - `Keep`, leave the line as it is;
+  - `Pass`, CodeMirror's `Pass`.
+
+**Building blocks:**
+- **`Frames[K]`:** an immutable stack of open constructs, each with a language-defined `kind`, the opening line's indentation, the opener's column, and whether code followed the opener.
+  - `push` allocates one cell; `pop` and `pop_to` allocate nothing.
+  - Equality and hashing walk the stack without recursion, so deep stacks are safe.
+- **`BracketRules`:** indentation by brackets alone, for simple languages. It handles:
+  - aligned openers;
+  - several closers at the start of a line;
+  - unmatched closers;
+  - outdent words;
+  - a continuation predicate.
+- **`Electric`:** CodeMirror's two triggers:
+  - `chars`, typed anywhere in the line;
+  - `words` and `patterns`, tested on the text before the cursor.
+
+  `matches` and `regexp_source` come from one table, and a JavaScript test checks that they agree.
+
+`indent_test.mbt` builds a small language and runs indenters over it. Its cases are the ones each ported indenter will need:
+- C's continuation;
+- `foo(  x,` alignment;
+- Go's and C's `case`;
+- JavaScript's `vardef`;
+- `Pass` inside a comment;
+- Lua's depth.
+
 ## Comparison with the CodeMirror modes
 
 `../golden/compare_test.mbt` runs each new mode on the golden sample of its
