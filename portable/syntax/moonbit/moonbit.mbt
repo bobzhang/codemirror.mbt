@@ -1,20 +1,198 @@
 ///|
-/// MoonBit as a `Mode[Unit]`. No MoonBit token survives a line end
-/// (strings, `#|` and `$|` all stop there), so the state between lines is
-/// empty and every line starts in plain code.
+/// MoonBit as a `Mode[State]`. No MoonBit token survives a line end
+/// (strings, `#|` and `$|` all stop there), so without `resolve` every line
+/// starts in plain code and the state never changes.
 ///
 /// Within a line the lexer is openseek's `lexmatch` lexer, plus the
 /// context CodeMirror's MoonBit mode colors: the name after `fn`, `let`,
 /// `const` and the type keywords is a declaration, a `Type::` qualifier
 /// before a method name is a type, built-in types differ from user types,
 /// `x~` and `y?` are labelled arguments, `@pkg` and `#attribute` are meta.
-pub fn mode() -> @syntax.Mode[Unit] {
-  @syntax.Mode::new("moonbit", initial=(), tokenize_line~)
+///
+/// With `resolve`, a `// language = <name>` comment marks the next `#|`
+/// block as text in that language: each line's `#|` stays a string marker
+/// and the text after it is highlighted by the language `resolve` names,
+/// whose state is carried from one `#|` line to the next. The comment may
+/// stand before the block or before the `let` that holds it, and the block
+/// may start after code (`let doc = #|...`). A blank line cancels a waiting
+/// comment, and the block ends at its first line without `#|`. The
+/// mode then reads one line ahead, for embedded languages such as Markdown
+/// whose underlined headings need it. Without `resolve`, `#|` blocks are
+/// plain strings.
+pub fn mode(resolve? : (String) -> @syntax.Tokenizer?) -> @syntax.Mode[State] {
+  match resolve {
+    None =>
+      @syntax.Mode::new("moonbit", initial=plain, tokenize_line=(
+        line,
+        state,
+        sink,
+      ) => {
+        ignore(lex_line(line, sink))
+        state
+      })
+    Some(resolve) => {
+      let languages = Languages::{ resolve, names: Map([]), tokenizers: [], }
+      @syntax.Mode::new("moonbit", initial=plain, lookahead=1, tokenize_line=(
+        line,
+        state,
+        sink,
+      ) => languages.tokenize_line(line, state, sink))
+    }
+  }
 }
 
 ///|
-/// The MoonBit mode with its state erased.
+/// The MoonBit mode with its state erased, without language injection.
 pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
+
+///|
+/// The state between two lines: whether a `// language = <name>` comment
+/// is waiting for its `#|` block, or such a block is open.
+#derive(Eq, Hash, Debug)
+struct State {
+  inject : Inject
+}
+
+///|
+#derive(Eq, Hash, Debug)
+priv enum Inject {
+  Off
+  /// A directive named this language; its `#|` block has not started.
+  Pending(Int32)
+  /// Inside a `#|` block in this language, in this state.
+  Active(Int32, @syntax.TokenizerState)
+}
+
+///|
+let plain : State = { inject: Off, }
+
+///|
+/// Languages named by directives so far, memoized so that a state only
+/// stores a small index.
+priv struct Languages {
+  resolve : (String) -> @syntax.Tokenizer?
+  names : Map[String, Int32]
+  tokenizers : Array[@syntax.Tokenizer]
+}
+
+///|
+/// The index of the tokenizer for `name`, or -1 when nothing resolves it.
+/// Aliases of one language share an index, so their states compare equal.
+/// Names that resolve to nothing are not remembered: a half-typed name
+/// would otherwise stay in the table for good.
+fn Languages::index(self : Languages, name : String) -> Int32 {
+  if self.names.get(name) is Some(index) {
+    return index
+  }
+  guard (self.resolve)(name) is Some(tokenizer) else { return -1 }
+  let index = match
+    self.tokenizers.search_by(known => physical_equal(known, tokenizer)) {
+    Some(index) => index
+    None => {
+      self.tokenizers.push(tokenizer)
+      self.tokenizers.length() - 1
+    }
+  }
+  self.names[name] = index
+  index
+}
+
+///|
+/// The offset just past a leading `#|`, after indentation, or `None` when
+/// the line does not start a raw string line.
+fn raw_prefix(line : StringView) -> Int32? {
+  let (_, start) = @syntax.leading_whitespace(line)
+  if start + 1 < line.length() && line[start] == '#' && line[start + 1] == '|' {
+    Some(start + 2)
+  } else {
+    None
+  }
+}
+
+///|
+/// The language a `// language = <name>` comment names, lowercased, or
+/// `None` for any other comment. `:` may stand for `=`.
+fn directive(comment : StringView) -> String? {
+  guard comment is ['/', '/', .. rest] else { return None }
+  let rest = rest.trim_start()
+  guard rest.has_prefix("language") else { return None }
+  let rest = rest["language".length():].trim_start()
+  guard rest is ['=' | ':', .. rest] else { return None }
+  let name = rest.trim()
+  guard name.length() > 0 else { return None }
+  for c in name.code_units() {
+    if c is (' ' | '\t') {
+      return None
+    }
+  }
+  Some(name.to_lower().to_owned())
+}
+
+///|
+fn Languages::tokenize_line(
+  self : Languages,
+  line : StringView,
+  state : State,
+  sink : @syntax.TokenSink,
+) -> State {
+  let open = match state.inject {
+    Pending(lang) => Some((lang, self.tokenizers[lang].initial))
+    Active(lang, inner) => Some((lang, inner))
+    Off => None
+  }
+  // A line that starts with `#|` opens or continues the block.
+  if raw_prefix(line) is Some(content) && open is Some((lang, inner)) {
+    return {
+      inject: Active(lang, self.embed(line, content, lang, inner, sink)),
+    }
+  }
+  // Otherwise the line is MoonBit. A waiting directive's block may still
+  // open on it, after code, as in `let doc = #|...`.
+  let (named, raw) = lex_line(
+    line,
+    sink,
+    stop_at_raw=state.inject is Pending(_),
+  )
+  if raw is Some(at) && state.inject is Pending(lang) {
+    let inner = self.tokenizers[lang].initial
+    return {
+      inject: Active(lang, self.embed(line, at + 2, lang, inner, sink)),
+    }
+  }
+  match named {
+    Some(name) => {
+      let lang = self.index(name)
+      { inject: if lang >= 0 { Pending(lang) } else { Off }, }
+    }
+    None =>
+      match state.inject {
+        // A blank line cancels a directive; code before the block keeps it.
+        Pending(_) if line.trim().length() == 0 => plain
+        Pending(_) => state
+        // The block ended at this line, which has no `#|`.
+        Active(_, _) => plain
+        Off => state
+      }
+  }
+}
+
+///|
+/// Mark the `#|` before `content` as a string and run language `lang` over
+/// the rest of the line. It reads ahead through the following `#|` lines,
+/// without their prefix, and no further than the block.
+fn Languages::embed(
+  self : Languages,
+  line : StringView,
+  content : Int32,
+  lang : Int32,
+  inner : @syntax.TokenizerState,
+  sink : @syntax.TokenSink,
+) -> @syntax.TokenizerState {
+  sink.push(content - 2, content, string)
+  sink.embed(content, self.tokenizers[lang], line[content:], inner, following=following => {
+    raw_prefix(following).map(at => following[at:])
+  })
+}
 
 ///|
 let keyword : @syntax.Tag = @syntax.Tag::new(Keyword)
@@ -260,11 +438,16 @@ fn reference(
 }
 
 ///|
-fn tokenize_line(
+/// Lex one line of MoonBit into `sink`. Returns the language named by a
+/// `// language = <name>` comment on the line, if any, and with
+/// `stop_at_raw`, the offset of a `#|` in code, where lexing stopped.
+fn lex_line(
   line : StringView,
-  _state : Unit,
   sink : @syntax.TokenSink,
-) -> Unit {
+  stop_at_raw~ : Bool = false,
+) -> (String?, Int32?) {
+  let mut named : String? = None
+  let mut raw : Int32? = None
   let mut expect : Expect = Nothing
   // Any token other than the ones that extend a definition ends it.
   fn settle() {
@@ -351,9 +534,16 @@ fn tokenize_line(
           (re"^//.*" as s, after=rest) => {
             let end = at + s.length()
             sink.push(at, end, comment)
+            if directive(s) is Some(name) {
+              named = Some(name)
+            }
             continue end, rest, modes
           }
           (re"^#\|.*" as s, after=rest) => {
+            if stop_at_raw {
+              raw = Some(at)
+              break
+            }
             let end = at + s.length()
             sink.push(at, end, string)
             settle()
@@ -559,4 +749,5 @@ fn tokenize_line(
       Empty => break
     }
   }
+  (named, raw)
 }

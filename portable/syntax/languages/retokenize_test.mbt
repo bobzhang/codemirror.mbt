@@ -109,15 +109,22 @@ let moonbit_text : String =
   #|}
 
 ///|
-test "moonbit re-tokenizes only the edited line" {
+test "moonbit re-tokenizes the edited lines and the line above" {
   let counts = check("moonbit", moonbit_text, [
     (4, 5, "  match \"unterminated"),
     (8, 8, "fn extra() -> Unit {}\nlet y = 'c'"),
     (0, 3, ""),
     (16, 17, "}\n// trailing"),
   ])
-  // MoonBit's state never changes, so each pass stops right after the edit.
-  debug_inspect(counts, content="[1, 2, 0, 2]")
+  // Without a `// language` comment the state never changes, so each pass
+  // stops right after the edit; it starts one line above it, because the
+  // registry's MoonBit reads one line ahead for embedded languages.
+  debug_inspect(
+    counts,
+    content=(
+      #|[2, 3, 0, 3]
+    ),
+  )
 }
 
 ///|
@@ -163,5 +170,143 @@ test "markdown re-tokenizes through fences and underlines" {
     content=(
       #|[3, 10, 2, 11, 4, 1]
     ),
+  )
+}
+
+///|
+let injected_text : String =
+  #|let data =
+  #|  // language = markdown
+  #|  #|# Title
+  #|  #|
+  #|  #|Some *text* with `code`.
+  #|  #|Heading
+  #|  #|---
+  #|  #|```moonbit
+  #|  #|let x = 1
+  #|  #|```
+  #|let y = 2
+
+///|
+test "a `// language` block re-tokenizes like a fresh run" {
+  let counts = check("moonbit", injected_text, [
+    // Underlining inside the block changes the line above it (lookahead).
+    (4, 4, "  #|==="),
+    // Removing the directive turns the block back into plain strings.
+    (1, 2, ""),
+    // Breaking the block ends the injection early.
+    (5, 6, "let z = 3"),
+    // Closing the embedded fence early.
+    (8, 9, "  #|```"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[3, 10, 7, 4]
+    ),
+  )
+}
+
+///|
+test "a `// language` comment injects into the next `#|` block" {
+  let tokenizer = @languages.tokenizer("moonbit").unwrap()
+  let source =
+    #|let data =
+    #|  // language = markdown
+    #|  #|# Title
+    #|  #|Heading
+    #|  #|===
+    #|  #|```moonbit
+    #|  #|let x = "a"
+    #|  #|```
+    #|let after = 1
+    #|// language: unknown
+    #|  #|# not markdown
+    #|// language = MarkDown
+    #|
+    #|  #|# blank line cancelled it
+    #|// language = markdown
+    #|let doc =
+    #|  #|*kept across the let*
+    #|// language = md
+    #|let inline = #|Heading
+    #|  #|===
+    #|let other = #|*the block ended above*
+  inspect(
+    @syntax.render(source, tokenizer.tokenize(source)[:]),
+    content=(
+      #|1|[keyword let] [variable+declaration data] [operator =]
+      #|2|  [comment // language = markdown]
+      #|3|  [string #|][heading # Title]
+      #|4|  [string #|][heading Heading]
+      #|5|  [string #|][heading ===]
+      #|6|  [string #|][meta ```moonbit]
+      #|7|  [string #|][keyword let] [variable+declaration x] [operator =] [string "a"]
+      #|8|  [string #|][meta ```]
+      #|9|[keyword let] [variable+declaration after] [operator =] [number 1]
+      #|10|[comment // language: unknown]
+      #|11|  [string #|# not markdown]
+      #|12|[comment // language = MarkDown]
+      #|13|
+      #|14|  [string #|# blank line cancelled it]
+      #|15|[comment // language = markdown]
+      #|16|[keyword let] [variable+declaration doc] [operator =]
+      #|17|  [string #|][emphasis *kept across the let*]
+      #|18|[comment // language = md]
+      #|19|[keyword let] [variable+declaration inline] [operator =] [string #|][heading Heading]
+      #|20|  [string #|][heading ===]
+      #|21|[keyword let] [variable+declaration other] [operator =] [string #|*the block ended above*]
+      #|
+    ),
+  )
+  // Without a resolver the directive is only a comment.
+  inspect(
+    @syntax.render(source, @moonbit.tokenizer.tokenize(source)[:])
+    .split("\n")
+    .take(4)
+    .collect()
+    .join("\n"),
+    content=(
+      #|1|[keyword let] [variable+declaration data] [operator =]
+      #|2|  [comment // language = markdown]
+      #|3|  [string #|# Title]
+      #|4|  [string #|Heading]
+    ),
+  )
+}
+
+///|
+test "an indented Markdown fence reads ahead without its indentation" {
+  let tokenizer = @languages.tokenizer("markdown").unwrap()
+  let source =
+    #|   ```markdown
+    #|   Heading
+    #|   ===
+    #|   ```
+    #|Heading
+    #|   ```
+  inspect(
+    @syntax.render(source, tokenizer.tokenize(source)[:]),
+    content=(
+      #|1|   [meta ```markdown]
+      #|2|   [heading Heading]
+      #|3|   [heading ===]
+      #|4|   [meta ```]
+      #|5|Heading
+      #|6|   [meta ```]
+      #|
+    ),
+  )
+}
+
+///|
+test "aliases share a language, so their states are equal" {
+  let tokenizer = @languages.tokenizer("moonbit").unwrap()
+  fn states(text : String) {
+    tokenizer.tokenize_lines(@syntax.lines(text)[:]).1
+  }
+  assert_eq(
+    states("// language = markdown\n  #|# x"),
+    states("// language = md\n  #|# x"),
   )
 }

@@ -17,12 +17,12 @@ pub(all) struct Token {
 ///
 /// `next_line(n)` returns the `n`th line after the current one. A mode may
 /// read only as far as its declared `lookahead`, and an embedded mode no
-/// further than the mode that embeds it.
+/// further than the mode that embeds it. `lookahead()` says how far that is.
 struct TokenSink {
   mut tokens : Array[Token]
   mut base : Int32
   mut limit : Int32
-  next_line : (Int32) -> StringView?
+  mut next_line : (Int32) -> StringView?
 }
 
 ///|
@@ -72,6 +72,14 @@ pub fn TokenSink::next_line(self : TokenSink, n : Int32) -> StringView? {
 }
 
 ///|
+/// How many following lines the mode being run may read with `next_line`:
+/// the smaller of its own declared lookahead and that of every mode
+/// embedding it. A mode that can do without lookahead checks this first.
+pub fn TokenSink::lookahead(self : TokenSink) -> Int32 {
+  self.limit
+}
+
+///|
 /// The tokens written so far.
 pub fn TokenSink::tokens(self : TokenSink) -> ArrayView[Token] {
   self.tokens[:]
@@ -95,17 +103,35 @@ pub fn TokenSink::clear(self : TokenSink) -> Unit {
 /// Run an embedded tokenizer over `line`, a slice of the current line that
 /// starts at offset `at`. Its tokens are shifted by `at`, and it may read
 /// no further ahead than both it and its host declared.
+///
+/// `following` maps each following host line to what the embedded language
+/// would see of it, such as the text after a `#|` prefix, or `None` where
+/// the embedded text ends; every line after that reads as `None` too.
+/// Without it the embedded tokenizer reads the host's lines unchanged.
 pub fn TokenSink::embed(
   self : TokenSink,
   at : Int32,
   tokenizer : Tokenizer,
   line : StringView,
   state : TokenizerState,
+  following? : (StringView) -> StringView?,
 ) -> TokenizerState {
   let base = self.base
+  let outer = self.next_line
   self.base = base + at
+  if following is Some(map) {
+    self.next_line = n => {
+      let mut seen = None
+      for k in 1..<=n {
+        guard outer(k).bind(map) is Some(view) else { return None }
+        seen = Some(view)
+      }
+      seen
+    }
+  }
   let next = tokenizer.tokenize_line(line, state, self)
   self.base = base
+  self.next_line = outer
   next
 }
 
