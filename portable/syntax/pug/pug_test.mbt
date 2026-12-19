@@ -659,3 +659,73 @@ test "an attribute value's regular expression may hold brackets and quotes" {
     ),
   )
 }
+
+///|
+test "a regular expression in an attribute value balances its parentheses" {
+  // Each line after the attributes is Pug again.
+  inspect(
+    show(
+      (
+        #|a(href=/a) price/day
+        #|p after
+        #|a(x=of/2 y=b/3) link
+        #|p after
+        #|a(x=f(/\)/) title="ok") link
+        #|p after
+        #|a(x=typeof /\)/.test(s) title="ok") link
+        #|p after
+      ),
+    ),
+    content=(
+      #|1|[tag a][punctuation (][attribute href][operator =/][variable a][punctuation )][string  price/day]
+      #|2|[tag p][string  after]
+      #|3|[tag a][punctuation (][attribute x][operator =][variable of][operator /][number 2] [attribute y][operator =][variable b][operator /][number 3][punctuation )][string  link]
+      #|4|[tag p][string  after]
+      #|5|[tag a][punctuation (][attribute x][operator =][function f][punctuation (][regexp /\)/][punctuation )] [attribute title][operator =][string "ok"][punctuation )][string  link]
+      #|6|[tag p][string  after]
+      #|7|[tag a][punctuation (][attribute x][operator =][keyword typeof] [regexp /\)/][punctuation .][function test][punctuation (][variable s][punctuation )] [attribute title][operator =][string "ok"][punctuation )][string  link]
+      #|8|[tag p][string  after]
+      #|
+    ),
+  )
+}
+
+///|
+test "attribute values read the same at any depth" {
+  // Each value ends before `y=1`, at the top level, in a call and in an array.
+  inspect(
+    show(
+      (
+        #|a(x=/\)/.test(s) y=1) link
+        #|a(x=/[)]/.test(s) y=1) link
+        #|a(x=a / 2 y=1) link
+        #|a(x=of/2 y=1) link
+        #|a(x=f(/\)/.test(s)) y=1) link
+        #|a(x=f(/[)]/.test(s)) y=1) link
+        #|a(x=f(a / 2) y=1) link
+        #|a(x=f(of/2) y=1) link
+        #|a(x=[/\)/.test(s)] y=1) link
+        #|a(x=[/[)]/.test(s)] y=1) link
+        #|a(x=[a / 2] y=1) link
+        #|a(x=[of/2] y=1) link
+        #|p after
+      ),
+    ),
+    content=(
+      #|1|[tag a][punctuation (][attribute x][operator =][regexp /\)/][punctuation .][function test][punctuation (][variable s][punctuation )] [attribute y][operator =][number 1][punctuation )][string  link]
+      #|2|[tag a][punctuation (][attribute x][operator =][regexp /[)]/][punctuation .][function test][punctuation (][variable s][punctuation )] [attribute y][operator =][number 1][punctuation )][string  link]
+      #|3|[tag a][punctuation (][attribute x][operator =][variable a] [operator /] [number 2] [attribute y][operator =][number 1][punctuation )][string  link]
+      #|4|[tag a][punctuation (][attribute x][operator =][variable of][operator /][number 2] [attribute y][operator =][number 1][punctuation )][string  link]
+      #|5|[tag a][punctuation (][attribute x][operator =][function f][punctuation (][regexp /\)/][punctuation .][function test][punctuation (][variable s][punctuation ))] [attribute y][operator =][number 1][punctuation )][string  link]
+      #|6|[tag a][punctuation (][attribute x][operator =][function f][punctuation (][regexp /[)]/][punctuation .][function test][punctuation (][variable s][punctuation ))] [attribute y][operator =][number 1][punctuation )][string  link]
+      #|7|[tag a][punctuation (][attribute x][operator =][function f][punctuation (][variable a] [operator /] [number 2][punctuation )] [attribute y][operator =][number 1][punctuation )][string  link]
+      #|8|[tag a][punctuation (][attribute x][operator =][function f][punctuation (][variable of][operator /][number 2][punctuation )] [attribute y][operator =][number 1][punctuation )][string  link]
+      #|9|[tag a][punctuation (][attribute x][operator =][punctuation [][regexp /\)/][punctuation .][function test][punctuation (][variable s][punctuation )]] [attribute y][operator =][number 1][punctuation )][string  link]
+      #|10|[tag a][punctuation (][attribute x][operator =][punctuation [][regexp /[)]/][punctuation .][function test][punctuation (][variable s][punctuation )]] [attribute y][operator =][number 1][punctuation )][string  link]
+      #|11|[tag a][punctuation (][attribute x][operator =][punctuation [][variable a] [operator /] [number 2][punctuation ]] [attribute y][operator =][number 1][punctuation )][string  link]
+      #|12|[tag a][punctuation (][attribute x][operator =][punctuation [][variable of][operator /][number 2][punctuation ]] [attribute y][operator =][number 1][punctuation )][string  link]
+      #|13|[tag p][string  after]
+      #|
+    ),
+  )
+}

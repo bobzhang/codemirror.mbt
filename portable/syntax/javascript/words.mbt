@@ -369,3 +369,11 @@ fn Lexer::keyword(self : Lexer, word : StringView, end : Int32) -> Bool {
   self.emit(end, keyword)
   true
 }
+
+///|
+/// Whether an expression may start after the keyword `word` (`typeof`,
+/// `in`, `return` and the like), so that a `/` there begins a regular
+/// expression. Contextual words such as `of` are names.
+pub fn expression_follows(word : StringView) -> Bool {
+  specials.get(word) is Some(Operator | In)
+}

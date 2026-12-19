@@ -58,22 +58,23 @@ fn in_embedding(stack : @list.List[Frame]) -> Bool {
 }
 
 ///|
-fn is_ident_start(c : UInt16) -> Bool {
+/// Whether `c` may start a name. Names include no character `is_space`
+/// skips.
+pub fn is_ident_start(c : UInt16) -> Bool {
   c is ('a'..<='z' | 'A'..<='Z' | '_' | '$') || (c >= 0x80 && !is_space(c))
 }
 
 ///|
-/// Names, like their first character, include no character `is_space`
-/// skips.
-fn is_ident_char(c : UInt16) -> Bool {
+/// Whether `c` may continue a name.
+pub fn is_ident_char(c : UInt16) -> Bool {
   c is ('a'..<='z' | 'A'..<='Z' | '0'..<='9' | '_' | '$') ||
   (c >= 0x80 && !is_space(c))
 }
 
 ///|
-/// ECMAScript's white space, and the line terminators a line can hold
-/// (U+2028 and U+2029).
-fn is_space(c : UInt16) -> Bool {
+/// Whether `c` is ECMAScript white space, or a line terminator a line can
+/// hold (U+2028 and U+2029).
+pub fn is_space(c : UInt16) -> Bool {
   c
   is (' '
   | '\t'

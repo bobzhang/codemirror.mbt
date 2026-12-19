@@ -201,16 +201,6 @@ fn is_word(c : UInt16) -> Bool {
 }
 
 ///|
-fn is_ident_start(c : UInt16) -> Bool {
-  c is ('a'..<='z' | 'A'..<='Z' | '_' | '$') || c >= 0x80
-}
-
-///|
-fn is_ident(c : UInt16) -> Bool {
-  is_ident_start(c) || c is ('0'..<='9')
-}
-
-///|
 fn Line::run_of(self : Line, from : Int32, ok : (UInt16) -> Bool) -> Int32 {
   let mut end = from
   while end < self.text.length() && ok(self.text[end]) {
@@ -828,21 +818,6 @@ priv enum Stop {
 }
 
 ///|
-/// Words that leave an expression wanting an operand.
-fn is_operator_word(word : StringView) -> Bool {
-  word
-  is ("new"
-  | "typeof"
-  | "void"
-  | "delete"
-  | "in"
-  | "instanceof"
-  | "await"
-  | "yield"
-  | "of")
-}
-
-///|
 /// Read an attribute value from `from`. A name or string at bracket depth 0
 /// after a complete expression starts the next attribute, as CodeMirror
 /// decides by parsing the value so far.
@@ -861,7 +836,7 @@ fn scan_value(
   while i < n {
     let c = text[i]
     let after_dot = dotted
-    if !is_space(c) {
+    if !@javascript.is_space(c) {
       dotted = false
     }
     if quote != 0 {
@@ -871,44 +846,45 @@ fn scan_value(
       }
       if c == quote {
         quote = 0
-        if nest.is_empty() {
-          complete = true
-        }
+        complete = true
       }
       i += 1
       continue
     }
-    if nest is More(close, tail~) {
-      if c is ('"' | '\'' | '`') {
-        quote = c
-      } else if c is ('(' | '[' | '{') {
-        nest = nest.prepend(closer(c))
-      } else if c == close {
-        nest = tail
-        if nest.is_empty() {
-          complete = true
-        }
-      }
-      i += 1
-      continue
-    }
+    // Brackets, ternaries and the next attribute count at depth 0 only;
+    // operands and operators count at any depth.
+    let top = nest.is_empty()
     match c {
-      ')' => return (i, { ..v, nest, complete, ternary, quote, dotted, }, Close)
+      ')' if top =>
+        return (i, { ..v, nest, complete, ternary, quote, dotted, }, Close)
       '(' | '[' | '{' => {
         nest = nest.prepend(closer(c))
         complete = false
         i += 1
       }
-      ' ' | '\t' | ',' => i += 1
+      ')' | ']' | '}' => {
+        if nest is More(close, tail~) && c == close {
+          nest = tail
+        }
+        complete = true
+        i += 1
+      }
+      ',' => {
+        if !top {
+          complete = false
+        }
+        i += 1
+      }
+      c if @javascript.is_space(c) => i += 1
       '"' | '\'' | '`' => {
-        if complete && ternary == 0 {
+        if top && complete && ternary == 0 {
           return (i, { ..v, nest, complete, ternary, quote, dotted, }, Boundary)
         }
         quote = c
         i += 1
       }
       '0'..<='9' => {
-        while i < n && (is_ident(text[i]) || text[i] == '.') {
+        while i < n && (@javascript.is_ident_char(text[i]) || text[i] == '.') {
           i += 1
         }
         complete = true
@@ -918,27 +894,29 @@ fn scan_value(
           dotted = text[i + 1] == '.'
           i += 2
         } else {
-          ternary += 1
+          if top {
+            ternary += 1
+          }
           i += 1
         }
         complete = false
       }
       ':' => {
-        if ternary > 0 {
+        if top && ternary > 0 {
           ternary -= 1
         }
         complete = false
         i += 1
       }
-      c if is_ident_start(c) => {
-        if complete && ternary == 0 {
+      c if @javascript.is_ident_start(c) => {
+        if top && complete && ternary == 0 {
           return (i, { ..v, nest, complete, ternary, quote, dotted, }, Boundary)
         }
         let start = i
-        while i < n && is_ident(text[i]) {
+        while i < n && @javascript.is_ident_char(text[i]) {
           i += 1
         }
-        complete = after_dot || !is_operator_word(text[start:i])
+        complete = after_dot || !@javascript.expression_follows(text[start:i])
       }
       '.' => {
         dotted = true
@@ -947,11 +925,8 @@ fn scan_value(
       }
       // A postfix `++` or `--` leaves the operand complete.
       '+' | '-' if complete && i + 1 < n && text[i + 1] == c => i += 2
-      // Where an operand may start, a `/` closed on this line starts a
-      // regular expression, whose brackets and quotes do not count.
-      '/' if !complete &&
-        !(text.get(i + 1) is Some('/' | '*')) &&
-        regexp_end(text, i) is Some(end) => {
+      // Where an operand may start, a regular expression.
+      '/' if !complete && regexp_end(text, i) is Some(end) => {
         i = end
         complete = true
       }
@@ -975,11 +950,15 @@ fn closer(c : UInt16) -> UInt16 {
 
 ///|
 /// Just past the regular expression whose `/` is at `from` and its flags,
-/// if it ends on this line.
+/// if one ends on this line: escapes and `[...]` classes skipped, its
+/// parentheses outside classes balanced (a regular expression cannot hold
+/// a `)` it did not open), and not empty (`//` and `/*` start comments).
 fn regexp_end(text : StringView, from : Int32) -> Int32? {
   let n = text.length()
   let mut class = false
+  let mut depth = 0
   let mut i = from + 1
+  guard i < n && !(text[i] is ('/' | '*')) else { return None }
   while i < n {
     match text[i] {
       '\\' => i += 2
@@ -991,9 +970,21 @@ fn regexp_end(text : StringView, from : Int32) -> Int32? {
         class = false
         i += 1
       }
-      '/' if !class => {
+      '(' if !class => {
+        depth += 1
         i += 1
-        while i < n && is_word(text[i]) {
+      }
+      ')' if !class => {
+        if depth == 0 {
+          return None
+        }
+        depth -= 1
+        i += 1
+      }
+      '/' if !class => {
+        guard depth == 0 else { return None }
+        i += 1
+        while i < n && @javascript.is_ident_char(text[i]) {
           i += 1
         }
         return Some(i)

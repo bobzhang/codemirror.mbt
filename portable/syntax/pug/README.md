@@ -20,8 +20,10 @@ it, on any line. An attribute value ends by Pug's rules, which this lexer
 does not know (`a(x=f(y) disabled=true)` ends `x`'s value at the space
 before a name): the matching bracket, or a name or string after a complete
 value. Brackets and quotes in strings do not count, nor in a regular
-expression, which a `/` starts where an operand may and which ends on the
-same line. JavaScript highlights that text as an expression. Values, arguments
+expression: a `/` starts one where an operand may (after an operator, or
+after a keyword that JavaScript's table says an expression follows, such as
+`typeof` but not `of`), if it ends on the same line with its parentheses
+balanced. JavaScript's own rules say what is a space and what is a name. JavaScript highlights that text as an expression. Values, arguments
 and interpolations may span lines.
 
 The block indented under `script.`, `style.` or a filter such as

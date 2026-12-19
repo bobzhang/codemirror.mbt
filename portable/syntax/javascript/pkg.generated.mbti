@@ -9,9 +9,17 @@ import {
 // Values
 pub fn expression(Delimiter) -> State
 
+pub fn expression_follows(StringView) -> Bool
+
 pub let hole : State
 
 pub let initial : State
+
+pub fn is_ident_char(UInt16) -> Bool
+
+pub fn is_ident_start(UInt16) -> Bool
+
+pub fn is_space(UInt16) -> Bool
 
 pub fn languages() -> Array[@syntax.Language]
 
