@@ -1075,3 +1075,29 @@ test "electric: escaped backslashes and classes are not backreferences" {
 test "panic: a named backreference" {
   let _ = @syntax.Electric::new(patterns=[("^(?<a>x)\\k<a>$", _ => false)])
 }
+
+///|
+test "brackets: unmatched closers between openers stay linear" {
+  // `[]]` over a deep stack of `(`: each second `]` closes nothing.
+  let rules = @syntax.BracketRules::new()
+  let indenter : @syntax.Indenter[Bool, _] = rules.indenter()
+  let config = @syntax.IndentConfig::new()
+  let n = 8000
+  let line = "(".repeat(n) + "[]]".repeat(n) + ")"
+  let state = (indenter.advance)(
+    (indenter.initial)(config),
+    false,
+    @syntax.LineFacts::new(line, [
+      { start: 0, end: line.length(), tag: @syntax.Tag::new(Punctuation), },
+    ]),
+    false,
+    config,
+  )
+  let after = "[]]".repeat(n) + ")"
+  inspect(
+    answer((indenter.suggest)(state, false, @syntax.Target::new(after), config)),
+    content=(
+      #|2
+    ),
+  )
+}

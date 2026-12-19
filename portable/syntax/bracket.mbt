@@ -114,22 +114,24 @@ fn BracketRules::advance(
   // Columns count on from the last bracket, so a line is read once.
   let mut last = 0
   let mut column = 0
-  // Closers known to close nothing in `frames`, so that a run of
-  // unmatched closers does not search the stack again each time.
-  let absent : Array[UInt16] = []
+  // How many brackets of each kind are open, counted on the first closer.
+  let mut open = None
   for unit in facts.structural(types=self.structural) {
     let (at, code) = unit
-    if self.closers.contains(code) {
-      if !absent.contains(code) {
-        let below = frames.pop_to(closer => closer == code)
-        if physical_equal(below, frames) {
-          absent.push(code)
+    if self.closers.search(code) is Some(k) {
+      let counts = match open {
+        Some(counts) => counts
+        None => {
+          let counts = self.count(frames)
+          open = Some(counts)
+          counts
         }
-        frames = below
       }
+      frames = self.close(frames, k, counts).0
     } else if self.openers.search(code) is Some(i) {
-      // A bracket of this kind is open again.
-      absent.retain(closer => closer != self.closers[i])
+      if open is Some(counts) {
+        counts[i] += 1
+      }
       column = column_from(facts.text, last, column, at, facts.tab_size)
       last = at
       frames = frames.push(
@@ -154,6 +156,49 @@ fn BracketRules::advance(
 }
 
 ///|
+/// How many frames of each kind `frames` holds, by closer index.
+fn BracketRules::count(
+  self : BracketRules,
+  frames : Frames[UInt16],
+) -> Array[Int32] {
+  let counts = Array::make(self.closers.length(), 0)
+  for frame in frames.iter() {
+    if self.closers.search(frame.kind) is Some(k) {
+      counts[k] += 1
+    }
+  }
+  counts
+}
+
+///|
+/// Close the nearest frame of closer `k`, dropping the frames above it,
+/// and return the stack below it with the frame closed. A closer that
+/// closes nothing leaves the stack as it is. `counts` says how many of each
+/// kind are open and is kept up to date, so this takes constant time plus
+/// one step per frame removed.
+fn BracketRules::close(
+  self : BracketRules,
+  frames : Frames[UInt16],
+  k : Int32,
+  counts : Array[Int32],
+) -> (Frames[UInt16], Frame[UInt16]?) {
+  if counts[k] == 0 {
+    return (frames, None)
+  }
+  let mut at = frames
+  while at.top() is Some(frame) {
+    at = at.pop()
+    if self.closers.search(frame.kind) is Some(j) {
+      counts[j] -= 1
+    }
+    if frame.kind == self.closers[k] {
+      return (at, Some(frame))
+    }
+  }
+  (at, None)
+}
+
+///|
 fn BracketRules::suggest(
   self : BracketRules,
   state : BracketState,
@@ -168,20 +213,21 @@ fn BracketRules::suggest(
   let mut frames = state.frames
   let mut closed = None
   let mut i = 0
-  // Closers found to close nothing: frames only shrink here, so they stay
-  // absent.
-  let absent : Array[UInt16] = []
-  while i < after.length() && self.closers.contains(after[i]) {
-    let code = after[i]
-    if !absent.contains(code) {
-      match frames.iter().find_first(frame => frame.kind == code) {
-        Some(frame) => {
-          closed = Some(frame)
-          frames = frames.pop_to(kind => kind == code)
-        }
-        None => absent.push(code)
+  let mut open = None
+  while i < after.length() && self.closers.search(after[i]) is Some(k) {
+    let counts = match open {
+      Some(counts) => counts
+      None => {
+        let counts = self.count(frames)
+        open = Some(counts)
+        counts
       }
     }
+    let (below, frame) = self.close(frames, k, counts)
+    if frame is Some(_) {
+      closed = frame
+    }
+    frames = below
     i += 1
     while i < after.length() && is_js_space(after[i]) {
       i += 1
