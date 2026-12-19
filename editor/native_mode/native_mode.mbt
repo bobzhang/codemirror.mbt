@@ -7,7 +7,9 @@
 /// sees the lines after the current one through CodeMirror's own lookahead,
 /// so the editor re-highlights a line when a line it read changes. A blank
 /// line is tokenized without lookahead, because CodeMirror gives
-/// `blank_line` no stream.
+/// `blank_line` no stream. When the mode is nested in another, as in
+/// `@mode.multiplexing_mode`, and is handed the rest of a line or a line
+/// cut short, it reads that part as a line of its own.
 ///
 /// The mode does not indent and has no comment syntax of its own: pass
 /// `like` to take the comment syntax and properties (such as `fold` and
@@ -19,8 +21,14 @@ pub fn mode(
 ) -> @mode.Mode {
   let start_state = _ => {
     (
-      { tokenizer, state: tokenizer.initial, tokens: [], next: 0, offset: 0, } :
-      LineReader)
+      {
+        tokenizer,
+        state: tokenizer.initial,
+        line: None,
+        tokens: [],
+        next: 0,
+        offset: 0,
+      } : LineReader)
     as &@mode.ModeState
   }
   match like {
@@ -33,7 +41,8 @@ pub fn mode(
         block_comment_start?=like.block_comment_start,
         block_comment_end?=like.block_comment_end,
         block_comment_lead?=like.block_comment_lead,
-        props=like.props,
+        block_comment_continue?=like.block_comment_continue,
+        props=like.props.copy(),
       )
   }
 }
@@ -46,7 +55,8 @@ pub fn mode(
 ///
 /// The native mode borrows the comment syntax and properties of the
 /// CodeMirror mode or MIME type the spec's `like` option names, or else of
-/// the one registered under the language's name, if any, so commenting and
+/// the one registered under the language's own name (not the alias the spec
+/// used), if any, so commenting and
 /// folding work as they do there: `{ name: "native", language: "c", like:
 /// "text/x-csrc" }`.
 pub fn define_mode(
@@ -58,10 +68,11 @@ pub fn define_mode(
       registry.tokenizer(language) is Some(tokenizer) else {
       return @mode.null_mode()
     }
-    let like_name = spec.get_string("like").unwrap_or(language)
-    let like = if @mode.has_mode(like_name) ||
-      @mode.mime_spec(like_name) is Some(_) {
-      Some(@mode.get_mode(config, @mode.ModeSpec::new(like_name)))
+    let like_spec = @mode.resolve_mode(
+      @mode.ModeSpec::new(spec.get_string("like").unwrap_or(tokenizer.name)),
+    )
+    let like = if like_spec.name != name && @mode.has_mode(like_spec.name) {
+      Some(@mode.get_mode(config, like_spec))
     } else {
       None
     }
@@ -76,12 +87,16 @@ priv struct LineReader {
   tokenizer : @syntax.Tokenizer
   // The state after the last line read.
   mut state : @syntax.TokenizerState
+  // The string whose tokens `tokens` holds, until the stream reaches its
+  // end. Only compared, never read, and dropped at the end of the line, so
+  // a saved copy keeps neither it nor the tokens.
+  mut line : String?
   // The tokens of the line being read. Replaced, never changed, so a copy
   // can share it.
   mut tokens : Array[@syntax.Token]
   // The first token not yet handed out.
   mut next : Int32
-  // Where the line starts in the stream's string.
+  // Where the tokenized text starts in the stream's string.
   mut offset : Int32
 }
 
@@ -91,20 +106,45 @@ impl @mode.ModeState for LineReader with fn copy(self) {
 }
 
 ///|
-impl @mode.ModeState for LineReader with fn token(self, stream) {
-  if stream.sol() {
-    let offset = stream.line_start.clamp(min=0, max=stream.string.length())
-    let sink = @syntax.TokenSink::new(Repair, next_line=n => {
-      stream.look_ahead(n).map(line => line[:])
-    })
-    self.state = self.tokenizer.tokenize_line(
-      stream.string[offset:],
-      self.state,
-      sink,
-    )
-    self.tokens = sink.take()
+/// Tokenize the stream's string from `offset` to its end, as one line.
+fn LineReader::read(
+  self : LineReader,
+  stream : @mode.StringStream,
+  offset : Int32,
+) -> Unit {
+  let sink = @syntax.TokenSink::new(Repair, next_line=n => {
+    stream.look_ahead(n).map(line => line[:])
+  })
+  self.state = self.tokenizer.tokenize_line(
+    stream.string[offset:],
+    self.state,
+    sink,
+  )
+  self.line = Some(stream.string)
+  self.tokens = sink.take()
+  self.next = 0
+  self.offset = offset
+}
+
+///|
+/// Forget the line once the stream has reached its end.
+fn LineReader::finish(self : LineReader, stream : @mode.StringStream) -> Unit {
+  if stream.pos >= stream.string.length() {
+    self.line = None
+    self.tokens = []
     self.next = 0
-    self.offset = offset
+  }
+}
+
+///|
+impl @mode.ModeState for LineReader with fn token(self, stream) {
+  let length = stream.string.length()
+  if stream.sol() {
+    self.read(stream, stream.line_start.clamp(min=0, max=length))
+  } else if !(self.line is Some(line) && physical_equal(line, stream.string)) {
+    // A mode this one is nested in hands it the rest of a line, or the
+    // rest of a line it cut short: read that as a line of its own.
+    self.read(stream, stream.pos.clamp(min=0, max=length))
   }
   while self.next < self.tokens.length() &&
         self.offset + self.tokens[self.next].end <= stream.pos {
@@ -112,17 +152,19 @@ impl @mode.ModeState for LineReader with fn token(self, stream) {
   }
   guard self.next < self.tokens.length() else {
     stream.skip_to_end()
+    self.finish(stream)
     return None
   }
   let token = self.tokens[self.next]
-  let start = self.offset + token.start
+  let start = (self.offset + token.start).clamp(min=0, max=length)
   if stream.pos < start {
     // A gap: plain text up to the next token.
     stream.pos = start
     return None
   }
-  stream.pos = self.offset + token.end
+  stream.pos = (self.offset + token.end).clamp(min=stream.pos + 1, max=length)
   self.next += 1
+  self.finish(stream)
   Some(style(token.tag))
 }
 
@@ -133,6 +175,7 @@ impl @mode.ModeState for LineReader with fn blank_line(self) {
     self.state,
     @syntax.TokenSink::new(Repair),
   )
+  self.line = None
   self.tokens = []
   self.next = 0
   None

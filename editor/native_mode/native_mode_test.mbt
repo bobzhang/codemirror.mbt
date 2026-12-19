@@ -138,6 +138,7 @@ test "an edit re-highlights the lines that read ahead into it" {
   ignore(shown(session))
   doc.replace_range("/*", @selection.Pos::new(0, 0))
   assert_eq(shown(session), expected("javascript", "/*a;\nb;\nc;"))
+  session.dispose()
 }
 
 ///|
@@ -187,6 +188,25 @@ test "the native mode borrows comment syntax from the mode it is like" {
       #|("native", Some("//"), Some(String("brace")))
     ),
   )
-  let alone = @mode.get_mode(config, spec("js"))
+  let alone = @mode.get_mode(config, spec("css"))
   debug_inspect(alone.line_comment, content="None")
+  // Without `like`, the language's own name is used, not the alias.
+  @mode.define_mode("python", (_, _) => {
+    @mode.Mode::new("python", _ => panic(), line_comment="#")
+  })
+  let py = @mode.get_mode(config, spec("PY"))
+  debug_inspect(
+    py.line_comment,
+    content=(
+      #|Some("#")
+    ),
+  )
+  // Changing the native mode's properties leaves the borrowed ones alone.
+  like.props["fold"] = Json::string("indent")
+  debug_inspect(
+    @mode.get_mode(config, @mode.ModeSpec::new("fake-c")).get_prop("fold"),
+    content=(
+      #|Some(String("brace"))
+    ),
+  )
 }

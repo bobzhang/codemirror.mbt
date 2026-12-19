@@ -14,3 +14,7 @@ import {
 } for "test"
 
 supported_targets = "js+native+wasm-gc"
+
+options(
+  targets: { "nested_js_test.mbt": [ "js" ] },
+)
