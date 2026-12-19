@@ -1,0 +1,71 @@
+scala: 250 of 410 non-blank units agree, 160 differ
+
+(gap) -> punctuation: 33 units in 30 runs
+  L3:13 "."
+  L3:24 "."
+  L6:18 "("
+  L6:20 ":"
+  L6:28 ")"
+  L7:25 "{"
+  ...
+
+variable -> meta: 22 units in 3 runs
+  L3:8 "scala"
+  L3:14 "collection"
+  L3:25 "mutable"
+
+type -> type+builtin: 19 units in 4 runs
+  L6:22 "Double"
+  L8:30 "Int"
+  L9:23 "Double"
+  L13:12 "List"
+
+variable -> type: 16 units in 3 runs
+  L6:38 "Shape"
+  L9:15 "Shape"
+  L10:10 "Circle"
+
+comment -> comment+doc: 15 units in 1 runs
+  L4:1 "/** Doc comment */"
+
+variable+declaration -> type+declaration: 15 units in 3 runs
+  L5:14 "Shape"
+  L6:12 "Circle"
+  L7:8 "Main"
+
+variable -> function: 9 units in 2 runs
+  L13:26 "map"
+  L13:37 "filter"
+
+string -> escape: 4 units in 3 runs
+  L14:20 "${"
+  L14:29 "}"
+  L14:35 "$"
+
+string -> property: 4 units in 1 runs
+  L14:25 "size"
+
+string -> variable: 4 units in 2 runs
+  L14:22 "xs"
+  L14:36 "xs"
+
+variable+declaration -> meta: 4 units in 1 runs
+  L2:9 "demo"
+
+variable+builtin+readonly -> string: 4 units in 1 runs
+  L17:13 "'sym"
+
+variable+declaration -> function+declaration: 4 units in 1 runs
+  L9:7 "area"
+
+type -> property: 3 units in 1 runs
+  L8:46 "Int"
+
+variable -> property: 2 units in 1 runs
+  L10:37 "Pi"
+
+variable -> string: 1 units in 1 runs
+  L14:11 "s"
+
+string -> punctuation: 1 units in 1 runs
+  L14:24 "."
