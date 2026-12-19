@@ -111,6 +111,14 @@ pub fn all() -> Array[@syntax.Language] {
     ..@css.languages(),
     ..@javascript.languages(),
     ..@jsx.languages(),
+    ..@handlebars.languages(),
+    ..@django.languages(),
+    ..@jinja2.languages(),
+    ..@twig.languages(),
+    ..@smarty.languages(),
+    ..@soy.languages(),
+    ..@tornado.languages(),
+    ..@velocity.languages(),
   ]
 }
 

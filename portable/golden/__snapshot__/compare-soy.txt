@@ -1,0 +1,26 @@
+soy: 362 of 385 non-blank units agree, 23 differ
+
+tag -> punctuation: 10 units in 8 runs
+  L7:3 "<"
+  L7:24 ">"
+  L14:25 "<"
+  L14:30 ">"
+  L14:35 "</"
+  L14:41 ">"
+  ...
+
+variable+builtin+readonly -> number: 7 units in 4 runs
+  L9:18 "0"
+  L10:50 "1"
+  L14:22 "3"
+  L15:32 "2024"
+
+(gap) -> punctuation: 5 units in 5 runs
+  L4:15 ":"
+  L5:17 ":"
+  L14:21 "("
+  L14:23 ")"
+  L15:30 ":"
+
+(gap) -> operator: 1 units in 1 runs
+  L7:13 "="

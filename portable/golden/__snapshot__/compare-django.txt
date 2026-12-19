@@ -1,0 +1,23 @@
+django: 147 of 167 non-blank units agree, 20 differ
+
+tag -> punctuation: 10 units in 8 runs
+  L1:1 "<"
+  L1:4 ">"
+  L2:3 "<"
+  L2:16 ">"
+  L2:61 "</"
+  L2:65 ">"
+  ...
+
+variable -> function: 5 units in 1 runs
+  L2:30 "upper"
+
+keyword -> operator: 3 units in 2 runs
+  L2:29 "|"
+  L6:9 "=="
+
+(gap) -> operator: 1 units in 1 runs
+  L2:12 "="
+
+keyword -> punctuation: 1 units in 1 runs
+  L2:24 "."

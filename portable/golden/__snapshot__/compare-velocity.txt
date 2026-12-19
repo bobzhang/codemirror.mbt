@@ -1,0 +1,36 @@
+velocity: 73 of 130 non-blank units agree, 57 differ
+
+type+builtin -> variable: 17 units in 6 runs
+  L3:6 "$x"
+  L3:16 "$name"
+  L4:5 "$x"
+  L5:18 "$obj"
+  L6:10 "$y"
+  L9:9 "$a"
+
+(gap) -> punctuation: 11 units in 11 runs
+  L3:5 "("
+  L3:22 ")"
+  L4:4 "("
+  L4:12 ")"
+  L5:29 "("
+  L5:33 ","
+  ...
+
+meta -> (gap): 8 units in 1 runs
+  L7:7 "unparsed "
+
+keyword -> variable+builtin: 8 units in 1 runs
+  L5:3 "$foreach"
+
+type+builtin -> function: 6 units in 1 runs
+  L5:23 "method"
+
+keyword -> property: 5 units in 1 runs
+  L5:12 "count"
+
+keyword -> punctuation: 1 units in 1 runs
+  L5:11 "."
+
+type+builtin -> punctuation: 1 units in 1 runs
+  L5:22 "."
