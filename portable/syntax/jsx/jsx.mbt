@@ -50,8 +50,9 @@ priv enum Layer {
   /// JavaScript, in its own state.
   Script(@javascript.State)
   /// Inside a tag's `<...>`: `closing` for `</...>`, `named` once the tag
-  /// name is read, `depth` elements open around it.
-  Tag(closing~ : Bool, named~ : Bool, depth~ : Int32)
+  /// name is read, `depth` elements open around it, and the quote of an
+  /// attribute string still open at a line end, or 0.
+  Tag(closing~ : Bool, named~ : Bool, depth~ : Int32, quote~ : UInt16)
   /// Between tags, inside `depth` open elements.
   Children(depth~ : Int32)
 }
@@ -72,6 +73,12 @@ let escape : @syntax.Tag = @syntax.Tag::new(Escape)
 
 ///|
 let punctuation : @syntax.Tag = @syntax.Tag::new(Punctuation)
+
+///|
+let operator : @syntax.Tag = @syntax.Tag::new(Operator)
+
+///|
+let type_ : @syntax.Tag = @syntax.Tag::new(Type)
 
 ///|
 priv struct Lexer {
@@ -115,6 +122,40 @@ fn is_name_char(c : UInt16) -> Bool {
 }
 
 ///|
+/// TSX type arguments after a tag name, `<Table<Row>`, on one line.
+fn Lexer::type_arguments(self : Lexer) -> Unit {
+  let line = self.line
+  let n = line.length()
+  let mut depth = 0
+  while self.pos < n {
+    let at = self.pos
+    match line[at] {
+      '<' => {
+        depth += 1
+        self.emit(at + 1, operator)
+      }
+      '>' => {
+        depth -= 1
+        self.emit(at + 1, operator)
+        if depth == 0 {
+          return
+        }
+      }
+      '|' | '&' => self.emit(at + 1, operator)
+      ',' | '[' | ']' | '.' => self.emit(at + 1, punctuation)
+      c if is_name_char(c) && c != '-' => {
+        let mut end = at + 1
+        while end < n && is_name_char(line[end]) && line[end] != '-' {
+          end += 1
+        }
+        self.emit(end, type_)
+      }
+      _ => self.pos += 1
+    }
+  }
+}
+
+///|
 fn Lexer::run(self : Lexer) -> State {
   let line = self.line
   let n = line.length()
@@ -135,7 +176,7 @@ fn Lexer::run(self : Lexer) -> State {
           Element(at) => {
             self.pos = at
             self.emit(at + 1, tag)
-            self.push(Tag(closing=false, named=false, depth=0))
+            self.push(Tag(closing=false, named=false, depth=0, quote=0))
           }
           Hole(at) => {
             self.pos = at
@@ -146,8 +187,22 @@ fn Lexer::run(self : Lexer) -> State {
           }
         }
       }
-      Tag(closing~, named~, depth~) => {
+      Tag(closing~, named~, depth~, quote~) => {
         guard self.pos < n else { break }
+        if quote != 0 {
+          // An attribute string continued from the line before.
+          let mut end = self.pos
+          while end < n && line[end] != quote {
+            end += 1
+          }
+          if end < n {
+            self.emit(end + 1, string)
+            self.replace(Tag(closing~, named~, depth~, quote=0))
+          } else {
+            self.emit(n, string)
+          }
+          continue
+        }
         let at = self.pos
         let c = line[at]
         match c {
@@ -175,8 +230,15 @@ fn Lexer::run(self : Lexer) -> State {
             while end < n && line[end] != c {
               end += 1
             }
-            self.emit(if end < n { end + 1 } else { n }, string)
+            if end < n {
+              self.emit(end + 1, string)
+            } else {
+              // JSX attribute strings may span lines.
+              self.emit(n, string)
+              self.replace(Tag(closing~, named~, depth~, quote=c))
+            }
           }
+          '<' if named && self.dialect is TypeScript => self.type_arguments()
           '{' => {
             self.emit(at + 1, punctuation)
             self.push(Script(@javascript.hole))
@@ -188,7 +250,7 @@ fn Lexer::run(self : Lexer) -> State {
               end += 1
             }
             self.emit(end, if named { attribute } else { tag })
-            self.replace(Tag(closing~, named=true, depth~))
+            self.replace(Tag(closing~, named=true, depth~, quote=0))
           }
           _ => self.pos += 1
         }
@@ -199,11 +261,11 @@ fn Lexer::run(self : Lexer) -> State {
         match line[at] {
           '<' if line.get(at + 1) == Some('/') => {
             self.emit(at + 2, tag)
-            self.replace(Tag(closing=true, named=false, depth~))
+            self.replace(Tag(closing=true, named=false, depth~, quote=0))
           }
           '<' => {
             self.emit(at + 1, tag)
-            self.replace(Tag(closing=false, named=false, depth~))
+            self.replace(Tag(closing=false, named=false, depth~, quote=0))
           }
           '{' => {
             self.emit(at + 1, punctuation)

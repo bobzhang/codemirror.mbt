@@ -43,6 +43,7 @@ pub let initial : State = {
   prev: Start,
   decl: NoDecl,
   typing: false,
+  ended: false,
 }
 
 ///|
@@ -81,6 +82,9 @@ struct State {
   decl : Decl
   /// TypeScript: the next tokens are a type.
   typing : Bool
+  /// The previous line ended with an operand: unless the next token
+  /// continues the statement, the statement ended there.
+  ended : Bool
 }
 
 ///|
@@ -111,8 +115,8 @@ priv enum Frame {
   Params(init~ : Bool, typed~ : Bool)
   /// Parentheses that are not parameters; `typed` around a type.
   Paren(typed~ : Bool)
-  /// An array literal or an index.
-  Bracket
+  /// An array literal or an index; `typed` for a tuple type.
+  Bracket(typed~ : Bool)
   /// TypeScript type arguments or parameters; `signature` before parameters.
   Angle(signature~ : Bool)
   /// The text of a template string.
@@ -174,6 +178,8 @@ priv enum Decl {
   EnumHead
   /// In an `import` clause, before `from`.
   Import
+  /// In an `export` clause, before `from`.
+  Export
 }
 
 ///|

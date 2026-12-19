@@ -10,8 +10,9 @@ a string continued by a backslash.
 
 Whether a name in a block is a property or starts a nested selector is
 decided on its own line. A name followed by `:` is a property unless its
-statement ends in `{` before any `;` or `}`, or the line ends with the `,`
-of a selector list. So `a:hover {` and `color:red;` both read right without
+statement reaches `{` before any `;` or `}`, or the line ends with the `,`
+of a selector list and no space follows the `:` (`a:hover,` against
+`box-shadow: 0 1px #000,`). Comments are skipped in that scan. So `a:hover {` and `color:red;` both read right without
 lookahead, and plain CSS nests the way CSS Nesting allows.
 
 | Construct | Tag |

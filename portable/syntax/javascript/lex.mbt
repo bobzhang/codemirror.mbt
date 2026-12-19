@@ -8,6 +8,7 @@ priv struct Lexer {
   mut prev : Prev
   mut decl : Decl
   mut typing : Bool
+  mut ended : Bool
 }
 
 ///|
@@ -33,6 +34,7 @@ pub fn run(
     prev: state.prev,
     decl: state.decl,
     typing: state.typing,
+    ended: state.ended,
   }
   lexer.run(state, jsx)
 }
@@ -156,31 +158,78 @@ fn Lexer::state(self : Lexer, comment : Comment, string : UInt16) -> State {
     prev: self.prev,
     decl: self.decl,
     typing: self.typing,
+    ended: self.ended,
   }
 }
 
 ///|
-/// The state for the next line. A statement that ends with an operand
-/// ends its declaration and type.
+/// The state for the next line. A statement that ends the line with an
+/// operand may have ended: the next line's first token decides.
 fn Lexer::line_end(self : Lexer) -> State {
   if self.prev is (Operand | Close) {
-    match self.top() {
-      None | Some(Block) => {
-        self.decl = NoDecl
-        self.typing = false
-      }
-      Some(ClassBody) => {
-        self.typing = false
-        self.prev = Start
-      }
-      Some(TypeLit(_)) => {
-        self.typing = false
-        self.prev = Key
-      }
-      _ => ()
-    }
+    self.ended = true
   }
   self.state(NoComment, 0)
+}
+
+///|
+/// Whether a line that starts with `c` continues the statement of the line
+/// before: an operator, a closing bracket or a word such as `extends`.
+fn continues(line : StringView, at : Int32) -> Bool {
+  match line[at] {
+    '|'
+    | '&'
+    | '{'
+    | '.'
+    | ','
+    | '='
+    | '?'
+    | ':'
+    | '+'
+    | '-'
+    | '*'
+    | '%'
+    | '<'
+    | '>'
+    | '^'
+    | ')'
+    | ']'
+    | '}' => true
+    '/' => true
+    _ => {
+      let word = line[at:ident_end(line, at)]
+      word
+      is ("extends"
+      | "implements"
+      | "as"
+      | "satisfies"
+      | "instanceof"
+      | "in"
+      | "of"
+      | "is")
+    }
+  }
+}
+
+///|
+/// The statement ended at the end of the line before: end its declaration
+/// and type.
+fn Lexer::end_statement(self : Lexer) -> Unit {
+  match self.top() {
+    None | Some(Block) => {
+      self.decl = NoDecl
+      self.typing = false
+    }
+    Some(ClassBody) => {
+      self.typing = false
+      self.prev = Start
+    }
+    Some(TypeLit(_)) => {
+      self.typing = false
+      self.prev = Key
+    }
+    _ => ()
+  }
 }
 
 ///|
@@ -260,7 +309,12 @@ fn escape_end(line : StringView, from : Int32) -> Int32 {
       }
     }
     Some('u') => hex(from + 6)
-    Some(c) if c >= 0xD800 && c < 0xDC00 => from + 3
+    Some(c) if c >= 0xD800 && c < 0xDC00 =>
+      if line.get(from + 2) is Some(d) && d >= 0xDC00 && d < 0xE000 {
+        from + 3
+      } else {
+        from + 2
+      }
     Some(_) => from + 2
     None => from + 1
   }
@@ -390,18 +444,36 @@ fn arrow_follows(line : StringView, from : Int32) -> Bool {
 }
 
 ///|
-/// Whether the `<` at `from` opens type arguments of a call: it closes on
-/// this line and `(` follows.
-fn type_arguments_follow(line : StringView, from : Int32) -> Bool {
+/// The end of the type arguments at `from`, a `<`: just past their `>`,
+/// or the end of the line when they run on, or `None` when what follows
+/// cannot be a type.
+fn type_arguments_end(line : StringView, from : Int32) -> Int32? {
   let n = line.length()
   let mut depth = 0
-  for i in from..<n {
+  let mut parens = 0
+  let mut i = from
+  while i < n {
     match line[i] {
       '<' => depth += 1
       '>' => {
         depth -= 1
         if depth == 0 {
-          return line.get(i + 1) == Some('(')
+          return Some(i + 1)
+        }
+      }
+      '=' if line.get(i + 1) == Some('>') => i += 1
+      '(' => parens += 1
+      ')' => {
+        parens -= 1
+        if parens < 0 {
+          return None
+        }
+      }
+      '"' | '\'' => {
+        let q = line[i]
+        i += 1
+        while i < n && line[i] != q {
+          i += if line[i] == '\\' { 2 } else { 1 }
         }
       }
       'a'..<='z'
@@ -410,6 +482,7 @@ fn type_arguments_follow(line : StringView, from : Int32) -> Bool {
       | '_'
       | '$'
       | ' '
+      | '\t'
       | ','
       | '.'
       | '['
@@ -420,11 +493,24 @@ fn type_arguments_follow(line : StringView, from : Int32) -> Bool {
       | '}'
       | ':'
       | ';'
-      | '?' => ()
-      _ => return false
+      | '?'
+      | '='
+      | '-' => ()
+      _ => return None
     }
+    i += 1
   }
-  false
+  Some(n)
+}
+
+///|
+/// Whether the `<` at `from` opens type arguments of a call: they close on
+/// this line and `(` follows.
+fn type_arguments_follow(line : StringView, from : Int32) -> Bool {
+  match type_arguments_end(line, from) {
+    Some(end) => end < line.length() && line[end - 1] == '>' && line[end] == '('
+    None => false
+  }
 }
 
 ///|
@@ -469,6 +555,12 @@ fn Lexer::run(self : Lexer, state : State, jsx : Bool) -> (State, Stop) {
     if is_space(c) {
       self.pos += 1
       continue
+    }
+    if self.ended && !(c == '/' && next is ('/' | '*')) {
+      self.ended = false
+      if !continues(line, at) {
+        self.end_statement()
+      }
     }
     match c {
       '/' if next == '/' => self.emit(n, comment)
@@ -533,6 +625,10 @@ fn Lexer::run(self : Lexer, state : State, jsx : Bool) -> (State, Stop) {
       }
       '{' => self.open_brace()
       '}' => {
+        // Recover from brackets left open inside the braces.
+        while self.top() is Some(Angle(_) | Paren(_) | Params(..) | Bracket(_)) {
+          self.pop()
+        }
         if self.top() is Some(Hole) {
           return (self.state(NoComment, 0), Hole(at))
         }
@@ -540,6 +636,7 @@ fn Lexer::run(self : Lexer, state : State, jsx : Bool) -> (State, Stop) {
       }
       '(' => self.open_paren()
       ')' => {
+        self.pop_angles()
         match self.top() {
           Some(Params(typed~, ..)) => {
             self.pop()
@@ -562,13 +659,14 @@ fn Lexer::run(self : Lexer, state : State, jsx : Bool) -> (State, Stop) {
           self.push(Pattern(init=false))
           self.prev = Key
         } else {
-          self.push(Bracket)
+          self.push(Bracket(typed=self.typing))
           self.prev = Expr
         }
         self.emit(at + 1, punctuation)
       }
       ']' => {
-        if self.top() is Some(Bracket | Pattern(_)) {
+        self.pop_angles()
+        if self.top() is Some(Bracket(_) | Pattern(_)) {
           self.pop()
         }
         self.after_pattern()
@@ -576,6 +674,7 @@ fn Lexer::run(self : Lexer, state : State, jsx : Bool) -> (State, Stop) {
         self.emit(at + 1, punctuation)
       }
       ';' => {
+        self.pop_angles()
         match self.top() {
           Some(ClassBody) => self.prev = Start
           Some(TypeLit(_)) => self.prev = Key
@@ -613,7 +712,7 @@ fn Lexer::run(self : Lexer, state : State, jsx : Bool) -> (State, Stop) {
         }
         if self.typescript() &&
           (
-            self.typing ||
+            (self.typing && type_arguments_end(line, at) is Some(_)) ||
             self.prev is Signature ||
             self.decl is (ClassHead | InterfaceHead | TypeAlias) ||
             (self.prev is Operand && type_arguments_follow(line, at))
@@ -715,33 +814,22 @@ fn Lexer::quoted(self : Lexer, at : Int32, quote : UInt16) -> Bool {
 }
 
 ///|
-/// An operator run at `at`.
-fn Lexer::operator(self : Lexer, at : Int32) -> Unit {
-  let line = self.line
-  let n = line.length()
-  let mut end = at + 1
-  while end < n &&
-        line[end]
-        is ('+'
-        | '-'
-        | '*'
-        | '/'
-        | '%'
-        | '='
-        | '!'
-        | '<'
-        | '>'
-        | '&'
-        | '|'
-        | '^'
-        | '?') {
-    // Stop before a unary sign or `!` after a binary operator: `a = -1`.
-    if line[end] is ('-' | '+' | '!' | '~') && line[end] != line[at] {
-      break
-    }
-    end += 1
+/// The end of the operator at `at`, the longest of JavaScript's.
+fn operator_end(line : StringView, at : Int32) -> Int32 {
+  lexmatch line[at:] with longest {
+    (
+      re"^(?:>>>=|\.\.\.|===|!==|\*\*=|<<=|>>=|>>>|&&=|\|\|=|\?\?=|==|!=|<=|>=|&&|\|\||\?\?|\+\+|--|\+=|-=|\*=|/=|%=|&=|\|=|\^=|\*\*|<<|>>|=>|.)" as s,
+      after=_,
+    ) => at + s.length()
+    _ => at + 1
   }
-  let op = line[at:end]
+}
+
+///|
+/// The operator at `at`.
+fn Lexer::operator(self : Lexer, at : Int32) -> Unit {
+  let end = operator_end(self.line, at)
+  let op = self.line[at:end]
   self.emit(end, operator)
   if op is ("++" | "--") && self.prev is (Operand | Close) {
     return
@@ -752,6 +840,15 @@ fn Lexer::operator(self : Lexer, at : Int32) -> Unit {
   }
   self.typing = false
   self.prev = Expr
+}
+
+///|
+/// Drop type argument brackets left open, as by a `<` that was a
+/// comparison after all.
+fn Lexer::pop_angles(self : Lexer) -> Unit {
+  while self.top() is Some(Angle(_)) {
+    self.pop()
+  }
 }
 
 ///|
@@ -799,7 +896,8 @@ fn Lexer::comma(self : Lexer) -> Unit {
       self.prev = Key
     }
     Some(Angle(_)) => self.prev = Expr
-    Some(Bracket | Paren(typed=true)) if self.typing => self.prev = Expr
+    Some(Bracket(typed=true) | Paren(typed=true)) if self.typing =>
+      self.prev = Expr
     _ => {
       match self.decl {
         Bound(d) | Init(d) if d == self.depth() => self.decl = Binding(d)
@@ -861,6 +959,10 @@ fn Lexer::open_brace(self : Lexer) -> Unit {
         self.decl = NoDecl
         self.prev = Key
       }
+      Export => {
+        self.push(Object)
+        self.prev = Key
+      }
       EnumName | EnumHead => {
         self.push(EnumBody)
         self.decl = NoDecl
@@ -888,6 +990,7 @@ fn Lexer::close_brace(self : Lexer) -> Unit {
   let at = self.pos
   if self.top() is Some(Interp) {
     self.pop()
+    self.typing = false
     self.emit(at + 1, punctuation)
     return
   }
@@ -904,6 +1007,7 @@ fn Lexer::close_brace(self : Lexer) -> Unit {
       }
       Object => {
         self.prev = Operand
+        self.typing = false
         break
       }
       TypeLit(body~) => {

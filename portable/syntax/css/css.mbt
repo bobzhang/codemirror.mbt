@@ -266,9 +266,12 @@ fn Lexer::selector_level(self : Lexer) -> Bool {
 }
 
 ///|
-/// Whether the statement at `from` opens a rule on this line: a `{` comes
-/// before any `;` or `}`, or the line ends with the `,` of a selector list.
-fn Lexer::opens_rule(self : Lexer, from : Int32) -> Bool {
+/// Whether the statement at `from`, after a name and its `:`, opens a rule
+/// on this line: a `{` comes before any `;` or `}`. Without either, a line
+/// that ends with the `,` of a selector list opens one, unless a space
+/// follows the `:`, as in a property whose value continues: `a:hover,`
+/// against `box-shadow: 0 1px #000,`.
+fn Lexer::opens_rule(self : Lexer, from : Int32, spaced : Bool) -> Bool {
   let line = self.line
   let n = line.length()
   let mut i = from
@@ -288,6 +291,15 @@ fn Lexer::opens_rule(self : Lexer, from : Int32) -> Bool {
         last = '}'
         continue
       }
+      '/' if i + 1 < n && line[i + 1] == '*' => {
+        let mut j = i + 2
+        while j + 1 < n && !(line[j] == '*' && line[j + 1] == '/') {
+          j += 1
+        }
+        i = j + 2
+        continue
+      }
+      '/' if i + 1 < n && line[i + 1] == '/' && self.dialect != Css => break
       '"' | '\'' => {
         i = string_end(line, i + 1, c).0
         last = c
@@ -300,7 +312,7 @@ fn Lexer::opens_rule(self : Lexer, from : Int32) -> Bool {
     }
     i += 1
   }
-  last == ','
+  last == ',' && !spaced
 }
 
 ///|
@@ -326,10 +338,10 @@ fn Lexer::emit_name(self : Lexer, end : Int32, tag : @syntax.Tag) -> Unit {
 }
 
 ///|
-fn Lexer::comment(self : Lexer) -> Bool {
+fn Lexer::comment(self : Lexer, from : Int32) -> Bool {
   let line = self.line
   let n = line.length()
-  let mut i = self.pos
+  let mut i = from
   while i + 1 < n {
     if line[i] == '*' && line[i + 1] == '/' {
       self.emit(i + 2, comment)
@@ -356,7 +368,7 @@ fn Lexer::string(self : Lexer, from : Int32, quote : UInt16) -> UInt16 {
 fn Lexer::run(self : Lexer, state : State) -> State {
   let line = self.line
   let n = line.length()
-  if state.comment && self.comment() {
+  if state.comment && self.comment(0) {
     return { ..state, stack: self.stack, }
   }
   if state.string != 0 {
@@ -381,7 +393,7 @@ fn Lexer::run(self : Lexer, state : State) -> State {
     takes_value = false
     match c {
       '/' if next == '*' =>
-        if self.comment() {
+        if self.comment(at + 2) {
           return { comment: true, string: 0, stack: self.stack, }
         }
       '/' if next == '/' && self.dialect != Css => self.emit(n, comment)
@@ -558,7 +570,8 @@ fn Lexer::word(self : Lexer, end : Int32, defines : Bool) -> Bool {
   let colon = line.get(after) == Some(':') && line.get(after + 1) != Some(':')
   match self.top() {
     Some(Attr) => self.emit(end, attribute)
-    Some(Block) if colon && !self.opens_rule(end) => {
+    Some(Block) if colon &&
+      !self.opens_rule(end, line.get(after + 1) is (None | Some(' ' | '\t'))) => {
       self.emit_name(
         end,
         if word.has_prefix("--") {

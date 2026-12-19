@@ -50,3 +50,73 @@ test "tsx" {
     ),
   )
 }
+
+///|
+test "review: operators before JSX" {
+  inspect(
+    show("a = cond?<Foo />:<Bar />\nb = a&&<div />\nafter"),
+    content=(
+      #|1|[variable a] [operator =] [variable cond][operator ?][tag <Foo] [tag />][punctuation :][tag <Bar] [tag />]
+      #|2|[variable b] [operator =] [variable a][operator &&][tag <div] [tag />]
+      #|3|[variable after]
+      #|
+    ),
+  )
+}
+
+///|
+test "review: multi-line attribute string" {
+  inspect(
+    show("x = <path d=\"M 0 0\n  L 10 10\" />\nafter"),
+    content=(
+      #|1|[variable x] [operator =] [tag <path] [attribute d][punctuation =][string "M 0 0]
+      #|2|[string   L 10 10"] [tag />]
+      #|3|[variable after]
+      #|
+    ),
+  )
+}
+
+///|
+test "review: type arguments on an element" {
+  inspect(
+    show("const el = <Table<Row> data={rows} />;\nafter", typescript=true),
+    content=(
+      #|1|[keyword const] [variable+declaration el] [operator =] [tag <Table][operator <][type Row][operator >] [attribute data][punctuation ={][variable rows][punctuation }] [tag />][punctuation ;]
+      #|2|[variable after]
+      #|
+    ),
+  )
+}
+
+///|
+test "review: as-type comparison in a hole" {
+  inspect(
+    show("x = <div>{x as number < 10}</div>\nafter", typescript=true),
+    content=(
+      #|1|[variable x] [operator =] [tag <div>][punctuation {][variable x] [keyword as] [type+builtin number] [operator <] [number 10][punctuation }][tag </div>]
+      #|2|[variable after]
+      #|
+    ),
+  )
+}
+
+///|
+test "review: TSX generic arrows with strings and defaults" {
+  inspect(
+    show(
+      (
+        #|const f = <T extends "a">(x: T) => x;
+        #|const g = <T extends any = number>(x: T) => x;
+        #|after
+      ),
+      typescript=true,
+    ),
+    content=(
+      #|1|[keyword const] [variable+declaration f] [operator =] [operator <][type T] [keyword extends] [string "a"][operator >][punctuation (][variable+declaration x][punctuation :] [type T][punctuation )] [operator =>] [variable x][punctuation ;]
+      #|2|[keyword const] [variable+declaration g] [operator =] [operator <][type T] [keyword extends] [type+builtin any] [operator =] [type+builtin number][operator >][punctuation (][variable+declaration x][punctuation :] [type T][punctuation )] [operator =>] [variable x][punctuation ;]
+      #|3|[variable after]
+      #|
+    ),
+  )
+}

@@ -88,3 +88,162 @@ test "json" {
     ),
   )
 }
+
+///|
+test "review: escape before an unpaired high surrogate" {
+  let text = StringBuilder()
+  text.write_string("x = \"\\")
+  text.write_char((0xD800).unsafe_to_char())
+  let line = text.to_string()
+  // Tokens must stay inside the line.
+  let tokens = @javascript.tokenizer.tokenize(line)[0]
+  inspect(tokens.iter().all(t => t.end <= line.length()), content="true")
+}
+
+///|
+test "review: a comparison after an as-type" {
+  inspect(
+    show(
+      (
+        #|const s = `${x as number < 10} hello`;
+        #|if (x as number < 10) {}
+        #|after
+      ),
+      dialect=TypeScript,
+    ),
+    content=(
+      #|1|[keyword const] [variable+declaration s] [operator =] [string `][punctuation ${][variable x] [keyword as] [type+builtin number] [operator <] [number 10][punctuation }][string  hello`][punctuation ;]
+      #|2|[keyword if] [punctuation (][variable x] [keyword as] [type+builtin number] [operator <] [number 10][punctuation )] [punctuation {}]
+      #|3|[variable after]
+      #|
+    ),
+  )
+}
+
+///|
+test "review: operators before regexes and comments" {
+  inspect(
+    show(
+      (
+        #|if (!/^\d+$/.test(s)) {}
+        #|if (!/`/.test(s)) {}
+        #|i++// note
+        #|a+/* note */b
+        #|after
+      ),
+    ),
+    content=(
+      #|1|[keyword if] [punctuation (][operator !][regexp /^\d+$/][punctuation .][function test][punctuation (][variable s][punctuation ))] [punctuation {}]
+      #|2|[keyword if] [punctuation (][operator !][regexp /`/][punctuation .][function test][punctuation (][variable s][punctuation ))] [punctuation {}]
+      #|3|[variable i][operator ++][comment // note]
+      #|4|[variable a][operator +][comment /* note */][variable b]
+      #|5|[variable after]
+      #|
+    ),
+  )
+}
+
+///|
+test "review: type arguments with strings and defaults" {
+  inspect(
+    show(
+      (
+        #|useState<"a" | "b">("a")
+        #|class C { foo<T = number>(x: T) {} }
+      ),
+      dialect=TypeScript,
+    ),
+    content=(
+      #|1|[function useState][operator <][string "a"] [operator |] [string "b"][operator >][punctuation (][string "a"][punctuation )]
+      #|2|[keyword class] [type+declaration C] [punctuation {] [function+declaration foo][operator <][type T] [operator =] [type+builtin number][operator >][punctuation (][variable+declaration x][punctuation :] [type T][punctuation )] [punctuation {}] [punctuation }]
+      #|
+    ),
+  )
+}
+
+///|
+test "review: multi-line declarations and types" {
+  inspect(
+    show(
+      (
+        #|type Result =
+        #|  | Foo
+        #|  | number
+        #|interface Shape
+        #|{
+        #|  kind: string;
+        #|}
+        #|class Foo
+        #|  extends Bar {
+        #|  x = 1
+        #|}
+        #|let a = 1
+        #|foo()
+      ),
+      dialect=TypeScript,
+    ),
+    content=(
+      #|1|[keyword type] [type+declaration Result] [operator =]
+      #|2|  [operator |] [type Foo]
+      #|3|  [operator |] [type+builtin number]
+      #|4|[keyword interface] [type+declaration Shape]
+      #|5|[punctuation {]
+      #|6|  [property kind][punctuation :] [type+builtin string][punctuation ;]
+      #|7|[punctuation }]
+      #|8|[keyword class] [type+declaration Foo]
+      #|9|  [keyword extends] [type Bar] [punctuation {]
+      #|10|  [property x] [operator =] [number 1]
+      #|11|[punctuation }]
+      #|12|[keyword let] [variable+declaration a] [operator =] [number 1]
+      #|13|[function foo][punctuation ()]
+      #|
+    ),
+  )
+}
+
+///|
+test "review: typing ends at array commas and interpolations" {
+  inspect(
+    show(
+      (
+        #|const arr = [x as number, foo, bar];
+        #|const s = `${x as number} ${bar}`;
+      ),
+      dialect=TypeScript,
+    ),
+    content=(
+      #|1|[keyword const] [variable+declaration arr] [operator =] [punctuation [][variable x] [keyword as] [type+builtin number][punctuation ,] [variable foo][punctuation ,] [variable bar][punctuation ];]
+      #|2|[keyword const] [variable+declaration s] [operator =] [string `][punctuation ${][variable x] [keyword as] [type+builtin number][punctuation }][string  ][punctuation ${][variable bar][punctuation }][string `][punctuation ;]
+      #|
+    ),
+  )
+}
+
+///|
+test "review: export from" {
+  inspect(
+    show(
+      (
+        #|export { a as b } from "mod";
+        #|export * from "mod";
+      ),
+      dialect=TypeScript,
+    ),
+    content=(
+      #|1|[keyword export] [punctuation {] [variable a] [keyword as] [variable b] [punctuation }] [keyword from] [string "mod"][punctuation ;]
+      #|2|[keyword export] [operator *] [keyword from] [string "mod"][punctuation ;]
+      #|
+    ),
+  )
+}
+
+///|
+test "review: async generic arrow" {
+  inspect(
+    show("const f = async <T,>(x: T) => x;", dialect=TypeScript),
+    content=(
+      #|1|[keyword const] [variable+declaration f] [operator =] [keyword async] [operator <][type T][punctuation ,][operator >][punctuation (][variable+declaration x][punctuation :] [type T][punctuation )] [operator =>] [variable x][punctuation ;]
+      #|
+    ),
+  )
+}

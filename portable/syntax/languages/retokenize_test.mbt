@@ -243,7 +243,12 @@ test "javascript re-tokenizes comments and template strings" {
     // A line in the class body.
     (9, 10, "  static n = 2"),
   ])
-  debug_inspect(counts, content="[3, 5, 1, 8, 1]")
+  debug_inspect(
+    counts,
+    content=(
+      #|[3, 5, 1, 8, 2]
+    ),
+  )
 }
 
 ///|
@@ -290,6 +295,34 @@ test "jsx re-tokenizes through elements and holes" {
     counts,
     content=(
       #|[3, 1, 1, 1]
+    ),
+  )
+}
+
+///|
+let continued_text : String =
+  #|type Result =
+  #|  | Foo
+  #|  | number
+  #|const el = <path d="M 0 0
+  #|  L 10 10" />
+  #|let a = 1
+  #|foo()
+
+///|
+test "tsx re-tokenizes continued statements and attribute strings" {
+  let counts = check("tsx", continued_text, [
+    // A line that no longer continues the type.
+    (2, 3, "let n = 2"),
+    // Closing the attribute string on its first line.
+    (3, 4, "const el = <path d=\"M 0 0\""),
+    // Continuing the declaration on the next line.
+    (6, 7, "  + foo()"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[2, 4, 1]
     ),
   )
 }

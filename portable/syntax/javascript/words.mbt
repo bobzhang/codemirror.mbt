@@ -243,16 +243,22 @@ fn Lexer::keyword(self : Lexer, word : StringView, end : Int32) -> Bool {
         self.decl = Import
         self.prev = Expr
       }
-    "from" if self.decl is Import => {
+    "from" if self.decl is (Import | Export) => {
       self.decl = NoDecl
       self.prev = Expr
     }
-    "as" if self.decl is Import => ()
+    "as" if self.decl is (Import | Export) => ()
     "as" | "satisfies" if ts && prev is (Operand | Close) => {
       self.typing = true
       self.prev = Expr
     }
-    "export" | "default" => self.prev = Start
+    "export" => {
+      if after is Some('{' | '*') {
+        self.decl = Export
+      }
+      self.prev = Start
+    }
+    "default" => self.prev = Start
     "extends" => {
       if ts &&
         (
@@ -295,7 +301,7 @@ fn Lexer::keyword(self : Lexer, word : StringView, end : Int32) -> Bool {
       self.prev = Operand
       return true
     }
-    "async" if name_follows || after == Some('(') => ()
+    "async" if name_follows || after is Some('(' | '<') => ()
     "declare" | "abstract" | "namespace" | "module" if ts &&
       prev is Start &&
       (name_follows || after is Some('"' | '\'')) => ()

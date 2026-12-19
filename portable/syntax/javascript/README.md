@@ -17,8 +17,10 @@ arguments, a template string or its `${}`. Three more fields carry over:
 - whether the next tokens are a TypeScript type.
 
 Block comments, template strings and strings continued by a backslash span
-lines. A statement that ends a line with an operand ends its declaration
-and its type, which stands in for semicolon insertion.
+lines. A line that ends with an operand may end its statement, which stands
+in for semicolon insertion. The next line's first token decides: an
+operator, a closing bracket, `{`, `extends`, `implements`, `as` and the like
+continue the declaration or type, and anything else ends it.
 
 `run` is the same tokenizer from a given offset, stopping at a JSX
 element's `<` or at the `}` that closes a JSX expression. `../jsx` builds on

@@ -97,3 +97,47 @@ test "multi-line comments and keyframes" {
     ),
   )
 }
+
+///|
+test "review: a comment opened by /*/" {
+  inspect(
+    show("/*/ comment */ a { color: red; }\n/*/\ncolor: red;\n*/ b {}"),
+    content=(
+      #|1|[comment /*/ comment */] [tag a] [punctuation {] [property color][punctuation :] [variable+builtin+readonly red][punctuation ;] [punctuation }]
+      #|2|[comment /*/]
+      #|3|[comment color: red;]
+      #|4|[comment */] [tag b] [punctuation {}]
+      #|
+    ),
+  )
+}
+
+///|
+test "review: values continued after a comma" {
+  inspect(
+    show(
+      (
+        #|.card {
+        #|  box-shadow: 0 1px 2px #000,
+        #|    0 2px 4px #111;
+        #|  font-family: "Helvetica", // note
+        #|    sans-serif;
+        #|  a:hover, /* x */
+        #|  b { color: red }
+        #|}
+      ),
+      dialect=Scss,
+    ),
+    content=(
+      #|1|[meta .card] [punctuation {]
+      #|2|  [property box-shadow][punctuation :] [number 0] [number 1px] [number 2px] [variable+builtin+readonly #000][punctuation ,]
+      #|3|    [number 0] [number 2px] [number 4px] [variable+builtin+readonly #111][punctuation ;]
+      #|4|  [property font-family][punctuation :] [string "Helvetica"][punctuation ,] [comment // note]
+      #|5|    [variable+builtin+readonly sans-serif][punctuation ;]
+      #|6|  [tag a][punctuation :][type hover][punctuation ,] [comment /* x */]
+      #|7|  [tag b] [punctuation {] [property color][punctuation :] [variable+builtin+readonly red] [punctuation }]
+      #|8|[punctuation }]
+      #|
+    ),
+  )
+}
