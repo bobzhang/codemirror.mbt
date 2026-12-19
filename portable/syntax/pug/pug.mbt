@@ -1064,11 +1064,10 @@ fn closer(c : UInt16) -> UInt16 {
 
 ///|
 /// The end of the character at `pos`: past both halves of a surrogate pair,
-/// so that the next slice or token does not start inside it.
+/// so that the next slice or token does not start inside it. Text is
+/// well-formed UTF-16, so a leading surrogate always has its pair.
 fn char_end(text : StringView, pos : Int32) -> Int32 {
-  if text[pos].is_leading_surrogate() &&
-    pos + 1 < text.length() &&
-    text[pos + 1].is_trailing_surrogate() {
+  if text[pos].is_leading_surrogate() {
     pos + 2
   } else {
     pos + 1
