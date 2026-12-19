@@ -38,45 +38,6 @@ pub fn mode(dialect : Dialect) -> @syntax.Mode[State] {
 }
 
 ///|
-pub let c : @syntax.Tokenizer = mode(C).tokenizer()
-
-///|
-pub let cpp : @syntax.Tokenizer = mode(Cpp).tokenizer()
-
-///|
-pub let java : @syntax.Tokenizer = mode(Java).tokenizer()
-
-///|
-pub let csharp : @syntax.Tokenizer = mode(CSharp).tokenizer()
-
-///|
-pub let kotlin : @syntax.Tokenizer = mode(Kotlin).tokenizer()
-
-///|
-pub let scala : @syntax.Tokenizer = mode(Scala).tokenizer()
-
-///|
-pub let objective_c : @syntax.Tokenizer = mode(ObjectiveC).tokenizer()
-
-///|
-pub let objective_cpp : @syntax.Tokenizer = mode(ObjectiveCpp).tokenizer()
-
-///|
-pub let dart : @syntax.Tokenizer = mode(Dart).tokenizer()
-
-///|
-pub let glsl : @syntax.Tokenizer = mode(Glsl).tokenizer()
-
-///|
-pub let nesc : @syntax.Tokenizer = mode(NesC).tokenizer()
-
-///|
-pub let squirrel : @syntax.Tokenizer = mode(Squirrel).tokenizer()
-
-///|
-pub let ceylon : @syntax.Tokenizer = mode(Ceylon).tokenizer()
-
-///|
 /// What a line leaves open for the next one.
 #derive(Eq, Hash, Debug)
 enum State {

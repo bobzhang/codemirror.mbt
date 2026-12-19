@@ -1,9 +1,4 @@
 ///|
-/// Tokenizers built so far, by canonical name. Each language is built once,
-/// so a fence that names it shares its interned states.
-let built : Map[String, @syntax.Tokenizer] = Map([])
-
-///|
 fn canonical(name : String) -> String? {
   match name.to_lower() {
     "moonbit" | "mbt" => Some("moonbit")
@@ -30,36 +25,38 @@ fn canonical(name : String) -> String? {
 }
 
 ///|
-/// The tokenizer for a language name or alias, ASCII case-insensitive, or
-/// `None` for a language without a native mode yet. Markdown fences resolve
-/// their languages here too.
+/// A new tokenizer for a language name or alias, ASCII case-insensitive, or
+/// `None` for a language without a native mode yet. Markdown fences and
+/// MoonBit's `// language` blocks resolve their languages here too.
+///
+/// Each call builds a new tokenizer with its own table of interned states,
+/// and the languages it embeds are built for it alone. Give each document
+/// its own tokenizer and drop it with the document, so the states a
+/// document produced do not outlive it.
 pub fn tokenizer(name : String) -> @syntax.Tokenizer? {
   guard canonical(name) is Some(key) else { return None }
-  if built.get(key) is Some(tokenizer) {
-    return Some(tokenizer)
-  }
   let tokenizer = match key {
-    "moonbit" => @moonbit.tokenizer
+    "moonbit" => @moonbit.mode(resolve=tokenizer).tokenizer()
     "markdown" => @markdown.mode(resolve=tokenizer).tokenizer()
-    "c" => @clike.c
-    "cpp" => @clike.cpp
-    "java" => @clike.java
-    "csharp" => @clike.csharp
-    "kotlin" => @clike.kotlin
-    "scala" => @clike.scala
-    "objective-c" => @clike.objective_c
-    "objective-c++" => @clike.objective_cpp
-    "dart" => @clike.dart
-    "glsl" => @clike.glsl
-    "nesc" => @clike.nesc
-    "squirrel" => @clike.squirrel
-    "ceylon" => @clike.ceylon
-    "rust" => @rust.tokenizer
-    "go" => @go.tokenizer
-    "swift" => @swift.tokenizer
-    _ => @markdown.mode(gfm=true, resolve=tokenizer).tokenizer()
+    "c" => @clike.mode(C).tokenizer()
+    "cpp" => @clike.mode(Cpp).tokenizer()
+    "java" => @clike.mode(Java).tokenizer()
+    "csharp" => @clike.mode(CSharp).tokenizer()
+    "kotlin" => @clike.mode(Kotlin).tokenizer()
+    "scala" => @clike.mode(Scala).tokenizer()
+    "objective-c" => @clike.mode(ObjectiveC).tokenizer()
+    "objective-c++" => @clike.mode(ObjectiveCpp).tokenizer()
+    "dart" => @clike.mode(Dart).tokenizer()
+    "glsl" => @clike.mode(Glsl).tokenizer()
+    "nesc" => @clike.mode(NesC).tokenizer()
+    "squirrel" => @clike.mode(Squirrel).tokenizer()
+    "ceylon" => @clike.mode(Ceylon).tokenizer()
+    "rust" => @rust.mode().tokenizer()
+    "go" => @go.mode().tokenizer()
+    "swift" => @swift.mode().tokenizer()
+    "gfm" => @markdown.mode(gfm=true, resolve=tokenizer).tokenizer()
+    _ => return None
   }
-  built[key] = tokenizer
   Some(tokenizer)
 }
 

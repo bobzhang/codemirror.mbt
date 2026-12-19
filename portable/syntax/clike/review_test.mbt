@@ -2,7 +2,7 @@
 test "review: C# interpolation holes with colons and strings" {
   inspect(
     show(
-      @clike.csharp,
+      @clike.CSharp,
       (
         #|var a = $"{(ok ? "{" : "}")}";
         #|var b = $@"{(ok ? "{" : "}")}
@@ -26,7 +26,7 @@ test "review: C# interpolation holes with colons and strings" {
 test "review: block comment after a directive" {
   inspect(
     show(
-      @clike.c,
+      @clike.C,
       (
         #|#pragma foo /* multi-line
         #|comment */
@@ -46,7 +46,7 @@ test "review: block comment after a directive" {
 test "review: comment inside a multi-line interpolation" {
   inspect(
     show(
-      @clike.csharp,
+      @clike.CSharp,
       (
         #|var s = $"""
         #|  {x /* note
@@ -70,7 +70,7 @@ test "review: comment inside a multi-line interpolation" {
 test "review: generic method declarations and calls" {
   inspect(
     show(
-      @clike.csharp,
+      @clike.CSharp,
       (
         #|public void Swap<T>(ref T a, ref T b) {}
       ),
@@ -82,7 +82,7 @@ test "review: generic method declarations and calls" {
   )
   inspect(
     show(
-      @clike.dart,
+      @clike.Dart,
       (
         #|void swap<T>(T a, T b) {}
       ),
@@ -94,7 +94,7 @@ test "review: generic method declarations and calls" {
   )
   inspect(
     show(
-      @clike.cpp,
+      @clike.Cpp,
       (
         #|auto p = std::make_unique<my_type>(x);
       ),
@@ -110,7 +110,7 @@ test "review: generic method declarations and calls" {
 test "review: Scala dollar escape" {
   inspect(
     show(
-      @clike.scala,
+      @clike.Scala,
       (
         #|val a = s"$$foo $${expr} $bar"
         #|val b = 1

@@ -1,13 +1,13 @@
 ///|
-fn show(tokenizer : @syntax.Tokenizer, source : String) -> String {
-  @syntax.render(source, tokenizer.tokenize(source)[:])
+fn show(dialect : @clike.Dialect, source : String) -> String {
+  @syntax.render(source, @clike.mode(dialect).tokenizer().tokenize(source)[:])
 }
 
 ///|
 test "c" {
   inspect(
     show(
-      @clike.c,
+      @clike.C,
       (
         #|/* Block comment
         #|   spanning lines */
@@ -57,7 +57,7 @@ test "c" {
 test "cpp" {
   inspect(
     show(
-      @clike.cpp,
+      @clike.Cpp,
       (
         #|// C++ sample
         #|#include <vector>
@@ -107,7 +107,7 @@ test "cpp" {
 test "java" {
   inspect(
     show(
-      @clike.java,
+      @clike.Java,
       (
         #|/* Java sample */
         #|package com.example.demo;
@@ -165,7 +165,7 @@ test "java" {
 test "csharp" {
   inspect(
     show(
-      @clike.csharp,
+      @clike.CSharp,
       (
         #|// C# sample
         #|using System;
@@ -219,7 +219,7 @@ test "csharp" {
 test "kotlin" {
   inspect(
     show(
-      @clike.kotlin,
+      @clike.Kotlin,
       (
         #|// Kotlin sample
         #|package demo
@@ -271,7 +271,7 @@ test "kotlin" {
 test "scala" {
   inspect(
     show(
-      @clike.scala,
+      @clike.Scala,
       (
         #|// Scala sample
         #|package demo
@@ -325,7 +325,7 @@ test "scala" {
 test "objective-c" {
   inspect(
     show(
-      @clike.objective_c,
+      @clike.ObjectiveC,
       (
         #|// Objective-C sample
         #|#import <Foundation/Foundation.h>
@@ -383,7 +383,7 @@ test "objective-c" {
 test "dart" {
   inspect(
     show(
-      @clike.dart,
+      @clike.Dart,
       (
         #|import 'dart:math';
         #|// comment
@@ -421,7 +421,7 @@ test "dart" {
 test "glsl" {
   inspect(
     show(
-      @clike.glsl,
+      @clike.Glsl,
       (
         #|#version 330 core
         #|uniform mat4 transform;
@@ -451,7 +451,7 @@ test "glsl" {
 test "nesc" {
   inspect(
     show(
-      @clike.nesc,
+      @clike.NesC,
       (
         #|module BlinkC @safe() {
         #|  uses interface Timer<TMilli> as Timer0;
@@ -479,7 +479,7 @@ test "nesc" {
 test "squirrel" {
   inspect(
     show(
-      @clike.squirrel,
+      @clike.Squirrel,
       (
         #|# hash comment
         #|local table = { a = 1, b = @"verbatim
@@ -507,7 +507,7 @@ test "squirrel" {
 test "ceylon" {
   inspect(
     show(
-      @clike.ceylon,
+      @clike.Ceylon,
       (
         #|"Run the module."
         #|shared void run() {
@@ -537,7 +537,7 @@ test "ceylon" {
 test "objective-c++" {
   inspect(
     show(
-      @clike.objective_cpp,
+      @clike.ObjectiveCpp,
       (
         #|@interface Box : NSObject
         #|@property (nonatomic) std::vector<int> items;

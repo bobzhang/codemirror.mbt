@@ -13,10 +13,6 @@ pub fn mode() -> @syntax.Mode[State] {
 }
 
 ///|
-/// The Swift mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
 /// What a line leaves open for the next one.
 #derive(Eq, Hash, Debug)
 enum State {
