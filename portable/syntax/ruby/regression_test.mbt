@@ -3,7 +3,7 @@
 
 ///|
 fn rendered(source : String) -> Array[String] {
-  let tokens = @ruby.tokenizer.tokenize(source)
+  let tokens = @ruby.mode().tokenizer().tokenize(source)
   @syntax.lines(source).mapi((i, line) => {
     @syntax.render_line(line, tokens[i][:])
   })

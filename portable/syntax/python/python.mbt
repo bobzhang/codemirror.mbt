@@ -16,10 +16,6 @@ pub fn mode() -> @syntax.Mode[State] {
 }
 
 ///|
-/// The Python mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
 /// The strings and f-string fields open at a line start, innermost first.
 #derive(Eq, Hash)
 struct State(@list.List[Frame])

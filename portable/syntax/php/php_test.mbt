@@ -1,6 +1,6 @@
 ///|
 fn show(source : String) -> String {
-  @syntax.render(source, @php.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @php.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|

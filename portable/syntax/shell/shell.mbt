@@ -24,10 +24,6 @@ pub fn mode() -> @syntax.Mode[State] {
 }
 
 ///|
-/// The shell mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
 /// The state at a line start.
 #derive(Eq, Hash)
 struct State {
@@ -341,7 +337,7 @@ fn lex(
   let mut value = false
   // After a substitution closes: the value of `NAME=` it sat in resumes,
   // or else the word it is part of was an argument.
-  fn resume(assign : Bool) {
+  fn after_substitution(assign : Bool) {
     if assign {
       value = true
       expect = Command
@@ -678,7 +674,7 @@ fn lex(
             match stack {
               More(Backquote(quoted~, assign~), tail~) => {
                 sink.push(at, at + 1, if quoted { escape } else { punctuation })
-                resume(assign)
+                after_substitution(assign)
                 continue at + 1, rest, tail
               }
               _ => {
@@ -757,7 +753,7 @@ fn lex(
             match stack {
               More(Substitution(depth=0, quoted~, assign~), tail~) => {
                 sink.push(at, at + 1, if quoted { escape } else { punctuation })
-                resume(assign)
+                after_substitution(assign)
                 continue at + 1, rest, tail
               }
               More(Substitution(depth~, quoted~, assign~), tail~) => {

@@ -1,6 +1,6 @@
 ///|
 fn show(source : String) -> String {
-  @syntax.render(source, @perl.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @perl.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|

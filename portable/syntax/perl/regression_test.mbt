@@ -3,7 +3,7 @@
 
 ///|
 fn rendered(source : String) -> Array[String] {
-  let tokens = @perl.tokenizer.tokenize(source)
+  let tokens = @perl.mode().tokenizer().tokenize(source)
   @syntax.lines(source).mapi((i, line) => {
     @syntax.render_line(line, tokens[i][:])
   })

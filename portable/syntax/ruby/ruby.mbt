@@ -24,10 +24,6 @@ pub fn mode() -> @syntax.Mode[State] {
 }
 
 ///|
-/// The Ruby mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
 /// The state at a line start.
 #derive(Eq, Hash)
 struct State {

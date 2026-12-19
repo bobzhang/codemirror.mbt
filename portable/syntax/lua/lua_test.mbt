@@ -1,6 +1,6 @@
 ///|
 fn show(source : String) -> String {
-  @syntax.render(source, @lua.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @lua.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|
