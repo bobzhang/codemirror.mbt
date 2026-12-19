@@ -2,6 +2,16 @@ import {
   "bobzhang/codemirror-lang/syntax",
   "bobzhang/codemirror-lang/syntax/markdown",
   "bobzhang/codemirror-lang/syntax/moonbit",
+  "bobzhang/codemirror-lang/syntax/haskell",
+  "bobzhang/codemirror-lang/syntax/haskell_literate",
+  "bobzhang/codemirror-lang/syntax/elm",
+  "bobzhang/codemirror-lang/syntax/mllike",
+  "bobzhang/codemirror-lang/syntax/erlang",
+  "bobzhang/codemirror-lang/syntax/clojure",
+  "bobzhang/codemirror-lang/syntax/scheme",
+  "bobzhang/codemirror-lang/syntax/commonlisp",
+  "bobzhang/codemirror-lang/syntax/julia",
+  "bobzhang/codemirror-lang/syntax/r",
 }
 
 import {
