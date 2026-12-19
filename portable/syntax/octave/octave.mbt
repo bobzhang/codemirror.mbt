@@ -1,5 +1,5 @@
 ///|
-/// GNU Octave (and the MATLAB language it shares) as a `Mode[Int]`.
+/// GNU Octave (and the MATLAB language it shares) as a `Mode[State]`.
 ///
 /// The state is the depth of open block comments. A block comment opens
 /// with a line holding only `%{` or `#{` and closes with a line holding
@@ -8,8 +8,8 @@
 ///
 /// Within a line, `'` after a value is the transpose operator and anywhere
 /// else opens a string; the names `function` defines are declarations.
-pub fn mode() -> @syntax.Mode[Int32] {
-  @syntax.Mode::new("octave", initial=0, tokenize_line~)
+pub fn mode() -> @syntax.Mode[State] {
+  @syntax.Mode::new("octave", initial=State(0), tokenize_line~)
 }
 
 ///|
@@ -215,7 +215,21 @@ priv enum Expect {
 }
 
 ///|
+/// The depth of open block comments at a line start.
+#derive(Eq, Hash, Debug)
+struct State(Int32)
+
+///|
 fn tokenize_line(
+  line : StringView,
+  state : State,
+  sink : @syntax.TokenSink,
+) -> State {
+  State(tokenize_depth(line, state.0, sink))
+}
+
+///|
+fn tokenize_depth(
   line : StringView,
   depth : Int32,
   sink : @syntax.TokenSink,

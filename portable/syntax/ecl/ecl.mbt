@@ -20,7 +20,7 @@ pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
 ///|
 /// What is open at a line start.
 #derive(Eq, Hash, Debug)
-pub enum State {
+enum State {
   Code
   Comment
   /// A string continued by a backslash, with its quote.

@@ -13,7 +13,7 @@
 /// `declare variable` bind is a declaration, as are the name and parameters
 /// of `declare function`.
 pub fn mode() -> @syntax.Mode[State] {
-  @syntax.Mode::new("xquery", initial=List([]), tokenize_line~)
+  @syntax.Mode::new("xquery", initial=State(List([])), tokenize_line~)
 }
 
 ///|
@@ -23,7 +23,7 @@ pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
 ///|
 /// One open construct.
 #derive(Eq, Hash, Debug)
-pub enum Frame {
+priv enum Frame {
   /// A `{ }` block of expressions.
   Block
   /// A comment, with its nesting depth.
@@ -43,7 +43,8 @@ pub enum Frame {
 
 ///|
 /// The open constructs at a line start, innermost first.
-pub type State = @list.List[Frame]
+#derive(Eq, Hash, Debug)
+struct State(@list.List[Frame])
 
 ///|
 let keyword : @syntax.Tag = @syntax.Tag::new(Keyword)
@@ -187,6 +188,15 @@ fn tokenize_line(
   state : State,
   sink : @syntax.TokenSink,
 ) -> State {
+  State(tokenize_stack(line, state.0, sink))
+}
+
+///|
+fn tokenize_stack(
+  line : StringView,
+  state : @list.List[Frame],
+  sink : @syntax.TokenSink,
+) -> @list.List[Frame] {
   let mut expect = Nothing
   // Inside `declare function f(...)`, at this parenthesis depth.
   let mut params = 0

@@ -18,7 +18,7 @@ pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
 ///|
 /// What is open at a line start.
 #derive(Eq, Hash, Debug)
-pub enum State {
+enum State {
   Code
   /// A comment, with its nesting depth (at least 1).
   Comment(Int32)

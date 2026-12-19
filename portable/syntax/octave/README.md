@@ -1,11 +1,11 @@
 # Octave
 
-GNU Octave and the MATLAB language as a `Mode[Int]`, registered as `octave`
+GNU Octave and the MATLAB language as a `Mode[State]`, registered as `octave`
 and `matlab`.
 
 ## State
 
-The state is the depth of open block comments. A line holding only `%{` or
+`State` holds the depth of open block comments. A line holding only `%{` or
 `#{` opens one, and a line holding only `%}` or `#}` closes it; block
 comments nest, as in Octave. Everything else ends at a line end.
 

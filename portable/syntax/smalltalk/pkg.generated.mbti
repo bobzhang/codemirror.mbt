@@ -15,19 +15,7 @@ pub let tokenizer : @syntax.Tokenizer
 
 // Types and methods
 #derive(Eq, Hash, @debug.Debug)
-pub enum Open {
-  Code
-  Comment
-  Str
-  QuotedSymbol
-}
-
-#derive(Eq, Hash, @debug.Debug)
-pub struct State {
-  open : Open
-  receiver : Bool
-  temporaries : Bool
-}
+type State
 
 // Type aliases
 

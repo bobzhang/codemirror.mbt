@@ -15,12 +15,7 @@ pub let tokenizer : @syntax.Tokenizer
 
 // Types and methods
 #derive(Eq, Hash, @debug.Debug)
-pub enum State {
-  Code
-  Comment
-  Str
-  Atom
-}
+type State
 
 // Type aliases
 

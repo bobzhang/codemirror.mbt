@@ -25,7 +25,7 @@ pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
 ///|
 /// What is open at a line start.
 #derive(Eq, Hash, Debug)
-pub enum Open {
+priv enum Open {
   Code
   Comment
   Str
@@ -36,7 +36,7 @@ pub enum Open {
 ///|
 /// The state at a line start.
 #derive(Eq, Hash, Debug)
-pub struct State {
+struct State {
   open : Open
   /// Whether a name here would be a receiver rather than a message.
   receiver : Bool
