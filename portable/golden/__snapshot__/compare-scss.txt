@@ -1,0 +1,58 @@
+scss: 277 of 459 non-blank units agree, 182 differ
+
+(gap) -> punctuation: 74 units in 67 runs
+  L2:17 ";"
+  L3:9 ":"
+  L3:27 ";"
+  L4:7 ":"
+  L4:9 "("
+  L4:15 ":"
+  ...
+
+variable+declaration -> keyword: 38 units in 7 runs
+  L2:1 "@use"
+  L5:1 "@mixin"
+  L7:3 "@include"
+  L13:3 "@each"
+  L14:3 "@if"
+  L14:47 "@else"
+  ...
+
+tag -> meta: 22 units in 2 runs
+  L16:2 "placeholder"
+  L17:17 "placeholder"
+
+variable -> variable+declaration: 14 units in 2 runs
+  L3:1 "$primary"
+  L4:1 "$sizes"
+
+variable+builtin+readonly -> property: 10 units in 2 runs
+  L4:10 "small"
+  L4:23 "large"
+
+function -> function+declaration: 6 units in 1 runs
+  L5:8 "center"
+
+invalid -> number: 5 units in 2 runs
+  L10:36 "16px"
+  L10:42 "2"
+
+tag -> variable+builtin+readonly: 4 units in 1 runs
+  L14:19 "blue"
+
+(gap) -> meta: 2 units in 2 runs
+  L16:1 "%"
+  L17:16 "%"
+
+tag -> keyword: 2 units in 1 runs
+  L13:22 "in"
+
+(gap) -> operator: 2 units in 1 runs
+  L14:16 "=="
+
+(gap) -> variable+builtin+readonly: 2 units in 2 runs
+  L9:3 "&"
+  L10:3 "&"
+
+invalid -> punctuation: 1 units in 1 runs
+  L10:40 ","

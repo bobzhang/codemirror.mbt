@@ -1,0 +1,10 @@
+import {
+  "bobzhang/codemirror-lang/syntax",
+  "bobzhang/codemirror-lang/syntax/coffeescript",
+}
+
+import {
+  "bobzhang/codemirror-lang/syntax/livescript",
+} for "test"
+
+supported_targets = "js+native+wasm-gc"

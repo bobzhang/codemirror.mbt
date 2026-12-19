@@ -1,0 +1,50 @@
+asterisk: 40 of 126 non-blank units agree, 86 differ
+
+variable+builtin+readonly -> keyword: 21 units in 4 runs
+  L5:1 "exten"
+  L6:1 "same"
+  L7:1 "include"
+  L9:1 "exten"
+
+strong -> string: 10 units in 1 runs
+  L8:10 "extra.conf"
+
+strong+declaration -> function+builtin: 10 units in 2 runs
+  L5:16 "Answer"
+  L6:11 "Dial"
+
+strong -> meta: 8 units in 1 runs
+  L8:1 "#include"
+
+type -> variable: 8 units in 1 runs
+  L6:20 "${EXTEN}"
+
+strong -> operator: 7 units in 4 runs
+  L5:7 "=>"
+  L6:6 "=>"
+  L7:9 "=>"
+  L9:7 "="
+
+(gap) -> punctuation: 7 units in 6 runs
+  L5:15 ","
+  L5:22 "()"
+  L6:10 ","
+  L6:15 "("
+  L6:28 ","
+  L6:31 ")"
+
+tag -> variable+declaration: 6 units in 2 runs
+  L5:10 "100"
+  L9:9 "bad"
+
+tag -> variable: 5 units in 1 runs
+  L7:12 "other"
+
+(gap) -> number: 2 units in 1 runs
+  L6:29 "30"
+
+number -> punctuation: 1 units in 1 runs
+  L5:13 ","
+
+tag -> variable+builtin+readonly: 1 units in 1 runs
+  L6:9 "n"

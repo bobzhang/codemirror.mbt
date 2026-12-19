@@ -1,0 +1,10 @@
+diff: 41 of 68 non-blank units agree, 27 differ
+
+(gap) -> meta: 15 units in 1 runs
+  L1:1 "diff --git a/x b/x"
+
+deleted -> meta: 6 units in 1 runs
+  L2:1 "--- a/x"
+
+inserted -> meta: 6 units in 1 runs
+  L3:1 "+++ b/x"

@@ -1,0 +1,46 @@
+factor: 58 of 107 non-blank units agree, 49 differ
+
+tag -> meta: 13 units in 3 runs
+  L1:8 "kernel"
+  L1:15 "math"
+  L2:5 "foo"
+
+variable -> keyword: 6 units in 1 runs
+  L4:25 "inline"
+
+variable+declaration -> type: 5 units in 1 runs
+  L8:4 "point"
+
+variable+declaration -> type+declaration: 5 units in 1 runs
+  L7:8 "point"
+
+type+builtin -> property: 3 units in 1 runs
+  L8:14 "x>>"
+
+tag -> function+declaration: 3 units in 1 runs
+  L8:10 "foo"
+
+meta -> variable: 2 units in 2 runs
+  L4:8 "x"
+  L4:13 "y"
+
+string -> escape: 2 units in 1 runs
+  L5:5 "\""
+
+keyword -> operator: 2 units in 2 runs
+  L4:21 "*"
+  L6:5 "+"
+
+variable -> property: 2 units in 2 runs
+  L7:14 "x"
+  L7:16 "y"
+
+keyword -> punctuation: 2 units in 2 runs
+  L6:1 "["
+  L6:7 "]"
+
+punctuation -> operator: 2 units in 1 runs
+  L4:10 "--"
+
+variable+declaration -> function+declaration: 2 units in 1 runs
+  L4:3 "sq"

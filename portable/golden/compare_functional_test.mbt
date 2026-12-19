@@ -3,16 +3,6 @@
 // `portable/syntax/<language>/README.md`.
 
 ///|
-/// Compare `language` on its sample in `all_cases`.
-fn compare_case(it : @test.Test, language : String) -> Unit raise {
-  guard all_cases.iter().find_first(case => case.0 == language) is Some(case) else {
-    fail("no golden sample for \{language}")
-  }
-  it.write(compare(language, case.1))
-  it.snapshot(filename="compare-\{language}.txt")
-}
-
-///|
 test "compare/haskell" (it : @test.Test) {
   compare_case(it, "haskell")
 }

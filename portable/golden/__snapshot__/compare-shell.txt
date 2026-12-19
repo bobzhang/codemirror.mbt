@@ -1,0 +1,90 @@
+shell: 1248 of 1610 non-blank units agree, 362 differ
+
+variable+declaration -> variable: 142 units in 32 runs
+  L6:9 "$out"
+  L7:11 "$out"
+  L10:25 "$package"
+  L11:25 "$artifacts"
+  L12:51 "$out"
+  L13:5 "$bundle"
+  ...
+
+quote -> attribute: 66 units in 8 runs
+  L10:35 "--target"
+  L10:47 "--release"
+  L10:57 "--output-json"
+  L11:42 "-er"
+  L33:35 "--target"
+  L33:47 "--release"
+  ...
+
+type+builtin -> function: 54 units in 18 runs
+  L6:1 "rm"
+  L7:1 "mkdir"
+  L12:1 "cp"
+  L13:1 "cp"
+  L14:1 "cp"
+  L15:1 "cp"
+  ...
+
+quote -> function: 26 units in 6 runs
+  L10:13 "moon"
+  L11:39 "jq"
+  L18:26 "dirname"
+  L33:13 "moon"
+  L34:39 "jq"
+  L41:26 "dirname"
+
+quote -> (gap): 14 units in 4 runs
+  L10:18 "build "
+  L10:44 "js "
+  L33:18 "build "
+  L33:44 "js "
+
+quote -> punctuation: 12 units in 8 runs
+  L10:11 "$("
+  L10:70 ")"
+  L11:8 "$("
+  L11:141 ")"
+  L33:11 "$("
+  L33:70 ")"
+  ...
+
+quote -> function+builtin: 12 units in 2 runs
+  L11:10 "printf"
+  L34:10 "printf"
+
+(gap) -> punctuation: 10 units in 8 runs
+  L9:25 "];"
+  L9:54 ";"
+  L16:67 "\"
+  L17:67 ";"
+  L32:25 "];"
+  L32:54 ";"
+  ...
+
+type+builtin -> function+builtin: 8 units in 2 runs
+  L22:1 "echo"
+  L45:1 "echo"
+
+quote -> escape: 6 units in 4 runs
+  L18:24 "$("
+  L18:38 ")"
+  L41:24 "$("
+  L41:38 ")"
+
+keyword -> function+builtin: 6 units in 2 runs
+  L4:1 "set"
+  L27:1 "set"
+
+quote -> operator: 2 units in 2 runs
+  L11:37 "|"
+  L34:37 "|"
+
+(gap) -> function+builtin: 2 units in 2 runs
+  L9:4 "["
+  L32:4 "["
+
+(gap) -> variable+declaration: 2 units in 2 runs
+  L16:5 "f"
+  L39:5 "f"

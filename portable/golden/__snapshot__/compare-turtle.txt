@@ -1,0 +1,51 @@
+turtle: 21 of 110 non-blank units agree, 89 differ
+
+variable+builtin+readonly -> link: 21 units in 1 runs
+  L1:13 "<http://example.org/>"
+
+type -> meta: 14 units in 7 runs
+  L1:9 "ex"
+  L3:1 "ex"
+  L3:11 "ex"
+  L4:3 "ex"
+  L5:3 "ex"
+  L6:3 "ex"
+  ...
+
+keyword -> property: 13 units in 4 runs
+  L4:6 "title"
+  L5:6 "tags"
+  L6:6 "obj"
+  L6:15 "p"
+
+comment -> link: 9 units in 2 runs
+  L3:4 "Book"
+  L3:14 "Thing"
+
+(gap) -> punctuation: 9 units in 9 runs
+  L1:35 "."
+  L3:20 ";"
+  L4:23 ";"
+  L5:11 "("
+  L5:21 ")"
+  L5:23 ";"
+  ...
+
+meta -> keyword: 8 units in 2 runs
+  L1:1 "@prefix"
+  L3:9 "a"
+
+operator -> meta: 7 units in 7 runs
+  L1:11 ":"
+  L3:3 ":"
+  L3:13 ":"
+  L4:5 ":"
+  L5:5 ":"
+  L6:5 ":"
+  ...
+
+comment -> (gap): 5 units in 1 runs
+  L6:17 "Upper"
+
+keyword -> meta: 3 units in 1 runs
+  L4:19 "@en"

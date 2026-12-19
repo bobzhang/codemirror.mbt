@@ -1,0 +1,28 @@
+vhdl: 112 of 162 non-blank units agree, 50 differ
+
+variable -> property: 14 units in 1 runs
+  L3:10 "std_logic_1164"
+
+(gap) -> punctuation: 13 units in 12 runs
+  L2:13 ";"
+  L3:9 "."
+  L3:24 "."
+  L3:28 ";"
+  L5:8 "("
+  L5:11 ":"
+  ...
+
+variable -> type+builtin: 12 units in 2 runs
+  L5:16 "std_logic"
+  L5:35 "bit"
+
+variable -> type+declaration: 6 units in 2 runs
+  L4:8 "foo"
+  L7:14 "rtl"
+
+variable -> type: 3 units in 1 runs
+  L7:21 "foo"
+
+variable -> variable+declaration: 2 units in 2 runs
+  L5:9 "a"
+  L5:27 "b"

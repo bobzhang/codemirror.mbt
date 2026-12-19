@@ -1,0 +1,80 @@
+dylan: 192 of 462 non-blank units agree, 270 differ
+
+variable+declaration -> keyword: 84 units in 13 runs
+  L4:1 "define"
+  L4:8 "library"
+  L6:5 "library"
+  L7:1 "define"
+  L7:8 "class"
+  L9:3 "constant"
+  ...
+
+tag -> type: 52 units in 7 runs
+  L7:23 "<object>"
+  L8:13 "<integer>"
+  L9:22 "<float>"
+  L10:11 "<point>"
+  L11:30 "<point>"
+  L11:44 "<point>"
+  ...
+
+variable -> function: 30 units in 5 runs
+  L15:15 "sqrt"
+  L16:12 "distance"
+  L18:3 "format-out"
+  L20:14 "main"
+  L21:1 "main"
+
+variable -> string: 18 units in 2 runs
+  L1:9 "hello-world"
+  L2:9 "someone"
+
+variable+builtin+readonly -> meta: 14 units in 2 runs
+  L1:1 "Module:"
+  L2:1 "Author:"
+
+variable -> meta: 12 units in 1 runs
+  L5:7 "common-dylan"
+
+variable -> function+declaration: 12 units in 2 runs
+  L11:15 "distance"
+  L17:17 "main"
+
+variable -> punctuation: 11 units in 11 runs
+  L5:19 ";"
+  L6:12 ";"
+  L8:44 ";"
+  L9:35 ";"
+  L10:18 ";"
+  L12:21 ";"
+  ...
+
+variable -> meta+declaration: 11 units in 1 runs
+  L4:16 "hello-world"
+
+tag -> type+declaration: 7 units in 1 runs
+  L7:14 "<point>"
+
+type+builtin -> function+builtin: 6 units in 1 runs
+  L19:27 "signal"
+
+variable -> keyword: 3 units in 1 runs
+  L5:3 "use"
+
+string -> escape: 2 units in 1 runs
+  L18:28 "\n"
+
+variable -> property: 2 units in 2 runs
+  L12:14 "x"
+  L12:20 "x"
+
+number -> punctuation: 2 units in 2 runs
+  L12:13 "."
+  L12:19 "."
+
+variable -> property+declaration: 2 units in 2 runs
+  L8:8 "x"
+  L9:17 "y"
+
+variable -> variable+declaration: 2 units in 1 runs
+  L12:7 "dx"

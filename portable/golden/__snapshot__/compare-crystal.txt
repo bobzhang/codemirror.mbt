@@ -1,0 +1,91 @@
+crystal: 354 of 502 non-blank units agree, 148 differ
+
+(gap) -> punctuation: 27 units in 26 runs
+  L5:18 "("
+  L5:24 ")"
+  L6:18 "("
+  L6:27 ")"
+  L9:19 "("
+  L9:28 ")"
+  ...
+
+variable+declaration -> function+declaration: 22 units in 6 runs
+  L4:16 "bar"
+  L9:9 "initialize"
+  L27:9 "+"
+  L28:9 "[]="
+  L30:9 "m"
+  L36:9 "puts"
+
+tag -> type+builtin: 21 units in 4 runs
+  L5:19 "Int32"
+  L7:18 "String"
+  L36:18 "UInt8"
+  L36:28 "Int32"
+
+variable -> function+builtin: 12 units in 2 runs
+  L7:5 "property"
+  L11:9 "puts"
+
+tag -> meta: 9 units in 2 runs
+  L6:7 "JSON"
+  L6:13 "Field"
+
+meta -> escape: 9 units in 6 runs
+  L11:18 "#{"
+  L11:22 "}"
+  L17:24 "#{"
+  L17:27 "}"
+  L21:17 "#{"
+  L21:25 "}"
+
+variable+builtin+readonly -> string: 8 units in 4 runs
+  L15:21 "'c'"
+  L15:26 "'b'"
+  L15:33 "'"
+  L15:36 "'"
+
+variable+declaration -> type+declaration: 7 units in 3 runs
+  L3:8 "Foo"
+  L5:9 "Baz"
+  L35:7 "C"
+
+string -> regexp: 6 units in 2 runs
+  L17:19 "%r{re"
+  L17:28 "}"
+
+operator -> punctuation: 6 units in 6 runs
+  L7:16 ":"
+  L10:11 "."
+  L32:17 "."
+  L36:16 ":"
+  L36:26 ":"
+  L38:13 ":"
+
+variable -> number: 4 units in 1 runs
+  L8:16 "_i64"
+
+tag -> type: 3 units in 1 runs
+  L5:15 "Qux"
+
+variable+builtin+readonly -> keyword: 3 units in 1 runs
+  L9:25 "nil"
+
+variable+builtin+readonly -> property: 3 units in 1 runs
+  L6:19 "key"
+
+operator -> meta: 2 units in 1 runs
+  L6:11 "::"
+
+variable -> keyword: 2 units in 1 runs
+  L31:14 "in"
+
+variable+builtin+readonly -> punctuation: 2 units in 2 runs
+  L6:22 ":"
+  L15:37 "}"
+
+variable -> escape: 1 units in 1 runs
+  L15:35 "n"
+
+variable+builtin+readonly -> escape: 1 units in 1 runs
+  L15:34 "\"

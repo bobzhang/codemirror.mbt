@@ -1,0 +1,79 @@
+python: 1950 of 2511 non-blank units agree, 561 differ
+
+(gap) -> punctuation: 214 units in 182 runs
+  L5:15 ","
+  L6:34 ","
+  L8:11 "("
+  L8:23 ")"
+  L9:12 ":"
+  L10:6 ":"
+  ...
+
+property -> function: 164 units in 30 runs
+  L18:28 "get"
+  L19:31 "read"
+  L28:15 "split"
+  L38:16 "dirname"
+  L38:32 "realpath"
+  L39:16 "dirname"
+  ...
+
+type+builtin -> function+builtin: 48 units in 10 runs
+  L29:29 "print"
+  L40:10 "sorted"
+  L42:5 "open"
+  L52:25 "open"
+  L60:10 "sorted"
+  L62:1 "print"
+  ...
+
+variable -> type+builtin: 31 units in 3 runs
+  L20:13 "TimeoutError"
+  L20:27 "OSError"
+  L21:15 "RuntimeError"
+
+string -> escape: 26 units in 13 runs
+  L26:23 "\n"
+  L65:20 "\n"
+  L65:34 "\""
+  L65:70 "\""
+  L66:28 "\""
+  L66:64 "\""
+  ...
+
+comment -> meta: 21 units in 1 runs
+  L1:1 "#!/usr/bin/env python3"
+
+variable -> variable+builtin: 20 units in 4 runs
+  L13:17 "self"
+  L14:22 "self"
+  L14:40 "self"
+  L38:41 "__file__"
+
+variable+declaration -> function+declaration: 12 units in 2 runs
+  L13:9 "__add__"
+  L16:11 "fetch"
+
+(gap) -> escape: 7 units in 7 runs
+  L21:37 "{"
+  L21:43 "}"
+  L21:46 "{"
+  L21:48 "}"
+  L26:55 "{"
+  L26:63 ":"
+  ...
+
+variable -> type: 5 units in 1 runs
+  L14:16 "Point"
+
+variable -> function: 5 units in 1 runs
+  L11:16 "field"
+
+variable+declaration -> type+declaration: 5 units in 1 runs
+  L9:7 "Point"
+
+number -> string: 2 units in 1 runs
+  L26:65 "10"
+
+operator -> string: 1 units in 1 runs
+  L26:64 ">"

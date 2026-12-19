@@ -1,0 +1,14 @@
+rpm-changes: 12 of 119 non-blank units agree, 107 differ
+
+tag -> punctuation: 68 units in 2 runs
+  L1:1 "-------------------------------------..."
+  L2:30 "-"
+
+tag -> heading: 22 units in 1 runs
+  L2:1 "Mon Jan  2 12:34:56 UTC 2017"
+
+string -> link: 16 units in 1 runs
+  L2:32 "user@example.com"
+
+(gap) -> punctuation: 1 units in 1 runs
+  L4:1 "-"
