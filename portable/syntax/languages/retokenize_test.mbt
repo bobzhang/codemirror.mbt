@@ -263,3 +263,133 @@ test "solr re-tokenizes through quoted phrases" {
     ),
   )
 }
+
+///|
+let cmake_text : String =
+  #|cmake_minimum_required(VERSION 3.10)
+  #|project(Foo)
+  #|set(SOURCES
+  #|  a.c
+  #|  b.c)
+  #|message("hello
+  #|world")
+  #|#[[ disabled
+  #|add_library(foo ${SOURCES})
+  #|]]
+  #|if(WIN32)
+  #|  add_definitions(-DWIN)
+  #|endif()
+
+///|
+test "cmake re-tokenizes through arguments, strings and brackets" {
+  let counts = check("cmake", cmake_text, [
+    // Closing the argument list early leaves `a.c` as a command name.
+    (2, 3, "set(SOURCES)"),
+    // An unclosed quote runs on until the next quote.
+    (5, 6, "message(\"hello"),
+    // Removing the end of the bracket comment comments out the rest.
+    (9, 10, ""),
+    // An edit inside the bracket comment changes nothing below it.
+    (8, 9, "anything"),
+    // An edit that keeps the state stops at once.
+    (11, 12, "  add_definitions(-DUNIX)"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[3, 1, 3, 1, 1]
+    ),
+  )
+}
+
+///|
+let http_text : String =
+  #|POST /submit HTTP/1.1
+  #|Host: example.com
+  #|Content-Type: text/plain
+  #|
+  #|Body: not a header
+  #|more body
+
+///|
+test "http re-tokenizes from the headers into the body" {
+  let counts = check("http", http_text, [
+    // Removing the blank line makes the body headers.
+    (3, 4, ""),
+    // A new header keeps the state.
+    (1, 1, "Accept: */*"),
+    // A blank line before the request line is skipped.
+    (0, 0, ""),
+    // Blanking the request line makes the next line the request line.
+    (0, 1, " "),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[2, 1, 0, 2]
+    ),
+  )
+}
+
+///|
+let rpm_text : String =
+  #|Name: foo
+  #|Version: 1.0
+  #|
+  #|%description
+  #|Some text: here.
+  #|
+  #|%build
+  #|make %{?_smp_mflags}
+  #|
+  #|%files
+  #|%doc README
+
+///|
+test "rpm re-tokenizes from a section to the next" {
+  let counts = check("rpm", rpm_text, [
+    // Removing a section header leaves its lines in the section above.
+    (3, 4, ""),
+    // Renaming a section changes the lines up to the next section.
+    (6, 7, "%install"),
+    // An edit inside a section keeps the state.
+    (4, 5, "Other: text"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[3, 1, 1]
+    ),
+  )
+}
+
+///|
+let sieve_text : String =
+  #|require "vacation";
+  #|vacation text:
+  #|Away until Monday.
+  #|..
+  #|.
+  #|;
+  #|/* note */
+  #|keep;
+
+///|
+test "sieve re-tokenizes through text strings and comments" {
+  let counts = check("sieve", sieve_text, [
+    // Removing the terminator runs the text to the end.
+    (4, 5, ""),
+    // Opening a comment comments out the rest.
+    (6, 7, "/* note"),
+    // An edit inside the text keeps the state.
+    (2, 3, "Back soon."),
+    // An unclosed quote runs to the next quote.
+    (0, 1, "require \"vacation;"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[3, 2, 1, 8]
+    ),
+  )
+}
