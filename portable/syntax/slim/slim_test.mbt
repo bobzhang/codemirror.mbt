@@ -5,6 +5,7 @@ fn resolve(name : String) -> @syntax.Tokenizer? {
     "css" => Some(@css.mode().tokenizer())
     "ruby" => Some(@ruby.mode().tokenizer())
     "markdown" => Some(@markdown.mode().tokenizer())
+    "stylus" => Some(@stylus.mode().tokenizer())
     _ => None
   }
 }
@@ -89,6 +90,113 @@ test "slim" {
       #|31|        [heading # heading]
       #|32|
       #|33|        text
+      #|
+    ),
+  )
+}
+
+///|
+test "a name never ends inside a character" {
+  // CodeMirror's name characters leave out surrogates, so `:` and the emoji
+  // after it are not part of the tag.
+  inspect(
+    show("a:😀"),
+    content=(
+      #|1|[tag a][operator :]😀
+      #|
+    ),
+  )
+}
+
+///|
+test "a filter's language sees indentation past the filter's own" {
+  // As in CodeMirror: Stylus sees `color red` indented under `.app`, so a
+  // declaration, and Markdown an indented code block.
+  inspect(
+    show(
+      (
+        #|styl:
+        #|  .app
+        #|    color red
+        #|    margin 0
+        #|markdown:
+        #|  text
+        #|
+        #|      code
+        #|p after
+      ),
+    ),
+    content=(
+      #|1|[keyword styl:]
+      #|2|  [meta .app]
+      #|3|    [property color] [variable+builtin+readonly red]
+      #|4|    [property margin] [number 0]
+      #|5|[keyword markdown:]
+      #|6|  text
+      #|7|
+      #|8|      [string code]
+      #|9|[tag p] after
+      #|
+    ),
+  )
+}
+
+///|
+test "text after a filter's name is its only line" {
+  // As in CodeMirror, the text's column is the filter's indentation, so the
+  // next line, indented less, is Slim again.
+  inspect(
+    show(
+      (
+        #|javascript: var x = 1
+        #|p after
+      ),
+    ),
+    content=(
+      #|1|[keyword javascript:] [keyword var] [variable+declaration x] [operator =] [number 1]
+      #|2|[tag p] after
+      #|
+    ),
+  )
+}
+
+///|
+test "a string in an interpolation may hold a brace" {
+  inspect(
+    show(
+      (
+        #|p Hello #{"a#{"}"}"}!
+        #|- x = 1
+      ),
+    ),
+    content=(
+      #|1|[tag p] Hello #{[string "a][escape #{][string "}"][escape }][string "]}!
+      #|2|[operator -] [variable x] [operator =] [number 1]
+      #|
+    ),
+  )
+}
+
+///|
+test "a backslash continues a quoted value on the next line" {
+  inspect(
+    show(
+      (
+        #|p title="hello \
+        #|  world" Text
+        #|a(href="x \
+        #|  y" b=1) t
+        #|p c="d\\
+        #|e
+      ),
+    ),
+    content=(
+      #|1|[tag p] [attribute title]=[string "hello ]\
+      #|2|  [string world"] Text
+      #|3|[tag a]([attribute href]=[string "x ]\
+      #|4|  [string y"] [attribute b]=[number 1]) t
+      #|5|[tag p] [attribute c]=[string "d\\]
+      #|6|[tag e]
       #|
     ),
   )

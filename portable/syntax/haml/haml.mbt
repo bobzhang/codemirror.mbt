@@ -54,9 +54,10 @@ priv enum Region {
   Html
   /// Ruby to the end of the line.
   Code
-  /// Ruby attributes up to `close` outside a string. `quote` is the open
-  /// string's quote, or 0, and `depth` the open `#{` in it.
-  Attributes(close~ : UInt16, quote~ : UInt16, depth~ : Int32)
+  /// Ruby attributes up to `close` outside a string. `open` is what is open
+  /// at the line's end, innermost last: `"` or `'` for a string and `{` for
+  /// a `#{` or a brace inside one.
+  Attributes(close~ : UInt16, open~ : String)
 }
 
 ///|
@@ -227,7 +228,7 @@ fn Line::html_token(self : Line) -> Unit {
   }
   if self.state.previous is (Tag | Close | Attribute) {
     if c == '(' {
-      self.set_region(Attributes(close=')', quote=0, depth=0))
+      self.set_region(Attributes(close=')', open=""))
       self.ruby_token()
       return
     }
@@ -237,7 +238,7 @@ fn Line::html_token(self : Line) -> Unit {
         self.pos = n
         return
       }
-      self.set_region(Attributes(close='}', quote=0, depth=0))
+      self.set_region(Attributes(close='}', open=""))
       self.ruby_token()
       return
     }
@@ -279,8 +280,7 @@ fn Line::ruby_token(self : Line) -> Unit {
   let text = self.text
   let n = text.length()
   let pos = self.pos
-  if self.state.region is Attributes(close~, quote=0, depth=0) &&
-    text[pos] == close {
+  if self.state.region is Attributes(close~, open="") && text[pos] == close {
     self.pos = pos + 1
     self.set_region(Html)
     self.set_previous(Close)
@@ -293,9 +293,9 @@ fn Line::ruby_token(self : Line) -> Unit {
     return
   }
   let end = match self.state.region {
-    Attributes(close~, quote~, depth~) => {
-      let (end, quote, depth) = scan(text, pos, close, quote, depth)
-      self.set_region(Attributes(close~, quote~, depth~))
+    Attributes(close~, open~) => {
+      let (end, open) = scan(text, pos, close, open)
+      self.set_region(Attributes(close~, open~))
       end
     }
     _ => n
@@ -314,43 +314,54 @@ fn Line::ruby_token(self : Line) -> Unit {
 
 ///|
 /// Where Ruby attributes reach `close` outside a string, from `from` with
-/// `quote` and `depth` open, or the line's end; and what is open there.
-/// Strings are `'...'` and `"..."` with backslash escapes, and `#{...}` in
-/// double quotes.
+/// `open` open (see `Region::Attributes`), or the line's end; and what is
+/// open there. Strings are `'...'` and `"..."` with backslash escapes, and
+/// `#{...}` in double quotes holds code with its own strings and braces. A
+/// brace outside a string does not hide `close`, as in CodeMirror.
 fn scan(
   text : StringView,
   from : Int32,
   close : UInt16,
-  quote : UInt16,
-  depth : Int32,
-) -> (Int32, UInt16, Int32) {
+  open : String,
+) -> (Int32, String) {
   let n = text.length()
-  let mut quote = quote
-  let mut depth = depth
+  let stack : Array[UInt16] = []
+  for c in open {
+    stack.push(c.to_int().to_uint16())
+  }
   let mut i = from
   while i < n {
     let c = text[i]
-    if depth > 0 {
-      if c == '{' {
-        depth += 1
-      } else if c == '}' {
-        depth -= 1
-      }
-    } else if quote != 0 {
-      if c == '\\' {
-        i += 1
-      } else if c == quote {
-        quote = 0
-      } else if quote == '"' && c == '#' && i + 1 < n && text[i + 1] == '{' {
-        depth = 1
-        i += 1
-      }
-    } else if c == close {
-      return (i, 0, 0)
-    } else if c is ('"' | '\'') {
-      quote = c
+    match stack.last() {
+      Some(quote) if quote is ('"' | '\'') =>
+        if c == '\\' {
+          i += 1
+        } else if c == quote {
+          ignore(stack.pop())
+        } else if quote == '"' && c == '#' && i + 1 < n && text[i + 1] == '{' {
+          stack.push('{')
+          i += 1
+        }
+      Some(_) =>
+        if c == '{' {
+          stack.push('{')
+        } else if c == '}' {
+          ignore(stack.pop())
+        } else if c is ('"' | '\'') {
+          stack.push(c)
+        }
+      None =>
+        if c == close {
+          return (i, "")
+        } else if c is ('"' | '\'') {
+          stack.push(c)
+        }
     }
     i += 1
   }
-  (n, quote, depth)
+  let buf = StringBuilder()
+  for c in stack {
+    buf.write_char(c.to_int().unsafe_to_char())
+  }
+  (n, buf.to_string())
 }

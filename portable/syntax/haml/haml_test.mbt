@@ -82,3 +82,26 @@ test "without ruby" {
     ),
   )
 }
+
+///|
+test "a string in an interpolation may hold the closing brace" {
+  // As in CodeMirror, the attributes end at the `}` outside every string,
+  // even across lines, and Ruby's state after them is clean.
+  inspect(
+    show(
+      (
+        #|%p{a: "x#{"}"}"} text
+        #|- x = 1
+        #|%a{b: "c
+        #|  #{"}"}d"} e
+      ),
+    ),
+    content=(
+      #|1|[tag %p][punctuation {][variable+readonly a:] [string "x][escape #{][string "}"][escape }][string "]} text
+      #|2|[operator -] [variable x] [operator =] [number 1]
+      #|3|[tag %a][punctuation {][variable+readonly b:] [string "c]
+      #|4|  [escape #{][string "}"][escape }][string d"]} e
+      #|
+    ),
+  )
+}

@@ -160,7 +160,11 @@ fn template(
       let mut from = 0
       let mut i = 0
       while i < n {
-        guard text[i:] is ['{', '{', ..] &&
+        // Code units, not `text[i:]`: a slice from the second half of a
+        // character would start at the next character.
+        guard text[i] == '{' &&
+          i + 1 < n &&
+          text[i + 1] == '{' &&
           text[i + 2:].find("}}") is Some(close) else {
           i += 1
           continue

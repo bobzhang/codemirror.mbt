@@ -495,7 +495,7 @@ fn Line::token(self : Line) -> Unit {
         _ => self.open_block(None)
       }
     }
-    _ => self.pos = pos + 1
+    _ => self.pos = char_end(text, pos)
   }
 }
 
@@ -973,5 +973,18 @@ fn closer(c : UInt16) -> UInt16 {
     '(' => ')'
     '[' => ']'
     _ => '}'
+  }
+}
+
+///|
+/// The end of the character at `pos`: past both halves of a surrogate pair,
+/// so that the next slice or token does not start inside it.
+fn char_end(text : StringView, pos : Int32) -> Int32 {
+  if text[pos].is_leading_surrogate() &&
+    pos + 1 < text.length() &&
+    text[pos + 1].is_trailing_surrogate() {
+    pos + 2
+  } else {
+    pos + 1
   }
 }

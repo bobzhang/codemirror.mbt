@@ -75,6 +75,9 @@ priv enum Kind {
   Wrapper
   /// Ruby continued from a `-` or `=` line at `column`.
   Code(column~ : Int32)
+  /// A quoted attribute value continued by a `\` at the end of the line
+  /// before, in brackets when `wrapper`.
+  Quoted(quote~ : UInt16, wrapper~ : Bool)
 }
 
 ///|
@@ -93,7 +96,7 @@ priv enum Frame {
   )
   /// Attributes in brackets, up to `close`.
   Brackets(indented~ : Int32, close~ : UInt16, line~ : Kind)
-  /// A Ruby line continued once.
+  /// A Ruby line or a quoted value continued once.
   Continuation(indented~ : Int32, after~ : Kind)
 }
 
@@ -201,6 +204,8 @@ priv enum Step {
   BracketAssign
   BracketValue
   SubRest
+  /// The rest of a quoted value from the line before, then `next`.
+  QuotedRest(UInt16, Step)
   /// The rest of the line is plain.
   Plain
 }
@@ -228,13 +233,30 @@ fn is_word(c : UInt16) -> Bool {
 }
 
 ///|
+/// CodeMirror's XML name start characters. Surrogates are not among them,
+/// so a name never ends between the two halves of a character.
 fn is_name_start(c : UInt16) -> Bool {
-  c is ('a'..<='z' | 'A'..<='Z' | '_') || (c >= 0xc0 && c != 0xd7 && c != 0xf7)
+  c
+  is ('a'..<='z'
+  | 'A'..<='Z'
+  | '_'
+  | 0xc0..<=0xd6
+  | 0xd8..<=0xf6
+  | 0xf8..<=0x2ff
+  | 0x370..<=0x37d
+  | 0x37f..<=0x1fff
+  | 0x200c..<=0x200d
+  | 0x2070..<=0x218f
+  | 0x2c00..<=0x2fef
+  | 0x3001..<=0xd7ff
+  | 0xf900..<=0xfdcf
+  | 0xfdf0..<=0xfffd)
 }
 
 ///|
 fn is_name(c : UInt16) -> Bool {
-  is_name_start(c) || c is ('-' | '0'..<='9' | 0xb7)
+  is_name_start(c) ||
+  c is ('-' | '0'..<='9' | 0xb7 | 0x300..<=0x36f | 0x203f..<=0x2040)
 }
 
 ///|
@@ -312,6 +334,13 @@ fn Line::run(self : Line) -> State {
         self.set_line(after)
       }
       RubyLine(column)
+    }
+    Quoted(quote~, wrapper~) => {
+      if self.state.stack is More(Continuation(after~, ..), ..) {
+        ignore(self.pop_frame())
+        self.set_line(after)
+      }
+      QuotedRest(quote, if wrapper { InBrackets } else { Attributes })
     }
   }
   while self.pos < n {
@@ -406,6 +435,10 @@ fn Line::step(self : Line, step : Step) -> Step {
       self.filter_segment(pos)
       SubRest
     }
+    QuotedRest(quote, next) => {
+      self.quoted(quote, next, opened=true)
+      next
+    }
     Plain => {
       self.pos = n
       Plain
@@ -459,6 +492,23 @@ fn Line::start_line(self : Line) -> Step {
     let language = match name {
       Some(name) => self.languages.index(name)
       None => -1
+    }
+    let content = self.run_of(name_end + 1, is_space)
+    if content < text.length() {
+      // Text after the name is the filter's first line, and its column the
+      // filter's indentation, as in CodeMirror: a line indented less ends
+      // the filter.
+      self.push_frame(
+        Filter(
+          indented=column_at(text, content),
+          after=self.state.line,
+          language~,
+          inner=None,
+        ),
+      )
+      self.set_line(Sub)
+      self.filter_segment(content, first=true)
+      return Plain
     }
     self.push_frame(
       Filter(
@@ -573,7 +623,7 @@ fn Line::value(self : Line, next : Step) -> Step {
   let pos = self.pos
   let c = text[pos]
   if c is ('"' | '\'') {
-    self.quoted(c)
+    self.quoted(c, next)
     return next
   }
   for word in ["true", "false", "nil"] {
@@ -635,20 +685,36 @@ fn Line::in_brackets(self : Line) -> Step {
     self.pos = end
     return BracketAssign
   }
-  self.pos = pos + 1
+  self.pos = char_end(text, pos)
   InBrackets
 }
 
 ///|
-/// A string from its opening quote, with `#{...}` as Ruby. It ends at the
-/// line's end if not before.
-fn Line::quoted(self : Line, quote : UInt16) -> Unit {
+/// A string from its opening quote, or from the start of the line's text
+/// when `opened` on an earlier line, with `#{...}` as Ruby. It ends at the
+/// line's end if not before; a `\` there continues it on the next line, where
+/// `next` reads on after it.
+fn Line::quoted(
+  self : Line,
+  quote : UInt16,
+  next : Step,
+  opened~ : Bool = false,
+) -> Unit {
   let text = self.text
   let n = text.length()
   let mut start = self.pos
-  let mut i = start + 1
+  let mut i = if opened { start } else { start + 1 }
   while i < n {
     let c = text[i]
+    if c == '\\' && i == n - 1 {
+      self.sink.push(start, i, string)
+      self.push_frame(
+        Continuation(indented=self.indented, after=self.state.line),
+      )
+      self.set_line(Quoted(quote~, wrapper=next is InBrackets))
+      self.pos = n
+      return
+    }
     if c == '\\' {
       i += 2
       continue
@@ -677,32 +743,38 @@ fn Line::quoted(self : Line, quote : UInt16) -> Unit {
 fn Line::interpolation(self : Line) -> Unit {
   let text = self.text
   let n = text.length()
-  let mut quote : UInt16 = 0
-  let mut depth = 0
+  // What is open inside the interpolation, innermost last: `"` or `'` for a
+  // string and `{` for a brace or a `#{` inside one.
+  let stack : Array[UInt16] = []
   let mut i = self.pos
   while i < n {
     let c = text[i]
-    if depth > 0 {
-      if c == '{' {
-        depth += 1
-      } else if c == '}' {
-        depth -= 1
-      }
-    } else if quote != 0 {
-      if c == '\\' {
-        i += 1
-      } else if c == quote {
-        quote = 0
-      } else if quote == '"' && c == '#' && i + 1 < n && text[i + 1] == '{' {
-        depth = 1
-        i += 1
-      }
-    } else if c == '}' {
-      self.ruby(i)
-      self.pos = i + 1
-      return
-    } else if c is ('"' | '\'') {
-      quote = c
+    match stack.last() {
+      Some(quote) if quote is ('"' | '\'') =>
+        if c == '\\' {
+          i += 1
+        } else if c == quote {
+          ignore(stack.pop())
+        } else if quote == '"' && c == '#' && i + 1 < n && text[i + 1] == '{' {
+          stack.push('{')
+          i += 1
+        }
+      Some(_) =>
+        if c == '{' {
+          stack.push('{')
+        } else if c == '}' {
+          ignore(stack.pop())
+        } else if c is ('"' | '\'') {
+          stack.push(c)
+        }
+      None =>
+        if c == '}' {
+          self.ruby(i)
+          self.pos = i + 1
+          return
+        } else if c is ('"' | '\'') {
+          stack.push(c)
+        }
     }
     i += 1
   }
@@ -796,7 +868,11 @@ fn Line::text_run(self : Line, end : Int32) -> Unit {
 ///|
 /// A filter's line from `from`: its language over the text past the
 /// block's indentation, with `#{...}` as Ruby.
-fn Line::filter_segment(self : Line, from : Int32) -> Unit {
+fn Line::filter_segment(
+  self : Line,
+  from : Int32,
+  first~ : Bool = false,
+) -> Unit {
   let text = self.text
   let n = text.length()
   guard self.state.stack
@@ -810,7 +886,10 @@ fn Line::filter_segment(self : Line, from : Int32) -> Unit {
     column += if text[at] == '\t' { 4 - column % 4 } else { 1 }
     at += 1
   }
-  let start = if from > at { from } else { at }
+  // The filter's language sees each line from the filter's indentation, so
+  // indentation past it is still the language's own; on the filter's first
+  // line, text after its name, from that text.
+  let start = if first { from } else { at }
   self.pos = n
   guard language >= 0 else { return }
   let tokenizer = self.languages.tokenizers[language]
@@ -850,5 +929,18 @@ fn Line::filter_segment(self : Line, from : Int32) -> Unit {
   self.state = {
     ..self.state,
     stack: tail.prepend(Filter(indented~, after~, language~, inner=Some(inner))),
+  }
+}
+
+///|
+/// The end of the character at `pos`: past both halves of a surrogate pair,
+/// so that the next slice or token does not start inside it.
+fn char_end(text : StringView, pos : Int32) -> Int32 {
+  if text[pos].is_leading_surrogate() &&
+    pos + 1 < text.length() &&
+    text[pos + 1].is_trailing_surrogate() {
+    pos + 2
+  } else {
+    pos + 1
   }
 }

@@ -10,6 +10,7 @@ import {
   "bobzhang/codemirror-lang/syntax/css",
   "bobzhang/codemirror-lang/syntax/ruby",
   "bobzhang/codemirror-lang/syntax/markdown",
+  "bobzhang/codemirror-lang/syntax/stylus",
 } for "test"
 
 supported_targets = "js+native+wasm-gc"
