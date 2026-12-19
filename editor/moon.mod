@@ -15,6 +15,6 @@ description = "A MoonBit port of CodeMirror 5, targeting the JavaScript backend"
 preferred_target = "js"
 
 import {
-  "bobzhang/codemirror-lang@0.1.1",
+  "bobzhang/codemirror-lang@0.1.2",
   "moonbit-community/unicode-data@0.9.0",
 }

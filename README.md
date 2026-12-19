@@ -37,6 +37,12 @@ YAML front matter. [Live demo](https://bobzhang.github.io/codemirror.mbt/)
   attributes, numbers, `//` and `///|` comments, strings with nested `\{...}`
   interpolation, and `#|` / `$|` multiline strings. Indentation follows
   brackets, with folding, comment toggling and bracket closing configured.
+- **The portable highlighting engine** (`portable/syntax`), which runs on
+  JS, Native and Wasm GC, from inside the editor: the mode `native`
+  (`editor/native_mode`) highlights a language from a `@syntax.Registry`,
+  as in `{ name: "native", language: "moonbit" }`, borrowing comment syntax
+  and folding from the CodeMirror mode named by its `like` option. The
+  browser demo uses it by default, with a switch back to CodeMirror 5.
 - **Native MoonBit addons** (all of upstream's `addon/` scripts, in
   `addon/<group>/`): `comment` (comment, continuecomment), `dialog`,
   `display` (autorefresh, fullscreen, panel, placeholder, rulers), `edit`
@@ -172,7 +178,8 @@ language library. The packages below are relative to `editor/`. The top-level
 | `modes/<name>/` | Native language modes |
 | `addon/<group>/` | Native addons |
 | `jsapi/` | JS-compatible `CodeMirror` API (`api.js` glue, generated into `api_js.mbt` by `gen.py`) |
-| `bundle/` | Entry point producing a `codemirror.js` replacement |
+| `native_mode/` | The mode `native`: highlights with a tokenizer from the portable engine (`portable/syntax`) |
+| `bundle/` | Entry point producing a `codemirror.js` replacement, with the mode `native` for the demo's languages (`bundle/languages`) |
 | `demo/` | Demo page using the MoonBit API directly |
 | `css/` | `codemirror.css` and themes |
 | `test/` | Pages running the upstream test suite |
