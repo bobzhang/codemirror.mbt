@@ -23,7 +23,7 @@ pub fn tokenizer(name : String) -> @syntax.Tokenizer? {
     return Some(tokenizer)
   }
   let tokenizer = match key {
-    "moonbit" => @moonbit.tokenizer
+    "moonbit" => @moonbit.mode(resolve=tokenizer).tokenizer()
     "markdown" => @markdown.mode(resolve=tokenizer).tokenizer()
     _ => @markdown.mode(gfm=true, resolve=tokenizer).tokenizer()
   }

@@ -353,6 +353,7 @@ fn Line::tokenize(self : Line, state : State) -> State {
   }
   // Paragraph text. Outside lists, the next line may turn it into a heading.
   let underlined = list_indent == 0 &&
+    self.sink.lookahead() >= 1 &&
     self.sink.next_line(1) is Some(next) &&
     is_underline(next)
   if underlined {

@@ -63,7 +63,8 @@ pub(all) struct Token {
 
 type TokenSink
 pub fn TokenSink::clear(Self) -> Unit
-pub fn TokenSink::embed(Self, Int32, Tokenizer, StringView, TokenizerState) -> TokenizerState
+pub fn TokenSink::embed(Self, Int32, Tokenizer, StringView, TokenizerState, following? : (StringView) -> StringView?) -> TokenizerState
+pub fn TokenSink::lookahead(Self) -> Int32
 pub fn TokenSink::new(next_line? : (Int32) -> StringView?) -> Self
 pub fn TokenSink::next_line(Self, Int32) -> StringView?
 pub fn TokenSink::push(Self, Int32, Int32, Tag) -> Unit

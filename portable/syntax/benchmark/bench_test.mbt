@@ -72,6 +72,12 @@ test "native moonbit, erased" (b : @bench.T) {
 }
 
 ///|
+test "native moonbit, erased, with language injection" (b : @bench.T) {
+  let tokenizer = @languages.tokenizer("moonbit").unwrap()
+  b.bench(() => b.keep(tokenizer.tokenize(moonbit_text)), count=5)
+}
+
+///|
 test "native moonbit, raw" (b : @bench.T) {
   let mode = @moonbit.mode()
   b.bench(() => b.keep(raw(mode, moonbit_text)), count=5)
