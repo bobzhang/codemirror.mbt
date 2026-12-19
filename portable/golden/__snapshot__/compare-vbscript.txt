@@ -1,0 +1,45 @@
+vbscript: 118 of 173 non-blank units agree, 55 differ
+
+variable -> property: 10 units in 2 runs
+  L8:11 "Echo"
+  L8:20 "Number"
+
+variable -> variable+builtin: 10 units in 2 runs
+  L8:3 "WScript"
+  L8:16 "err"
+
+type+builtin -> function+builtin: 9 units in 2 runs
+  L6:3 "MsgBox"
+  L11:7 "Len"
+
+variable -> variable+builtin+readonly: 8 units in 1 runs
+  L6:25 "vbOKOnly"
+
+string -> escape: 4 units in 2 runs
+  L6:17 """"
+  L6:20 """"
+
+variable -> number: 3 units in 1 runs
+  L4:6 "H1F"
+
+variable -> variable+declaration: 3 units in 3 runs
+  L3:5 "x"
+  L3:8 "y"
+  L10:12 "a"
+
+invalid -> number: 2 units in 1 runs
+  L4:18 "10"
+
+(gap) -> punctuation: 2 units in 2 runs
+  L3:6 ","
+  L6:23 ","
+
+variable -> punctuation: 2 units in 2 runs
+  L8:10 "."
+  L8:19 "."
+
+operator -> number: 1 units in 1 runs
+  L4:5 "&"
+
+variable -> function+declaration: 1 units in 1 runs
+  L10:10 "F"

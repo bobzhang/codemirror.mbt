@@ -1,0 +1,30 @@
+properties: 25 of 72 non-blank units agree, 47 differ
+
+quote -> string: 20 units in 4 runs
+  L5:7 "value"
+  L6:7 "multi "
+  L7:3 "continued"
+  L8:8 "v"
+
+variable+declaration -> property: 16 units in 4 runs
+  L5:1 "key"
+  L6:1 "key2"
+  L8:3 "key3"
+  L10:1 "other"
+
+variable+declaration -> (gap): 5 units in 1 runs
+  L4:11 "after"
+
+(gap) -> operator: 2 units in 2 runs
+  L5:5 "="
+  L8:7 "="
+
+heading -> punctuation: 2 units in 2 runs
+  L4:1 "["
+  L4:9 "]"
+
+quote -> escape: 1 units in 1 runs
+  L6:13 "\"
+
+(gap) -> punctuation: 1 units in 1 runs
+  L6:5 ":"

@@ -1,0 +1,25 @@
+sparql: 90 of 142 non-blank units agree, 52 differ
+
+variable+builtin+readonly -> link: 26 units in 2 runs
+  L1:12 "<http://example.org/>"
+  L5:11 "Thing"
+
+variable+builtin+readonly -> meta: 12 units in 4 runs
+  L1:8 "ex:"
+  L5:8 "ex:"
+  L6:6 "ex:"
+  L8:17 "ex:"
+
+type+builtin -> function+builtin: 5 units in 1 runs
+  L3:12 "COUNT"
+
+variable+builtin+readonly -> property: 5 units in 2 runs
+  L6:9 "name"
+  L8:20 "p"
+
+variable -> number: 3 units in 2 runs
+  L7:15 "1"
+  L10:19 "10"
+
+type+builtin -> keyword: 1 units in 1 runs
+  L5:6 "a"

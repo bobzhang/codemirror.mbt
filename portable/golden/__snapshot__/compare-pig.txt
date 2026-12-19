@@ -1,0 +1,34 @@
+pig: 102 of 168 non-blank units agree, 66 differ
+
+(gap) -> punctuation: 16 units in 14 runs
+  L2:33 "("
+  L2:37 ")"
+  L2:42 "("
+  L2:48 ","
+  L2:61 ");"
+  L4:43 ";"
+  ...
+
+variable -> function+builtin: 15 units in 2 runs
+  L2:23 "PigStorage"
+  L5:44 "COUNT"
+
+invalid -> string: 14 units in 3 runs
+  L2:10 "'data'"
+  L2:34 "','"
+  L4:38 ""a.*""
+
+type -> type+builtin: 12 units in 2 runs
+  L2:45 "int"
+  L2:52 "chararray"
+
+variable -> keyword: 5 units in 1 runs
+  L5:62 "group"
+
+variable -> variable+declaration: 3 units in 3 runs
+  L2:1 "A"
+  L4:1 "B"
+  L5:1 "C"
+
+variable -> punctuation: 1 units in 1 runs
+  L5:67 ")"

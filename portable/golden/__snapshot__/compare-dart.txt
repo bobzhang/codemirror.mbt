@@ -1,0 +1,39 @@
+dart: 125 of 169 non-blank units agree, 44 differ
+
+(gap) -> punctuation: 14 units in 10 runs
+  L1:19 ";"
+  L4:23 "{"
+  L5:24 ";"
+  L6:31 ";"
+  L7:20 ";"
+  L9:11 ";"
+  ...
+
+variable -> type: 6 units in 2 runs
+  L4:19 "Bar"
+  L11:21 "Foo"
+
+type+builtin -> keyword: 6 units in 2 runs
+  L7:3 "var"
+  L8:3 "var"
+
+(gap) -> escape: 5 units in 4 runs
+  L6:17 "$"
+  L6:20 "${"
+  L6:27 "}"
+  L9:6 "$"
+
+variable -> function: 5 units in 1 runs
+  L11:15 "print"
+
+variable -> variable+declaration: 4 units in 4 runs
+  L5:13 "x"
+  L6:10 "s"
+  L7:7 "r"
+  L8:7 "t"
+
+variable -> type+declaration: 3 units in 1 runs
+  L4:7 "Foo"
+
+variable -> function+declaration: 1 units in 1 runs
+  L11:8 "f"

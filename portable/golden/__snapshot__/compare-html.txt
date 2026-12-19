@@ -1,0 +1,78 @@
+html: 5800 of 6802 non-blank units agree, 1002 differ
+
+tag -> punctuation: 551 units in 348 runs
+  L3:1 "<"
+  L3:22 "/>"
+  L4:1 "<"
+  L4:7 ">"
+  L4:30 "</"
+  L4:37 ">"
+  ...
+
+property -> (gap): 126 units in 17 runs
+  L11:10 "onerror"
+  L11:42 "push"
+  L64:9 "color"
+  L65:11 "color"
+  L66:12 "color"
+  L67:11 "font-weight"
+  ...
+
+(gap) -> operator: 110 units in 110 runs
+  L3:14 "="
+  L5:10 "="
+  L5:26 "="
+  L7:10 "="
+  L7:28 "="
+  L8:10 "="
+  ...
+
+variable+builtin+readonly -> (gap): 65 units in 14 runs
+  L64:16 "#090"
+  L65:18 "#e00"
+  L66:19 "#c90"
+  L67:24 "bold"
+  L69:15 "#45d"
+  L71:24 "#45d"
+  ...
+
+meta -> (gap): 40 units in 6 runs
+  L64:3 ".ok"
+  L65:3 ".fail"
+  L66:3 ".error"
+  L67:3 ".done"
+  L78:14 ".offscreen"
+  L84:3 ".CodeMirror"
+
+number -> (gap): 34 units in 12 runs
+  L71:16 "0"
+  L71:18 "0"
+  L71:20 "1px"
+  L71:30 "0"
+  L71:32 "0"
+  L71:34 "2px"
+  ...
+
+type+builtin -> (gap): 31 units in 3 runs
+  L68:3 "#progress"
+  L75:3 "#testground"
+  L78:3 "#testground"
+
+keyword -> (gap): 21 units in 4 runs
+  L10:3 "var"
+  L11:20 "function"
+  L70:10 "white"
+  L84:35 "black"
+
+variable -> (gap): 14 units in 3 runs
+  L11:3 "window"
+  L11:34 "errored"
+  L11:47 "e"
+
+variable+declaration -> (gap): 8 units in 2 runs
+  L10:7 "errored"
+  L11:29 "e"
+
+operator -> (gap): 2 units in 2 runs
+  L10:15 "="
+  L11:18 "="

@@ -1,0 +1,23 @@
+jsx: 317 of 397 non-blank units agree, 80 differ
+
+(gap) -> punctuation: 49 units in 38 runs
+  L2:13 ","
+  L2:15 "{"
+  L2:26 "}"
+  L2:40 ";"
+  L3:24 "({"
+  L3:38 ","
+  ...
+
+variable -> function: 16 units in 2 runs
+  L4:29 "useState"
+  L9:30 "setCount"
+
+variable+declaration -> function+declaration: 7 units in 1 runs
+  L3:17 "Counter"
+
+variable+builtin+readonly -> escape: 5 units in 1 runs
+  L10:19 "&amp;"
+
+meta -> operator: 3 units in 1 runs
+  L14:30 "..."
