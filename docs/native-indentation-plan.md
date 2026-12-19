@@ -127,6 +127,83 @@ pub struct Electric {
    - Delegation comes later. It needs the child tokenizer, its indenter and indent state, the base, and the slice boundaries (Markdown fences, htmlmixed `<script>`), plus host routing of closing delimiters as in `editor/modes/htmlmixed/editor.mbt:94–104`.
    - `inner()` is not on the plan until that design is reviewed.
 
+## Phase 2 in detail: the engine
+
+Phase 2 adds the indentation core to `portable/syntax`, with unit tests over a
+small test language. No language and no editor uses it yet.
+
+```moonbit
+/// What a line's indentation should be.
+pub(all) enum Indent {
+  Column(Int)   // this visual column
+  Default       // no opinion: the editor uses the previous line's indentation
+  Keep          // leave the line's whitespace as it is
+}
+
+/// What the indentation of a document depends on.
+pub(all) struct IndentConfig { unit : Int; tab_size : Int; base : Int }
+
+/// Where a line starts, lexically: in code, or inside a multi-line comment
+/// or literal (string, heredoc, block scalar) begun on an earlier line.
+pub(all) enum LineContext { Code; Comment; Literal }
+
+/// A bracket-like delimiter: a character matched in structural tokens, or a
+/// keyword matched as a whole `Keyword` token.
+pub(all) enum Delimiter { Char(Char); Word(String) }
+
+pub struct IndentRules {
+  pairs : ReadOnlyArray[(Delimiter, Delimiter)]  // opener, closer
+  align : ReadOnlyArray[Delimiter]   // openers whose contents align after them, as `(x,`
+  outdent : WordSet                  // a line starting with one drops a level: `else`, `case`
+  continues : (LineFacts) -> Bool    // a line ending this way indents the next once
+  structural : ReadOnlyArray[TokenType]  // token types brackets count in; default [Punctuation]
+}
+
+/// One line, as `advance` reads it.
+pub struct LineFacts {
+  text : StringView
+  tokens : ArrayView[Token]
+  embedded : ArrayView[(Int, Int)]   // ranges `TokenSink::embed` filled: not this language
+  indent : Int                       // the line's own indentation, in columns
+  blank : Bool
+}
+pub fn LineFacts::new(text, tokens, embedded~, tab_size~) -> LineFacts
+
+/// The indentation state at a line start: immutable, no line numbers.
+#derive(Eq, Hash, Debug)
+pub struct IndentState { priv frames : @list.List[Frame]; priv continued : Bool }
+priv struct Frame { closer : Delimiter; base : Int; align : Int? }   // derives Eq, Hash
+pub let IndentState::start : IndentState
+
+pub fn IndentRules::advance(self, IndentState, LineFacts) -> IndentState
+pub fn IndentRules::suggest(self, IndentState, LineContext, after : StringView, IndentConfig) -> Indent
+pub fn IndentRules::electric(self, before_cursor : StringView) -> Bool
+pub fn IndentRules::electric_source(self) -> String   // the same test as a JS RegExp source
+```
+
+- **`advance`:**
+  - It walks tokens in order, skipping any inside an `embedded` range.
+  - In a token whose type is `structural`, every code unit that is a `Char` delimiter counts; a `Word` delimiter counts only as a whole `Keyword` token.
+  - An opener pushes `Frame { closer, base: facts.indent, align }`. `align` is the column of the first non-space text after the opener on the same line, when the opener is in `align` and such text exists.
+  - A closer pops the nearest frame it closes, dropping any unclosed frames above it. A closer that closes nothing is ignored.
+  - `continued` is `continues(facts)` when the line ends with frames still open or none; a blank line keeps the state.
+  - The state is returned physically unchanged when nothing changed, and memory is allocated only when a frame is pushed or the state changes.
+- **`suggest`:**
+  - `Comment` gives `Default`, and `Literal` gives `Keep`.
+  - With no frame: `Column(base)`, plus one unit when continued.
+  - With a frame on top:
+    - text that starts with its closer gives `Column(frame.base)`;
+    - otherwise `Column(align)` when aligned;
+    - otherwise `Column(frame.base + unit)`.
+  - A leading `outdent` word removes one unit, but never below the frame's base. `continued` adds one unit, except before a closer.
+- **Embedded ranges:** `TokenSink` records each `embed` call's range in host line offsets, in a lazily allocated array. `take` and `clear` reset it, and `embedded()` returns it.
+- **Lexical context:** `Mode::new` gains `context? : (S) -> LineContext`, defaulting to `Code`, and `Tokenizer::context(TokenizerState) -> LineContext` exposes it. This is additive; languages fill it in when they adopt indentation in phases 5–7.
+- **Electric input:** `electric` and `electric_source` both come from the same closers and outdent words. Each tests whether the text before the cursor is whitespace, then one closer or outdent word. One table feeds both, so they cannot disagree.
+- **Not in phase 2:**
+  - attaching rules to a `Mode` or `Tokenizer`, which is phase 4;
+  - custom indenters and the generic erased form;
+  - delegating to embedded languages.
+
 ## Verification
 
 1. **Frozen CodeMirror 5 fixtures** (phase 1):
