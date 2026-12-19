@@ -3,7 +3,7 @@
 /// lines up to the first blank line; `/* */` comments nest and span lines;
 /// a string continues on the next line when its line ends with `\`.
 pub fn mode() -> @syntax.Mode[State] {
-  @syntax.Mode::new("dylan", initial=Header, tokenize_line~)
+  @syntax.Mode::new("dylan", initial=Start, tokenize_line~)
 }
 
 ///|
@@ -14,7 +14,10 @@ pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
 /// What the next line continues.
 #derive(Eq, Hash, Debug)
 pub enum State {
-  /// The file header, before the first blank line.
+  /// The first line of a file, where a header may begin.
+  Start
+  /// The file header after its first `Keyword: value` line, up to the
+  /// first blank line.
   Header
   /// Ordinary code.
   Code
@@ -272,7 +275,7 @@ fn tokenize_line(
 ) -> State {
   let mut start = 0
   match state {
-    Header => {
+    Start | Header => {
       if line.trim(chars=" \t") == "" {
         return Code
       }
@@ -284,11 +287,13 @@ fn tokenize_line(
           sink.push(value, line.length(), string)
           return Header
         }
-        (re"^[ \t]+" as s, after=_) => {
-          // A header value continued on an indented line.
-          sink.push(s.length(), line.length(), string)
-          return Header
-        }
+        (re"^[ \t]+" as s, after=_) =>
+          // A header value continued on an indented line; without a header
+          // line before it, the line is code.
+          if state is Header {
+            sink.push(s.length(), line.length(), string)
+            return Header
+          }
         _ => ()
       }
     }

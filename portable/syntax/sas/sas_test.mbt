@@ -55,3 +55,25 @@ test "sample" {
     ),
   )
 }
+
+///|
+test "/*/ opens a comment rather than closing it" {
+  let out = show("/*/\n  x = 1;\n*/\ny = 2;")
+  assert_true(out.contains("2|[comment   x = 1;]"), msg=out)
+  assert_true(out.contains("4|[variable y]"), msg=out)
+}
+
+///|
+test "** starts a comment statement" {
+  let out = show("*** Section 1 ***;\n** multi-line\n  comment;\nx = 1;")
+  assert_true(out.contains("1|[comment *** Section 1 ***;]"), msg=out)
+  assert_true(out.contains("3|[comment   comment;]"), msg=out)
+  assert_true(out.contains("4|[variable x]"), msg=out)
+}
+
+///|
+test "statement context carries across lines" {
+  let out = show("proc print\n  data=work.out;\ndata\n  work.out;")
+  assert_true(out.contains("2|  [attribute data]"), msg=out)
+  assert_true(out.contains("4|  [variable+declaration work]"), msg=out)
+}

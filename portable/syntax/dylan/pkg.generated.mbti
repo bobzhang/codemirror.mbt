@@ -16,6 +16,7 @@ pub let tokenizer : @syntax.Tokenizer
 // Types and methods
 #derive(Eq, Hash, @debug.Debug)
 pub enum State {
+  Start
   Header
   Code
   Comment(depth~ : Int32)

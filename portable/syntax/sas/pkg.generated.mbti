@@ -15,11 +15,27 @@ pub let tokenizer : @syntax.Tokenizer
 
 // Types and methods
 #derive(Eq, Hash, @debug.Debug)
+pub enum Expect {
+  Nothing
+  DataSets
+  Procedure
+  MacroName
+  MacroVariable
+}
+
+#derive(Eq, Hash, @debug.Debug)
 pub enum State {
-  Code(start~ : Bool)
-  BlockComment(start~ : Bool)
+  Code(Statement)
+  BlockComment(Statement)
   StarComment
-  Quoted(quote~ : Char)
+  Quoted(quote~ : Char, Statement)
+}
+
+#derive(Eq, Hash, @debug.Debug)
+pub struct Statement {
+  start : Bool
+  options : Bool
+  expect : Expect
 }
 
 // Type aliases

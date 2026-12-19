@@ -17,7 +17,8 @@ Whether a `/* */` comment is open. Nothing else spans lines.
 - In operands, registers are built-in variables: `%eax` on x86, `r0`–`r15`,
   `sp`, `lr`, `pc` and the VFP registers on ARM. Other names are symbols,
   variables.
-- Comments: `#` on x86, `@` on ARM, and `/* */`. ARM immediates `#10` and
+- Comments: `#` on x86, `@` on ARM (even right after a name, as in
+  `r1@ copy`), and `/* */`, whose closer is looked for after the `/*`. ARM immediates `#10` and
   `#-4` are numbers. Numbers are decimal, `0x`, `0b`, `0f` floats and `'c`
   characters.
 - Strings take `\` escapes. `$` and arithmetic are operators; brackets,

@@ -76,3 +76,18 @@ test "arm" {
     ),
   )
 }
+
+///|
+test "/*/ opens a comment rather than closing it" {
+  let out = show("/*/\n  movl $1, %eax\n*/")
+  assert_true(out.contains("2|[comment   movl $1, %eax]"), msg=out)
+}
+
+///|
+test "arm: @ after a register starts a comment" {
+  let out = show_arm("  mov r0, r1@ copy arg")
+  assert_true(
+    out.contains("[variable+builtin r1][comment @ copy arg]"),
+    msg=out,
+  )
+}

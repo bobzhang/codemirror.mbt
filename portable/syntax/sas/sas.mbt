@@ -8,7 +8,11 @@
 /// `proc`, `run`) unless an `=` follows it, which makes the statement an
 /// assignment. Words a statement keyword introduces are colored by it.
 pub fn mode() -> @syntax.Mode[State] {
-  @syntax.Mode::new("sas", initial=Code(start=true), tokenize_line~)
+  @syntax.Mode::new(
+    "sas",
+    initial=Code({ start: true, options: false, expect: Nothing, }),
+    tokenize_line~,
+  )
 }
 
 ///|
@@ -19,14 +23,14 @@ pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
 /// What the next line continues.
 #derive(Eq, Hash, Debug)
 pub enum State {
-  /// Code; `start` says the next token starts a statement.
-  Code(start~ : Bool)
+  /// Code.
+  Code(Statement)
   /// A `/* */` comment, after which code resumes at `start`.
-  BlockComment(start~ : Bool)
+  BlockComment(Statement)
   /// A `*` or `%*` comment statement, which ends at `;`.
   StarComment
   /// A string that `quote` closes.
-  Quoted(quote~ : Char)
+  Quoted(quote~ : Char, Statement)
 }
 
 ///|
@@ -198,8 +202,21 @@ fn is_macro_function(word : String) -> Bool {
 }
 
 ///|
+/// Where the statement being read stands, which a line break does not
+/// change: `start` says the next token starts a statement, `options` that
+/// the statement's keyword takes `name=` options, and `expect` what the
+/// next name means.
+#derive(Eq, Hash, Debug)
+pub struct Statement {
+  start : Bool
+  options : Bool
+  expect : Expect
+}
+
+///|
 /// What the next name means, from the words before it in the statement.
-priv enum Expect {
+#derive(Eq, Hash, Debug)
+pub enum Expect {
   Nothing
   /// After `data`: the data sets being created.
   DataSets
@@ -288,11 +305,22 @@ fn tokenize_line(
   sink : @syntax.TokenSink,
 ) -> State {
   let mut statement = false
+  let mut options = false
+  let mut expect = Nothing
+  fn resume(context : Statement) {
+    statement = context.start
+    options = context.options
+    expect = context.expect
+  }
+
+  fn here() -> Statement {
+    { start: statement, options, expect, }
+  }
   let mut first = 0
   match state {
-    Code(start~) => statement = start
-    BlockComment(start~) => {
-      statement = start
+    Code(context) => resume(context)
+    BlockComment(context) => {
+      resume(context)
       match block_comment(line, 0, sink) {
         Some(end) => first = end
         None => return state
@@ -306,31 +334,34 @@ fn tokenize_line(
         }
         None => return state
       }
-    Quoted(quote~) =>
+    Quoted(quote~, context) => {
+      resume(context)
       match string_body(line, 0, quote, sink) {
         Some(end) => first = end
         None => return state
       }
+    }
   }
-  // The first word of the statement, lowercased, while on this line.
-  let mut head = ""
-  let mut expect = Nothing
   for at = first, view = line[first:] {
+    // A comment statement, before `**` can match as an operator.
+    if statement && view is (['*', ..] | ['%', '*', ..]) {
+      match star_comment(line, at, sink) {
+        Some(end) => continue end, line[end:]
+        None => return StarComment
+      }
+    }
     lexmatch view with longest {
       re"^$" => break
       (re"^[ \t]+" as s, after=rest) => continue at + s.length(), rest
-      (re"^/[*]", after=_) =>
-        match block_comment(line, at, sink) {
+      (re"^/[*]", after=_) => {
+        // Search for the closer after `/*`, so `/*/` stays open.
+        sink.push(at, at + 2, comment)
+        match block_comment(line, at + 2, sink) {
           Some(end) => continue end, line[end:]
-          None => return BlockComment(start=statement)
+          None => return BlockComment(here())
         }
+      }
       (re"^%?[*]", after=_) => {
-        if statement {
-          match star_comment(line, at, sink) {
-            Some(end) => continue end, line[end:]
-            None => return StarComment
-          }
-        }
         let size = if line[at] == '%' { 2 } else { 1 }
         sink.push(at, at + size, operator)
         continue at + size, view[size:]
@@ -341,7 +372,7 @@ fn tokenize_line(
         statement = false
         match string_body(line, at + 1, quote, sink) {
           Some(end) => continue end, line[end:]
-          None => return Quoted(quote~)
+          None => return Quoted(quote~, here())
         }
       }
       (
@@ -372,7 +403,7 @@ fn tokenize_line(
             _ => Nothing
           }
           if statement {
-            head = word
+            options = takes_options(word)
           }
           // `%then` and `%else` begin a statement of their own.
           statement = word is ("%then" | "%else" | "%do")
@@ -399,7 +430,7 @@ fn tokenize_line(
         let assigns = after is ['=', ..] && !(after is [_, '=', ..])
         if statement && !assigns && !(after is ['(', ..] && word.length() == 1) {
           sink.push(at, end, keyword)
-          head = word
+          options = takes_options(word)
           expect = match word {
             "data" => DataSets
             "proc" => Procedure
@@ -440,7 +471,7 @@ fn tokenize_line(
           | "_infile_"
           | "_last_") {
           variable.add(Builtin)
-        } else if assigns && takes_options(head) {
+        } else if assigns && options {
           attribute
         } else {
           match expect {
@@ -466,7 +497,7 @@ fn tokenize_line(
       (re"^;", after=rest) => {
         sink.push(at, at + 1, punctuation)
         statement = true
-        head = ""
+        options = false
         expect = Nothing
         continue at + 1, rest
       }
@@ -493,5 +524,5 @@ fn tokenize_line(
       }
     }
   }
-  Code(start=statement)
+  Code(here())
 }

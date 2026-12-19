@@ -110,6 +110,15 @@ fn tokenize_line(
   // an instruction; later names are operands.
   let mut statement = true
   for at = start, view = line[start:] {
+    // Before the operator rule, which would take `/*/` as one operator.
+    // The closer is searched after `/*`, so `/*/` stays open.
+    if view is ['/', '*', ..] {
+      sink.push(at, at + 2, comment)
+      match block_comment(line, at + 2, sink) {
+        Some(end) => continue end, line[end:]
+        None => return true
+      }
+    }
     if view is [c, ..] && c == line_comment {
       sink.push(at, line.length(), comment)
       break
@@ -128,11 +137,6 @@ fn tokenize_line(
     lexmatch view with longest {
       re"^$" => break
       (re"^[ \t]+" as s, after=rest) => continue at + s.length(), rest
-      (re"^/[*]", after=_) =>
-        match block_comment(line, at, sink) {
-          Some(end) => continue end, line[end:]
-          None => return true
-        }
       (re"^\"(?:[^\"\\]|\\.)*\"?" as s, after=rest) => {
         let end = at + s.length()
         let mut from = at
@@ -170,7 +174,13 @@ fn tokenize_line(
         statement = false
         continue end, rest
       }
-      (re"^[.A-Za-z_][A-Za-z0-9_$.@]*" as s, after=rest) => {
+      (re"^[.A-Za-z_][A-Za-z0-9_$.@]*" as s, after=_) => {
+        // On ARM, `@` starts a comment even right after a name.
+        let s = match (architecture, s.find("@")) {
+          (Arm, Some(i)) => s[:i]
+          _ => s
+        }
+        let rest = view[s.length():]
         let end = at + s.length()
         let trimmed = rest.trim_start(chars=" \t")
         if statement && rest is [':', ..] {

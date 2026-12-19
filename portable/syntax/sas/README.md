@@ -5,11 +5,15 @@
 
 ## State
 
-SAS is a sequence of statements ending in `;`, which may span lines.
-`Code(start~)` says whether the next token starts a statement;
-`BlockComment(start~)` is inside `/* */`; `StarComment` is inside a `*`
-or `%*` comment statement, which ends at its `;` (CodeMirror ended it at
-the line end); `Quoted(quote~)` is inside a string. CodeMirror instead
+SAS is a sequence of statements ending in `;`, which may span lines, so
+`Code`, `BlockComment` (inside `/* */`) and `Quoted` (inside a string)
+carry a `Statement`: whether the next token starts a statement, whether
+the statement's keyword takes `name=` options, and what the next name
+means (data sets after `data`, the procedure after `proc`, the macro after
+`%macro`). So `proc print` followed by `data=work.out;` on the next line
+still reads `data=` as an option. `StarComment` is inside a `*`, `**` or
+`%*` comment statement, which ends at its `;` (CodeMirror ended it at the
+line end). CodeMirror instead
 tracked whether it was in a data step, a procedure or a macro, and used
 those contexts to pick among its 800-word list; this mode needs none of
 them.

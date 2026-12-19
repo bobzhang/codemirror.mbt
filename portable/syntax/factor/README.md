@@ -6,9 +6,12 @@
 ## State
 
 `Code`, or one of the constructs that span lines: a `USING:` list
-(`Vocabulary`), the slots of a `TUPLE:` (`Slots`), a stack effect
-(`Stack`), a `"` string (`Text`) and a `STRING:` block up to a line holding
-only `;` (`StringBlock`). CodeMirror also had a `"""` string, which current
+(`Vocabulary`), the slots of a `TUPLE:` (`Slots`, with the position inside
+a `{ name class initial: value }` spec), a stack effect (`Stack`), a `"`
+string (`Text`, which remembers the slot position to return to when the
+string is a slot's initial value) and a `STRING:` block up to a line
+holding only `;` (`StringBlock`). `!` comments end with their line inside
+all of these, so a `;` or `)` in a comment does not close them. CodeMirror also had a `"""` string, which current
 Factor does not.
 
 ## Within a line
@@ -32,6 +35,9 @@ Words are separated by whitespace.
   variable.
 - `!` and `#!` start comments. Strings take `\` escapes; a word right
   before `"` is a string prefix (`SBUF"`), a keyword.
+- `CHAR:` takes the next word as a character (a string), and `\` and
+  `POSTPONE:` quote the next word (a function), whatever it spells:
+  `CHAR: "` does not open a string.
 
 ## Comparison with the CodeMirror mode (58 of 107 units agree)
 

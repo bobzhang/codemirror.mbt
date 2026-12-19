@@ -57,3 +57,10 @@ test "sample" {
     ),
   )
 }
+
+///|
+test "indented code without a header is code" {
+  let out = show("  define method f ()\n    1 + 2\n  end method;")
+  assert_true(out.contains("1|  [keyword define] [keyword method]"), msg=out)
+  assert_true(out.contains("2|    [number 1]"), msg=out)
+}

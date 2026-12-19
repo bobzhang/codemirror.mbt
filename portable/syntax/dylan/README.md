@@ -5,8 +5,10 @@
 
 ## State
 
-`Header` at the start of a file, while `Keyword: value` lines last (a
-blank line ends them); `Code`; `Comment(depth~)` inside nested `/* */`
+`Start` on the first line, where a header may begin; `Header` after a
+`Keyword: value` line, until a blank line (an indented line continues the
+value, but only after a header line, so indented code without a header is
+code); `Code`; `Comment(depth~)` inside nested `/* */`
 comments, which CodeMirror counted afresh on each line; and `Text(quote~)`
 for a string whose line ends with `\`.
 

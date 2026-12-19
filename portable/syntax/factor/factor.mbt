@@ -18,12 +18,15 @@ pub enum State {
   Code
   /// Vocabulary names after `USING:`, up to `;`.
   Vocabulary
-  /// Slot names after a `TUPLE:` name, up to `;`.
-  Slots
+  /// Slot names after a `TUPLE:` name, up to `;`. Within `{ ... }`,
+  /// `position` is 1 before the slot name, 2 after it and 3 after
+  /// `initial:`; it is 0 outside braces.
+  Slots(position~ : Int32)
   /// A stack effect after `(`, up to `)`.
   Stack
-  /// A `"` string.
-  Text
+  /// A `"` string. `slot` is where it leaves `Slots` when it closes, or -1
+  /// when it returns to code.
+  Text(slot~ : Int32)
   /// The lines of a `STRING:` definition, up to a line holding only `;`.
   StringBlock
 }
@@ -78,6 +81,10 @@ priv enum Expect {
   TypeName(slots~ : Bool)
   /// The next word is a defined symbol or constant.
   ConstantName
+  /// After `CHAR:`: the next word is a character, whatever it spells.
+  Character
+  /// After `\` and `POSTPONE:`: the next word is quoted, whatever it spells.
+  QuotedWord
   /// After `M:`: a class, then the generic word.
   MethodClass
   /// After the class of `M:`.
@@ -254,23 +261,46 @@ fn tokenize_line(
       sink.push(0, line.length(), string)
       return StringBlock
     }
-    Text =>
+    Text(slot~) =>
       match string_body(line, 0, sink) {
         Some(end) => {
           start = end
-          state = Code
+          state = if slot < 0 { Code } else { Slots(position=slot) }
         }
-        None => return Text
+        None => return Text(slot~)
       }
     _ => ()
   }
   let mut expect : Expect = Nothing
-  // Within `{ ... }` of `TUPLE:` slots: 1 before the slot name, 2 after it,
-  // 3 after `initial:`; 0 outside braces.
-  let mut slot = 0
+  // The position within `{ ... }` of `TUPLE:` slots, as in `Slots`.
+  let mut slot = match state {
+    Slots(position~) => position
+    _ => 0
+  }
+  // Where a string leaves the slots: a value ends its `initial:`.
+  fn after_string() -> Int32 {
+    match state {
+      Slots(_) => if slot == 3 { 2 } else { slot }
+      _ => -1
+    }
+  }
+
   for at = start; at < line.length(); {
     if line[at] is (' ' | '\t') {
       continue at + 1
+    }
+    // A word quoted by `CHAR:`, `\` or `POSTPONE:` ends only at a space.
+    if expect is (Character | QuotedWord) {
+      let stop = for i in at..<line.length() {
+        if line[i] is (' ' | '\t') {
+          break i
+        }
+      } nobreak {
+        line.length()
+      }
+      sink.push(at, stop, if expect is Character { string } else { function })
+      expect = Nothing
+      continue stop
     }
     let end = word_end(line, at)
     if end == at {
@@ -278,11 +308,21 @@ fn tokenize_line(
       sink.push(at, at + 1, string)
       expect = Nothing
       match string_body(line, at + 1, sink) {
-        Some(stop) => continue stop
-        None => return Text
+        Some(stop) => {
+          if state is Slots(_) {
+            slot = after_string()
+          }
+          continue stop
+        }
+        None => return Text(slot=after_string())
       }
     }
     let word = line[at:end]
+    // Comments, inside a `USING:` list, slots or a stack effect too.
+    if word is ("!" | "#!") && (end == line.length() || line[end] != '"') {
+      sink.push(at, line.length(), comment)
+      break
+    }
     if end < line.length() && line[end] == '"' {
       // The prefix of a prefixed string: `P"`, `SBUF"`, `URL"`.
       sink.push(at, end, keyword)
@@ -298,7 +338,7 @@ fn tokenize_line(
         }
         continue end
       }
-      Slots => {
+      Slots(_) => {
         if word == ";" {
           sink.push(at, end, keyword)
           state = Code
@@ -342,10 +382,6 @@ fn tokenize_line(
       }
       _ => ()
     }
-    if word is ("!" | "#!") {
-      sink.push(at, line.length(), comment)
-      break
-    }
     match expect {
       VocabularyName => {
         sink.push(at, end, meta)
@@ -361,7 +397,8 @@ fn tokenize_line(
         sink.push(at, end, type_.add(Declaration))
         expect = Nothing
         if slots {
-          state = Slots
+          state = Slots(position=0)
+          slot = 0
         }
         continue end
       }
@@ -413,7 +450,15 @@ fn tokenize_line(
       continue end
     }
     sink.push(at, end, reference(word))
+    if word == "CHAR:" {
+      expect = Character
+    } else if word is ("\\" | "POSTPONE:") {
+      expect = QuotedWord
+    }
     continue end
   }
-  state
+  match state {
+    Slots(_) => Slots(position=slot)
+    _ => state
+  }
 }

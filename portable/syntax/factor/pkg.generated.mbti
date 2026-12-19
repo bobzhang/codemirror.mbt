@@ -18,9 +18,9 @@ pub let tokenizer : @syntax.Tokenizer
 pub enum State {
   Code
   Vocabulary
-  Slots
+  Slots(position~ : Int32)
   Stack
-  Text
+  Text(slot~ : Int32)
   StringBlock
 }
 

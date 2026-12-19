@@ -61,3 +61,10 @@ test "ez80" {
     ),
   )
 }
+
+///|
+test "ez80: conditions after suffixed jumps" {
+  let out = show_ez80("  jp.lil nz, loop\n  ret.l c")
+  assert_true(out.contains("[keyword jp.lil] [keyword nz]"), msg=out)
+  assert_true(out.contains("[keyword ret.l] [keyword c]"), msg=out)
+}

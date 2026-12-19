@@ -223,7 +223,12 @@ fn tokenize_line(
           }
           Mnemonic => {
             sink.push(at, end, keyword)
-            position = Operand(condition=takes_condition(word))
+            // `jp.lil nz` takes a condition as `jp` does.
+            let base = match word.find(".") {
+              Some(i) => word[:i]
+              None => word
+            }
+            position = Operand(condition=takes_condition(base))
           }
           Operand(condition~) => {
             let tag = if condition && is_condition(word) {

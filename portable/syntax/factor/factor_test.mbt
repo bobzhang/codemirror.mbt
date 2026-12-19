@@ -47,3 +47,39 @@ test "sample" {
     ),
   )
 }
+
+///|
+test "CHAR: and \\ take the next word literally" {
+  let out = show("CHAR: \" =\n\\ \" drop\n: next ( x -- y ) dup ;")
+  assert_true(
+    out.contains("1|[keyword CHAR:] [string \"] [operator =]"),
+    msg=out,
+  )
+  assert_true(
+    out.contains("2|[keyword \\] [function \"] [variable drop]"),
+    msg=out,
+  )
+  assert_true(
+    out.contains("3|[keyword :] [function+declaration next]"),
+    msg=out,
+  )
+}
+
+///|
+test "slots survive strings and line breaks" {
+  let out = show(
+    "TUPLE: person\n  { name string initial: \"multi\nline\" }\n  age ;\nTUPLE: p2\n  { name\n    string } ;",
+  )
+  assert_true(out.contains("4|  [property age]"), msg=out)
+  assert_true(out.contains("7|    [type string]"), msg=out)
+}
+
+///|
+test "comments inside vocabulary lists" {
+  let out = show("USING: kernel ! see ;\n  sequences ;\nfoo")
+  assert_true(
+    out.contains("1|[keyword USING:] [meta kernel] [comment ! see ;]"),
+    msg=out,
+  )
+  assert_true(out.contains("2|  [meta sequences] [keyword ;]"), msg=out)
+}

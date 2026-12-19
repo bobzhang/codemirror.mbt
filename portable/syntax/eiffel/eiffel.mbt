@@ -244,8 +244,13 @@ fn tokenize_line(
         }
       }
       (re"^'(?:%/[0-9]+/|%.|[^'%])'" as s, after=rest) => {
-        sink.push(at, at + s.length(), string)
-        continue at + s.length(), rest
+        let end = at + s.length()
+        sink.push(at, at + 1, string)
+        // `'%N'`: the escape between the quotes.
+        let tag = if line[at + 1] == '%' { escape } else { string }
+        sink.push(at + 1, end - 1, tag)
+        sink.push(end - 1, end, string)
+        continue end, rest
       }
       (
         re"^(?:0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[cC][0-7_]+|[0-9][0-9_]*\.[0-9_]*(?:[eE][+\-]?[0-9]+)?|\.[0-9][0-9_]*(?:[eE][+\-]?[0-9]+)?|[0-9][0-9_]*)" as s,

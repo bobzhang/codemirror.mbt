@@ -42,7 +42,7 @@ test "sample" {
       #|8|    [keyword local] [variable x][punctuation :] [type INTEGER][punctuation ;] [variable c][punctuation :] [type CHARACTER]
       #|9|    [keyword do]
       #|10|      [variable x] [operator :=] [number 0x1F] [operator +] [number 12] [operator +] [number 3.5] [comment -- comment]
-      #|11|      [variable c] [operator :=] [string '%N']
+      #|11|      [variable c] [operator :=] [string '][escape %N][string ']
       #|12|      [variable+builtin Result] [operator :=] [variable x] [keyword and] [keyword then] [keyword True] [keyword or] [keyword else] [variable+builtin Current][punctuation .][property count] [operator /=] [keyword Void]
       #|13|      [keyword across] [number 1] [operator |..|] [number 10] [keyword as] [variable i] [keyword loop] [variable print] [punctuation (][variable i][punctuation .][property item][punctuation )] [keyword end]
       #|14|      [variable s] [operator :=] [string "[]
@@ -56,4 +56,10 @@ test "sample" {
       #|
     ),
   )
+}
+
+///|
+test "escapes in characters" {
+  let out = show("c := '%N'")
+  assert_true(out.contains("[string '][escape %N][string ']"), msg=out)
 }
