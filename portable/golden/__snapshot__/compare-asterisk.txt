@@ -1,39 +1,50 @@
-asterisk: 13 of 126 non-blank units agree, 113 differ
+asterisk: 40 of 126 non-blank units agree, 86 differ
 
-comment -> (gap): 26 units in 4 runs
-  L1:1 "; comment"
-  L2:1 ";--"
-  L2:5 "block"
-  L3:1 "comment --;"
-
-strong -> (gap): 25 units in 5 runs
-  L5:7 "=>"
-  L6:6 "=>"
-  L7:9 "=>"
-  L8:1 "#include extra.conf"
-  L9:7 "="
-
-variable+builtin+readonly -> (gap): 21 units in 4 runs
+variable+builtin+readonly -> keyword: 21 units in 4 runs
   L5:1 "exten"
   L6:1 "same"
   L7:1 "include"
   L9:1 "exten"
 
-tag -> (gap): 12 units in 4 runs
-  L5:10 "100"
-  L6:9 "n"
-  L7:12 "other"
-  L9:9 "bad"
+strong -> string: 10 units in 1 runs
+  L8:10 "extra.conf"
 
-strong+declaration -> (gap): 10 units in 2 runs
+strong+declaration -> function+builtin: 10 units in 2 runs
   L5:16 "Answer"
   L6:11 "Dial"
 
-heading -> (gap): 9 units in 1 runs
-  L4:1 "[context]"
+strong -> meta: 8 units in 1 runs
+  L8:1 "#include"
 
-type -> (gap): 8 units in 1 runs
+type -> variable: 8 units in 1 runs
   L6:20 "${EXTEN}"
 
-number -> (gap): 2 units in 1 runs
-  L5:13 ",1"
+strong -> operator: 7 units in 4 runs
+  L5:7 "=>"
+  L6:6 "=>"
+  L7:9 "=>"
+  L9:7 "="
+
+(gap) -> punctuation: 7 units in 6 runs
+  L5:15 ","
+  L5:22 "()"
+  L6:10 ","
+  L6:15 "("
+  L6:28 ","
+  L6:31 ")"
+
+tag -> variable+declaration: 6 units in 2 runs
+  L5:10 "100"
+  L9:9 "bad"
+
+tag -> variable: 5 units in 1 runs
+  L7:12 "other"
+
+(gap) -> number: 2 units in 1 runs
+  L6:29 "30"
+
+number -> punctuation: 1 units in 1 runs
+  L5:13 ","
+
+tag -> variable+builtin+readonly: 1 units in 1 runs
+  L6:9 "n"

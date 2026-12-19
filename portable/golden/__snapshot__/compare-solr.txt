@@ -1,37 +1,14 @@
-solr: 6 of 78 non-blank units agree, 72 differ
+solr: 70 of 78 non-blank units agree, 8 differ
 
-string -> (gap): 29 units in 6 runs
-  L1:7 ""foo bar""
-  L1:26 "baz"
-  L1:33 "excluded"
-  L1:43 "required"
-  L2:21 "x"
-  L2:26 "y"
+(gap) -> punctuation: 6 units in 5 runs
+  L1:6 ":"
+  L1:25 ":"
+  L2:6 ":["
+  L2:16 "]"
+  L2:40 ":"
 
-property -> (gap): 19 units in 4 runs
-  L1:1 "title"
-  L1:21 "body"
-  L2:1 "price"
-  L2:35 "field"
-
-number -> (gap): 11 units in 6 runs
-  L1:30 "2"
-  L2:8 "10"
-  L2:14 "20"
-  L2:28 "1.5"
-  L2:33 "3"
-  L2:41 "12"
-
-operator -> (gap): 11 units in 6 runs
-  L1:17 "AND"
-  L1:29 "~"
-  L2:11 "TO"
-  L2:18 "&&"
-  L2:23 "||"
-  L2:32 "^"
-
-deleted -> (gap): 1 units in 1 runs
+deleted -> operator: 1 units in 1 runs
   L1:32 "-"
 
-inserted -> (gap): 1 units in 1 runs
+inserted -> operator: 1 units in 1 runs
   L1:42 "+"
