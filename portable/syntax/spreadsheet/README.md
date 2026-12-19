@@ -1,6 +1,6 @@
 # Spreadsheet
 
-Spreadsheet formulas (Excel, LibreOffice and the like) as a `Mode[State]`,
+Spreadsheet formulas (Excel, LibreOffice and the like) as a `Mode[Unit]`,
 registered as `spreadsheet`. A formula lives on one line, so no token
 survives a line end; CodeMirror's mode let a string or a bracketed
 reference continue on the next line.

@@ -3,19 +3,16 @@ package "bobzhang/codemirror-lang/syntax/spreadsheet"
 
 import {
   "bobzhang/codemirror-lang/syntax",
-  "moonbitlang/core/debug",
 }
 
 // Values
-pub fn mode() -> @syntax.Mode[State]
+pub fn mode() -> @syntax.Mode[Unit]
 
 pub let tokenizer : @syntax.Tokenizer
 
 // Errors
 
 // Types and methods
-#derive(Eq, Hash, @debug.Debug)
-type State
 
 // Type aliases
 

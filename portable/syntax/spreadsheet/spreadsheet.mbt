@@ -1,22 +1,14 @@
 ///|
 /// Spreadsheet formulas (Excel, LibreOffice and the like) as a
-/// `Mode[State]`. A formula lives on one line, so no token survives a line
+/// `Mode[Unit]`. A formula lives on one line, so no token survives a line
 /// end.
 ///
 /// Within a line, a name before `(` is a built-in function, cell
 /// references such as `A1` and `$C$3` are variables, a sheet before `!`
 /// (`Sheet1!`, `'Sheet 1'!`) is a qualifier, and the column inside a
 /// structured reference `Table[Column]` is a property.
-pub fn mode() -> @syntax.Mode[State] {
-  @syntax.Mode::new("spreadsheet", initial=Formula, tokenize_line~)
-}
-
-///|
-/// The state at a line start. A formula lives on one line, so there is
-/// only one; the type is abstract so that could change.
-#derive(Eq, Hash, Debug)
-enum State {
-  Formula
+pub fn mode() -> @syntax.Mode[Unit] {
+  @syntax.Mode::new("spreadsheet", initial=(), tokenize_line~)
 }
 
 ///|
@@ -120,12 +112,12 @@ fn structured(
 ///|
 fn tokenize_line(
   line : StringView,
-  state : State,
+  _state : Unit,
   sink : @syntax.TokenSink,
-) -> State {
+) -> Unit {
   for at = 0, view = line {
     lexmatch view {
-      re"^$" => break state
+      re"^$" => break
       (re"^[ \t]+" as s, after=rest) => continue at + s.length(), rest
       (re"^\"", after=_) => {
         let end = quoted(line, at, string, sink)
