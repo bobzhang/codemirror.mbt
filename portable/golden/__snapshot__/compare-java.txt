@@ -1,0 +1,94 @@
+java: 286 of 662 non-blank units agree, 376 differ
+
+(gap) -> punctuation: 78 units in 65 runs
+  L2:12 "."
+  L2:20 "."
+  L2:25 ";"
+  L3:12 "."
+  L3:17 "."
+  L3:19 ";"
+  ...
+
+variable -> type: 77 units in 12 runs
+  L6:38 "Shape"
+  L6:45 "Comparable"
+  L6:56 "Circle"
+  L11:43 "Math"
+  L12:24 "Circle"
+  L13:50 "Exception"
+  ...
+
+type -> type+builtin: 57 units in 11 runs
+  L5:26 "double"
+  L7:24 "long"
+  L8:17 "double"
+  L10:17 "double"
+  L11:20 "double"
+  L12:10 "int"
+  ...
+
+comment -> comment+doc: 28 units in 1 runs
+  L9:3 "/** Javadoc with {@link Shape} */"
+
+variable -> function+declaration: 27 units in 5 runs
+  L5:33 "area"
+  L10:10 "Circle"
+  L11:27 "area"
+  L12:14 "compareTo"
+  L13:22 "main"
+
+variable -> meta: 22 units in 5 runs
+  L2:9 "com"
+  L2:13 "example"
+  L2:21 "demo"
+  L3:8 "java"
+  L3:13 "util"
+
+variable -> function: 20 units in 4 runs
+  L12:50 "compare"
+  L14:43 "of"
+  L19:32 "sort"
+  L20:49 "println"
+
+variable -> variable+declaration: 16 units in 7 runs
+  L8:24 "r"
+  L10:24 "r"
+  L12:31 "o"
+  L13:37 "args"
+  L14:9 "list"
+  L15:10 "c"
+  ...
+
+variable -> property: 11 units in 4 runs
+  L10:34 "r"
+  L12:63 "r"
+  L20:18 "length"
+  L20:45 "out"
+
+variable+declaration -> type+declaration: 11 units in 2 runs
+  L5:18 "Shape"
+  L6:20 "Circle"
+
+string -> escape: 6 units in 1 runs
+  L15:15 "\u0041"
+
+variable -> variable+declaration+readonly: 6 units in 1 runs
+  L7:29 "SERIAL"
+
+operator -> punctuation: 4 units in 4 runs
+  L6:55 "<"
+  L6:62 ">"
+  L14:29 "<"
+  L14:36 ">"
+
+keyword -> variable+builtin: 4 units in 1 runs
+  L10:29 "this"
+
+variable+builtin+readonly -> keyword: 4 units in 1 runs
+  L19:37 "null"
+
+type -> keyword: 3 units in 1 runs
+  L14:5 "var"
+
+variable -> property+readonly: 2 units in 1 runs
+  L11:48 "PI"

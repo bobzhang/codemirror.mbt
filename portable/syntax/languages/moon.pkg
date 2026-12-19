@@ -2,6 +2,10 @@ import {
   "bobzhang/codemirror-lang/syntax",
   "bobzhang/codemirror-lang/syntax/markdown",
   "bobzhang/codemirror-lang/syntax/moonbit",
+  "bobzhang/codemirror-lang/syntax/clike",
+  "bobzhang/codemirror-lang/syntax/rust",
+  "bobzhang/codemirror-lang/syntax/go",
+  "bobzhang/codemirror-lang/syntax/swift",
 }
 
 import {

@@ -1,0 +1,107 @@
+ceylon: 337 of 662 non-blank units agree, 325 differ
+
+(gap) -> punctuation: 78 units in 65 runs
+  L2:12 "."
+  L2:20 "."
+  L2:25 ";"
+  L3:12 "."
+  L3:17 "."
+  L3:19 ";"
+  ...
+
+variable -> function: 30 units in 4 runs
+  L12:50 "compare"
+  L19:5 "synchronized"
+  L19:32 "sort"
+  L20:49 "println"
+
+comment -> comment+doc: 28 units in 1 runs
+  L9:3 "/** Javadoc with {@link Shape} */"
+
+type+builtin -> keyword: 28 units in 5 runs
+  L6:8 "final"
+  L7:18 "final"
+  L8:11 "final"
+  L13:43 "throws"
+  L20:66 "default"
+
+variable -> variable+declaration: 28 units in 9 runs
+  L7:11 "static"
+  L8:24 "r"
+  L10:24 "r"
+  L12:31 "o"
+  L13:10 "static"
+  L13:37 "args"
+  ...
+
+variable -> meta: 22 units in 5 runs
+  L2:9 "com"
+  L2:13 "example"
+  L2:21 "demo"
+  L3:8 "java"
+  L3:13 "util"
+
+variable -> function+declaration: 21 units in 4 runs
+  L5:33 "area"
+  L11:27 "area"
+  L12:14 "compareTo"
+  L13:22 "main"
+
+variable -> type: 19 units in 3 runs
+  L6:27 "implements"
+  L11:20 "double"
+  L12:10 "int"
+
+type -> type+declaration: 11 units in 2 runs
+  L5:18 "Shape"
+  L6:20 "Circle"
+
+variable -> property: 8 units in 3 runs
+  L10:34 "r"
+  L12:63 "r"
+  L20:18 "length"
+
+variable -> escape: 6 units in 1 runs
+  L15:15 "\u0041"
+
+variable -> number: 6 units in 2 runs
+  L7:39 "x1FL"
+  L14:60 "e2"
+
+type -> function+declaration: 6 units in 1 runs
+  L10:10 "Circle"
+
+type -> variable+declaration+readonly: 6 units in 1 runs
+  L7:29 "SERIAL"
+
+type -> variable+declaration: 5 units in 1 runs
+  L6:38 "Shape"
+
+operator -> punctuation: 4 units in 4 runs
+  L6:55 "<"
+  L6:62 ">"
+  L14:29 "<"
+  L14:36 ">"
+
+keyword -> variable+builtin: 4 units in 1 runs
+  L10:29 "this"
+
+variable+builtin+readonly -> keyword: 4 units in 1 runs
+  L19:37 "null"
+
+keyword -> property: 3 units in 1 runs
+  L20:45 "out"
+
+(gap) -> number: 2 units in 2 runs
+  L14:58 "."
+  L14:76 "."
+
+keyword -> function: 2 units in 1 runs
+  L14:43 "of"
+
+variable -> property+readonly: 2 units in 1 runs
+  L11:48 "PI"
+
+variable+builtin+readonly -> string: 2 units in 2 runs
+  L15:14 "'"
+  L15:21 "'"

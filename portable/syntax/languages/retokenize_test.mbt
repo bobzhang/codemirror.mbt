@@ -165,3 +165,140 @@ test "markdown re-tokenizes through fences and underlines" {
     ),
   )
 }
+
+///|
+let cpp_text : String =
+  #|#include <cstdio>
+  #|/* a block
+  #|   comment */
+  #|auto raw = R"x(first
+  #|second)x";
+  #|const char *s = "one \
+  #|two";
+  #|int main() { return 0; }
+
+///|
+test "cpp re-tokenizes through comments, raw strings and continued strings" {
+  let counts = check("cpp", cpp_text, [
+    // Opening a comment changes every line until it closes.
+    (0, 1, "/* open"),
+    // Closing the raw string early ends it on its first line.
+    (3, 4, "auto raw = R\"x(first)x\";"),
+    // Dropping the continuation ends the string on its line.
+    (5, 6, "const char *s = \"one\";"),
+    // An edit inside the comment keeps its state.
+    (2, 3, "   still comment */"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[2, 2, 2, 1]
+    ),
+  )
+}
+
+///|
+let jvm_text : String =
+  #|String text = """
+  #|    block "quoted"
+  #|    """;
+  #|int x = 1;
+
+///|
+let kotlin_text : String =
+  #|/* outer /* inner */
+  #|still outer */
+  #|val raw = """raw ${x}
+  #|  $y"""
+  #|val n = 1
+
+///|
+test "clike dialects re-tokenize through text blocks, nesting and verbatim strings" {
+  debug_inspect(
+    check("java", jvm_text, [(0, 1, "String text = \"\";"), (2, 3, "")]),
+    content=(
+      #|[4, 1]
+    ),
+  )
+  debug_inspect(
+    check("kotlin", kotlin_text, [
+      // Closing the inner comment twice closes the outer one too.
+      (0, 1, "/* outer /* inner */ */"),
+      (3, 4, "  $y"),
+    ]),
+    content=(
+      #|[2, 2]
+    ),
+  )
+  debug_inspect(
+    check("csharp", "var v = @\"one\n\"\"two\"\" \";\nint x;", [
+      (0, 1, "var v = @\"one\";"),
+    ]),
+    content=(
+      #|[2]
+    ),
+  )
+  debug_inspect(
+    check("dart", "var t = '''a\n$b''';\nvar u = 1;", [(1, 2, "b';")]),
+    content=(
+      #|[2]
+    ),
+  )
+  debug_inspect(
+    check("ceylon", "value s = \"one\n``two``\";\nvalue t = 1;", [
+      (0, 1, "value s = \"one\";"),
+    ]),
+    content=(
+      #|[3]
+    ),
+  )
+}
+
+///|
+let rust_text : String =
+  #|/* a /* nested */
+  #|   comment */
+  #|let s = "multi
+  #|line";
+  #|let r = r##"raw "#
+  #|still"##;
+  #|fn main() {}
+
+///|
+test "rust re-tokenizes through nested comments and strings" {
+  let counts = check("rust", rust_text, [
+    (1, 2, "   comment"),
+    (2, 3, "let s = \"one\";"),
+    (5, 6, "still\"#;"),
+    (6, 7, "/* open"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[6, 4, 2, 1]
+    ),
+  )
+}
+
+///|
+test "go and swift re-tokenize through comments and multi-line strings" {
+  debug_inspect(
+    check("go", "x := `raw\nstring`\n/* c\n*/\nfunc main() {}", [
+      (0, 1, "x := `raw`"),
+      (3, 4, "still"),
+    ]),
+    content=(
+      #|[5, 2]
+    ),
+  )
+  debug_inspect(
+    check(
+      "swift",
+      "let s = \"\"\"\n  a \\(b)\n  \"\"\"\n/* a /* b */\n*/\nlet x = 1",
+      [(0, 1, "let s = \"\""), (4, 5, "")],
+    ),
+    content=(
+      #|[6, 1]
+    ),
+  )
+}

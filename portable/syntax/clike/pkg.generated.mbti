@@ -1,0 +1,63 @@
+// Generated file, DON'T EDIT IT
+package "bobzhang/codemirror-lang/syntax/clike"
+
+import {
+  "bobzhang/codemirror-lang/syntax",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub let c : @syntax.Tokenizer
+
+pub let ceylon : @syntax.Tokenizer
+
+pub let cpp : @syntax.Tokenizer
+
+pub let csharp : @syntax.Tokenizer
+
+pub let dart : @syntax.Tokenizer
+
+pub let glsl : @syntax.Tokenizer
+
+pub let java : @syntax.Tokenizer
+
+pub let kotlin : @syntax.Tokenizer
+
+pub fn mode(Dialect) -> @syntax.Mode[State]
+
+pub let nesc : @syntax.Tokenizer
+
+pub let objective_c : @syntax.Tokenizer
+
+pub let objective_cpp : @syntax.Tokenizer
+
+pub let scala : @syntax.Tokenizer
+
+pub let squirrel : @syntax.Tokenizer
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum Dialect {
+  C
+  Cpp
+  Java
+  CSharp
+  Kotlin
+  Scala
+  ObjectiveC
+  ObjectiveCpp
+  Dart
+  Glsl
+  NesC
+  Squirrel
+  Ceylon
+}
+
+#derive(Eq, Hash, @debug.Debug)
+type State
+
+// Type aliases
+
+// Traits
