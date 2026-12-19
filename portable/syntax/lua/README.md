@@ -6,7 +6,9 @@ Lua 5.4 as a `Mode[State]`, registered as `lua`.
 
 `State` is `Code`, `LongString(level)` or `LongComment(level)` for an open
 `[==[` string or `--[==[` comment with its number of `=` signs, or
-`Quoted(mark)` for a quoted string whose line ended in `\` or `\z`.
+`Quoted(mark)` for a quoted string whose line ended in `\` or `\z`. A
+closer of another level, such as `]=]` inside `[[...]]`, is text, and its
+last `]` may begin the real closer.
 
 ## Tags
 

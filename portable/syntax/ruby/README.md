@@ -15,6 +15,9 @@ Ruby as a `Mode[State]`, registered as `ruby` and `rb`.
   at the right parenthesis. `Interpolation` is an open `#{` with its brace
   depth. `BlockComment` is `=begin`, and `Data` everything after
   `__END__`.
+- `body`: literals and interpolations left open inside the current
+  heredoc's body, as in a `#{` that spans lines; empty when none is. The
+  terminator only counts when this is empty.
 
 ## Tags
 
@@ -69,3 +72,5 @@ Not in the sample:
 - `x <<y` appends; `<<~`, `<<-`, a quoted or capitalized terminator, or an
   operand position make a heredoc.
 - `a ? b : c` is a conditional; `?a` alone is a character.
+- `n%i+1` divides: right after a value, `%` is an operator even when a
+  literal letter follows.

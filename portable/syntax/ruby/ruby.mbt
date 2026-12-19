@@ -14,7 +14,11 @@
 pub fn mode() -> @syntax.Mode[State] {
   @syntax.Mode::new(
     "ruby",
-    initial={ heredocs: @list.List([]), stack: @list.List([]), },
+    initial={
+      heredocs: @list.List([]),
+      stack: @list.List([]),
+      body: @list.List([]),
+    },
     tokenize_line~,
   )
 }
@@ -31,6 +35,9 @@ struct State {
   heredocs : @list.List[Heredoc]
   /// Literals and interpolations open, innermost first.
   stack : @list.List[Frame]
+  /// Literals and interpolations open inside the current heredoc's body,
+  /// above its `Body` frame; empty when none is.
+  body : @list.List[Frame]
 }
 
 ///|
@@ -283,18 +290,34 @@ fn tokenize_line(
   sink : @syntax.TokenSink,
 ) -> State {
   if state.heredocs is More(doc, tail~) {
-    let body = if doc.indented { line.trim(chars=" \t") } else { line }
-    if body == doc.terminator {
-      let start = line.length() - line.trim_start(chars=" \t").length()
-      sink.push(start, start + body.length(), string)
-      return { ..state, heredocs: tail, }
+    if state.body is Empty {
+      let text = if doc.indented { line.trim(chars=" \t") } else { line }
+      if text == doc.terminator {
+        let start = if doc.indented {
+          line.length() - line.trim_start(chars=" \t").length()
+        } else {
+          0
+        }
+        sink.push(start, start + text.length(), string)
+        return { ..state, heredocs: tail, }
+      }
+      if !doc.interpolates {
+        sink.push(0, line.length(), string)
+        return state
+      }
     }
-    if doc.interpolates {
-      ignore(lex(line, @list.singleton(Body), sink))
+    // An interpolation opened in the body may span lines.
+    let from = if state.body is Empty {
+      @list.singleton(Body)
     } else {
-      sink.push(0, line.length(), string)
+      state.body
     }
-    return state
+    let (stack, _) = lex(line, from, sink)
+    let body = match stack {
+      More(Body, tail=Empty) => @list.List([])
+      _ => stack
+    }
+    return { ..state, body, }
   }
   match state.stack {
     More(Data, ..) => {
@@ -328,7 +351,7 @@ fn tokenize_line(
   } else {
     @list.List(heredocs)
   }
-  { heredocs, stack, }
+  { ..state, heredocs, stack, }
 }
 
 ///|
@@ -536,10 +559,10 @@ fn lex(
               rest,
               stack.prepend(open_literal(at, 0, Str, '`', true))
           (re"^%[qQwWiIrsx]?[^a-zA-Z0-9 \t=]" as s, after=rest) => {
-            // `x % y` and `x %= y` divide; a literal needs an operand
-            // position, or a letter: `%w[`.
+            // `x % y`, `x %= y` and `n%i+1` divide; a literal needs an
+            // operand position, or a name and a space: `puts %w[a]`.
             let lettered = s.length() >= 3 && s[1] is ('a'..<='z' | 'A'..<='Z')
-            if !(operand || was_spaced_name || (lettered && !is_word_unit(s[2]))) {
+            if !(operand || was_spaced_name) {
               sink.push(at, at + 1, operator)
               operand = true
               continue at + 1, view[1:], stack

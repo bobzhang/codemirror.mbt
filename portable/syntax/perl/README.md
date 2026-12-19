@@ -77,3 +77,5 @@ Not in the sample:
 - A quote-like word followed by `=>`, `,`, `;` or `)` is a bareword, as in
   `(s => 1)`; after `->` it is a method.
 - Multiple heredocs on one line are read in order.
+- `sub s`, `sub q` and the like name functions; `x` is always the
+  repetition keyword, never part of an operator.

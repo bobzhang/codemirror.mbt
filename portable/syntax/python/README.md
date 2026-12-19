@@ -31,7 +31,7 @@ unless the line ended inside it with a backslash.
 | `match`, `case`, `type` at the start of a statement | keyword |
 | Escapes outside raw strings, `{{` and `}}` in f-strings | escape |
 | The `{`, `}` and top-level `:` of an f-string field | escape |
-| A field's format spec, as `>10` in `{x:>10}` | string |
+| A field's format spec, as `>10` in `{x:>10}` or `=#10x` in `{x:=#10x}` | string |
 | `#!` on the first column | meta |
 | Brackets, `,`, `:`, `;`, `.` | punctuation |
 

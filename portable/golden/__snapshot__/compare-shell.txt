@@ -27,21 +27,19 @@ type+builtin -> function: 54 units in 18 runs
   L15:1 "cp"
   ...
 
-quote -> function: 28 units in 6 runs
-  L10:18 "build"
+quote -> function: 26 units in 6 runs
+  L10:13 "moon"
   L11:39 "jq"
   L18:26 "dirname"
-  L33:18 "build"
+  L33:13 "moon"
   L34:39 "jq"
   L41:26 "dirname"
 
-quote -> (gap): 24 units in 6 runs
-  L10:13 "moon "
+quote -> (gap): 14 units in 4 runs
+  L10:18 "build "
   L10:44 "js "
-  L11:10 "printf "
-  L33:13 "moon "
+  L33:18 "build "
   L33:44 "js "
-  L34:10 "printf "
 
 quote -> punctuation: 12 units in 8 runs
   L10:11 "$("
@@ -51,6 +49,10 @@ quote -> punctuation: 12 units in 8 runs
   L33:11 "$("
   L33:70 ")"
   ...
+
+quote -> function+builtin: 12 units in 2 runs
+  L11:10 "printf"
+  L34:10 "printf"
 
 (gap) -> punctuation: 10 units in 8 runs
   L9:25 "];"

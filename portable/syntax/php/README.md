@@ -66,4 +66,6 @@ of pending bodies as in Ruby, Perl and the shell.
 Not in the sample:
 
 - A `//` or `#` comment ends at `?>`, which returns to HTML.
+- An attribute ends at its closing bracket; brackets inside its string
+  arguments, as in `#[Regex('/]/')]`, do not count.
 - Keywords are matched case-insensitively.

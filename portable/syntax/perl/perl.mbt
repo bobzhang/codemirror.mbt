@@ -318,7 +318,11 @@ fn tokenize_line(
   if state.heredocs is More(doc, tail~) {
     let body = if doc.indented { line.trim(chars=" \t") } else { line }
     if body == doc.terminator {
-      let start = line.length() - line.trim_start(chars=" \t").length()
+      let start = if doc.indented {
+        line.length() - line.trim_start(chars=" \t").length()
+      } else {
+        0
+      }
       sink.push(start, start + body.length(), string)
       return { ..state, heredocs: tail, }
     }
@@ -726,6 +730,7 @@ fn lex(
               continue end, rest, stack
             }
             if !after_arrow &&
+              expect != FunctionName &&
               quote_like(s) is Some((regexp, interpolates, parts)) {
               // The delimiter: not a word character, and not `=` of `=>`
               // or `,` after a bareword.
@@ -813,7 +818,7 @@ fn lex(
             operand = true
             continue end, rest, stack
           }
-          (re"^[+\-*/%=<>!&|^~?:.x]+" as s, after=rest) => {
+          (re"^[+\-*/%=<>!&|^~?:.]+" as s, after=rest) => {
             let end = at + s.length()
             sink.push(at, end, operator)
             if s is ("=" | "||=" | "//=") {

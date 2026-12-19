@@ -185,12 +185,14 @@ fn tokenize_line(
         lexmatch view with longest {
           re"^$" => break state
           (re"^\]=*\]" as s, after=rest) => {
-            let end = at + s.length()
-            sink.push(at, end, tag)
             if level(s) == n {
+              let end = at + s.length()
+              sink.push(at, end, tag)
               continue end, rest, Code
             }
-            continue end, rest, state
+            // Another level: its last `]` may start the real closer.
+            sink.push(at, at + 1, tag)
+            continue at + 1, view[1:], state
           }
           (re"^[^\]]+" as s, after=rest) => {
             let end = at + s.length()

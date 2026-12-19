@@ -13,7 +13,12 @@
 pub fn mode() -> @syntax.Mode[State] {
   @syntax.Mode::new(
     "shell",
-    initial={ heredocs: @list.List([]), stack: @list.List([]), start: Command, },
+    initial={
+      heredocs: @list.List([]),
+      stack: @list.List([]),
+      start: Command,
+      body: @list.List([]),
+    },
     tokenize_line~,
   )
 }
@@ -33,6 +38,9 @@ struct State {
   /// How the line starts: with a command, continuing one after a
   /// backslash, or with a `case` pattern.
   start : Start
+  /// Substitutions and quotes open inside the current here-document's
+  /// body, above its `Body` frame; empty when none is.
+  body : @list.List[Frame]
 }
 
 ///|
@@ -62,11 +70,14 @@ priv enum Frame {
   /// `'...'`, or `$'...'` with backslash escapes.
   Single(ansi~ : Bool)
   /// `$(...)` at this parenthesis depth, inside a string or not.
-  Substitution(depth~ : Int32, quoted~ : Bool)
+  /// `assign`: opened inside the value of `NAME=`, which resumes after it.
+  Substitution(depth~ : Int32, quoted~ : Bool, assign~ : Bool)
   /// `$((...))` at this parenthesis depth.
   Arithmetic(depth~ : Int32, quoted~ : Bool)
   /// `` `...` ``.
-  Backquote(quoted~ : Bool)
+  Backquote(quoted~ : Bool, assign~ : Bool)
+  /// The elements of `NAME=(...)`.
+  Elements
   /// `${...}`; past its operator, the rest is a word.
   Parameter(quoted~ : Bool, word~ : Bool)
   /// The body of an expanding here-document, for one line.
@@ -259,19 +270,38 @@ fn tokenize_line(
   state : State,
   sink : @syntax.TokenSink,
 ) -> State {
-  // A here-document body line.
-  if state.start != Continued && state.heredocs is More(doc, tail~) {
-    let body = if doc.strip_tabs { line.trim_start(chars="\t") } else { line }
-    if body == doc.terminator {
-      sink.push(line.length() - body.length(), line.length(), string)
-      return { ..state, heredocs: tail, }
+  // A here-document body line. The body starts after the line that opened
+  // it ends, which a backslash or an open quote postpones.
+  let in_quote = state.stack is More(Double | Single(..) | Parameter(..), ..)
+  if state.start != Continued && !in_quote && state.heredocs is More(doc, tail~) {
+    if state.body is Empty {
+      let text = if doc.strip_tabs { line.trim_start(chars="\t") } else { line }
+      if text == doc.terminator {
+        sink.push(line.length() - text.length(), line.length(), string)
+        return { ..state, heredocs: tail, }
+      }
+      if !doc.expand {
+        sink.push(0, line.length(), string)
+        return state
+      }
     }
-    if !doc.expand {
-      sink.push(0, line.length(), string)
-      return state
+    // A substitution opened in the body may span lines.
+    let from = if state.body is Empty {
+      @list.singleton(Body)
+    } else {
+      state.body
     }
-    ignore(lex(line, @list.singleton(Body), Argument, sink))
-    return state
+    let start : Expect = if from is More(Substitution(..) | Backquote(..), ..) {
+      Command
+    } else {
+      Argument
+    }
+    let (stack, _, _, _) = lex(line, from, start, sink)
+    let body = match stack {
+      More(Body, tail=Empty) => @list.List([])
+      _ => stack
+    }
+    return { ..state, body, }
   }
   let start : Expect = match state.start {
     Command => Command
@@ -291,7 +321,7 @@ fn tokenize_line(
   } else {
     @list.List([..state.heredocs, ..heredocs])
   }
-  { heredocs, stack, start, }
+  { ..state, heredocs, stack, start, }
 }
 
 ///|
@@ -309,6 +339,17 @@ fn lex(
   let mut expect = start
   // Inside the value of an assignment, until the word ends.
   let mut value = false
+  // After a substitution closes: the value of `NAME=` it sat in resumes,
+  // or else the word it is part of was an argument.
+  fn resume(assign : Bool) {
+    if assign {
+      value = true
+      expect = Command
+    } else {
+      expect = Argument
+    }
+  }
+
   // An argument word read so far, to keep its parts together.
   fn argument() {
     if !value {
@@ -356,15 +397,21 @@ fn lex(
           }
           (re"^\$\(", after=rest) => {
             sink.push(at, at + 2, escape)
+            let assign = value
+            value = false
             expect = Command
             continue at + 2,
               rest,
-              stack.prepend(Substitution(depth=0, quoted=true))
+              stack.prepend(Substitution(depth=0, quoted=true, assign~))
           }
           (re"^`", after=rest) => {
             sink.push(at, at + 1, escape)
+            let assign = value
+            value = false
             expect = Command
-            continue at + 1, rest, stack.prepend(Backquote(quoted=true))
+            continue at + 1,
+              rest,
+              stack.prepend(Backquote(quoted=true, assign~))
           }
           (re"^\$[{]", after=rest) => {
             sink.push(at, at + 2, variable)
@@ -431,6 +478,11 @@ fn lex(
             if word {
               continue end, rest, stack
             }
+            if s == "#" && at > 0 && line[at - 1] == '{' {
+              // `${#name}`: the length of the name that follows.
+              sink.push(at, end, operator)
+              continue end, rest, stack
+            }
             sink.push(at, end, operator)
             continue end, rest, tail.prepend(Parameter(quoted~, word=true))
           }
@@ -453,10 +505,10 @@ fn lex(
             sink.push(at, end, variable)
             continue end, rest, stack
           }
-          (re"^[^}:#%/^,@?=+\-\"'$]+" as s, after=rest) => {
+          (re"^[^}:#%/^,@?=+\-\"'$!]+" as s, after=rest) => {
             let end = at + s.length()
-            // The name right after `${`.
-            if at > 0 && line[at - 1] == '{' {
+            // The name right after `${`, `${#` or `${!`.
+            if starts_parameter(line, at) {
               sink.push(at, end, variable)
             }
             continue end, rest, stack
@@ -523,10 +575,12 @@ fn lex(
           }
           (re"^\$\(", after=rest) => {
             sink.push(at, at + 2, escape)
+            let assign = value
+            value = false
             expect = Command
             continue at + 2,
               rest,
-              stack.prepend(Substitution(depth=0, quoted=true))
+              stack.prepend(Substitution(depth=0, quoted=true, assign~))
           }
           (re"^\$(?:[0-9]|[@*#?$!\-])" as s, after=rest) => {
             let end = at + s.length()
@@ -600,7 +654,7 @@ fn lex(
               stack.prepend(Arithmetic(depth=0, quoted=false))
           }
           (re"^\(\(", after=rest) => {
-            if expect != Command {
+            if !(expect is (Command | LoopName)) {
               sink.push(at, at + 1, punctuation)
               expect = Command
               continue at + 1, view[1:], stack
@@ -613,25 +667,29 @@ fn lex(
           (re"^\$\(", after=rest) => {
             sink.push(at, at + 2, punctuation)
             argument()
+            let assign = value
+            value = false
             expect = Command
             continue at + 2,
               rest,
-              stack.prepend(Substitution(depth=0, quoted=false))
+              stack.prepend(Substitution(depth=0, quoted=false, assign~))
           }
           (re"^`", after=rest) =>
             match stack {
-              More(Backquote(quoted~), tail~) => {
+              More(Backquote(quoted~, assign~), tail~) => {
                 sink.push(at, at + 1, if quoted { escape } else { punctuation })
-                if !quoted {
-                  expect = Argument
-                }
+                resume(assign)
                 continue at + 1, rest, tail
               }
               _ => {
                 sink.push(at, at + 1, punctuation)
                 argument()
+                let assign = value
+                value = false
                 expect = Command
-                continue at + 1, rest, stack.prepend(Backquote(quoted=false))
+                continue at + 1,
+                  rest,
+                  stack.prepend(Backquote(quoted=false, assign~))
               }
             }
           (re"^\$[{]", after=rest) => {
@@ -660,6 +718,7 @@ fn lex(
             after=rest,
           ) => {
             let end = at + s.length()
+            value = false
             if s is (";" | ";;" | ";;&" | ";&") {
               sink.push(at, end, punctuation)
             } else {
@@ -678,30 +737,41 @@ fn lex(
           }
           (re"^\(", after=rest) => {
             sink.push(at, at + 1, punctuation)
+            if value {
+              // `NAME=(a b)` assigns an array.
+              value = false
+              continue at + 1, rest, stack.prepend(Elements)
+            }
             if expect != Pattern {
               expect = Command
             }
             match stack {
-              More(Substitution(depth~, quoted~), tail~) =>
+              More(Substitution(depth~, quoted~, assign~), tail~) =>
                 continue at + 1,
                   rest,
-                  tail.prepend(Substitution(depth=depth + 1, quoted~))
+                  tail.prepend(Substitution(depth=depth + 1, quoted~, assign~))
               _ => continue at + 1, rest, stack
             }
           }
           (re"^\)", after=rest) =>
             match stack {
-              More(Substitution(depth=0, quoted~), tail~) => {
+              More(Substitution(depth=0, quoted~, assign~), tail~) => {
                 sink.push(at, at + 1, if quoted { escape } else { punctuation })
-                expect = Argument
+                resume(assign)
                 continue at + 1, rest, tail
               }
-              More(Substitution(depth~, quoted~), tail~) => {
+              More(Substitution(depth~, quoted~, assign~), tail~) => {
                 sink.push(at, at + 1, punctuation)
                 expect = Command
                 continue at + 1,
                   rest,
-                  tail.prepend(Substitution(depth=depth - 1, quoted~))
+                  tail.prepend(Substitution(depth=depth - 1, quoted~, assign~))
+              }
+              More(Elements, tail~) => {
+                sink.push(at, at + 1, punctuation)
+                value = true
+                expect = Command
+                continue at + 1, rest, tail
               }
               _ => {
                 sink.push(at, at + 1, punctuation)
@@ -715,6 +785,10 @@ fn lex(
           (re"^[^ \t;&|()<>\"'`$\\]+" as s, after=rest) => {
             let end = at + s.length()
             if value {
+              continue end, rest, stack
+            }
+            if stack is More(Elements, ..) {
+              ignore(word(line, at, s, rest, Argument, sink))
               continue end, rest, stack
             }
             match word(line, at, s, rest, expect, sink) {
@@ -849,5 +923,16 @@ fn word(
       CaseWord => CaseIn
       _ => Argument
     },
+  )
+}
+
+///|
+/// Whether a parameter's name starts at `at`: right after `${`, or after
+/// the `#` or `!` of `${#name}` and `${!name}`.
+fn starts_parameter(line : StringView, at : Int32) -> Bool {
+  at > 0 &&
+  (
+    line[at - 1] == '{' ||
+    (line[at - 1] is ('#' | '!') && at > 1 && line[at - 2] == '{')
   )
 }

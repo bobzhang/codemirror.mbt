@@ -590,10 +590,11 @@ fn tokenize_line(
           ) => {
             let end = at + s.length()
             match (stack, s) {
-              // A field's format spec starts at its top-level `:`.
-              (More(Field(0), tail~), ":") => {
-                sink.push(at, end, escape)
-                continue end, rest, tail.prepend(Spec)
+              // A field's format spec starts at its top-level `:`, even
+              // when it begins with `=`, as in `{x:=10}`.
+              (More(Field(0), tail~), [':', ..]) => {
+                sink.push(at, at + 1, escape)
+                continue at + 1, view[1:], tail.prepend(Spec)
               }
               (_, ":") => sink.push(at, end, punctuation)
               _ => sink.push(at, end, operator)

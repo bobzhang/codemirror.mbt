@@ -442,20 +442,9 @@ fn tokenize_line(
             continue at + s.length(), rest, stack
           (re"^(?://|#).*" as s, after=_) => {
             if s.has_prefix("#[") {
-              // An attribute, to its closing bracket.
-              let mut depth = 0
-              let mut end = s.length()
-              for i in 1..<s.length() {
-                if s[i] == '[' {
-                  depth += 1
-                } else if s[i] == ']' {
-                  depth -= 1
-                  if depth == 0 {
-                    end = i + 1
-                    break
-                  }
-                }
-              }
+              // An attribute, to its closing bracket. Brackets inside its
+              // string arguments do not count.
+              let end = attribute_end(s)
               sink.push(at, at + end, meta)
               continue at + end, view[end:], stack
             }
@@ -667,4 +656,34 @@ fn is_terminator(line : StringView, terminator : String) -> Bool {
   guard body.has_prefix(terminator) else { return false }
   !(body[terminator.length():]
   is ['a'..<='z' | 'A'..<='Z' | '0'..<='9' | '_', ..])
+}
+
+///|
+/// The end of the attribute `#[...]` that starts `text`: after its
+/// closing bracket, or the end of the line if it does not close there.
+fn attribute_end(text : StringView) -> Int32 {
+  let mut depth = 0
+  let mut quote : UInt16 = 0
+  let mut i = 1
+  while i < text.length() {
+    let c = text[i]
+    if quote != 0 {
+      if c == '\\' {
+        i += 1
+      } else if c == quote {
+        quote = 0
+      }
+    } else if c == '\'' || c == '"' {
+      quote = c
+    } else if c == '[' {
+      depth += 1
+    } else if c == ']' {
+      depth -= 1
+      if depth == 0 {
+        return i + 1
+      }
+    }
+    i += 1
+  }
+  text.length()
 }
