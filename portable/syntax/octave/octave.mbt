@@ -257,9 +257,16 @@ fn tokenize_line(
         after=rest,
       ) => {
         value = true
-        let end = at + s.length()
+        // `1./x`, `2.^n`, `3.'`: the dot belongs to the elementwise operator.
+        let size = if s is [.., '.'] &&
+          rest is ['*' | '/' | '\\' | '^' | '\'', ..] {
+          s.length() - 1
+        } else {
+          s.length()
+        }
+        let end = at + size
         sink.push(at, end, number)
-        continue end, rest
+        continue end, line[end:]
       }
       (re"^[A-Za-z_][A-Za-z0-9_]*" as s, after=rest) => {
         let end = at + s.length()

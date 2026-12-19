@@ -4,12 +4,14 @@ Smalltalk as a `Mode[State]`, registered as `smalltalk` and `st`.
 
 ## State
 
-`State` has two fields. `open` is `Code`, `Comment` for an open `"..."`,
+`State` has three fields. `open` is `Code`, `Comment` for an open `"..."`,
 `Str` for an open `'...'` or `QuotedSymbol` for an open `#'...'`; all of
 them may span lines. `receiver` says whether a name at the start of the next
 line is a receiver or a message sent to the value before it, since a
 statement may continue on the next line. A line holding a method pattern
 leaves `receiver` set, so the body starts with a receiver.
+`temporaries` says whether a `| a b |` list is still open, so a list of
+temporaries may continue on the next line.
 
 ## Tags
 

@@ -39,3 +39,21 @@ test "sample" {
     ),
   )
 }
+
+///|
+test "temporaries continue on the next line" {
+  let out = show(
+    (
+      #|foo
+      #|  | alpha beta
+      #|    gamma delta |
+      #|  alpha := 1
+    ),
+  )
+  assert_true(
+    out.contains(
+      "3|    [variable+declaration gamma] [variable+declaration delta] [operator |]",
+    ),
+  )
+  assert_true(out.contains("4|  [variable alpha]"))
+}

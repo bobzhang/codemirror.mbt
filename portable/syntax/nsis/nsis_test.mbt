@@ -53,3 +53,15 @@ test "sample" {
     ),
   )
 }
+
+///|
+test "variable references stop at a quote" {
+  let out = show(
+    (
+      #|MessageBox MB_OK "a ${" "b}"
+      #|StrCpy $0 "a $(b" ; (c)
+    ),
+  )
+  assert_true(out.contains("[string \"a ${\"] [string \"b}\"]"))
+  assert_true(out.contains("[string \"a $(b\"] [comment ; (c)]"))
+}

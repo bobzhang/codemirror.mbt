@@ -49,3 +49,16 @@ test "sample" {
     ),
   )
 }
+
+///|
+test "calls in path steps" {
+  let out = show(
+    (
+      #|$b/string(), $b/local:format(.), //item/count(), $b/name
+    ),
+  )
+  assert_true(out.contains("[function+builtin string]"))
+  assert_true(out.contains("[function local:format]"))
+  assert_true(out.contains("[function+builtin count]"))
+  assert_true(out.contains("[variable name]"))
+}

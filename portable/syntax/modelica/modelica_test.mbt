@@ -37,3 +37,16 @@ test "sample" {
     ),
   )
 }
+
+///|
+test "array dimensions keep the component declaration" {
+  let out = show(
+    (
+      #|  Real[3] x;
+      #|  Real[n, 2] y;
+    ),
+  )
+  assert_true(out.contains("[variable+declaration x]"))
+  assert_true(out.contains("[variable n]"))
+  assert_true(out.contains("[variable+declaration y]"))
+}

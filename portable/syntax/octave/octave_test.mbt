@@ -45,3 +45,16 @@ test "sample" {
     ),
   )
 }
+
+///|
+test "elementwise operators after a number" {
+  let out = show(
+    (
+      #|a = 1./x + 2.^n + 3.' + 4.5
+    ),
+  )
+  assert_true(out.contains("[number 1][operator ./]"))
+  assert_true(out.contains("[number 2][operator .^]"))
+  assert_true(out.contains("[number 3][operator .']"))
+  assert_true(out.contains("[number 4.5]"))
+}

@@ -33,3 +33,20 @@ test "sample" {
     ),
   )
 }
+
+///|
+test "operators stop before comments, numbers and patterns" {
+  let out = show(
+    (
+      #|x=/* block
+      #|comment */ y
+      #|x=// note
+      #|-.5 f(x) :=_n
+    ),
+  )
+  assert_true(out.contains("[comment /* block]"))
+  assert_true(out.contains("[comment comment */] [variable y]"))
+  assert_true(out.contains("[comment // note]"))
+  assert_true(out.contains("[number .5]"))
+  assert_true(out.contains("[variable+declaration n]"))
+}

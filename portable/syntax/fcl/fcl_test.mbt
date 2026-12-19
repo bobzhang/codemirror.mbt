@@ -47,3 +47,13 @@ test "sample" {
     ),
   )
 }
+
+///|
+test "a range without spaces" {
+  let out = show(
+    (
+      #|RANGE := (0..10);
+    ),
+  )
+  assert_true(out.contains("[number 0][operator ..][number 10]"))
+}

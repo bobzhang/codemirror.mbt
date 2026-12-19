@@ -23,8 +23,9 @@ starts a comment only at the start of a statement, which needs no state.
 | `{`, `}`, `\|`, brackets and `,` | punctuation |
 | Other words, a command's text | gap |
 
-A statement starts at a line start, after `{` or `|`, and after the `)` of a
-condition.
+A statement starts at a line start, after `{`, `|` or `}`, and after the `)`
+of a condition. Inside parentheses, control words such as `eq` and `and` and
+the `is` comparisons (`ison`, `isin`, `iswm`) are keywords too.
 
 ## Comparison with CodeMirror (44 of 92 units agree)
 

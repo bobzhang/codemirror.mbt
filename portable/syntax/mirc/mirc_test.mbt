@@ -33,3 +33,26 @@ test "sample" {
     ),
   )
 }
+
+///|
+test "condition operators and else" {
+  let out = show(
+    (
+      #|if (%a eq %b && $nick ison $chan) { echo -a yes } else { echo -a no }
+    ),
+  )
+  assert_true(out.contains("[keyword eq]"))
+  assert_true(out.contains("[keyword ison]"))
+  assert_true(out.contains("[keyword else]"))
+}
+
+///|
+test "identifiers stop at operators" {
+  let out = show(
+    (
+      #|echo -a $calc($a+$b) Hi $nick!
+    ),
+  )
+  assert_true(out.contains("[variable $a][operator +][variable $b]"))
+  assert_true(out.contains("[variable+builtin $nick][operator !]"))
+}

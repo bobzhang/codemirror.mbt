@@ -155,9 +155,15 @@ fn tokenize_line(
             re"^(?:0[xX][0-9a-fA-F]+|(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+\-]?[0-9]+)?)" as s,
             after=rest,
           ) => {
-            let end = at + s.length()
+            // `0..10` is a range: the number stops before `..`.
+            let size = if s is [.., '.'] && rest is ['.', ..] {
+              s.length() - 1
+            } else {
+              s.length()
+            }
+            let end = at + size
             sink.push(at, end, number)
-            continue end, rest, state
+            continue end, line[end:], state
           }
           (re"^[a-zA-Z_][a-zA-Z0-9_]*" as s, after=rest) => {
             let end = at + s.length()

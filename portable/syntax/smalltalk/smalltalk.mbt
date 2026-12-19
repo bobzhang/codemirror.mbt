@@ -4,7 +4,7 @@
 /// Comments, strings and quoted symbols survive a line end, and so does
 /// whether the next name is a receiver or a message sent to the value
 /// before it (`x foo` sends `foo`), since a statement may continue on the
-/// next line.
+/// next line, and whether a list of temporaries is still open.
 ///
 /// Within a line, keyword selector parts such as `at:` and unary messages
 /// are functions; a method pattern at column 0 (`at: index put: value`, or
@@ -13,7 +13,7 @@
 pub fn mode() -> @syntax.Mode[State] {
   @syntax.Mode::new(
     "smalltalk",
-    initial={ open: Code, receiver: true, },
+    initial={ open: Code, receiver: true, temporaries: false, },
     tokenize_line~,
   )
 }
@@ -40,6 +40,8 @@ pub struct State {
   open : Open
   /// Whether a name here would be a receiver rather than a message.
   receiver : Bool
+  /// Whether a `| a b |` list of temporaries is open.
+  temporaries : Bool
 }
 
 ///|
@@ -127,7 +129,7 @@ fn tokenize_line(
   let header = if state.open is Code { header(line) } else { NoHeader }
   let mut receiver = state.receiver
   // Inside `| a b |`.
-  let mut temporaries = false
+  let mut temporaries = state.temporaries
   // After `:` that starts a block argument.
   let mut block_argument = false
   for at = 0, view = line, open = state.open {
@@ -140,13 +142,18 @@ fn tokenize_line(
         }
         match delimited(view, at, close, tag, sink) {
           Some(end) => continue end, line[end:], Code
-          None => break { open, receiver, }
+          None => break { open, receiver, temporaries, }
         }
       }
       Code =>
         lexmatch view {
           // The body follows a method pattern.
-          re"^$" => break { open, receiver: receiver || !(header is NoHeader), }
+          re"^$" =>
+            break {
+              open,
+              receiver: receiver || !(header is NoHeader),
+              temporaries,
+            }
           (re"^[ \t]+" as s, after=rest) => continue at + s.length(), rest, open
           (re"^\"", after=rest) => {
             sink.push(at, at + 1, comment)

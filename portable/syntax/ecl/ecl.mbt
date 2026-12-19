@@ -156,7 +156,9 @@ fn tokenize_line(
             continue end, rest, state
           }
         }
-      Str(_) if view.is_empty() => break state
+      // A string continues only onto a line that is not empty: an empty
+      // line has no backslash to continue it further.
+      Str(_) if view.is_empty() => break if at == 0 { Code } else { state }
       Str(quote) => {
         let (end, next) = quoted(view, at, quote, sink)
         continue end, line[end:], next

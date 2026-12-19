@@ -27,3 +27,17 @@ test "sample" {
     ),
   )
 }
+
+///|
+test "operators stop before blanks, numbers and named characters" {
+  let out = show(
+    (
+      #|f[x:_Integer] -.5 x+\[Gamma]
+    ),
+  )
+  assert_true(
+    out.contains("[variable+declaration x][operator :_][type Integer]"),
+  )
+  assert_true(out.contains("[number .5]"))
+  assert_true(out.contains("[escape \\[Gamma]]"))
+}

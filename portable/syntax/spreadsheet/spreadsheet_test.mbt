@@ -21,3 +21,16 @@ test "sample" {
     ),
   )
 }
+
+///|
+test "function and sheet names are not cell references" {
+  let out = show(
+    (
+      #|=LOG10(A1)+DEC2HEX(255)+Q1_Sales!A1+$C
+    ),
+  )
+  assert_true(out.contains("[function+builtin LOG10]"))
+  assert_true(out.contains("[function+builtin DEC2HEX]"))
+  assert_true(out.contains("[meta Q1_Sales]"))
+  assert_true(out.contains("[variable $C]"))
+}

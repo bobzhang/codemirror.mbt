@@ -41,3 +41,15 @@ test "sample" {
     ),
   )
 }
+
+///|
+test "an empty line ends a continued string" {
+  let out = show(
+    (
+      #|s := 'hello \
+      #|
+      #|x := 1;
+    ),
+  )
+  assert_true(out.contains("3|[variable+declaration x]"))
+}

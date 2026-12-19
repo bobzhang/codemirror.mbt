@@ -222,6 +222,8 @@ fn tokenize_line(
   sink : @syntax.TokenSink,
 ) -> State {
   let mut expect = Nothing
+  // The depth of array dimensions after a type, as in `Real[3] x`.
+  let mut dims = 0
   for at = 0, view = line, state = state {
     match state {
       BlockComment =>
@@ -329,14 +331,34 @@ fn tokenize_line(
             expect = Nothing
             continue end, rest, state
           }
-          (re"^[\[(]", after=rest) => {
+          (re"^\[", after=rest) => {
             sink.push(at, at + 1, punctuation)
+            // `Real[3] x`: the dimensions come between the type and the
+            // component. Nothing inside them is declared.
+            if expect == ComponentName || dims > 0 {
+              dims += 1
+            }
+            expect = Nothing
             continue at + 1, rest, state
           }
-          (re"^[;,(){}\[\].]", after=rest) => {
+          (re"^\]", after=rest) => {
             sink.push(at, at + 1, punctuation)
-            // `Real[3] x`, `Modelica.SIunits.Voltage v`: still a type.
-            if !(expect == ComponentName && view is [']' | '.', ..]) {
+            expect = if dims > 0 {
+              dims -= 1
+              if dims == 0 {
+                ComponentName
+              } else {
+                Nothing
+              }
+            } else {
+              Nothing
+            }
+            continue at + 1, rest, state
+          }
+          (re"^[;,(){}.]", after=rest) => {
+            sink.push(at, at + 1, punctuation)
+            // `Modelica.SIunits.Voltage v`: still a type.
+            if !(expect == ComponentName && view is ['.', ..]) {
               expect = Nothing
             }
             continue at + 1, rest, state

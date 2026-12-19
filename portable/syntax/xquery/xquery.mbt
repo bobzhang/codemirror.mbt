@@ -431,9 +431,9 @@ fn tokenize_line(
             }
             // A path step after `/` or `@` names a node, not a keyword.
             let step = at > 0 && line[at - 1] is ('/' | '@')
-            let tag = if step && !is_keyword(s) {
-              variable
-            } else if step {
+            // A step is a call before `(` and an axis before `::`; otherwise
+            // it names a node, even when the name is a keyword.
+            let tag = if step {
               lexmatch rest {
                 (re"^[ \t]*[(:]", after=_) => name_tag(s, rest)
                 _ => variable

@@ -97,6 +97,19 @@ fn is_pattern_colon(rest : StringView) -> Bool {
 }
 
 ///|
+/// How much of the operator run `run`, a prefix of `view`, is operator: it
+/// stops where a blank `_`, a number `.5` or a named character `\[` starts.
+fn operator_length(run : StringView, view : StringView) -> Int32 {
+  for i in 1..<run.length() {
+    match view[i:] {
+      ['_', ..] | ['.', '0'..<='9', ..] | ['\\', '[', ..] => return i
+      _ => ()
+    }
+  }
+  run.length()
+}
+
+///|
 fn tokenize_line(
   line : StringView,
   state : State,
@@ -255,10 +268,10 @@ fn tokenize_line(
             sink.push(at, at + 1, punctuation)
             continue at + 1, rest, state
           }
-          (re"^[\\+\-*/;.:@~=><&|`'\^?!%_]+" as s, after=rest) => {
-            let end = at + s.length()
+          (re"^[\\+\-*/;.:@~=><&|`'\^?!%_]+" as s, after=_) => {
+            let end = at + operator_length(s, view)
             sink.push(at, end, operator)
-            continue end, rest, state
+            continue end, line[end:], state
           }
           (re"^." as c, after=rest) => continue at + c.utf16_len(), rest, state
         }

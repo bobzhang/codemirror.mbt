@@ -69,6 +69,35 @@ fn is_control(word : StringView) -> Bool {
 }
 
 ///|
+/// A comparison operator in a condition: `ison`, `isin`, `iswm`.
+fn is_comparison(word : StringView) -> Bool {
+  word
+  is ("isalnum"
+  | "isalpha"
+  | "isaop"
+  | "isavoice"
+  | "isban"
+  | "isbit"
+  | "ischan"
+  | "ishop"
+  | "isignore"
+  | "isin"
+  | "isincs"
+  | "isletter"
+  | "islower"
+  | "isnotify"
+  | "isnum"
+  | "ison"
+  | "isop"
+  | "isprotect"
+  | "isreg"
+  | "isupper"
+  | "isvoice"
+  | "iswm"
+  | "iswmcs")
+}
+
+///|
 /// What a word means from the token before it.
 priv enum Expect {
   Nothing
@@ -88,6 +117,8 @@ fn tokenize_line(
   // At the start of a statement, where `;` starts a comment and a word
   // may be a command.
   let mut statement = true
+  // The depth of parentheses, where a condition's operators are keywords.
+  let mut depth = 0
   for at = 0, view = line, state = state {
     match state {
       Comment =>
@@ -120,7 +151,10 @@ fn tokenize_line(
             sink.push(at, at + 2, comment)
             continue at + 2, rest, Comment
           }
-          (re"^\$[a-zA-Z0-9_$.:!&?+~]*" as s, after=rest) => {
+          (
+            re"^\$\$?(?:[a-zA-Z0-9_]+(?:\.[a-zA-Z0-9_]+)*|[!&?+~:])?" as s,
+            after=rest,
+          ) => {
             let end = at + s.length()
             let builtin = is_builtin_identifier(s[1:].to_lower())
             let tag = match (rest is ['(', ..], builtin) {
@@ -161,7 +195,10 @@ fn tokenize_line(
             if expect is AliasName {
               sink.push(at, end, function.add(Declaration))
               expect = Nothing
-            } else if start && is_control(word) {
+            } else if (start || depth > 0) && is_control(word) {
+              sink.push(at, end, keyword)
+              expect = Nothing
+            } else if depth > 0 && is_comparison(word) {
               sink.push(at, end, keyword)
               expect = Nothing
             } else if start && (is_command(word) || word == "on") {
@@ -184,8 +221,14 @@ fn tokenize_line(
           }
           (re"^[}\[\](),]", after=rest) => {
             sink.push(at, at + 1, punctuation)
-            // `if (...) echo`: a command follows the condition.
-            statement = view[0] == ')'
+            match view[0] {
+              '(' => depth += 1
+              ')' => depth = if depth > 0 { depth - 1 } else { 0 }
+              _ => ()
+            }
+            // `if (...) echo`: a command follows the condition, and a
+            // statement such as `else` follows a block.
+            statement = view[0] is (')' | '}') && depth == 0
             expect = Nothing
             continue at + 1, rest, state
           }

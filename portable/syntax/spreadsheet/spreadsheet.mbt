@@ -158,17 +158,10 @@ fn tokenize_line(
         sink.push(at, end, number)
         continue end, rest
       }
-      // A cell, column or row reference, absolute or not: `A1`, `$C$3`.
-      (
-        re"^\$?[A-Za-z]{1,3}\$?[0-9]+|^\$[A-Za-z]{1,3}|^\$[0-9]+" as s,
-        after=rest,
-      ) => {
-        let end = at + s.length()
-        let tag = if rest is ['!', ..] { meta } else { variable }
-        sink.push(at, end, tag)
-        continue end, rest
-      }
-      (re"^[A-Za-z_\\][A-Za-z0-9_.]*" as s, after=rest) => {
+      // A name, a cell, column or row reference (`A1`, `$C$3`, `$C`, `$4`),
+      // a function or a sheet. The whole word decides which: `LOG10(` is a
+      // function and `Q1_Sales!` a sheet.
+      (re"^(?:\$?[A-Za-z_\\][A-Za-z0-9_.$]*|\$[0-9]+)" as s, after=rest) => {
         let end = at + s.length()
         let tag = match rest {
           ['(', ..] => function.add(Builtin)

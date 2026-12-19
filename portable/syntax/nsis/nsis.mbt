@@ -132,7 +132,7 @@ priv enum Expect {
 /// length; `None` when `$` starts none.
 fn variable_reference(view : StringView) -> (@syntax.Tag, Int32)? {
   lexmatch view {
-    (re"^\$[{][^}]+[}]" as s, after=_) => {
+    (re"^\$[{][^}\"'` \t]+[}]" as s, after=_) => {
       let name = s[2:s.length() - 1].to_lower()
       let tag = if is_logic_macro(name) {
         keyword
@@ -143,7 +143,7 @@ fn variable_reference(view : StringView) -> (@syntax.Tag, Int32)? {
       }
       Some((tag, s.length()))
     }
-    (re"^\$\([^)]+\)" as s, after=_) => Some((variable, s.length()))
+    (re"^\$\([^)\"'` \t]+\)" as s, after=_) => Some((variable, s.length()))
     (re"^\$[a-zA-Z0-9_][a-zA-Z0-9_.]*" as s, after=_) => {
       let tag = if is_builtin_variable(s[1:].to_upper()) {
         variable.add(Builtin)
