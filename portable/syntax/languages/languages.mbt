@@ -4,6 +4,16 @@ fn canonical(name : String) -> String? {
     "moonbit" | "mbt" => Some("moonbit")
     "markdown" | "md" => Some("markdown")
     "gfm" => Some("gfm")
+    "css" => Some("css")
+    "scss" => Some("scss")
+    "less" => Some("less")
+    "javascript" | "js" | "mjs" | "cjs" | "ecmascript" | "node" =>
+      Some("javascript")
+    "typescript" | "ts" | "mts" | "cts" => Some("typescript")
+    "json" => Some("json")
+    "jsonld" | "json-ld" => Some("jsonld")
+    "jsx" => Some("jsx")
+    "tsx" => Some("tsx")
     _ => None
   }
 }
@@ -22,6 +32,15 @@ pub fn tokenizer(name : String) -> @syntax.Tokenizer? {
   let tokenizer = match key {
     "moonbit" => @moonbit.mode(resolve=tokenizer).tokenizer()
     "markdown" => @markdown.mode(resolve=tokenizer).tokenizer()
+    "css" => @css.mode().tokenizer()
+    "scss" => @css.mode(dialect=Scss).tokenizer()
+    "less" => @css.mode(dialect=Less).tokenizer()
+    "javascript" => @javascript.mode().tokenizer()
+    "typescript" => @javascript.mode(dialect=TypeScript).tokenizer()
+    "json" => @javascript.mode(dialect=Json).tokenizer()
+    "jsonld" => @javascript.mode(dialect=JsonLd).tokenizer()
+    "jsx" => @jsx.mode().tokenizer()
+    "tsx" => @jsx.mode(typescript=true).tokenizer()
     _ => @markdown.mode(gfm=true, resolve=tokenizer).tokenizer()
   }
   Some(tokenizer)
@@ -30,5 +49,7 @@ pub fn tokenizer(name : String) -> @syntax.Tokenizer? {
 ///|
 /// The names `tokenizer` accepts.
 pub let names : ReadOnlyArray[String] = [
-  "moonbit", "mbt", "markdown", "md", "gfm",
+  "moonbit", "mbt", "markdown", "md", "gfm", "css", "scss", "less", "javascript",
+  "js", "mjs", "cjs", "ecmascript", "node", "typescript", "ts", "mts", "cts", "json",
+  "jsonld", "json-ld", "jsx", "tsx",
 ]
