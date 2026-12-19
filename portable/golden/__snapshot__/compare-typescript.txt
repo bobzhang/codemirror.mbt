@@ -1,0 +1,86 @@
+typescript: 449 of 718 non-blank units agree, 269 differ
+
+(gap) -> punctuation: 77 units in 61 runs
+  L2:13 "{"
+  L2:24 "}"
+  L2:44 ";"
+  L3:24 "{"
+  L3:39 ":"
+  L3:60 ";"
+  ...
+
+type -> type+builtin: 49 units in 8 runs
+  L3:70 "number"
+  L6:31 "object"
+  L8:26 "number"
+  L10:20 "number"
+  L12:47 "number"
+  L13:17 "number"
+  ...
+
+property -> function+declaration: 23 units in 4 runs
+  L3:62 "area"
+  L9:3 "constructor"
+  L10:12 "area"
+  L13:9 "area"
+
+variable+declaration -> type+declaration: 20 units in 4 runs
+  L3:18 "Shape"
+  L5:6 "Color"
+  L6:16 "Base"
+  L12:22 "Circle"
+
+variable -> keyword: 12 units in 3 runs
+  L2:26 "from"
+  L15:40 "is"
+  L18:9 "module"
+
+variable+declaration -> variable+declaration+readonly: 12 units in 3 runs
+  L5:14 "Red"
+  L5:26 "Green"
+  L5:33 "Blue"
+
+string -> punctuation: 9 units in 6 runs
+  L16:20 "${"
+  L16:53 "}"
+  L16:59 "${"
+  L16:69 "${"
+  L16:72 "}"
+  L16:74 "}"
+
+string -> regexp: 8 units in 1 runs
+  L17:10 "/ab+c/gi"
+
+variable -> variable+declaration: 8 units in 1 runs
+  L2:15 "Readable"
+
+type -> keyword: 7 units in 1 runs
+  L15:30 "asserts"
+
+property -> function: 7 units in 2 runs
+  L16:47 "area"
+  L19:57 "log"
+
+variable -> function: 6 units in 1 runs
+  L16:26 "Circle"
+
+variable -> type+builtin: 6 units in 1 runs
+  L15:43 "string"
+
+variable+declaration -> function+declaration: 6 units in 1 runs
+  L15:10 "assert"
+
+property -> keyword: 5 units in 1 runs
+  L7:31 "const"
+
+type -> type+declaration: 5 units in 1 runs
+  L4:6 "Maybe"
+
+variable -> meta: 4 units in 1 runs
+  L13:4 "memo"
+
+variable+declaration -> keyword: 4 units in 1 runs
+  L2:8 "type"
+
+operator -> meta: 1 units in 1 runs
+  L13:3 "@"

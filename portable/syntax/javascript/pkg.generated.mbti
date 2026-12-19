@@ -1,0 +1,44 @@
+// Generated file, DON'T EDIT IT
+package "bobzhang/codemirror-lang/syntax/javascript"
+
+import {
+  "bobzhang/codemirror-lang/syntax",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub let hole : State
+
+pub let initial : State
+
+pub fn mode(dialect? : Dialect) -> @syntax.Mode[State]
+
+pub fn run(Dialect, StringView, Int32, State, @syntax.TokenSink, jsx? : Bool) -> (State, Stop)
+
+pub let tokenizer : @syntax.Tokenizer
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum Dialect {
+  JavaScript
+  TypeScript
+  Json
+  JsonLd
+}
+
+#derive(Eq, Hash, @debug.Debug)
+type State
+pub fn State::after_element(Self) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Stop {
+  End
+  Element(Int32)
+  Hole(Int32)
+}
+
+// Type aliases
+
+// Traits

@@ -1,0 +1,70 @@
+javascript: 5654 of 7535 non-blank units agree, 1881 differ
+
+(gap) -> punctuation: 806 units in 675 runs
+  L13:8 "{"
+  L13:19 "}"
+  L14:8 "{"
+  L14:21 "}"
+  L15:8 "{"
+  L15:22 ","
+  ...
+
+property -> function: 590 units in 100 runs
+  L28:32 "launch"
+  L32:30 "newPage"
+  L33:8 "on"
+  L33:37 "log"
+  L34:14 "goto"
+  L40:14 "waitForFunction"
+  ...
+
+variable -> function: 289 units in 34 runs
+  L20:1 "execFileSync"
+  L21:1 "execFileSync"
+  L24:16 "spawn"
+  L24:55 "String"
+  L25:25 "Promise"
+  L25:38 "setTimeout"
+  ...
+
+string -> punctuation: 54 units in 36 runs
+  L23:32 "${"
+  L23:38 "}"
+  L33:45 "${"
+  L33:50 "}"
+  L33:65 "${"
+  L33:76 "}"
+  ...
+
+string -> regexp: 46 units in 4 runs
+  L45:21 "/fail|error/"
+  L171:47 "/^\s+/"
+  L197:23 "/\|undefined/g"
+  L197:79 "/\|undefined/g"
+
+variable+declaration -> function+declaration: 42 units in 5 runs
+  L31:16 "newPage"
+  L38:16 "suite"
+  L64:16 "addonTranscript"
+  L79:10 "differs"
+  L83:10 "describe"
+
+string -> escape: 22 units in 10 runs
+  L107:43 "\t"
+  L107:81 "\t"
+  L159:29 "\n"
+  L176:20 "\n"
+  L197:55 "\n"
+  L197:111 "\n"
+  ...
+
+property -> variable: 17 units in 2 runs
+  L72:7 "names"
+  L72:14 "modeFixtures"
+
+meta -> operator: 15 units in 5 runs
+  L44:16 "..."
+  L68:81 "..."
+  L87:13 "..."
+  L87:25 "..."
+  L87:45 "..."

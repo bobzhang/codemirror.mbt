@@ -165,3 +165,131 @@ test "markdown re-tokenizes through fences and underlines" {
     ),
   )
 }
+
+///|
+let css_text : String =
+  #|/* header */
+  #|.card {
+  #|  color: red;
+  #|  background: url(a.png);
+  #|}
+  #|
+  #|@media screen {
+  #|  a:hover { color: blue }
+  #|}
+
+///|
+test "css re-tokenizes through comments and blocks" {
+  let counts = check("css", css_text, [
+    // Opening a comment runs to the end of the document.
+    (1, 1, "/* open"),
+    // Closing a block early changes the contexts below it.
+    (3, 3, "}"),
+    // A value edited in place.
+    (2, 3, "  color: #fff;"),
+    // A string continued by a backslash.
+    (5, 5, "a { content: \"x\\"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[9, 3, 1, 5]
+    ),
+  )
+}
+
+///|
+let scss_text : String =
+  #|$size: 1px;
+  #|.a {
+  #|  &:hover { margin: #{$size}; }
+  #|  // note
+  #|}
+
+///|
+test "scss re-tokenizes nested rules" {
+  let counts = check("scss", scss_text, [
+    (2, 3, "  &:hover { margin: #{$size"),
+    (0, 0, "/*"),
+  ])
+  debug_inspect(counts, content="[3, 6]")
+}
+
+///|
+let javascript_text : String =
+  #|/**
+  #| * Doc.
+  #| */
+  #|export function f({ a, b = 1 }) {
+  #|  const s = `x ${a} and
+  #|  ${b}`
+  #|  return s.replace(/a/g, "b")
+  #|}
+  #|class C {
+  #|  m() { return 1 }
+  #|}
+
+///|
+test "javascript re-tokenizes comments and template strings" {
+  let counts = check("javascript", javascript_text, [
+    // Closing the doc comment early.
+    (1, 2, " */"),
+    // Opening a template string runs to the next backtick.
+    (6, 7, "  return `s"),
+    // Editing inside the template's second line.
+    (5, 6, "  ${b + 1}`"),
+    // Unbalancing a brace changes every context below.
+    (3, 4, "export function f({ a, b = 1 }) {{"),
+    // A line in the class body.
+    (9, 10, "  static n = 2"),
+  ])
+  debug_inspect(counts, content="[3, 5, 1, 8, 1]")
+}
+
+///|
+let typescript_text : String =
+  #|interface Shape {
+  #|  kind: "a" | "b";
+  #|}
+  #|const x: Shape = { kind: "a" };
+
+///|
+test "typescript re-tokenizes object types" {
+  let counts = check("typescript", typescript_text, [
+    (1, 2, "  kind: {"),
+    (3, 4, "const x: Array<Shape> = [];"),
+  ])
+  debug_inspect(counts, content="[3, 1]")
+}
+
+///|
+let jsx_text : String =
+  #|const el = (
+  #|  <div className="a">
+  #|    {items.map(i => (
+  #|      <li>{i}</li>
+  #|    ))}
+  #|    text
+  #|  </div>
+  #|)
+  #|const y = a / b
+
+///|
+test "jsx re-tokenizes through elements and holes" {
+  let counts = check("jsx", jsx_text, [
+    // Closing the element early.
+    (5, 6, "  </div>"),
+    // Inside a hole inside an element.
+    (3, 4, "      <li>{i + 1}</li>"),
+    // An element opened and left open.
+    (8, 9, "const y = <b>"),
+    // Text in the element.
+    (5, 6, "    more text"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[3, 1, 1, 1]
+    ),
+  )
+}
