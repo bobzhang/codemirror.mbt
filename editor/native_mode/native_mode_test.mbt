@@ -143,24 +143,32 @@ test "an edit re-highlights the lines that read ahead into it" {
 
 ///|
 test "borrowing that leads back to a native mode ends" {
-  // A MIME type that is a native mode borrowing from itself by another name.
+  // Two native modes, each borrowing from the other through a MIME type.
+  @native_mode.define_mode(registry, name="native-2")
   @mode.define_mime(
-    "text/x-loop",
+    "text/x-loop-a",
     @mode.ModeSpec::new("native", options={
       "language": Json::string("python"),
-      "like": Json::string("text/x-loop"),
+      "like": Json::string("text/x-loop-b"),
     }),
   )
-  let mode = @mode.get_mode(
-    @mode.ModeConfig::new(),
-    @mode.ModeSpec::new("text/x-loop"),
+  @mode.define_mime(
+    "text/x-loop-b",
+    @mode.ModeSpec::new("native-2", options={
+      "language": Json::string("python"),
+      "like": Json::string("text/x-loop-a"),
+    }),
   )
+  let config = @mode.ModeConfig::new()
+  let mode = @mode.get_mode(config, @mode.ModeSpec::new("text/x-loop-a"))
   debug_inspect(
     (mode.name, mode.line_comment),
     content=(
       #|("native", None)
     ),
   )
+  // The config the caller passed is unchanged, so borrowing still works.
+  inspect(config.extra.is_empty(), content="true")
 }
 
 ///|

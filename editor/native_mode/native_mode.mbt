@@ -73,15 +73,15 @@ pub fn define_mode(
       spec.get_string("like").unwrap_or(tokenizer.name),
     )
     let like_name = @mode.resolve_mode(like_spec).name
-    // Borrowing builds the other mode, which may itself borrow: only the
-    // outermost native mode borrows, so a chain of borrowing ends.
-    let like = if !borrowing.val &&
+    // Borrowing builds the other mode, which may itself borrow. The config
+    // it is built with says so, and a native mode built with it does not
+    // borrow, so a chain of borrowing ends.
+    let like = if !config.extra.contains(borrowing) &&
       like_name != name &&
       @mode.has_mode(like_name) {
-      borrowing.val = true
-      let like = @mode.get_mode(config, like_spec)
-      borrowing.val = false
-      Some(like)
+      let extra = config.extra.copy()
+      extra[borrowing] = Json::boolean(true)
+      Some(@mode.get_mode({ ..config, extra, }, like_spec))
     } else {
       None
     }
@@ -90,8 +90,9 @@ pub fn define_mode(
 }
 
 ///|
-/// Whether a native mode is building the mode it borrows from.
-let borrowing : Ref[Bool] = { val: false, }
+/// The key in a mode config that marks a mode built for a native mode to
+/// borrow from.
+let borrowing : String = "nativeModeBorrowing"
 
 ///|
 /// The tokenizer's state at the start of the line being read, and the
@@ -142,13 +143,13 @@ fn LineReader::read(
 }
 
 ///|
-/// Note where the stream is, and drop the tokens once it has reached the
-/// end of the line, so the states CodeMirror saves at line ends stay small.
-/// The line itself is kept, so a later call on the same line hands out
-/// nothing rather than reading its rest again from the state after it.
+/// Note where the stream is, and forget the line once the stream has
+/// reached its end, so the states CodeMirror saves at line ends stay small.
 fn LineReader::finish(self : LineReader, stream : @mode.StringStream) -> Unit {
   self.last = stream.pos
   if stream.pos >= stream.string.length() {
+    self.line = None
+    self.last = 0
     self.tokens = []
     self.next = 0
   }
