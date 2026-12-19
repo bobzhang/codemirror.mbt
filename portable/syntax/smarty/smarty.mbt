@@ -145,10 +145,10 @@ let punctuation : @syntax.Tag = @syntax.Tag::new(Punctuation)
 
 ///|
 /// Words that are operators: `{if $a eq $b}`, `{foreach $a as $b}`.
-let word_operators : ReadOnlyArray[String] = [
+let word_operators : @syntax.WordSet = @syntax.WordSet::new([
   "eq", "ne", "neq", "gt", "lt", "gte", "ge", "lte", "le", "not", "mod", "and", "or",
   "xor", "is", "even", "odd", "div", "by", "as", "in", "instanceof",
-]
+])
 
 ///|
 priv struct Run {
@@ -410,7 +410,7 @@ fn Run::tag_part(self : Run, expr : Expr) -> Unit {
         keyword
       } else if end < len && text[end] == '=' && !self.at(end, "==") {
         attribute
-      } else if word_operators.contains(word.to_owned()) {
+      } else if word_operators.contains(word) {
         keyword
       } else if word is ("true" | "false" | "null" | "TRUE" | "FALSE" | "NULL") {
         atom

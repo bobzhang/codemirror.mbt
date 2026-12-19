@@ -92,14 +92,14 @@ priv struct Expr {
 
 ///|
 priv struct Config {
-  keywords : Set[String]
-  operators : Set[String]
-  atoms : Set[String]
+  keywords : @syntax.WordSet
+  operators : @syntax.WordSet
+  atoms : @syntax.WordSet
   trim : String
   blocks : ReadOnlyArray[Block]
   line_syntax : Bool
   escapes : Bool
-  comment_statements : Set[String]
+  comment_statements : @syntax.WordSet
   base : Base
 }
 
@@ -113,14 +113,14 @@ pub fn curly(
   resolve~ : (String) -> @syntax.Tokenizer? = _ => None,
 ) -> @syntax.Mode[Curly] {
   let config = Config::{
-    keywords: Set::from_iter(dialect.keywords.iter()),
-    operators: Set::from_iter(dialect.operators.iter()),
-    atoms: Set::from_iter(dialect.atoms.iter()),
+    keywords: @syntax.WordSet::new(dialect.keywords),
+    operators: @syntax.WordSet::new(dialect.operators),
+    atoms: @syntax.WordSet::new(dialect.atoms),
     trim: dialect.trim,
     blocks: dialect.blocks,
     line_syntax: dialect.line_syntax,
     escapes: dialect.escapes,
-    comment_statements: Set::from_iter(dialect.comment_statements.iter()),
+    comment_statements: @syntax.WordSet::new(dialect.comment_statements),
     base: Base::html(resolve),
   }
   @syntax.Mode::new(name, initial={ base: None, at: Text, }, tokenize_line=(
@@ -465,7 +465,7 @@ fn Run::tag_part(self : Run, kind : Kind, expr : Expr) -> Unit {
       while j < len && is_word(text[j]) {
         j += 1
       }
-      let word = text[pos:j].to_owned()
+      let word = text[pos:j]
       let token = if after == '.' {
         property
       } else if after == '|' {
@@ -473,7 +473,7 @@ fn Run::tag_part(self : Run, kind : Kind, expr : Expr) -> Unit {
       } else if first {
         if kind is Statement {
           for i, b in config.blocks {
-            if b.open == word {
+            if word == b.open {
               block = i
               break
             }
