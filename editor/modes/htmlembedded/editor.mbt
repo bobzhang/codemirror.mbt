@@ -145,8 +145,23 @@ impl @mode.ModeState for EditorState with fn indent(self, text, line) {
 
 ///|
 impl @mode.ModeState for EditorState with fn blank_line(self) {
+  self.blank(s => s.blank_line())
+}
+
+///|
+/// Handled here, so the highlighter does not call the active mode again.
+impl @mode.ModeState for EditorState with fn blank_line_in(self, stream) {
+  Handled(self.blank(s => @mode.blank_line_of(s, stream)))
+}
+
+///|
+/// The blank-line handler, calling the active mode's with `call`.
+fn EditorState::blank(
+  self : EditorState,
+  call : (&@mode.ModeState) -> String?,
+) -> String? {
   let (_, s) = self.active_mode()
-  ignore(s.blank_line())
+  ignore(call(s))
   // CodeMirror multiplexing supports a literal newline as a region boundary.
   match self.part {
     Html => {

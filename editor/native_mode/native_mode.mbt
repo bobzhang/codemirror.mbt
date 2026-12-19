@@ -271,16 +271,17 @@ fn LineReader::read(
 
 ///|
 /// The facts of a line read from `offset` in the stream's string, measured
-/// as CodeMirror measures columns: from the stream's line start. Text
-/// before `offset` belongs to a host and counts as embedded.
+/// over the whole string, so tab stops fall where CodeMirror's do. Text
+/// before `offset` belongs to a host and counts as embedded. (A host that
+/// hides a prefix with `hide_first_chars` makes CodeMirror subtract the
+/// prefix's width from every column; these columns keep it.)
 fn facts_of(
   stream : @mode.StringStream,
   offset : Int32,
   sink : @syntax.TokenSink,
 ) -> @syntax.LineFacts {
-  let start = stream.line_start.clamp(min=0, max=offset)
-  let shift = offset - start
-  let text = stream.string[start:]
+  let shift = offset
+  let text = stream.string[:]
   if shift == 0 {
     return @syntax.LineFacts::new(
       text,

@@ -83,6 +83,13 @@ impl @mode.ModeState for EditorState with fn blank_line(self) {
 }
 
 ///|
+/// Handled here, so the highlighter does not call a fenced block's mode
+/// again (the engine calls it, without the stream).
+impl @mode.ModeState for EditorState with fn blank_line_in(self, _) {
+  Handled(self.engine.blank_line())
+}
+
+///|
 impl @mode.ModeState for EditorState with fn inner_mode(self) {
   match self.engine.active_child() {
     Some(child) => Some((child.mode, child.state))

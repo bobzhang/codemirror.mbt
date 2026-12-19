@@ -419,14 +419,15 @@ Native languages can now carry an indenter, and the editor asks it. No language 
   - **The bug:** the highlighter called a wrapper's `blank_line` and then, when it gave no style, the inner mode's too. Upstream's `callBlankLine` calls the inner mode only when the outer mode has no `blankLine`. So an overlay over a mode with a blank-line handler ran that handler twice.
   - **The fix:** `ModeState::blank_line_in(stream) -> BlankLine` (`Unhandled`, or `Handled(style)`) defaults to `Unhandled`. `@mode.call_blank_line` falls back to the old rule only for `Unhandled`.
   - **Who implements it:** overlay, multiplex, JS modes (when the object has `blankLine`) and the native mode implement it. The highlighter and `runMode` call it with the line's stream, which gives a native blank line its tab size and lookahead.
-  - **Still open:** CodeMirror 5 ports that wrap other modes in their own state types keep the old rule. They would need this hook to stop a double call, but none wraps a native mode today.
+  - **The ports:** the CodeMirror 5 ports that wrap modes and have a blank-line handler (htmlembedded, markdown, yaml-frontmatter, slim) implement the hook too, as upstream calls their handler alone. Markdown's engine calls a fenced block's mode without the stream.
 - **Edits made while indenting:**
   - `exact_state_stamped` returns the state with an `ExactStamp` taken before any mode callback. `ExactStamp::current(doc)` is false once anything has edited, renumbered, re-keyed or begun updating the document since.
-  - Smart indent for an exact mode checks it after the replay, after the decision (and the legacy `indent`), and after each read of the options. If anything changed, it leaves the line alone and returns false.
+  - Smart indent checks it after the state is read, after the decision (and the legacy `indent`), and after each read of the options. If anything changed, it leaves the line alone and returns false. Exact modes use the stamp from `exact_state_stamped`; other modes take one before `state_before`, since their decision is now asked about whitespace-only lines too.
+  - `indent_selection` clips the range start it restores, and `reindent_electric` skips a cursor whose line is gone. Either can follow a refused line in the same loop.
 - **The JS API:**
   - A MoonBit mode's facade marks its own `indent` with a hidden `__mbindent`.
-  - When a JS factory returns the facade and it is wrapped afresh, the wrapper keeps `exact_indent` and forwards `indent_decision` to the MoonBit state, as long as JS has not replaced `indent`.
-  - A JS mode's `blankLine` handles its blank lines, as upstream.
+  - When a JS factory returns the facade and it is wrapped afresh, the wrapper keeps `exact_indent`, read from a hidden `__mbnative` that wrapping never overwrites. It also forwards `indent_decision` to the MoonBit state, as long as JS has not replaced `indent`.
+  - The facade's own `blankLine` (marked `__mbblank`) forwards `blank_line_in` with the stream, so the MoonBit state decides whether it handled the line. A JS mode's own `blankLine` handles its blank lines, as upstream.
   - Neither wrapper claims `independent_copies`, so their exact queries replay from the first line every time. That is correct but slow, and caching them waits for an audit of their copies.
 
 ### The adapter (`editor/native_mode`)
@@ -445,7 +446,8 @@ Native languages can now carry an indenter, and the editor asks it. No language 
   - **Facts:**
     - Facts are measured over the stream's whole string. When a host hands over the rest of a line, the tokens and embedded ranges shift by the offset, and the host's part counts as embedded. Columns are then true columns and the indentation is the whole line's, as CodeMirror's `stream.column()` and `stream.indentation()` see them.
     - The tab size is the stream's.
-- **Columns** count from the stream's line start, as CodeMirror's `stream.column()` does, so a host that hides a prefix (`hide_first_chars`) shifts them as for CodeMirror 5 modes.
+- **Columns** are measured over the stream's whole string, so tab stops fall where CodeMirror's do.
+  - A host that hides a prefix (`hide_first_chars`) makes CodeMirror subtract that prefix's width from every column. These columns keep it, a constant shift that affects only native modes nested in such hosts (Soy, Pug). No host nests one today.
 - **Hand-overs:** a multiplexing host can hand the native mode several pieces of one line, and each advances the state as a line of its own, as the lexical state already does. Indenting inside a host waits for delegation (phase 8).
 - **Answering:** `indent_decision` calls `suggest` with the state's lexical state, the target line, and the editor's tab size.
   - The target is `line` when it ends with `text_after`. Otherwise it is `text_after`, because callers of the JS API may pass only that.
@@ -475,6 +477,7 @@ Native languages can now carry an indenter, and the editor asks it. No language 
   - a tokenizer without an indenter has no `Indentation`.
 - **The decision table:** a test mode answering each decision, on ordinary, whitespace-only and aggressive lines, including `Keep` on a whitespace-only line, `Column(150)` and `Column(151)`, a negative column, and `None` falling back to `indent`. The exact and approximate reads give the same results.
 - **Edits made while indenting:** an edit during the replay (the target line deleted), during the decision (a deletion, an insertion above, a mode change), or during either read of the options, and a linked document renumbered during the replay. Each leaves the line alone. With the checks removed, all four tests fail.
+  - The same for a mode without exact states, and for `indent_selection` and `reindent_electric` (with an electric pattern), whose loops then skip what is gone. Each test fails without its guard.
 - **Exact state:** after a long run of lines, approximate state guesses wrong and exact state answers right. A mode without `exact_indent` still uses `state_before`.
 - **Native adapter with the toy indenter:**
   - Enter between braces;
@@ -488,7 +491,8 @@ Native languages can now carry an indenter, and the editor asks it. No language 
   - characters;
   - a pattern, through `ElectricInput` on every backend.
 - **Wrappers:** overlay forwards decisions and the exact flag; multiplex routes them, with `Pass` outside an indenting mode (JS).
-- **The JS API:** a facade wrapped afresh keeps decisions and exactness until JS replaces `indent`, and `blankLine` presence decides `blank_line_in`.
+- **The JS API:** a facade wrapped afresh keeps decisions and exactness until JS replaces `indent`, and regains exactness when `indent` is restored. The facade's own `blankLine` lets the MoonBit state decide, with the stream; a JS `blankLine` handles the line.
+- **Ports:** a blank line reaches yaml-frontmatter's base mode once.
 - **Unchanged:** the full suites, including every CodeMirror 5 indentation test and native mode tests, pass untouched.
 
 ## Verification

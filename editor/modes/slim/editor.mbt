@@ -24,6 +24,14 @@ impl @mode.ModeState for Editor with fn blank_line(self) {
 }
 
 ///|
+/// Handled here, so the highlighter does not call the filter's mode again.
+impl @mode.ModeState for Editor with fn blank_line_in(self, stream) {
+  Handled(
+    self.model.filter_state().bind(c => @mode.blank_line_of(c.state, stream)),
+  )
+}
+
+///|
 impl @mode.ModeState for Editor with fn inner_mode(self) {
   self.model.filter_state().map(c => (c.mode, c.state))
 }

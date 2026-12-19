@@ -48,6 +48,11 @@ fn reindent_electric_in_op(
     if head.ch > 100 || (i != 0 && sel.ranges[i - 1].head.line == head.line) {
       continue
     }
+    // Re-indenting a later cursor's line may have run a callback that
+    // changed the document: this cursor's line may be gone.
+    if !is_line(doc, head.line) {
+      continue
+    }
     let mode = mode_at(doc, highlight(), head)
     let electric = match mode.electric_chars {
       // Nonempty electric characters decide, even when none was typed.

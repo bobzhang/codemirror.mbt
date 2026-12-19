@@ -89,9 +89,9 @@ fn indent_line_in_op(
 ) -> Bool {
   let mut how = how
   let mut state : &@mode.ModeState? = None
-  // For a mode that indents from exact states: when its state was read. A
-  // callback that changes the document meanwhile makes the answer stale,
-  // and the line is left alone.
+  // When the mode's state was read. A callback (tokenizing, the mode's
+  // answer, the options) that changes the document meanwhile makes the
+  // answer stale, and the line is left alone.
   let mut stamp : ExactStamp? = None
   if how is Smart {
     if !doc.mode.has_indent {
@@ -102,7 +102,10 @@ fn indent_line_in_op(
       state = Some(exact)
       stamp = Some(taken)
     } else {
+      let taken = { generation: doc.exact.generation, }
       state = Some(state_before(doc, highlight, n))
+      guard taken.current(doc) else { return false }
+      stamp = Some(taken)
     }
   }
   let stale = () => stamp is Some(stamp) && !stamp.current(doc)
@@ -278,10 +281,12 @@ pub fn indent_selection(
         if from.ch == 0 &&
           ranges.length() == new_ranges.length() &&
           new_ranges[i].from().ch > 0 {
+          // A callback may have changed the document: where the range
+          // started may be gone.
           replace_one_selection(
             doc,
             i,
-            Range::new(from, new_ranges[i].to()),
+            Range::new(clip_pos(doc, from), new_ranges[i].to()),
             scroll=false,
           )
         }

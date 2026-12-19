@@ -124,10 +124,10 @@ struct ExactStamp {
 
 ///|
 /// Whether nothing has changed the document, its numbering, its mode or
-/// the exact cache's key since the stamp was taken: an answer computed then
-/// still applies.
+/// the exact cache's key, and no change has begun or ended, since the stamp
+/// was taken: an answer computed then still applies.
 pub fn ExactStamp::current(self : ExactStamp, doc : Doc) -> Bool {
-  doc.exact.generation == self.generation && doc.exact.updating == 0
+  doc.exact.generation == self.generation
 }
 
 ///|

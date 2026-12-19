@@ -272,3 +272,29 @@ test "the target line is the whole line when it ends with the text after" {
   ignore(state.indent_decision("}", "", 4))
   assert_eq(seen, ["  }|}", "}|}"])
 }
+
+///|
+test "columns are measured over the whole line, tab stops included" {
+  let seen = []
+  let indenter = @syntax.Indenter::new(
+    initial=_ => (),
+    advance=(_, _, facts, _, _) => {
+      let parts = facts.structural().map(p => "\{p.0}@\{facts.column(p.0)}")
+      seen.push("indent \{facts.indent}: \{parts.collect()}")
+    },
+    suggest=(_, _, _, _) => Default,
+  )
+  let state = @mode.start_state(
+    @native_mode.mode(braces().with_indenter(indenter).tokenizer()),
+  )
+  // A host hides the first character: the tab still stops at column 4.
+  let stream = @mode.StringStream::new(" \t{", tab_size=4)
+  stream.line_start = 1
+  stream.start = 1
+  stream.pos = 1
+  while !stream.eol() {
+    ignore(state.token(stream))
+    stream.start = stream.pos
+  }
+  assert_eq(seen, ["indent 4: [2@4]"])
+}

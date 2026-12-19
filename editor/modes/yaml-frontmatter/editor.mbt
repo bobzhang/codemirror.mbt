@@ -57,6 +57,13 @@ impl @mode.ModeState for FmState with fn blank_line(self) {
 }
 
 ///|
+/// Handled here, so the highlighter does not call the child again.
+impl @mode.ModeState for FmState with fn blank_line_in(self, stream) {
+  let (_, s) = self.active_child()
+  Handled(@mode.blank_line_of(s, stream))
+}
+
+///|
 pub fn yaml_frontmatter_mode(
   config : @mode.ModeConfig,
   spec : @mode.ModeSpec,

@@ -120,3 +120,64 @@ test "a renumbering during the replay leaves the line alone" {
   assert_true(smart(child, 30))
   assert_eq(child.get_line(30), Some("    line 28"))
 }
+
+///|
+test "indenting a selection when the mode's answer edits the document" {
+  let doc = Doc::new("a\nbc")
+  doc.set_mode(indenting_sum_mode())
+  doc.set_selection(Pos::new(1, 0), head=Pos::new(1, 2))
+  // Joining the lines moves the range; where it started is gone.
+  decision_hook.val = Some(() => {
+    doc.replace_range("", Pos::new(0, 1), to=Pos::new(1, 0))
+  })
+  indent_selection(doc, Smart, indent_options, () => checkpoint_config())
+  assert_eq(doc.get_value(), "abc")
+}
+
+///|
+test "electric re-indenting when the mode's answer edits the document" {
+  let doc = Doc::new("a\nb}\nc}")
+  doc.set_mode(
+    @mode.Mode::new(
+      "sum",
+      _ => { sum: 7, },
+      has_indent=true,
+      exact_indent=true,
+      independent_copies=true,
+      // A pattern before the cursor: the line is read.
+      electric_input=@mode.ElectricInput::of("\\}$", text => {
+        text.has_suffix("}")
+      }),
+    ),
+  )
+  doc.set_selections(
+    [
+      Range::new(Pos::new(1, 2), Pos::new(1, 2)),
+      Range::new(Pos::new(2, 2), Pos::new(2, 2)),
+    ],
+    primary=1,
+  )
+  // Line 2 is visited first; its answer leaves one line.
+  decision_hook.val = Some(() => {
+    doc.replace_range("x", Pos::new(0, 0), to=Pos::new(2, 2))
+  })
+  let changed = []
+  reindent_electric(doc, "}", indent_options, () => checkpoint_config(), line => {
+    changed.push(line)
+  })
+  assert_eq(changed, [])
+  assert_eq(doc.get_value(), "x")
+}
+
+///|
+test "a mode without exact states is checked for edits too" {
+  for line in ["  ", "  y"] {
+    let doc = Doc::new("a\n\{line}")
+    doc.set_mode(@mode.Mode::new("sum", _ => { sum: 7, }, has_indent=true))
+    decision_hook.val = Some(() => {
+      doc.replace_range("abc", Pos::new(0, 0), to=Pos::new(1, line.length()))
+    })
+    assert_false(smart(doc, 1))
+    assert_eq(doc.get_value(), "abc")
+  }
+}
