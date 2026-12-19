@@ -123,5 +123,7 @@ pub fn line_at_height(doc : Doc, h : Double) -> Int32 {
 
 ///|
 pub fn is_line(doc : Doc, l : Int32) -> Bool {
-  l >= doc.first && l < doc.first + doc.size()
+  // By subtraction: the line after the last can lie past the largest
+  // `Int32`.
+  l >= doc.first && l - doc.first < doc.size()
 }

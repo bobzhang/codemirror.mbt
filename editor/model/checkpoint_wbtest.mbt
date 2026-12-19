@@ -782,14 +782,45 @@ test "a bare mode switch mid-replay, then back" {
 ///|
 test "a linked document renumbered mid-replay" {
   let parent = Doc::new(
-    numbered(40, at=i => if i == 25 { Some("EDIT") } else { None }),
+    numbered(40, at=i => {
+      match i {
+        25 => Some("EDIT")
+        26 => Some(">look")
+        _ => None
+      }
+    }),
   )
   let child = parent.linked_doc(from=20, to=35)
   child.set_mode(sum_mode())
   let cfg = checkpoint_config()
   // Reading line 25 inserts two lines above the child.
   edit_hook.val = Some(() => parent.replace_range("p\nq\n", Pos::new(0, 0)))
-  ignore(exact_state_before(child, cfg, 33))
+  // The answer covers the 13 lines asked for, renumbered or not.
+  let outer = sum_of(exact_state_before(child, cfg, 33))
   assert_eq(child.first, 22)
+  assert_eq(outer, replayed(child, cfg)[12])
   check_exact(child, cfg, 35, "after")
+}
+
+///|
+test "the last line at the largest Int32, warmed, then a line appended" {
+  let first = 2147483643
+  let doc = Doc::new(">x\na\nb\nc", first_line=first)
+  doc.set_mode(sum_mode())
+  let cfg = checkpoint_config()
+  check_exact(doc, cfg, first + 3, "warm")
+  ignore(exact_state_before(doc, cfg, 2147483647))
+  doc.replace_range("\nd", Pos::new(first + 3, 1))
+  check_exact(doc, cfg, first + 1, "after appending")
+}
+
+///|
+test "a query far past the end of a document starting below zero" {
+  let doc = Doc::new("a\n>b\nc", first_line=-4)
+  doc.set_mode(sum_mode())
+  let cfg = checkpoint_config()
+  assert_eq(
+    sum_of(exact_state_before(doc, cfg, 2147483647)),
+    replayed(doc, cfg)[2],
+  )
 }

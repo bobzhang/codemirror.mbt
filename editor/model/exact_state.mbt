@@ -118,7 +118,9 @@ pub fn exact_state_before(
   }
   // Counted from the first line: the line after the last one can lie past
   // the largest `Int32`.
-  let count = if n <= doc.first { 0 } else { imin(n - doc.first, doc.size()) }
+  let count = (n.to_int64() - doc.first.to_int64())
+    .clamp(min=0L, max=doc.size().to_int64())
+    .to_int()
   let cache = doc.exact
   let caching = mode.independent_copies
   if !(cache.mode is Some(m) && physical_equal(m, mode)) ||
@@ -161,6 +163,8 @@ pub fn exact_state_before(
   let mut i = start
   while i < count && i < doc.size() {
     let line = get_line(doc, doc.first + i)
+    // A callback may have renumbered the lines: look ahead from here.
+    context.line = doc.first + i
     process_line(doc, cfg, line.text, context)
     if caching {
       saved.push(
