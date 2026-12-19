@@ -7,11 +7,11 @@ priv struct Tok {
 }
 
 ///|
-pub struct State {
-  priv indent_unit : Int32
-  priv mut token_stack : Array[Tok]
-  priv mut in_string : Bool
-  priv mut in_atom : Bool
+struct State {
+  indent_unit : Int32
+  mut token_stack : Array[Tok]
+  mut in_string : Bool
+  mut in_atom : Bool
 }
 
 ///|

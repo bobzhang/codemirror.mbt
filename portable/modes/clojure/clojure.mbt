@@ -21,11 +21,11 @@ priv enum Tok {
 }
 
 ///|
-pub struct State {
-  priv indent_unit : Int32
-  priv mut ctx : Ctx
-  priv mut last_token : String?
-  priv mut tokenize : Tok
+struct State {
+  indent_unit : Int32
+  mut ctx : Ctx
+  mut last_token : String?
+  mut tokenize : Tok
 }
 
 ///|

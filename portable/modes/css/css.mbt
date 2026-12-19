@@ -13,13 +13,13 @@ priv struct Context {
 }
 
 ///|
-pub struct State {
-  priv conf : CssConf
-  priv mut override_ : String?
-  priv mut tokenize : Tokenizer?
-  priv mut state : String
-  priv mut state_arg : String?
-  priv mut context : Context
+struct State {
+  conf : CssConf
+  mut override_ : String?
+  mut tokenize : Tokenizer?
+  mut state : String
+  mut state_arg : String?
+  mut context : Context
 }
 
 // Context management

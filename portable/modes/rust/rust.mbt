@@ -8,11 +8,11 @@ priv enum Phase {
 }
 
 ///|
-pub struct State {
-  priv mut phase : Phase
-  priv pending : Array[(Int32, String?)]
-  priv indents : Array[Int32]
-  priv indent_unit : Int32
+struct State {
+  mut phase : Phase
+  pending : Array[(Int32, String?)]
+  indents : Array[Int32]
+  indent_unit : Int32
 }
 
 ///|

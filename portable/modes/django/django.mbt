@@ -36,14 +36,14 @@ priv enum Tok {
 
 ///|
 /// Highlight Django expressions and tags without consuming the HTML base.
-pub struct Overlay {
-  priv mut tokenize : Tok
-  priv mut escape_next : Bool
-  priv mut wait_dot : Bool
-  priv mut wait_pipe : Bool
-  priv mut wait_property : Bool
-  priv mut wait_filter : Bool
-  priv mut block_comment_tag : Bool
+struct Overlay {
+  mut tokenize : Tok
+  mut escape_next : Bool
+  mut wait_dot : Bool
+  mut wait_pipe : Bool
+  mut wait_property : Bool
+  mut wait_filter : Bool
+  mut block_comment_tag : Bool
 }
 
 ///|
@@ -260,9 +260,9 @@ fn Overlay::read_expression(
 }
 
 ///|
-pub struct State {
-  priv inner : Overlay
-  priv html : @htmlmixed.State?
+struct State {
+  inner : Overlay
+  html : @htmlmixed.State?
 }
 
 ///|

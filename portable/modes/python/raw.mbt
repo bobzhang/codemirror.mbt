@@ -1,7 +1,7 @@
 ///|
 /// A Python editor state driven by UTF-16 code-unit matchers and live visual columns.
-pub struct EditorState {
-  priv parser : State
+struct EditorState {
+  parser : State
 }
 
 ///|

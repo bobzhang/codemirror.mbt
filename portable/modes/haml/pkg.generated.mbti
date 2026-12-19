@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "bobzhang/codemirror-lang/modes/haml"
 
 import {
@@ -11,16 +11,12 @@ pub fn tokenize(String, tab_size? : Int32) -> Array[Array[@tokenizer.Span]]
 // Errors
 
 // Types and methods
-pub struct Routing {
-  // private fields
-}
+type Routing
 pub fn Routing::copy_for_editor(Self) -> Self
 pub fn Routing::new() -> Self
 pub fn Routing::read(Self, String, Int32, Bool, () -> Int32, (Int32) -> (Int32, String?), (Int32) -> (Int32, String?), () -> Bool) -> (Int32, String?)
 
-pub struct State {
-  // private fields
-}
+type State
 pub fn State::new(indent_unit? : Int32) -> Self
 pub fn State::tokenize_line(Self, String, tab_size? : Int32) -> Array[@tokenizer.Span]
 

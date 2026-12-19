@@ -6,12 +6,12 @@ priv enum Context {
 }
 
 ///|
-pub struct State {
-  priv indent_unit : Int32
-  priv base : Int32
-  priv is_special : (String) -> Bool
-  priv mut depth : Int32
-  priv mut context : Context
+struct State {
+  indent_unit : Int32
+  base : Int32
+  is_special : (String) -> Bool
+  mut depth : Int32
+  mut context : Context
 }
 
 ///|

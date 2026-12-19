@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "bobzhang/codemirror-lang/modes/javascript"
 
 import {
@@ -25,25 +25,19 @@ pub(all) enum Dialect {
   JsonLd
 }
 
-pub struct EditorState {
-  // private fields
-}
+type EditorState
 pub fn EditorState::copy_for_editor(Self) -> Self
 pub fn EditorState::indentation(Self, String) -> Int32?
 pub fn EditorState::property(Self, String) -> @json.Json
 pub fn EditorState::read_raw(Self, String, Int32, Int32, line_start~ : Int32, indentation~ : () -> Int32, column~ : () -> Int32) -> (Int32, String?)
 
-pub struct ExpressionBoundary {
-  // private fields
-}
+type ExpressionBoundary
 pub fn ExpressionBoundary::can_end(Self) -> Bool
 pub fn ExpressionBoundary::copy(Self) -> Self
 pub fn ExpressionBoundary::new() -> Self
 pub fn ExpressionBoundary::push(Self, StringView, String?) -> Unit
 
-pub struct State {
-  // private fields
-}
+type State
 pub fn State::expression_allowed(Self, String, Int32) -> Bool
 pub fn State::fresh(Self, base? : Int32) -> Self
 pub fn State::indentation(Self, String) -> Int32?

@@ -28,8 +28,8 @@ priv enum Phase {
 }
 
 ///|
-pub struct State {
-  priv mut phase : Phase
+struct State {
+  mut phase : Phase
 }
 
 ///|

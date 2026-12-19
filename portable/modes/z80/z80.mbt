@@ -9,9 +9,9 @@ priv enum Context {
 }
 
 ///|
-pub struct State {
-  priv ez80 : Bool
-  priv mut context : Context
+struct State {
+  ez80 : Bool
+  mut context : Context
 }
 
 ///|

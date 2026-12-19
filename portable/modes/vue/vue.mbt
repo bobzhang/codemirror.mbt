@@ -214,8 +214,8 @@ fn template_mode(indent_unit : Int32) -> @htmlmixed.EmbeddedMode {
 
 ///|
 /// The current state of a Vue single-file component.
-pub struct State {
-  priv html : @htmlmixed.EmbeddedMode
+struct State {
+  html : @htmlmixed.EmbeddedMode
 }
 
 ///|

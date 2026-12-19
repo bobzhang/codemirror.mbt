@@ -74,13 +74,13 @@ priv struct Ctx[L] {
 }
 
 ///|
-pub struct Base[L] {
-  priv start_inner : (Language) -> L
-  priv mut tok : Tok
-  priv mut ctx : Ctx[L]
-  priv mut tmp : L?
-  priv mut tmp_stex : Bool
-  priv mut tmp_py : Bool
+struct Base[L] {
+  start_inner : (Language) -> L
+  mut tok : Tok
+  mut ctx : Ctx[L]
+  mut tmp : L?
+  mut tmp_stex : Bool
+  mut tmp_py : Bool
 }
 
 ///|

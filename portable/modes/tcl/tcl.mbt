@@ -36,10 +36,10 @@ priv enum Continuation {
 }
 
 ///|
-pub struct State {
-  priv mut phase : Continuation?
-  priv mut before_params : Bool
-  priv mut in_params : Bool
+struct State {
+  mut phase : Continuation?
+  mut before_params : Bool
+  mut in_params : Bool
 }
 
 ///|

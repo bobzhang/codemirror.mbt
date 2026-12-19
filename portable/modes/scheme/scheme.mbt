@@ -25,12 +25,12 @@ priv enum Mode {
 }
 
 ///|
-pub struct State {
-  priv mut indent_stack : Stack?
-  priv mut indentation : Int32
-  priv mut mode : Mode
-  priv mut s_expr_comment : Int32?
-  priv mut s_expr_quote : Int32?
+struct State {
+  mut indent_stack : Stack?
+  mut indentation : Int32
+  mut mode : Mode
+  mut s_expr_comment : Int32?
+  mut s_expr_quote : Int32?
 }
 
 ///|

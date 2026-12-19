@@ -23,11 +23,11 @@ let definition_words : Array[String] = [
 ]
 
 ///|
-pub struct State {
-  priv mut in_comment : Bool
-  priv mut type_as_name : Bool
-  priv mut start_def : Bool
-  priv mut end_def : Bool
+struct State {
+  mut in_comment : Bool
+  mut type_as_name : Bool
+  mut start_def : Bool
+  mut end_def : Bool
 }
 
 ///|

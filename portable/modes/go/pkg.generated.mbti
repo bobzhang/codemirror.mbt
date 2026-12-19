@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "bobzhang/codemirror-lang/modes/go"
 
 import {
@@ -14,9 +14,7 @@ pub fn tokenize_spans(String, tab_size? : Int32) -> Array[Array[@tokenizer.Span]
 // Errors
 
 // Types and methods
-pub struct State {
-  // private fields
-}
+type State
 pub fn State::copy(Self) -> Self
 pub fn State::indent(Self, String) -> Int32?
 pub fn State::indent_after(Self, StringView, consume_switch_label? : Bool) -> Int32?

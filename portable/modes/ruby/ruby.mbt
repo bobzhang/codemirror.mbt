@@ -46,14 +46,14 @@ priv enum Tok {
 }
 
 ///|
-pub struct State {
-  priv indent_unit : Int32
-  priv tokenize : Array[Tok]
-  priv mut indented : Int32
-  priv mut context : Ctx
-  priv mut continued_line : Bool
-  priv mut last_tok : String?
-  priv mut var_list : Bool
+struct State {
+  indent_unit : Int32
+  tokenize : Array[Tok]
+  mut indented : Int32
+  mut context : Ctx
+  mut continued_line : Bool
+  mut last_tok : String?
+  mut var_list : Bool
 }
 
 ///|

@@ -101,20 +101,20 @@ priv struct Conf {
 }
 
 ///|
-pub struct State {
-  priv conf : Conf
-  priv ceylon_resume : Ref[Tok?]
-  priv mut tokenize : Tok?
-  priv mut context : Ctx
-  priv mut indented : Int32
-  priv mut start_of_line : Bool
-  priv mut prev_token : String?
-  priv mut type_at_end_of_line : Bool
-  priv mut cpp11_raw_string_delim : String
+struct State {
+  conf : Conf
+  ceylon_resume : Ref[Tok?]
+  mut tokenize : Tok?
+  mut context : Ctx
+  mut indented : Int32
+  mut start_of_line : Bool
+  mut prev_token : String?
+  mut type_at_end_of_line : Bool
+  mut cpp11_raw_string_delim : String
   /// PHP's stack of (string delimiter, brace depth) pairs.
-  priv tok_stack : Array[(String, Int32)]
+  tok_stack : Array[(String, Int32)]
   /// Dart's stack of tokenizers to resume after string interpolations.
-  priv interpolation_stack : Array[Tok?]
+  interpolation_stack : Array[Tok?]
 }
 
 ///|

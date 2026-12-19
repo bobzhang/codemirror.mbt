@@ -15,8 +15,8 @@ let longest_keyword : Int32 = keywords
   .fold(init=0, (n, word) => n.max(word.length()))
 
 ///|
-pub struct InnerState {
-  priv mut close : UInt16?
+struct InnerState {
+  mut close : UInt16?
 }
 
 ///|
@@ -76,9 +76,9 @@ pub fn InnerState::read_token(
 }
 
 ///|
-pub struct State {
-  priv inner : InnerState
-  priv html : @htmlmixed.State?
+struct State {
+  inner : InnerState
+  html : @htmlmixed.State?
 }
 
 ///|

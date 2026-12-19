@@ -1,7 +1,7 @@
 ///|
 /// SQL editor state with the host’s character rules, dictionaries and raw token hooks.
-pub struct EditorState {
-  priv parser : State
+struct EditorState {
+  parser : State
 }
 
 ///|

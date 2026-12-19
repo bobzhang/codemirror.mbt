@@ -8,10 +8,10 @@ priv enum Context {
 }
 
 ///|
-pub struct State {
-  priv words : Map[String, String]
-  priv max_word : Int32
-  priv mut context : Context
+struct State {
+  words : Map[String, String]
+  max_word : Int32
+  mut context : Context
 }
 
 ///|

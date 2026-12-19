@@ -39,10 +39,10 @@ let default_styles : Map[String, String] = {
 }
 
 ///|
-pub struct State {
-  priv styles : Map[String, String]
-  priv multiline : Bool
-  priv mut quote : UInt16?
+struct State {
+  styles : Map[String, String]
+  multiline : Bool
+  mut quote : UInt16?
 }
 
 ///|

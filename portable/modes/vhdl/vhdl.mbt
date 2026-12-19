@@ -38,13 +38,13 @@ priv struct Ctx {
 }
 
 ///|
-pub struct State {
-  priv indent_unit : Int32
-  priv multi_line_strings : Bool
+struct State {
+  indent_unit : Int32
+  multi_line_strings : Bool
   /// The open string's quote, if inside a string.
-  priv mut string_quote : UInt16?
-  priv mut context : Ctx
-  priv mut indented : Int32
+  mut string_quote : UInt16?
+  mut context : Ctx
+  mut indented : Int32
 }
 
 ///|

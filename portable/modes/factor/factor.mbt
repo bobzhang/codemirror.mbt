@@ -9,12 +9,12 @@ priv enum Phase {
 }
 
 ///|
-pub struct State {
-  priv mut phase : Phase
+struct State {
+  mut phase : Phase
   // The grouped simple-mode rules return their captures on subsequent calls.
-  priv pending : Array[(Int32, String?)]
+  pending : Array[(Int32, String?)]
   // A USING: transition can consume only the prefix of a nonspace word.
-  priv mut word_hint : (String, Int32, Int32)?
+  mut word_hint : (String, Int32, Int32)?
 }
 
 ///|

@@ -20,12 +20,12 @@ priv struct Return {
 }
 
 ///|
-pub struct State {
-  priv return_stack : Array[Return]
-  priv mut bracket_nesting : Int32
-  priv mut tokenize : Tok
-  priv mut start_quote : UInt16
-  priv mut rewound_literal : (String, (Int32, String)?)?
+struct State {
+  return_stack : Array[Return]
+  mut bracket_nesting : Int32
+  mut tokenize : Tok
+  mut start_quote : UInt16
+  mut rewound_literal : (String, (Int32, String)?)?
 }
 
 ///|

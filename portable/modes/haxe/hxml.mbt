@@ -1,6 +1,6 @@
 ///|
-pub struct HxmlState {
-  priv mut in_string : Bool
+struct HxmlState {
+  mut in_string : Bool
 }
 
 ///|

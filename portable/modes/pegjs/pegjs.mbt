@@ -7,10 +7,10 @@ priv enum Literal {
 
 ///|
 /// The outer PEG grammar when the host supplies the JavaScript action reader.
-pub struct Grammar {
-  priv mut literal : Literal
-  priv mut character_class : Bool
-  priv mut braced : Int32
+struct Grammar {
+  mut literal : Literal
+  mut character_class : Bool
+  mut braced : Int32
 }
 
 ///|
@@ -186,9 +186,9 @@ pub fn Grammar::read(
 }
 
 ///|
-pub struct State {
-  priv grammar : Grammar
-  priv js : @javascript.State
+struct State {
+  grammar : Grammar
+  js : @javascript.State
 }
 
 ///|

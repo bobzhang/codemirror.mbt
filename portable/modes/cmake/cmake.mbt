@@ -1,8 +1,8 @@
 // CMake mode (port of mode/cmake/cmake.js).
 
 ///|
-pub struct State {
-  priv mut quote : UInt16?
+struct State {
+  mut quote : UInt16?
 }
 
 ///|

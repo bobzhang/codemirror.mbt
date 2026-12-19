@@ -1,11 +1,11 @@
 ///|
-pub struct State {
-  priv mut in_data_step : Bool
-  priv mut in_proc : Bool
-  priv mut in_macro : Bool
-  priv mut nextword : Bool
-  priv mut quote : UInt16?
-  priv mut comment : Bool
+struct State {
+  mut in_data_step : Bool
+  mut in_proc : Bool
+  mut in_macro : Bool
+  mut nextword : Bool
+  mut quote : UInt16?
+  mut comment : Bool
 }
 
 ///|

@@ -56,12 +56,12 @@ priv enum Tok {
 }
 
 ///|
-pub struct State {
-  priv indent_unit : Int32
-  priv mut cur_punc : String?
-  priv mut tokenize : Tok?
-  priv mut context : Ctx
-  priv mut indented : Int32
+struct State {
+  indent_unit : Int32
+  mut cur_punc : String?
+  mut tokenize : Tok?
+  mut context : Ctx
+  mut indented : Int32
 }
 
 ///|

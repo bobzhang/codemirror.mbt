@@ -31,9 +31,9 @@ priv struct Frame {
 }
 
 ///|
-pub struct State {
-  priv mut tokenize : Tok
-  priv stack : Array[Frame]
+struct State {
+  mut tokenize : Tok
+  stack : Array[Frame]
 }
 
 ///|

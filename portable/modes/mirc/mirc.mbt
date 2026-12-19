@@ -22,10 +22,10 @@ priv enum Phase {
 }
 
 ///|
-pub struct State {
-  priv mut phase : Phase
-  priv mut before_params : Bool
-  priv mut in_params : Bool
+struct State {
+  mut phase : Phase
+  mut before_params : Bool
+  mut in_params : Bool
 }
 
 ///|

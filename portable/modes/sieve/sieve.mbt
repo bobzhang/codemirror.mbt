@@ -7,9 +7,9 @@ priv enum Phase {
 }
 
 ///|
-pub struct State {
-  priv mut phase : Phase
-  priv mut depth : Int32
+struct State {
+  mut phase : Phase
+  mut depth : Int32
 }
 
 ///|

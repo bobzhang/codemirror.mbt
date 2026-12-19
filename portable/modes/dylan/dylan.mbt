@@ -6,8 +6,8 @@ priv enum Phase {
 }
 
 ///|
-pub struct State {
-  priv mut phase : Phase
+struct State {
+  mut phase : Phase
 }
 
 ///|
@@ -89,8 +89,8 @@ priv struct SymbolRun {
 }
 
 ///|
-pub struct TokenReader {
-  priv mut run : SymbolRun?
+struct TokenReader {
+  mut run : SymbolRun?
 }
 
 ///|

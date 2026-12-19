@@ -14,9 +14,9 @@ priv enum Phase {
 }
 
 ///|
-pub struct State {
-  priv conf : Config
-  priv mut phase : Phase
+struct State {
+  conf : Config
+  mut phase : Phase
 }
 
 ///|

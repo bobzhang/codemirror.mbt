@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "bobzhang/codemirror-lang/modes/r"
 
 import {
@@ -15,9 +15,7 @@ pub fn tokenize(String) -> Array[Array[@tokenizer.Span]]
 // Errors
 
 // Types and methods
-pub struct State {
-  // private fields
-}
+type State
 pub fn State::copy_for_editor(Self) -> Self
 pub fn State::indent_for_editor(Self, String, Int32) -> Int32?
 pub fn State::new() -> Self

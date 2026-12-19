@@ -38,9 +38,9 @@ priv enum Phase {
 }
 
 ///|
-pub struct State {
-  priv mut phase : Phase
-  priv mut line_start : Bool
+struct State {
+  mut phase : Phase
+  mut line_start : Bool
 }
 
 ///|

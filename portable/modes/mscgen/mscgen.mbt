@@ -10,11 +10,11 @@ pub(all) enum Dialect {
 }
 
 ///|
-pub struct State {
-  priv dialect : Dialect
-  priv attributes : Ref[Bool]
-  priv mut in_comment : Bool
-  priv mut in_string : Bool
+struct State {
+  dialect : Dialect
+  attributes : Ref[Bool]
+  mut in_comment : Bool
+  mut in_string : Bool
 }
 
 ///|

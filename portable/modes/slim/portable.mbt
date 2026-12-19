@@ -2,9 +2,9 @@
 /// An embedded filter reads one raw callback from its current physical line.
 /// A reader returns an end offset and a style. It can yield an empty token
 /// while changing its own state.
-pub struct Filter {
-  priv reader : (@tokenizer.Line) -> (Int32, Int32) -> (Int32, String?)
-  priv blank : (Int32) -> Unit
+struct Filter {
+  reader : (@tokenizer.Line) -> (Int32, Int32) -> (Int32, String?)
+  blank : (Int32) -> Unit
 }
 
 ///|
@@ -33,8 +33,8 @@ fn Embedded::reader(
 }
 
 ///|
-pub struct State {
-  priv model : SlimState[Embedded]
+struct State {
+  model : SlimState[Embedded]
 }
 
 ///|

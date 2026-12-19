@@ -27,8 +27,8 @@ priv enum Body {
 }
 
 ///|
-pub struct State {
-  priv mut continuation : Body?
+struct State {
+  mut continuation : Body?
 }
 
 ///|

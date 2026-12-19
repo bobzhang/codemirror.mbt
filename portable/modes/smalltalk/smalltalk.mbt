@@ -13,10 +13,10 @@ priv enum Phase {
 }
 
 ///|
-pub struct State {
-  priv mut phase : Phase
-  priv mut expect_variable : Bool
-  priv mut bracket_depth : Int32
+struct State {
+  mut phase : Phase
+  mut expect_variable : Bool
+  mut bracket_depth : Int32
 }
 
 ///|

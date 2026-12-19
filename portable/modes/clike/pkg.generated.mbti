@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "bobzhang/codemirror-lang/modes/clike"
 
 import {
@@ -39,9 +39,7 @@ pub(all) enum HookCall {
   Resume
 }
 
-pub struct State {
-  // private fields
-}
+type State
 pub fn State::at_top(Self) -> Bool
 pub fn State::copy_for_editor(Self) -> Self
 pub fn State::has_continuation(Self) -> Bool

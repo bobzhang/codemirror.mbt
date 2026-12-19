@@ -134,16 +134,16 @@ priv struct Context {
 }
 
 ///|
-pub struct State {
-  priv conf : XmlConfig
-  priv mut tokenize : Tokenizer
-  priv mut state : StateFn
-  priv mut indented : Int32
-  priv mut tag_name : String?
-  priv mut tag_start : Int32?
-  priv mut context : Context?
-  priv mut string_start_col : Int32
-  priv base_indent : Int32?
+struct State {
+  conf : XmlConfig
+  mut tokenize : Tokenizer
+  mut state : StateFn
+  mut indented : Int32
+  mut tag_name : String?
+  mut tag_start : Int32?
+  mut context : Context?
+  mut string_start_col : Int32
+  base_indent : Int32?
 }
 
 ///|

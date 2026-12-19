@@ -1,8 +1,8 @@
 ///|
 /// An embedded language reads raw tokens from the host's physical line. The
 /// line's virtual start includes any indentation hidden by the Pug filter.
-pub struct Filter {
-  priv read : (@tokenizer.Line, String?) -> (Int32, Int32) -> (Int32, String?)
+struct Filter {
+  read : (@tokenizer.Line, String?) -> (Int32, Int32) -> (Int32, String?)
 }
 
 ///|
@@ -15,8 +15,8 @@ pub fn Filter::new(
 }
 
 ///|
-pub struct State {
-  priv model : PugState[Filter]
+struct State {
+  model : PugState[Filter]
 }
 
 ///|

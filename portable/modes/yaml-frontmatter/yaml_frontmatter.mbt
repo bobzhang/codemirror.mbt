@@ -9,9 +9,9 @@ priv enum Section {
 }
 
 ///|
-pub struct Routing[Y] {
-  priv mut section : Section
-  priv mut yaml : Y?
+struct Routing[Y] {
+  mut section : Section
+  mut yaml : Y?
 }
 
 ///|
@@ -69,10 +69,10 @@ pub fn[Y, R] Routing::read(
 
 ///|
 /// A stateful body highlighter, with physical-line lookahead for SETEXT headings.
-pub struct BodyMode {
-  priv read : (@tokenizer.Line, String?) -> (Int32, Int32) -> (Int32, String?)
-  priv blank : (Int32) -> Unit
-  priv indent : (String, String?) -> Int32?
+struct BodyMode {
+  read : (@tokenizer.Line, String?) -> (Int32, Int32) -> (Int32, String?)
+  blank : (Int32) -> Unit
+  indent : (String, String?) -> Int32?
 }
 
 ///|
@@ -85,9 +85,9 @@ pub fn BodyMode::new(
 }
 
 ///|
-pub struct State {
-  priv routing : Routing[@yaml.State]
-  priv body : BodyMode
+struct State {
+  routing : Routing[@yaml.State]
+  body : BodyMode
 }
 
 ///|

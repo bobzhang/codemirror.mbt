@@ -19,12 +19,12 @@ priv struct Ctx {
 }
 
 ///|
-pub struct State {
-  priv cur_punc : Ref[String?]
-  priv mut string_quote : UInt16?
-  priv mut ctx : Ctx
-  priv mut indent : Int32
-  priv mut after_ident : Bool
+struct State {
+  cur_punc : Ref[String?]
+  mut string_quote : UInt16?
+  mut ctx : Ctx
+  mut indent : Int32
+  mut after_ident : Bool
 }
 
 ///|

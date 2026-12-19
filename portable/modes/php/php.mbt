@@ -1,8 +1,8 @@
 ///|
-pub struct State {
-  priv html : @htmlmixed.State
-  priv routing : Routing[@clike.State]
-  priv indent_unit : Int32
+struct State {
+  html : @htmlmixed.State
+  routing : Routing[@clike.State]
+  indent_unit : Int32
 }
 
 ///|

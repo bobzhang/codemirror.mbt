@@ -9,11 +9,11 @@ priv enum Phase {
 }
 
 ///|
-pub struct State {
-  priv mut phase : Phase
+struct State {
+  mut phase : Phase
   // Capture groups are emitted separately, including on a copied editor
   // state. Keep lengths because a client can replace the line between calls.
-  priv pending : Array[(Int32, String?)]
+  pending : Array[(Int32, String?)]
 }
 
 ///|

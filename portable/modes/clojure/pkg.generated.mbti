@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "bobzhang/codemirror-lang/modes/clojure"
 
 import {
@@ -13,9 +13,7 @@ pub fn tokenize(String, tab_size? : Int32) -> Array[Array[@tokenizer.Span]]
 // Errors
 
 // Types and methods
-pub struct State {
-  // private fields
-}
+type State
 pub fn State::copy_for_editor(Self) -> Self
 pub fn State::indentation(Self) -> Int32
 pub fn State::last_token(Self) -> String?

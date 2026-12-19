@@ -18,8 +18,8 @@ pub fn State::read_code_unit(
 }
 
 ///|
-pub struct State {
-  priv mut comment_line : Bool
+struct State {
+  mut comment_line : Bool
 }
 
 ///|

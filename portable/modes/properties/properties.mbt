@@ -24,10 +24,10 @@ pub fn State::position(self : State) -> String {
 }
 
 ///|
-pub struct State {
-  priv mut position : String
-  priv mut next_multiline : Bool
-  priv mut after_section : Bool
+struct State {
+  mut position : String
+  mut next_multiline : Bool
+  mut after_section : Bool
 }
 
 ///|

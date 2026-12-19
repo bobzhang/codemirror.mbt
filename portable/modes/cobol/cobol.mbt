@@ -24,8 +24,8 @@ let longest_source_word : Int32 = word_styles
   .fold(init=0, (n, word) => n.max(word.length() * 2))
 
 ///|
-pub struct State {
-  priv mut in_string : Bool
+struct State {
+  mut in_string : Bool
 }
 
 ///|

@@ -54,17 +54,17 @@ priv struct Conf {
 }
 
 ///|
-pub struct State {
-  priv conf : Conf
-  priv mut tokenize : Tok?
-  priv mut context : Ctx
-  priv mut indented : Int32
-  priv mut compiler_directive_indented : Int32
+struct State {
+  conf : Conf
+  mut tokenize : Tok?
+  mut context : Ctx
+  mut indented : Int32
+  mut compiler_directive_indented : Int32
   // TL-Verilog
-  priv tlv_indentation_style : Array[String]
-  priv mut tlv_code_active : Bool
-  priv mut tlv_next_indent : Int32
-  priv mut tlv_in_block_comment : Bool
+  tlv_indentation_style : Array[String]
+  mut tlv_code_active : Bool
+  mut tlv_next_indent : Int32
+  mut tlv_in_block_comment : Bool
 }
 
 ///|

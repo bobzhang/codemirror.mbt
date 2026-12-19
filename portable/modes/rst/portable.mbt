@@ -5,8 +5,8 @@ priv enum Inner {
 }
 
 ///|
-pub struct State {
-  priv base : Base[Inner]
+struct State {
+  base : Base[Inner]
 }
 
 ///|

@@ -1,8 +1,8 @@
 ///|
 /// Drive the Markdown parser with child states supplied by a host editor.
-pub struct HostState[T] {
-  priv engine : MdState[T]
-  priv mut lookahead : Lookahead?
+struct HostState[T] {
+  engine : MdState[T]
+  mut lookahead : Lookahead?
 }
 
 ///|

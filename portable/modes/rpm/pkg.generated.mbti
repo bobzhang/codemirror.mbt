@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "bobzhang/codemirror-lang/modes/rpm"
 
 import {
@@ -18,9 +18,7 @@ pub(all) enum Format {
   Changes
 }
 
-pub struct State {
-  // private fields
-}
+type State
 pub fn State::copy(Self) -> Self
 pub fn State::new(format? : Format) -> Self
 pub fn State::read_spec_for_editor(Self, String, Int32, Bool) -> (Int32, String?)

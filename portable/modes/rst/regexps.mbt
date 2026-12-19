@@ -20,9 +20,9 @@ priv struct NameRun {
 }
 
 ///|
-pub struct Names {
-  priv immutable : Bool
-  priv mut run : NameRun?
+struct Names {
+  immutable : Bool
+  mut run : NameRun?
 }
 
 ///|

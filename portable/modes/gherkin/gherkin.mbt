@@ -38,13 +38,13 @@ priv enum Argument {
 }
 
 ///|
-pub struct State {
-  priv mut argument : Argument
-  priv mut keyword_line : Bool
-  priv mut allow_background : Bool
-  priv mut allow_scenario : Bool
-  priv mut allow_steps : Bool
-  priv mut allow_placeholders : Bool
+struct State {
+  mut argument : Argument
+  mut keyword_line : Bool
+  mut allow_background : Bool
+  mut allow_scenario : Bool
+  mut allow_steps : Bool
+  mut allow_placeholders : Bool
 }
 
 ///|

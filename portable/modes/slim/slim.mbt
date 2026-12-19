@@ -100,17 +100,17 @@ priv struct Conf[T] {
 
 ///|
 /// Slim scanner with host-provided language states and filter readers.
-pub struct SlimState[T] {
-  priv conf : Conf[T]
-  priv html_state : T
-  priv mut ruby_state : T
-  priv mut sub_state : T?
-  priv mut stack : Stack[T]?
-  priv mut sub_offset : Int32
-  priv mut tokenize : Tok[T]
-  priv mut line : Tok[T]
-  priv mut indented : Int32
-  priv mut start_of_line : Bool
+struct SlimState[T] {
+  conf : Conf[T]
+  html_state : T
+  mut ruby_state : T
+  mut sub_state : T?
+  mut stack : Stack[T]?
+  mut sub_offset : Int32
+  mut tokenize : Tok[T]
+  mut line : Tok[T]
+  mut indented : Int32
+  mut start_of_line : Bool
 }
 
 ///|

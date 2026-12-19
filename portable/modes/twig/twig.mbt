@@ -8,11 +8,11 @@ let keywords : Set[String] = Set::from_array([
 ])
 
 ///|
-pub struct Grammar {
-  priv mut comment : Bool
-  priv mut closing : UInt16?
-  priv mut quote : UInt16?
-  priv mut value_after : Bool
+struct Grammar {
+  mut comment : Bool
+  mut closing : UInt16?
+  mut quote : UInt16?
+  mut value_after : Bool
 }
 
 ///|
@@ -216,8 +216,8 @@ pub fn Grammar::read_token(
 }
 
 ///|
-pub struct State {
-  priv template : @lexer.Template[Grammar]
+struct State {
+  template : @lexer.Template[Grammar]
 }
 
 ///|

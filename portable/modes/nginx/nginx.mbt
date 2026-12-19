@@ -35,9 +35,9 @@ priv enum Context {
 }
 
 ///|
-pub struct State {
-  priv mut phase : Phase
-  priv stack : Array[Context]
+struct State {
+  mut phase : Phase
+  stack : Array[Context]
 }
 
 ///|

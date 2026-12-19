@@ -7,12 +7,12 @@ priv enum Child {
 }
 
 ///|
-pub struct State {
-  priv html : @xml.State
-  priv routing : Routing
-  priv mut embedded : (Closing, Child)?
-  priv indent_unit : Int32
-  priv mut tags : Map[String, TagFactory]?
+struct State {
+  html : @xml.State
+  routing : Routing
+  mut embedded : (Closing, Child)?
+  indent_unit : Int32
+  mut tags : Map[String, TagFactory]?
 }
 
 ///|

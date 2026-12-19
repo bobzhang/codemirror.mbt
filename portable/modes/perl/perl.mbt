@@ -7,9 +7,9 @@ priv enum Tok {
 }
 
 ///|
-pub struct State {
-  priv mut tokenize : Tok
-  priv mut operator_barrier : Int32
+struct State {
+  mut tokenize : Tok
+  mut operator_barrier : Int32
 }
 
 ///|

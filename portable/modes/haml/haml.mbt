@@ -1,8 +1,8 @@
 ///|
-pub struct State {
-  priv routing : Routing
-  priv html : @htmlmixed.State
-  priv ruby : @ruby.State
+struct State {
+  routing : Routing
+  html : @htmlmixed.State
+  ruby : @ruby.State
 }
 
 ///|

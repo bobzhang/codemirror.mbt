@@ -11,11 +11,11 @@ priv enum Phase {
 }
 
 ///|
-pub struct State {
-  priv mut phase : Phase
+struct State {
+  mut phase : Phase
   // A malformed assignment leaves the directive flags for the next one.
-  priv mut same : Bool
-  priv mut include_rest : Bool
+  mut same : Bool
+  mut include_rest : Bool
 }
 
 ///|

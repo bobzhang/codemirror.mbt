@@ -31,9 +31,9 @@ priv enum Phase {
 }
 
 ///|
-pub struct State {
-  priv conf : @ttcn_vocab.Config
-  priv mut phase : Phase
+struct State {
+  conf : @ttcn_vocab.Config
+  mut phase : Phase
 }
 
 ///|

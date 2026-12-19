@@ -26,17 +26,17 @@ priv enum Tok {
 }
 
 ///|
-pub struct State {
-  priv indent_unit : Int32
-  priv mut tokenize : Tok
-  priv scopes : Array[String]
-  priv mut last_token : String?
-  priv mut leaving_expr : Bool
-  priv mut is_definition : Bool
-  priv mut nested_arrays : Int32
-  priv mut nested_comments : Int32
-  priv mut nested_generators : Int32
-  priv mut nested_parameters : Int32
+struct State {
+  indent_unit : Int32
+  mut tokenize : Tok
+  scopes : Array[String]
+  mut last_token : String?
+  mut leaving_expr : Bool
+  mut is_definition : Bool
+  mut nested_arrays : Int32
+  mut nested_comments : Int32
+  mut nested_generators : Int32
+  mut nested_parameters : Int32
 }
 
 ///|

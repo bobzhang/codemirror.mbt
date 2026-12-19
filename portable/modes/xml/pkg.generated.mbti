@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "bobzhang/codemirror-lang/modes/xml"
 
 import {
@@ -12,9 +12,7 @@ pub fn tokenize(String, options? : Map[String, @json.Json], tab_size? : Int32) -
 // Errors
 
 // Types and methods
-pub struct State {
-  // private fields
-}
+type State
 pub fn State::at_document_level(Self) -> Bool
 pub fn State::copy_for_editor(Self) -> Self
 pub fn State::element_starts_line(Self) -> Bool

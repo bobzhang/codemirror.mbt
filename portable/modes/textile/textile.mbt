@@ -61,13 +61,13 @@ priv enum M {
 }
 
 ///|
-pub struct State {
-  priv mut phrase_search : PhraseSearch?
-  priv mut mode : M
-  priv mut layout_type : String?
-  priv mut header : Int32?
+struct State {
+  mut phrase_search : PhraseSearch?
+  mut mode : M
+  mut layout_type : String?
+  mut header : Int32?
   /// Boolean flags by name (phrase modifiers, spanningLayout, ...).
-  priv flags : Map[String, Bool]
+  flags : Map[String, Bool]
 }
 
 ///|

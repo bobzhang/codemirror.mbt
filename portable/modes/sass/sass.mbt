@@ -8,14 +8,14 @@ priv enum Tok {
 }
 
 ///|
-pub struct State {
-  priv has : (@css.KeywordGroup, String) -> Bool
-  priv indent_unit : Int32
-  priv mut tokenizer : Tok
-  priv mut scopes : Array[Int32]
-  priv mut indent_count : Int32
-  priv mut cursor_half : Bool
-  priv mut prev_prop : String?
+struct State {
+  has : (@css.KeywordGroup, String) -> Bool
+  indent_unit : Int32
+  mut tokenizer : Tok
+  mut scopes : Array[Int32]
+  mut indent_count : Int32
+  mut cursor_half : Bool
+  mut prev_prop : String?
 }
 
 ///|
