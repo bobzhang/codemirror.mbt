@@ -75,26 +75,15 @@ fn names_after(word : StringView) -> Names {
 
 ///|
 fn is_value_type(word : StringView) -> Bool {
-  word
-  is ("i32"
-  | "i64"
-  | "f32"
-  | "f64"
-  | "v128"
-  | "i8"
-  | "i16"
-  | "funcref"
-  | "externref"
-  | "anyref"
-  | "eqref"
-  | "i31ref"
-  | "structref"
-  | "arrayref"
-  | "exnref"
-  | "nullref"
-  | "nullfuncref"
-  | "nullexternref")
+  value_types.contains(word)
 }
+
+///|
+let value_types : @syntax.WordSet = @syntax.WordSet::new([
+  "i32", "i64", "f32", "f64", "v128", "i8", "i16", "funcref", "externref", "anyref",
+  "eqref", "i31ref", "structref", "arrayref", "exnref", "nullref", "nullfuncref",
+  "nullexternref",
+])
 
 ///|
 /// Tokenize a block comment from `at`, at nesting `depth`. Returns the

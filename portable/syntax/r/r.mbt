@@ -136,86 +136,21 @@ fn raw(
 
 ///|
 fn builtin_function(word : StringView) -> Bool {
-  word
-  is ("c"
-  | "list"
-  | "vector"
-  | "matrix"
-  | "array"
-  | "data.frame"
-  | "factor"
-  | "print"
-  | "cat"
-  | "paste"
-  | "paste0"
-  | "sprintf"
-  | "format"
-  | "message"
-  | "warning"
-  | "stop"
-  | "return"
-  | "invisible"
-  | "library"
-  | "require"
-  | "length"
-  | "nchar"
-  | "names"
-  | "seq"
-  | "seq_len"
-  | "seq_along"
-  | "rep"
-  | "rev"
-  | "sort"
-  | "order"
-  | "unique"
-  | "sum"
-  | "mean"
-  | "max"
-  | "min"
-  | "abs"
-  | "sqrt"
-  | "exp"
-  | "log"
-  | "round"
-  | "is.null"
-  | "is.na"
-  | "identical"
-  | "which"
-  | "any"
-  | "all"
-  | "apply"
-  | "lapply"
-  | "sapply"
-  | "vapply"
-  | "mapply"
-  | "Map"
-  | "Reduce"
-  | "Filter"
-  | "do.call"
-  | "unlist"
-  | "head"
-  | "tail"
-  | "nrow"
-  | "ncol"
-  | "dim"
-  | "rbind"
-  | "cbind"
-  | "structure"
-  | "class"
-  | "inherits"
-  | "missing"
-  | "on.exit"
-  | "tryCatch"
-  | "quote"
-  | "bquote"
-  | "eval"
-  | "call"
-  | "parse"
-  | "deparse"
-  | "substitute"
-  | "match.arg"
-  | "setNames")
+  builtin_functions.contains(word)
 }
+
+///|
+let builtin_functions : @syntax.WordSet = @syntax.WordSet::new([
+  "c", "list", "vector", "matrix", "array", "data.frame", "factor", "print", "cat",
+  "paste", "paste0", "sprintf", "format", "message", "warning", "stop", "return",
+  "invisible", "library", "require", "length", "nchar", "names", "seq", "seq_len",
+  "seq_along", "rep", "rev", "sort", "order", "unique", "sum", "mean", "max", "min",
+  "abs", "sqrt", "exp", "log", "round", "is.null", "is.na", "identical", "which",
+  "any", "all", "apply", "lapply", "sapply", "vapply", "mapply", "Map", "Reduce",
+  "Filter", "do.call", "unlist", "head", "tail", "nrow", "ncol", "dim", "rbind",
+  "cbind", "structure", "class", "inherits", "missing", "on.exit", "tryCatch", "quote",
+  "bquote", "eval", "call", "parse", "deparse", "substitute", "match.arg", "setNames",
+])
 
 ///|
 /// What follows a name past spaces.
@@ -321,53 +256,32 @@ fn tokenize_line(
       }
       (re"^(?:[a-zA-Z]|\.[a-zA-Z._])[a-zA-Z0-9._]*" as s, after=rest) => {
         let end = at + s.length()
-        let tag = match s {
-          "if"
-          | "else"
-          | "repeat"
-          | "while"
-          | "function"
-          | "for"
-          | "in"
-          | "next"
-          | "break"
-          | "TRUE"
-          | "FALSE"
-          | "NULL"
-          | "NA"
-          | "NA_integer_"
-          | "NA_real_"
-          | "NA_complex_"
-          | "NA_character_"
-          | "Inf"
-          | "NaN" => {
-            function_keyword = s == "function"
-            keyword
+        let tag = if reserved_words.contains(s) {
+          function_keyword = s == "function"
+          keyword
+        } else {
+          // `pkg::name`: a qualifier.
+          if rest.has_prefix("::") {
+            let size = if rest.has_prefix(":::") { 3 } else { 2 }
+            sink.push(at, end + size, meta)
+            continue end + size, rest[size:]
           }
-          _ => {
-            // `pkg::name`: a qualifier.
-            if rest.has_prefix("::") {
-              let size = if rest.has_prefix(":::") { 3 } else { 2 }
-              sink.push(at, end + size, meta)
-              continue end + size, rest[size:]
-            }
-            let field = at > 0 && line[at - 1] is ('$' | '@')
-            match follow(rest) {
-              Call =>
-                if builtin_function(s) {
-                  function.add(Builtin)
-                } else {
-                  function
-                }
-              _ if field => property
-              _ if parameters is Some(p) && depth == p =>
-                variable.add(Declaration)
-              FunctionAssignment(_) if depth == 0 => function.add(Declaration)
-              Assignment | Equals if depth == 0 => variable.add(Declaration)
-              // A named argument, whose value may be a function.
-              Equals | FunctionAssignment(equals=true) => attribute
-              _ => variable
-            }
+          let field = at > 0 && line[at - 1] is ('$' | '@')
+          match follow(rest) {
+            Call =>
+              if builtin_function(s) {
+                function.add(Builtin)
+              } else {
+                function
+              }
+            _ if field => property
+            _ if parameters is Some(p) && depth == p =>
+              variable.add(Declaration)
+            FunctionAssignment(_) if depth == 0 => function.add(Declaration)
+            Assignment | Equals if depth == 0 => variable.add(Declaration)
+            // A named argument, whose value may be a function.
+            Equals | FunctionAssignment(equals=true) => attribute
+            _ => variable
           }
         }
         sink.push(at, end, tag)
@@ -414,3 +328,11 @@ fn tokenize_line(
   }
   Code
 }
+
+///|
+/// The reserved words and constants, which highlight as keywords.
+let reserved_words : @syntax.WordSet = @syntax.WordSet::new([
+  "if", "else", "repeat", "while", "function", "for", "in", "next", "break", "TRUE",
+  "FALSE", "NULL", "NA", "NA_integer_", "NA_real_", "NA_complex_", "NA_character_",
+  "Inf", "NaN",
+])

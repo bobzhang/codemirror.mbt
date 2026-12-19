@@ -47,149 +47,48 @@ let constant : @syntax.Tag = variable.add(Builtin).add(Readonly)
 
 ///|
 fn is_keyword(word : StringView) -> Bool {
-  word
-  is ("break"
-  | "case"
-  | "catch"
-  | "classdef"
-  | "continue"
-  | "do"
-  | "else"
-  | "elseif"
-  | "end"
-  | "end_try_catch"
-  | "end_unwind_protect"
-  | "endclassdef"
-  | "endenumeration"
-  | "endevents"
-  | "endfor"
-  | "endfunction"
-  | "endif"
-  | "endmethods"
-  | "endparfor"
-  | "endproperties"
-  | "endswitch"
-  | "endwhile"
-  | "enumeration"
-  | "events"
-  | "for"
-  | "function"
-  | "global"
-  | "if"
-  | "methods"
-  | "otherwise"
-  | "parfor"
-  | "persistent"
-  | "pkg"
-  | "properties"
-  | "return"
-  | "switch"
-  | "try"
-  | "until"
-  | "unwind_protect"
-  | "unwind_protect_cleanup"
-  | "while")
+  keywords.contains(word)
 }
+
+///|
+let keywords : @syntax.WordSet = @syntax.WordSet::new([
+  "break", "case", "catch", "classdef", "continue", "do", "else", "elseif", "end",
+  "end_try_catch", "end_unwind_protect", "endclassdef", "endenumeration", "endevents",
+  "endfor", "endfunction", "endif", "endmethods", "endparfor", "endproperties", "endswitch",
+  "endwhile", "enumeration", "events", "for", "function", "global", "if", "methods",
+  "otherwise", "parfor", "persistent", "pkg", "properties", "return", "switch", "try",
+  "until", "unwind_protect", "unwind_protect_cleanup", "while",
+])
 
 ///|
 /// Functions the language provides (a common subset), or constants.
 fn builtin(word : StringView) -> @syntax.Tag? {
-  match word {
-    "NaN" | "nan" | "Inf" | "inf" | "NA" => Some(number)
-    "pi"
-    | "eps"
-    | "true"
-    | "false"
-    | "realmax"
-    | "realmin"
-    | "intmax"
-    | "intmin" => Some(constant)
-    "abs"
-    | "acos"
-    | "all"
-    | "any"
-    | "arrayfun"
-    | "asin"
-    | "atan"
-    | "atan2"
-    | "ceil"
-    | "cell"
-    | "cellfun"
-    | "clear"
-    | "cos"
-    | "cosh"
-    | "cov"
-    | "cumsum"
-    | "det"
-    | "diag"
-    | "disp"
-    | "eig"
-    | "error"
-    | "eval"
-    | "exp"
-    | "expm"
-    | "eye"
-    | "fft"
-    | "find"
-    | "fliplr"
-    | "flipud"
-    | "floor"
-    | "fprintf"
-    | "grid"
-    | "ifft"
-    | "input"
-    | "inv"
-    | "isempty"
-    | "ismember"
-    | "isnan"
-    | "length"
-    | "legend"
-    | "linspace"
-    | "log"
-    | "log10"
-    | "logm"
-    | "max"
-    | "mean"
-    | "mesh"
-    | "meshgrid"
-    | "min"
-    | "mod"
-    | "norm"
-    | "num2str"
-    | "numel"
-    | "ones"
-    | "plot"
-    | "printf"
-    | "prod"
-    | "rand"
-    | "rank"
-    | "rem"
-    | "repmat"
-    | "reshape"
-    | "round"
-    | "sign"
-    | "sin"
-    | "sinh"
-    | "size"
-    | "sort"
-    | "sprintf"
-    | "sqrt"
-    | "sqrtm"
-    | "std"
-    | "strcat"
-    | "struct"
-    | "sum"
-    | "tan"
-    | "text"
-    | "title"
-    | "trace"
-    | "warning"
-    | "xlabel"
-    | "ylabel"
-    | "zeros" => Some(function.add(Builtin))
-    _ => None
-  }
+  builtins.get(word)
 }
+
+///|
+let builtins : @syntax.WordMap[@syntax.Tag] = @syntax.WordMap::new([
+  (["NaN", "nan", "Inf", "inf", "NA"], number),
+  (
+    ["pi", "eps", "true", "false", "realmax", "realmin", "intmax", "intmin"],
+    constant,
+  ),
+  (
+    [
+      "abs", "acos", "all", "any", "arrayfun", "asin", "atan", "atan2", "ceil", "cell",
+      "cellfun", "clear", "cos", "cosh", "cov", "cumsum", "det", "diag", "disp",
+      "eig", "error", "eval", "exp", "expm", "eye", "fft", "find", "fliplr", "flipud",
+      "floor", "fprintf", "grid", "ifft", "input", "inv", "isempty", "ismember",
+      "isnan", "length", "legend", "linspace", "log", "log10", "logm", "max", "mean",
+      "mesh", "meshgrid", "min", "mod", "norm", "num2str", "numel", "ones", "plot",
+      "printf", "prod", "rand", "rank", "rem", "repmat", "reshape", "round", "sign",
+      "sin", "sinh", "size", "sort", "sprintf", "sqrt", "sqrtm", "std", "strcat",
+      "struct", "sum", "tan", "text", "title", "trace", "warning", "xlabel", "ylabel",
+      "zeros",
+    ],
+    function.add(Builtin),
+  ),
+])
 
 ///|
 /// Where a line stands on a block comment marker: `1` for a line of only

@@ -1,224 +1,48 @@
 ///|
 /// The Prelude's types, classes and constructors.
 fn builtin_type(word : StringView) -> Bool {
-  word
-  is ("Applicative"
-  | "Bool"
-  | "Bounded"
-  | "Char"
-  | "Double"
-  | "EQ"
-  | "Either"
-  | "Enum"
-  | "Eq"
-  | "False"
-  | "FilePath"
-  | "Float"
-  | "Floating"
-  | "Fractional"
-  | "Functor"
-  | "GT"
-  | "IO"
-  | "IOError"
-  | "Int"
-  | "Integer"
-  | "Integral"
-  | "Just"
-  | "LT"
-  | "Left"
-  | "Maybe"
-  | "Monad"
-  | "Nothing"
-  | "Num"
-  | "Ord"
-  | "Ordering"
-  | "Rational"
-  | "Read"
-  | "ReadS"
-  | "Real"
-  | "RealFloat"
-  | "RealFrac"
-  | "Right"
-  | "Show"
-  | "ShowS"
-  | "String"
-  | "True")
+  builtin_types.contains(word)
 }
+
+///|
+let builtin_types : @syntax.WordSet = @syntax.WordSet::new([
+  "Applicative", "Bool", "Bounded", "Char", "Double", "EQ", "Either", "Enum", "Eq",
+  "False", "FilePath", "Float", "Floating", "Fractional", "Functor", "GT", "IO",
+  "IOError", "Int", "Integer", "Integral", "Just", "LT", "Left", "Maybe", "Monad",
+  "Nothing", "Num", "Ord", "Ordering", "Rational", "Read", "ReadS", "Real", "RealFloat",
+  "RealFrac", "Right", "Show", "ShowS", "String", "True",
+])
 
 ///|
 /// The Prelude's functions.
 fn builtin_function(word : StringView) -> Bool {
-  word
-  is ("abs"
-  | "acos"
-  | "acosh"
-  | "all"
-  | "and"
-  | "any"
-  | "appendFile"
-  | "asTypeOf"
-  | "asin"
-  | "asinh"
-  | "atan"
-  | "atan2"
-  | "atanh"
-  | "break"
-  | "catch"
-  | "ceiling"
-  | "compare"
-  | "concat"
-  | "concatMap"
-  | "const"
-  | "cos"
-  | "cosh"
-  | "curry"
-  | "cycle"
-  | "decodeFloat"
-  | "div"
-  | "divMod"
-  | "drop"
-  | "dropWhile"
-  | "either"
-  | "elem"
-  | "encodeFloat"
-  | "enumFrom"
-  | "enumFromThen"
-  | "enumFromThenTo"
-  | "enumFromTo"
-  | "error"
-  | "even"
-  | "exp"
-  | "exponent"
-  | "fail"
-  | "filter"
-  | "flip"
-  | "floatDigits"
-  | "floatRadix"
-  | "floatRange"
-  | "floor"
-  | "fmap"
-  | "foldl"
-  | "foldl1"
-  | "foldr"
-  | "foldr1"
-  | "fromEnum"
-  | "fromInteger"
-  | "fromIntegral"
-  | "fromRational"
-  | "fst"
-  | "gcd"
-  | "getChar"
-  | "getContents"
-  | "getLine"
-  | "head"
-  | "id"
-  | "init"
-  | "interact"
-  | "ioError"
-  | "isDenormalized"
-  | "isIEEE"
-  | "isInfinite"
-  | "isNaN"
-  | "isNegativeZero"
-  | "iterate"
-  | "last"
-  | "lcm"
-  | "length"
-  | "lex"
-  | "lines"
-  | "log"
-  | "logBase"
-  | "lookup"
-  | "map"
-  | "mapM"
-  | "mapM_"
-  | "max"
-  | "maximum"
-  | "maybe"
-  | "min"
-  | "minimum"
-  | "mod"
-  | "negate"
-  | "not"
-  | "notElem"
-  | "null"
-  | "odd"
-  | "or"
-  | "pred"
-  | "print"
-  | "product"
-  | "properFraction"
-  | "pure"
-  | "putChar"
-  | "putStr"
-  | "putStrLn"
-  | "quot"
-  | "quotRem"
-  | "read"
-  | "readFile"
-  | "readIO"
-  | "readList"
-  | "readLn"
-  | "readParen"
-  | "reads"
-  | "readsPrec"
-  | "realToFrac"
-  | "recip"
-  | "rem"
-  | "repeat"
-  | "replicate"
-  | "return"
-  | "reverse"
-  | "round"
-  | "scaleFloat"
-  | "scanl"
-  | "scanl1"
-  | "scanr"
-  | "scanr1"
-  | "seq"
-  | "sequence"
-  | "sequence_"
-  | "show"
-  | "showChar"
-  | "showList"
-  | "showParen"
-  | "showString"
-  | "shows"
-  | "showsPrec"
-  | "significand"
-  | "signum"
-  | "sin"
-  | "sinh"
-  | "snd"
-  | "span"
-  | "splitAt"
-  | "sqrt"
-  | "subtract"
-  | "succ"
-  | "sum"
-  | "tail"
-  | "take"
-  | "takeWhile"
-  | "tan"
-  | "tanh"
-  | "toEnum"
-  | "toInteger"
-  | "toRational"
-  | "truncate"
-  | "uncurry"
-  | "unlines"
-  | "until"
-  | "unwords"
-  | "unzip"
-  | "unzip3"
-  | "userError"
-  | "words"
-  | "writeFile"
-  | "zip"
-  | "zip3"
-  | "zipWith"
-  | "zipWith3")
+  builtin_functions.contains(word)
 }
+
+///|
+let builtin_functions : @syntax.WordSet = @syntax.WordSet::new([
+  "abs", "acos", "acosh", "all", "and", "any", "appendFile", "asTypeOf", "asin",
+  "asinh", "atan", "atan2", "atanh", "break", "catch", "ceiling", "compare", "concat",
+  "concatMap", "const", "cos", "cosh", "curry", "cycle", "decodeFloat", "div", "divMod",
+  "drop", "dropWhile", "either", "elem", "encodeFloat", "enumFrom", "enumFromThen",
+  "enumFromThenTo", "enumFromTo", "error", "even", "exp", "exponent", "fail", "filter",
+  "flip", "floatDigits", "floatRadix", "floatRange", "floor", "fmap", "foldl", "foldl1",
+  "foldr", "foldr1", "fromEnum", "fromInteger", "fromIntegral", "fromRational", "fst",
+  "gcd", "getChar", "getContents", "getLine", "head", "id", "init", "interact", "ioError",
+  "isDenormalized", "isIEEE", "isInfinite", "isNaN", "isNegativeZero", "iterate",
+  "last", "lcm", "length", "lex", "lines", "log", "logBase", "lookup", "map", "mapM",
+  "mapM_", "max", "maximum", "maybe", "min", "minimum", "mod", "negate", "not", "notElem",
+  "null", "odd", "or", "pred", "print", "product", "properFraction", "pure", "putChar",
+  "putStr", "putStrLn", "quot", "quotRem", "read", "readFile", "readIO", "readList",
+  "readLn", "readParen", "reads", "readsPrec", "realToFrac", "recip", "rem", "repeat",
+  "replicate", "return", "reverse", "round", "scaleFloat", "scanl", "scanl1", "scanr",
+  "scanr1", "seq", "sequence", "sequence_", "show", "showChar", "showList", "showParen",
+  "showString", "shows", "showsPrec", "significand", "signum", "sin", "sinh", "snd",
+  "span", "splitAt", "sqrt", "subtract", "succ", "sum", "tail", "take", "takeWhile",
+  "tan", "tanh", "toEnum", "toInteger", "toRational", "truncate", "uncurry", "unlines",
+  "until", "unwords", "unzip", "unzip3", "userError", "words", "writeFile", "zip",
+  "zip3", "zipWith", "zipWith3",
+])
 
 ///|
 /// The Prelude's values that are not functions.

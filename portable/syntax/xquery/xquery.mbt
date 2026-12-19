@@ -88,38 +88,16 @@ let invalid : @syntax.Tag = @syntax.Tag::new(Invalid)
 /// Keywords that take parentheses without being calls: `if (`,
 /// `element()`, `map {`.
 fn is_syntax_with_parens(word : StringView) -> Bool {
-  word
-  is ("if"
-  | "switch"
-  | "typeswitch"
-  | "element"
-  | "attribute"
-  | "text"
-  | "node"
-  | "item"
-  | "document-node"
-  | "namespace-node"
-  | "comment"
-  | "processing-instruction"
-  | "schema-attribute"
-  | "schema-element"
-  | "array"
-  | "map"
-  | "function"
-  | "empty-sequence"
-  | "return"
-  | "satisfies"
-  | "where"
-  | "in"
-  | "and"
-  | "or"
-  | "then"
-  | "else"
-  | "case"
-  | "default"
-  | "catch"
-  | "try")
+  syntax_with_parens_words.contains(word)
 }
+
+///|
+let syntax_with_parens_words : @syntax.WordSet = @syntax.WordSet::new([
+  "if", "switch", "typeswitch", "element", "attribute", "text", "node", "item", "document-node",
+  "namespace-node", "comment", "processing-instruction", "schema-attribute", "schema-element",
+  "array", "map", "function", "empty-sequence", "return", "satisfies", "where", "in",
+  "and", "or", "then", "else", "case", "default", "catch", "try",
+])
 
 ///|
 /// What the next name or variable means.

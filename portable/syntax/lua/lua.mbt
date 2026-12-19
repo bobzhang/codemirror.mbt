@@ -93,53 +93,28 @@ fn is_keyword(word : StringView) -> Bool {
 ///|
 /// Names the standard library provides, or `None`.
 fn builtin(word : StringView) -> @syntax.Tag? {
-  match word {
-    "assert"
-    | "collectgarbage"
-    | "dofile"
-    | "error"
-    | "getmetatable"
-    | "ipairs"
-    | "load"
-    | "loadfile"
-    | "loadstring"
-    | "next"
-    | "pairs"
-    | "pcall"
-    | "print"
-    | "rawequal"
-    | "rawget"
-    | "rawlen"
-    | "rawset"
-    | "require"
-    | "select"
-    | "setmetatable"
-    | "tonumber"
-    | "tostring"
-    | "type"
-    | "unpack"
-    | "warn"
-    | "xpcall"
-    | "getfenv"
-    | "setfenv"
-    | "module" => Some(function.add(Builtin))
-    "coroutine"
-    | "debug"
-    | "io"
-    | "math"
-    | "os"
-    | "package"
-    | "string"
-    | "table"
-    | "utf8"
-    | "bit32"
-    | "_G"
-    | "_ENV"
-    | "_VERSION"
-    | "self" => Some(variable.add(Builtin))
-    _ => None
-  }
+  builtins.get(word)
 }
+
+///|
+let builtins : @syntax.WordMap[@syntax.Tag] = @syntax.WordMap::new([
+  (
+    [
+      "assert", "collectgarbage", "dofile", "error", "getmetatable", "ipairs", "load",
+      "loadfile", "loadstring", "next", "pairs", "pcall", "print", "rawequal", "rawget",
+      "rawlen", "rawset", "require", "select", "setmetatable", "tonumber", "tostring",
+      "type", "unpack", "warn", "xpcall", "getfenv", "setfenv", "module",
+    ],
+    function.add(Builtin),
+  ),
+  (
+    [
+      "coroutine", "debug", "io", "math", "os", "package", "string", "table", "utf8",
+      "bit32", "_G", "_ENV", "_VERSION", "self",
+    ],
+    variable.add(Builtin),
+  ),
+])
 
 ///|
 /// Whether a call follows: `f(`, `f"..."`, `f'...'`, `f{` or `f[[`.

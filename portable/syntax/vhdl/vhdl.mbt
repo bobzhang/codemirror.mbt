@@ -99,195 +99,84 @@ priv enum Expect {
 ///|
 /// `w` is lowercase.
 fn word(w : StringView) -> Word {
-  match w {
-    "entity"
-    | "architecture"
-    | "component"
-    | "package"
-    | "configuration"
-    | "type"
-    | "subtype" => Key(TypeName)
-    "function" | "procedure" => Key(FunctionName)
-    "signal" | "variable" | "file" | "alias" | "attribute" =>
-      Key(Declaration(fixed=false))
-    "constant" => Key(Declaration(fixed=true))
-    "for" => Key(LoopVar)
-    "of" | "return" | "is" | "body" => Key(TypeRef)
-    "in"
-    | "out"
-    | "inout"
-    | "buffer"
-    | "linkage"
-    | "shared"
-    | "pure"
-    | "impure" => Keep
-    "abs"
-    | "and"
-    | "mod"
-    | "nand"
-    | "nor"
-    | "not"
-    | "or"
-    | "rem"
-    | "rol"
-    | "ror"
-    | "sla"
-    | "sll"
-    | "sra"
-    | "srl"
-    | "xnor"
-    | "xor" => Op
-    "access"
-    | "after"
-    | "all"
-    | "array"
-    | "assert"
-    | "assume"
-    | "assume_guarantee"
-    | "begin"
-    | "block"
-    | "bus"
-    | "case"
-    | "context"
-    | "cover"
-    | "default"
-    | "disconnect"
-    | "downto"
-    | "else"
-    | "elsif"
-    | "end"
-    | "exit"
-    | "fairness"
-    | "force"
-    | "generate"
-    | "generic"
-    | "group"
-    | "guarded"
-    | "if"
-    | "inertial"
-    | "label"
-    | "library"
-    | "literal"
-    | "loop"
-    | "map"
-    | "new"
-    | "next"
-    | "null"
-    | "on"
-    | "open"
-    | "others"
-    | "parameter"
-    | "port"
-    | "postponed"
-    | "process"
-    | "property"
-    | "protected"
-    | "range"
-    | "record"
-    | "register"
-    | "reject"
-    | "release"
-    | "report"
-    | "restrict"
-    | "restrict_guarantee"
-    | "select"
-    | "sequence"
-    | "severity"
-    | "strong"
-    | "then"
-    | "to"
-    | "transport"
-    | "unaffected"
-    | "units"
-    | "until"
-    | "use"
-    | "vmode"
-    | "vprop"
-    | "vunit"
-    | "wait"
-    | "when"
-    | "while"
-    | "with" => Key(Nothing)
-    _ => Plain
-  }
+  words.get(w).unwrap_or(Plain)
 }
+
+///|
+let words : @syntax.WordMap[Word] = @syntax.WordMap::new([
+  (
+    [
+      "entity", "architecture", "component", "package", "configuration", "type",
+      "subtype",
+    ],
+    Key(TypeName),
+  ),
+  (["function", "procedure"], Key(FunctionName)),
+  (
+    ["signal", "variable", "file", "alias", "attribute"],
+    Key(Declaration(fixed=false)),
+  ),
+  (["constant"], Key(Declaration(fixed=true))),
+  (["for"], Key(LoopVar)),
+  (["of", "return", "is", "body"], Key(TypeRef)),
+  (
+    ["in", "out", "inout", "buffer", "linkage", "shared", "pure", "impure"],
+    Keep,
+  ),
+  (
+    [
+      "abs", "and", "mod", "nand", "nor", "not", "or", "rem", "rol", "ror", "sla",
+      "sll", "sra", "srl", "xnor", "xor",
+    ],
+    Op,
+  ),
+  (
+    [
+      "access", "after", "all", "array", "assert", "assume", "assume_guarantee",
+      "begin", "block", "bus", "case", "context", "cover", "default", "disconnect",
+      "downto", "else", "elsif", "end", "exit", "fairness", "force", "generate",
+      "generic", "group", "guarded", "if", "inertial", "label", "library", "literal",
+      "loop", "map", "new", "next", "null", "on", "open", "others", "parameter",
+      "port", "postponed", "process", "property", "protected", "range", "record",
+      "register", "reject", "release", "report", "restrict", "restrict_guarantee",
+      "select", "sequence", "severity", "strong", "then", "to", "transport", "unaffected",
+      "units", "until", "use", "vmode", "vprop", "vunit", "wait", "when", "while",
+      "with",
+    ],
+    Key(Nothing),
+  ),
+])
 
 ///|
 /// Types of the `std` and `ieee` libraries. `w` is lowercase.
 fn is_builtin_type(w : StringView) -> Bool {
-  w
-  is ("bit"
-  | "bit_vector"
-  | "boolean"
-  | "boolean_vector"
-  | "character"
-  | "integer"
-  | "integer_vector"
-  | "natural"
-  | "positive"
-  | "real"
-  | "real_vector"
-  | "string"
-  | "time"
-  | "time_vector"
-  | "delay_length"
-  | "severity_level"
-  | "file_open_kind"
-  | "file_open_status"
-  | "std_logic"
-  | "std_logic_vector"
-  | "std_ulogic"
-  | "std_ulogic_vector"
-  | "signed"
-  | "unsigned"
-  | "sfixed"
-  | "ufixed"
-  | "float"
-  | "line"
-  | "text")
+  builtin_types.contains(w)
 }
+
+///|
+let builtin_types : @syntax.WordSet = @syntax.WordSet::new([
+  "bit", "bit_vector", "boolean", "boolean_vector", "character", "integer", "integer_vector",
+  "natural", "positive", "real", "real_vector", "string", "time", "time_vector",
+  "delay_length", "severity_level", "file_open_kind", "file_open_status", "std_logic",
+  "std_logic_vector", "std_ulogic", "std_ulogic_vector", "signed", "unsigned", "sfixed",
+  "ufixed", "float", "line", "text",
+])
 
 ///|
 /// Functions of the `std` and `ieee` libraries. `w` is lowercase.
 fn is_builtin_function(w : StringView) -> Bool {
-  w
-  is ("rising_edge"
-  | "falling_edge"
-  | "to_integer"
-  | "to_unsigned"
-  | "to_signed"
-  | "to_stdlogicvector"
-  | "to_stdulogicvector"
-  | "to_bitvector"
-  | "to_bit"
-  | "to_x01"
-  | "to_01"
-  | "is_x"
-  | "resize"
-  | "shift_left"
-  | "shift_right"
-  | "rotate_left"
-  | "rotate_right"
-  | "std_match"
-  | "to_string"
-  | "to_hstring"
-  | "to_ostring"
-  | "to_real"
-  | "minimum"
-  | "maximum"
-  | "readline"
-  | "writeline"
-  | "read"
-  | "write"
-  | "endfile"
-  | "file_open"
-  | "file_close"
-  | "deallocate"
-  | "conv_integer"
-  | "conv_std_logic_vector"
-  | "conv_unsigned"
-  | "conv_signed")
+  builtin_functions.contains(w)
 }
+
+///|
+let builtin_functions : @syntax.WordSet = @syntax.WordSet::new([
+  "rising_edge", "falling_edge", "to_integer", "to_unsigned", "to_signed", "to_stdlogicvector",
+  "to_stdulogicvector", "to_bitvector", "to_bit", "to_x01", "to_01", "is_x", "resize",
+  "shift_left", "shift_right", "rotate_left", "rotate_right", "std_match", "to_string",
+  "to_hstring", "to_ostring", "to_real", "minimum", "maximum", "readline", "writeline",
+  "read", "write", "endfile", "file_open", "file_close", "deallocate", "conv_integer",
+  "conv_std_logic_vector", "conv_unsigned", "conv_signed",
+])
 
 ///|
 /// Constants of the `std` library. `w` is lowercase.

@@ -140,6 +140,14 @@ type TokenizerState
 pub fn TokenizerState::to_string(Self) -> String
 pub impl Show for TokenizerState
 
+type WordMap[V]
+pub fn[V] WordMap::get(Self[V], StringView) -> V?
+pub fn[V] WordMap::new(ReadOnlyArray[(ReadOnlyArray[String], V)]) -> Self[V]
+
+type WordSet
+pub fn WordSet::contains(Self, StringView) -> Bool
+pub fn WordSet::new(ReadOnlyArray[String]) -> Self
+
 // Type aliases
 
 // Traits

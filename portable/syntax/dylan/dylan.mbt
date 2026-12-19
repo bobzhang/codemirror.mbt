@@ -79,103 +79,56 @@ priv enum Kind {
 
 ///|
 fn definition_kind(word : StringView) -> Kind? {
-  match word {
-    "class"
-    | "C-struct"
-    | "C-union"
-    | "C-subtype"
-    | "C-mapped-subtype"
-    | "C-pointer-type" => Some(Class)
-    "method"
-    | "function"
-    | "generic"
-    | "macro"
-    | "C-function"
-    | "C-callable-wrapper" => Some(Callable)
-    "constant" => Some(Constant)
-    "variable" | "domain" | "table" | "C-variable" | "C-address" =>
-      Some(Binding)
-    "library" | "module" => Some(Namespace)
-    "interface" => Some(Unnamed)
-    _ => None
-  }
+  definition_kinds.get(word)
 }
+
+///|
+let definition_kinds : @syntax.WordMap[Kind] = @syntax.WordMap::new([
+  (
+    [
+      "class", "C-struct", "C-union", "C-subtype", "C-mapped-subtype", "C-pointer-type",
+    ],
+    Class,
+  ),
+  (
+    [
+      "method", "function", "generic", "macro", "C-function", "C-callable-wrapper",
+    ],
+    Callable,
+  ),
+  (["constant"], Constant),
+  (["variable", "domain", "table", "C-variable", "C-address"], Binding),
+  (["library", "module"], Namespace),
+  (["interface"], Unnamed),
+])
 
 ///|
 /// Words that may stand between `define` and the definition word.
 fn is_adjective(word : StringView) -> Bool {
-  word
-  is ("sealed"
-  | "open"
-  | "abstract"
-  | "concrete"
-  | "primary"
-  | "free"
-  | "inline"
-  | "inline-only"
-  | "not-inline"
-  | "may-inline"
-  | "default-inline"
-  | "dynamic"
-  | "sideways"
-  | "thread"
-  | "virtual"
-  | "each-subclass"
-  | "instance"
-  | "class"
-  | "constant"
-  | "required")
+  adjectives.contains(word)
 }
 
 ///|
+let adjectives : @syntax.WordSet = @syntax.WordSet::new([
+  "sealed", "open", "abstract", "concrete", "primary", "free", "inline", "inline-only",
+  "not-inline", "may-inline", "default-inline", "dynamic", "sideways", "thread",
+  "virtual", "each-subclass", "instance", "class", "constant", "required",
+])
+
+///|
 fn is_keyword(word : StringView) -> Bool {
-  word
-  is ("define"
-  | "end"
-  | "if"
-  | "block"
-  | "begin"
-  | "method"
-  | "case"
-  | "for"
-  | "select"
-  | "when"
-  | "unless"
-  | "until"
-  | "while"
-  | "iterate"
-  | "profiling"
-  | "dynamic-bind"
-  | "finally"
-  | "exception"
-  | "cleanup"
-  | "else"
-  | "elseif"
-  | "afterwards"
-  | "above"
-  | "below"
-  | "by"
-  | "from"
-  | "handler"
-  | "in"
-  | "instance"
-  | "let"
-  | "local"
-  | "otherwise"
-  | "slot"
-  | "subclass"
-  | "then"
-  | "to"
-  | "keyed-by"
-  | "virtual"
-  | "use"
-  | "export"
-  | "create"
-  | "import"
-  | "exclude"
-  | "rename"
-  | "prefix")
+  keywords.contains(word)
 }
+
+///|
+let keywords : @syntax.WordSet = @syntax.WordSet::new([
+  "define", "end", "if", "block", "begin", "method", "case", "for", "select", "when",
+  "unless", "until", "while", "iterate", "profiling", "dynamic-bind", "finally",
+  "exception", "cleanup", "else", "elseif", "afterwards", "above", "below", "by",
+  "from", "handler", "in", "instance", "let", "local", "otherwise", "slot", "subclass",
+  "then", "to", "keyed-by", "virtual", "use", "export", "create", "import", "exclude",
+  "rename", "prefix",
+])
 
 ///|
 fn is_signaling(word : StringView) -> Bool {

@@ -61,55 +61,32 @@ priv enum Expect {
 /// The tag of a word, from its lowercase form, and what it makes the next
 /// name mean; `None` for a word not in the vocabulary.
 fn word_tag(word : StringView) -> (@syntax.Tag, Expect)? {
-  match word {
-    "function_block" => Some((keyword, BlockName))
-    "term" | "ruleblock" => Some((keyword, Defined))
-    "end_function_block"
-    | "var_input"
-    | "var_output"
-    | "var"
-    | "end_var"
-    | "fuzzify"
-    | "end_fuzzify"
-    | "defuzzify"
-    | "end_defuzzify"
-    | "end_ruleblock"
-    | "method"
-    | "accu"
-    | "act"
-    | "rule"
-    | "if"
-    | "then"
-    | "is"
-    | "and"
-    | "or"
-    | "not"
-    | "with"
-    | "default"
-    | "range"
-    | "nc"
-    | "true"
-    | "false" => Some((keyword, Nothing))
-    "real" => Some((type_.add(Builtin), Nothing))
-    // Defuzzification, accumulation and activation methods.
-    "nan"
-    | "min"
-    | "max"
-    | "cog"
-    | "cogs"
-    | "coa"
-    | "boa"
-    | "lm"
-    | "rm"
-    | "mm"
-    | "prod"
-    | "bdif"
-    | "asum"
-    | "bsum"
-    | "nsum" => Some((constant, Nothing))
-    _ => None
-  }
+  word_tags.get(word)
 }
+
+///|
+let word_tags : @syntax.WordMap[(@syntax.Tag, Expect)] = @syntax.WordMap::new([
+  (["function_block"], (keyword, BlockName)),
+  (["term", "ruleblock"], (keyword, Defined)),
+  (
+    [
+      "end_function_block", "var_input", "var_output", "var", "end_var", "fuzzify",
+      "end_fuzzify", "defuzzify", "end_defuzzify", "end_ruleblock", "method", "accu",
+      "act", "rule", "if", "then", "is", "and", "or", "not", "with", "default", "range",
+      "nc", "true", "false",
+    ],
+    (keyword, Nothing),
+  ),
+  (["real"], (type_.add(Builtin), Nothing)),
+  (
+    [
+      // Defuzzification, accumulation and activation methods.
+      "nan", "min", "max", "cog", "cogs", "coa", "boa", "lm", "rm", "mm", "prod",
+      "bdif", "asum", "bsum", "nsum",
+    ],
+    (constant, Nothing),
+  ),
+])
 
 ///|
 fn tokenize_line(

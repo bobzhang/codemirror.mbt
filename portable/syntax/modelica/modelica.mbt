@@ -57,68 +57,20 @@ let invalid : @syntax.Tag = @syntax.Tag::new(Invalid)
 
 ///|
 fn is_keyword(word : StringView) -> Bool {
-  word
-  is ("algorithm"
-  | "and"
-  | "annotation"
-  | "assert"
-  | "block"
-  | "break"
-  | "class"
-  | "connect"
-  | "connector"
-  | "constant"
-  | "constrainedby"
-  | "der"
-  | "discrete"
-  | "each"
-  | "else"
-  | "elseif"
-  | "elsewhen"
-  | "encapsulated"
-  | "end"
-  | "enumeration"
-  | "equation"
-  | "expandable"
-  | "extends"
-  | "external"
-  | "false"
-  | "final"
-  | "flow"
-  | "for"
-  | "function"
-  | "if"
-  | "import"
-  | "impure"
-  | "in"
-  | "initial"
-  | "inner"
-  | "input"
-  | "loop"
-  | "model"
-  | "not"
-  | "operator"
-  | "or"
-  | "outer"
-  | "output"
-  | "package"
-  | "parameter"
-  | "partial"
-  | "protected"
-  | "public"
-  | "pure"
-  | "record"
-  | "redeclare"
-  | "replaceable"
-  | "return"
-  | "stream"
-  | "then"
-  | "true"
-  | "type"
-  | "when"
-  | "while"
-  | "within")
+  keywords.contains(word)
 }
+
+///|
+let keywords : @syntax.WordSet = @syntax.WordSet::new([
+  "algorithm", "and", "annotation", "assert", "block", "break", "class", "connect",
+  "connector", "constant", "constrainedby", "der", "discrete", "each", "else", "elseif",
+  "elsewhen", "encapsulated", "end", "enumeration", "equation", "expandable", "extends",
+  "external", "false", "final", "flow", "for", "function", "if", "import", "impure",
+  "in", "initial", "inner", "input", "loop", "model", "not", "operator", "or", "outer",
+  "output", "package", "parameter", "partial", "protected", "public", "pure", "record",
+  "redeclare", "replaceable", "return", "stream", "then", "true", "type", "when",
+  "while", "within",
+])
 
 ///|
 /// Whether a keyword introduces a class name.
@@ -137,41 +89,16 @@ fn is_class_keyword(word : StringView) -> Bool {
 
 ///|
 fn is_builtin_function(word : StringView) -> Bool {
-  word
-  is ("abs"
-  | "acos"
-  | "actualStream"
-  | "asin"
-  | "atan"
-  | "atan2"
-  | "cardinality"
-  | "ceil"
-  | "cos"
-  | "cosh"
-  | "delay"
-  | "div"
-  | "edge"
-  | "exp"
-  | "floor"
-  | "getInstanceName"
-  | "homotopy"
-  | "inStream"
-  | "integer"
-  | "log"
-  | "log10"
-  | "mod"
-  | "pre"
-  | "reinit"
-  | "rem"
-  | "semiLinear"
-  | "sign"
-  | "sin"
-  | "sinh"
-  | "spatialDistribution"
-  | "sqrt"
-  | "tan"
-  | "tanh")
+  builtin_functions.contains(word)
 }
+
+///|
+let builtin_functions : @syntax.WordSet = @syntax.WordSet::new([
+  "abs", "acos", "actualStream", "asin", "atan", "atan2", "cardinality", "ceil",
+  "cos", "cosh", "delay", "div", "edge", "exp", "floor", "getInstanceName", "homotopy",
+  "inStream", "integer", "log", "log10", "mod", "pre", "reinit", "rem", "semiLinear",
+  "sign", "sin", "sinh", "spatialDistribution", "sqrt", "tan", "tanh",
+])
 
 ///|
 fn is_builtin_type(word : StringView) -> Bool {

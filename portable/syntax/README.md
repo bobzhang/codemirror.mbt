@@ -60,6 +60,12 @@ pub struct Mode[S] {
   operator, punctuation, tag, attribute, regexp, escape, meta, heading, link,
   emphasis, strong, quote, inserted, deleted, invalid. Modifiers: declaration,
   builtin, doc, readonly.
+- A long list of words goes in a `WordSet`, or a `WordMap` when the words
+  fall into groups, built once as a package-level `let`. Looking a
+  `StringView` up allocates nothing and costs about what a `match` does,
+  but a string `match` on a `StringView` compiles to a decision tree over
+  every character: hundreds of kilobytes of JavaScript for a long list.
+  Short matches stay `match`es.
 - Tab-aware columns are a helper, `leading_whitespace`, not part of the line.
 - Indentation is not part of a mode. It will be a separate set of rules per
   language.

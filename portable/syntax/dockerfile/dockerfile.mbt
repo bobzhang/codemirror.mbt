@@ -93,24 +93,23 @@ fn is_name(c : UInt16) -> Bool {
 ///|
 /// The kind of an instruction keyword, or `None` for another word.
 fn instruction(word : StringView) -> Kind? {
-  match word.to_lower() {
-    "arg" | "env" => Some(Declare)
-    "label" => Some(Label)
-    "from" => Some(From)
-    "cmd" | "entrypoint" | "run" | "shell" => Some(Exec)
-    "add"
-    | "copy"
-    | "expose"
-    | "healthcheck"
-    | "maintainer"
-    | "onbuild"
-    | "stopsignal"
-    | "user"
-    | "volume"
-    | "workdir" => Some(Plain)
-    _ => None
-  }
+  instructions.get(word.to_lower())
 }
+
+///|
+let instructions : @syntax.WordMap[Kind] = @syntax.WordMap::new([
+  (["arg", "env"], Declare),
+  (["label"], Label),
+  (["from"], From),
+  (["cmd", "entrypoint", "run", "shell"], Exec),
+  (
+    [
+      "add", "copy", "expose", "healthcheck", "maintainer", "onbuild", "stopsignal",
+      "user", "volume", "workdir",
+    ],
+    Plain,
+  ),
+])
 
 ///|
 fn tokenize_line(

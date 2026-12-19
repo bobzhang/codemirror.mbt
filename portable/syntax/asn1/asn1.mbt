@@ -66,190 +66,58 @@ let constant : @syntax.Tag = variable.add(Readonly).add(Builtin)
 ///|
 /// The tag of a word the language defines, or `None` for a reference.
 fn word_tag(word : StringView) -> @syntax.Tag? {
-  match word {
-    // X.680 reserved words and the ones CodeMirror's mode listed.
-    "ABSENT"
-    | "ABSTRACT-SYNTAX"
-    | "ALL"
-    | "APPLICATION"
-    | "AUTOMATIC"
-    | "BEGIN"
-    | "BY"
-    | "CHARACTER"
-    | "CHOICE"
-    | "CLASS"
-    | "COMPONENT"
-    | "COMPONENTS"
-    | "CONSTRAINED"
-    | "CONTAINING"
-    | "DEFAULT"
-    | "DEFINITIONS"
-    | "ENCODED"
-    | "END"
-    | "ENUMERATED"
-    | "EXCEPT"
-    | "EXPLICIT"
-    | "EXPORTS"
-    | "EXTENSIBILITY"
-    | "FROM"
-    | "IDENTIFIER"
-    | "IMPLICIT"
-    | "IMPLIED"
-    | "IMPORTS"
-    | "INCLUDES"
-    | "INSTANCE"
-    | "INTERSECTION"
-    | "MAX"
-    | "MIN"
-    | "OF"
-    | "OPTIONAL"
-    | "PATTERN"
-    | "PDV"
-    | "PRESENT"
-    | "PRIVATE"
-    | "SEQUENCE"
-    | "SET"
-    | "SIZE"
-    | "SYNTAX"
-    | "TAGS"
-    | "TYPE-IDENTIFIER"
-    | "UNION"
-    | "UNIQUE"
-    | "UNIVERSAL"
-    | "WITH"
-    // GDMO and SNMP SMI words from CodeMirror's mode.
-    | "ACTION"
-    | "ACTIONS"
-    | "ADD"
-    | "ANY"
-    | "AS"
-    | "ATTRIBUTE"
-    | "ATTRIBUTES"
-    | "AUGMENTS"
-    | "BEHAVIOUR"
-    | "CHARACTERIZED"
-    | "CONDITIONAL"
-    | "CONFIRMED"
-    | "DEFINED"
-    | "DERIVED"
-    | "DESCRIPTION"
-    | "DistinguishedName"
-    | "ELEMENTS"
-    | "EQUALITY"
-    | "GET"
-    | "GROUP"
-    | "GROUPS"
-    | "IDENTIFIED"
-    | "IF"
-    | "INDEX"
-    | "INFORMATION"
-    | "MANAGED"
-    | "MANDATORY-GROUP"
-    | "MANDATORY-GROUPS"
-    | "MAX-ACCESS"
-    | "MAXACCESS"
-    | "MIN-ACCESS"
-    | "MINACCESS"
-    | "MODE"
-    | "MODULE"
-    | "MODULE-COMPLIANCE"
-    | "MODULE-IDENTITY"
-    | "MODULE-TYPE"
-    | "MODULE_IDENTITY"
-    | "NAMED"
-    | "NOTIFICATIONS"
-    | "OBJECT-COMPLIANCE"
-    | "OBJECT-IDENTITY"
-    | "OBJECT-TYPE"
-    | "OBJECTS"
-    | "ORDERING"
-    | "REGISTERED"
-    | "REMOVE"
-    | "REPLACE"
-    | "REPLY"
-    | "REVISION"
-    | "STATUS"
-    | "SUBORDINATE"
-    | "SUBSTRINGS"
-    | "SUPERIOR"
-    | "TEXTUAL-CONVENTION"
-    | "UNITS" => Some(keyword)
-    "BIT"
-    | "BITS"
-    | "BMPString"
-    | "BOOLEAN"
-    | "CMIP-Attribute"
-    | "Counter"
-    | "Counter32"
-    | "Counter64"
-    | "DATE"
-    | "DATE-TIME"
-    | "DisplayString"
-    | "DURATION"
-    | "EMBEDDED"
-    | "EXTERNAL"
-    | "Gauge"
-    | "Gauge32"
-    | "GeneralString"
-    | "GeneralizedTime"
-    | "GraphicString"
-    | "IA5String"
-    | "IANAifType"
-    | "INTEGER"
-    | "ISO646String"
-    | "InterfaceIndex"
-    | "Integer32"
-    | "IpAddress"
-    | "NetworkAddress"
-    | "NULL"
-    | "NumericString"
-    | "OBJECT"
-    | "OCTET"
-    | "OID-IRI"
-    | "ObjectDescriptor"
-    | "PACKAGE"
-    | "PACKAGES"
-    | "PhysAddress"
-    | "PrintableString"
-    | "REAL"
-    | "RELATIVE-OID"
-    | "RELATIVE-OID-IRI"
-    | "RowStatus"
-    | "STRING"
-    | "SnmpAdminString"
-    | "StringStore"
-    | "T61String"
-    | "TIME"
-    | "TIME-OF-DAY"
-    | "TeletexString"
-    | "TimeStamp"
-    | "TimeTicks"
-    | "TruthValue"
-    | "UTCTime"
-    | "UTF8String"
-    | "UniversalString"
-    | "Unsigned32"
-    | "VideotexString"
-    | "VisibleString" => Some(builtin_type)
-    "TRUE"
-    | "FALSE"
-    | "PLUS-INFINITY"
-    | "MINUS-INFINITY"
-    | "NOT-A-NUMBER"
-    | "current"
-    | "deprecated"
-    | "mandatory"
-    | "obsolete"
-    | "optional"
-    | "not-accessible"
-    | "accessible-for-notify"
-    | "read-only"
-    | "read-create"
-    | "read-write"
-    | "write-only" => Some(constant)
-    _ => None
-  }
+  word_tags.get(word)
 }
+
+///|
+let word_tags : @syntax.WordMap[@syntax.Tag] = @syntax.WordMap::new([
+  (
+    [
+      // X.680 reserved words and the ones CodeMirror's mode listed.
+      "ABSENT", "ABSTRACT-SYNTAX", "ALL", "APPLICATION", "AUTOMATIC", "BEGIN", "BY",
+      "CHARACTER", "CHOICE", "CLASS", "COMPONENT", "COMPONENTS", "CONSTRAINED", "CONTAINING",
+      "DEFAULT", "DEFINITIONS", "ENCODED", "END", "ENUMERATED", "EXCEPT", "EXPLICIT",
+      "EXPORTS", "EXTENSIBILITY", "FROM", "IDENTIFIER", "IMPLICIT", "IMPLIED", "IMPORTS",
+      "INCLUDES", "INSTANCE", "INTERSECTION", "MAX", "MIN", "OF", "OPTIONAL", "PATTERN",
+      "PDV", "PRESENT", "PRIVATE", "SEQUENCE", "SET", "SIZE", "SYNTAX", "TAGS", "TYPE-IDENTIFIER",
+      "UNION", "UNIQUE", "UNIVERSAL", "WITH",
+      // GDMO and SNMP SMI words from CodeMirror's mode.
+       "ACTION", "ACTIONS", "ADD", "ANY", "AS", "ATTRIBUTE", "ATTRIBUTES", "AUGMENTS",
+      "BEHAVIOUR", "CHARACTERIZED", "CONDITIONAL", "CONFIRMED", "DEFINED", "DERIVED",
+      "DESCRIPTION", "DistinguishedName", "ELEMENTS", "EQUALITY", "GET", "GROUP",
+      "GROUPS", "IDENTIFIED", "IF", "INDEX", "INFORMATION", "MANAGED", "MANDATORY-GROUP",
+      "MANDATORY-GROUPS", "MAX-ACCESS", "MAXACCESS", "MIN-ACCESS", "MINACCESS", "MODE",
+      "MODULE", "MODULE-COMPLIANCE", "MODULE-IDENTITY", "MODULE-TYPE", "MODULE_IDENTITY",
+      "NAMED", "NOTIFICATIONS", "OBJECT-COMPLIANCE", "OBJECT-IDENTITY", "OBJECT-TYPE",
+      "OBJECTS", "ORDERING", "REGISTERED", "REMOVE", "REPLACE", "REPLY", "REVISION",
+      "STATUS", "SUBORDINATE", "SUBSTRINGS", "SUPERIOR", "TEXTUAL-CONVENTION", "UNITS",
+    ],
+    keyword,
+  ),
+  (
+    [
+      "BIT", "BITS", "BMPString", "BOOLEAN", "CMIP-Attribute", "Counter", "Counter32",
+      "Counter64", "DATE", "DATE-TIME", "DisplayString", "DURATION", "EMBEDDED",
+      "EXTERNAL", "Gauge", "Gauge32", "GeneralString", "GeneralizedTime", "GraphicString",
+      "IA5String", "IANAifType", "INTEGER", "ISO646String", "InterfaceIndex", "Integer32",
+      "IpAddress", "NetworkAddress", "NULL", "NumericString", "OBJECT", "OCTET",
+      "OID-IRI", "ObjectDescriptor", "PACKAGE", "PACKAGES", "PhysAddress", "PrintableString",
+      "REAL", "RELATIVE-OID", "RELATIVE-OID-IRI", "RowStatus", "STRING", "SnmpAdminString",
+      "StringStore", "T61String", "TIME", "TIME-OF-DAY", "TeletexString", "TimeStamp",
+      "TimeTicks", "TruthValue", "UTCTime", "UTF8String", "UniversalString", "Unsigned32",
+      "VideotexString", "VisibleString",
+    ],
+    builtin_type,
+  ),
+  (
+    [
+      "TRUE", "FALSE", "PLUS-INFINITY", "MINUS-INFINITY", "NOT-A-NUMBER", "current",
+      "deprecated", "mandatory", "obsolete", "optional", "not-accessible", "accessible-for-notify",
+      "read-only", "read-create", "read-write", "write-only",
+    ],
+    constant,
+  ),
+])
 
 ///|
 fn is_word(c : UInt16) -> Bool {
