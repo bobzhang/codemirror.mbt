@@ -14,10 +14,6 @@ pub fn mode() -> @syntax.Mode[State] {
 }
 
 ///|
-/// The TiddlyWiki mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
 /// Where a line starts.
 #derive(Eq, Hash, Debug)
 enum State {

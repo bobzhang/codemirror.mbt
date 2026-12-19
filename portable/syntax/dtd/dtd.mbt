@@ -20,10 +20,6 @@ pub fn mode() -> @syntax.Mode[State] {
 }
 
 ///|
-/// The DTD mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
 /// Where a line starts: the lexical context and the open declaration.
 #derive(Eq, Hash, Debug)
 struct State {

@@ -17,10 +17,6 @@ pub fn mode() -> @syntax.Mode[State] {
 }
 
 ///|
-/// The ASN.1 mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
 /// Where a line starts.
 #derive(Eq, Hash, Debug)
 enum State {

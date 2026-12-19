@@ -100,7 +100,7 @@ test "specification modes survive every sample" {
     ("tiddlywiki", sample_tiddlywiki),
     ("tiki", sample_tiki),
   ]
-  let sink = @syntax.TokenSink::new()
+  let sink = @syntax.TokenSink::new(Abort)
   fn check(
     tokenizer : @syntax.Tokenizer,
     line : StringView,
@@ -119,7 +119,7 @@ test "specification modes survive every sample" {
     let tokenizer = @languages.tokenizer(language).unwrap()
     let states = [tokenizer.initial]
     for case in all_cases {
-      for state in tokenizer.tokenize_lines(@syntax.lines(case.1)[:]).1 {
+      for state in tokenizer.tokenize_lines(@syntax.lines(case.1)[:], Abort).1 {
         if !states.contains(state) {
           states.push(state)
         }

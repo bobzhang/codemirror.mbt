@@ -19,10 +19,6 @@ pub fn mode() -> @syntax.Mode[State] {
 }
 
 ///|
-/// The Tiki mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
 /// Where a line starts: whether a table is open, and what the text is
 /// inside. Centered text and boxes change no token, so they are not state.
 #derive(Eq, Hash, Debug)

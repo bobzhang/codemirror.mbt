@@ -33,11 +33,6 @@ pub fn mode(
 }
 
 ///|
-/// The PEG.js mode with its state erased. Its actions are strings; the
-/// registry's `pegjs` highlights them as JavaScript once that is available.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
 /// Where a line starts: in a grammar comment, or in an action.
 #derive(Eq, Hash, Debug)
 struct State {

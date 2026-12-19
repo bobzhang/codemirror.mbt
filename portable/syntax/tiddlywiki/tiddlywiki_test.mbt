@@ -1,6 +1,6 @@
 ///|
 fn show(source : String) -> String {
-  @syntax.render(source, @tiddlywiki.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @tiddlywiki.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|

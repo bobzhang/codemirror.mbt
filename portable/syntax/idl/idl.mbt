@@ -13,10 +13,6 @@ pub fn mode() -> @syntax.Mode[Unit] {
 }
 
 ///|
-/// The IDL mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
 let keyword : @syntax.Tag = @syntax.Tag::new(Keyword)
 
 ///|

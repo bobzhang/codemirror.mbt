@@ -1,9 +1,4 @@
 ///|
-/// Tokenizers built so far, by canonical name. Each language is built once,
-/// so a fence that names it shares its interned states.
-let built : Map[String, @syntax.Tokenizer] = Map([])
-
-///|
 fn canonical(name : String) -> String? {
   match name.to_lower() {
     "moonbit" | "mbt" => Some("moonbit")
@@ -27,33 +22,34 @@ fn canonical(name : String) -> String? {
 }
 
 ///|
-/// The tokenizer for a language name or alias, ASCII case-insensitive, or
-/// `None` for a language without a native mode yet. Markdown fences resolve
-/// their languages here too.
+/// A new tokenizer for a language name or alias, ASCII case-insensitive, or
+/// `None` for a language without a native mode yet. Markdown fences and
+/// MoonBit's `// language` blocks resolve their languages here too.
+///
+/// Each call builds a new tokenizer with its own table of interned states,
+/// and the languages it embeds are built for it alone. Give each document
+/// its own tokenizer and drop it with the document, so the states a
+/// document produced do not outlive it.
 pub fn tokenizer(name : String) -> @syntax.Tokenizer? {
   guard canonical(name) is Some(key) else { return None }
-  if built.get(key) is Some(tokenizer) {
-    return Some(tokenizer)
-  }
   let tokenizer = match key {
-    "moonbit" => @moonbit.tokenizer
+    "moonbit" => @moonbit.mode(resolve=tokenizer).tokenizer()
     "markdown" => @markdown.mode(resolve=tokenizer).tokenizer()
-    "gfm" => @markdown.mode(gfm=true, resolve=tokenizer).tokenizer()
-    "asn1" => @asn1.tokenizer
-    "dtd" => @dtd.tokenizer
-    "ebnf" => @ebnf.tokenizer
+    "asn1" => @asn1.mode().tokenizer()
+    "dtd" => @dtd.mode().tokenizer()
+    "ebnf" => @ebnf.mode().tokenizer()
     "pegjs" => @pegjs.mode(resolve=tokenizer).tokenizer()
-    "idl" => @idl.tokenizer
-    "webidl" => @webidl.tokenizer
-    "ttcn" => @ttcn.tokenizer
-    "ttcn-cfg" => @ttcn_cfg.tokenizer
-    "mscgen" => @mscgen.tokenizer
+    "idl" => @idl.mode().tokenizer()
+    "webidl" => @webidl.mode().tokenizer()
+    "ttcn" => @ttcn.mode().tokenizer()
+    "ttcn-cfg" => @ttcn_cfg.mode().tokenizer()
+    "mscgen" => @mscgen.mode().tokenizer()
     "xu" => @mscgen.mode(dialect=Xu).tokenizer()
     "msgenny" => @mscgen.mode(dialect=Msgenny).tokenizer()
-    "tiddlywiki" => @tiddlywiki.tokenizer
-    _ => @tiki.tokenizer
+    "tiddlywiki" => @tiddlywiki.mode().tokenizer()
+    "tiki" => @tiki.mode().tokenizer()
+    _ => @markdown.mode(gfm=true, resolve=tokenizer).tokenizer()
   }
-  built[key] = tokenizer
   Some(tokenizer)
 }
 

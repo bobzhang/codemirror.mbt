@@ -1,6 +1,6 @@
 ///|
 fn show(source : String) -> String {
-  @syntax.render(source, @tiki.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @tiki.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|
@@ -50,8 +50,8 @@ test "markup" {
 
 ///|
 test "review: `::` and `^` leave the state alone" {
-  let (_, states) = @tiki.tokenizer.tokenize_lines(
-    @syntax.lines("a :: b ^ c\nd")[:],
-  )
+  let (_, states) = @tiki.mode()
+    .tokenizer()
+    .tokenize_lines(@syntax.lines("a :: b ^ c\nd")[:], Abort)
   assert_eq(states[1], states[0])
 }

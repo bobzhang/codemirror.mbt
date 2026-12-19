@@ -22,10 +22,6 @@ pub fn mode(dialect~ : Dialect = Mscgen) -> @syntax.Mode[State] {
 }
 
 ///|
-/// Mscgen with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
 /// Mscgen, or one of the languages built on it.
 #derive(Eq, Debug)
 pub(all) enum Dialect {

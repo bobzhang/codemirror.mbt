@@ -17,10 +17,6 @@ pub fn mode() -> @syntax.Mode[State] {
 }
 
 ///|
-/// The Web IDL mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
 /// Where a line starts: in a block comment, an extended-attribute list, or
 /// both.
 #derive(Eq, Hash, Debug)

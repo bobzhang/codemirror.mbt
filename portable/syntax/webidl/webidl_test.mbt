@@ -1,6 +1,6 @@
 ///|
 fn show(source : String) -> String {
-  @syntax.render(source, @webidl.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @webidl.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|

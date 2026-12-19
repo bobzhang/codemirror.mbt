@@ -1,6 +1,6 @@
 ///|
 fn show(source : String) -> String {
-  @syntax.render(source, @idl.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @idl.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|
@@ -48,7 +48,7 @@ test "a procedure" {
 
 ///|
 test "review: a lone `:` after `pro` stays in the line" {
-  for token in @idl.tokenizer.tokenize("pro :")[0] {
+  for token in @idl.mode().tokenizer().tokenize("pro :")[0] {
     assert_true(token.end <= 5)
   }
   inspect(

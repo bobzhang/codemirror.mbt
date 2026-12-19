@@ -1,6 +1,6 @@
 ///|
 fn show(source : String, tokenizer? : @syntax.Tokenizer) -> String {
-  let tokenizer = tokenizer.unwrap_or(@pegjs.tokenizer)
+  let tokenizer = tokenizer.unwrap_or(@pegjs.mode().tokenizer())
   @syntax.render(source, tokenizer.tokenize(source)[:])
 }
 
@@ -91,8 +91,8 @@ test "actions embed the resolved language" {
 test "embedded actions survive every prefix and suffix" {
   let tokenizer = @pegjs.mode(resolve=_ => Some(words())).tokenizer()
   let lines = @syntax.lines(grammar)
-  let states = tokenizer.tokenize_lines(lines[:]).1
-  let sink = @syntax.TokenSink::new()
+  let states = tokenizer.tokenize_lines(lines[:], Abort).1
+  let sink = @syntax.TokenSink::new(Abort)
   for state in states {
     for line in lines {
       for i in 0..<line.length() {
