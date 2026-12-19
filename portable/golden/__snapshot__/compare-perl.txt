@@ -1,0 +1,117 @@
+perl: 224 of 554 non-blank units agree, 330 differ
+
+string -> regexp: 52 units in 7 runs
+  L8:10 "qr/ab+c/i"
+  L9:7 "s/foo/"
+  L9:17 "g"
+  L10:7 "tr/a-z/A-Z/"
+  L11:7 "y{a}{b}"
+  L12:7 "m{pattern}x"
+  ...
+
+(gap) -> punctuation: 45 units in 41 runs
+  L2:11 ";"
+  L3:13 ";"
+  L4:44 ";"
+  L5:20 ";"
+  L6:9 "("
+  L6:22 ","
+  ...
+
+variable -> variable+declaration: 39 units in 12 runs
+  L4:4 "$x"
+  L5:4 "@arr"
+  L6:4 "%h"
+  L8:4 "$re"
+  L13:4 "$s"
+  L14:4 "$t"
+  ...
+
+meta -> type: 28 units in 5 runs
+  L2:5 "strict"
+  L3:5 "warnings"
+  L26:1 "Package"
+  L26:10 "Name"
+  L27:1 "foo"
+
+variable -> variable+builtin: 28 units in 10 runs
+  L7:7 "STDERR"
+  L15:28 "$1"
+  L16:15 "$_"
+  L16:20 "$0"
+  L16:25 "$@"
+  L16:30 "$!"
+  ...
+
+variable+declaration -> keyword: 27 units in 12 runs
+  L4:1 "my"
+  L5:1 "my"
+  L6:1 "my"
+  L8:1 "my"
+  L13:1 "my"
+  L14:1 "my"
+  ...
+
+string -> comment+doc: 17 units in 3 runs
+  L31:1 "=item doc"
+  L32:1 "stuff"
+  L33:1 "=cut"
+
+keyword -> function+builtin: 17 units in 3 runs
+  L7:1 "print"
+  L7:27 "defined"
+  L15:22 "print"
+
+comment -> meta: 15 units in 1 runs
+  L1:1 "#!/usr/bin/perl"
+
+meta -> property: 13 units in 3 runs
+  L6:10 "key"
+  L6:24 "other"
+  L23:50 "other"
+
+variable -> string: 10 units in 2 runs
+  L28:1 "`backtick "
+  L28:13 "`"
+
+punctuation -> string: 7 units in 1 runs
+  L5:11 "qw(a b c)"
+
+string -> variable: 4 units in 2 runs
+  L6:38 "$x"
+  L13:31 "$x"
+
+variable -> function: 4 units in 1 runs
+  L25:17 "&foo"
+
+meta -> function: 3 units in 1 runs
+  L27:6 "bar"
+
+string -> property: 3 units in 1 runs
+  L23:39 "key"
+
+keyword -> function: 3 units in 1 runs
+  L26:16 "new"
+
+meta -> function+declaration: 3 units in 1 runs
+  L23:5 "foo"
+
+operator -> type: 2 units in 1 runs
+  L26:8 "::"
+
+string -> escape: 2 units in 1 runs
+  L7:20 "\n"
+
+operator -> string: 2 units in 1 runs
+  L20:10 "<<"
+
+string -> punctuation: 2 units in 2 runs
+  L17:17 ";"
+  L20:17 ";"
+
+operator -> punctuation: 2 units in 1 runs
+  L27:4 "::"
+
+variable -> punctuation: 2 units in 2 runs
+  L25:2 "{"
+  L25:7 "}"

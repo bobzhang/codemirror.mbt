@@ -1,0 +1,37 @@
+css: 3266 of 3684 non-blank units agree, 418 differ
+
+(gap) -> punctuation: 319 units in 273 runs
+  L3:13 "{"
+  L5:14 ":"
+  L5:25 ";"
+  L6:9 ":"
+  L6:16 ";"
+  L7:8 ":"
+  ...
+
+variable+declaration -> keyword: 43 units in 3 runs
+  L70:1 "@-moz-keyframes"
+  L75:1 "@-webkit-keyframes"
+  L80:1 "@keyframes"
+
+keyword -> variable+builtin+readonly: 35 units in 7 runs
+  L7:10 "black"
+  L22:21 "white"
+  L41:35 "black"
+  L47:26 "black"
+  L53:26 "silver"
+  L104:34 "blue"
+  ...
+
+variable -> variable+declaration: 15 units in 3 runs
+  L70:17 "blink"
+  L75:20 "blink"
+  L80:12 "blink"
+
+(gap) -> operator: 6 units in 6 runs
+  L64:33 ">"
+  L65:33 ">"
+  L65:40 ">"
+  L67:33 ">"
+  L68:33 ">"
+  L68:40 ">"
