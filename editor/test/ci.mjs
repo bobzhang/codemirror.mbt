@@ -46,16 +46,21 @@ async function suite(name) {
   }))
   await page.close()
   console.log(`${name}: ${r.total} tests, ${r.status}`)
-  for (const f of r.failures) console.log(`  failed: ${f}`)
   return r
 }
 
+// Upstream fails a few tests in headless Chromium; the port's pages may fail
+// those too, and only those.
 const baseline = await suite("baseline.html")
+for (const f of baseline.failures) console.log(`  known upstream failure: ${f}`)
 for (const name of ["native.html", "index.html"]) {
   const r = await suite(name)
+  const known = r.failures.filter(f => baseline.failures.includes(f))
   const extra = r.failures.filter(f => !baseline.failures.includes(f))
+  if (known.length) console.log(`  ${known.length} known upstream failures, as on baseline.html`)
+  for (const f of extra) console.log(`  FAILED (passes upstream): ${f}`)
   if (r.total != baseline.total) { console.log(`  ${name}: ran ${r.total} tests, baseline ran ${baseline.total}`); ok = false }
-  if (extra.length) { console.log(`  ${name}: failures not in baseline: ${extra.join(", ")}`); ok = false }
+  if (extra.length) ok = false
 }
 
 const modeFixtures = (await readdir(new URL("./portable_modes/", import.meta.url)))
