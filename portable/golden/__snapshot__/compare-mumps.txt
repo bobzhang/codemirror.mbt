@@ -1,0 +1,45 @@
+mumps: 51 of 93 non-blank units agree, 42 differ
+
+variable -> keyword: 9 units in 7 runs
+  L2:2 "set"
+  L2:18 "w"
+  L3:2 "i"
+  L3:8 "d"
+  L3:18 "q"
+  L4:2 "s"
+  ...
+
+tag -> function+declaration: 8 units in 2 runs
+  L1:1 "LABEL"
+  L6:1 "bad"
+
+variable -> string: 7 units in 2 runs
+  L2:13 "str"
+  L6:6 "open"
+
+(gap) -> punctuation: 6 units in 6 runs
+  L2:9 ","
+  L2:21 ","
+  L3:19 ":"
+  L4:14 ","
+  L4:18 ","
+  L5:2 "."
+
+variable -> function: 4 units in 1 runs
+  L5:8 "func"
+
+type+builtin -> function: 2 units in 1 runs
+  L5:6 "$$"
+
+type+builtin -> operator: 2 units in 2 runs
+  L3:13 "^"
+  L4:4 "^"
+
+type+builtin -> function+builtin: 2 units in 1 runs
+  L4:10 "$P"
+
+(gap) -> string: 1 units in 1 runs
+  L4:16 ","
+
+string -> operator: 1 units in 1 runs
+  L4:22 "@"

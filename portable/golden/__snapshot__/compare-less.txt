@@ -1,0 +1,38 @@
+less: 248 of 367 non-blank units agree, 119 differ
+
+(gap) -> punctuation: 55 units in 49 runs
+  L2:9 "("
+  L2:19 ")"
+  L2:32 ";"
+  L3:9 ":"
+  L3:18 ";"
+  L4:7 ":"
+  ...
+
+variable -> variable+declaration: 23 units in 3 runs
+  L3:1 "@primary"
+  L4:1 "@width"
+  L15:1 "@detached"
+
+variable+declaration -> keyword: 13 units in 2 runs
+  L2:1 "@import"
+  L10:3 "@media"
+
+invalid -> variable+builtin+readonly: 9 units in 1 runs
+  L2:10 "reference"
+
+variable -> keyword: 7 units in 1 runs
+  L14:1 "@plugin"
+
+tag -> keyword: 4 units in 1 runs
+  L11:10 "when"
+
+variable+builtin+readonly -> tag: 3 units in 1 runs
+  L9:18 "all"
+
+keyword -> variable+builtin+readonly: 3 units in 1 runs
+  L15:26 "red"
+
+(gap) -> operator: 2 units in 2 runs
+  L8:18 "*"
+  L10:38 "~"

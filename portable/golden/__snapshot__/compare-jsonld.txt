@@ -1,0 +1,10 @@
+jsonld: 214 of 241 non-blank units agree, 27 differ
+
+(gap) -> punctuation: 27 units in 25 runs
+  L1:1 "{"
+  L2:13 ":"
+  L2:15 "{"
+  L3:13 ":"
+  L3:35 ","
+  L4:11 ":"
+  ...

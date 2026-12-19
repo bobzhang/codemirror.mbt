@@ -1,0 +1,35 @@
+pascal: 82 of 123 non-blank units agree, 41 differ
+
+(gap) -> punctuation: 10 units in 9 runs
+  L1:14 ";"
+  L5:6 ":"
+  L5:21 ";"
+  L7:23 ";"
+  L9:10 "("
+  L9:15 ","
+  ...
+
+variable -> type+builtin: 7 units in 1 runs
+  L5:8 "Integer"
+
+variable -> function+builtin: 7 units in 1 runs
+  L9:3 "WriteLn"
+
+variable -> variable+declaration: 6 units in 2 runs
+  L1:9 "Hello"
+  L5:5 "x"
+
+variable+builtin+readonly -> variable: 4 units in 1 runs
+  L9:22 "null"
+
+variable -> number: 3 units in 1 runs
+  L5:18 "$FF"
+
+string -> escape: 2 units in 1 runs
+  L7:19 "''"
+
+(gap) -> operator: 1 units in 1 runs
+  L7:5 ":"
+
+variable -> punctuation: 1 units in 1 runs
+  L11:1 "#"

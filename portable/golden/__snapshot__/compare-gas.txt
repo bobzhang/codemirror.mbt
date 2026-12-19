@@ -1,0 +1,70 @@
+gas: 34 of 150 non-blank units agree, 116 differ
+
+(gap) -> variable: 30 units in 7 runs
+  L3:8 "main"
+  L8:11 "printf"
+  L11:3 "comment"
+  L12:9 "unified"
+  L14:7 "r0"
+  L15:7 "r1"
+  ...
+
+(gap) -> keyword: 19 units in 5 runs
+  L5:3 "movl"
+  L6:3 "pushq"
+  L8:6 "call"
+  L14:3 "mov"
+  L15:3 "ldr"
+
+type+builtin -> meta: 14 units in 2 runs
+  L2:1 ".section"
+  L9:3 ".ascii"
+
+(gap) -> meta: 13 units in 2 runs
+  L3:1 ".globl"
+  L12:1 ".syntax"
+
+tag -> variable+declaration: 9 units in 2 runs
+  L4:1 "main"
+  L13:1 "start"
+
+tag -> variable: 5 units in 1 runs
+  L15:12 "label"
+
+type+builtin -> variable: 5 units in 1 runs
+  L2:10 ".text"
+
+(gap) -> punctuation: 3 units in 3 runs
+  L5:13 ","
+  L14:9 ","
+  L15:9 ","
+
+type -> variable+builtin: 3 units in 1 runs
+  L6:10 "rbp"
+
+variable -> variable+builtin: 3 units in 1 runs
+  L5:16 "eax"
+
+tag -> operator: 2 units in 2 runs
+  L10:3 "="
+  L15:11 "="
+
+string -> escape: 2 units in 1 runs
+  L9:14 "\""
+
+tag -> punctuation: 2 units in 2 runs
+  L4:5 ":"
+  L13:6 ":"
+
+variable -> keyword: 2 units in 1 runs
+  L16:3 "bx"
+
+(gap) -> variable+builtin: 2 units in 2 runs
+  L5:15 "%"
+  L6:9 "%"
+
+(gap) -> operator: 1 units in 1 runs
+  L5:8 "$"
+
+(gap) -> variable+declaration: 1 units in 1 runs
+  L10:1 "x"

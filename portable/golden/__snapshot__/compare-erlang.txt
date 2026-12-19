@@ -1,0 +1,105 @@
+erlang: 177 of 479 non-blank units agree, 302 differ
+
+(gap) -> punctuation: 83 units in 66 runs
+  L1:8 "("
+  L1:12 ")."
+  L2:8 "(["
+  L2:17 ","
+  L2:25 "])."
+  L3:8 "()"
+  ...
+
+variable+builtin+readonly -> variable+readonly: 58 units in 16 runs
+  L1:9 "foo"
+  L4:15 "a"
+  L4:22 "b"
+  L8:16 "key"
+  L8:21 "'quoted atom'"
+  L9:13 "x"
+  ...
+
+attribute -> meta: 21 units in 3 runs
+  L1:1 "-module"
+  L2:1 "-export"
+  L4:1 "-record"
+
+(gap) -> operator: 20 units in 10 runs
+  L3:11 "::"
+  L6:9 "->"
+  L7:23 "->"
+  L13:30 "->"
+  L14:11 "->"
+  L17:25 "->"
+  ...
+
+type+builtin -> function+builtin: 18 units in 3 runs
+  L7:11 "spawn"
+  L8:12 "put"
+  L13:16 "is_integer"
+
+tag -> function: 16 units in 4 runs
+  L7:26 "loop"
+  L9:9 "put"
+  L17:9 "bar"
+  L19:24 "format"
+
+meta -> function: 15 units in 4 runs
+  L2:10 "start"
+  L2:19 "loop"
+  L24:19 "map"
+  L24:30 "'f'"
+
+variable -> meta: 12 units in 2 runs
+  L25:5 "?MODULE"
+  L25:14 "?LINE"
+
+tag -> meta: 10 units in 3 runs
+  L9:5 "foo"
+  L19:21 "io"
+  L24:13 "lists"
+
+property -> function: 7 units in 1 runs
+  L3:14 "integer"
+
+punctuation -> type: 6 units in 2 runs
+  L10:10 "rec"
+  L11:11 "rec"
+
+type+builtin -> meta: 6 units in 1 runs
+  L8:5 "erlang"
+
+tag -> function+declaration: 5 units in 1 runs
+  L6:1 "start"
+
+variable+declaration -> meta: 5 units in 1 runs
+  L3:1 "-type"
+
+meta -> number: 4 units in 4 runs
+  L2:16 "0"
+  L2:24 "1"
+  L24:23 "2"
+  L24:34 "1"
+
+meta -> operator: 4 units in 4 runs
+  L2:15 "/"
+  L2:23 "/"
+  L24:22 "/"
+  L24:33 "/"
+
+variable+builtin+readonly -> keyword: 4 units in 1 runs
+  L27:5 "true"
+
+variable+builtin+readonly -> type+declaration: 3 units in 1 runs
+  L4:9 "rec"
+
+invalid -> number: 2 units in 1 runs
+  L23:42 "$\"
+
+tag -> type+declaration: 1 units in 1 runs
+  L3:7 "t"
+
+variable+builtin+readonly -> number: 1 units in 1 runs
+  L23:44 "q"
+
+variable+builtin+readonly -> property: 1 units in 1 runs
+  L11:15 "a"

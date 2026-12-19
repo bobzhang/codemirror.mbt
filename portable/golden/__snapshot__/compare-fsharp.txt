@@ -1,0 +1,27 @@
+fsharp: 60 of 77 non-blank units agree, 17 differ
+
+(gap) -> punctuation: 8 units in 6 runs
+  L3:14 "()"
+  L3:25 "{"
+  L3:36 "()"
+  L3:39 "}"
+  L4:10 "("
+  L4:25 ")"
+
+type+builtin -> meta: 4 units in 1 runs
+  L4:1 "List"
+
+operator -> meta: 1 units in 1 runs
+  L4:5 "."
+
+operator -> keyword: 1 units in 1 runs
+  L3:33 "!"
+
+operator -> punctuation: 1 units in 1 runs
+  L3:12 "."
+
+variable -> function+declaration: 1 units in 1 runs
+  L3:13 "F"
+
+variable -> variable+declaration: 1 units in 1 runs
+  L2:5 "x"

@@ -1,0 +1,62 @@
+powershell: 301 of 501 non-blank units agree, 200 differ
+
+type+builtin -> function+builtin: 56 units in 5 runs
+  L9:26 "Get-Date"
+  L13:56 "Write-Host"
+  L14:1 "Get-ChildItem"
+  L14:34 "Where-Object"
+  L14:71 "Select-Object"
+
+variable -> property: 39 units in 6 runs
+  L8:20 "Mandatory"
+  L12:11 "Key"
+  L12:26 "Other"
+  L14:52 "Length"
+  L18:52 "Exception"
+  L18:62 "Message"
+
+variable -> meta: 22 units in 2 runs
+  L7:4 "CmdletBinding"
+  L8:10 "Parameter"
+
+variable -> attribute: 17 units in 3 runs
+  L9:36 "Format"
+  L14:16 "Path"
+  L14:24 "Recurse"
+
+variable -> type+builtin: 15 units in 3 runs
+  L5:8 "string"
+  L5:33 "int"
+  L8:32 "string"
+
+variable -> type: 13 units in 2 runs
+  L18:36 "Exception"
+  L19:2 "Math"
+
+variable -> function+declaration: 12 units in 1 runs
+  L6:10 "Get-Greeting"
+
+variable -> function: 5 units in 1 runs
+  L19:9 "Round"
+
+type+builtin -> keyword: 5 units in 1 runs
+  L12:34 "$true"
+
+variable -> (gap): 4 units in 1 runs
+  L14:85 "Name"
+
+type+builtin -> variable+builtin: 4 units in 2 runs
+  L14:49 "$_"
+  L18:49 "$_"
+
+operator -> attribute: 3 units in 3 runs
+  L9:35 "-"
+  L14:15 "-"
+  L14:23 "-"
+
+punctuation -> escape: 3 units in 2 runs
+  L9:24 "$("
+  L9:49 ")"
+
+operator -> punctuation: 2 units in 1 runs
+  L19:7 "::"

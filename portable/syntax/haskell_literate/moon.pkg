@@ -1,0 +1,10 @@
+import {
+  "bobzhang/codemirror-lang/syntax",
+  "bobzhang/codemirror-lang/syntax/haskell",
+}
+
+import {
+  "bobzhang/codemirror-lang/syntax/haskell_literate",
+} for "test"
+
+supported_targets = "js+native+wasm-gc"

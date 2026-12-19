@@ -1,0 +1,14 @@
+solr: 70 of 78 non-blank units agree, 8 differ
+
+(gap) -> punctuation: 6 units in 5 runs
+  L1:6 ":"
+  L1:25 ":"
+  L2:6 ":["
+  L2:16 "]"
+  L2:40 ":"
+
+deleted -> operator: 1 units in 1 runs
+  L1:32 "-"
+
+inserted -> operator: 1 units in 1 runs
+  L1:42 "+"

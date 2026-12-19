@@ -1,0 +1,52 @@
+sml: 133 of 178 non-blank units agree, 45 differ
+
+variable -> type: 9 units in 1 runs
+  L6:64 "Not_found"
+
+string -> type+builtin: 6 units in 1 runs
+  L5:1 "string"
+
+(gap) -> punctuation: 5 units in 5 runs
+  L2:48 "("
+  L2:54 ")"
+  L3:10 "{"
+  L3:19 ";"
+  L3:39 "}"
+
+string -> variable: 4 units in 1 runs
+  L4:30 "long"
+
+variable -> function+declaration: 4 units in 1 runs
+  L2:9 "fact"
+
+quote -> type: 3 units in 1 runs
+  L6:15 "Tag"
+
+string -> escape: 2 units in 1 runs
+  L4:13 "\""
+
+string -> operator: 2 units in 2 runs
+  L4:29 "|"
+  L5:7 "|"
+
+variable -> operator: 2 units in 2 runs
+  L6:22 "~"
+  L6:29 "?"
+
+string -> punctuation: 2 units in 2 runs
+  L4:28 "{"
+  L5:8 "}"
+
+operator -> punctuation: 2 units in 2 runs
+  L3:14 ":"
+  L3:31 ":"
+
+variable -> variable+declaration: 2 units in 2 runs
+  L4:5 "s"
+  L4:24 "q"
+
+quote -> punctuation: 1 units in 1 runs
+  L6:14 "`"
+
+variable -> type+declaration: 1 units in 1 runs
+  L3:6 "t"

@@ -1,0 +1,31 @@
+vb: 89 of 124 non-blank units agree, 35 differ
+
+variable -> function: 9 units in 1 runs
+  L6:15 "WriteLine"
+
+keyword -> type+builtin: 7 units in 1 runs
+  L4:14 "Integer"
+
+string -> escape: 4 units in 2 runs
+  L6:32 """"
+  L6:35 """"
+
+(gap) -> punctuation: 4 units in 3 runs
+  L3:11 "()"
+  L6:24 "("
+  L6:38 ")"
+
+variable -> type+declaration: 4 units in 1 runs
+  L2:8 "Main"
+
+variable -> function+declaration: 4 units in 1 runs
+  L3:7 "Main"
+
+(gap) -> operator: 1 units in 1 runs
+  L4:22 "="
+
+variable -> punctuation: 1 units in 1 runs
+  L6:14 "."
+
+variable -> variable+declaration: 1 units in 1 runs
+  L4:9 "x"

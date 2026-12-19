@@ -1,0 +1,117 @@
+rust: 266 of 706 non-blank units agree, 440 differ
+
+(gap) -> punctuation: 120 units in 90 runs
+  L2:8 "::"
+  L2:21 "::"
+  L2:30 ";"
+  L5:19 ":"
+  L5:27 "{"
+  L5:30 ":"
+  ...
+
+variable -> type: 89 units in 24 runs
+  L2:23 "HashMap"
+  L5:18 "T"
+  L5:21 "Copy"
+  L5:32 "T"
+  L5:38 "T"
+  L6:6 "T"
+  ...
+
+variable -> meta: 34 units in 8 runs
+  L2:5 "std"
+  L2:10 "collections"
+  L6:16 "std"
+  L6:21 "ops"
+  L11:33 "std"
+  L11:38 "error"
+  ...
+
+variable+builtin+readonly -> type+builtin: 31 units in 10 runs
+  L7:37 "Self"
+  L7:44 "Self"
+  L10:25 "f64"
+  L10:41 "f64"
+  L10:49 "f64"
+  L12:27 "str"
+  ...
+
+variable -> function: 26 units in 5 runs
+  L12:48 "new"
+  L19:29 "iter"
+  L19:36 "enumerate"
+  L19:54 "insert"
+  L22:24 "null"
+
+comment -> comment+doc: 24 units in 2 runs
+  L1:1 "//! Crate doc"
+  L3:1 "/// Doc comment"
+
+meta -> type: 19 units in 3 runs
+  L4:10 "Debug"
+  L4:17 "Clone"
+  L4:24 "PartialEq"
+
+operator -> punctuation: 16 units in 14 runs
+  L5:17 "<"
+  L5:25 ">"
+  L6:5 "<"
+  L6:29 "<"
+  L6:40 ">>"
+  L6:48 "<"
+  ...
+
+keyword -> variable+builtin: 12 units in 3 runs
+  L8:13 "self"
+  L8:26 "self"
+  L8:35 "self"
+
+variable+declaration -> type+declaration: 10 units in 2 runs
+  L5:12 "Point"
+  L10:10 "Shape"
+
+variable+declaration -> function+declaration: 10 units in 3 runs
+  L7:18 "new"
+  L8:8 "sum"
+  L11:4 "main"
+
+variable -> type+builtin: 9 units in 2 runs
+  L11:14 "Result"
+  L11:25 "Box"
+
+type -> function+builtin: 8 units in 1 runs
+  L20:63 "println!"
+
+variable -> comment: 7 units in 1 runs
+  L18:27 "comment"
+
+keyword -> type: 6 units in 1 runs
+  L21:21 "static"
+
+string -> escape: 6 units in 2 runs
+  L15:22 "\""
+  L15:29 "\"\n"
+
+meta -> punctuation: 4 units in 4 runs
+  L4:9 "("
+  L4:15 ","
+  L4:22 ","
+  L4:33 ")"
+
+(gap) -> operator: 3 units in 3 runs
+  L8:12 "&"
+  L12:26 "&"
+  L21:19 "&"
+
+operator -> comment: 2 units in 1 runs
+  L18:35 "*/"
+
+variable -> property: 2 units in 2 runs
+  L8:31 "x"
+  L8:40 "y"
+
+(gap) -> type: 1 units in 1 runs
+  L21:20 "'"
+
+variable -> keyword: 1 units in 1 runs
+  L20:80 "_"

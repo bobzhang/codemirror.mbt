@@ -1,0 +1,24 @@
+json: 42 of 175 non-blank units agree, 133 differ
+
+string -> property: 81 units in 11 runs
+  L2:3 ""name""
+  L3:3 ""version""
+  L4:3 ""private""
+  L5:3 ""count""
+  L6:3 ""ratio""
+  L7:3 ""nothing""
+  ...
+
+(gap) -> punctuation: 40 units in 34 runs
+  L1:1 "{"
+  L2:9 ":"
+  L2:17 ","
+  L3:12 ":"
+  L3:21 ","
+  L4:12 ":"
+  ...
+
+string -> escape: 12 units in 3 runs
+  L8:19 "\n\""
+  L8:24 "\""
+  L8:30 "\u00e9"

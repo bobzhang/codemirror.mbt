@@ -1,0 +1,45 @@
+q: 79 of 134 non-blank units agree, 55 differ
+
+(gap) -> number: 18 units in 2 runs
+  L5:1 "2020.01.01"
+  L5:12 "12:30:00"
+
+(gap) -> punctuation: 10 units in 7 runs
+  L2:3 "{["
+  L2:6 ";"
+  L2:8 "]"
+  L2:15 "}"
+  L3:3 "([]"
+  L3:14 ";"
+  ...
+
+(gap) -> operator: 8 units in 8 runs
+  L2:2 ":"
+  L2:11 "+"
+  L2:13 "*"
+  L3:2 ":"
+  L3:8 ":"
+  L3:17 ":"
+  ...
+
+variable -> (gap): 6 units in 1 runs
+  L11:4 "script"
+
+(gap) -> variable+readonly: 6 units in 1 runs
+  L3:18 "`x`y`z"
+
+string -> escape: 2 units in 1 runs
+  L6:5 "\""
+
+variable -> variable+declaration: 2 units in 2 runs
+  L3:1 "t"
+  L10:1 "x"
+
+variable -> meta: 1 units in 1 runs
+  L11:2 "l"
+
+type+builtin -> meta: 1 units in 1 runs
+  L11:1 "\"
+
+variable -> function+declaration: 1 units in 1 runs
+  L2:1 "f"

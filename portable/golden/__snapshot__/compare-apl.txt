@@ -1,0 +1,33 @@
+apl: 27 of 47 non-blank units agree, 20 differ
+
+function -> function+builtin: 8 units in 7 runs
+  L2:3 "⍳"
+  L3:1 "+"
+  L3:4 "×"
+  L5:2 "⍴"
+  L5:5 "⍴"
+  L6:4 "×"
+  ...
+
+keyword -> variable: 5 units in 5 runs
+  L3:3 "X"
+  L5:3 "X"
+  L6:1 "A"
+  L6:5 "B"
+  L6:9 "X"
+
+(gap) -> punctuation: 2 units in 2 runs
+  L5:1 "("
+  L5:4 ")"
+
+function -> operator: 2 units in 1 runs
+  L6:2 "∘."
+
+(gap) -> operator: 1 units in 1 runs
+  L2:2 "←"
+
+keyword -> variable+declaration: 1 units in 1 runs
+  L2:1 "X"
+
+(gap) -> variable+builtin+readonly: 1 units in 1 runs
+  L5:11 "⍬"

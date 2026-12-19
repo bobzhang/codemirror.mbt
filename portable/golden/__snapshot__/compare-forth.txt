@@ -1,0 +1,25 @@
+forth: 56 of 89 non-blank units agree, 33 differ
+
+variable+declaration -> keyword: 9 units in 2 runs
+  L1:1 ":"
+  L2:1 "VARIABLE"
+
+type+builtin -> function: 6 units in 1 runs
+  L6:7 "square"
+
+variable+declaration -> function+declaration: 6 units in 1 runs
+  L1:3 "square"
+
+type+builtin -> function+builtin: 5 units in 3 runs
+  L1:23 "dup"
+  L1:27 "*"
+  L2:17 "!"
+
+type+builtin -> keyword: 4 units in 4 runs
+  L1:29 ";"
+  L6:1 "]"
+  L6:3 "["
+  L6:5 "'"
+
+variable+builtin+readonly -> variable: 3 units in 1 runs
+  L4:27 "foo"

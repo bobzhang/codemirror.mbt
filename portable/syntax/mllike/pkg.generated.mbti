@@ -1,0 +1,27 @@
+// Generated file, DON'T EDIT IT
+package "bobzhang/codemirror-lang/syntax/mllike"
+
+import {
+  "bobzhang/codemirror-lang/syntax",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn mode(dialect? : Dialect) -> @syntax.Mode[State]
+
+// Errors
+
+// Types and methods
+#derive(Eq, Hash, @debug.Debug)
+pub(all) enum Dialect {
+  OCaml
+  FSharp
+  SML
+}
+
+#derive(Eq, Hash, @debug.Debug)
+type State
+
+// Type aliases
+
+// Traits
