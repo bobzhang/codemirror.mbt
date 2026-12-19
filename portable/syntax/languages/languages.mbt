@@ -9,6 +9,20 @@ fn canonical(name : String) -> String? {
     "moonbit" | "mbt" => Some("moonbit")
     "markdown" | "md" => Some("markdown")
     "gfm" => Some("gfm")
+    "d" => Some("d")
+    "pascal" => Some("pascal")
+    "fortran" | "f90" | "f95" => Some("fortran")
+    "verilog" | "v" => Some("verilog")
+    "systemverilog" | "sv" => Some("systemverilog")
+    "vhdl" | "vhd" => Some("vhdl")
+    "crystal" | "cr" => Some("crystal")
+    "groovy" => Some("groovy")
+    "haxe" | "hx" => Some("haxe")
+    "hxml" => Some("hxml")
+    "protobuf" | "proto" => Some("protobuf")
+    "powershell" | "ps1" | "pwsh" => Some("powershell")
+    "vb" | "vb.net" | "vbnet" => Some("vb")
+    "vbscript" | "vbs" => Some("vbscript")
     _ => None
   }
 }
@@ -25,6 +39,20 @@ pub fn tokenizer(name : String) -> @syntax.Tokenizer? {
   let tokenizer = match key {
     "moonbit" => @moonbit.tokenizer
     "markdown" => @markdown.mode(resolve=tokenizer).tokenizer()
+    "d" => @d.tokenizer
+    "pascal" => @pascal.tokenizer
+    "fortran" => @fortran.tokenizer
+    "verilog" => @verilog.tokenizer
+    "systemverilog" => @verilog.systemverilog_tokenizer
+    "vhdl" => @vhdl.tokenizer
+    "crystal" => @crystal.tokenizer
+    "groovy" => @groovy.tokenizer
+    "haxe" => @haxe.tokenizer
+    "hxml" => @haxe.hxml_tokenizer
+    "protobuf" => @protobuf.tokenizer
+    "powershell" => @powershell.tokenizer
+    "vb" => @vb.tokenizer
+    "vbscript" => @vbscript.tokenizer
     _ => @markdown.mode(gfm=true, resolve=tokenizer).tokenizer()
   }
   built[key] = tokenizer
@@ -34,5 +62,8 @@ pub fn tokenizer(name : String) -> @syntax.Tokenizer? {
 ///|
 /// The names `tokenizer` accepts.
 pub let names : ReadOnlyArray[String] = [
-  "moonbit", "mbt", "markdown", "md", "gfm",
+  "moonbit", "mbt", "markdown", "md", "gfm", "d", "pascal", "fortran", "f90", "f95",
+  "verilog", "v", "systemverilog", "sv", "vhdl", "vhd", "crystal", "cr", "groovy",
+  "haxe", "hx", "hxml", "protobuf", "proto", "powershell", "ps1", "pwsh", "vb", "vb.net",
+  "vbnet", "vbscript", "vbs",
 ]
