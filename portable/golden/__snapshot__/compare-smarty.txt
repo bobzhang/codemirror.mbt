@@ -1,0 +1,51 @@
+smarty: 129 of 196 non-blank units agree, 67 differ
+
+tag -> keyword: 20 units in 4 runs
+  L2:21 "if"
+  L2:35 "/if"
+  L4:24 "foreach"
+  L4:56 "/foreach"
+
+(gap) -> punctuation: 10 units in 8 runs
+  L2:1 "<"
+  L2:5 ">"
+  L4:65 "</"
+  L4:70 ">"
+  L5:1 "<"
+  L5:13 ">"
+  ...
+
+attribute -> (gap): 9 units in 2 runs
+  L5:21 "not"
+  L5:25 "smarty"
+
+(gap) -> tag: 8 units in 4 runs
+  L2:2 "div"
+  L4:67 "div"
+  L5:2 "p"
+  L5:35 "p"
+
+meta -> function: 5 units in 1 runs
+  L2:13 "upper"
+
+(gap) -> attribute: 5 units in 1 runs
+  L5:4 "class"
+
+(gap) -> string: 3 units in 1 runs
+  L5:10 ""x""
+
+tag -> (gap): 2 units in 2 runs
+  L5:19 "{"
+  L5:32 "}"
+
+attribute -> keyword: 2 units in 1 runs
+  L4:39 "as"
+
+tag -> variable: 1 units in 1 runs
+  L6:16 "f"
+
+(gap) -> operator: 1 units in 1 runs
+  L5:9 "="
+
+operator -> punctuation: 1 units in 1 runs
+  L4:6 "."

@@ -1,0 +1,19 @@
+jinja2: 102 of 120 non-blank units agree, 18 differ
+
+variable -> property: 6 units in 2 runs
+  L2:30 "ok"
+  L3:11 "name"
+
+variable -> punctuation: 6 units in 6 runs
+  L2:29 "."
+  L3:10 "."
+  L3:35 "["
+  L3:37 "]"
+  L3:41 "("
+  L3:47 ")"
+
+variable -> function: 5 units in 1 runs
+  L3:16 "upper"
+
+variable -> number: 1 units in 1 runs
+  L3:36 "0"

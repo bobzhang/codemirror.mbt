@@ -1,0 +1,42 @@
+// Generated file, DON'T EDIT IT
+package "bobzhang/codemirror-lang/syntax/template"
+
+import {
+  "bobzhang/codemirror-lang/syntax",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn curly(String, Dialect, resolve? : (String) -> @syntax.Tokenizer?) -> @syntax.Mode[Curly]
+
+// Errors
+
+// Types and methods
+type Base
+pub fn Base::embed(Self, @syntax.TokenSink, StringView, Int32, Int32, @syntax.TokenizerState?) -> @syntax.TokenizerState?
+pub fn Base::html((String) -> @syntax.Tokenizer?) -> Self
+pub fn Base::new((String) -> @syntax.Tokenizer?, ReadOnlyArray[String]) -> Self
+
+pub(all) struct Block {
+  open : String
+  close : String
+  comment : Bool
+}
+
+#derive(Eq, Hash, @debug.Debug)
+type Curly
+
+pub(all) struct Dialect {
+  keywords : ReadOnlyArray[String]
+  operators : ReadOnlyArray[String]
+  atoms : ReadOnlyArray[String]
+  trim : String
+  blocks : ReadOnlyArray[Block]
+  line_syntax : Bool
+  escapes : Bool
+  comment_statements : ReadOnlyArray[String]
+}
+
+// Type aliases
+
+// Traits

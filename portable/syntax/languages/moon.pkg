@@ -105,6 +105,14 @@ import {
   "bobzhang/codemirror-lang/syntax/css",
   "bobzhang/codemirror-lang/syntax/javascript",
   "bobzhang/codemirror-lang/syntax/jsx",
+  "bobzhang/codemirror-lang/syntax/handlebars",
+  "bobzhang/codemirror-lang/syntax/django",
+  "bobzhang/codemirror-lang/syntax/jinja2",
+  "bobzhang/codemirror-lang/syntax/twig",
+  "bobzhang/codemirror-lang/syntax/smarty",
+  "bobzhang/codemirror-lang/syntax/soy",
+  "bobzhang/codemirror-lang/syntax/tornado",
+  "bobzhang/codemirror-lang/syntax/velocity",
 }
 
 import {

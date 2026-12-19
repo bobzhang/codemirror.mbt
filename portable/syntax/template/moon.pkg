@@ -1,0 +1,10 @@
+import {
+  "bobzhang/codemirror-lang/syntax",
+}
+
+import {
+  "bobzhang/codemirror-lang/syntax/template",
+  "bobzhang/codemirror-lang/syntax/xml",
+} for "test"
+
+supported_targets = "js+native+wasm-gc"

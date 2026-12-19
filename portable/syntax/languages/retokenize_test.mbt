@@ -2951,3 +2951,206 @@ test "tsx re-tokenizes continued statements and attribute strings" {
     ),
   )
 }
+
+///|
+let handlebars_text : String =
+  #|<div class="{{cls}}
+  #|  more">
+  #|{{!-- a
+  #|  comment --}}
+  #|{{#each items as |i|}}
+  #|  <b>{{i}}</b>
+  #|{{/each}}
+  #|{{{{raw}}}}
+  #|  {{not parsed}}
+  #|{{{{/raw}}}}
+  #|<p>{{x}}</p>
+
+///|
+test "handlebars re-tokenizes through comments, raw blocks and attributes" {
+  let counts = check("handlebars", handlebars_text, [
+    // Closing the attribute string on its first line.
+    (0, 1, "<div class=\"{{cls}}\">"),
+    // Closing the comment early.
+    (2, 3, "{{!-- a --}}"),
+    // Ending the raw block early.
+    (8, 9, "{{{{/raw}}}}"),
+    // A mustache left open.
+    (5, 6, "  <b>{{i"),
+    // Text in the block.
+    (5, 6, "  text"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[2, 2, 2, 2, 1]
+    ),
+  )
+}
+
+///|
+let curly_text : String =
+  #|<ul>{% for item in items %}
+  #|  <li title="{{ item.name
+  #|  }}">{# a
+  #|  comment #}</li>
+  #|{% endfor %}</ul>
+  #|{% comment %}
+  #|  <b>hidden</b>
+  #|{% endcomment %}
+  #|<p>{{ "a
+  #|b" }}</p>
+
+///|
+test "django re-tokenizes through tags, comments and blocks" {
+  let counts = check("django", curly_text, [
+    // Closing the tag on its first line.
+    (1, 2, "  <li title=\"{{ item.name }}\">"),
+    // Ending the comment block early.
+    (5, 6, "{% comment %}{% endcomment %}"),
+    // Closing the string early.
+    (8, 9, "<p>{{ \"a\" }}"),
+    // Text in the loop.
+    (4, 5, "text"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[2, 3, 2, 1]
+    ),
+  )
+}
+
+///|
+test "jinja2 re-tokenizes through line statements and raw blocks" {
+  let text =
+    #|# for a in (1,
+    #|    2):
+    #|{% raw %}
+    #|  {{ not parsed }}
+    #|{% endraw %}
+    #|## comment
+    #|{#- multi
+    #|line -#}<i>
+  let counts = check("jinja2", text, [
+    // Closing the bracket on its first line.
+    (0, 1, "# for a in (1, 2):"),
+    // Ending the raw block early.
+    (2, 3, "{% raw %}{% endraw %}"),
+    // Closing the comment early.
+    (6, 7, "{# one #}"),
+    // A line statement where text was.
+    (5, 6, "# if x"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[2, 3, 2, 1]
+    ),
+  )
+}
+
+///|
+test "twig and tornado re-tokenize through verbatim blocks and comments" {
+  let twig =
+    #|{% verbatim %}
+    #|  {{ raw }}
+    #|{% endverbatim %}
+    #|{{~ x ~}}<b>
+  let twig_counts = check("twig", twig, [(0, 1, "{% if %}"), (3, 4, "{{~ x")])
+  let tornado =
+    #|{# a
+    #|comment #}
+    #|{% comment x %}{{! raw }}
+    #|<p>{{ f(
+    #|  1) }}</p>
+  let tornado_counts = check("tornado", tornado, [
+    (0, 1, "{# a #}"),
+    (3, 4, "<p>{{ f(1) }}</p>"),
+  ])
+  debug_inspect(
+    (twig_counts, tornado_counts),
+    content=(
+      #|([3, 1], [2, 2])
+    ),
+  )
+}
+
+///|
+test "smarty re-tokenizes through literal blocks, comments and tags" {
+  let text =
+    #|{* a
+    #|comment *}
+    #|{literal}
+    #|<script>if (a) {b()}</script>
+    #|{/literal}
+    #|<p title="{$a|escape:
+    #|'html'}">{if $x}y{/if}</p>
+  let counts = check("smarty", text, [
+    (0, 1, "{* a *}"),
+    (2, 3, "{literal}{/literal}"),
+    (5, 6, "<p title=\"{$a}\">"),
+    (6, 7, "text"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[2, 3, 2, 1]
+    ),
+  )
+}
+
+///|
+test "soy re-tokenizes through kinds, literal blocks and comments" {
+  let text =
+    #|{template .a kind="text"}
+    #|  <b>{$x}</b>
+    #|{/template}
+    #|/** doc
+    #| */
+    #|{template .b}
+    #|  {literal}{x}
+    #|  {/literal}<i>{call .c}{param p: 1 /}{/call}</i>
+    #|{/template}
+  let counts = check("soy", text, [
+    // Changing the kind.
+    (0, 1, "{template .a}"),
+    // Closing the comment early.
+    (3, 4, "/** doc */"),
+    // Ending the literal block early.
+    (6, 7, "  {literal}{/literal}"),
+    // An end tag removed.
+    (2, 3, "text"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[3, 2, 2, 7]
+    ),
+  )
+}
+
+///|
+test "velocity re-tokenizes through parameters, comments and unparsed blocks" {
+  let text =
+    #|#set($map = {"a": $b.c($d,
+    #|  "e $f"), "g": true})
+    #|#* a
+    #|comment *#
+    #|#[[ unparsed
+    #|$x ]]#
+    #|<a href="$link.url?id=${item.id}
+    #|">$!{user.name}</a>
+  let counts = check("velocity", text, [
+    (0, 1, "#set($map = {})"),
+    (2, 3, "#* a *#"),
+    (4, 5, "#[[ ]]#"),
+    (6, 7, "<a href=\"$link\">"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[2, 2, 2, 2]
+    ),
+  )
+}

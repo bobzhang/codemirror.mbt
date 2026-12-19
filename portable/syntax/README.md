@@ -13,6 +13,7 @@ The 121 CodeMirror modes in `../modes` are unchanged.
 | `syntax/moonbit` | MoonBit as a `Mode[State]`; a `// language = <name>` comment highlights the next `#\|` block in that language |
 | `syntax/markdown` | Markdown and GFM as a `Mode[State]`, with fenced languages and one line of lookahead |
 | `syntax/<language>` | One package per language: its `mode(...)`, and `languages()` describing it for a `Registry` |
+| `syntax/template` | What the template languages share: the HTML base they embed, and the engine of the `{{ }}`/`{% %}` family; see its README |
 | `syntax/languages` | `all()`, every native language, and `tokenizer(name)` and `names()` over them |
 | `syntax/benchmark` | `moon bench -p bobzhang/codemirror-lang/syntax/benchmark --release` |
 
