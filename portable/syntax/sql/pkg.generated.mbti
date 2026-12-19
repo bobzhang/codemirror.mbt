@@ -1,0 +1,80 @@
+// Generated file, DON'T EDIT IT
+package "bobzhang/codemirror-lang/syntax/sql"
+
+import {
+  "bobzhang/codemirror-lang/syntax",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub let cassandra : Dialect
+
+pub let dialects : ReadOnlyArray[Dialect]
+
+pub let esper : Dialect
+
+pub let gql : Dialect
+
+pub let greenplum : Dialect
+
+pub let hive : Dialect
+
+pub let mariadb : Dialect
+
+pub fn mode(dialect? : Dialect) -> @syntax.Mode[State]
+
+pub let mssql : Dialect
+
+pub let mysql : Dialect
+
+pub let plsql : Dialect
+
+pub let postgres : Dialect
+
+pub let sparksql : Dialect
+
+pub let sqlite : Dialect
+
+pub let standard : Dialect
+
+pub let tokenizer : @syntax.Tokenizer
+
+pub let trino : Dialect
+
+// Errors
+
+// Types and methods
+pub(all) struct Dialect {
+  name : String
+  keywords : String
+  builtin : String
+  atoms : String
+  client : String
+  dates : String
+  operator_chars : String
+  brackets : String
+  punctuation : String
+  backslash_escapes : Bool
+  double_quote_strings : Bool
+  n_char_cast : Bool
+  charset_cast : Bool
+  binary_numbers : Bool
+  hex_numbers : Bool
+  decimalless_floats : Bool
+  zeroless_floats : Bool
+  slash_comments : Bool
+  hash_comments : Bool
+  dash_comment_space : Bool
+  escape_constants : Bool
+  variable_sigils : String
+  identifier_quotes : String
+  client_commands : Bool
+  bracket_identifiers : Bool
+}
+
+#derive(Eq, Hash, @debug.Debug)
+type State
+
+// Type aliases
+
+// Traits

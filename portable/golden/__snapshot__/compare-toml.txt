@@ -1,0 +1,36 @@
+toml: 61 of 122 non-blank units agree, 61 differ
+
+variable+builtin+readonly -> number: 20 units in 1 runs
+  L5:7 "1979-05-27T07:32:00Z"
+
+string -> property: 11 units in 1 runs
+  L10:1 ""quoted key""
+
+variable+builtin+readonly -> heading: 8 units in 2 runs
+  L3:2 "owner"
+  L6:3 "arr"
+
+(gap) -> operator: 7 units in 7 runs
+  L2:7 "="
+  L4:6 "="
+  L5:5 "="
+  L7:7 "="
+  L8:9 "="
+  L9:3 "="
+  ...
+
+variable+builtin+readonly -> punctuation: 6 units in 4 runs
+  L3:1 "["
+  L3:7 "]"
+  L6:1 "[["
+  L6:6 "]]"
+
+string -> escape: 4 units in 2 runs
+  L2:15 "\""
+  L2:18 "\""
+
+variable+builtin+readonly -> keyword: 4 units in 1 runs
+  L8:11 "true"
+
+(gap) -> punctuation: 1 units in 1 runs
+  L7:15 ","

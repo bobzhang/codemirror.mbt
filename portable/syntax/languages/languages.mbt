@@ -9,6 +9,27 @@ fn canonical(name : String) -> String? {
     "moonbit" | "mbt" => Some("moonbit")
     "markdown" | "md" => Some("markdown")
     "gfm" => Some("gfm")
+    "yaml" | "yml" => Some("yaml")
+    "toml" => Some("toml")
+    "xml" | "xsl" | "xslt" | "xsd" | "svg" | "rss" | "plist" => Some("xml")
+    "html" | "htm" | "xhtml" => Some("html")
+    "dockerfile" | "docker" => Some("dockerfile")
+    "diff" | "patch" => Some("diff")
+    "properties" | "ini" => Some("properties")
+    "sql" => Some("sql")
+    "mysql" => Some("mysql")
+    "mariadb" => Some("mariadb")
+    "sqlite" => Some("sqlite")
+    "postgres" | "postgresql" | "pgsql" => Some("postgres")
+    "mssql" | "tsql" => Some("mssql")
+    "plsql" => Some("plsql")
+    "hive" => Some("hive")
+    "cassandra" | "cql" => Some("cassandra")
+    "gql" => Some("gql")
+    "greenplum" => Some("greenplum")
+    "sparksql" => Some("sparksql")
+    "esper" => Some("esper")
+    "trino" => Some("trino")
     _ => None
   }
 }
@@ -25,7 +46,20 @@ pub fn tokenizer(name : String) -> @syntax.Tokenizer? {
   let tokenizer = match key {
     "moonbit" => @moonbit.tokenizer
     "markdown" => @markdown.mode(resolve=tokenizer).tokenizer()
-    _ => @markdown.mode(gfm=true, resolve=tokenizer).tokenizer()
+    "yaml" => @yaml.tokenizer
+    "toml" => @toml.tokenizer
+    "xml" => @xml.tokenizer
+    "html" => @xml.html_tokenizer
+    "dockerfile" => @dockerfile.tokenizer
+    "diff" => @diff.tokenizer
+    "properties" => @properties.tokenizer
+    "sql" => @sql.tokenizer
+    "gfm" => @markdown.mode(gfm=true, resolve=tokenizer).tokenizer()
+    // The other SQL dialects, by their names in `@sql.dialects`.
+    dialect => {
+      let d = @sql.dialects.iter().find_first(d => d.name == dialect).unwrap()
+      @sql.mode(dialect=d).tokenizer()
+    }
   }
   built[key] = tokenizer
   Some(tokenizer)
@@ -34,5 +68,9 @@ pub fn tokenizer(name : String) -> @syntax.Tokenizer? {
 ///|
 /// The names `tokenizer` accepts.
 pub let names : ReadOnlyArray[String] = [
-  "moonbit", "mbt", "markdown", "md", "gfm",
+  "moonbit", "mbt", "markdown", "md", "gfm", "yaml", "yml", "toml", "xml", "xsl",
+  "xslt", "xsd", "svg", "rss", "plist", "html", "htm", "xhtml", "dockerfile", "docker",
+  "diff", "patch", "properties", "ini", "sql", "mysql", "mariadb", "sqlite", "postgres",
+  "postgresql", "pgsql", "mssql", "tsql", "plsql", "hive", "cassandra", "cql", "gql",
+  "greenplum", "sparksql", "esper", "trino",
 ]
