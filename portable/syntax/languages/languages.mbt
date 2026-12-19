@@ -9,6 +9,12 @@ fn canonical(name : String) -> String? {
     "moonbit" | "mbt" => Some("moonbit")
     "markdown" | "md" => Some("markdown")
     "gfm" => Some("gfm")
+    "python" | "py" | "python3" | "py3" => Some("python")
+    "shell" | "sh" | "bash" | "zsh" => Some("shell")
+    "lua" => Some("lua")
+    "ruby" | "rb" => Some("ruby")
+    "perl" | "pl" | "pm" => Some("perl")
+    "php" => Some("php")
     _ => None
   }
 }
@@ -24,6 +30,12 @@ pub fn tokenizer(name : String) -> @syntax.Tokenizer? {
   }
   let tokenizer = match key {
     "moonbit" => @moonbit.tokenizer
+    "python" => @python.tokenizer
+    "shell" => @shell.tokenizer
+    "lua" => @lua.tokenizer
+    "ruby" => @ruby.tokenizer
+    "perl" => @perl.tokenizer
+    "php" => @php.tokenizer
     "markdown" => @markdown.mode(resolve=tokenizer).tokenizer()
     _ => @markdown.mode(gfm=true, resolve=tokenizer).tokenizer()
   }
@@ -34,5 +46,6 @@ pub fn tokenizer(name : String) -> @syntax.Tokenizer? {
 ///|
 /// The names `tokenizer` accepts.
 pub let names : ReadOnlyArray[String] = [
-  "moonbit", "mbt", "markdown", "md", "gfm",
+  "moonbit", "mbt", "markdown", "md", "gfm", "python", "py", "python3", "py3", "shell",
+  "sh", "bash", "zsh", "lua", "ruby", "rb", "perl", "pl", "pm", "php",
 ]

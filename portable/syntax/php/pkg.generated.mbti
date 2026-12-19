@@ -1,0 +1,21 @@
+// Generated file, DON'T EDIT IT
+package "bobzhang/codemirror-lang/syntax/php"
+
+import {
+  "bobzhang/codemirror-lang/syntax",
+}
+
+// Values
+pub fn mode() -> @syntax.Mode[State]
+
+pub let tokenizer : @syntax.Tokenizer
+
+// Errors
+
+// Types and methods
+#derive(Eq, Hash)
+type State
+
+// Type aliases
+
+// Traits

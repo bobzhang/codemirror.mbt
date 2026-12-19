@@ -165,3 +165,212 @@ test "markdown re-tokenizes through fences and underlines" {
     ),
   )
 }
+
+///|
+let python_text : String =
+  #|def f(x):
+  #|    """Doc
+  #|    more."""
+  #|    s = f"{x!r:>{width}}" + 'a\
+  #|b'
+  #|    return s
+  #|
+  #|t = f'''
+  #|{x
+  #| + 1}
+  #|'''
+
+///|
+test "python re-tokenizes through triple-quoted strings" {
+  let counts = check("python", python_text, [
+    // Closing the docstring early turns the rest of it into code.
+    (1, 2, "    \"\"\"Doc\"\"\""),
+    // Unclosing it runs the string to the end of the document.
+    (2, 3, "    more."),
+    // A backslash continues a one-quote string onto the next line.
+    (4, 5, "b' + 'c"),
+    // A replacement field spans lines inside a triple-quoted f-string.
+    (8, 9, "{x["),
+    // Edits inside plain code stop at once.
+    (5, 6, "    return s + 1"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[10, 9, 1, 3, 1]
+    ),
+  )
+}
+
+///|
+let shell_text : String =
+  #|cat <<-EOF | grep x
+  #|	body $USER
+  #|	EOF
+  #|echo "multi
+  #|line $(date
+  #|  +%s)" \
+  #|  --flag
+  #|case "$1" in
+  #|  start) run ;;
+  #|esac
+
+///|
+test "shell re-tokenizes through heredocs and quotes" {
+  let counts = check("shell", shell_text, [
+    // Renaming the terminator leaves the heredoc open to the end.
+    (0, 1, "cat <<-END | grep x"),
+    // Quoting the terminator stops expansion in the body.
+    (0, 1, "cat <<-'EOF' | grep x"),
+    // Closing the quote early.
+    (3, 4, "echo \"multi\""),
+    // Removing the backslash makes `--flag` a command.
+    (5, 6, "  +%s)\""),
+    // A pattern line inside `case`.
+    (8, 9, "  stop) halt ;;"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[10, 3, 7, 2, 1]
+    ),
+  )
+}
+
+///|
+let ruby_text : String =
+  #|text = <<~EOS + %q(a (b)
+  #|  body #{x}
+  #|EOS
+  #|  c)
+  #|s = "#{
+  #|  y }"
+  #|=begin
+  #|doc
+  #|=end
+  #|puts 1
+
+///|
+test "ruby re-tokenizes through heredocs, literals and =begin" {
+  let counts = check("ruby", ruby_text, [
+    // A different terminator leaves the heredoc open.
+    (2, 3, "EOT"),
+    // Unbalancing the nested parentheses of `%q(...)`.
+    (3, 4, "  c"),
+    // Closing the interpolation on its first line.
+    (4, 5, "s = \"#{ 1 }\""),
+    // Breaking `=begin` makes the block code.
+    (6, 7, "=beginx"),
+    // Removing `=end` comments out the rest.
+    (8, 9, "end"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[8, 7, 6, 3, 2]
+    ),
+  )
+}
+
+///|
+let lua_text : String =
+  #|--[==[ long
+  #|comment ]] ]==]
+  #|local s = [[raw
+  #|string]] .. "a\z
+  #|  b"
+  #|print(s)
+
+///|
+test "lua re-tokenizes through long brackets" {
+  let counts = check("lua", lua_text, [
+    // A level that no longer matches keeps the comment open.
+    (0, 1, "--[=[ long"),
+    // A line comment instead of a long one.
+    (0, 1, "-- long"),
+    // Closing the long string early.
+    (2, 3, "local s = [[raw]]"),
+    // Without `\z` the quoted string ends with its line.
+    (3, 4, "string]] .. \"a"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[6, 2, 2, 2]
+    ),
+  )
+}
+
+///|
+let perl_text : String =
+  #|my $t = <<EOT . q{a {b}
+  #|body $x
+  #|EOT
+  #|c};
+  #|$s =~ s{a}
+  #|  {b}g;
+  #|
+  #|=pod
+  #|
+  #|=cut
+  #|print 1;
+  #|__END__
+  #|data
+
+///|
+test "perl re-tokenizes through heredocs, quotes and POD" {
+  let counts = check("perl", perl_text, [
+    // A different terminator leaves the heredoc open.
+    (2, 3, "EOS"),
+    // Unbalancing the nested braces of `q{...}`.
+    (3, 4, "c;"),
+    // The replacement part of `s{}{}` on its own line.
+    (5, 6, "  {b"),
+    // Removing `=cut` keeps the rest in POD.
+    (9, 10, "cut"),
+    // Removing `__END__` makes the data code.
+    (11, 12, "END"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[11, 10, 8, 4, 2]
+    ),
+  )
+}
+
+///|
+let php_text : String =
+  #|<p>
+  #|<?php
+  #|/** Doc
+  #| */
+  #|$h = <<<EOT
+  #|  Body {$s}
+  #|  EOT;
+  #|$t = "multi
+  #|line";
+  #|?>
+  #|<p>html</p>
+
+///|
+test "php re-tokenizes through tags, comments and heredocs" {
+  let counts = check("php", php_text, [
+    // Without the opening tag everything stays HTML.
+    (1, 2, "<p>"),
+    // An unclosed comment runs to the end.
+    (3, 4, " *"),
+    // A nowdoc instead of a heredoc.
+    (4, 5, "$h = <<<'EOT'"),
+    // A different terminator leaves the heredoc open.
+    (6, 7, "  EOS;"),
+    // Closing the string early.
+    (7, 8, "$t = \"multi\";"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[9, 8, 3, 5, 4]
+    ),
+  )
+}

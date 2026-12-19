@@ -1,0 +1,78 @@
+php: 284 of 536 non-blank units agree, 252 differ
+
+variable -> type: 43 units in 3 runs
+  L6:5 "Illuminate\Support\Str"
+  L9:26 "Model"
+  L9:43 "JsonSerializable"
+
+(gap) -> punctuation: 35 units in 31 runs
+  L5:21 ";"
+  L6:27 ";"
+  L9:60 "{"
+  L10:29 ";"
+  L11:32 "("
+  L11:68 ")"
+  ...
+
+tag -> (gap): 33 units in 4 runs
+  L2:1 "<html><body>"
+  L25:1 "<p>"
+  L25:34 "</p>"
+  L26:1 "</body></html>"
+
+type+builtin -> function+builtin: 26 units in 2 runs
+  L18:41 "strtoupper"
+  L25:8 "htmlspecialchars"
+
+variable+declaration -> function+declaration: 16 units in 2 runs
+  L11:21 "__construct"
+  L12:21 "greet"
+
+variable -> type+builtin: 15 units in 3 runs
+  L11:50 "string"
+  L12:28 "int"
+  L12:44 "string"
+
+meta -> (gap): 14 units in 1 runs
+  L1:1 "<!DOCTYPE html>"
+
+comment -> comment+doc: 13 units in 1 runs
+  L7:1 "/** Doc block */"
+
+comment -> meta: 12 units in 1 runs
+  L8:1 "#[Attribute]"
+
+variable+declaration -> type: 10 units in 1 runs
+  L5:11 "App\Models"
+
+variable+builtin+readonly -> keyword: 8 units in 2 runs
+  L12:37 "null"
+  L18:23 "true"
+
+string -> escape: 6 units in 3 runs
+  L13:41 "\n"
+  L14:22 "\'"
+  L14:30 "\'"
+
+variable -> variable+builtin: 5 units in 1 runs
+  L13:22 "$this"
+
+variable -> property: 4 units in 1 runs
+  L13:29 "name"
+
+variable+declaration -> type+declaration: 4 units in 1 runs
+  L9:13 "User"
+
+variable -> variable+declaration+readonly: 3 units in 1 runs
+  L10:19 "MAX"
+
+(gap) -> escape: 2 units in 2 runs
+  L13:21 "{"
+  L13:33 "}"
+
+(gap) -> operator: 2 units in 2 runs
+  L12:42 ":"
+  L22:38 "."
+
+operator -> meta: 1 units in 1 runs
+  L25:6 "="
