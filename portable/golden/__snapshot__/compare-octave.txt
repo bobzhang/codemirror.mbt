@@ -1,0 +1,35 @@
+octave: 94 of 144 non-blank units agree, 50 differ
+
+(gap) -> punctuation: 15 units in 13 runs
+  L2:15 "("
+  L2:17 ")"
+  L3:12 "["
+  L3:16 "]"
+  L3:27 ";"
+  L4:14 ";"
+  ...
+
+keyword -> function+builtin: 11 units in 2 runs
+  L9:5 "disp"
+  L9:10 "sprintf"
+
+type+builtin -> keyword: 8 units in 1 runs
+  L2:1 "function"
+
+(gap) -> operator: 6 units in 6 runs
+  L2:12 "="
+  L3:5 "="
+  L4:5 "="
+  L4:18 "="
+  L8:9 "="
+  L12:5 "="
+
+variable -> function+builtin: 5 units in 1 runs
+  L8:20 "isnan"
+
+string -> escape: 4 units in 2 runs
+  L4:10 """"
+  L4:23 "''"
+
+variable -> function+declaration: 1 units in 1 runs
+  L2:14 "f"

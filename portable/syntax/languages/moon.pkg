@@ -1,7 +1,15 @@
 import {
   "bobzhang/codemirror-lang/syntax",
   "bobzhang/codemirror-lang/syntax/markdown",
+  "bobzhang/codemirror-lang/syntax/mathematica",
   "bobzhang/codemirror-lang/syntax/moonbit",
+  "bobzhang/codemirror-lang/syntax/fcl",
+  "bobzhang/codemirror-lang/syntax/ecl",
+  "bobzhang/codemirror-lang/syntax/smalltalk",
+  "bobzhang/codemirror-lang/syntax/oz",
+  "bobzhang/codemirror-lang/syntax/yacas",
+  "bobzhang/codemirror-lang/syntax/modelica",
+  "bobzhang/codemirror-lang/syntax/octave",
 }
 
 import {
