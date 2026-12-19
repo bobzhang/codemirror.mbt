@@ -25,6 +25,7 @@ pub fn mode(
         tokenizer,
         state: tokenizer.initial,
         line: None,
+        last: 0,
         tokens: [],
         next: 0,
         offset: 0,
@@ -68,11 +69,19 @@ pub fn define_mode(
       registry.tokenizer(language) is Some(tokenizer) else {
       return @mode.null_mode()
     }
-    let like_spec = @mode.resolve_mode(
-      @mode.ModeSpec::new(spec.get_string("like").unwrap_or(tokenizer.name)),
+    let like_spec = @mode.ModeSpec::new(
+      spec.get_string("like").unwrap_or(tokenizer.name),
     )
-    let like = if like_spec.name != name && @mode.has_mode(like_spec.name) {
-      Some(@mode.get_mode(config, like_spec))
+    let like_name = @mode.resolve_mode(like_spec).name
+    // Borrowing builds the other mode, which may itself borrow: only the
+    // outermost native mode borrows, so a chain of borrowing ends.
+    let like = if !borrowing.val &&
+      like_name != name &&
+      @mode.has_mode(like_name) {
+      borrowing.val = true
+      let like = @mode.get_mode(config, like_spec)
+      borrowing.val = false
+      Some(like)
     } else {
       None
     }
@@ -81,16 +90,21 @@ pub fn define_mode(
 }
 
 ///|
+/// Whether a native mode is building the mode it borrows from.
+let borrowing : Ref[Bool] = { val: false, }
+
+///|
 /// The tokenizer's state at the start of the line being read, and the
 /// tokens of that line once it has been read.
 priv struct LineReader {
   tokenizer : @syntax.Tokenizer
   // The state after the last line read.
   mut state : @syntax.TokenizerState
-  // The string whose tokens `tokens` holds, until the stream reaches its
-  // end. Only compared, never read, and dropped at the end of the line, so
-  // a saved copy keeps neither it nor the tokens.
+  // The string whose tokens `tokens` holds. Only compared, never read.
   mut line : String?
+  // Where the stream was when the last token was handed out: the tokens
+  // serve only a stream that has not moved back.
+  mut last : Int32
   // The tokens of the line being read. Replaced, never changed, so a copy
   // can share it.
   mut tokens : Array[@syntax.Token]
@@ -121,16 +135,20 @@ fn LineReader::read(
     sink,
   )
   self.line = Some(stream.string)
+  self.last = offset
   self.tokens = sink.take()
   self.next = 0
   self.offset = offset
 }
 
 ///|
-/// Forget the line once the stream has reached its end.
+/// Note where the stream is, and drop the tokens once it has reached the
+/// end of the line, so the states CodeMirror saves at line ends stay small.
+/// The line itself is kept, so a later call on the same line hands out
+/// nothing rather than reading its rest again from the state after it.
 fn LineReader::finish(self : LineReader, stream : @mode.StringStream) -> Unit {
+  self.last = stream.pos
   if stream.pos >= stream.string.length() {
-    self.line = None
     self.tokens = []
     self.next = 0
   }
@@ -141,7 +159,9 @@ impl @mode.ModeState for LineReader with fn token(self, stream) {
   let length = stream.string.length()
   if stream.sol() {
     self.read(stream, stream.line_start.clamp(min=0, max=length))
-  } else if !(self.line is Some(line) && physical_equal(line, stream.string)) {
+  } else if !(self.line is Some(line) &&
+    (physical_equal(line, stream.string) || line == stream.string) &&
+    stream.pos >= self.last) {
     // A mode this one is nested in hands it the rest of a line, or the
     // rest of a line it cut short: read that as a line of its own.
     self.read(stream, stream.pos.clamp(min=0, max=length))
@@ -160,6 +180,7 @@ impl @mode.ModeState for LineReader with fn token(self, stream) {
   if stream.pos < start {
     // A gap: plain text up to the next token.
     stream.pos = start
+    self.last = start
     return None
   }
   stream.pos = (self.offset + token.end).clamp(min=stream.pos + 1, max=length)
@@ -176,6 +197,7 @@ impl @mode.ModeState for LineReader with fn blank_line(self) {
     @syntax.TokenSink::new(Repair),
   )
   self.line = None
+  self.last = 0
   self.tokens = []
   self.next = 0
   None

@@ -142,6 +142,28 @@ test "an edit re-highlights the lines that read ahead into it" {
 }
 
 ///|
+test "borrowing that leads back to a native mode ends" {
+  // A MIME type that is a native mode borrowing from itself by another name.
+  @mode.define_mime(
+    "text/x-loop",
+    @mode.ModeSpec::new("native", options={
+      "language": Json::string("python"),
+      "like": Json::string("text/x-loop"),
+    }),
+  )
+  let mode = @mode.get_mode(
+    @mode.ModeConfig::new(),
+    @mode.ModeSpec::new("text/x-loop"),
+  )
+  debug_inspect(
+    (mode.name, mode.line_comment),
+    content=(
+      #|("native", None)
+    ),
+  )
+}
+
+///|
 test "an unknown language is plain text" {
   let session = @headless.Session::new("let x = 1", mode=spec("cobol"))
   assert_true(shown(session)[0].all(s => s is None))
@@ -169,10 +191,10 @@ test "styles are CodeMirror classes" {
 
 ///|
 test "the native mode borrows comment syntax from the mode it is like" {
+  // One map for every fake-c mode, so a change through an alias would show.
+  let fake_props : Map[String, Json] = { "fold": Json::string("brace") }
   @mode.define_mode("fake-c", (_, _) => {
-    @mode.Mode::new("fake-c", _ => panic(), line_comment="//", props={
-      "fold": Json::string("brace"),
-    })
+    @mode.Mode::new("fake-c", _ => panic(), line_comment="//", props=fake_props)
   })
   let config = @mode.ModeConfig::new()
   let like = @mode.get_mode(
