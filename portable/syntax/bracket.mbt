@@ -114,11 +114,22 @@ fn BracketRules::advance(
   // Columns count on from the last bracket, so a line is read once.
   let mut last = 0
   let mut column = 0
+  // Closers known to close nothing in `frames`, so that a run of
+  // unmatched closers does not search the stack again each time.
+  let absent : Array[UInt16] = []
   for unit in facts.structural(types=self.structural) {
     let (at, code) = unit
     if self.closers.contains(code) {
-      frames = frames.pop_to(closer => closer == code)
+      if !absent.contains(code) {
+        let below = frames.pop_to(closer => closer == code)
+        if physical_equal(below, frames) {
+          absent.push(code)
+        }
+        frames = below
+      }
     } else if self.openers.search(code) is Some(i) {
+      // A bracket of this kind is open again.
+      absent.retain(closer => closer != self.closers[i])
       column = column_from(facts.text, last, column, at, facts.tab_size)
       last = at
       frames = frames.push(
@@ -157,11 +168,19 @@ fn BracketRules::suggest(
   let mut frames = state.frames
   let mut closed = None
   let mut i = 0
+  // Closers found to close nothing: frames only shrink here, so they stay
+  // absent.
+  let absent : Array[UInt16] = []
   while i < after.length() && self.closers.contains(after[i]) {
     let code = after[i]
-    if frames.iter().find_first(frame => frame.kind == code) is Some(frame) {
-      closed = Some(frame)
-      frames = frames.pop_to(kind => kind == code)
+    if !absent.contains(code) {
+      match frames.iter().find_first(frame => frame.kind == code) {
+        Some(frame) => {
+          closed = Some(frame)
+          frames = frames.pop_to(kind => kind == code)
+        }
+        None => absent.push(code)
+      }
     }
     i += 1
     while i < after.length() && is_js_space(after[i]) {

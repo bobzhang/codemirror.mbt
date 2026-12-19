@@ -797,15 +797,7 @@ test "electric: characters anywhere, words and patterns before the cursor" {
   let electric = @syntax.Electric::new(
     chars="{}):",
     words=["}", "else", "end"],
-    patterns=[
-      (
-        "^\\s*case .*:$",
-        before => {
-          let text = before.trim_start()
-          text.has_prefix("case ") && text.has_suffix(":")
-        },
-      ),
-    ],
+    patterns=[("^\\s*case [0-9]+:$", case_label)],
   )
   inspect(
     electric.chars(),
@@ -831,7 +823,7 @@ test "electric: characters anywhere, words and patterns before the cursor" {
   inspect(
     electric.regexp_source(),
     content=(
-      #|Some((?:^\s*(?:\}|else|end)$)|(?:^\s*case .*:$))
+      #|Some((?:^\s*(?:\}|else|end)$)|(?:^\s*case [0-9]+:$))
     ),
   )
   inspect(
@@ -1018,4 +1010,68 @@ test "line facts: code after an offset, past comments and embedded text" {
       #|true
     ),
   )
+}
+
+///|
+/// JavaScript's `\s`.
+fn js_space(c : UInt16) -> Bool {
+  c is ('\t' | '\n' | '\u{0B}' | '\u{0C}' | '\r' | ' ' | '\u{A0}' | '\u{1680}') ||
+  c is ('\u{2000}'..<='\u{200A}') ||
+  c
+  is ('\u{2028}'
+  | '\u{2029}'
+  | '\u{202F}'
+  | '\u{205F}'
+  | '\u{3000}'
+  | '\u{FEFF}')
+}
+
+///|
+/// The predicate of `^\s*case [0-9]+:$`, for the electric tests.
+fn case_label(before : StringView) -> Bool {
+  let mut i = 0
+  while i < before.length() && js_space(before[i]) {
+    i += 1
+  }
+  let text = before[i:]
+  guard text.has_prefix("case ") && text.has_suffix(":") else { return false }
+  let digits = text[5:text.length() - 1]
+  digits.length() > 0 && digits.iter().all(c => c is ('0'..<='9'))
+}
+
+///|
+test "brackets: runs of unmatched closers stay linear" {
+  let rules = @syntax.BracketRules::new()
+  let indenter : @syntax.Indenter[Bool, _] = rules.indenter()
+  let config = @syntax.IndentConfig::new()
+  let n = 8000
+  let line = "(".repeat(n) + "]".repeat(n)
+  let punctuation = @syntax.Tag::new(Punctuation)
+  let state = (indenter.advance)(
+    (indenter.initial)(config),
+    false,
+    @syntax.LineFacts::new(line, [{ start: 0, end: 2 * n, tag: punctuation, }]),
+    false,
+    config,
+  )
+  // Every `(` is still open; the `]` run closed nothing.
+  let after = "]".repeat(n) + ")"
+  inspect(
+    answer((indenter.suggest)(state, false, @syntax.Target::new(after), config)),
+    content=(
+      #|0
+    ),
+  )
+}
+
+///|
+test "electric: escaped backslashes and classes are not backreferences" {
+  let _ = @syntax.Electric::new(patterns=[("^\\\\1$", _ => false)])
+  let _ = @syntax.Electric::new(patterns=[("^[\\1]$", _ => false)])
+  let _ = @syntax.Electric::new(patterns=[("^\\\\\\\\k$", _ => false)])
+}
+
+///|
+test "panic: a named backreference" {
+  let _ = @syntax.Electric::new(patterns=[("^(?<a>x)\\k<a>$", _ => false)])
 }

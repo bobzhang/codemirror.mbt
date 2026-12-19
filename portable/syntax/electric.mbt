@@ -33,12 +33,8 @@ pub fn Electric::new(
   for pattern in patterns {
     // Each pattern is wrapped in its own group when combined, which would
     // renumber its backreferences.
-    let source = pattern.0
-    for i in 0..<(source.length() - 1) {
-      guard !(source[i] == '\\' &&
-        (source[i + 1] is ('1'..<='9') || source[i + 1] == 'k')) else {
-        abort("an electric pattern must not use backreferences")
-      }
+    guard !has_backreference(pattern.0) else {
+      abort("an electric pattern must not use backreferences")
     }
   }
   { chars, words: words.copy(), patterns: patterns.copy(), }
@@ -133,4 +129,33 @@ fn is_js_space(c : UInt16) -> Bool {
   | '\u{205F}'
   | '\u{3000}'
   | '\u{FEFF}')
+}
+
+///|
+/// Whether a JavaScript regular expression source refers back to a group:
+/// `\1` to `\9` or `\k<name>` outside a character class. An escaped
+/// backslash (`\\1`) is not one.
+fn has_backreference(source : String) -> Bool {
+  let mut i = 0
+  let mut class = false
+  while i < source.length() {
+    match source[i] {
+      '\\' => {
+        if !class && source.get(i + 1) is Some('1'..<='9' | 'k') {
+          return true
+        }
+        i += 2
+      }
+      '[' => {
+        class = true
+        i += 1
+      }
+      ']' => {
+        class = false
+        i += 1
+      }
+      _ => i += 1
+    }
+  }
+  false
 }
