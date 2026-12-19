@@ -12,8 +12,9 @@ deleted, `-=title=-` is a heading, `-+monospace+-` is a string, and
 content left as prose. `~np~` and `~pp~` sections are meta delimiters
 around raw text (a string for `~pp~`). A plugin (`{NAME(param="v")}`) is a
 tag with attribute parameters, operators and string values. Tables,
-centered text, boxes, raw sections and plugin calls continue on the next
-line; the state says which are open.
+raw sections and plugin calls continue on the next line; the state says
+which are open. Centered text and boxes change no token, so they are not
+state.
 
 ## Comparison with CodeMirror (125 of 291 units agree)
 

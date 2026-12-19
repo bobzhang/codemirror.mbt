@@ -92,3 +92,23 @@ test "msgenny labels" {
     ),
   )
 }
+
+///|
+test "review: comments end a MsGenny label" {
+  inspect(
+    show(
+      (
+        #|a => b : hello /* note
+        #|end */ a -> b : hi // c
+        #|a -> b : x # c
+      ),
+      dialect=Msgenny,
+    ),
+    content=(
+      #|1|[variable a] [operator =>] [variable b] [punctuation :] [string hello] [comment /* note]
+      #|2|[comment end */] [variable a] [operator ->] [variable b] [punctuation :] [string hi] [comment // c]
+      #|3|[variable a] [operator ->] [variable b] [punctuation :] [string x] [comment # c]
+      #|
+    ),
+  )
+}

@@ -16,8 +16,11 @@ between the braces, keeping its state across the lines of a long action.
 Without one the code is a string, which is what the golden sample shows
 until a JavaScript mode is merged. The grammar, not the embedded tokenizer,
 decides where an action ends: it counts braces outside JavaScript strings,
-comments and template literals. The state is the open grammar comment, or
-the open action's depth, lexical context and embedded state.
+comments, regexp literals and template literals, and follows `${ }`
+interpolations inside templates. Whether a `/` starts a regexp depends on
+the token before it on the same line. The state is the open grammar comment, or
+the open action's depth, lexical context, open interpolations and embedded
+state. In a Peggy `import` line, `import`, `as` and `from` are keywords.
 
 ## Comparison with CodeMirror (70 of 146 units agree)
 

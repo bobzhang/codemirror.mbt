@@ -46,12 +46,14 @@ struct State {
 }
 
 ///|
-/// An open action: its brace depth, where its JavaScript is lexically, and
-/// the embedded tokenizer's state.
+/// An open action: its brace depth, where its JavaScript is lexically, the
+/// depths of the `${` interpolations it is inside, and the embedded
+/// tokenizer's state.
 #derive(Eq, Hash, Debug)
 priv struct Action {
   depth : Int32
   lexical : Lexical
+  templates : @list.List[Int32]
   inner : @syntax.TokenizerState?
 }
 
@@ -113,19 +115,75 @@ fn skip_spaces(line : StringView, from : Int32) -> Int32 {
 }
 
 ///|
+/// Whether a `/` after `word` starts a regexp rather than dividing.
+fn regexp_after_word(word : StringView) -> Bool {
+  word
+  is ("return"
+  | "typeof"
+  | "case"
+  | "in"
+  | "of"
+  | "new"
+  | "delete"
+  | "void"
+  | "throw"
+  | "instanceof"
+  | "yield"
+  | "await")
+}
+
+///|
+/// The end of a regexp literal from `start`, its opening `/`: past the
+/// closing `/` and the flags, or the line end.
+fn regexp_end(line : StringView, start : Int32) -> Int32 {
+  let n = line.length()
+  let mut i = start + 1
+  let mut class = false
+  while i < n {
+    match line[i] {
+      '\\' => i += 2
+      '[' => {
+        class = true
+        i += 1
+      }
+      ']' => {
+        class = false
+        i += 1
+      }
+      '/' if !class => {
+        i += 1
+        while i < n && is_word(line[i]) {
+          i += 1
+        }
+        return i
+      }
+      _ => i += 1
+    }
+  }
+  n
+}
+
+///|
 /// Scan JavaScript from `start` for the brace that closes the action.
 /// Returns where the code ends (the closing brace, or the line end) and the
-/// action's depth and lexical state there.
+/// action there; its depth is 0 when the action closed.
+///
+/// Strings, comments, regexp literals and template literals hide their
+/// braces. A `${` in a template literal opens code whose closing `}`
+/// returns to the template, so the depths at which that happens are a stack.
+/// Whether a `/` starts a regexp depends on the token before it, which is
+/// only known within the line: a line starts as if after an operator.
 fn scan_action(
   line : StringView,
   start : Int32,
-  depth : Int32,
-  lexical : Lexical,
-) -> (Int32, Int32, Lexical) {
+  open : Action,
+) -> (Int32, Action) {
   let n = line.length()
   let mut i = start
-  let mut depth = depth
-  let mut lexical = lexical
+  let mut depth = open.depth
+  let mut lexical = open.lexical
+  let mut templates = open.templates
+  let mut regexp_allowed = true
   while i < n {
     let c = line[i]
     match lexical {
@@ -139,23 +197,39 @@ fn scan_action(
       Template =>
         if c == '\\' {
           i += 2
+        } else if c == '$' && i + 1 < n && line[i + 1] == '{' {
+          templates = templates.prepend(depth)
+          depth += 1
+          lexical = Code
+          regexp_allowed = true
+          i += 2
         } else {
           if c == '`' {
             lexical = Code
+            regexp_allowed = false
           }
           i += 1
         }
       Code =>
         match c {
+          ' ' | '\t' => i += 1
           '{' => {
             depth += 1
+            regexp_allowed = true
             i += 1
           }
           '}' => {
             depth -= 1
-            if depth == 0 {
-              return (i, 0, Code)
+            if templates is More(top, tail~) && top == depth {
+              templates = tail
+              lexical = Template
+            } else if depth == 0 {
+              return (
+                i,
+                { ..open, depth: 0, lexical: Code, templates: List([]), },
+              )
             }
+            regexp_allowed = false
             i += 1
           }
           '"' | '\'' => {
@@ -165,6 +239,7 @@ fn scan_action(
               j += if line[j] == '\\' { 2 } else { 1 }
             }
             i = j + 1
+            regexp_allowed = false
           }
           '`' => {
             lexical = Template
@@ -175,11 +250,30 @@ fn scan_action(
             lexical = BlockComment
             i += 2
           }
-          _ => i += 1
+          '/' if regexp_allowed => {
+            i = regexp_end(line, i)
+            regexp_allowed = false
+          }
+          _ if is_word(c) => {
+            let mut j = i + 1
+            while j < n && is_word(line[j]) {
+              j += 1
+            }
+            regexp_allowed = regexp_after_word(line[i:j])
+            i = j
+          }
+          ')' | ']' => {
+            regexp_allowed = false
+            i += 1
+          }
+          _ => {
+            regexp_allowed = true
+            i += 1
+          }
         }
     }
   }
-  (n, depth, lexical)
+  (n, { ..open, depth, lexical, templates, })
 }
 
 ///|
@@ -192,7 +286,7 @@ fn action(
   sink : @syntax.TokenSink,
   js : @syntax.Tokenizer?,
 ) -> (Int32, Action?) {
-  let (end, depth, lexical) = scan_action(line, start, open.depth, open.lexical)
+  let (end, scanned) = scan_action(line, start, open)
   let inner = match (js, open.inner) {
     (Some(js), Some(inner)) =>
       Some(sink.embed(start, js, line[start:end], inner))
@@ -201,11 +295,11 @@ fn action(
       None
     }
   }
-  if depth == 0 {
+  if scanned.depth == 0 {
     sink.push(end, end + 1, punctuation)
     (end + 1, None)
   } else {
-    (end, Some({ depth, lexical, inner, }))
+    (end, Some({ ..scanned, inner, }))
   }
 }
 
@@ -247,6 +341,13 @@ fn literal(
   }
   sink.push(run, n, tag)
   n
+}
+
+///|
+/// Whether `line` is a Peggy import: `import { a as b } from "file"`.
+fn imports(line : StringView) -> Bool {
+  let start = skip_spaces(line, 0)
+  line[start:] is ['i', 'm', 'p', 'o', 'r', 't', ' ' | '\t' | '{' | '*', ..]
 }
 
 ///|
@@ -323,6 +424,7 @@ fn tokenize_line(
         let open = {
           depth: 1,
           lexical: Code,
+          templates: List([]),
           inner: tokenizer.map(t => t.initial),
         }
         let (end, still) = action(line, i + 1, open, sink, tokenizer)
@@ -339,8 +441,7 @@ fn tokenize_line(
         let word = line[i:j]
         let tag = if j < n && line[j] == ':' {
           attribute
-        } else if word is ("import" | "from" | "as") &&
-          i == skip_spaces(line, 0) {
+        } else if word is ("import" | "from" | "as") && imports(line) {
           keyword
         } else if defines(line, j) {
           variable.add(Declaration)

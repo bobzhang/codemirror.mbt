@@ -1,5 +1,6 @@
 import {
   "bobzhang/codemirror-lang/syntax",
+  "moonbitlang/core/list",
 }
 
 import {

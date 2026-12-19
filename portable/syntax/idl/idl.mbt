@@ -202,10 +202,10 @@ fn tokenize_line(
         break
       }
       '\'' | '"' => {
-        // `"17` is an octal number, not a string.
+        // `"17` is an octal number when no quote closes it as a string.
         let end = lexmatch line[i:] {
           (re"^\"[0-7]+[bBsSlLuU]*" as s, after=rest) =>
-            if rest is ['"', ..] {
+            if rest.contains("\"") {
               0
             } else {
               s.length()
@@ -280,7 +280,7 @@ fn tokenize_line(
         sink.push(i, end, tag)
         i = end
       }
-      ':' if declaring || line[i:] is [':', ':', ..] => {
+      ':' if line[i:] is [':', ':', ..] => {
         // `pro Class::method`.
         sink.push(i, i + 2, punctuation)
         i += 2

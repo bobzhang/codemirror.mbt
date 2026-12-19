@@ -358,9 +358,12 @@ fn tokenize_line(
           '_' => Underline
           _ => Strike
         }
-        // ` -- ` is a dash, not strikethrough.
-        if format is Strike && i + 2 < n && line[i + 2] is (' ' | '\t') {
-          i += 2
+        // `--` before a space, another dash or the line end is a dash,
+        // not strikethrough.
+        if format is Strike && (i + 2 >= n || line[i + 2] is (' ' | '\t' | '-')) {
+          while i < n && line[i] == '-' {
+            i += 1
+          }
           continue
         }
         match

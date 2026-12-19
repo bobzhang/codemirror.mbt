@@ -59,3 +59,24 @@ test "blocks and inline markup" {
     ),
   )
 }
+
+///|
+test "review: a trailing `--` or `---` opens no strikethrough" {
+  inspect(
+    show(
+      (
+        #|foo --
+        #|next line
+        #|---
+        #|next line --a--
+      ),
+    ),
+    content=(
+      #|1|foo --
+      #|2|next line
+      #|3|---
+      #|4|next line [deleted --a--]
+      #|
+    ),
+  )
+}

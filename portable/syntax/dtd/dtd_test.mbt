@@ -45,3 +45,14 @@ test "declarations" {
     ),
   )
 }
+
+///|
+test "review: conditional sections" {
+  inspect(
+    show("<![INCLUDE[ <!ELEMENT a EMPTY> ]]>"),
+    content=(
+      #|1|[keyword <![INCLUDE][punctuation [] [keyword <!ELEMENT] [tag+declaration a] [keyword EMPTY][punctuation >] [punctuation ]]>]
+      #|
+    ),
+  )
+}

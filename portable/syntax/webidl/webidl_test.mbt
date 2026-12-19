@@ -47,3 +47,28 @@ test "definitions" {
     ),
   )
 }
+
+///|
+test "review: an unmatched `)` does not break later attributes" {
+  inspect(
+    show(
+      (
+        #|[A),
+        #| B]
+      ),
+    ),
+    content=(
+      #|1|[punctuation [][meta A][punctuation ),]
+      #|2| [meta B][punctuation ]]
+      #|
+    ),
+  )
+}
+
+///|
+test "review: unbalanced parentheses in an open list intern few states" {
+  let source = "[A\n" + "(\n".repeat(200) + ")\n".repeat(200)
+  let tokenizer = @webidl.mode().tokenizer()
+  let _ = tokenizer.tokenize(source)
+  assert_true(tokenizer.state_count() <= 20)
+}

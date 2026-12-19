@@ -331,13 +331,15 @@ fn cstring(
 }
 
 ///|
-/// The rest of a block comment from `start`.
+/// The rest of a block comment from `start`, looking for its end from
+/// `from` (after the opening `/*`, if the comment starts on this line).
 fn block_comment(
   line : StringView,
   start : Int32,
+  from : Int32,
   sink : @syntax.TokenSink,
 ) -> (Int32, State) {
-  let mut i = start
+  let mut i = from
   while i + 1 < line.length() {
     if line[i] == '*' && line[i + 1] == '/' {
       sink.push(start, i + 2, comment)
@@ -367,7 +369,7 @@ fn tokenize_line(
       i = end
     }
     BlockComment => {
-      let (end, next) = block_comment(line, 0, sink)
+      let (end, next) = block_comment(line, 0, 0, sink)
       if next is BlockComment {
         return next
       }
@@ -389,7 +391,7 @@ fn tokenize_line(
         i = end
       }
       '/' if i + 1 < n && line[i + 1] == '*' => {
-        let (end, next) = block_comment(line, i, sink)
+        let (end, next) = block_comment(line, i, i + 2, sink)
         if next is BlockComment {
           return next
         }
@@ -423,15 +425,10 @@ fn tokenize_line(
       }
       '0'..<='9' => {
         let end = lexmatch line[i:] {
-          (re"^[0-9]+(\.[0-9]+)?([eE][+\-]?[0-9]+)?" as s, after=rest) =>
-            // `0..255` is a range, not a real number.
-            if s.contains(".") && rest is ['.', ..] {
-              s.find(".").unwrap()
-            } else if s.has_suffix(".") {
-              s.length() - 1
-            } else {
-              s.length()
-            }
+          // A fraction needs a digit after the point, so `0..255` is a
+          // range, not a real number.
+          (re"^[0-9]+(\.[0-9]+)?([eE][+\-]?[0-9]+)?" as s, after=_) =>
+            s.length()
           _ => 1
         }
         sink.push(i, i + end, number)

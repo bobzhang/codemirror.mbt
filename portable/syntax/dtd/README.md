@@ -30,5 +30,6 @@ brackets, parentheses and `,` are punctuation; `|`, `?`, `*`, `+` and the
 
 The DTD also differs where the sample has no example: `#PCDATA`, `EMPTY`,
 `SYSTEM`, `PUBLIC` and `NDATA` are keywords; references inside literals are
-variables; conditional sections (`<![INCLUDE[ ... ]]>`) are keywords.
+variables; in a conditional section (`<![INCLUDE[ ... ]]>`), `<![` and
+`INCLUDE` or `IGNORE` are keywords and the brackets punctuation.
 Indentation, which CodeMirror's mode computed, is not part of a mode.

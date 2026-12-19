@@ -45,3 +45,34 @@ test "a procedure" {
     ),
   )
 }
+
+///|
+test "review: a lone `:` after `pro` stays in the line" {
+  for token in @idl.tokenizer.tokenize("pro :")[0] {
+    assert_true(token.end <= 5)
+  }
+  inspect(
+    show("pro :"),
+    content=(
+      #|1|[keyword pro] [punctuation :]
+      #|
+    ),
+  )
+}
+
+///|
+test "review: a closed string starting with digits is a string" {
+  inspect(
+    show(
+      (
+        #|print, "2026-12-19", x
+        #|y = "17 + 1
+      ),
+    ),
+    content=(
+      #|1|[function+builtin print][punctuation ,] [string "2026-12-19"][punctuation ,] [variable x]
+      #|2|[variable y] [operator =] [number "17] [operator +] [number 1]
+      #|
+    ),
+  )
+}

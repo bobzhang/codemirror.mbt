@@ -232,7 +232,8 @@ fn tokenize_line(
         }
       }
       ':' if dialect == Msgenny && !(line[i:] is [':', ':' | '>', ..]) => {
-        // An unquoted MsGenny label runs to `,`, `;` or the line end.
+        // An unquoted MsGenny label runs to `,`, `;`, a comment or the line
+        // end.
         sink.push(i, i + 1, punctuation)
         let mut j = skip_spaces(line, i + 1)
         if j < n && line[j] == '"' {
@@ -240,7 +241,9 @@ fn tokenize_line(
           continue
         }
         let start = j
-        while j < n && !(line[j] is (',' | ';' | '{' | '}')) {
+        while j < n &&
+              !(line[j] is (',' | ';' | '{' | '}' | '#')) &&
+              !(line[j:] is ['/', '/' | '*', ..]) {
           j += 1
         }
         let mut end = j

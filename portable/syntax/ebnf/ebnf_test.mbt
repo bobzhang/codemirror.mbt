@@ -35,3 +35,24 @@ test "notations" {
     ),
   )
 }
+
+///|
+test "review: `(*)` and `/*/` do not close themselves" {
+  inspect(
+    show(
+      (
+        #|(*)
+        #|still a comment *) a = b ;
+        #|/*/
+        #|still a comment */ c = d ;
+      ),
+    ),
+    content=(
+      #|1|[comment (*)]
+      #|2|[comment still a comment *)] [variable+declaration a] [operator =] [variable b] [punctuation ;]
+      #|3|[comment /*/]
+      #|4|[comment still a comment */] [variable+declaration c] [operator =] [variable d] [punctuation ;]
+      #|
+    ),
+  )
+}

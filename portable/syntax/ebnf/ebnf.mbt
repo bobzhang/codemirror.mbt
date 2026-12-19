@@ -76,16 +76,18 @@ fn skip_spaces(line : StringView, from : Int32) -> Int32 {
 }
 
 ///|
-/// The rest of a block comment from `start`, closed by `close`.
+/// The rest of a block comment from `start`, closed by `close`, which is
+/// looked for from `from` (after the opener, on the comment's first line).
 fn block_comment(
   line : StringView,
   start : Int32,
+  from : Int32,
   close : String,
   sink : @syntax.TokenSink,
 ) -> Int32? {
-  match line[start:].find(close) {
+  match line[from:].find(close) {
     Some(i) => {
-      let end = start + i + 2
+      let end = from + i + 2
       sink.push(start, end, comment)
       Some(end)
     }
@@ -175,12 +177,12 @@ fn tokenize_line(
   let mut i = match state {
     Code => 0
     ParenComment =>
-      match block_comment(line, 0, "*)", sink) {
+      match block_comment(line, 0, 0, "*)", sink) {
         Some(end) => end
         None => return state
       }
     SlashComment =>
-      match block_comment(line, 0, "*/", sink) {
+      match block_comment(line, 0, 0, "*/", sink) {
         Some(end) => end
         None => return state
       }
@@ -195,12 +197,12 @@ fn tokenize_line(
     match c {
       ' ' | '\t' => i += 1
       '(' if i + 1 < n && line[i + 1] == '*' =>
-        match block_comment(line, i, "*)", sink) {
+        match block_comment(line, i, i + 2, "*)", sink) {
           Some(end) => i = end
           None => return ParenComment
         }
       '/' if i + 1 < n && line[i + 1] == '*' =>
-        match block_comment(line, i, "*/", sink) {
+        match block_comment(line, i, i + 2, "*/", sink) {
           Some(end) => i = end
           None => return SlashComment
         }

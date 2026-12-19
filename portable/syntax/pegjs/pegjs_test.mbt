@@ -108,3 +108,33 @@ test "embedded actions survive every prefix and suffix" {
     }
   }
 }
+
+///|
+test "review: regexps and template interpolations in actions" {
+  inspect(
+    show(
+      (
+        #|rule = "a" { return /}/.test(text()); }
+        #|tpl = "a" { return `${"`"}`; }
+        #|next = "b"
+      ),
+    ),
+    content=(
+      #|1|[variable+declaration rule] [operator =] [string "a"] [punctuation {][string  return /}/.test(text()); ][punctuation }]
+      #|2|[variable+declaration tpl] [operator =] [string "a"] [punctuation {][string  return `${"`"}`; ][punctuation }]
+      #|3|[variable+declaration next] [operator =] [string "b"]
+      #|
+    ),
+  )
+}
+
+///|
+test "review: a Peggy import line" {
+  inspect(
+    show("import { a as b } from \"./other.peggy\""),
+    content=(
+      #|1|[keyword import] [punctuation {][string  a as b ][punctuation }] [keyword from] [string "./other.peggy"]
+      #|
+    ),
+  )
+}

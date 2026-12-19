@@ -45,3 +45,31 @@ test "a module" {
     ),
   )
 }
+
+///|
+test "review: `/*/` does not close itself" {
+  inspect(
+    show(
+      (
+        #|/*/
+        #|still a comment */ A
+      ),
+    ),
+    content=(
+      #|1|[comment /*/]
+      #|2|[comment still a comment */] [type A]
+      #|
+    ),
+  )
+}
+
+///|
+test "review: a real before a range stays whole" {
+  inspect(
+    show("R ::= REAL (0.0..1.0)"),
+    content=(
+      #|1|[type+declaration R] [operator ::=] [type+builtin REAL] [punctuation (][number 0.0][operator ..][number 1.0][punctuation )]
+      #|
+    ),
+  )
+}

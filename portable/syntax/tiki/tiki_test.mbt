@@ -47,3 +47,11 @@ test "markup" {
     ),
   )
 }
+
+///|
+test "review: `::` and `^` leave the state alone" {
+  let (_, states) = @tiki.tokenizer.tokenize_lines(
+    @syntax.lines("a :: b ^ c\nd")[:],
+  )
+  assert_eq(states[1], states[0])
+}

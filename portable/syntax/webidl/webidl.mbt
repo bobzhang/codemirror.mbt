@@ -157,6 +157,10 @@ fn reserved(word : StringView) -> Word? {
 }
 
 ///|
+/// The deepest parenthesis nesting an extended-attribute list tracks.
+let max_parens : Int32 = 4
+
+///|
 fn is_name(c : UInt16) -> Bool {
   c is ('a'..<='z' | 'A'..<='Z' | '0'..<='9' | '_' | '-')
 }
@@ -325,9 +329,10 @@ fn tokenize_line(
       '(' | ')' | ',' => {
         sink.push(i, i + 1, punctuation)
         if extended is Some({ parens, .. }) {
+          // Bounded, so unbalanced text interns few states.
           let parens = match c {
-            '(' => parens + 1
-            ')' => parens - 1
+            '(' => (parens + 1).min(max_parens)
+            ')' => (parens - 1).max(0)
             _ => parens
           }
           extended = Some({ parens, item_start: c == ',' && parens == 0, })

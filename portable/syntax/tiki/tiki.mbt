@@ -7,12 +7,13 @@
 /// `-+monospace+-`), links (`((Wiki Page))`, `[url|label]`), tables
 /// (`||a|b||`), centered text (`::text::`), boxes (`^text^`), no-parse and
 /// preformatted sections (`~np~`, `~pp~`) and plugins
-/// (`{NAME(param="v")}body{NAME}`). Tables, centered text, boxes, raw
-/// sections and plugin calls continue on the next line.
+/// (`{NAME(param="v")}body{NAME}`). Tables, raw sections and plugin calls
+/// continue on the next line; the `::` and `^` around centered text and
+/// boxes are punctuation wherever they appear, so they are not state.
 pub fn mode() -> @syntax.Mode[State] {
   @syntax.Mode::new(
     "tiki",
-    initial={ table: false, centered: false, boxed: false, inside: Markup, },
+    initial={ table: false, inside: Markup, },
     tokenize_line~,
   )
 }
@@ -22,13 +23,11 @@ pub fn mode() -> @syntax.Mode[State] {
 pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
 
 ///|
-/// Where a line starts: which spanning constructs are open, and what the
-/// text is inside.
+/// Where a line starts: whether a table is open, and what the text is
+/// inside. Centered text and boxes change no token, so they are not state.
 #derive(Eq, Hash, Debug)
 struct State {
   table : Bool
-  centered : Bool
-  boxed : Bool
   inside : Inside
 }
 
@@ -204,11 +203,9 @@ fn tokenize_line(
 ) -> State {
   let n = line.length()
   let mut table = state.table
-  let mut centered = state.centered
-  let mut boxed = state.boxed
   let mut i = 0
   fn stay(inside : Inside) -> State {
-    { table, centered, boxed, inside, }
+    { table, inside, }
   }
 
   match state.inside {
@@ -313,13 +310,11 @@ fn tokenize_line(
       }
       if rest.has_prefix("::") {
         sink.push(i, i + 2, punctuation)
-        centered = !centered
         i += 2
         continue
       }
       if c == '^' {
         sink.push(i, i + 1, punctuation)
-        boxed = !boxed
         i += 1
         continue
       }

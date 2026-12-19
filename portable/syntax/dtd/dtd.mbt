@@ -208,7 +208,8 @@ fn name_in(
     Doctype(true) => (tag, Doctype(false))
     Entity(false) | Notation(false) | Doctype(false) | Other | Outside =>
       match word {
-        "SYSTEM" | "PUBLIC" | "NDATA" => (keyword, declaration)
+        "SYSTEM" | "PUBLIC" | "NDATA" | "INCLUDE" | "IGNORE" =>
+          (keyword, declaration)
         _ => (if word[0] == '#' { keyword } else { variable }, declaration)
       }
   }
