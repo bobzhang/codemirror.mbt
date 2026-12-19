@@ -56,18 +56,18 @@ test "openseek: strict JSON does not recognize comments" {
 }
 
 ///|
-test "openseek: strict JSON always returns the initial state" {
+test "openseek: strict JSON carries nothing from line to line" {
+  // Past the first line, which alone may start with a byte order mark,
+  // every line ends in the same state.
   let tokenizer = @javascript.json().tokenizer()
   let sink = @syntax.TokenSink::new(Abort)
-  let after = tokenizer.tokenize_line(
-    "/* not a comment",
-    tokenizer.initial,
-    sink,
-  )
-  assert_true(after == tokenizer.initial)
+  let second = tokenizer.tokenize_line("[", tokenizer.initial, sink)
   sink.clear()
-  let after = tokenizer.tokenize_line("\"unterminated", tokenizer.initial, sink)
-  assert_true(after == tokenizer.initial)
+  let after = tokenizer.tokenize_line("/* not a comment", second, sink)
+  assert_true(after == second)
+  sink.clear()
+  let after = tokenizer.tokenize_line("\"unterminated", second, sink)
+  assert_true(after == second)
 }
 
 ///|
@@ -142,6 +142,20 @@ test "only JSON's whitespace separates" {
     tokens.map(t => "\{t.start}-\{t.end} \{t.tag}").join(" "),
     content=(
       #|1-2 punctuation 2-3 number 3-4 punctuation 4-5 invalid 5-6 number 6-7 punctuation 8-9 punctuation 9-14 string 14-15 invalid 15-16 punctuation 16-17 number 17-19 punctuation
+    ),
+  )
+}
+
+///|
+test "a byte order mark is invalid past the first line" {
+  let text = "\u{FEFF}[\n\u{FEFF}1]"
+  let lines = @javascript.json().tokenizer().tokenize(text)
+  inspect(
+    lines
+    .map(tokens => tokens.map(t => "\{t.start}-\{t.end} \{t.tag}").join(" "))
+    .join(" | "),
+    content=(
+      #|1-2 punctuation | 0-1 invalid 1-2 number 2-3 punctuation
     ),
   )
 }

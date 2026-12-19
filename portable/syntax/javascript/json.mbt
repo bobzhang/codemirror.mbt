@@ -1,5 +1,5 @@
 ///|
-/// Strict JSON (RFC 8259) as a `Mode[Unit]`, for `json`, `jsonl` and
+/// Strict JSON (RFC 8259) as a `Mode[Bool]`, for `json`, `jsonl` and
 /// `ndjson`.
 ///
 /// Every line stands alone: a JSON string cannot span lines and there are
@@ -10,9 +10,12 @@
 /// strings. A string followed by `:` is a property. For JSON as JavaScript
 /// reads it, with comments, see `mode(dialect=Json)`, registered as `jsonc`
 /// and `json5`.
-pub fn json() -> @syntax.Mode[Unit] {
-  @syntax.Mode::new("json", initial=(), tokenize_line=(line, _, sink) => {
-    json_line(line, sink)
+pub fn json() -> @syntax.Mode[Bool] {
+  // The state says only whether this is the first line, where a byte order
+  // mark may start the document.
+  @syntax.Mode::new("json", initial=true, tokenize_line=(line, first, sink) => {
+    json_line(line, first, sink)
+    false
   })
 }
 
@@ -35,15 +38,15 @@ fn json_next(line : StringView, from : Int32) -> UInt16? {
 }
 
 ///|
-fn json_line(line : StringView, sink : @syntax.TokenSink) -> Unit {
+fn json_line(line : StringView, first : Bool, sink : @syntax.TokenSink) -> Unit {
   let n = line.length()
   let mut at = 0
   while at < n {
     let c = line[at]
     match c {
       _ if json_space(c) => at += 1
-      // A byte order mark starts a line only where it starts the file.
-      '\u{FEFF}' if at == 0 => at += 1
+      // A byte order mark may start the document, nowhere else.
+      '\u{FEFF}' if first && at == 0 => at += 1
       '{' | '}' | '[' | ']' | ',' | ':' => {
         sink.push(at, at + 1, punctuation)
         at += 1

@@ -2,7 +2,7 @@
 
 This module highlights source on JavaScript, Native and Wasm-GC, in two ways:
 
-- **The native engine** (`syntax`, new in 0.2.0): 167 languages underØ8
+- **The native engine** (`syntax`, new in 0.2.0): 167 languages under 308
   names, each a pure line function over an immutable state, producing typed
   tokens. Built for editors: states compare in O(1), so re-highlighting after
   an edit stops as soon as a line ends in the same state, and languages embed

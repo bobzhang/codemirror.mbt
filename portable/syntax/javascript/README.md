@@ -2,7 +2,7 @@
 
 `mode(dialect~)` builds JavaScript (`JavaScript`), TypeScript
 (`TypeScript`), JSON as JavaScript reads it (`Json`) or JSON-LD (`JsonLd`)
-as a `Mode[State]`. `json()` builds strict JSON as a `Mode[Unit]`.
+as a `Mode[State]`. `json()` builds strict JSON as a `Mode[Bool]`.
 Registered names: `javascript` (`js`, `mjs`, `cjs`, `ecmascript`, `node`),
 `typescript` (`ts`, `mts`, `cts`), `json` (`jsonl`, `ndjson`), strict;
 `jsonc` (`json5`), with comments; `jsonld` (`json-ld`).

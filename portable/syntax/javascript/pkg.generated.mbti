@@ -21,7 +21,7 @@ pub fn is_ident_start(UInt16) -> Bool
 
 pub fn is_space(UInt16) -> Bool
 
-pub fn json() -> @syntax.Mode[Unit]
+pub fn json() -> @syntax.Mode[Bool]
 
 pub fn languages() -> Array[@syntax.Language]
 
