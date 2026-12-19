@@ -57,29 +57,22 @@ let subject : @syntax.Tag = @syntax.Tag::new(Heading)
 ///|
 /// The kind of a standard RFC 5322 field, or `None` for any other name.
 fn standard_field(name : StringView) -> Field? {
-  match name {
-    "From"
-    | "Sender"
-    | "Reply-To"
-    | "To"
-    | "Cc"
-    | "Bcc"
-    | "Message-ID"
-    | "In-Reply-To"
-    | "References"
-    | "Resent-From"
-    | "Resent-Sender"
-    | "Resent-To"
-    | "Resent-Cc"
-    | "Resent-Bcc"
-    | "Resent-Message-ID"
-    | "Return-Path"
-    | "Received" => Some(Address)
-    "Subject" => Some(Subject)
-    "Date" | "Comments" | "Keywords" | "Resent-Date" => Some(Other)
-    _ => None
-  }
+  standard_fields.get(name)
 }
+
+///|
+let standard_fields : @syntax.WordMap[Field] = @syntax.WordMap::new([
+  (
+    [
+      "From", "Sender", "Reply-To", "To", "Cc", "Bcc", "Message-ID", "In-Reply-To",
+      "References", "Resent-From", "Resent-Sender", "Resent-To", "Resent-Cc", "Resent-Bcc",
+      "Resent-Message-ID", "Return-Path", "Received",
+    ],
+    Address,
+  ),
+  (["Subject"], Subject),
+  (["Date", "Comments", "Keywords", "Resent-Date"], Other),
+])
 
 ///|
 fn trimmed_end(line : StringView) -> Int32 {

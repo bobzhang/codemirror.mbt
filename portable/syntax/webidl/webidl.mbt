@@ -84,73 +84,38 @@ priv enum Word {
 
 ///|
 fn reserved(word : StringView) -> Word? {
-  match word {
-    "interface" | "dictionary" | "enum" | "namespace" | "mixin" | "callback" =>
-      Some(Introduces)
-    "typedef" => Some(Typedef)
-    "attribute"
-    | "async"
-    | "const"
-    | "constructor"
-    | "deleter"
-    | "getter"
-    | "implements"
-    | "includes"
-    | "inherit"
-    | "iterable"
-    | "legacycaller"
-    | "maplike"
-    | "optional"
-    | "or"
-    | "partial"
-    | "readonly"
-    | "required"
-    | "serializer"
-    | "setlike"
-    | "setter"
-    | "static"
-    | "stringifier" => Some(Plain)
-    "any"
-    | "ArrayBuffer"
-    | "bigint"
-    | "boolean"
-    | "byte"
-    | "ByteString"
-    | "DataView"
-    | "DOMException"
-    | "DOMString"
-    | "double"
-    | "Error"
-    | "float"
-    | "Float32Array"
-    | "Float64Array"
-    | "FrozenArray"
-    | "Int16Array"
-    | "Int32Array"
-    | "Int8Array"
-    | "long"
-    | "object"
-    | "ObservableArray"
-    | "octet"
-    | "Promise"
-    | "record"
-    | "RegExp"
-    | "sequence"
-    | "short"
-    | "symbol"
-    | "Uint16Array"
-    | "Uint32Array"
-    | "Uint8Array"
-    | "Uint8ClampedArray"
-    | "undefined"
-    | "unrestricted"
-    | "unsigned"
-    | "USVString"
-    | "void" => Some(BuiltinType)
-    "true" | "false" | "null" | "Infinity" | "NaN" => Some(Constant)
-    _ => None
-  }
+  reserved_words.get(word)
 }
+
+///|
+let reserved_words : @syntax.WordMap[Word] = @syntax.WordMap::new([
+  (
+    ["interface", "dictionary", "enum", "namespace", "mixin", "callback"],
+    Introduces,
+  ),
+  (["typedef"], Typedef),
+  (
+    [
+      "attribute", "async", "const", "constructor", "deleter", "getter", "implements",
+      "includes", "inherit", "iterable", "legacycaller", "maplike", "optional", "or",
+      "partial", "readonly", "required", "serializer", "setlike", "setter", "static",
+      "stringifier",
+    ],
+    Plain,
+  ),
+  (
+    [
+      "any", "ArrayBuffer", "bigint", "boolean", "byte", "ByteString", "DataView",
+      "DOMException", "DOMString", "double", "Error", "float", "Float32Array", "Float64Array",
+      "FrozenArray", "Int16Array", "Int32Array", "Int8Array", "long", "object", "ObservableArray",
+      "octet", "Promise", "record", "RegExp", "sequence", "short", "symbol", "Uint16Array",
+      "Uint32Array", "Uint8Array", "Uint8ClampedArray", "undefined", "unrestricted",
+      "unsigned", "USVString", "void",
+    ],
+    BuiltinType,
+  ),
+  (["true", "false", "null", "Infinity", "NaN"], Constant),
+])
 
 ///|
 /// The deepest parenthesis nesting an extended-attribute list tracks.

@@ -105,196 +105,117 @@ priv enum Word {
 
 ///|
 fn classify(dialect : Dialect, word : StringView) -> Word {
-  match word {
-    "let" | "val" => return Binder
-    "fun" if dialect == SML => return Binder
-    "type" | "exception" => return TypeBinder
-    "and" if dialect != FSharp => return And
-    "rec" => return Modifier
-    "as"
-    | "do"
-    | "else"
-    | "end"
-    | "fun"
-    | "functor"
-    | "if"
-    | "in"
-    | "include"
-    | "of"
-    | "open"
-    | "struct"
-    | "then"
-    | "while"
-    | "with"
-    | "true"
-    | "false" => return Keyword
-    _ => ()
+  let words = match dialect {
+    OCaml => ocaml_words
+    FSharp => fsharp_words
+    SML => sml_words
   }
-  match dialect {
-    OCaml =>
-      match word {
-        "module" | "class" | "method" => TypeBinder
-        "external" => Binder
-        "mutable" | "private" | "virtual" | "nonrec" => Modifier
-        "assert"
-        | "begin"
-        | "constraint"
-        | "done"
-        | "downto"
-        | "for"
-        | "function"
-        | "initializer"
-        | "inherit"
-        | "lazy"
-        | "match"
-        | "new"
-        | "object"
-        | "sig"
-        | "to"
-        | "try"
-        | "value"
-        | "when" => Keyword
-        "asr" | "land" | "lor" | "lsl" | "lsr" | "lxor" | "mod" | "or" =>
-          WordOperator
-        "int"
-        | "float"
-        | "bool"
-        | "char"
-        | "string"
-        | "unit"
-        | "bytes"
-        | "list"
-        | "array"
-        | "option"
-        | "exn"
-        | "ref" => BuiltinType
-        "raise"
-        | "raise_notrace"
-        | "failwith"
-        | "invalid_arg"
-        | "ignore"
-        | "fst"
-        | "snd"
-        | "not"
-        | "exit"
-        | "print_string"
-        | "print_endline"
-        | "print_int"
-        | "print_newline"
-        | "string_of_int"
-        | "int_of_string" => BuiltinFunction
-        _ => Name
-      }
-    FSharp =>
-      match word {
-        "member"
-        | "override"
-        | "abstract"
-        | "default"
-        | "use"
-        | "let!"
-        | "use!" => Binder
-        "module" | "namespace" | "interface" | "class" | "inherit" | "new" =>
-          TypeBinder
-        "mutable" | "inline" | "private" | "internal" | "public" | "static" =>
-          Modifier
-        "and" => And
-        "assert"
-        | "base"
-        | "begin"
-        | "delegate"
-        | "do!"
-        | "done"
-        | "downcast"
-        | "downto"
-        | "elif"
-        | "extern"
-        | "finally"
-        | "for"
-        | "function"
-        | "global"
-        | "lazy"
-        | "match"
-        | "match!"
-        | "null"
-        | "return"
-        | "return!"
-        | "select"
-        | "to"
-        | "try"
-        | "upcast"
-        | "void"
-        | "when"
-        | "yield"
-        | "yield!"
-        | "const"
-        | "fixed"
-        | "sig" => Keyword
-        "not"
-        | "raise"
-        | "failwith"
-        | "printfn"
-        | "printf"
-        | "sprintf"
-        | "ignore" => BuiltinFunction
-        "int"
-        | "string"
-        | "float"
-        | "bool"
-        | "char"
-        | "unit"
-        | "obj"
-        | "byte"
-        | "decimal"
-        | "list"
-        | "seq"
-        | "option"
-        | "List"
-        | "Seq"
-        | "Map"
-        | "Set"
-        | "Option"
-        | "Array"
-        | "Async" => BuiltinType
-        _ => Name
-      }
-    SML =>
-      match word {
-        "fn" => Keyword
-        "datatype"
-        | "abstype"
-        | "eqtype"
-        | "structure"
-        | "signature"
-        | "functor" => TypeBinder
-        "andalso"
-        | "case"
-        | "handle"
-        | "infix"
-        | "infixr"
-        | "local"
-        | "nonfix"
-        | "op"
-        | "orelse"
-        | "raise"
-        | "withtype"
-        | "sharing"
-        | "sig"
-        | "where" => Keyword
-        "int"
-        | "real"
-        | "string"
-        | "char"
-        | "bool"
-        | "unit"
-        | "list"
-        | "option"
-        | "exn" => BuiltinType
-        "div" | "mod" | "o" | "before" => WordOperator
-        _ => Name
-      }
-  }
+  words.get(word).unwrap_or(Name)
 }
+
+///|
+/// The keywords of every dialect.
+let shared_keywords : ReadOnlyArray[String] = [
+  "as", "do", "else", "end", "fun", "functor", "if", "in", "include", "of", "open",
+  "struct", "then", "while", "with", "true", "false",
+]
+
+///|
+/// Each dialect's words: the binders and keywords every dialect shares,
+/// then its own. `fun` binds in SML and is a keyword elsewhere, and F#
+/// lists `and` among its own words.
+let ocaml_words : @syntax.WordMap[Word] = @syntax.WordMap::new([
+  (["let", "val"], Binder),
+  (["type", "exception"], TypeBinder),
+  (["and"], And),
+  (["rec"], Modifier),
+  (shared_keywords, Keyword),
+  (["module", "class", "method"], TypeBinder),
+  (["external"], Binder),
+  (["mutable", "private", "virtual", "nonrec"], Modifier),
+  (
+    [
+      "assert", "begin", "constraint", "done", "downto", "for", "function", "initializer",
+      "inherit", "lazy", "match", "new", "object", "sig", "to", "try", "value", "when",
+    ],
+    Keyword,
+  ),
+  (["asr", "land", "lor", "lsl", "lsr", "lxor", "mod", "or"], WordOperator),
+  (
+    [
+      "int", "float", "bool", "char", "string", "unit", "bytes", "list", "array",
+      "option", "exn", "ref",
+    ],
+    BuiltinType,
+  ),
+  (
+    [
+      "raise", "raise_notrace", "failwith", "invalid_arg", "ignore", "fst", "snd",
+      "not", "exit", "print_string", "print_endline", "print_int", "print_newline",
+      "string_of_int", "int_of_string",
+    ],
+    BuiltinFunction,
+  ),
+])
+
+///|
+let fsharp_words : @syntax.WordMap[Word] = @syntax.WordMap::new([
+  (["let", "val"], Binder),
+  (["type", "exception"], TypeBinder),
+  (["and"], And),
+  (["rec"], Modifier),
+  (shared_keywords, Keyword),
+  (["member", "override", "abstract", "default", "use", "let!", "use!"], Binder),
+  (["module", "namespace", "interface", "class", "inherit", "new"], TypeBinder),
+  (["mutable", "inline", "private", "internal", "public", "static"], Modifier),
+  (["and"], And),
+  (
+    [
+      "assert", "base", "begin", "delegate", "do!", "done", "downcast", "downto",
+      "elif", "extern", "finally", "for", "function", "global", "lazy", "match",
+      "match!", "null", "return", "return!", "select", "to", "try", "upcast", "void",
+      "when", "yield", "yield!", "const", "fixed", "sig",
+    ],
+    Keyword,
+  ),
+  (
+    ["not", "raise", "failwith", "printfn", "printf", "sprintf", "ignore"],
+    BuiltinFunction,
+  ),
+  (
+    [
+      "int", "string", "float", "bool", "char", "unit", "obj", "byte", "decimal",
+      "list", "seq", "option", "List", "Seq", "Map", "Set", "Option", "Array", "Async",
+    ],
+    BuiltinType,
+  ),
+])
+
+///|
+let sml_words : @syntax.WordMap[Word] = @syntax.WordMap::new([
+  (["let", "val", "fun"], Binder),
+  (["type", "exception"], TypeBinder),
+  (["and"], And),
+  (["rec"], Modifier),
+  (shared_keywords, Keyword),
+  (["fn"], Keyword),
+  (
+    ["datatype", "abstype", "eqtype", "structure", "signature", "functor"],
+    TypeBinder,
+  ),
+  (
+    [
+      "andalso", "case", "handle", "infix", "infixr", "local", "nonfix", "op", "orelse",
+      "raise", "withtype", "sharing", "sig", "where",
+    ],
+    Keyword,
+  ),
+  (
+    ["int", "real", "string", "char", "bool", "unit", "list", "option", "exn"],
+    BuiltinType,
+  ),
+  (["div", "mod", "o", "before"], WordOperator),
+])
 
 ///|
 /// Scan a `(* *)` comment from `at`, `depth` levels deep.

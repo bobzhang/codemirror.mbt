@@ -125,102 +125,33 @@ let symbol : @syntax.Tag = constant
 
 ///|
 fn is_keyword(word : StringView) -> Bool {
-  word
-  is ("BEGIN"
-  | "END"
-  | "alias"
-  | "and"
-  | "begin"
-  | "break"
-  | "case"
-  | "class"
-  | "def"
-  | "defined?"
-  | "do"
-  | "else"
-  | "elsif"
-  | "end"
-  | "ensure"
-  | "false"
-  | "for"
-  | "if"
-  | "in"
-  | "module"
-  | "next"
-  | "nil"
-  | "not"
-  | "or"
-  | "redo"
-  | "rescue"
-  | "retry"
-  | "return"
-  | "super"
-  | "then"
-  | "true"
-  | "undef"
-  | "unless"
-  | "until"
-  | "when"
-  | "while"
-  | "yield"
-  | "__FILE__"
-  | "__LINE__"
-  | "__ENCODING__"
-  | "__method__")
+  keywords.contains(word)
 }
+
+///|
+let keywords : @syntax.WordSet = @syntax.WordSet::new([
+  "BEGIN", "END", "alias", "and", "begin", "break", "case", "class", "def", "defined?",
+  "do", "else", "elsif", "end", "ensure", "false", "for", "if", "in", "module", "next",
+  "nil", "not", "or", "redo", "rescue", "retry", "return", "super", "then", "true",
+  "undef", "unless", "until", "when", "while", "yield", "__FILE__", "__LINE__", "__ENCODING__",
+  "__method__",
+])
 
 ///|
 /// Kernel and Module methods called without a receiver.
 fn is_builtin(word : StringView) -> Bool {
-  word
-  is ("puts"
-  | "print"
-  | "printf"
-  | "pp"
-  | "sprintf"
-  | "format"
-  | "require"
-  | "require_relative"
-  | "load"
-  | "attr_reader"
-  | "attr_writer"
-  | "attr_accessor"
-  | "include"
-  | "extend"
-  | "prepend"
-  | "raise"
-  | "fail"
-  | "loop"
-  | "lambda"
-  | "proc"
-  | "private"
-  | "public"
-  | "protected"
-  | "private_constant"
-  | "module_function"
-  | "define_method"
-  | "catch"
-  | "throw"
-  | "gets"
-  | "sleep"
-  | "rand"
-  | "srand"
-  | "exit"
-  | "abort"
-  | "at_exit"
-  | "block_given?"
-  | "binding"
-  | "caller"
-  | "freeze"
-  | "frozen?"
-  | "Integer"
-  | "Float"
-  | "String"
-  | "Array"
-  | "Hash"
-  | "Rational"
-  | "Complex")
+  builtins.contains(word)
 }
+
+///|
+let builtins : @syntax.WordSet = @syntax.WordSet::new([
+  "puts", "print", "printf", "pp", "sprintf", "format", "require", "require_relative",
+  "load", "attr_reader", "attr_writer", "attr_accessor", "include", "extend", "prepend",
+  "raise", "fail", "loop", "lambda", "proc", "private", "public", "protected", "private_constant",
+  "module_function", "define_method", "catch", "throw", "gets", "sleep", "rand",
+  "srand", "exit", "abort", "at_exit", "block_given?", "binding", "caller", "freeze",
+  "frozen?", "Integer", "Float", "String", "Array", "Hash", "Rational", "Complex",
+])
 
 ///|
 /// What the next name means.

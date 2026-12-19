@@ -81,88 +81,22 @@ let constant : @syntax.Tag = variable.add(Readonly)
 ///|
 /// Keywords, compared in lower case: PHP's are case-insensitive.
 fn is_keyword(word : StringView) -> Bool {
-  word
-  is ("abstract"
-  | "and"
-  | "as"
-  | "break"
-  | "case"
-  | "catch"
-  | "class"
-  | "clone"
-  | "const"
-  | "continue"
-  | "declare"
-  | "default"
-  | "do"
-  | "echo"
-  | "else"
-  | "elseif"
-  | "empty"
-  | "enddeclare"
-  | "endfor"
-  | "endforeach"
-  | "endif"
-  | "endswitch"
-  | "endwhile"
-  | "enum"
-  | "eval"
-  | "exit"
-  | "die"
-  | "extends"
-  | "final"
-  | "finally"
-  | "fn"
-  | "for"
-  | "foreach"
-  | "function"
-  | "global"
-  | "goto"
-  | "if"
-  | "implements"
-  | "include"
-  | "include_once"
-  | "instanceof"
-  | "insteadof"
-  | "interface"
-  | "isset"
-  | "list"
-  | "match"
-  | "namespace"
-  | "new"
-  | "or"
-  | "print"
-  | "private"
-  | "protected"
-  | "public"
-  | "readonly"
-  | "require"
-  | "require_once"
-  | "return"
-  | "static"
-  | "switch"
-  | "throw"
-  | "trait"
-  | "try"
-  | "unset"
-  | "use"
-  | "var"
-  | "while"
-  | "xor"
-  | "yield"
-  | "from"
-  | "true"
-  | "false"
-  | "null"
-  | "__class__"
-  | "__dir__"
-  | "__file__"
-  | "__function__"
-  | "__line__"
-  | "__method__"
-  | "__namespace__"
-  | "__trait__")
+  keywords.contains(word)
 }
+
+///|
+let keywords : @syntax.WordSet = @syntax.WordSet::new([
+  "abstract", "and", "as", "break", "case", "catch", "class", "clone", "const", "continue",
+  "declare", "default", "do", "echo", "else", "elseif", "empty", "enddeclare", "endfor",
+  "endforeach", "endif", "endswitch", "endwhile", "enum", "eval", "exit", "die",
+  "extends", "final", "finally", "fn", "for", "foreach", "function", "global", "goto",
+  "if", "implements", "include", "include_once", "instanceof", "insteadof", "interface",
+  "isset", "list", "match", "namespace", "new", "or", "print", "private", "protected",
+  "public", "readonly", "require", "require_once", "return", "static", "switch",
+  "throw", "trait", "try", "unset", "use", "var", "while", "xor", "yield", "from",
+  "true", "false", "null", "__class__", "__dir__", "__file__", "__function__", "__line__",
+  "__method__", "__namespace__", "__trait__",
+])
 
 ///|
 /// Type names the language provides, in lower case.
@@ -186,72 +120,22 @@ fn is_builtin_type(word : StringView) -> Bool {
 ///|
 /// Common functions of the standard library, in lower case.
 fn is_builtin_function(word : StringView) -> Bool {
-  word
-  is ("array_filter"
-  | "array_key_exists"
-  | "array_keys"
-  | "array_map"
-  | "array_merge"
-  | "array_pop"
-  | "array_push"
-  | "array_reduce"
-  | "array_search"
-  | "array_shift"
-  | "array_slice"
-  | "array_splice"
-  | "array_unique"
-  | "array_values"
-  | "count"
-  | "define"
-  | "defined"
-  | "dirname"
-  | "explode"
-  | "file_exists"
-  | "file_get_contents"
-  | "file_put_contents"
-  | "floor"
-  | "ceil"
-  | "round"
-  | "abs"
-  | "max"
-  | "min"
-  | "header"
-  | "htmlspecialchars"
-  | "implode"
-  | "in_array"
-  | "intval"
-  | "is_array"
-  | "is_null"
-  | "is_numeric"
-  | "is_string"
-  | "json_decode"
-  | "json_encode"
-  | "ksort"
-  | "lcfirst"
-  | "ltrim"
-  | "md5"
-  | "preg_match"
-  | "preg_replace"
-  | "preg_split"
-  | "print_r"
-  | "printf"
-  | "rtrim"
-  | "sort"
-  | "sprintf"
-  | "str_contains"
-  | "str_replace"
-  | "str_starts_with"
-  | "strlen"
-  | "strpos"
-  | "strtolower"
-  | "strtoupper"
-  | "substr"
-  | "trim"
-  | "ucfirst"
-  | "usort"
-  | "var_dump"
-  | "var_export")
+  builtin_functions.contains(word)
 }
+
+///|
+let builtin_functions : @syntax.WordSet = @syntax.WordSet::new([
+  "array_filter", "array_key_exists", "array_keys", "array_map", "array_merge", "array_pop",
+  "array_push", "array_reduce", "array_search", "array_shift", "array_slice", "array_splice",
+  "array_unique", "array_values", "count", "define", "defined", "dirname", "explode",
+  "file_exists", "file_get_contents", "file_put_contents", "floor", "ceil", "round",
+  "abs", "max", "min", "header", "htmlspecialchars", "implode", "in_array", "intval",
+  "is_array", "is_null", "is_numeric", "is_string", "json_decode", "json_encode",
+  "ksort", "lcfirst", "ltrim", "md5", "preg_match", "preg_replace", "preg_split",
+  "print_r", "printf", "rtrim", "sort", "sprintf", "str_contains", "str_replace",
+  "str_starts_with", "strlen", "strpos", "strtolower", "strtoupper", "substr", "trim",
+  "ucfirst", "usort", "var_dump", "var_export",
+])
 
 ///|
 /// What the next name means.

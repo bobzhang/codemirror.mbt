@@ -92,64 +92,42 @@ priv enum Expect {
 ///|
 /// The parsing words that define something, and what they define.
 fn defining(word : StringView) -> Expect? {
-  match word {
-    "IN:" | "USE:" | "UNUSE:" | "QUALIFIED:" => Some(VocabularyName)
-    ":"
-    | "::"
-    | "MACRO:"
-    | "MACRO::"
-    | "MEMO:"
-    | "MEMO::"
-    | "TYPED:"
-    | "TYPED::"
-    | "GENERIC:"
-    | "HOOK:"
-    | "SYNTAX:"
-    | "DEFER:" => Some(FunctionName(stack=true))
-    "GENERIC#:" | "C:" => Some(FunctionName(stack=false))
-    "TUPLE:" | "ERROR:" => Some(TypeName(slots=true))
-    "SINGLETON:" | "MIXIN:" | "UNION:" | "PREDICATE:" | "INTERSECTION:" =>
-      Some(TypeName(slots=false))
-    "SYMBOL:" | "CONSTANT:" => Some(ConstantName)
-    "M:" | "M::" => Some(MethodClass)
-    _ => None
-  }
+  defining_words.get(word)
 }
+
+///|
+let defining_words : @syntax.WordMap[Expect] = @syntax.WordMap::new([
+  (["IN:", "USE:", "UNUSE:", "QUALIFIED:"], VocabularyName),
+  (
+    [
+      ":", "::", "MACRO:", "MACRO::", "MEMO:", "MEMO::", "TYPED:", "TYPED::", "GENERIC:",
+      "HOOK:", "SYNTAX:", "DEFER:",
+    ],
+    FunctionName(stack=true),
+  ),
+  (["GENERIC#:", "C:"], FunctionName(stack=false)),
+  (["TUPLE:", "ERROR:"], TypeName(slots=true)),
+  (
+    ["SINGLETON:", "MIXIN:", "UNION:", "PREDICATE:", "INTERSECTION:"],
+    TypeName(slots=false),
+  ),
+  (["SYMBOL:", "CONSTANT:"], ConstantName),
+  (["M:", "M::"], MethodClass),
+])
 
 ///|
 /// Words that are keywords wherever they appear.
 fn is_keyword(word : StringView) -> Bool {
-  word
-  is (";"
-  | "t"
-  | "f"
-  | "if"
-  | "when"
-  | "unless"
-  | "loop"
-  | "while"
-  | "until"
-  | "do"
-  | "cond"
-  | "case"
-  | "inline"
-  | "foldable"
-  | "flushable"
-  | "recursive"
-  | "delimiter"
-  | "final"
-  | "call-next-method"
-  | "<PRIVATE"
-  | "PRIVATE>"
-  | "\\"
-  | "POSTPONE:"
-  | "INSTANCE:"
-  | "SLOT:"
-  | "FROM:"
-  | "EXCLUDE:"
-  | "RENAME:"
-  | "CHAR:")
+  keywords.contains(word)
 }
+
+///|
+let keywords : @syntax.WordSet = @syntax.WordSet::new([
+  ";", "t", "f", "if", "when", "unless", "loop", "while", "until", "do", "cond",
+  "case", "inline", "foldable", "flushable", "recursive", "delimiter", "final", "call-next-method",
+  "<PRIVATE", "PRIVATE>", "\\", "POSTPONE:", "INSTANCE:", "SLOT:", "FROM:", "EXCLUDE:",
+  "RENAME:", "CHAR:",
+])
 
 ///|
 fn is_number(word : StringView) -> Bool {

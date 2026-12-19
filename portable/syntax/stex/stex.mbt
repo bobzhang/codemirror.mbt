@@ -195,40 +195,28 @@ priv enum Argument {
 
 ///|
 fn command_argument(name : StringView) -> Argument? {
-  match name {
-    "label" | "bibitem" | "Bibitem" | "RBibitem" => Some(Declaration)
-    "ref"
-    | "eqref"
-    | "pageref"
-    | "autoref"
-    | "cref"
-    | "Cref"
-    | "nameref"
-    | "vref"
-    | "cite"
-    | "citep"
-    | "citet"
-    | "citealp"
-    | "citeauthor"
-    | "citeyear"
-    | "nocite"
-    | "parencite"
-    | "textcite"
-    | "autocite" => Some(Reference)
-    "usepackage"
-    | "RequirePackage"
-    | "documentclass"
-    | "LoadClass"
-    | "input"
-    | "include"
-    | "includeonly"
-    | "includegraphics"
-    | "bibliography"
-    | "bibliographystyle"
-    | "addbibresource" => Some(File)
-    _ => None
-  }
+  command_arguments.get(name)
 }
+
+///|
+let command_arguments : @syntax.WordMap[Argument] = @syntax.WordMap::new([
+  (["label", "bibitem", "Bibitem", "RBibitem"], Declaration),
+  (
+    [
+      "ref", "eqref", "pageref", "autoref", "cref", "Cref", "nameref", "vref", "cite",
+      "citep", "citet", "citealp", "citeauthor", "citeyear", "nocite", "parencite",
+      "textcite", "autocite",
+    ],
+    Reference,
+  ),
+  (
+    [
+      "usepackage", "RequirePackage", "documentclass", "LoadClass", "input", "include",
+      "includeonly", "includegraphics", "bibliography", "bibliographystyle", "addbibresource",
+    ],
+    File,
+  ),
+])
 
 ///|
 /// A command in math whose braced argument is text.
