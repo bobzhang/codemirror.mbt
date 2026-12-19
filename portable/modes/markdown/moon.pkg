@@ -12,4 +12,4 @@ import {
   "bobzhang/codemirror-lang/modes/cmake",
 } for "test"
 
-supported_targets = "js+native+wasm-gc"
+supported_targets = "js+native+wasm+wasm-gc"

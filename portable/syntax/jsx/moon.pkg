@@ -4,4 +4,4 @@ import {
   "moonbitlang/core/list",
 }
 
-supported_targets = "js+native+wasm-gc"
+supported_targets = "js+native+wasm+wasm-gc"

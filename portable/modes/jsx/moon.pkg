@@ -5,4 +5,4 @@ import {
   "bobzhang/codemirror-lang/modes/xml",
 }
 
-supported_targets = "js+native+wasm-gc"
+supported_targets = "js+native+wasm+wasm-gc"
