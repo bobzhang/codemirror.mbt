@@ -1,31 +1,44 @@
-tcl: 30 of 113 non-blank units agree, 83 differ
+tcl: 49 of 113 non-blank units agree, 64 differ
 
-comment -> (gap): 29 units in 8 runs
-  L1:1 "# comment"
-  L3:19 "+"
-  L4:10 ">"
-  L4:22 """
-  L4:29 """
-  L5:3 "#* block"
-  ...
-
-keyword -> (gap): 23 units in 6 runs
-  L2:1 "proc"
-  L3:3 "set"
-  L3:10 "expr"
-  L4:3 "if"
-  L4:17 "puts"
-  L7:3 "return"
-
-meta -> (gap): 14 units in 1 runs
+meta -> comment: 14 units in 1 runs
   L9:1 "#[[ unparsed ]] #"
 
-type+builtin -> (gap): 12 units in 4 runs
+(gap) -> punctuation: 14 units in 13 runs
+  L2:10 "{"
+  L2:14 "}"
+  L2:16 "{"
+  L3:9 "["
+  L3:15 "{"
+  L3:25 "}]"
+  ...
+
+type+builtin -> variable: 12 units in 4 runs
   L3:16 "$a"
   L4:7 "$x"
   L4:27 "$x"
   L7:10 "$::env"
 
-number -> (gap): 5 units in 2 runs
-  L3:21 "12.5"
-  L4:12 "0"
+comment -> function: 7 units in 1 runs
+  L6:3 "comment"
+
+(gap) -> string: 6 units in 2 runs
+  L4:23 "str "
+  L10:2 "odd"
+
+comment -> string: 3 units in 3 runs
+  L4:22 """
+  L4:29 """
+  L10:1 """
+
+(gap) -> function+declaration: 3 units in 1 runs
+  L2:6 "foo"
+
+comment -> (gap): 2 units in 1 runs
+  L6:11 "*#"
+
+comment -> operator: 2 units in 2 runs
+  L3:19 "+"
+  L4:10 ">"
+
+(gap) -> variable: 1 units in 1 runs
+  L3:7 "x"
