@@ -1,4 +1,4 @@
-pug: 425 of 539 non-blank units agree, 114 differ
+pug: 426 of 539 non-blank units agree, 113 differ
 
 (gap) -> punctuation: 37 units in 32 runs
   L5:35 "."
@@ -56,9 +56,6 @@ keyword -> variable+builtin+readonly: 3 units in 1 runs
 
 (gap) -> variable: 1 units in 1 runs
   L37:11 "n"
-
-property -> variable: 1 units in 1 runs
-  L12:58 "a"
 
 variable -> variable+declaration: 1 units in 1 runs
   L29:11 "x"

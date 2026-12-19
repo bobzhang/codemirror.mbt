@@ -3312,6 +3312,39 @@ test "pug re-tokenizes attributes, blocks and arguments" {
 }
 
 ///|
+let pug_js_text : String =
+  #|+m(`a ${
+  #|  b / 2
+  #|} c`, /x\//)
+  #|p #{a
+  #|  / 2}
+  #|case x
+  #|  when a ? b : c: p ok
+  #|p end
+
+///|
+test "pug re-tokenizes JavaScript arguments, interpolations and when" {
+  let counts = check("pug", pug_js_text, [
+    // A template hole closed on its first line.
+    (0, 1, "+m(`a ${b} c`)"),
+    // A hole's body that opens an object across the line end.
+    (1, 2, "  {b: 1}.b / {"),
+    // Arguments that close before the template ends.
+    (2, 3, "} c`)"),
+    // An interpolation left open.
+    (3, 4, "p #{a ? {"),
+    // A when whose expression gains a colon of its own.
+    (6, 7, "  when a ? b : c ? d : e: p ok"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[3, 8, 2, 2, 2]
+    ),
+  )
+}
+
+///|
 let slim_text : String =
   #|p
   #|  | text

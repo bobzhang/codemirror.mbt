@@ -8,14 +8,19 @@ under them, keywords (`if`, `unless`, `else`, `case`, `when`, `default`,
 `extends`, `include`, `yield`, `&attributes`), mixin calls `+name(...)`
 and `+#{...}(...)`, `| text` and inline text (strings), `:` and `.`.
 
-JavaScript highlights the code after `-`, `=` and `!=`, the expressions
-after keywords, attribute values, mixin arguments and `#{...}`. CodeMirror
-fed JavaScript token by token and asked it, or tried to compile the value
-so far, where each expression ends; here the lexer finds the end itself
-(the matching bracket, or the `:` after `when`, outside strings, template
-literals, regular expressions and comments, with `${...}` read as code;
-or a name or string after a complete attribute value) and JavaScript sees only that text, from its initial state. Values,
-arguments and interpolations may span lines.
+JavaScript (`../javascript`, which Pug depends on) highlights the code
+after `-`, `=` and `!=`, the expressions after keywords, attribute values,
+mixin arguments and `#{...}`. CodeMirror fed JavaScript token by token and
+asked it, or tried to compile the value so far, where each expression ends.
+Here JavaScript's own lexer finds the end of mixin arguments, `#{...}` and
+`when`'s expression: started at `@javascript.expression`, it stops before
+the `)`, `}` or `:` that closes them, so a division, a regular expression,
+a template literal's `${...}` or a ternary's `:` is read as JavaScript reads
+it, on any line. An attribute value ends by Pug's rules, which this lexer
+does not know (`a(x=f(y) disabled=true)` ends `x`'s value at the space
+before a name): the matching bracket, or a name or string after a complete
+value. JavaScript highlights that text as an expression. Values, arguments
+and interpolations may span lines.
 
 The block indented under `script.`, `style.` or a filter such as
 `:markdown` is JavaScript, CSS or the filter's language, which sees the
@@ -39,9 +44,17 @@ Not copied from CodeMirror:
 - Arguments and `#{...}` end at the bracket that closes them outside
   strings, template literals, regular expressions and comments, on any
   line; CodeMirror lost track at a `)` or `}` in a comment or in a
-  template literal over lines, and in `#{/a\//}`.
+  template literal over lines, and in `#{/a\//}` after JavaScript that
+  left its state where a division would follow (it never reset that
+  state).
 
-## Comparison with CodeMirror (425 of 539 units agree)
+JavaScript's lexer reads a `/` after the `)` of `if (...)`, `while (...)`
+or `for (...)` as a division, as it does in a JavaScript file, so
+in `+m(() => { if (x) /a\//.test(s) })` the `//` starts a comment and the
+arguments stay open on the next lines, until a `)` closes them. Wrapping the
+expression, `if (x) (/a\//)`, avoids it.
+
+## Comparison with CodeMirror (426 of 539 units agree)
 
 | Old → new | Units | Why |
 | --- | ---: | --- |
@@ -52,5 +65,4 @@ Not copied from CodeMirror:
 | tag → punctuation | 5 | HTML brackets |
 | variable → property | 5 | `user.admin` |
 | keyword → variable+builtin+readonly | 3 | CSS `red` |
-| property → variable | 1 | `{a: ...}` in an attribute value starts JavaScript at a statement, so `a` reads as a label |
 | variable → variable+declaration | 1 | `var x` |

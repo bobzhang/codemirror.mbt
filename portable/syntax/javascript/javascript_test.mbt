@@ -247,3 +247,44 @@ test "review: async generic arrow" {
     ),
   )
 }
+
+///|
+/// Where `run` stops on each line from `expression(until)`, carrying the
+/// state over line ends.
+fn stops(until : @javascript.Delimiter, lines : Array[String]) -> String {
+  let mut state = @javascript.expression(until)
+  let out = StringBuilder::new()
+  for line in lines {
+    let sink = @syntax.TokenSink::new(Repair)
+    let (next, stop) = @javascript.run(JavaScript, line, 0, state, sink)
+    match stop {
+      Hole(at) => {
+        out.write_string("stop \{at}; ")
+        state = @javascript.expression(until)
+      }
+      _ => {
+        out.write_string("end; ")
+        state = next
+      }
+    }
+  }
+  out.to_string()
+}
+
+///|
+test "an embedded expression stops before its delimiter" {
+  inspect(
+    stops(Paren, ["f(a) / 2, /\\)/)", "a", "  / 2)", "`${", "  ')'", "}`)"]),
+    content="stop 14; end; stop 5; end; end; stop 2; ",
+  )
+  inspect(
+    stops(Brace, ["{a: 1}.a / 2}", "() => { throw /}/ }}"]),
+    content="stop 12; stop 19; ",
+  )
+  inspect(
+    stops(Colon, [
+      "a ? b : c: x", "a?.b ?? c: x", "a ? b ? c : d : e: x", "{a: 1}:",
+    ]),
+    content="stop 9; stop 9; stop 17; stop 6; ",
+  )
+}

@@ -23,8 +23,13 @@ operator, a closing bracket, `{`, `extends`, `implements`, `as` and the like
 continue the declaration or type, and anything else ends it.
 
 `run` is the same tokenizer from a given offset, stopping at a JSX
-element's `<` or at the `}` that closes a JSX expression. `../jsx` builds on
-it.
+element's `<` or before the delimiter that ends an embedded expression.
+`expression(until)` is the state for one, which starts where an operand
+may: `run` stops before the first `}`, `)` or `:` (as `until` says) outside
+the brackets, strings, template strings, regular expressions and comments
+the expression opens, on any line, and a ternary's `:` does not count.
+`hole` is `expression(Brace)`. `../jsx` builds on it for `{...}`, and
+`../pug` for `#{...}`, mixin arguments and `when`.
 
 | Construct | Tag |
 | --- | --- |

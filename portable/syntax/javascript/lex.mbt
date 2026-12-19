@@ -15,8 +15,8 @@ priv struct Lexer {
 /// Tokenize `line` from offset `from` in `state`, writing tokens at their
 /// offsets in `line`. Runs to the end of the line, or stops before a JSX
 /// element's `<` where an expression may start (only when `jsx` is set), or
-/// at the `}` that closes a `hole`. At the end of the line the returned state
-/// is the next line's.
+/// before the delimiter that ends an `expression` or a `hole`. At the end of
+/// the line the returned state is the next line's.
 pub fn run(
   dialect : Dialect,
   line : StringView,
@@ -629,7 +629,7 @@ fn Lexer::run(self : Lexer, state : State, jsx : Bool) -> (State, Stop) {
         while self.top() is Some(Angle(_) | Paren(_) | Params(..) | Bracket(_)) {
           self.pop()
         }
-        if self.top() is Some(Hole) {
+        if self.top() is Some(Hole(Brace, _)) {
           return (self.state(NoComment, 0), Hole(at))
         }
         self.close_brace()
@@ -637,6 +637,9 @@ fn Lexer::run(self : Lexer, state : State, jsx : Bool) -> (State, Stop) {
       '(' => self.open_paren()
       ')' => {
         self.pop_angles()
+        if self.top() is Some(Hole(Paren, _)) {
+          return (self.state(NoComment, 0), Hole(at))
+        }
         match self.top() {
           Some(Params(typed~, ..)) => {
             self.pop()
@@ -691,6 +694,12 @@ fn Lexer::run(self : Lexer, state : State, jsx : Bool) -> (State, Stop) {
         self.emit(at + 1, punctuation)
       }
       ':' => {
+        match self.top() {
+          Some(Hole(Colon, 0)) => return (self.state(NoComment, 0), Hole(at))
+          Some(Hole(Colon, ternaries)) =>
+            self.replace(Hole(Colon, ternaries - 1))
+          _ => ()
+        }
         self.colon()
         self.emit(at + 1, punctuation)
       }
@@ -831,6 +840,9 @@ fn Lexer::operator(self : Lexer, at : Int32) -> Unit {
   let end = operator_end(self.line, at)
   let op = self.line[at:end]
   self.emit(end, operator)
+  if op == "?" && self.top() is Some(Hole(Colon, ternaries)) {
+    self.replace(Hole(Colon, ternaries + 1))
+  }
   if op is ("++" | "--") && self.prev is (Operand | Close) {
     return
   }
@@ -995,7 +1007,7 @@ fn Lexer::close_brace(self : Lexer) -> Unit {
     return
   }
   while self.top() is Some(frame) {
-    if frame is (Interp | Hole | Template) {
+    if frame is (Interp | Hole(_, _) | Template) {
       break
     }
     self.pop()

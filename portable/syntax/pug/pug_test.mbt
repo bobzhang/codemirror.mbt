@@ -74,7 +74,7 @@ test "pug" {
       #|9|  [tag body]
       #|10|    [comment // a comment]
       #|11|      [comment continued comment]
-      #|12|    [tag h1][attribute #main.big.red][punctuation (][attribute class][operator =][variable active] [operator ?] [string 'on'] [punctuation :] [string 'off'][punctuation ,] [attribute data-x][operator =][punctuation {][variable a][punctuation :] [punctuation [][number 1][punctuation ,] [number 2][punctuation ]})][string  Pug - #{name}]
+      #|12|    [tag h1][attribute #main.big.red][punctuation (][attribute class][operator =][variable active] [operator ?] [string 'on'] [punctuation :] [string 'off'][punctuation ,] [attribute data-x][operator =][punctuation {][property a][punctuation :] [punctuation [][number 1][punctuation ,] [number 2][punctuation ]})][string  Pug - #{name}]
       #|13|    [keyword extends] [string layout]
       #|14|    [keyword block append] [variable content]
       #|15|    [keyword include][string :markdown-it article.md]
@@ -337,6 +337,194 @@ test "a property after a dot may follow spaces or a line break" {
       #|1|[tag a][punctuation (][attribute x][operator =][variable obj][punctuation .] [property delete] [attribute y][operator =][number 2][punctuation )]
       #|2|[tag a][punctuation (][attribute x][operator =][variable obj][punctuation .]
       #|3|  [property delete] [attribute y][operator =][number 2][punctuation )]
+      #|
+    ),
+  )
+}
+
+///|
+test "a template literal's ${...} may span lines" {
+  // Each line after JavaScript is Pug again.
+  inspect(
+    show(
+      (
+        #|+m(`hello ${
+        #|  name
+        #|}`)
+        #|p after
+        #|#{`hello ${
+        #|  name
+        #|}`}
+        #|p after
+        #|+m(`a ${ `b ${
+        #|  c
+        #|} d` } e`)
+        #|p after
+        #|#{`a ${ `b ${
+        #|  {c: 1}.c
+        #|} d` } e`}
+        #|p after
+      ),
+    ),
+    content=(
+      #|1|[variable +m][punctuation (][string `hello ][punctuation ${]
+      #|2|  [variable name]
+      #|3|[punctuation }][string `][punctuation )]
+      #|4|[tag p][string  after]
+      #|5|[punctuation #{][string `hello ][punctuation ${]
+      #|6|  [variable name]
+      #|7|[punctuation }][string `][punctuation }]
+      #|8|[tag p][string  after]
+      #|9|[variable +m][punctuation (][string `a ][punctuation ${] [string `b ][punctuation ${]
+      #|10|  [variable c]
+      #|11|[punctuation }][string  d`] [punctuation }][string  e`][punctuation )]
+      #|12|[tag p][string  after]
+      #|13|[punctuation #{][string `a ][punctuation ${] [string `b ][punctuation ${]
+      #|14|  [punctuation {][property c][punctuation :] [number 1][punctuation }.][property c]
+      #|15|[punctuation }][string  d`] [punctuation }][string  e`][punctuation }]
+      #|16|[tag p][string  after]
+      #|
+    ),
+  )
+}
+
+///|
+test "division follows an operand, whatever came before" {
+  // Each line after JavaScript is Pug again.
+  inspect(
+    show(
+      (
+        #|+m(a++ / 2)
+        #|p after
+        #|#{a-- / 2}
+        #|p after
+        #|+m({valueOf() { return 4 }} / 2)
+        #|p after
+        #|+m(`${ {} / 2 }`)
+        #|p after
+        #|#{`${ {a: 1,} / 2 }`}
+        #|p after
+        #|+m(obj.in / 2)
+        #|p after
+        #|+m(obj.delete / 2)
+        #|p after
+        #|+m(of / 2)
+        #|p after
+        #|+m(a
+        #|  / 2)
+        #|p after
+        #|#{a
+        #|  / 2}
+        #|p after
+        #|+m({a: 1}.a / 2, ({}) / 2)
+        #|p after
+      ),
+    ),
+    content=(
+      #|1|[variable +m][punctuation (][variable a][operator ++] [operator /] [number 2][punctuation )]
+      #|2|[tag p][string  after]
+      #|3|[punctuation #{][variable a][operator --] [operator /] [number 2][punctuation }]
+      #|4|[tag p][string  after]
+      #|5|[variable +m][punctuation ({][function+declaration valueOf][punctuation ()] [punctuation {] [keyword return] [number 4] [punctuation }}] [operator /] [number 2][punctuation )]
+      #|6|[tag p][string  after]
+      #|7|[variable +m][punctuation (][string `][punctuation ${] [punctuation {}] [operator /] [number 2] [punctuation }][string `][punctuation )]
+      #|8|[tag p][string  after]
+      #|9|[punctuation #{][string `][punctuation ${] [punctuation {][property a][punctuation :] [number 1][punctuation ,}] [operator /] [number 2] [punctuation }][string `][punctuation }]
+      #|10|[tag p][string  after]
+      #|11|[variable +m][punctuation (][variable obj][punctuation .][property in] [operator /] [number 2][punctuation )]
+      #|12|[tag p][string  after]
+      #|13|[variable +m][punctuation (][variable obj][punctuation .][property delete] [operator /] [number 2][punctuation )]
+      #|14|[tag p][string  after]
+      #|15|[variable +m][punctuation (][variable of] [operator /] [number 2][punctuation )]
+      #|16|[tag p][string  after]
+      #|17|[variable +m][punctuation (][variable a]
+      #|18|  [operator /] [number 2][punctuation )]
+      #|19|[tag p][string  after]
+      #|20|[punctuation #{][variable a]
+      #|21|  [operator /] [number 2][punctuation }]
+      #|22|[tag p][string  after]
+      #|23|[variable +m][punctuation ({][property a][punctuation :] [number 1][punctuation }.][property a] [operator /] [number 2][punctuation ,] [punctuation ({})] [operator /] [number 2][punctuation )]
+      #|24|[tag p][string  after]
+      #|
+    ),
+  )
+}
+
+///|
+test "a regular expression may follow throw, else and do" {
+  // Each line after JavaScript is Pug again.
+  inspect(
+    show(
+      (
+        #|+m(() => { throw /a\// })
+        #|p after
+        #|+m(() => { if (x) f(); else /a\/*/.test(s) })
+        #|p after
+        #|+m(() => { do /a\//.test(s); while (0) })
+        #|p after
+        #|#{/[}]\}/.test(s)}
+        #|p after
+      ),
+    ),
+    content=(
+      #|1|[variable +m][punctuation (()] [operator =>] [punctuation {] [keyword throw] [regexp /a\//] [punctuation })]
+      #|2|[tag p][string  after]
+      #|3|[variable +m][punctuation (()] [operator =>] [punctuation {] [keyword if] [punctuation (][variable x][punctuation )] [function f][punctuation ();] [keyword else] [regexp /a\/*/][punctuation .][function test][punctuation (][variable s][punctuation )] [punctuation })]
+      #|4|[tag p][string  after]
+      #|5|[variable +m][punctuation (()] [operator =>] [punctuation {] [keyword do] [regexp /a\//][punctuation .][function test][punctuation (][variable s][punctuation );] [keyword while] [punctuation (][number 0][punctuation )] [punctuation })]
+      #|6|[tag p][string  after]
+      #|7|[punctuation #{][regexp /[}]\}/][punctuation .][function test][punctuation (][variable s][punctuation )}]
+      #|8|[tag p][string  after]
+      #|
+    ),
+  )
+}
+
+///|
+test "when's colon follows the whole expression" {
+  // The `:` of a ternary is the expression's, `?.` and `??` open none.
+  inspect(
+    show(
+      (
+        #|case x
+        #|  when a++ / 2: p ok
+        #|  when {} / 2: p ok
+        #|  when obj.of / 2: p ok
+        #|  when a ? b : c: p ok
+        #|  when a?.b ?? c: p ok
+        #|  when a ? b ? c : d : e: p ok
+      ),
+    ),
+    content=(
+      #|1|[keyword case] [variable x]
+      #|2|  [keyword when] [variable a][operator ++] [operator /] [number 2][punctuation :] [tag p][string  ok]
+      #|3|  [keyword when] [punctuation {}] [operator /] [number 2][punctuation :] [tag p][string  ok]
+      #|4|  [keyword when] [variable obj][punctuation .][property of] [operator /] [number 2][punctuation :] [tag p][string  ok]
+      #|5|  [keyword when] [variable a] [operator ?] [variable b] [punctuation :] [variable c][punctuation :] [tag p][string  ok]
+      #|6|  [keyword when] [variable a][punctuation ?.][property b] [operator ??] [variable c][punctuation :] [tag p][string  ok]
+      #|7|  [keyword when] [variable a] [operator ?] [variable b] [operator ?] [variable c] [punctuation :] [variable d] [punctuation :] [variable e][punctuation :] [tag p][string  ok]
+      #|
+    ),
+  )
+}
+
+///|
+test "a line may hold several embedded expressions" {
+  // Each embed ends where its own delimiter does.
+  inspect(
+    show(
+      (
+        #|+#{name}(a / 2, `${b}`)
+        #|a(x=f(y) / 2 y=`${z}` z={a: 1}.a / 2) text
+        #|+m(a / 2)(b=1) text
+        #|p after
+      ),
+    ),
+    content=(
+      #|1|[punctuation +#{][variable name][punctuation }(][variable a] [operator /] [number 2][punctuation ,] [string `][punctuation ${][variable b][punctuation }][string `][punctuation )]
+      #|2|[tag a][punctuation (][attribute x][operator =][function f][punctuation (][variable y][punctuation )] [operator /] [number 2] [attribute y][operator =][string `][punctuation ${][variable z][punctuation }][string `] [attribute z][operator =][punctuation {][property a][punctuation :] [number 1][punctuation }.][property a] [operator /] [number 2][punctuation )][string  text]
+      #|3|[variable +m][punctuation (][variable a] [operator /] [number 2][punctuation )(][attribute b][operator =][number 1][punctuation )][string  text]
+      #|4|[tag p][string  after]
       #|
     ),
   )
