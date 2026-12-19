@@ -141,7 +141,13 @@ So the core is a per-language indenter over its own immutable state, ported from
 ### Types (all opaque, built through constructors with defaulted labelled arguments)
 
 ```moonbit
-pub(all) enum Indent { Column(Int); Default; Keep }   // closed on purpose: the editor maps each case
+pub(all) enum Indent {
+  Column(Int)  // this visual column
+  Default      // the editor's fallback: the previous line's indentation
+  Keep         // leave the line's whitespace as it is, even when re-indenting
+  Pass         // CodeMirror's Pass: keep an ordinary line, clear a blank line, and use
+               // the previous line's indentation when re-indenting on purpose
+}
 
 pub struct IndentConfig { unit : Int; tab_size : Int; base : Int }
 pub fn IndentConfig::new(unit? = 2, tab_size? = 4, base? = 0) -> IndentConfig
@@ -159,9 +165,9 @@ pub fn LineFacts::column(self, offset : Int) -> Int   // the visual column of an
 
 /// A language's indentation, over its own immutable state `I`.
 pub struct Indenter[S, I] {
-  initial : I
-  advance : (I, S, LineFacts, S) -> I              // the lexical states before and after the line
-  suggest : (I, S, Target, IndentConfig) -> Indent  // S: the lexical state at the line start
+  initial : (IndentConfig) -> I                                  // C-like, JS and Go start from base - unit
+  advance : (I, S, LineFacts, S, IndentConfig) -> I               // lexical states before and after the line
+  suggest : (I, S, Target, IndentConfig) -> Indent                // S: the lexical state at the line start
   electric : Electric
 }
 pub fn[S, I] Indenter::new(initial~, advance~, suggest~, electric? = Electric::none()) -> Indenter[S, I]
@@ -169,7 +175,8 @@ pub fn[S, I] Indenter::new(initial~, advance~, suggest~, electric? = Electric::n
 
 - `I` must be `Eq + Hash`, immutable, and hold no line numbers. Equal `I` and equal lexical state at a line start mean every later answer is equal.
 - The indenter reads the typed lexical state, so CodeMirror's "inside a comment or string" checks (C comments give `P`, Lua's long strings give a column) are each language's own decision. No shared `LineContext` enum is needed.
-- `Indent` stays a three-case enum. If a fourth answer is ever needed, it would be a breaking change, made deliberately, together with the editor mapping.
+- `Indent` has four cases, so the 22 frozen `P` rows have an exact answer. A fifth answer would be a breaking change, made deliberately, together with the editor mapping.
+- A change of `IndentConfig` invalidates every saved indentation state, because `initial` and `advance` read it: the editor re-indents from the top, as it does for a tab-size change today.
 
 ### The frame library (for indenters in any package)
 
@@ -190,12 +197,15 @@ pub fn Frame::new(kind, base~, column~, aligned~) -> Frame[K]
 - `base` is the indentation of the line that opened the frame. `column` is the opener's visual column. `aligned` says whether significant code followed the opener on its line; comments alone don't count.
 - CodeMirror's `foo(  x,` (continuation 4, closing `)` at 3) needs exactly `column` and `aligned`.
 - Frames share their tails. `push` allocates one cell. `pop` and `pop_to` allocate nothing. An unchanged line returns the same `I` physically.
+- A language state that changes without a push, such as Ruby's `continuedLine` or Go's case context, may allocate a new `I`. The benchmark measures those transitions separately; zero allocation is promised only for unchanged lines and pops.
 
 ### Helpers, not contracts
 
 - **`structural(facts, types~ = [Punctuation])`:** iterates the clipped tokens of the given token types, yielding each code unit with its offset. Brackets are counted only in these tokens.
 - **`BracketRules`:** pairs, aligning openers, outdent words and a continuation predicate, built with `BracketRules::new(...)`. `.indenter()` turns them into an `Indenter[S, BracketState]`. Phase 5 tries it on the languages whose CodeMirror 5 indenters are essentially brackets plus `indentUnit` (Go, Rust's simple mode, simple-mode languages), and keeps it only where it matches the fixtures. C-like, JavaScript, CSS, Ruby and Lua get ported indenters.
-- **`Electric`:** `Electric::new(closers~ : String, words~ : Array[String], patterns? : Array[(String, (StringView) -> Bool)])`.
+- **`Electric`:** `Electric::new(chars? : String, words? : Array[String], patterns? : Array[(String, (StringView) -> Bool)])`. It has two triggers, as CodeMirror 5 does:
+  - **`chars`:** CodeMirror's `electricChars`, such as Go's `"{}):"` and CSS's `"}"`. Typing any of these characters anywhere re-indents the line. `chars()` returns them for the editor's `electric_chars`. Tests cover multi-character insertions and triggers typed after existing text.
+  - **`words` and `patterns`:** CodeMirror's `electricInput`, tested against the text before the cursor. `matches(before_cursor)` and `regexp_source()` both come from the same words and patterns.
   - It keeps its source characters and words, so `matches(before_cursor)` and `regexp_source()` come from one table.
   - `patterns` pairs a JS regexp source with its portable predicate, for CodeMirror's custom `electricInput`, such as C-like's `case …:` and Go's `"{}):"`. Each pair is tested against the other in unit tests over sample inputs.
 
@@ -229,7 +239,8 @@ pub fn Frame::new(kind, base~, column~, aligned~) -> Frame[K]
 
   Each becomes a toy-language test of the frame operations that the ported indenter will need.
 - **Frames:** independently rebuilt equal states compare equal, hash equally, and find each other in a `Map`, on js, native, wasm-gc and wasm, including 10,000-deep stacks. Hash values are never compared across backends.
-- **Allocation:** an unchanged line returns its state physically equal, and pops allocate nothing.
+- **Allocation:** an unchanged line returns its state physically equal, and pops allocate nothing. Custom state changes are benchmarked, not promised free.
+- **`Pass`:** the editor-side mapping (ordinary line kept, blank line cleared, re-indent uses the previous line) is tested in phase 4 against the 22 frozen `P` rows.
 - **Clipping:** partial, nested and merged-token overlaps with embedded ranges.
 - **Electric:** for every table in the tests, `matches` agrees with `regexp_source` compiled in JS.
 
