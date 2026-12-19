@@ -1,0 +1,36 @@
+xml: 328 of 410 non-blank units agree, 82 differ
+
+tag -> punctuation: 26 units in 21 runs
+  L5:1 "<"
+  L5:75 ">"
+  L6:3 "<"
+  L6:36 ">"
+  L7:5 "<"
+  L7:21 ">"
+  ...
+
+variable+builtin+readonly -> string: 22 units in 1 runs
+  L9:27 "Raw <b>markup</b> & stuff"
+
+variable+builtin+readonly -> meta: 12 units in 2 runs
+  L9:18 "<![CDATA["
+  L9:52 "]]>"
+
+invalid -> tag: 7 units in 1 runs
+  L14:3 "catalog"
+
+(gap) -> operator: 7 units in 7 runs
+  L5:19 "="
+  L5:71 "="
+  L6:11 "="
+  L6:29 "="
+  L7:16 "="
+  L8:20 "="
+  ...
+
+variable+builtin+readonly -> escape: 5 units in 1 runs
+  L7:26 "&amp;"
+
+invalid -> punctuation: 3 units in 2 runs
+  L14:1 "</"
+  L14:10 ">"

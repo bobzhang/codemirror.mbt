@@ -1,0 +1,36 @@
+yaml: 38 of 114 non-blank units agree, 76 differ
+
+variable+builtin+readonly -> property: 26 units in 9 runs
+  L3:1 "key"
+  L4:1 "list"
+  L7:1 "num"
+  L8:1 "bool"
+  L9:1 "obj"
+  L9:13 "b"
+  ...
+
+meta -> punctuation: 20 units in 19 runs
+  L3:4 ":"
+  L4:5 ":"
+  L5:3 "-"
+  L6:3 "-"
+  L7:4 ":"
+  L8:5 ":"
+  ...
+
+(gap) -> string: 16 units in 5 runs
+  L3:6 "value"
+  L5:5 "item 1"
+  L6:13 "item"
+  L9:17 "x"
+  L9:20 "y"
+
+(gap) -> variable+declaration: 7 units in 1 runs
+  L6:5 "&anchor"
+
+variable+declaration -> meta: 6 units in 2 runs
+  L1:1 "---"
+  L14:1 "..."
+
+(gap) -> property: 1 units in 1 runs
+  L9:7 "a"
