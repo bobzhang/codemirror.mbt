@@ -103,7 +103,9 @@ pub struct LineFacts {
   indent : Int32
   tab_size : Int32
   blank : Bool
+  // private fields
 }
+pub fn LineFacts::code_from(Self, Int32) -> Bool
 pub fn LineFacts::column(Self, Int32) -> Int32
 pub fn LineFacts::in_comment(Self, Int32) -> Bool
 pub fn LineFacts::new(StringView, ArrayView[Token], tab_size? : Int32, embedded? : ArrayView[(Int32, Int32)]) -> Self

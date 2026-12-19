@@ -11,7 +11,8 @@
 ///
 /// `matches` and `regexp_source` are built from the same words and
 /// patterns, so the portable test and the editor's regular expression
-/// agree.
+/// agree. Words must not start with whitespace, and pattern sources must
+/// not use backreferences, which combining them would renumber.
 struct Electric {
   chars : String
   words : Array[String]
@@ -25,7 +26,20 @@ pub fn Electric::new(
   patterns~ : Array[(String, (StringView) -> Bool)] = [],
 ) -> Electric {
   for word in words {
-    guard word != "" else { abort("an electric word is empty") }
+    guard word != "" && !is_js_space(word[0]) else {
+      abort("an electric word is empty or starts with whitespace")
+    }
+  }
+  for pattern in patterns {
+    // Each pattern is wrapped in its own group when combined, which would
+    // renumber its backreferences.
+    let source = pattern.0
+    for i in 0..<(source.length() - 1) {
+      guard !(source[i] == '\\' &&
+        (source[i + 1] is ('1'..<='9') || source[i + 1] == 'k')) else {
+        abort("an electric pattern must not use backreferences")
+      }
+    }
   }
   { chars, words: words.copy(), patterns: patterns.copy(), }
 }

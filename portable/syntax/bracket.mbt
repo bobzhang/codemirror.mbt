@@ -7,9 +7,9 @@
 /// Brackets count only in tokens of the `structural` types (punctuation by
 /// default), never in strings, comments or embedded languages.
 struct BracketRules {
-  openers : String
-  closers : String
-  align : String
+  openers : Array[UInt16]
+  closers : Array[UInt16]
+  align : Array[UInt16]
   outdent : Array[String]
   continues : ((LineFacts) -> Bool)?
   structural : Array[TokenType]
@@ -23,6 +23,9 @@ struct BracketRules {
 /// - `outdent`: words that, starting a line, take one unit off it (`else`).
 /// - `continues`: whether a line leaves a statement unfinished, so that the
 ///   next line is indented one unit more.
+///
+/// Brackets are characters of the Basic Multilingual Plane, one code unit
+/// each.
 pub fn BracketRules::new(
   pairs~ : String = "()[]{}",
   align~ : String = "",
@@ -30,23 +33,23 @@ pub fn BracketRules::new(
   continues? : (LineFacts) -> Bool,
   structural~ : Array[TokenType] = [Punctuation],
 ) -> BracketRules {
-  let openers = StringBuilder()
-  let closers = StringBuilder()
-  let units = pairs.to_array()
+  let units = bmp_units(pairs)
   guard units.length() % 2 == 0 else {
     abort("bracket pairs must alternate opener and closer")
   }
+  let openers = []
+  let closers = []
   for i = 0; i < units.length(); i = i + 2 {
     guard units[i] != units[i + 1] else {
       abort("a bracket's opener and closer must differ")
     }
-    openers.write_char(units[i])
-    closers.write_char(units[i + 1])
+    openers.push(units[i])
+    closers.push(units[i + 1])
   }
   {
-    openers: openers.to_string(),
-    closers: closers.to_string(),
-    align,
+    openers,
+    closers,
+    align: bmp_units(align),
     outdent: outdent.copy(),
     continues,
     structural: structural.copy(),
@@ -54,11 +57,24 @@ pub fn BracketRules::new(
 }
 
 ///|
+fn bmp_units(text : String) -> Array[UInt16] {
+  let units = []
+  for i in 0..<text.length() {
+    let unit = text[i]
+    guard !(unit.is_leading_surrogate() || unit.is_trailing_surrogate()) else {
+      abort("brackets must be characters of the Basic Multilingual Plane")
+    }
+    units.push(unit)
+  }
+  units
+}
+
+///|
 /// The state `BracketRules` keeps between lines: the open brackets, each
 /// as its closer, and whether the last line left a statement unfinished.
 #derive(Eq, Hash, Debug)
 struct BracketState {
-  frames : Frames[Char]
+  frames : Frames[UInt16]
   continued : Bool
 }
 
@@ -73,11 +89,15 @@ let bracket_start : BracketState = {
 pub fn[S] BracketRules::indenter(
   self : BracketRules,
 ) -> Indenter[S, BracketState] {
+  let closers = StringBuilder()
+  for unit in self.closers {
+    closers.write_char(unit.unsafe_to_char())
+  }
   Indenter::new(
     initial=_ => bracket_start,
     advance=(state, _, facts, _, _) => self.advance(state, facts),
     suggest=(state, _, target, config) => self.suggest(state, target, config),
-    electric=Electric::new(chars=self.closers, words=self.outdent),
+    electric=Electric::new(chars=closers.to_string(), words=self.outdent),
   )
 }
 
@@ -91,19 +111,22 @@ fn BracketRules::advance(
     return state
   }
   let mut frames = state.frames
+  // Columns count on from the last bracket, so a line is read once.
+  let mut last = 0
+  let mut column = 0
   for unit in facts.structural(types=self.structural) {
     let (at, code) = unit
-    guard code.to_char() is Some(c) else { continue }
-    if self.closers.contains_char(c) {
-      frames = frames.pop_to(closer => closer == c)
-    } else if self.openers.find(c.to_string()) is Some(i) {
-      let closer = self.closers.get_char(i).unwrap()
+    if self.closers.contains(code) {
+      frames = frames.pop_to(closer => closer == code)
+    } else if self.openers.search(code) is Some(i) {
+      column = column_from(facts.text, last, column, at, facts.tab_size)
+      last = at
       frames = frames.push(
         Frame::new(
-          closer,
+          self.closers[i],
           base=facts.indent,
-          column=facts.column(at),
-          aligned=self.align.contains_char(c) && code_follows(facts, at + 1),
+          column~,
+          aligned=self.align.contains(code) && facts.code_from(at + 1),
         ),
       )
     }
@@ -120,18 +143,6 @@ fn BracketRules::advance(
 }
 
 ///|
-/// Whether code, not a comment or the end of the line, follows offset
-/// `from` after spaces and tabs.
-fn code_follows(facts : LineFacts, from : Int32) -> Bool {
-  let text = facts.text
-  let mut i = from
-  while i < text.length() && text[i] is (' ' | '\t') {
-    i += 1
-  }
-  i < text.length() && !facts.in_comment(i)
-}
-
-///|
 fn BracketRules::suggest(
   self : BracketRules,
   state : BracketState,
@@ -140,22 +151,20 @@ fn BracketRules::suggest(
 ) -> Indent {
   let after = target.after
   // Closers at the start of the line: the line goes where the outermost
-  // bracket they close was opened. Each closes the nearest bracket of its
-  // kind, as in `advance`, dropping any left open above it.
+  // bracket they close was opened. As in `advance`, each closes the
+  // nearest bracket of its kind, dropping any left open above it, and one
+  // that closes nothing is passed over.
   let mut frames = state.frames
   let mut closed = None
   let mut i = 0
-  while i < after.length() {
-    guard after[i].to_char() is Some(c) && self.closers.contains_char(c) else {
-      break
+  while i < after.length() && self.closers.contains(after[i]) {
+    let code = after[i]
+    if frames.iter().find_first(frame => frame.kind == code) is Some(frame) {
+      closed = Some(frame)
+      frames = frames.pop_to(kind => kind == code)
     }
-    guard frames.iter().find_first(frame => frame.kind == c) is Some(frame) else {
-      break
-    }
-    closed = Some(frame)
-    frames = frames.pop_to(kind => kind == c)
     i += 1
-    while i < after.length() && after[i] is (' ' | '\t') {
+    while i < after.length() && is_js_space(after[i]) {
       i += 1
     }
   }

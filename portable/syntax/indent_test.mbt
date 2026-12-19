@@ -598,11 +598,26 @@ test "frames: rebuilt equal stacks are equal, hash equally, and find each other"
     assert_eq(map.get(b), Some(n))
     assert_eq(b.depth(), n)
   }
-  // Different at the bottom only.
+  // Equal depth, different at the bottom only.
   let a = build(10000)
-  let b = build(9999)
-    .pop()
-    .push(@syntax.Frame::new(')', base=-1, column=0, aligned=false))
+  let mut b = @syntax.Frames::empty().push(
+    @syntax.Frame::new(')', base=-1, column=0, aligned=false),
+  )
+  for i in 1..<10000 {
+    b = b.push(
+      @syntax.Frame::new(
+        if i % 2 == 0 {
+          ')'
+        } else {
+          '}'
+        },
+        base=i,
+        column=i * 2,
+        aligned=i % 3 == 0,
+      ),
+    )
+  }
+  assert_eq(a.depth(), b.depth())
   assert_not_eq(a, b)
   // A frame differs in one field.
   let c = build(2).push(@syntax.Frame::new('}', base=0, column=0, aligned=true))
@@ -715,7 +730,7 @@ test "line facts: indentation, columns with tabs, blank lines" {
   inspect(
     @syntax.LineFacts::new("🌟x", []).column(3),
     content=(
-      #|2
+      #|3
     ),
   )
   inspect(
@@ -837,6 +852,170 @@ test "electric: characters anywhere, words and patterns before the cursor" {
     (config.unit, config.tab_size, config.base),
     content=(
       #|(4, 8, 2)
+    ),
+  )
+}
+
+///|
+test "brackets: comments and embedded text after an opener" {
+  // A comment then code aligns, as CodeMirror's `foo( /* why */ x,` (4, `)`
+  // at 3). `<<` and `>>` are the host's own tokens, so `bar( <<x>>` aligns
+  // too; text that only an embedded language wrote does not count (below).
+  let rules = @syntax.BracketRules::new(align="(")
+  inspect(
+    run_indenter(
+      rules.indenter(),
+      (
+        #|foo( /* why */ x,
+        #|y
+        #|)
+        #|bar( <<x>>
+        #|z
+        #|)
+      ),
+    ),
+    content=(
+      #|0|foo( /* why */ x,
+      #|4|y
+      #|3|)
+      #|0|bar( <<x>>
+      #|4|z
+      #|3|)
+      #|
+    ),
+  )
+}
+
+///|
+test "brackets: unmatched leading closers are passed over" {
+  let rules = @syntax.BracketRules::new()
+  inspect(
+    run_indenter(rules.indenter(), "{\n] }\nx"),
+    content=(
+      #|0|{
+      #|0|] }
+      #|0|x
+      #|
+    ),
+  )
+}
+
+///|
+test "columns count UTF-16 units, as CodeMirror's countColumn" {
+  // `🌟ab` is four units, so the tab reaches 8 and `(` is at 8.
+  let rules = @syntax.BracketRules::new(align="(")
+  inspect(
+    run_indenter(rules.indenter(), "🌟ab\t(x,\ny\n)"),
+    content=(
+      #|0|🌟ab	(x,
+      #|9|y
+      #|8|)
+      #|
+    ),
+  )
+}
+
+///|
+test "leading whitespace is JavaScript's, as CodeMirror's /^\\s*/" {
+  inspect(
+    @syntax.Target::new("\u{A0}\u{3000}} x").after,
+    content=(
+      #|} x
+    ),
+  )
+  let facts = @syntax.LineFacts::new("\u{A0} x", [])
+  inspect(
+    (facts.indent, facts.blank),
+    content=(
+      #|(2, false)
+    ),
+  )
+  inspect(
+    @syntax.LineFacts::new("\u{2003}", []).blank,
+    content=(
+      #|true
+    ),
+  )
+  let rules = @syntax.BracketRules::new()
+  inspect(
+    run_indenter(rules.indenter(), "{\nx\n\u{A0}}"),
+    content=(
+      #|0|{
+      #|2|x
+      #|0| }
+      #|
+    ),
+  )
+}
+
+///|
+test "brackets: a long line of openers" {
+  let rules = @syntax.BracketRules::new()
+  let line = "(".repeat(20000)
+  let indenter : @syntax.Indenter[Bool, _] = rules.indenter()
+  let config = @syntax.IndentConfig::new()
+  let state = (indenter.advance)(
+    (indenter.initial)(config),
+    false,
+    @syntax.LineFacts::new(line, [
+      { start: 0, end: 20000, tag: @syntax.Tag::new(Punctuation), },
+    ]),
+    false,
+    config,
+  )
+  inspect(
+    answer((indenter.suggest)(state, false, @syntax.Target::new(")"), config)),
+    content=(
+      #|0
+    ),
+  )
+}
+
+///|
+test "panic: brackets outside the Basic Multilingual Plane" {
+  let _ = @syntax.BracketRules::new(pairs="🌟)")
+}
+
+///|
+test "panic: an electric word starting with whitespace" {
+  let _ = @syntax.Electric::new(words=[" else"])
+}
+
+///|
+test "panic: an electric pattern with a backreference" {
+  let _ = @syntax.Electric::new(patterns=[("^(a)\\1$", _ => false)])
+}
+
+///|
+test "line facts: code after an offset, past comments and embedded text" {
+  let text = "bar( xyz /* c */ w"
+  let tokens : Array[@syntax.Token] = [
+    { start: 0, end: 3, tag: @syntax.Tag::new(Variable), },
+    { start: 3, end: 4, tag: @syntax.Tag::new(Punctuation), },
+    { start: 9, end: 16, tag: @syntax.Tag::new(Comment), },
+    { start: 17, end: 18, tag: @syntax.Tag::new(Variable), },
+  ]
+  let embedded = @syntax.LineFacts::new(text, tokens[:], embedded=[(5, 8)])
+  // From the opener: embedded text, a comment, then `w`.
+  inspect(
+    embedded.code_from(4),
+    content=(
+      #|true
+    ),
+  )
+  inspect(
+    @syntax.LineFacts::new(text[:16], tokens[:3], embedded=[(5, 8)]).code_from(
+      4,
+    ),
+    content=(
+      #|false
+    ),
+  )
+  // Without the embedded range, `xyz` is a gap of the host's own text.
+  inspect(
+    @syntax.LineFacts::new(text[:16], tokens[:3]).code_from(4),
+    content=(
+      #|true
     ),
   )
 }

@@ -168,9 +168,11 @@ pub fn TokenSink::take(self : TokenSink) -> Array[Token] {
 
 ///|
 /// The ranges of the current line that embedded languages tokenized, in
-/// line offsets, in order and not overlapping: an embed inside another
-/// counts once, as the outer one. Read them before `take` or `clear`, which
-/// forget them.
+/// line offsets, in the order `embed` was called: an embed inside another
+/// counts once, as the outer one. A host that embeds out of order or twice
+/// over the same text gets its ranges as it wrote them; `LineFacts::new`
+/// sorts and merges them. Read them before `take` or `clear`, which forget
+/// them.
 pub fn TokenSink::embedded(self : TokenSink) -> ArrayView[(Int32, Int32)] {
   match self.embedded {
     Some(ranges) => ranges[:]

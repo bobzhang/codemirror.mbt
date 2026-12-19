@@ -39,7 +39,8 @@ pub fn IndentConfig::new(
 
 ///|
 /// The line being indented: its text, and the text after its leading
-/// spaces and tabs, where the answer often looks (`}`, `else`).
+/// whitespace, where the answer often looks (`}`, `else`). Whitespace is
+/// JavaScript's `\s`, as CodeMirror's `/^\s*/`.
 pub struct Target {
   text : StringView
   after : StringView
@@ -47,8 +48,17 @@ pub struct Target {
 
 ///|
 pub fn Target::new(text : StringView) -> Target {
-  let (_, length) = leading_whitespace(text)
-  { text, after: text[length:], }
+  { text, after: text[leading_length(text):], }
+}
+
+///|
+/// How many code units of whitespace start `text`.
+fn leading_length(text : StringView) -> Int32 {
+  let mut i = 0
+  while i < text.length() && is_js_space(text[i]) {
+    i += 1
+  }
+  i
 }
 
 ///|
@@ -57,13 +67,17 @@ pub fn Target::new(text : StringView) -> Target {
 /// `tokens` are the line's own: every part of a token inside a range an
 /// embedded language tokenized is removed, so an indenter never counts a
 /// foreign language's brackets. `indent` is the visual width of the line's
-/// leading whitespace; `blank` says the line has nothing else.
+/// leading whitespace (JavaScript's `\s`); `blank` says the line has
+/// nothing else. Columns count UTF-16 code units, with tab stops every
+/// `tab_size` columns, as CodeMirror's `countColumn` does.
 pub struct LineFacts {
   text : StringView
   tokens : ArrayView[Token]
   indent : Int32
   tab_size : Int32
   blank : Bool
+  /// The embedded ranges, sorted and merged.
+  priv embedded : Array[(Int32, Int32)]
 }
 
 ///|
@@ -76,26 +90,23 @@ pub fn LineFacts::new(
   tab_size~ : Int32 = 4,
   embedded~ : ArrayView[(Int32, Int32)] = [],
 ) -> LineFacts {
-  let (indent, length) = leading_whitespace(text, tab_size~)
+  guard tab_size > 0 else { abort("tab size must be positive") }
+  let length = leading_length(text)
+  let ranges = merge(embedded)
   {
     text,
-    tokens: clip(tokens, embedded)[:],
-    indent,
+    tokens: clip(tokens, ranges)[:],
+    indent: column_of(text, length, tab_size),
     tab_size,
     blank: length == text.length(),
+    embedded: ranges,
   }
 }
 
 ///|
-/// `tokens` without the parts inside `ranges`.
-fn clip(
-  tokens : ArrayView[Token],
-  ranges : ArrayView[(Int32, Int32)],
-) -> Array[Token] {
-  if ranges.length() == 0 {
-    return tokens.to_owned()
-  }
-  // Sorted and merged, so that one pass over each token is enough.
+/// `ranges` sorted, without empty ones, overlapping and touching ones
+/// merged.
+fn merge(ranges : ArrayView[(Int32, Int32)]) -> Array[(Int32, Int32)] {
   let sorted = ranges.to_owned()
   sorted.sort_by((a, b) => a.0.compare(b.0))
   let merged : Array[(Int32, Int32)] = []
@@ -114,20 +125,38 @@ fn clip(
       _ => merged.push(range)
     }
   }
+  merged
+}
+
+///|
+/// `tokens`, in order, without the parts inside `ranges`, which are sorted
+/// and merged: one pass over both.
+fn clip(
+  tokens : ArrayView[Token],
+  ranges : Array[(Int32, Int32)],
+) -> Array[Token] {
+  if ranges.length() == 0 {
+    return tokens.to_owned()
+  }
   let out = []
+  let mut first = 0
   for token in tokens {
+    // Ranges that end before this token end before every later one.
+    while first < ranges.length() && ranges[first].1 <= token.start {
+      first += 1
+    }
     let mut from = token.start
-    for range in merged {
-      if range.1 <= from {
-        continue
-      }
-      if range.0 >= token.end {
+    for k in first..<ranges.length() {
+      let (start, end) = ranges[k]
+      if start >= token.end {
         break
       }
-      if range.0 > from {
-        out.push({ start: from, end: range.0, tag: token.tag, })
+      if start > from {
+        out.push({ start: from, end: start, tag: token.tag, })
       }
-      from = range.1
+      if end > from {
+        from = end
+      }
     }
     if from < token.end {
       out.push({ start: from, end: token.end, tag: token.tag, })
@@ -145,12 +174,25 @@ pub fn LineFacts::column(self : LineFacts, offset : Int32) -> Int32 {
 
 ///|
 fn column_of(text : StringView, offset : Int32, tab_size : Int32) -> Int32 {
-  let mut column = 0
+  column_from(text, 0, 0, offset, tab_size)
+}
+
+///|
+/// The column of `offset`, counting on from column `column` at offset
+/// `from`: for walking a line left to right without rescanning it.
+fn column_from(
+  text : StringView,
+  from : Int32,
+  column : Int32,
+  offset : Int32,
+  tab_size : Int32,
+) -> Int32 {
+  let mut column = column
   let end = if offset < text.length() { offset } else { text.length() }
-  for i in 0..<end {
+  for i in from..<end {
     if text[i] == '\t' {
       column += tab_size - column % tab_size
-    } else if !text[i].is_trailing_surrogate() {
+    } else {
       column += 1
     }
   }
@@ -188,11 +230,61 @@ pub fn LineFacts::structural(
 }
 
 ///|
+/// The token containing offset `at`, by binary search.
+fn LineFacts::token_at(self : LineFacts, at : Int32) -> Token? {
+  let tokens = self.tokens
+  let mut low = 0
+  let mut high = tokens.length()
+  while low < high {
+    let mid = low + (high - low) / 2
+    let token = tokens[mid]
+    if token.end <= at {
+      low = mid + 1
+    } else if token.start > at {
+      high = mid
+    } else {
+      return Some(token)
+    }
+  }
+  None
+}
+
+///|
 /// Whether offset `at` lies in a comment token of the line.
 pub fn LineFacts::in_comment(self : LineFacts, at : Int32) -> Bool {
-  for token in self.tokens {
-    if token.start <= at && at < token.end {
-      return token.tag.token_type() == Comment
+  self.token_at(at) is Some(token) && token.tag.token_type() == Comment
+}
+
+///|
+/// Whether the line has code of its own at or after offset `from`: not
+/// whitespace, a comment, or text an embedded language tokenized.
+pub fn LineFacts::code_from(self : LineFacts, from : Int32) -> Bool {
+  let text = self.text
+  let mut i = from
+  while i < text.length() {
+    if is_js_space(text[i]) {
+      i += 1
+      continue
+    }
+    if self.token_at(i) is Some(token) {
+      if token.tag.token_type() != Comment {
+        return true
+      }
+      i = token.end
+      continue
+    }
+    let inside = self.embedded.binary_search_by(range => {
+      if range.1 <= i {
+        -1
+      } else if range.0 > i {
+        1
+      } else {
+        0
+      }
+    })
+    match inside {
+      Ok(k) => i = self.embedded[k].1
+      Err(_) => return true
     }
   }
   false
