@@ -60,3 +60,20 @@ test "asp objects" {
     ),
   )
 }
+
+///|
+test "review: & concatenates, &O is octal, Rem after . is a member" {
+  inspect(
+    show(
+      (
+        #|s = "id="&123 & &O17 & &H1F
+        #|x = obj.Rem + 1 : Rem done
+      ),
+    ),
+    content=(
+      #|1|[variable s] [operator =] [string "id="][operator &][number 123] [operator &] [number &O17] [operator &] [number &H1F]
+      #|2|[variable x] [operator =] [variable obj][punctuation .][property Rem] [operator +] [number 1] [punctuation :] [comment Rem done]
+      #|
+    ),
+  )
+}

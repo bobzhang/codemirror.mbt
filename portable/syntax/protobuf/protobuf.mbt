@@ -192,7 +192,9 @@ fn tokenize_line(
         break
       }
       (re"^/\*", after=_) => {
-        let doc = rest is ['/', '*', '*', c, ..] && c != '/'
+        // `/**` opens a doc comment; `/**/` is an empty plain one.
+        let doc = rest is ['/', '*', '*', ..] &&
+          !(rest is ['/', '*', '*', '/', ..])
         let (end, next) = comment_body(line, pos, pos + 2, doc, sink)
         guard next is Code else { return next }
         pos = end

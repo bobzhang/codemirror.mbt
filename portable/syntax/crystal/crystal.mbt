@@ -693,7 +693,11 @@ fn tokenize_line(
         pos += 1
       }
       (re"^\]", after=_) => {
-        brackets -= 1
+        // A `]` closing an earlier line's `[` keeps the depth at 0, away
+        // from the -1 that marks no annotation.
+        if brackets > 0 {
+          brackets -= 1
+        }
         let tag = if annotation == brackets {
           annotation = -1
           meta

@@ -90,3 +90,39 @@ test "multi-line comments, strings and here-strings" {
     ),
   )
 }
+
+///|
+test "review: a subexpression in a string keeps the command's argument mode" {
+  inspect(
+    show(
+      (
+        #|$s = "$(Get-Date)" + "!"
+        #|Write-Host "$(1)" if
+        #|git log "$(1)" --oneline
+      ),
+    ),
+    content=(
+      #|1|[variable $s] [operator =] [string "][escape $(][function+builtin Get-Date][escape )][string "] [operator +] [string "!"]
+      #|2|[function+builtin Write-Host] [string "][escape $(][number 1][escape )][string "] if
+      #|3|[function git] log [string "][escape $(][number 1][escape )][string "] [attribute --oneline]
+      #|
+    ),
+  )
+}
+
+///|
+test "review: #Requires is case-insensitive and a whole word" {
+  inspect(
+    show(
+      (
+        #|#Requires -Version 5.1
+        #|#requiresfoo
+      ),
+    ),
+    content=(
+      #|1|[meta #Requires -Version 5.1]
+      #|2|[comment #requiresfoo]
+      #|
+    ),
+  )
+}

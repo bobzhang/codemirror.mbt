@@ -47,3 +47,22 @@ test "sample" {
     ),
   )
 }
+
+///|
+test "review: lambdas declare no function, Rem after . is a member" {
+  inspect(
+    show(
+      (
+        #|Dim f = Function(x As Integer) x + 1
+        #|Dim a = Sub(y) Console.WriteLine(y)
+        #|x = obj.Rem + 1 : Rem done
+      ),
+    ),
+    content=(
+      #|1|[keyword Dim] [variable+declaration f] [operator =] [keyword Function][punctuation (][variable+declaration x] [keyword As] [type+builtin Integer][punctuation )] [variable x] [operator +] [number 1]
+      #|2|[keyword Dim] [variable+declaration a] [operator =] [keyword Sub][punctuation (][variable y][punctuation )] [variable Console][punctuation .][function WriteLine][punctuation (][variable y][punctuation )]
+      #|3|[variable x] [operator =] [variable obj][punctuation .][property Rem] [operator +] [number 1] [punctuation :] [comment Rem done]
+      #|
+    ),
+  )
+}

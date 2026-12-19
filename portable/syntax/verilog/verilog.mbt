@@ -681,7 +681,12 @@ fn tokenize_line(
       (re"^[)\]}]", after=_) => {
         sink.push(pos, pos + 1, punctuation)
         pos += 1
-        cx.depth -= 1
+        // A bracket opened on an earlier line closes here: depth stays at 0
+        // and never meets the -1 that marks an unset list, typedef or
+        // aggregate.
+        if cx.depth > 0 {
+          cx.depth -= 1
+        }
         if cx.depth < cx.expect_depth {
           cx.set(Nothing)
         }

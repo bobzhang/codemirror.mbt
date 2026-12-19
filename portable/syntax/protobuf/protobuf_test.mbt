@@ -47,3 +47,24 @@ test "sample" {
     ),
   )
 }
+
+///|
+test "review: a bare /** opens a doc comment" {
+  inspect(
+    show(
+      (
+        #|/**
+        #| * Message doc.
+        #| */
+        #|/**/ /***/
+      ),
+    ),
+    content=(
+      #|1|[comment+doc /**]
+      #|2|[comment+doc  * Message doc.]
+      #|3|[comment+doc  */]
+      #|4|[comment /**/] [comment+doc /***/]
+      #|
+    ),
+  )
+}

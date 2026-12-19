@@ -417,8 +417,9 @@ priv enum Role {
 ///|
 /// A bracket open on this line, or a string's `$(` open at its start.
 priv enum Frame {
-  /// The `$(` of a double-quoted string (`here`: a here-string).
-  Sub(Bool)
+  /// The `$(` of a double-quoted string (`here`: a here-string); `args` is
+  /// whether the command around the string was taking arguments.
+  Sub(here~ : Bool, args~ : Bool)
   /// A bracket closed by `close`; `args` is whether the command around it
   /// was taking arguments.
   Group(close~ : UInt16, role~ : Role, args~ : Bool)
@@ -518,7 +519,8 @@ fn rebuild(state : State, frames : Array[Frame]) -> (Lex, Bool) {
     Str(quote~) => (InStr(quote), false)
     Here(quote~) => (InHere(quote), false)
     Sub(here~, parens~, inner~) => {
-      frames.push(Sub(here))
+      // Argument mode does not outlive a line, as for a plain string.
+      frames.push(Sub(here~, args=false))
       for _ in 0..<parens {
         frames.push(Group(close=')', role=Plain, args=false))
       }
@@ -543,7 +545,7 @@ fn finish(ctx : Ctx) -> State {
     match frames[i] {
       Group(close=')', ..) => parens += 1
       Group(..) => ()
-      Sub(here) => {
+      Sub(here~, ..) => {
         state = Sub(here~, parens~, inner=state)
         parens = 0
       }
@@ -686,7 +688,7 @@ fn expand(ctx : Ctx, i : Int32, here : Bool) -> Int32? {
       guard i + 1 < n else { return None }
       if line[i + 1] == '(' {
         sink.push(i, i + 2, escape)
-        ctx.frames.push(Sub(here))
+        ctx.frames.push(Sub(here~, args=ctx.args))
         ctx.lex = InCode
         ctx.command = true
         ctx.args = false
@@ -755,9 +757,10 @@ fn Ctx::close(self : Ctx, close : UInt16) -> Closed {
   let frames = self.frames
   while frames.last() is Some(top) {
     match top {
-      Sub(here) =>
+      Sub(here~, args~) =>
         if close == ')' {
           ignore(frames.pop())
+          self.args = args
           return Sub(here)
         } else {
           return Unmatched
@@ -825,7 +828,7 @@ fn code_token(ctx : Ctx, pos : Int32) -> Int32 {
     next is ('a'..<='z' | 'A'..<='Z' | '_') {
     return bracket_type(ctx, pos)
   }
-  if c == '#' && rest.has_prefix("#requires") && skip_spaces(line, 0) == pos {
+  if c == '#' && is_requires(rest) && skip_spaces(line, 0) == pos {
     sink.push(pos, n, meta)
     return n
   }
@@ -1212,4 +1215,14 @@ fn bare_word(
     ctx.args = true
   }
   end
+}
+
+///|
+/// Whether `rest` starts with the `#Requires` directive, in any case, as a
+/// whole word.
+fn is_requires(rest : StringView) -> Bool {
+  lexmatch rest {
+    (re"^#(?i:requires)(?:[ \t].*)?$", after=_) => true
+    _ => false
+  }
 }

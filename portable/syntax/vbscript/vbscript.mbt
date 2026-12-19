@@ -347,8 +347,18 @@ fn tokenize_line(
       continue
     }
     let rest = line[pos:]
+    // `Rem` starts a comment only where a statement starts.
+    if c is ('r' | 'R') && statement_position(line, pos) {
+      lexmatch rest {
+        (re"^(?i:rem)(?:[ \t].*)?$", after=_) => {
+          sink.push(pos, n, comment)
+          break
+        }
+        _ => ()
+      }
+    }
     lexmatch rest {
-      (re"^(?:'|(?i:rem)(?:[ \t]|$)).*", after=_) => {
+      (re"^'.*", after=_) => {
         sink.push(pos, n, comment)
         break
       }
@@ -375,7 +385,7 @@ fn tokenize_line(
         expect = Nothing
         continue
       }
-      (re"^&[hH][0-9a-fA-F]+&?|^&[oO]?[0-7]+&?" as s, after=_) => {
+      (re"^&[hH][0-9a-fA-F]+|^&[oO][0-7]+" as s, after=_) => {
         sink.push(pos, pos + s.length(), number)
         pos += s.length()
         continue
@@ -492,4 +502,15 @@ fn tokenize_line(
       }
     }
   }
+}
+
+///|
+/// Whether `pos` starts a statement: only blanks or a `:` separator come
+/// before it on the line.
+fn statement_position(line : StringView, pos : Int32) -> Bool {
+  let mut i = pos - 1
+  while i >= 0 && line[i] is (' ' | '\t') {
+    i -= 1
+  }
+  i < 0 || line[i] == ':'
 }

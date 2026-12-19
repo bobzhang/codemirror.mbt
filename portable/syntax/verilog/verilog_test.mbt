@@ -231,3 +231,37 @@ test "systemverilog constructs" {
     ),
   )
 }
+
+///|
+test "review: a bracket closing an earlier line's list does not go below zero" {
+  inspect(
+    show(
+      (
+        #|module foo (
+        #|  input wire a
+        #|); wire x, y;
+      ),
+    ),
+    content=(
+      #|1|[keyword module] [type+declaration foo] [punctuation (]
+      #|2|  [keyword input] [type+builtin wire] [variable+declaration a]
+      #|3|[punctuation );] [type+builtin wire] [variable+declaration x][punctuation ,] [variable+declaration y][punctuation ;]
+      #|
+    ),
+  )
+  inspect(
+    show_sv(
+      (
+        #|typedef struct packed {
+        #|  logic a;
+        #|} pair_t;
+      ),
+    ),
+    content=(
+      #|1|[keyword typedef] [keyword struct] [keyword packed] [punctuation {]
+      #|2|  [type+builtin logic] [variable+declaration a][punctuation ;]
+      #|3|[punctuation }] [variable pair_t][punctuation ;]
+      #|
+    ),
+  )
+}

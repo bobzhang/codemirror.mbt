@@ -53,3 +53,28 @@ test "sample" {
     ),
   )
 }
+
+///|
+test "review: ! inside a string is text, and a comment after & is a comment" {
+  inspect(
+    show(
+      (
+        #|print *, 'Hello! &
+        #|  &world'
+        #|s = 'oops & ! text
+        #|x = 1
+        #|integer :: a, & ! continue
+        #|  b
+      ),
+    ),
+    content=(
+      #|1|[keyword print] [operator *][punctuation ,] [string 'Hello! &]
+      #|2|  [punctuation &][string world']
+      #|3|[variable s] [operator =] [string 'oops & ! text]
+      #|4|[variable x] [operator =] [number 1]
+      #|5|[type+builtin integer] [punctuation ::] [variable+declaration a][punctuation ,] [punctuation &] [comment ! continue]
+      #|6|  [variable+declaration b]
+      #|
+    ),
+  )
+}

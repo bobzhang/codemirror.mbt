@@ -68,3 +68,28 @@ test "multi-line comments and strings" {
     ),
   )
 }
+
+///|
+test "review: non-nesting delimited strings keep one state" {
+  let lines = @syntax.lines("auto s = q\"/a/b\nc/d\ne/\";")
+  let (_, states) = @d.tokenizer.tokenize_lines(lines[:])
+  // Lines 2 and 3 start inside the same string.
+  assert_eq(states[1], states[2])
+}
+
+///|
+test "review: a nesting delimited string closes only at its quote" {
+  inspect(
+    show(
+      (
+        #|auto s = q"(a)b
+        #|c)";
+      ),
+    ),
+    content=(
+      #|1|[keyword auto] [variable+declaration s] [operator =] [string q"(a)b]
+      #|2|[string c)"][punctuation ;]
+      #|
+    ),
+  )
+}

@@ -167,3 +167,22 @@ test "multi-line strings and interpolation" {
     ),
   )
 }
+
+///|
+test "review: a ] closing an earlier line's array is punctuation" {
+  inspect(
+    show(
+      (
+        #|a = [
+        #|  1
+        #|]
+      ),
+    ),
+    content=(
+      #|1|[variable a] [operator =] [punctuation []
+      #|2|  [number 1]
+      #|3|[punctuation ]]
+      #|
+    ),
+  )
+}

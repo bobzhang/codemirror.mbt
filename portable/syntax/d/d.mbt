@@ -633,10 +633,13 @@ fn string_body(
         return (end, Code)
       }
       Delimited(open~, close~, depth~, quoted~) if c == close => {
+        let at_quote = i + 1 < n && line[i + 1] == '"'
+        // A nesting delimiter closes at depth 1, and a quoted string only
+        // where `"` follows it.
         let closes = if open == close {
-          i + 1 < n && line[i + 1] == '"'
+          at_quote
         } else {
-          depth == 1
+          depth == 1 && (!quoted || at_quote)
         }
         if closes {
           let end = if quoted {
@@ -644,11 +647,12 @@ fn string_body(
           } else {
             postfix(line, i + 1)
           }
-          let end = if end > n { n } else { end }
           sink.push(run, end, string)
           return (end, Code)
         }
-        state = Delimited(open~, close~, depth=depth - 1, quoted~)
+        if open != close && depth > 1 {
+          state = Delimited(open~, close~, depth=depth - 1, quoted~)
+        }
       }
       Delimited(open~, close~, depth~, quoted~) if c == open && open != close =>
         state = Delimited(open~, close~, depth=depth + 1, quoted~)

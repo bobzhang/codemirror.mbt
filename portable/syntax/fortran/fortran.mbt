@@ -503,14 +503,13 @@ fn next_char(line : StringView, pos : Int32) -> UInt16 {
 }
 
 ///|
-/// Whether the line's last non-blank code unit before any `!` comment is
-/// `&`. Only called on the tail of a line after a string or a name.
+/// Whether the line's last non-blank code unit is `&`. Only called on the
+/// tail of a line inside an unclosed string, where `!` is text.
 fn continues(line : StringView, from : Int32) -> Bool {
   let mut last : UInt16 = 0
   for i = from; i < line.length(); i = i + 1 {
     match line[i] {
       ' ' | '\t' => ()
-      '!' => break
       c => last = c
     }
   }
@@ -789,8 +788,10 @@ fn tokenize_line(
       (re"^&", after=_) => {
         sink.push(pos, pos + 1, punctuation)
         pos += 1
-        if skip_spaces(line, pos) >= n || line[skip_spaces(line, pos)] == '!' {
+        let after = skip_spaces(line, pos)
+        if after >= n || line[after] == '!' {
           // The statement continues on the next line.
+          sink.push(after, n, comment)
           return {
             quote: 0,
             declaring: declaring && expect == Named(variable),

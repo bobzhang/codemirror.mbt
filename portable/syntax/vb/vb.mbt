@@ -377,6 +377,16 @@ fn code(
     let at_start = statement_start
     statement_start = false
     let rest = line[pos:]
+    // `Rem` starts a comment only where a statement starts.
+    if c is ('r' | 'R') && statement_position(line, pos) {
+      lexmatch rest {
+        (re"^(?i:rem)(?:[ \t].*)?$", after=_) => {
+          sink.push(pos, n, comment)
+          return n
+        }
+        _ => ()
+      }
+    }
     if at_start && c == '<' {
       lexmatch rest {
         (re"^<[a-zA-Z_][a-zA-Z0-9_.]*(?:[ \t]*\([^)]*\))?>" as s, after=_) => {
@@ -390,7 +400,7 @@ fn code(
       }
     }
     lexmatch rest {
-      (re"^(?:'|(?i:rem)(?:[ \t]|$)).*", after=_) => {
+      (re"^'.*", after=_) => {
         sink.push(pos, n, comment)
         return n
       }
@@ -459,6 +469,9 @@ fn code(
               (Declare(tag), _) if lower is ("static" | "const") => Declare(tag)
               (_, Declare(_)) if lower == "property" &&
                 following is ("get" | "set") => Nothing
+              // `Function(x) x + 1` and `Sub(x) ...` are lambdas: no name.
+              (_, Declare(_)) if lower is ("function" | "sub") && next == '(' =>
+                Nothing
               (_, then) => then
             }
             pos = end
@@ -571,4 +584,15 @@ fn suffix(line : StringView, end : Int32) -> Int32 {
       }
     _ => end
   }
+}
+
+///|
+/// Whether `pos` starts a statement: only blanks or a `:` separator come
+/// before it on the line.
+fn statement_position(line : StringView, pos : Int32) -> Bool {
+  let mut i = pos - 1
+  while i >= 0 && line[i] is (' ' | '\t') {
+    i -= 1
+  }
+  i < 0 || line[i] == ':'
 }
