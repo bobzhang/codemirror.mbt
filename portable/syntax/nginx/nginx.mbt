@@ -87,9 +87,9 @@ fn quoted(
   for at = at, view = view {
     lexmatch view {
       re"^$" => break (at, false)
-      (re"^\\.", after=rest) => {
-        sink.push(at, at + 2, escape)
-        continue at + 2, rest
+      (re"^\\." as s, after=rest) => {
+        sink.push(at, at + s.length(), escape)
+        continue at + s.length(), rest
       }
       (re"^\$(?:[{][a-zA-Z0-9_]+[}]|[a-zA-Z0-9_]+)" as s, after=rest) => {
         let end = at + s.length()

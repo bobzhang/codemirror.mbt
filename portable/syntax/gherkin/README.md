@@ -4,9 +4,12 @@
 dialect CodeMirror knows (`keywords.mbt` is its keyword table, regrouped by
 kind and tried longest first). A line is a tag line, a comment, a keyword
 line, a table row, a doc string delimiter, or free description text. The
-state carries three things:
+state carries four things:
 
 - the delimiter of an open doc string (`"""` or ```` ``` ````);
+- whether a scenario or background is open, the only place a line can be
+  a step: in a feature's description, `I want a refund` is text, though
+  Croatian spells a step keyword `I `;
 - whether the scenario is an outline, where `<name>` is a placeholder;
 - whether the next table row heads an `Examples:` table.
 

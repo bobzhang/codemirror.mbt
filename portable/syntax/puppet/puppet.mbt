@@ -472,7 +472,7 @@ fn ends_heredoc(line : StringView, tag : String) -> Bool {
 fn heredoc_header(view : StringView) -> (Int32, String, Bool)? {
   lexmatch view {
     (
-      re"^@\([ \t]*\"[^\"]+\"[ \t]*(?::[ \t]*[a-z0-9_.+]+)?[ \t]*(?:/[nrtsuL$]*)?[ \t]*\)" as s,
+      re"^@\([ \t]*\"[^\"]+\"[ \t]*(?::[ \t]*[a-zA-Z0-9_.+\-]+)?[ \t]*(?:/[nrtsuL$]*)?[ \t]*\)" as s,
       after=_,
     ) => {
       let open = s.find("\"").unwrap()
@@ -480,7 +480,7 @@ fn heredoc_header(view : StringView) -> (Int32, String, Bool)? {
       Some((s.length(), s[open + 1:close].to_owned(), true))
     }
     (
-      re"^@\([ \t]*[^\" \t):/]+[ \t]*(?::[ \t]*[a-z0-9_.+]+)?[ \t]*(?:/[nrtsuL$]*)?[ \t]*\)" as s,
+      re"^@\([ \t]*[^\" \t):/]+[ \t]*(?::[ \t]*[a-zA-Z0-9_.+\-]+)?[ \t]*(?:/[nrtsuL$]*)?[ \t]*\)" as s,
       after=_,
     ) => {
       let mut start = 2
@@ -581,7 +581,7 @@ fn code(line : StringView, at : Int32, sink : @syntax.TokenSink) -> State {
         }
         continue at + 1, rest
       }
-      (re"^@\(", after=rest) =>
+      (re"^@\(", after=_) =>
         match heredoc_header(view) {
           Some((n, tag, interpolate)) => {
             sink.push(at, at + n, string)
@@ -591,7 +591,7 @@ fn code(line : StringView, at : Int32, sink : @syntax.TokenSink) -> State {
           }
           None => {
             sink.push(at, at + 1, meta)
-            continue at + 1, rest
+            continue at + 1, view[1:]
           }
         }
       (re"^@@?" as s, after=rest) => {

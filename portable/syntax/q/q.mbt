@@ -104,9 +104,15 @@ let builtins : Set[String] = Set::from_array([
 ///|
 /// Whether `line` holds only `c` and trailing blanks.
 fn lone(line : StringView, c : UInt16) -> Bool {
-  line.length() > 0 &&
-  line[0] == c &&
-  line[1:].code_units().all(u => u is (' ' | '\t'))
+  // An index loop: `line.code_units().all(...)` costs time in the length
+  // of the whole document the view slices, not of the line.
+  guard line.length() > 0 && line[0] == c else { return false }
+  for i in 1..<line.length() {
+    if !(line[i] is (' ' | '\t')) {
+      return false
+    }
+  }
+  true
 }
 
 ///|

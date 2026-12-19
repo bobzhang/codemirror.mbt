@@ -252,6 +252,20 @@ fn inline(
 ) -> Unit {
   // Inside the parenthesized arguments of a directive like `%attr(...)`.
   let mut arguments = false
+  // In a script, the shell quote (`"` or `'`) open at this point, or 0:
+  // `#` starts no comment inside quotes, and `$` expands nothing inside
+  // single quotes. Macros expand everywhere, before the shell runs.
+  let mut quote : UInt16 = 0
+  fn toggle(c : UInt16) {
+    if context.shell && c is ('"' | '\'') {
+      if quote == 0 {
+        quote = c
+      } else if quote == c {
+        quote = 0
+      }
+    }
+  }
+
   for at = from, view = line[from:] {
     lexmatch view {
       re"^$" => break
@@ -276,13 +290,20 @@ fn inline(
         }
       (re"^\$(?:[{][A-Za-z0-9_]+[}]|[A-Za-z_][A-Za-z0-9_]*)" as s, after=rest) => {
         let end = at + s.length()
-        if context.shell {
+        if context.shell && quote != '\'' {
           sink.push(at, end, variable)
         }
         continue end, rest
       }
       (re"^#", after=rest) => {
-        if context.shell {
+        // A shell comment starts a word outside quotes.
+        if context.shell &&
+          quote == 0 &&
+          (
+            at == 0 ||
+            line[at - 1]
+            is (' ' | '\t' | ';' | '&' | '|' | '(' | ')' | '<' | '>')
+          ) {
           sink.push(at, line.length(), comment)
           break
         }
@@ -303,6 +324,9 @@ fn inline(
           quoted(line, at, end, sink)
           continue end, rest
         } else {
+          if at == 0 || line[at - 1] != '\\' {
+            toggle(line[at])
+          }
           continue at + 1, view[1:]
         }
       (re"^(?:&&|\|\||[<>!=]=?)" as s, after=rest) => {
@@ -324,6 +348,11 @@ fn inline(
         }
         if tag is Some(tag) {
           sink.push(at, end, tag)
+        }
+        for i in at..<end {
+          if i == at || line[i - 1] != '\\' {
+            toggle(line[i])
+          }
         }
         continue end, line[end:]
       }

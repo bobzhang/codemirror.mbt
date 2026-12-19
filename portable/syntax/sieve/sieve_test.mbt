@@ -72,3 +72,24 @@ test "multi-line strings and comments" {
     ),
   )
 }
+
+///|
+test "review: TEXT: in upper case" {
+  inspect(
+    show(
+      (
+        #|vacation TEXT:
+        #|Away until Monday.
+        #|.
+        #|;
+      ),
+    ),
+    content=(
+      #|1|[function vacation] [string TEXT:]
+      #|2|[string Away until Monday.]
+      #|3|[string .]
+      #|4|[punctuation ;]
+      #|
+    ),
+  )
+}

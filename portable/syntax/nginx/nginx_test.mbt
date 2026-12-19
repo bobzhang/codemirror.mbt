@@ -64,3 +64,20 @@ test "strings and arguments span lines" {
     ),
   )
 }
+
+///|
+test "review: an escaped astral character in a string" {
+  inspect(
+    show(
+      (
+        #|add_header X "\😀";
+        #|listen 80;
+      ),
+    ),
+    content=(
+      #|1|[keyword add_header] X [string "][escape \😀][string "][punctuation ;]
+      #|2|[keyword listen] [number 80][punctuation ;]
+      #|
+    ),
+  )
+}

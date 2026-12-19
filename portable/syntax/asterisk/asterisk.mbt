@@ -85,12 +85,15 @@ fn Line::block_comment(self : Line, at : Int32) -> Int32? {
 
 ///|
 /// A comment at `at`, which `text[at]` is `;` for. Returns the state after
-/// it: `;--` not followed by another `-` opens a block comment.
-fn Line::comment(self : Line, at : Int32) -> State {
+/// it: `;--` not followed by another `-` opens a block comment. A block
+/// comment that closes on the line resumes a value, or a whole line when
+/// the comment began it.
+fn Line::comment(self : Line, at : Int32, line_start~ : Bool = false) -> State {
   let rest = self.text[at:]
   if rest is [';', '-', '-', .. tail] && !(tail is ['-', ..]) {
     self.sink.push(at, at + 3, comment)
     match self.block_comment(at + 3) {
+      Some(end) if line_start => self.line(end)
       Some(end) => self.value(end)
       None => Comment
     }
@@ -164,9 +167,9 @@ fn Line::value(self : Line, at : Int32) -> State {
     lexmatch view {
       re"^$" => break Code
       (re"^;", after=_) => break self.comment(at)
-      (re"^\\.", after=rest) => {
-        self.sink.push(at, at + 2, escape)
-        continue at + 2, rest
+      (re"^\\." as s, after=rest) => {
+        self.sink.push(at, at + s.length(), escape)
+        continue at + s.length(), rest
       }
       (re"^\$[{]", after=_) => {
         let end = reference_end(text, at)
@@ -307,18 +310,26 @@ fn tokenize_line(
   sink : @syntax.TokenSink,
 ) -> State {
   let line = Line::{ text, sink, }
-  let start = match state {
+  match state {
     Comment =>
       match line.block_comment(0) {
-        Some(end) => end
-        None => return Comment
+        Some(end) => line.line(end)
+        None => Comment
       }
-    Code => 0
+    Code => line.line(0)
   }
+}
+
+///|
+/// A line from `start`, after any block comment that ends on it.
+fn Line::line(self : Line, start : Int32) -> State {
+  let line = self
+  let text = self.text
+  let sink = self.sink
   let at = skip_spaces(text, start)
   lexmatch text[at:] {
     re"^$" => Code
-    (re"^;", after=_) => line.comment(at)
+    (re"^;", after=_) => line.comment(at, line_start=true)
     (re"^\[[^\]]*\]?" as s, after=_) => {
       // `[name]`, optionally followed by `(!)` or `(template)`.
       let end = at + s.length()

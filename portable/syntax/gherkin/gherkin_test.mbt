@@ -82,3 +82,47 @@ test "other dialects" {
     ),
   )
 }
+
+///|
+test "review: description lines that start like foreign steps" {
+  inspect(
+    show(
+      (
+        #|Feature: Refunds
+        #|  As a customer
+        #|  I want a refund
+        #|  A user can cancel
+        #|  Scenario: S
+        #|    Given x
+        #|    A step in Slovak
+      ),
+    ),
+    content=(
+      #|1|[keyword Feature:] [heading Refunds]
+      #|2|  As a customer
+      #|3|  I want a refund
+      #|4|  A user can cancel
+      #|5|  [keyword Scenario:] [heading S]
+      #|6|    [keyword Given] x
+      #|7|    [keyword A] step in Slovak
+      #|
+    ),
+  )
+}
+
+///|
+test "review: an unclosed < before a string" {
+  inspect(
+    show(
+      (
+        #|Scenario Outline: S
+        #|  When price < 10 and status is "active"
+      ),
+    ),
+    content=(
+      #|1|[keyword Scenario Outline:] [heading S]
+      #|2|  [keyword When] price < 10 and status is [string "active"]
+      #|
+    ),
+  )
+}

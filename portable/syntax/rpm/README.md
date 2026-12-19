@@ -32,8 +32,9 @@ list (`%files`) or `%changelog`.
   `%defattr`, `%doc`, `%license`, `%config`, `%dir`, ...) are keywords, and
   their parenthesized arguments have numbers and punctuation.
 - A line starting with `#` is a comment, except in `%description` and
-  `%changelog` text, where rpm keeps it. In scripts, a `#` starting a word
-  is a shell comment, and `$VAR` and `${VAR}` are variables.
+  `%changelog` text, where rpm keeps it. In scripts, a `#` starting a
+  shell word outside quotes is a comment, and `$VAR` and `${VAR}` are
+  variables, except inside single quotes. Macros expand everywhere.
 - In `%changelog`, an entry's `* date name <email> - version` line is a
   heading with its `*` as punctuation, a `-` item marker is punctuation,
   and e-mail addresses, URLs and bug references (`bsc#123`, `CVE-2017-1234`)

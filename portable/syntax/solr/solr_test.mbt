@@ -25,3 +25,20 @@ test "queries" {
     ),
   )
 }
+
+///|
+test "review: an escaped astral character in a phrase" {
+  inspect(
+    show(
+      (
+        #|title:"\😀" AND body:x
+        #|y
+      ),
+    ),
+    content=(
+      #|1|[property title][punctuation :][string "][escape \😀][string "] [operator AND] [property body][punctuation :][string x]
+      #|2|[string y]
+      #|
+    ),
+  )
+}

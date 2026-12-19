@@ -90,3 +90,55 @@ test "bracket arguments and comments span lines" {
     ),
   )
 }
+
+///|
+test "review: # inside an unquoted argument" {
+  inspect(
+    show(
+      (
+        #|message(foo#)
+        #|  bar
+        #|)
+        #|set(X foo#[[a
+        #|b]])
+      ),
+    ),
+    content=(
+      #|1|[function message][punctuation (]foo[comment #)]
+      #|2|  bar
+      #|3|[punctuation )]
+      #|4|[function set][punctuation (]X foo[comment #[[a]
+      #|5|[comment b]]][punctuation )]
+      #|
+    ),
+  )
+}
+
+///|
+test "review: generator expressions and declarations across lines" {
+  inspect(
+    show(
+      (
+        #|target_compile_options(foo PRIVATE
+        #|  $<$<CXX_COMPILER_ID:GNU>:
+        #|    -Wall
+        #|  >
+        #|)
+        #|function(
+        #|  my_func
+        #|)
+      ),
+    ),
+    content=(
+      #|1|[function target_compile_options][punctuation (]foo PRIVATE
+      #|2|  [meta $<$<CXX_COMPILER_ID]:GNU[meta >]:
+      #|3|    -Wall
+      #|4|  [meta >]
+      #|5|[punctuation )]
+      #|6|[keyword function][punctuation (]
+      #|7|  [function+declaration my_func]
+      #|8|[punctuation )]
+      #|
+    ),
+  )
+}

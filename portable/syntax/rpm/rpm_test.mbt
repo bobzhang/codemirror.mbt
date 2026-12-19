@@ -127,3 +127,24 @@ test "changes file" {
     ),
   )
 }
+
+///|
+test "review: # inside quotes in a script" {
+  inspect(
+    show(
+      (
+        #|%install
+        #|echo "# $VERSION" > %{buildroot}/etc/conf
+        #|echo a=#b 'it''s # $HOME' %{name} # real comment
+        #|(#c) && echo "\"# $X" # after
+      ),
+    ),
+    content=(
+      #|1|[heading %install]
+      #|2|echo "# [variable $VERSION]" > [variable %{buildroot}]/etc/conf
+      #|3|echo a=#b 'it''s # $HOME' [variable %{name}] [comment # real comment]
+      #|4|([comment #c) && echo "\"# $X" # after]
+      #|
+    ),
+  )
+}

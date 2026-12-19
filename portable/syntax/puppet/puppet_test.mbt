@@ -102,3 +102,26 @@ test "comments, strings and heredocs span lines" {
     ),
   )
 }
+
+///|
+test "review: an @( that opens no heredoc keeps offsets in step" {
+  inspect(
+    show(
+      (
+        #|$x = @() "hello"
+        #|$y = 1
+        #|$z = @(END:text-plain)
+        #|body
+        #|END
+      ),
+    ),
+    content=(
+      #|1|[variable $x] [operator =] [meta @][punctuation ()] [string "hello"]
+      #|2|[variable $y] [operator =] [number 1]
+      #|3|[variable $z] [operator =] [string @(END:text-plain)]
+      #|4|[string body]
+      #|5|[string END]
+      #|
+    ),
+  )
+}

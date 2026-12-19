@@ -13,8 +13,8 @@ comment, a quoted string or a `text:` string; all three span lines.
 - `:tags` (`:contains`, `:over`, `:comparator`) are attributes: they are
   tagged arguments, named options of the command or test.
 - Numbers take an optional `K`, `M` or `G` quantifier.
-- Quoted strings have `\"` and `\\` escapes. `text:` opens a multi-line
-  string, which only spaces and a `#` comment may follow on its line and
+- Quoted strings have `\"` and `\\` escapes. `text:` (in any case, like
+  every Sieve identifier) opens a multi-line string, which only spaces and a `#` comment may follow on its line and
   which ends at a line holding only `.`. A leading `..` in it is an escaped
   `.`. In both kinds, `${name}` (RFC 5229 variables) is a variable.
 - Brackets, `,` and `;` are punctuation. Any other character is invalid.

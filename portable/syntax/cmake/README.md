@@ -2,9 +2,11 @@
 
 `cmake` is a `Mode[State]`. A CMake file is a list of command invocations,
 `name(arguments)`. The state is how many parentheses are open, whether the
-open arguments are a condition, and whether the line ends inside a quoted
-argument, a bracket argument `[=[ ... ]=]` or a bracket comment
-`#[=[ ... ]=]`, all of which may span lines.
+open arguments are a condition, whether the next argument names a function
+being defined, how many `$<...>` generator expressions are open, and
+whether the line ends inside a quoted argument, a bracket argument
+`[=[ ... ]=]` or a bracket comment `#[=[ ... ]=]`, all of which may span
+lines.
 
 - A command name is a function. The commands that make control flow or
   definitions (`if`, `elseif`, `else`, `endif`, `foreach`, `while`,
@@ -23,6 +25,7 @@ argument, a bracket argument `[=[ ... ]=]` or a bracket comment
   variable names, so they stay plain, as in CodeMirror.
 - Numeric arguments (`42`, `-1`, `3.10`) are numbers, and `ON`, `OFF`,
   `TRUE`, `FALSE`, `YES`, `NO` are constants.
+- `#` ends an unquoted argument and starts a comment, as in `foo#note`.
 - Bracket arguments are strings, and escapes (`\$`, `\t`, `\` at the end of
   a line) are escapes.
 

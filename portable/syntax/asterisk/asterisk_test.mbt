@@ -56,3 +56,37 @@ test "block comments span lines" {
     ),
   )
 }
+
+///|
+test "review: an escaped astral character before a block comment" {
+  inspect(
+    show(
+      (
+        #|exten => 1,1,NoOp(\😀;-- block
+        #|still comment
+        #|--;
+      ),
+    ),
+    content=(
+      #|1|[keyword exten] [operator =>] [variable+declaration 1][punctuation ,][number 1][punctuation ,][function+builtin NoOp][punctuation (][escape \😀][comment ;-- block]
+      #|2|[comment still comment]
+      #|3|[comment --;]
+      #|
+    ),
+  )
+}
+
+///|
+test "review: a statement after a one-line block comment" {
+  inspect(
+    show(
+      (
+        #|;-- note --; exten => 2,1,Hangup()
+      ),
+    ),
+    content=(
+      #|1|[comment ;-- note --;] [keyword exten] [operator =>] [variable+declaration 2][punctuation ,][number 1][punctuation ,][function+builtin Hangup][punctuation ()]
+      #|
+    ),
+  )
+}

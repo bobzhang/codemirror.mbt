@@ -207,8 +207,8 @@ fn tokenize_line(
           None => break Quoted
         }
       }
-      (re"^text:" as s, after=rest) => {
-        // Only spaces and a `#` comment may follow on this line.
+      (re"^[Tt][Ee][Xx][Tt]:" as s, after=rest) => {
+        // `text:`, in any case; only spaces and a `#` comment may follow.
         let end = at + s.length()
         sink.push(at, end, string)
         lexmatch rest {

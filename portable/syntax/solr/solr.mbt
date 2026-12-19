@@ -82,9 +82,9 @@ fn phrase(line : StringView, at : Int32, sink : @syntax.TokenSink) -> Int32? {
   for at = at, view = line[at:] {
     lexmatch view {
       re"^$" => break None
-      (re"^\\.", after=rest) => {
-        sink.push(at, at + 2, escape)
-        continue at + 2, rest
+      (re"^\\." as s, after=rest) => {
+        sink.push(at, at + s.length(), escape)
+        continue at + s.length(), rest
       }
       (re"^\"", after=_) => {
         sink.push(at, at + 1, string)

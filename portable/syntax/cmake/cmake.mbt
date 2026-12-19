@@ -11,7 +11,13 @@
 pub fn mode() -> @syntax.Mode[State] {
   @syntax.Mode::new(
     "cmake",
-    initial={ depth: 0, condition: false, inner: Code, },
+    initial={
+      depth: 0,
+      condition: false,
+      declaring: false,
+      genex: 0,
+      inner: Code,
+    },
     tokenize_line~,
   )
 }
@@ -28,6 +34,10 @@ struct State {
   depth : Int32
   /// The arguments are a condition, of `if`, `elseif`, `while` and the like.
   condition : Bool
+  /// The next argument names the function or macro being defined.
+  declaring : Bool
+  /// Open `$<...>` generator expressions.
+  genex : Int32
   /// A construct left open at the end of the line.
   inner : Inner
 }
@@ -257,12 +267,13 @@ fn quoted(line : StringView, at : Int32, sink : @syntax.TokenSink) -> Int32? {
 
 ///|
 /// The end of the unquoted word at `from`: up to a space, a parenthesis, a
-/// quote, a reference, an escape or a generator expression's `>`.
+/// quote, a comment, a reference, an escape or a generator expression's
+/// `>`.
 fn word_end(line : StringView, from : Int32) -> Int32 {
   let mut end = from
   while end < line.length() {
     match line[end] {
-      ' ' | '\t' | '(' | ')' | '"' | '\\' | '>' => break
+      ' ' | '\t' | '(' | ')' | '"' | '\\' | '>' | '#' => break
       '$' if end > from => break
       _ => end += 1
     }
@@ -314,12 +325,10 @@ fn tokenize_line(
   let mut condition = state.condition
   // The command named on this line, until its `(` opens.
   let mut pending = Call
-  // The next argument is the name of a function or macro.
-  let mut declaring = false
-  // Generator expressions open on this line.
-  let mut genex = 0
+  let mut declaring = state.declaring
+  let mut genex = state.genex
   fn here(inner : Inner) -> State {
-    { depth, condition, inner, }
+    { depth, condition, declaring, genex, inner, }
   }
 
   for at = start, view = line[start:] {

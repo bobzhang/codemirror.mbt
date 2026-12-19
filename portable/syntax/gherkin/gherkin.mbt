@@ -10,7 +10,7 @@
 pub fn mode() -> @syntax.Mode[State] {
   @syntax.Mode::new(
     "gherkin",
-    initial={ doc: 0, outline: false, header: false, },
+    initial={ doc: 0, steps: false, outline: false, header: false, },
     tokenize_line~,
   )
 }
@@ -24,6 +24,10 @@ pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
 struct State {
   /// The delimiter (`"` or `` ` ``) of the open doc string, or 0.
   doc : UInt16
+  /// Inside a scenario or background, where lines may be steps. Outside
+  /// one, a line such as `I want a refund` is description text, though
+  /// Croatian spells a step `I `.
+  steps : Bool
   /// Inside a `Scenario Outline:` and its examples.
   outline : Bool
   /// The next table row heads an `Examples:` table.
@@ -121,7 +125,11 @@ fn text(
     while j < end && line[j] != close {
       j += 1
     }
-    guard j < end else { break }
+    // An opener without its closer is plain text.
+    guard j < end else {
+      i += 1
+      continue
+    }
     plain(from, i)
     sink.push(i, j + 1, if close == '>' { variable } else { string })
     i = j + 1
@@ -235,7 +243,8 @@ fn tokenize_line(
     }
     _ => ()
   }
-  guard keyword_at(line, at) is Some((kind, length)) else {
+  guard keyword_at(line, at) is Some((kind, length)) &&
+    (state.steps || !(kind is Step)) else {
     // Free description text.
     return state
   }
@@ -255,7 +264,8 @@ fn tokenize_line(
         Feature | Background | Rule | Scenario => false
       }
       text(sink, line, title, end, Some(heading), outline, false)
-      { doc: 0, outline, header: kind is Examples, }
+      let steps = !(kind is (Feature | Rule))
+      { doc: 0, steps, outline, header: kind is Examples, }
     }
   }
 }
