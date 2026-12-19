@@ -116,7 +116,9 @@ pub fn exact_state_before(
   if !mode.has_state {
     return (mode.start_state)(0)
   }
-  let n = imax(doc.first, imin(n, doc.first + doc.size()))
+  // Counted from the first line: the line after the last one can lie past
+  // the largest `Int32`.
+  let count = if n <= doc.first { 0 } else { imin(n - doc.first, doc.size()) }
   let cache = doc.exact
   let caching = mode.independent_copies
   if !(cache.mode is Some(m) && physical_equal(m, mode)) ||
@@ -125,20 +127,17 @@ pub fn exact_state_before(
     cache.tab_size = cfg.tab_size
     cache.empty()
   }
-  // The nearest valid checkpoint: none lies at or past `first + lines`.
-  let mut start = doc.first
-  let mut from : ExactCheckpoint? = None
   // Before any mode callback (`copy`, the start state, tokenizing) can
   // edit, renumber or re-key.
   let generation = cache.generation
-  let mut search = if caching {
-    imin(n, doc.first + cache.lines)
-  } else {
-    doc.first
-  }
-  while search > doc.first {
-    if get_line(doc, search - 1).exact_after is Some(checkpoint) &&
-      exact_valid(doc, search - 1, checkpoint) {
+  // The nearest valid checkpoint: none lies at or past `lines`.
+  let mut start = 0
+  let mut from : ExactCheckpoint? = None
+  let mut search = if caching { imin(count, cache.lines) } else { 0 }
+  while search > 0 {
+    let at = doc.first + search - 1
+    if get_line(doc, at).exact_after is Some(checkpoint) &&
+      exact_valid(doc, at, checkpoint) {
       start = search
       from = Some(checkpoint)
       break
@@ -150,23 +149,24 @@ pub fn exact_state_before(
       Context::new(
         doc,
         checkpoint.state.copy(),
-        start,
+        doc.first + start,
         tried_ahead=imax(0, checkpoint.ahead - 1),
       )
-    None => Context::new(doc, @mode.start_state(mode), start)
+    None => Context::new(doc, @mode.start_state(mode), doc.first + start)
   }
   let saved : Array[(Line, ExactCheckpoint?)] = []
-  // A callback that changes the document ends the replay: its lines may be
-  // gone, and nothing of it is published.
-  while context.line < n && cache.generation == generation {
-    let pos = context.line
-    let line = get_line(doc, pos)
+  // A callback can edit, renumber or delete the lines being read: read on
+  // while they exist. The answer then reflects the text as it was read, and
+  // nothing is published.
+  let mut i = start
+  while i < count && i < doc.size() {
+    let line = get_line(doc, doc.first + i)
     process_line(doc, cfg, line.text, context)
     if caching {
       saved.push(
         (
           line,
-          if pos == n - 1 || (pos - doc.first) % 5 == 0 {
+          if i == count - 1 || i % 5 == 0 {
             Some({ state: context.state.copy(), ahead: context.tried_ahead, })
           } else {
             None
@@ -175,14 +175,16 @@ pub fn exact_state_before(
       )
     }
     context.next_line()
+    i += 1
   }
-  // Publish only what was computed from one version of the document.
+  // Publish only what was computed from one version of the document, under
+  // one key.
   if caching && cache.updating == 0 && cache.generation == generation {
     for entry in saved {
       entry.0.exact_after = entry.1
     }
     // Every line from a valid start up to `n` was just replayed.
-    cache.lines = imax(cache.lines, n - doc.first)
+    cache.lines = imax(cache.lines, count)
   }
   context.state
 }

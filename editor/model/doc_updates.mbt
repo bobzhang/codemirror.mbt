@@ -29,6 +29,10 @@ pub fn Doc::set_mode_option(self : Doc, spec : @mode.ModeSpec) -> Unit {
 
 ///|
 pub fn Doc::set_mode(self : Doc, mode : @mode.Mode) -> Unit {
+  if !physical_equal(self.mode, mode) {
+    // An exact replay in progress must not publish under the old mode.
+    self.exact.generation += 1
+  }
   self.mode = mode
 }
 

@@ -281,7 +281,7 @@ Exact replay that rewrote the shared caches would also change later approximate 
     - a count of the `update_doc` calls in progress, nested ones included.
 - **Validity:** a checkpoint after line `first + k` is valid when `ahead < lines - k`.
   - Positions relative to `first` make renumbering harmless.
-  - The subtraction keeps a lookahead past the last representable line from overflowing.
+  - The subtraction keeps a lookahead past the last representable line from overflowing. The query counts lines from `first` for the same reason: the line after the last can lie past the largest `Int32`.
 - **Invalidation** happens in `update_doc`, the one place text changes, whatever hosts the document:
   - an edit at line `e` lowers `lines` to `e - first`;
   - a checkpoint below `e` that looked ahead to `e` is then invalid too.
@@ -295,8 +295,9 @@ Exact replay that rewrote the shared caches would also change later approximate 
 - **Independent copies:** a checkpoint is only safe if `ModeState::copy` shares nothing mutable. CodeMirror's modes may copy shallowly (Go shares its contexts), so `Mode::independent_copies` (default false) says it holds. For other modes the exact query replays from `doc.first` every time and caches nothing: still exact, never stale. Phase 4's native adapter sets it, since engine states are values.
 - **Reentrancy:**
   - A replay takes the generation before calling into the mode (`copy`, the start state, tokenizing).
-  - It stops as soon as the generation moves: a tokenizer or callback edited, renumbered, reset or re-keyed, and lines it was about to read may be gone.
+  - It reads on while the lines it is counting exist, so a callback that deletes lines cannot crash it, and a reset or nested query under another key does not cut its answer short.
   - It publishes its checkpoints only at the end, only if the generation is unchanged, and only if no `update_doc` is in progress: a height callback, possibly after a nested edit of its own, sees lines half changed.
+  - A bare `set_mode` to another mode moves the generation too: the document's mode decides how blank lines reach inner states, so checkpoints from a replay that straddled a switch must not be published under the old mode.
 - **`exact_state_before(doc, cfg, n)`:**
   - searches back from `min(n, first + lines)` for a valid checkpoint, or else starts at `doc.first` with the start state;
   - replays every line in full, saving a checkpoint every fifth line and before `n`, and clearing the rest;
@@ -338,12 +339,13 @@ The tests are white-box, in `model`, over toy modes.
     - a tokenizer that, mid-replay:
       - edits an earlier line;
       - deletes lines ahead;
-      - asks under another tab size;
+      - asks under another tab size (the outer answer is still whole);
       - resets highlighting;
+      - switches to a mode that sends blank lines to inner states, then back;
       - renumbers a linked document by editing its parent.
   - **Extremes:**
     - a shared-copy mode in a document starting below zero;
-    - a lookahead past the last representable line.
+    - a lookahead past the last representable line, also with the last line at the largest `Int32`.
   - **Cost:** after an edit at line 4,000 of 5,000, the query before line 4,001 tokenizes at most 6 lines.
   - **Random orders:** 40 seeds of 40 random steps over edits, approximate and precise reads, styling, worker slices, token queries and exact queries.
 - **Mutation checks:** removing any one guard fails a test:
@@ -354,12 +356,14 @@ The tests are white-box, in `model`, over toy modes.
   - the tab-size key;
   - the copy capability;
   - the generation:
-    - stopping the replay;
     - emptying the cache;
     - renumbering;
+    - switching modes;
+  - reading on to the end rather than stopping;
   - the nesting count;
   - the uncached search's start;
-  - the overflow-free validity test.
+  - the overflow-free validity test;
+  - counting from `first`.
 - The existing editor and model suites pass unchanged on every backend.
 
 ## Verification

@@ -95,8 +95,8 @@ fn sum_of(state : &@mode.ModeState) -> String {
 fn replayed(doc : Doc, cfg : HighlightConfig) -> Array[String] {
   let context = Context::new(doc, @mode.start_state(doc.mode), doc.first)
   let states = []
-  for n in doc.first..<(doc.first + doc.size()) {
-    process_line(doc, cfg, get_line(doc, n).text, context)
+  for i in 0..<doc.size() {
+    process_line(doc, cfg, get_line(doc, doc.first + i).text, context)
     states.push(sum_of(context.state))
     context.next_line()
   }
@@ -125,7 +125,8 @@ fn check_exact(
   if doc.exact.mode is Some(m) &&
     physical_equal(m, doc.mode) &&
     doc.exact.tab_size == cfg.tab_size {
-    for at in doc.first..<(doc.first + doc.size()) {
+    for i in 0..<doc.size() {
+      let at = doc.first + i
       match get_line(doc, at).exact_after {
         Some(checkpoint) if exact_valid(doc, at, checkpoint) =>
           if sum_of(checkpoint.state) != oracle[at - doc.first] {
@@ -646,7 +647,9 @@ test "a nested query under another tab size, mid-replay" {
   let tab4 = { ..checkpoint_config(), tab_size: 4, }
   let tab8 = { ..checkpoint_config(), tab_size: 8, }
   edit_hook.val = Some(() => ignore(exact_state_before(doc, tab8, 6)))
-  ignore(exact_state_before(doc, tab4, 10))
+  // The outer answer is whole, under its own tab size.
+  let outer = sum_of(exact_state_before(doc, tab4, 10))
+  assert_eq(outer, replayed(doc, tab4)[9])
   check_exact(doc, tab8, 10, "tab 8 after a tab 4 replay")
 }
 
@@ -702,13 +705,78 @@ test "a mode with shared copies in a document starting below zero" {
 ///|
 test "a lookahead past the last representable line" {
   // Line 0 reads lines 2 and 5; the document ends at the largest line,
-  // so line 5 lies past it.
-  let doc = Doc::new(">>x\na\nb\nc", first_line=2147483643)
-  doc.set_mode(sum_mode())
+  // so line 5 lies past it, and so does the line after the last.
+  for first in [2147483643, 2147483644] {
+    let doc = Doc::new(">>x\na\nb\nc", first_line=first)
+    doc.set_mode(sum_mode())
+    let cfg = checkpoint_config()
+    check_exact(doc, cfg, first + 1, "before")
+    doc.replace_range("changed ", Pos::new(first + 2, 0))
+    check_exact(doc, cfg, first + 1, "after editing what it read")
+    check_exact(doc, cfg, first + 3, "before the last line")
+  }
+}
+
+///|
+/// A state wrapping an inner `Sum`. Blank lines reach the inner state only
+/// through the document's mode, when it declares inner modes: so a mode
+/// switch changes how the same states read the same lines.
+priv struct Outer {
+  inner : Sum
+}
+
+///|
+let inner_sum_mode : @mode.Mode = sum_mode()
+
+///|
+impl @mode.ModeState for Outer with fn copy(self) {
+  { inner: { sum: self.inner.sum, }, }
+}
+
+///|
+impl @mode.ModeState for Outer with fn inner_mode(self) {
+  Some((inner_sum_mode, self.inner))
+}
+
+///|
+impl @mode.ModeState for Outer with fn get(self, key) {
+  @mode.ModeState::get(self.inner, key)
+}
+
+///|
+impl @mode.ModeState for Outer with fn token(self, stream) {
+  @mode.ModeState::token(self.inner, stream)
+}
+
+///|
+fn outer_mode(has_inner_mode~ : Bool) -> @mode.Mode {
+  @mode.Mode::new(
+    "outer",
+    _ => { inner: { sum: 5, }, },
+    has_inner_mode~,
+    independent_copies=true,
+  )
+}
+
+///|
+test "a bare mode switch mid-replay, then back" {
+  let doc = Doc::new(
+    numbered(12, at=i => {
+      match i {
+        3 => Some("EDIT")
+        _ if i % 4 == 1 => Some("")
+        _ => None
+      }
+    }),
+  )
+  let first_mode = outer_mode(has_inner_mode=false)
+  doc.set_mode(first_mode)
   let cfg = checkpoint_config()
-  check_exact(doc, cfg, 2147483644, "before")
-  doc.replace_range("changed ", Pos::new(2147483645, 0))
-  check_exact(doc, cfg, 2147483644, "after editing what it read")
+  // From line 3 on, blank lines also reach the inner state.
+  edit_hook.val = Some(() => doc.set_mode(outer_mode(has_inner_mode=true)))
+  ignore(exact_state_before(doc, cfg, 10))
+  doc.set_mode(first_mode)
+  check_exact(doc, cfg, 10, "back to the first mode")
 }
 
 ///|
