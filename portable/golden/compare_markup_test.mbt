@@ -4,9 +4,9 @@
 // `portable/syntax/<language>/README.md`.
 
 ///|
-/// The golden sample of `language` in `all_cases`.
+/// The golden sample of `language` in `@corpus.all_cases`.
 fn markup_sample(language : String) -> String {
-  for case in all_cases {
+  for case in @corpus.all_cases {
     let (name, source) = case
     if name == language {
       return source

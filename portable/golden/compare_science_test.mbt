@@ -4,7 +4,7 @@
 
 ///|
 fn compare_science(it : @test.Test, language : String) -> Unit raise {
-  for case in all_cases {
+  for case in @corpus.all_cases {
     let (name, source) = case
     if name == language {
       it.write(compare(language, source))
@@ -87,7 +87,7 @@ test "science modes survive every sample" {
   ]
   for language in languages {
     let tokenizer = @languages.tokenizer(language).unwrap()
-    for case in all_cases {
+    for case in @corpus.all_cases {
       let lines = @syntax.lines(case.1)
       let (_, states) = tokenizer.tokenize_lines(lines[:], Abort)
       let seen : Set[@syntax.TokenizerState] = Set::from_array(states)

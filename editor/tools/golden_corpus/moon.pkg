@@ -1,0 +1,10 @@
+// Prints the golden samples (portable/golden/corpus) as JSON, for the
+// generators in editor/test that record other implementations' output.
+
+import {
+  "bobzhang/codemirror-lang/golden/corpus",
+}
+
+supported_targets = "js"
+
+pkgtype(kind: "executable")

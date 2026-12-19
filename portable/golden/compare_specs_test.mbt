@@ -10,19 +10,19 @@ fn compare_specs(it : @test.Test, language : String, source : String) -> Unit {
 
 ///|
 test "compare/asn1" (it : @test.Test) {
-  compare_specs(it, "asn1", sample_asn1)
+  compare_specs(it, "asn1", @corpus.sample_asn1)
   it.snapshot(filename="compare-asn1.txt")
 }
 
 ///|
 test "compare/dtd" (it : @test.Test) {
-  compare_specs(it, "dtd", sample_dtd)
+  compare_specs(it, "dtd", @corpus.sample_dtd)
   it.snapshot(filename="compare-dtd.txt")
 }
 
 ///|
 test "compare/ebnf" (it : @test.Test) {
-  compare_specs(it, "ebnf", sample_ebnf)
+  compare_specs(it, "ebnf", @corpus.sample_ebnf)
   it.snapshot(filename="compare-ebnf.txt")
 }
 
@@ -30,31 +30,31 @@ test "compare/ebnf" (it : @test.Test) {
 /// The JavaScript in actions highlights once a native JavaScript mode is
 /// registered; until then it is a string.
 test "compare/pegjs" (it : @test.Test) {
-  compare_specs(it, "pegjs", sample_pegjs)
+  compare_specs(it, "pegjs", @corpus.sample_pegjs)
   it.snapshot(filename="compare-pegjs.txt")
 }
 
 ///|
 test "compare/idl" (it : @test.Test) {
-  compare_specs(it, "idl", sample_idl)
+  compare_specs(it, "idl", @corpus.sample_idl)
   it.snapshot(filename="compare-idl.txt")
 }
 
 ///|
 test "compare/webidl" (it : @test.Test) {
-  compare_specs(it, "webidl", sample_webidl)
+  compare_specs(it, "webidl", @corpus.sample_webidl)
   it.snapshot(filename="compare-webidl.txt")
 }
 
 ///|
 test "compare/ttcn" (it : @test.Test) {
-  compare_specs(it, "ttcn", sample_ttcn)
+  compare_specs(it, "ttcn", @corpus.sample_ttcn)
   it.snapshot(filename="compare-ttcn.txt")
 }
 
 ///|
 test "compare/ttcn-cfg" (it : @test.Test) {
-  compare_specs(it, "ttcn-cfg", sample_ttcn_cfg)
+  compare_specs(it, "ttcn-cfg", @corpus.sample_ttcn_cfg)
   it.snapshot(filename="compare-ttcn-cfg.txt")
 }
 
@@ -62,7 +62,7 @@ test "compare/ttcn-cfg" (it : @test.Test) {
 /// Mscgen and its Xù and MsGenny dialects on the shared sample, in one file.
 test "compare/mscgen" (it : @test.Test) {
   for dialect in ["mscgen", "xu", "msgenny"] {
-    compare_specs(it, dialect, sample_mscgen)
+    compare_specs(it, dialect, @corpus.sample_mscgen)
     it.write("\n")
   }
   it.snapshot(filename="compare-mscgen.txt")
@@ -70,13 +70,13 @@ test "compare/mscgen" (it : @test.Test) {
 
 ///|
 test "compare/tiddlywiki" (it : @test.Test) {
-  compare_specs(it, "tiddlywiki", sample_tiddlywiki)
+  compare_specs(it, "tiddlywiki", @corpus.sample_tiddlywiki)
   it.snapshot(filename="compare-tiddlywiki.txt")
 }
 
 ///|
 test "compare/tiki" (it : @test.Test) {
-  compare_specs(it, "tiki", sample_tiki)
+  compare_specs(it, "tiki", @corpus.sample_tiki)
   it.snapshot(filename="compare-tiki.txt")
 }
 
@@ -86,19 +86,19 @@ test "compare/tiki" (it : @test.Test) {
 /// suffix of its own sample's lines: tokens stay in order and in range.
 test "specification modes survive every sample" {
   let own = [
-    ("asn1", sample_asn1),
-    ("dtd", sample_dtd),
-    ("ebnf", sample_ebnf),
-    ("pegjs", sample_pegjs),
-    ("idl", sample_idl),
-    ("webidl", sample_webidl),
-    ("ttcn", sample_ttcn),
-    ("ttcn-cfg", sample_ttcn_cfg),
-    ("mscgen", sample_mscgen),
-    ("xu", sample_mscgen),
-    ("msgenny", sample_mscgen),
-    ("tiddlywiki", sample_tiddlywiki),
-    ("tiki", sample_tiki),
+    ("asn1", @corpus.sample_asn1),
+    ("dtd", @corpus.sample_dtd),
+    ("ebnf", @corpus.sample_ebnf),
+    ("pegjs", @corpus.sample_pegjs),
+    ("idl", @corpus.sample_idl),
+    ("webidl", @corpus.sample_webidl),
+    ("ttcn", @corpus.sample_ttcn),
+    ("ttcn-cfg", @corpus.sample_ttcn_cfg),
+    ("mscgen", @corpus.sample_mscgen),
+    ("xu", @corpus.sample_mscgen),
+    ("msgenny", @corpus.sample_mscgen),
+    ("tiddlywiki", @corpus.sample_tiddlywiki),
+    ("tiki", @corpus.sample_tiki),
   ]
   let sink = @syntax.TokenSink::new(Abort)
   fn check(
@@ -118,7 +118,7 @@ test "specification modes survive every sample" {
     let (language, sample) = entry
     let tokenizer = @languages.tokenizer(language).unwrap()
     let states = [tokenizer.initial]
-    for case in all_cases {
+    for case in @corpus.all_cases {
       for state in tokenizer.tokenize_lines(@syntax.lines(case.1)[:], Abort).1 {
         if !states.contains(state) {
           states.push(state)
@@ -126,7 +126,7 @@ test "specification modes survive every sample" {
       }
     }
     for state in states {
-      for case in all_cases {
+      for case in @corpus.all_cases {
         for line in @syntax.lines(case.1) {
           check(tokenizer, line, state)
         }

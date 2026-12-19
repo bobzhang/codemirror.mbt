@@ -125,19 +125,19 @@ fn repr(text : StringView) -> String {
 
 ///|
 test "compare/moonbit" (it : @test.Test) {
-  it.write(compare("moonbit", sample_moonbit))
+  it.write(compare("moonbit", @corpus.sample_moonbit))
   it.snapshot(filename="compare-moonbit.txt")
 }
 
 ///|
 test "compare/markdown" (it : @test.Test) {
-  it.write(compare("markdown", sample_markdown))
+  it.write(compare("markdown", @corpus.sample_markdown))
   it.snapshot(filename="compare-markdown.txt")
 }
 
 ///|
 test "compare/gfm" (it : @test.Test) {
-  it.write(compare("gfm", sample_markdown))
+  it.write(compare("gfm", @corpus.sample_markdown))
   it.snapshot(filename="compare-gfm.txt")
 }
 
@@ -146,7 +146,7 @@ test "compare/gfm" (it : @test.Test) {
 /// how often it appears and what the mapping table makes of it.
 test "compare/codemirror-classes" (it : @test.Test) {
   let counts : Map[String, Int32] = Map([])
-  for case in all_cases {
+  for case in @corpus.all_cases {
     let (language, source) = case
     for spans in @highlight.tokenize(language, source).unwrap() {
       for span in spans {

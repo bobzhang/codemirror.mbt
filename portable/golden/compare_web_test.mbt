@@ -4,54 +4,54 @@
 
 ///|
 test "compare/css" (it : @test.Test) {
-  it.write(compare("css", sample_css))
+  it.write(compare("css", @corpus.sample_css))
   it.snapshot(filename="compare-css.txt")
 }
 
 ///|
 test "compare/scss" (it : @test.Test) {
-  it.write(compare("scss", sample_scss))
+  it.write(compare("scss", @corpus.sample_scss))
   it.snapshot(filename="compare-scss.txt")
 }
 
 ///|
 test "compare/less" (it : @test.Test) {
-  it.write(compare("less", sample_less))
+  it.write(compare("less", @corpus.sample_less))
   it.snapshot(filename="compare-less.txt")
 }
 
 ///|
 test "compare/javascript" (it : @test.Test) {
-  it.write(compare("javascript", sample_javascript))
+  it.write(compare("javascript", @corpus.sample_javascript))
   it.snapshot(filename="compare-javascript.txt")
 }
 
 ///|
 test "compare/typescript" (it : @test.Test) {
-  it.write(compare("typescript", sample_typescript))
+  it.write(compare("typescript", @corpus.sample_typescript))
   it.snapshot(filename="compare-typescript.txt")
 }
 
 ///|
 test "compare/json" (it : @test.Test) {
-  it.write(compare("json", sample_json))
+  it.write(compare("json", @corpus.sample_json))
   it.snapshot(filename="compare-json.txt")
 }
 
 ///|
 test "compare/jsonld" (it : @test.Test) {
-  it.write(compare("jsonld", sample_jsonld))
+  it.write(compare("jsonld", @corpus.sample_jsonld))
   it.snapshot(filename="compare-jsonld.txt")
 }
 
 ///|
 test "compare/jsx" (it : @test.Test) {
-  it.write(compare("jsx", sample_jsx))
+  it.write(compare("jsx", @corpus.sample_jsx))
   it.snapshot(filename="compare-jsx.txt")
 }
 
 ///|
 test "compare/tsx" (it : @test.Test) {
-  it.write(compare("tsx", sample_tsx))
+  it.write(compare("tsx", @corpus.sample_tsx))
   it.snapshot(filename="compare-tsx.txt")
 }

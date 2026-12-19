@@ -4,7 +4,7 @@
 // changes its snapshots; keep inputs stable and add new ones instead.
 
 ///|
-let sample_apl : String =
+pub let sample_apl : String =
   #|⍝ comment
   #|X←⍳10
   #|+/X×2
@@ -13,7 +13,7 @@ let sample_apl : String =
   #|A∘.×B ⌽⊖X # c
 
 ///|
-let sample_asciiarmor : String =
+pub let sample_asciiarmor : String =
   #|-----BEGIN PGP MESSAGE-----
   #|Version: GnuPG v2
   #|Comment: hi
@@ -24,7 +24,7 @@ let sample_asciiarmor : String =
   #|trailing
 
 ///|
-let sample_asn1 : String =
+pub let sample_asn1 : String =
   #|MyModule DEFINITIONS AUTOMATIC TAGS ::= BEGIN
   #|  -- a comment
   #|  Rec ::= SEQUENCE {
@@ -43,7 +43,7 @@ let sample_asn1 : String =
   #|END
 
 ///|
-let sample_asterisk : String =
+pub let sample_asterisk : String =
   #|; comment
   #|;-- block
   #|comment --;
@@ -55,14 +55,14 @@ let sample_asterisk : String =
   #|exten = bad
 
 ///|
-let sample_brainfuck : String =
+pub let sample_brainfuck : String =
   #|++++[>++<-]>. comment here
   #|# hash
   #|[ loop comment ]
   #|,.<>
 
 ///|
-let sample_clike : String =
+pub let sample_clike : String =
   #|/* Block comment
   #|   spanning lines */
   #|#include <stdio.h>
@@ -84,7 +84,7 @@ let sample_clike : String =
   #|
 
 ///|
-let sample_cpp : String =
+pub let sample_cpp : String =
   #|// C++ sample
   #|#include <vector>
   #|namespace demo {
@@ -106,7 +106,7 @@ let sample_cpp : String =
   #|
 
 ///|
-let sample_csharp : String =
+pub let sample_csharp : String =
   #|// C# sample
   #|using System;
   #|using System.Collections.Generic;
@@ -130,7 +130,7 @@ let sample_csharp : String =
   #|
 
 ///|
-let sample_java : String =
+pub let sample_java : String =
   #|/* Java sample */
   #|package com.example.demo;
   #|import java.util.*;
@@ -156,7 +156,7 @@ let sample_java : String =
   #|
 
 ///|
-let sample_kotlin : String =
+pub let sample_kotlin : String =
   #|// Kotlin sample
   #|package demo
   #|import kotlin.math.*
@@ -179,7 +179,7 @@ let sample_kotlin : String =
   #|
 
 ///|
-let sample_scala : String =
+pub let sample_scala : String =
   #|// Scala sample
   #|package demo
   #|import scala.collection.mutable
@@ -203,7 +203,7 @@ let sample_scala : String =
   #|
 
 ///|
-let sample_dart : String =
+pub let sample_dart : String =
   #|import 'dart:math';
   #|// comment
   #|@override
@@ -218,7 +218,7 @@ let sample_dart : String =
   #|}
 
 ///|
-let sample_objective_c : String =
+pub let sample_objective_c : String =
   #|// Objective-C sample
   #|#import <Foundation/Foundation.h>
   #|@interface Person : NSObject <NSCopying>
@@ -244,7 +244,7 @@ let sample_objective_c : String =
   #|
 
 ///|
-let sample_clojure : String =
+pub let sample_clojure : String =
   #|; Clojure sample
   #|(ns demo.core
   #|  (:require [clojure.string :as str]))
@@ -262,7 +262,7 @@ let sample_clojure : String =
   #|
 
 ///|
-let sample_cmake : String =
+pub let sample_cmake : String =
   #|# comment
   #|cmake_minimum_required(VERSION 3.10)
   #|project (Foo)
@@ -273,7 +273,7 @@ let sample_cmake : String =
   #|endif()
 
 ///|
-let sample_cobol : String =
+pub let sample_cobol : String =
   #|000100 IDENTIFICATION DIVISION.
   #|000200 PROGRAM-ID. HELLO.
   #|      * comment line
@@ -283,7 +283,7 @@ let sample_cobol : String =
   #|           STOP RUN.                                            AAAAAAAA
 
 ///|
-let sample_coffeescript : String =
+pub let sample_coffeescript : String =
   #|# comment
   #|### block
   #|comment ###
@@ -301,7 +301,7 @@ let sample_coffeescript : String =
   #|    obj.prop?.call()
 
 ///|
-let sample_commonlisp : String =
+pub let sample_commonlisp : String =
   #|; comment
   #|(defun square (x)
   #|  "doc"
@@ -310,7 +310,7 @@ let sample_commonlisp : String =
   #|    |# (format t "~a" y) #'car :key &rest 1.5e3 #x1F |sym|))
 
 ///|
-let sample_crystal : String =
+pub let sample_crystal : String =
   #|# comment
   #|require "http/server"
   #|module Foo
@@ -355,10 +355,10 @@ let sample_crystal : String =
   #|end
 
 ///|
-let sample_css : String = "/* BASICS */\n\n.CodeMirror {\n  /* Set height, width, borders, and global font properties here */\n  font-family: monospace;\n  height: 300px;\n  color: black;\n  direction: ltr;\n}\n\n/* PADDING */\n\n.CodeMirror-lines {\n  padding: 4px 0; /* Vertical padding around content */\n}\n.CodeMirror pre.CodeMirror-line,\n.CodeMirror pre.CodeMirror-line-like {\n  padding: 0 4px; /* Horizontal padding of content */\n}\n\n.CodeMirror-scrollbar-filler, .CodeMirror-gutter-filler {\n  background-color: white; /* The little square between H and V scrollbars */\n}\n\n/* GUTTER */\n\n.CodeMirror-gutters {\n  border-right: 1px solid #ddd;\n  background-color: #f7f7f7;\n  white-space: nowrap;\n}\n.CodeMirror-linenumbers {}\n.CodeMirror-linenumber {\n  padding: 0 3px 0 5px;\n  min-width: 20px;\n  text-align: right;\n  color: #999;\n  white-space: nowrap;\n}\n\n.CodeMirror-guttermarker { color: black; }\n.CodeMirror-guttermarker-subtle { color: #999; }\n\n/* CURSOR */\n\n.CodeMirror-cursor {\n  border-left: 1px solid black;\n  border-right: none;\n  width: 0;\n}\n/* Shown when moving in bi-directional text */\n.CodeMirror div.CodeMirror-secondarycursor {\n  border-left: 1px solid silver;\n}\n.cm-fat-cursor .CodeMirror-cursor {\n  width: auto;\n  border: 0 !important;\n  background: #7e7;\n}\n.cm-fat-cursor div.CodeMirror-cursors {\n  z-index: 1;\n}\n.cm-fat-cursor .CodeMirror-line::selection,\n.cm-fat-cursor .CodeMirror-line > span::selection, \n.cm-fat-cursor .CodeMirror-line > span > span::selection { background: transparent; }\n.cm-fat-cursor .CodeMirror-line::-moz-selection,\n.cm-fat-cursor .CodeMirror-line > span::-moz-selection,\n.cm-fat-cursor .CodeMirror-line > span > span::-moz-selection { background: transparent; }\n.cm-fat-cursor { caret-color: transparent; }\n@-moz-keyframes blink {\n  0% {}\n  50% { background-color: transparent; }\n  100% {}\n}\n@-webkit-keyframes blink {\n  0% {}\n  50% { background-color: transparent; }\n  100% {}\n}\n@keyframes blink {\n  0% {}\n  50% { background-color: transparent; }\n  100% {}\n}\n\n/* Can style cursor different in overwrite (non-insert) mode */\n.CodeMirror-overwrite .CodeMirror-cursor {}\n\n.cm-tab { display: inline-block; text-decoration: inherit; }\n\n.CodeMirror-rulers {\n  position: absolute;\n  left: 0; right: 0; top: -50px; bottom: 0;\n  overflow: hidden;\n}\n.CodeMirror-ruler {\n  border-left: 1px solid #ccc;\n  top: 0; bottom: 0;\n  position: absolute;\n}\n\n/* DEFAULT THEME */\n\n.cm-s-default .cm-header {color: blue;}\n.cm-s-default .cm-quote {color: #090;}\n.cm-negative {color: #d44;}\n.cm-positive {color: #292;}\n.cm-header, .cm-strong {font-weight: bold;}\n.cm-em {font-style: italic;}\n.cm-link {text-decoration: underline;}\n.cm-strikethrough {text-decoration: line-through;}\n\n.cm-s-default .cm-keyword {color: #708;}\n.cm-s-default .cm-atom {color: #219;}\n.cm-s-default .cm-number {color: #164;}\n.cm-s-default .cm-def {color: #00f;}\n.cm-s-default .cm-variable,\n.cm-s-default .cm-punctuation,\n.cm-s-default .cm-property,\n.cm-s-default .cm-operator {}\n.cm-s-default .cm-variable-2 {color: #05a;}\n.cm-s-default .cm-variable-3, .cm-s-default .cm-type {color: #085;}\n.cm-s-default .cm-comment {color: #a50;}\n.cm-s-default .cm-string {color: #a11;}\n.cm-s-default .cm-string-2 {color: #f50;}\n.cm-s-default .cm-meta {color: #555;}\n.cm-s-default .cm-qualifier {color: #555;}\n.cm-s-default .cm-builtin {color: #30a;}\n.cm-s-default .cm-bracket {color: #997;}\n.cm-s-default .cm-tag {color: #170;}\n.cm-s-default .cm-attribute {color: #00c;}\n.cm-s-default .cm-hr {color: #999;}\n.cm-s-default .cm-link {color: #00c;}\n\n.cm-s-default .cm-error {color: #f00;}\n.cm-invalidchar {color: #f00;}\n\n.CodeMirror-composing { border-bottom: 2px solid; }\n\n/* Default styles for common addons */\n\ndiv.CodeMirror span.CodeMirror-matchingbracket {color: #0b0;}\ndiv.CodeMirror span.CodeMirror-nonmatchingbracket {color: #a22;}\n.CodeMirror-matchingtag { background: rgba(255, 150, 0, .3); }\n.CodeMirror-activeline-background {background: #e8f2ff;}\n\n/* STOP */\n\n/* The rest of this file contains styles related to the mechanics of\n   the editor. You probably shouldn't touch them. */\n\n.CodeMirror {\n  position: relative;\n  overflow: hidden;\n  background: white;\n}\n\n.CodeMirror-scroll {\n  overflow: scroll !important; /* Things will break if this is overridden */\n  /* 50px is the magic margin used to hide the element's real scrollbars */\n"
+pub let sample_css : String = "/* BASICS */\n\n.CodeMirror {\n  /* Set height, width, borders, and global font properties here */\n  font-family: monospace;\n  height: 300px;\n  color: black;\n  direction: ltr;\n}\n\n/* PADDING */\n\n.CodeMirror-lines {\n  padding: 4px 0; /* Vertical padding around content */\n}\n.CodeMirror pre.CodeMirror-line,\n.CodeMirror pre.CodeMirror-line-like {\n  padding: 0 4px; /* Horizontal padding of content */\n}\n\n.CodeMirror-scrollbar-filler, .CodeMirror-gutter-filler {\n  background-color: white; /* The little square between H and V scrollbars */\n}\n\n/* GUTTER */\n\n.CodeMirror-gutters {\n  border-right: 1px solid #ddd;\n  background-color: #f7f7f7;\n  white-space: nowrap;\n}\n.CodeMirror-linenumbers {}\n.CodeMirror-linenumber {\n  padding: 0 3px 0 5px;\n  min-width: 20px;\n  text-align: right;\n  color: #999;\n  white-space: nowrap;\n}\n\n.CodeMirror-guttermarker { color: black; }\n.CodeMirror-guttermarker-subtle { color: #999; }\n\n/* CURSOR */\n\n.CodeMirror-cursor {\n  border-left: 1px solid black;\n  border-right: none;\n  width: 0;\n}\n/* Shown when moving in bi-directional text */\n.CodeMirror div.CodeMirror-secondarycursor {\n  border-left: 1px solid silver;\n}\n.cm-fat-cursor .CodeMirror-cursor {\n  width: auto;\n  border: 0 !important;\n  background: #7e7;\n}\n.cm-fat-cursor div.CodeMirror-cursors {\n  z-index: 1;\n}\n.cm-fat-cursor .CodeMirror-line::selection,\n.cm-fat-cursor .CodeMirror-line > span::selection, \n.cm-fat-cursor .CodeMirror-line > span > span::selection { background: transparent; }\n.cm-fat-cursor .CodeMirror-line::-moz-selection,\n.cm-fat-cursor .CodeMirror-line > span::-moz-selection,\n.cm-fat-cursor .CodeMirror-line > span > span::-moz-selection { background: transparent; }\n.cm-fat-cursor { caret-color: transparent; }\n@-moz-keyframes blink {\n  0% {}\n  50% { background-color: transparent; }\n  100% {}\n}\n@-webkit-keyframes blink {\n  0% {}\n  50% { background-color: transparent; }\n  100% {}\n}\n@keyframes blink {\n  0% {}\n  50% { background-color: transparent; }\n  100% {}\n}\n\n/* Can style cursor different in overwrite (non-insert) mode */\n.CodeMirror-overwrite .CodeMirror-cursor {}\n\n.cm-tab { display: inline-block; text-decoration: inherit; }\n\n.CodeMirror-rulers {\n  position: absolute;\n  left: 0; right: 0; top: -50px; bottom: 0;\n  overflow: hidden;\n}\n.CodeMirror-ruler {\n  border-left: 1px solid #ccc;\n  top: 0; bottom: 0;\n  position: absolute;\n}\n\n/* DEFAULT THEME */\n\n.cm-s-default .cm-header {color: blue;}\n.cm-s-default .cm-quote {color: #090;}\n.cm-negative {color: #d44;}\n.cm-positive {color: #292;}\n.cm-header, .cm-strong {font-weight: bold;}\n.cm-em {font-style: italic;}\n.cm-link {text-decoration: underline;}\n.cm-strikethrough {text-decoration: line-through;}\n\n.cm-s-default .cm-keyword {color: #708;}\n.cm-s-default .cm-atom {color: #219;}\n.cm-s-default .cm-number {color: #164;}\n.cm-s-default .cm-def {color: #00f;}\n.cm-s-default .cm-variable,\n.cm-s-default .cm-punctuation,\n.cm-s-default .cm-property,\n.cm-s-default .cm-operator {}\n.cm-s-default .cm-variable-2 {color: #05a;}\n.cm-s-default .cm-variable-3, .cm-s-default .cm-type {color: #085;}\n.cm-s-default .cm-comment {color: #a50;}\n.cm-s-default .cm-string {color: #a11;}\n.cm-s-default .cm-string-2 {color: #f50;}\n.cm-s-default .cm-meta {color: #555;}\n.cm-s-default .cm-qualifier {color: #555;}\n.cm-s-default .cm-builtin {color: #30a;}\n.cm-s-default .cm-bracket {color: #997;}\n.cm-s-default .cm-tag {color: #170;}\n.cm-s-default .cm-attribute {color: #00c;}\n.cm-s-default .cm-hr {color: #999;}\n.cm-s-default .cm-link {color: #00c;}\n\n.cm-s-default .cm-error {color: #f00;}\n.cm-invalidchar {color: #f00;}\n\n.CodeMirror-composing { border-bottom: 2px solid; }\n\n/* Default styles for common addons */\n\ndiv.CodeMirror span.CodeMirror-matchingbracket {color: #0b0;}\ndiv.CodeMirror span.CodeMirror-nonmatchingbracket {color: #a22;}\n.CodeMirror-matchingtag { background: rgba(255, 150, 0, .3); }\n.CodeMirror-activeline-background {background: #e8f2ff;}\n\n/* STOP */\n\n/* The rest of this file contains styles related to the mechanics of\n   the editor. You probably shouldn't touch them. */\n\n.CodeMirror {\n  position: relative;\n  overflow: hidden;\n  background: white;\n}\n\n.CodeMirror-scroll {\n  overflow: scroll !important; /* Things will break if this is overridden */\n  /* 50px is the magic margin used to hide the element's real scrollbars */\n"
 
 ///|
-let sample_scss : String =
+pub let sample_scss : String =
   #|// SCSS sample
   #|@use 'sass:math';
   #|$primary: #3c4fe0 !default;
@@ -379,7 +379,7 @@ let sample_scss : String =
   #|
 
 ///|
-let sample_less : String =
+pub let sample_less : String =
   #|// Less sample
   #|@import (reference) "base.less";
   #|@primary: #3c4fe0;
@@ -398,7 +398,7 @@ let sample_less : String =
   #|
 
 ///|
-let sample_gss : String =
+pub let sample_gss : String =
   #|// SCSS sample
   #|@use 'sass:math';
   #|$primary: #3c4fe0 !default;
@@ -419,7 +419,7 @@ let sample_gss : String =
   #|
 
 ///|
-let sample_cypher : String =
+pub let sample_cypher : String =
   #|// Cypher sample
   #|MATCH (p:Person {name: 'Alice'})-[:KNOWS*1..3]->(f:Person)
   #|WHERE f.age > 30 AND NOT f.name STARTS WITH "B"
@@ -436,7 +436,7 @@ let sample_cypher : String =
   #|
 
 ///|
-let sample_d : String =
+pub let sample_d : String =
   #|// D sample
   #|module demo.app;
   #|import std.stdio, std.algorithm;
@@ -456,10 +456,10 @@ let sample_d : String =
   #|
 
 ///|
-let sample_diff : String = "diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1,2 +1,2 @@\n-old line  \n+new line\n context\n\t \n+trail\t"
+pub let sample_diff : String = "diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1,2 +1,2 @@\n-old line  \n+new line\n context\n\t \n+trail\t"
 
 ///|
-let sample_django : String =
+pub let sample_django : String =
   #|<ul>{% for item in items %}
   #|  <li class="x">{{ item.name|upper }} {{ 12.5 }} {{ 'str' }}</li>
   #|{% endfor %}</ul>
@@ -468,7 +468,7 @@ let sample_django : String =
   #|{% if a == b and not c %}y{% endif %}
 
 ///|
-let sample_dockerfile : String =
+pub let sample_dockerfile : String =
   #|# syntax=docker/dockerfile:1
   #|FROM node:20-alpine AS build
   #|ARG VERSION=1.0
@@ -490,7 +490,7 @@ let sample_dockerfile : String =
   #|
 
 ///|
-let sample_dtd : String =
+pub let sample_dtd : String =
   #|<?xml version="1.0"?>
   #|<!-- comment -->
   #|<!DOCTYPE note [
@@ -501,7 +501,7 @@ let sample_dtd : String =
   #|>
 
 ///|
-let sample_dylan : String =
+pub let sample_dylan : String =
   #|Module: hello-world
   #|Author: someone
   #|// Dylan sample
@@ -526,7 +526,7 @@ let sample_dylan : String =
   #|
 
 ///|
-let sample_ebnf : String =
+pub let sample_ebnf : String =
   #|(* comment *)
   #|/* c2 */
   #|letter = "A" | 'B' | [a-z\]] ;
@@ -538,7 +538,7 @@ let sample_ebnf : String =
   #|return x
 
 ///|
-let sample_ecl : String =
+pub let sample_ecl : String =
   #|#option ('x', true);
   #|// comment
   #|Person := RECORD
@@ -551,7 +551,7 @@ let sample_ecl : String =
   #|IF(TRUE, 1.5, 0)
 
 ///|
-let sample_eiffel : String =
+pub let sample_eiffel : String =
   #|note
   #|  description: "Hello %"q"
   #|class HELLO
@@ -566,7 +566,7 @@ let sample_eiffel : String =
   #|end
 
 ///|
-let sample_elm : String =
+pub let sample_elm : String =
   #|module Main exposing (..)
   #|-- comment
   #|{- block {- nested -} -}
@@ -580,7 +580,7 @@ let sample_elm : String =
   #|line"""
 
 ///|
-let sample_erlang : String =
+pub let sample_erlang : String =
   #|-module(foo).
   #|-export([start/0, loop/1]).
   #|-type t() :: integer().
@@ -612,7 +612,7 @@ let sample_erlang : String =
   #| atom'.
 
 ///|
-let sample_factor : String =
+pub let sample_factor : String =
   #|USING: kernel math ;
   #|IN: foo
   #|! comment
@@ -623,7 +623,7 @@ let sample_factor : String =
   #|M: point foo x>> ;
 
 ///|
-let sample_fcl : String =
+pub let sample_fcl : String =
   #|FUNCTION_BLOCK test
   #|VAR_INPUT
   #|  x : REAL;
@@ -638,7 +638,7 @@ let sample_fcl : String =
   #|END_FUNCTION_BLOCK
 
 ///|
-let sample_forth : String =
+pub let sample_forth : String =
   #|: square ( n -- n*n ) dup * ;
   #|VARIABLE x 10 x !
   #|\ comment
@@ -647,7 +647,7 @@ let sample_forth : String =
   #|] [ ' square
 
 ///|
-let sample_fortran : String =
+pub let sample_fortran : String =
   #|! comment
   #|program hello
   #|  implicit none
@@ -660,7 +660,7 @@ let sample_fortran : String =
   #|end program
 
 ///|
-let sample_gas : String =
+pub let sample_gas : String =
   #|# comment
   #|.section .text
   #|.globl main
@@ -679,7 +679,7 @@ let sample_gas : String =
   #|  bx lr
 
 ///|
-let sample_gherkin : String =
+pub let sample_gherkin : String =
   #|@tag
   #|Feature: Login
   #|  As a user
@@ -697,7 +697,7 @@ let sample_gherkin : String =
   #|  # comment
 
 ///|
-let sample_go : String =
+pub let sample_go : String =
   #|package main
   #|
   #|import "fmt"
@@ -715,7 +715,7 @@ let sample_go : String =
   #|}
 
 ///|
-let sample_groovy : String =
+pub let sample_groovy : String =
   #|// comment
   #|@Grab('x')
   #|class Foo {
@@ -734,7 +734,7 @@ let sample_groovy : String =
   #|}
 
 ///|
-let sample_haml : String =
+pub let sample_haml : String =
   #|!!! 5
   #|%html{lang: "en"}
   #|  %head
@@ -757,7 +757,7 @@ let sample_haml : String =
   #|
 
 ///|
-let sample_handlebars : String =
+pub let sample_handlebars : String =
   #|<div class="{{cls}}">
   #|  {{#each items as |i|}}<b>{{i}}</b>{{/each}}
   #|</div>
@@ -768,14 +768,14 @@ let sample_handlebars : String =
   #|{{foo.bar baz true null 12}}
 
 ///|
-let sample_haskell_literate : String =
+pub let sample_haskell_literate : String =
   #|Some prose.
   #|> main = print 42
   #|More prose.
   #|> f x = x + 1
 
 ///|
-let sample_haskell : String =
+pub let sample_haskell : String =
   #|-- comment
   #|{- block {- nested -} -}
   #|{-# LANGUAGE GADTs #-}
@@ -789,7 +789,7 @@ let sample_haskell : String =
   #|  M.foo x' `elem` ys
 
 ///|
-let sample_haxe : String =
+pub let sample_haxe : String =
   #|package foo.bar;
   #|import haxe.ds.StringMap;
   #|using StringTools;
@@ -823,7 +823,7 @@ let sample_haxe : String =
   #|typedef T = { a:Int, b:String };
 
 ///|
-let sample_hxml : String =
+pub let sample_hxml : String =
   #|# build file
   #|-cp src
   #|-main Main
@@ -834,7 +834,7 @@ let sample_hxml : String =
   #|-lib 'unterminated
 
 ///|
-let sample_htmlembedded : String =
+pub let sample_htmlembedded : String =
   #|<!DOCTYPE html>
   #|<html>
   #|<head><title><%= title %></title></head>
@@ -851,7 +851,7 @@ let sample_htmlembedded : String =
   #|
 
 ///|
-let sample_ejs : String =
+pub let sample_ejs : String =
   #|<div>
   #|<%-- comment --%>
   #|<% if (x) { %>
@@ -860,12 +860,12 @@ let sample_ejs : String =
   #|</div>
 
 ///|
-let sample_erb : String =
+pub let sample_erb : String =
   #|<p><%= @user.name %></p>
   #|<% 3.times do |i| %>x<% end %>
 
 ///|
-let sample_htmlmixed : String =
+pub let sample_htmlmixed : String =
   #|<!doctype html>
   #|
   #|<meta charset="utf-8"/>
@@ -1019,7 +1019,7 @@ let sample_htmlmixed : String =
   #|
 
 ///|
-let sample_http : String =
+pub let sample_http : String =
   #|POST /path?q=1 HTTP/1.1
   #|Host: example.com
   #|  continued
@@ -1031,7 +1031,7 @@ let sample_http : String =
   #|X: y
 
 ///|
-let sample_idl : String =
+pub let sample_idl : String =
   #|; comment
   #|pro hello, x
   #|  print, 'Hello ''world''', "dq"
@@ -1042,7 +1042,7 @@ let sample_idl : String =
   #|end
 
 ///|
-let sample_javascript : String =
+pub let sample_javascript : String =
   #|// Headless run of the test pages, for CI (needs `playwright` and a built
   #|// bundle; upstream CodeMirror 5 checked out in .repos/codemirror5).
   #|//
@@ -1254,7 +1254,7 @@ let sample_javascript : String =
   #|
 
 ///|
-let sample_typescript : String =
+pub let sample_typescript : String =
   #|// TypeScript sample
   #|import type { Readable } from "node:stream";
   #|export interface Shape { readonly kind: "circle" | "square"; area(): number }
@@ -1279,7 +1279,7 @@ let sample_typescript : String =
   #|
 
 ///|
-let sample_json : String =
+pub let sample_json : String =
   #|{
   #|  "name": "demo",
   #|  "version": "1.0.0",
@@ -1294,7 +1294,7 @@ let sample_json : String =
   #|
 
 ///|
-let sample_jsonld : String =
+pub let sample_jsonld : String =
   #|{
   #|  "@context": {
   #|    "@vocab": "http://schema.org/",
@@ -1310,7 +1310,7 @@ let sample_jsonld : String =
   #|
 
 ///|
-let sample_jinja2 : String =
+pub let sample_jinja2 : String =
   #|{# comment #}
   #|{% for item in items if item.ok %}
   #|  {{ item.name|upper ~ "!" }} {{ x[0] + (y * 2) }}
@@ -1320,7 +1320,7 @@ let sample_jinja2 : String =
   #|{{ true and 1.5 }}
 
 ///|
-let sample_jsx : String =
+pub let sample_jsx : String =
   #|// JSX sample
   #|import React, { useState } from "react";
   #|export function Counter({ initial = 0, label }) {
@@ -1342,7 +1342,7 @@ let sample_jsx : String =
   #|
 
 ///|
-let sample_tsx : String =
+pub let sample_tsx : String =
   #|// TSX sample
   #|import * as React from "react";
   #|interface Props { items: string[]; onPick?: (s: string) => void }
@@ -1360,7 +1360,7 @@ let sample_tsx : String =
   #|
 
 ///|
-let sample_julia : String =
+pub let sample_julia : String =
   #|# comment
   #|#= block #= nested =# =#
   #|function f(x::Int64, y)
@@ -1375,7 +1375,7 @@ let sample_julia : String =
   #|struct Foo{T} <: Bar end
 
 ///|
-let sample_livescript : String =
+pub let sample_livescript : String =
   #|# comment
   #|/* doc
   #| comment */
@@ -1414,7 +1414,7 @@ let sample_livescript : String =
   #|package private
 
 ///|
-let sample_lua : String =
+pub let sample_lua : String =
   #|-- comment
   #|--[==[ long
   #|comment ]==]
@@ -1430,7 +1430,7 @@ let sample_lua : String =
   #|print(string.format("%d", 0x10))
 
 ///|
-let sample_markdown : String =
+pub let sample_markdown : String =
   #|# CodeMirror language modes for MoonBit
   #|
   #|This module highlights source in 121 language modes on JavaScript, Native,
@@ -1597,10 +1597,10 @@ let sample_markdown : String =
   #|
 
 ///|
-let sample_mathematica : String = "(* comment (* nested *) *)\nf[x_] := x^2 + 1.5`10*^3\nIn[1] Out[2]\nf::usage = \"doc\"\nmsg::err\ng[a_Integer, b__] := Module[{y}, #1 & /@ {a, b}]\n\\[Gamma] 2^^101 $Version` "
+pub let sample_mathematica : String = "(* comment (* nested *) *)\nf[x_] := x^2 + 1.5`10*^3\nIn[1] Out[2]\nf::usage = \"doc\"\nmsg::err\ng[a_Integer, b__] := Module[{y}, #1 & /@ {a, b}]\n\\[Gamma] 2^^101 $Version` "
 
 ///|
-let sample_mbox : String =
+pub let sample_mbox : String =
   #|From user@example.com Mon Jan 1 00:00:00 2017
   #|From: Me <me@example.com>
   #|Subject: Hello
@@ -1611,7 +1611,7 @@ let sample_mbox : String =
   #|Body text
 
 ///|
-let sample_mirc : String =
+pub let sample_mirc : String =
   #|; comment
   #|alias test {
   #|  var %x = $nick
@@ -1622,7 +1622,7 @@ let sample_mirc : String =
   #|}
 
 ///|
-let sample_mllike : String =
+pub let sample_mllike : String =
   #|(* comment (* nested *) *)
   #|let rec fact n = if n = 0 then 1 else n * fact (n - 1)
   #|type t = { x : int; mutable y : float }
@@ -1631,14 +1631,14 @@ let sample_mllike : String =
   #|match x with `Tag -> ~label ?opt 0x1F 0b101 1.5e3 | _ -> raise Not_found
 
 ///|
-let sample_fsharp : String =
+pub let sample_fsharp : String =
   #|// comment
   #|let x = 42 // trailing
   #|member this.F() = async { return! g() }
   #|List.map (fun x -> x + 1)
 
 ///|
-let sample_modelica : String =
+pub let sample_modelica : String =
   #|// comment
   #|model Foo "doc"
   #|  parameter Real x = 1.5e3;
@@ -1649,7 +1649,7 @@ let sample_modelica : String =
   #|end Foo;
 
 ///|
-let sample_moonbit : String =
+pub let sample_moonbit : String =
   #|///|
   #|/// An immutable source line shared by an outer language and its embedded
   #|/// readers. Offsets count UTF-16 units. A virtual start hides its prefix from
@@ -1853,7 +1853,7 @@ let sample_moonbit : String =
   #|
 
 ///|
-let sample_mscgen : String =
+pub let sample_mscgen : String =
   #|# MscGen sample
   #|msc {
   #|  hscale = "1.5", arcgradient = "8";
@@ -1872,7 +1872,7 @@ let sample_mscgen : String =
   #|
 
 ///|
-let sample_mumps : String =
+pub let sample_mumps : String =
   #|LABEL ; comment
   #| set x=1,y="str" w !,x
   #| i x>0 d sub^ROU q:x=1
@@ -1881,7 +1881,7 @@ let sample_mumps : String =
   #|bad "open
 
 ///|
-let sample_nginx : String =
+pub let sample_nginx : String =
   #|# comment
   #|user www;
   #|http {
@@ -1898,7 +1898,7 @@ let sample_nginx : String =
   #|/* c */ <!-- s -->
 
 ///|
-let sample_nsis : String =
+pub let sample_nsis : String =
   #|; comment
   #|!define VER "1.0"
   #|Name "App ${VER}"
@@ -1916,13 +1916,13 @@ let sample_nsis : String =
   #|FunctionEnd
 
 ///|
-let sample_ntriples : String =
+pub let sample_ntriples : String =
   #|<http://ex.org/s> <http://ex.org/p> "lit"@en .
   #|_:b1 <http://ex.org/p#frag> "typed"^^<http://ex.org/t> .
   #|<http://ex.org/s> <http://ex.org/p> _:b2 .
 
 ///|
-let sample_octave : String =
+pub let sample_octave : String =
   #|% comment
   #|function y = f(x)
   #|  y = x' + [1 2]' * 3.5e2i;
@@ -1937,7 +1937,7 @@ let sample_octave : String =
   #|bad = 'unterminated
 
 ///|
-let sample_oz : String =
+pub let sample_oz : String =
   #|% comment
   #|local X Y in
   #|  X = 1.5 Y = ~3
@@ -1951,7 +1951,7 @@ let sample_oz : String =
   #|end
 
 ///|
-let sample_pascal : String =
+pub let sample_pascal : String =
   #|program Hello;
   #|{ brace comment }
   #|(* paren
@@ -1965,7 +1965,7 @@ let sample_pascal : String =
   #|#notmeta
 
 ///|
-let sample_pegjs : String =
+pub let sample_pegjs : String =
   #|start = additive
   #|// comment
   #|additive = left:multiplicative "+" right:additive { return left + right; }
@@ -1973,7 +1973,7 @@ let sample_pegjs : String =
   #|primary = "(" e:additive ")" { return { v: e }; }
 
 ///|
-let sample_perl : String =
+pub let sample_perl : String =
   #|#!/usr/bin/perl
   #|use strict;
   #|use warnings;
@@ -2011,7 +2011,7 @@ let sample_perl : String =
   #|rest is comment
 
 ///|
-let sample_php : String =
+pub let sample_php : String =
   #|<!DOCTYPE html>
   #|<html><body>
   #|<?php
@@ -2041,7 +2041,7 @@ let sample_php : String =
   #|
 
 ///|
-let sample_pig : String =
+pub let sample_pig : String =
   #|-- comment
   #|A = LOAD 'data' USING PigStorage(',') AS (x:int, y:chararray);
   #|/* block */
@@ -2050,7 +2050,7 @@ let sample_pig : String =
   #|DUMP C;
 
 ///|
-let sample_powershell : String =
+pub let sample_powershell : String =
   #|# PowerShell sample
   #|<#
   #|  Block comment
@@ -2073,7 +2073,7 @@ let sample_powershell : String =
   #|
 
 ///|
-let sample_properties : String =
+pub let sample_properties : String =
   #|# comment
   #|! bang
   #|; semi
@@ -2086,7 +2086,7 @@ let sample_properties : String =
   #|other
 
 ///|
-let sample_protobuf : String =
+pub let sample_protobuf : String =
   #|syntax = "proto3";
   #|// comment
   #|message Foo {
@@ -2098,7 +2098,7 @@ let sample_protobuf : String =
   #|service S { rpc Get(Foo) returns (Foo); }
 
 ///|
-let sample_pug : String =
+pub let sample_pug : String =
   #|doctype html
   #|html(lang="en")
   #|  head
@@ -2139,7 +2139,7 @@ let sample_pug : String =
   #|    yield
 
 ///|
-let sample_puppet : String =
+pub let sample_puppet : String =
   #|# comment
   #|class apache::vhost ($port = 80) {
   #|  include apache
@@ -2155,7 +2155,7 @@ let sample_puppet : String =
   #|}
 
 ///|
-let sample_python : String =
+pub let sample_python : String =
   #|#!/usr/bin/env python3
   #|"""Module docstring
   #|spanning lines."""
@@ -2231,7 +2231,7 @@ let sample_python : String =
   #|
 
 ///|
-let sample_q : String =
+pub let sample_q : String =
   #|/ comment
   #|f:{[x;y] x+y*2}
   #|t:([] a:1 2 3; b:`x`y`z)
@@ -2245,7 +2245,7 @@ let sample_q : String =
   #|\l script
 
 ///|
-let sample_r : String =
+pub let sample_r : String =
   #|# comment
   #|x <- c(1, 2.5e3, 0x1F, .5, 10L)
   #|f <- function(a, b = 2) {
@@ -2258,7 +2258,7 @@ let sample_r : String =
   #|list(a = TRUE, b = NA)
 
 ///|
-let sample_rpm : String =
+pub let sample_rpm : String =
   #|Name: foo
   #|# comment
   #|%description
@@ -2271,14 +2271,14 @@ let sample_rpm : String =
   #|noarch
 
 ///|
-let sample_rpm_changes : String =
+pub let sample_rpm_changes : String =
   #|-------------------------------------------------------------------
   #|Mon Jan  2 12:34:56 UTC 2017 - user@example.com
   #|
   #|- Updated to 1.2
 
 ///|
-let sample_rst : String =
+pub let sample_rst : String =
   #|=====
   #|Title
   #|=====
@@ -2317,7 +2317,7 @@ let sample_rst : String =
   #|
 
 ///|
-let sample_ruby : String =
+pub let sample_ruby : String =
   #|# Ruby sample
   #|require 'json'
   #|module Demo
@@ -2347,7 +2347,7 @@ let sample_ruby : String =
   #|
 
 ///|
-let sample_rust : String =
+pub let sample_rust : String =
   #|//! Crate doc
   #|use std::collections::HashMap;
   #|/// Doc comment
@@ -2375,7 +2375,7 @@ let sample_rust : String =
   #|
 
 ///|
-let sample_sas : String =
+pub let sample_sas : String =
   #|/* block
   #|comment */
   #|* line comment;
@@ -2393,7 +2393,7 @@ let sample_sas : String =
   #|libname x 'path';
 
 ///|
-let sample_sass : String =
+pub let sample_sass : String =
   #|// Sass (indented) sample
   #|@use "sass:math"
   #|$primary: #3c4fe0
@@ -2414,7 +2414,7 @@ let sample_sass : String =
   #|
 
 ///|
-let sample_scheme : String =
+pub let sample_scheme : String =
   #|; comment
   #|#| block
   #| comment |#
@@ -2427,7 +2427,7 @@ let sample_scheme : String =
   #|  (lambda (y) (+ y 1)))
 
 ///|
-let sample_shell : String =
+pub let sample_shell : String =
   #|#!/bin/sh
   #|# Assemble the GitHub Pages demo in _site/. Needs upstream CodeMirror 5 in
   #|# .repos/codemirror5 for the addon stylesheets.
@@ -2477,7 +2477,7 @@ let sample_shell : String =
   #|
 
 ///|
-let sample_sieve : String =
+pub let sample_sieve : String =
   #|# comment
   #|require ["fileinto", "reject"];
   #|if header :contains "subject" "spam" {
@@ -2492,7 +2492,7 @@ let sample_sieve : String =
   #|/* block */
 
 ///|
-let sample_slim : String =
+pub let sample_slim : String =
   #|doctype html
   #|html lang="en"
   #|  head
@@ -2514,7 +2514,7 @@ let sample_slim : String =
   #|
 
 ///|
-let sample_smalltalk : String =
+pub let sample_smalltalk : String =
   #|Object subclass: #Foo
   #|  instanceVariableNames: 'a b'
   #|"comment"
@@ -2525,7 +2525,7 @@ let sample_smalltalk : String =
   #|  #(1 2 #sym #'quoted')
 
 ///|
-let sample_smarty : String =
+pub let sample_smarty : String =
   #|{* comment *}
   #|<div>{$name|upper} {if $x > 1}yes{/if}
   #|{include file="x.tpl" var='a'}
@@ -2534,12 +2534,12 @@ let sample_smarty : String =
   #|{function name=f}{/function}
 
 ///|
-let sample_solr : String =
+pub let sample_solr : String =
   #|title:"foo bar" AND body:baz~2 -excluded +required
   #|price:[10 TO 20] && x || y 1.5 ^3 field:12
 
 ///|
-let sample_soy : String =
+pub let sample_soy : String =
   #|{namespace demo.templates}
   #|/** Greets a person. */
   #|{template .hello}
@@ -2561,7 +2561,7 @@ let sample_soy : String =
   #|
 
 ///|
-let sample_sparql : String =
+pub let sample_sparql : String =
   #|PREFIX ex: <http://example.org/>
   #|# comment
   #|SELECT ?x (COUNT(*) AS ?n)
@@ -2574,13 +2574,13 @@ let sample_sparql : String =
   #|ORDER BY ?x LIMIT 10
 
 ///|
-let sample_spreadsheet : String =
+pub let sample_spreadsheet : String =
   #|=SUM(A1:B2)+$C$3*2.5
   #|='Sheet 1'!A1&"str"
   #|=[x\]y]+IF(A1>0,1,0) 12abc \n
 
 ///|
-let sample_sql : String =
+pub let sample_sql : String =
   #|-- SQL sample
   #|/* block
   #|   comment */
@@ -2602,7 +2602,7 @@ let sample_sql : String =
   #|
 
 ///|
-let sample_stex : String =
+pub let sample_stex : String =
   #|% LaTeX sample
   #|\documentclass[11pt]{article}
   #|\usepackage{amsmath}
@@ -2625,7 +2625,7 @@ let sample_stex : String =
   #|
 
 ///|
-let sample_stylus : String =
+pub let sample_stylus : String =
   #|// comment
   #|@import 'foo'
   #|/* block
@@ -2674,7 +2674,7 @@ let sample_stylus : String =
   #|  src url("foo.woff")
 
 ///|
-let sample_swift : String =
+pub let sample_swift : String =
   #|// Swift sample
   #|import Foundation
   #|/// Doc comment
@@ -2704,7 +2704,7 @@ let sample_swift : String =
   #|
 
 ///|
-let sample_tcl : String =
+pub let sample_tcl : String =
   #|# comment
   #|proc foo {a b} {
   #|  set x [expr {$a + 12.5}]
@@ -2717,7 +2717,7 @@ let sample_tcl : String =
   #|"odd
 
 ///|
-let sample_textile : String =
+pub let sample_textile : String =
   #|h1. Textile heading
   #|
   #|p(class#id). A paragraph with *strong*, _emphasis_, **bold**, __italic__, -deleted-, +inserted+, ^sup^ and ~sub~.
@@ -2743,7 +2743,7 @@ let sample_textile : String =
   #|
 
 ///|
-let sample_tiddlywiki : String =
+pub let sample_tiddlywiki : String =
   #|! Header
   #|!! Sub header
   #|* list item
@@ -2772,7 +2772,7 @@ let sample_tiddlywiki : String =
   #|<<macro
 
 ///|
-let sample_tiki : String =
+pub let sample_tiki : String =
   #|!!! Header
   #|* list item
   #|# numbered
@@ -2788,7 +2788,7 @@ let sample_tiki : String =
   #|line::
 
 ///|
-let sample_toml : String =
+pub let sample_toml : String =
   #|# comment
   #|title = "TOML \"x\""
   #|[owner]
@@ -2801,14 +2801,14 @@ let sample_toml : String =
   #|"quoted key" = 1
 
 ///|
-let sample_tornado : String =
+pub let sample_tornado : String =
   #|<html>
   #|{% if x %}<b>{{ name }}</b>{% end %}
   #|{# comment #}
   #|<p class="a">{{ escape(y) }}</p>
 
 ///|
-let sample_troff : String =
+pub let sample_troff : String =
   #|.TH TITLE 1
   #|.SH NAME
   #|.B bold
@@ -2819,7 +2819,7 @@ let sample_troff : String =
   #|text-word here
 
 ///|
-let sample_ttcn_cfg : String =
+pub let sample_ttcn_cfg : String =
   #|# comment
   #|[LOGGING]
   #|LogFile := "log.txt"
@@ -2828,7 +2828,7 @@ let sample_ttcn_cfg : String =
   #|Foo.tc 12 '01'B
 
 ///|
-let sample_ttcn : String =
+pub let sample_ttcn : String =
   #|// comment
   #|module Foo {
   #|  type record R { integer x, charstring s }
@@ -2844,7 +2844,7 @@ let sample_ttcn : String =
   #|}
 
 ///|
-let sample_turtle : String =
+pub let sample_turtle : String =
   #|@prefix ex: <http://example.org/> .
   #|# comment
   #|ex:Book a ex:Thing ;
@@ -2853,7 +2853,7 @@ let sample_turtle : String =
   #|  ex:obj [ ex:p Upper ] .
 
 ///|
-let sample_twig : String =
+pub let sample_twig : String =
   #|{% block content %}
   #|  {{ user.name|upper ~ "!" }}
   #|  {# comment #}
@@ -2863,7 +2863,7 @@ let sample_twig : String =
   #|{% if y %}<b>z</b>{% endif %}
 
 ///|
-let sample_vb : String =
+pub let sample_vb : String =
   #|' comment
   #|Module Main
   #|  Sub Main()
@@ -2878,7 +2878,7 @@ let sample_vb : String =
   #|End Module
 
 ///|
-let sample_vbscript : String =
+pub let sample_vbscript : String =
   #|' comment
   #|Option Explicit
   #|Dim x, y
@@ -2896,7 +2896,7 @@ let sample_vbscript : String =
   #|Loop
 
 ///|
-let sample_velocity : String =
+pub let sample_velocity : String =
   #|## comment
   #|#* block *#
   #|#set($x = "str $name")
@@ -2908,7 +2908,7 @@ let sample_velocity : String =
   #|#@macro($a) text #{end}
 
 ///|
-let sample_verilog : String =
+pub let sample_verilog : String =
   #|module foo #(parameter W = 8) (input wire [W-1:0] a, output reg b);
   #|  `define X 1
   #|  `ifdef X
@@ -2922,7 +2922,7 @@ let sample_verilog : String =
   #|endmodule
 
 ///|
-let sample_tlv : String =
+pub let sample_tlv : String =
   #|\m4_TLV_version 1d: tl-x.org
   #|\SV
   #|   module top(input clk);
@@ -2940,7 +2940,7 @@ let sample_tlv : String =
   #|   endmodule
 
 ///|
-let sample_vhdl : String =
+pub let sample_vhdl : String =
   #|-- comment
   #|library IEEE;
   #|use IEEE.std_logic_1164.all;
@@ -2954,7 +2954,7 @@ let sample_vhdl : String =
   #|end rtl;
 
 ///|
-let sample_vue : String =
+pub let sample_vue : String =
   #|<template>
   #|  <div id="app" :class="{ active: isActive }" @click="go">
   #|    {{ message | upper }} and {{ other }}
@@ -2986,7 +2986,7 @@ let sample_vue : String =
   #|</style>
 
 ///|
-let sample_wast : String =
+pub let sample_wast : String =
   #|;; WebAssembly text sample
   #|(module
   #|  (type $t0 (func (param i32 i32) (result i32)))
@@ -3007,7 +3007,7 @@ let sample_wast : String =
   #|
 
 ///|
-let sample_webidl : String =
+pub let sample_webidl : String =
   #|// comment
   #|[Constructor, Exposed=Window]
   #|interface Foo : Bar {
@@ -3022,7 +3022,7 @@ let sample_webidl : String =
   #|Foo implements Baz;
 
 ///|
-let sample_xml : String =
+pub let sample_xml : String =
   #|<?xml version="1.0" encoding="UTF-8"?>
   #|<!DOCTYPE note SYSTEM "note.dtd">
   #|<!-- XML sample
@@ -3040,7 +3040,7 @@ let sample_xml : String =
   #|
 
 ///|
-let sample_xquery : String =
+pub let sample_xquery : String =
   #|xquery version "3.1";
   #|(: XQuery sample (: nested :) comment :)
   #|declare namespace ex = "http://example.com/ns";
@@ -3058,7 +3058,7 @@ let sample_xquery : String =
   #|
 
 ///|
-let sample_yacas : String =
+pub let sample_yacas : String =
   #|// comment
   #|/* block */
   #|f(x) := x^2 + 1.5e3;
@@ -3068,7 +3068,7 @@ let sample_yacas : String =
   #|"str\"ing"
 
 ///|
-let sample_yaml_frontmatter : String =
+pub let sample_yaml_frontmatter : String =
   #|---
   #|title: Hello
   #|tags: [a, b]
@@ -3078,7 +3078,7 @@ let sample_yaml_frontmatter : String =
   #|Some *text* and `code`.
 
 ///|
-let sample_yaml : String =
+pub let sample_yaml : String =
   #|---
   #|# comment
   #|key: value
@@ -3095,7 +3095,7 @@ let sample_yaml : String =
   #|...
 
 ///|
-let sample_z80 : String =
+pub let sample_z80 : String =
   #|start:  ld a, (hl)
   #|        jp nz, loop ; comment
   #|        ld b, 0FFh
@@ -3105,7 +3105,7 @@ let sample_z80 : String =
   #|        ld ixh, 1
 
 ///|
-let sample_ez80 : String =
+pub let sample_ez80 : String =
   #|        ld.sil a, (ix+1)
   #|        call.lil func
   #|        lea ix, iy+2
