@@ -145,156 +145,63 @@ priv enum Word {
 
 ///|
 fn word(w : StringView) -> Word {
-  match w {
-    "def" | "fun" | "macro" => Key(FunctionName, value=false)
-    "class"
-    | "module"
-    | "struct"
-    | "lib"
-    | "enum"
-    | "union"
-    | "annotation"
-    | "alias"
-    | "type" => Key(TypeName, value=false)
-    "end"
-    | "nil"
-    | "true"
-    | "false"
-    | "__DIR__"
-    | "__END_LINE__"
-    | "__FILE__"
-    | "__LINE__" => Key(Nothing, value=true)
-    "abstract"
-    | "alignof"
-    | "as"
-    | "asm"
-    | "begin"
-    | "break"
-    | "case"
-    | "do"
-    | "else"
-    | "elsif"
-    | "ensure"
-    | "extend"
-    | "for"
-    | "forall"
-    | "if"
-    | "in"
-    | "include"
-    | "instance_alignof"
-    | "instance_sizeof"
-    | "next"
-    | "of"
-    | "offsetof"
-    | "out"
-    | "pointerof"
-    | "private"
-    | "protected"
-    | "rescue"
-    | "require"
-    | "return"
-    | "select"
-    | "sizeof"
-    | "then"
-    | "typeof"
-    | "uninitialized"
-    | "unless"
-    | "until"
-    | "verbatim"
-    | "when"
-    | "while"
-    | "with"
-    | "yield" => Key(Nothing, value=false)
-    "self" | "super" | "previous_def" => BuiltinName
-    "puts"
-    | "p"
-    | "pp"
-    | "print"
-    | "printf"
-    | "sprintf"
-    | "raise"
-    | "loop"
-    | "spawn"
-    | "sleep"
-    | "gets"
-    | "exit"
-    | "abort"
-    | "at_exit"
-    | "rand"
-    | "caller"
-    | "record"
-    | "property"
-    | "property?"
-    | "property!"
-    | "getter"
-    | "getter?"
-    | "getter!"
-    | "setter"
-    | "class_property"
-    | "class_getter"
-    | "class_setter"
-    | "delegate"
-    | "def_equals"
-    | "def_hash"
-    | "def_equals_and_hash"
-    | "forward_missing_to" => BuiltinFunction
-    _ => Plain
-  }
+  words.get(w).unwrap_or(Plain)
 }
+
+///|
+let words : @syntax.WordMap[Word] = @syntax.WordMap::new([
+  (["def", "fun", "macro"], Key(FunctionName, value=false)),
+  (
+    [
+      "class", "module", "struct", "lib", "enum", "union", "annotation", "alias",
+      "type",
+    ],
+    Key(TypeName, value=false),
+  ),
+  (
+    [
+      "end", "nil", "true", "false", "__DIR__", "__END_LINE__", "__FILE__", "__LINE__",
+    ],
+    Key(Nothing, value=true),
+  ),
+  (
+    [
+      "abstract", "alignof", "as", "asm", "begin", "break", "case", "do", "else",
+      "elsif", "ensure", "extend", "for", "forall", "if", "in", "include", "instance_alignof",
+      "instance_sizeof", "next", "of", "offsetof", "out", "pointerof", "private",
+      "protected", "rescue", "require", "return", "select", "sizeof", "then", "typeof",
+      "uninitialized", "unless", "until", "verbatim", "when", "while", "with", "yield",
+    ],
+    Key(Nothing, value=false),
+  ),
+  (["self", "super", "previous_def"], BuiltinName),
+  (
+    [
+      "puts", "p", "pp", "print", "printf", "sprintf", "raise", "loop", "spawn",
+      "sleep", "gets", "exit", "abort", "at_exit", "rand", "caller", "record", "property",
+      "property?", "property!", "getter", "getter?", "getter!", "setter", "class_property",
+      "class_getter", "class_setter", "delegate", "def_equals", "def_hash", "def_equals_and_hash",
+      "forward_missing_to",
+    ],
+    BuiltinFunction,
+  ),
+])
 
 ///|
 /// Whether `w` is a type of Crystal's prelude.
 fn builtin_type_name(w : StringView) -> Bool {
-  w
-  is ("Int"
-  | "Int8"
-  | "Int16"
-  | "Int32"
-  | "Int64"
-  | "Int128"
-  | "UInt8"
-  | "UInt16"
-  | "UInt32"
-  | "UInt64"
-  | "UInt128"
-  | "Float"
-  | "Float32"
-  | "Float64"
-  | "Number"
-  | "String"
-  | "Char"
-  | "Bool"
-  | "Nil"
-  | "Symbol"
-  | "Array"
-  | "Hash"
-  | "Set"
-  | "Tuple"
-  | "NamedTuple"
-  | "Proc"
-  | "Pointer"
-  | "Slice"
-  | "Bytes"
-  | "StaticArray"
-  | "Deque"
-  | "Range"
-  | "Regex"
-  | "Object"
-  | "Reference"
-  | "Value"
-  | "Struct"
-  | "Class"
-  | "Enum"
-  | "Union"
-  | "Void"
-  | "NoReturn"
-  | "Exception"
-  | "IO"
-  | "Time"
-  | "Channel"
-  | "Fiber"
-  | "Mutex")
+  builtin_type_names.contains(w)
 }
+
+///|
+let builtin_type_names : @syntax.WordSet = @syntax.WordSet::new([
+  "Int", "Int8", "Int16", "Int32", "Int64", "Int128", "UInt8", "UInt16", "UInt32",
+  "UInt64", "UInt128", "Float", "Float32", "Float64", "Number", "String", "Char",
+  "Bool", "Nil", "Symbol", "Array", "Hash", "Set", "Tuple", "NamedTuple", "Proc",
+  "Pointer", "Slice", "Bytes", "StaticArray", "Deque", "Range", "Regex", "Object",
+  "Reference", "Value", "Struct", "Class", "Enum", "Union", "Void", "NoReturn", "Exception",
+  "IO", "Time", "Channel", "Fiber", "Mutex",
+])
 
 ///|
 fn skip_spaces(line : StringView, pos : Int32) -> Int32 {

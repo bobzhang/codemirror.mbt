@@ -135,113 +135,55 @@ priv enum Word {
 
 ///|
 fn word(w : StringView) -> Word {
-  match w {
-    "class" | "interface" | "trait" | "enum" | "record" =>
-      Key(TypeName, value=false)
-    "def" | "var" => Key(Declaration, value=false)
-    "package" | "import" => Key(Path, value=false)
-    "true" | "false" | "null" => Key(Nothing, value=true)
-    "abstract"
-    | "as"
-    | "assert"
-    | "break"
-    | "case"
-    | "catch"
-    | "const"
-    | "continue"
-    | "default"
-    | "do"
-    | "else"
-    | "extends"
-    | "final"
-    | "finally"
-    | "for"
-    | "goto"
-    | "if"
-    | "implements"
-    | "in"
-    | "instanceof"
-    | "native"
-    | "new"
-    | "non-sealed"
-    | "permits"
-    | "private"
-    | "protected"
-    | "public"
-    | "return"
-    | "sealed"
-    | "static"
-    | "strictfp"
-    | "switch"
-    | "synchronized"
-    | "threadsafe"
-    | "throw"
-    | "throws"
-    | "transient"
-    | "try"
-    | "volatile"
-    | "while"
-    | "yield" => Key(Nothing, value=false)
-    "boolean"
-    | "byte"
-    | "char"
-    | "short"
-    | "int"
-    | "long"
-    | "float"
-    | "double"
-    | "void" => BuiltinType
-    "this" | "super" => BuiltinName
-    "println" | "print" | "printf" | "sprintf" | "sleep" => BuiltinFunction
-    _ => Plain
-  }
+  words.get(w).unwrap_or(Plain)
 }
+
+///|
+let words : @syntax.WordMap[Word] = @syntax.WordMap::new([
+  (
+    ["class", "interface", "trait", "enum", "record"],
+    Key(TypeName, value=false),
+  ),
+  (["def", "var"], Key(Declaration, value=false)),
+  (["package", "import"], Key(Path, value=false)),
+  (["true", "false", "null"], Key(Nothing, value=true)),
+  (
+    [
+      "abstract", "as", "assert", "break", "case", "catch", "const", "continue",
+      "default", "do", "else", "extends", "final", "finally", "for", "goto", "if",
+      "implements", "in", "instanceof", "native", "new", "non-sealed", "permits",
+      "private", "protected", "public", "return", "sealed", "static", "strictfp",
+      "switch", "synchronized", "threadsafe", "throw", "throws", "transient", "try",
+      "volatile", "while", "yield",
+    ],
+    Key(Nothing, value=false),
+  ),
+  (
+    [
+      "boolean", "byte", "char", "short", "int", "long", "float", "double", "void",
+    ],
+    BuiltinType,
+  ),
+  (["this", "super"], BuiltinName),
+  (["println", "print", "printf", "sprintf", "sleep"], BuiltinFunction),
+])
 
 ///|
 /// Whether `w` is a class Groovy imports by default from `java.lang`,
 /// `java.util` or `groovy.lang`.
 fn builtin_type_name(w : StringView) -> Bool {
-  w
-  is ("Object"
-  | "String"
-  | "Boolean"
-  | "Byte"
-  | "Character"
-  | "Short"
-  | "Integer"
-  | "Long"
-  | "Float"
-  | "Double"
-  | "Number"
-  | "Void"
-  | "BigInteger"
-  | "BigDecimal"
-  | "Math"
-  | "System"
-  | "Class"
-  | "Thread"
-  | "Runnable"
-  | "Iterable"
-  | "Comparable"
-  | "CharSequence"
-  | "StringBuilder"
-  | "Throwable"
-  | "Exception"
-  | "RuntimeException"
-  | "Error"
-  | "List"
-  | "Map"
-  | "Set"
-  | "Collection"
-  | "ArrayList"
-  | "LinkedList"
-  | "HashMap"
-  | "LinkedHashMap"
-  | "HashSet"
-  | "Closure"
-  | "GString"
-  | "Range")
+  builtin_type_names.contains(w)
 }
+
+///|
+let builtin_type_names : @syntax.WordSet = @syntax.WordSet::new([
+  "Object", "String", "Boolean", "Byte", "Character", "Short", "Integer", "Long",
+  "Float", "Double", "Number", "Void", "BigInteger", "BigDecimal", "Math", "System",
+  "Class", "Thread", "Runnable", "Iterable", "Comparable", "CharSequence", "StringBuilder",
+  "Throwable", "Exception", "RuntimeException", "Error", "List", "Map", "Set", "Collection",
+  "ArrayList", "LinkedList", "HashMap", "LinkedHashMap", "HashSet", "Closure", "GString",
+  "Range",
+])
 
 ///|
 fn skip_spaces(line : StringView, pos : Int32) -> Int32 {

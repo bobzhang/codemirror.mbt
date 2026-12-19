@@ -247,22 +247,20 @@ priv enum Binds {
 
 ///|
 fn binds(word : StringView) -> Binds {
-  match word {
-    "lambda" | "λ" | "opt-lambda" | "named-lambda" => Parameters
-    "let"
-    | "let*"
-    | "letrec"
-    | "letrec*"
-    | "let-values"
-    | "let*-values"
-    | "let-syntax"
-    | "letrec-syntax"
-    | "fluid-let"
-    | "parameterize"
-    | "do" => Bindings
-    _ => Nothing
-  }
+  binding_forms.get(word).unwrap_or(Nothing)
 }
+
+///|
+let binding_forms : @syntax.WordMap[Binds] = @syntax.WordMap::new([
+  (["lambda", "λ", "opt-lambda", "named-lambda"], Parameters),
+  (
+    [
+      "let", "let*", "letrec", "letrec*", "let-values", "let*-values", "let-syntax",
+      "letrec-syntax", "fluid-let", "parameterize", "do",
+    ],
+    Bindings,
+  ),
+])
 
 ///|
 /// What a definition form binds.

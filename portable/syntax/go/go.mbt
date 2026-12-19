@@ -112,75 +112,41 @@ priv enum Word {
 
 ///|
 fn word_kind(word : StringView) -> Word? {
-  match word {
-    "func" => Some(Keyword(FunctionName))
-    "type" => Some(Keyword(TypeName))
-    "var" | "const" => Some(Keyword(BindingName))
-    "package" | "import" => Some(Keyword(Package))
-    "break"
-    | "case"
-    | "chan"
-    | "continue"
-    | "default"
-    | "defer"
-    | "else"
-    | "fallthrough"
-    | "for"
-    | "go"
-    | "goto"
-    | "if"
-    | "interface"
-    | "map"
-    | "range"
-    | "return"
-    | "select"
-    | "struct"
-    | "switch" => Some(Keyword(Nothing))
-    "bool"
-    | "byte"
-    | "complex64"
-    | "complex128"
-    | "error"
-    | "float32"
-    | "float64"
-    | "int"
-    | "int8"
-    | "int16"
-    | "int32"
-    | "int64"
-    | "rune"
-    | "string"
-    | "uint"
-    | "uint8"
-    | "uint16"
-    | "uint32"
-    | "uint64"
-    | "uintptr"
-    | "any"
-    | "comparable" => Some(BuiltinType)
-    "append"
-    | "cap"
-    | "clear"
-    | "close"
-    | "complex"
-    | "copy"
-    | "delete"
-    | "imag"
-    | "len"
-    | "make"
-    | "max"
-    | "min"
-    | "new"
-    | "panic"
-    | "print"
-    | "println"
-    | "real"
-    | "recover" => Some(BuiltinFunction)
-    "true" | "false" | "nil" => Some(Literal)
-    "iota" => Some(Constant)
-    _ => None
-  }
+  word_kinds.get(word)
 }
+
+///|
+let word_kinds : @syntax.WordMap[Word] = @syntax.WordMap::new([
+  (["func"], Keyword(FunctionName)),
+  (["type"], Keyword(TypeName)),
+  (["var", "const"], Keyword(BindingName)),
+  (["package", "import"], Keyword(Package)),
+  (
+    [
+      "break", "case", "chan", "continue", "default", "defer", "else", "fallthrough",
+      "for", "go", "goto", "if", "interface", "map", "range", "return", "select",
+      "struct", "switch",
+    ],
+    Keyword(Nothing),
+  ),
+  (
+    [
+      "bool", "byte", "complex64", "complex128", "error", "float32", "float64", "int",
+      "int8", "int16", "int32", "int64", "rune", "string", "uint", "uint8", "uint16",
+      "uint32", "uint64", "uintptr", "any", "comparable",
+    ],
+    BuiltinType,
+  ),
+  (
+    [
+      "append", "cap", "clear", "close", "complex", "copy", "delete", "imag", "len",
+      "make", "max", "min", "new", "panic", "print", "println", "real", "recover",
+    ],
+    BuiltinFunction,
+  ),
+  (["true", "false", "nil"], Literal),
+  (["iota"], Constant),
+])
 
 ///|
 fn tokenize_line(

@@ -27,6 +27,28 @@ export async function checkPagesDemo(browser, url) {
     "text/x-dockerfile": [["FROM", "keyword"]],
     "application/dart": [["String", "builtin"]],
   }
+  // With the native highlighter, which the page starts with: the native
+  // language of each sample that has one, and what it highlights.
+  const native = {
+    "text/x-moonbit": ["moonbit", [["enum", "keyword"], ["# Evaluator", "header"], ["*multiplication*", "em"]]],
+    "javascript": ["javascript", [["fib", "def"], ["/\\d+/g", "string-2"]]],
+    "text/x-python": ["python", [["Circle", "type"], ["@property", "meta"]]],
+    "text/x-rustsrc": ["rust", [["word_counts", "def"]]],
+    "text/x-go": ["go", [["package", "keyword"]]],
+    "text/x-haskell": ["haskell", [["quicksort", "def"]]],
+    "text/x-ocaml": ["ocaml", [["fold_left", "def"]]],
+    "text/x-csrc": ["c", [["main", "def"]]],
+    "css": ["css", [["@media", "keyword"], ["max-width", "property"]]],
+    "text/x-markdown": ["markdown", [["**strong**", "strong"], ["console", "variable"]]],
+    "text/x-sql": ["sql", [["SELECT", "keyword"]]],
+    "text/x-yaml": ["yaml", [["name", "property"]]],
+    "text/x-sh": ["shell", [["echo", "builtin"]]],
+    "text/typescript": ["typescript", [["Point", "type"]]],
+    "text/jsx": ["jsx", [["<ul>", "tag"]]],
+    "text/x-toml": ["toml", [["project", "header"]]],
+    "text/x-dockerfile": ["dockerfile", [["FROM", "keyword"]]],
+    "application/dart": ["dart", [["String", "builtin"]]],
+  }
   const page = await browser.newPage()
   const errors = []
   page.on("pageerror", error => errors.push(error.message))
@@ -36,7 +58,8 @@ export async function checkPagesDemo(browser, url) {
     assert.equal(await selector.inputValue(), "text/x-moonbit")
     const options = await selector.locator("option").evaluateAll(nodes => nodes.map(n => n.value))
     for (const mode of Object.keys(expected)) assert.ok(options.includes(mode), mode)
-    for (const mode of options) {
+    const checked = () => page.locator('input[name="hl"]:checked').inputValue()
+    const visit = async (mode, highlighter) => {
       await selector.selectOption(mode)
       const { active, tokens } = await page.locator(".CodeMirror").evaluate(wrapper => {
         const cm = wrapper.CodeMirror
@@ -45,17 +68,33 @@ export async function checkPagesDemo(browser, url) {
           for (const t of cm.getLineTokens(i, true)) if (t.type) tokens.push([t.string, t.type])
         return { active: cm.getOption("mode"), tokens }
       })
-      assert.equal(active, mode)
       assert.ok(tokens.length, mode)
-      for (const [word, style] of expected[mode] || [])
-        assert.ok(tokens.some(([w, s]) => w === word && s === style), `${mode}: ${word} (${style})`)
-      assert.equal(new URL(page.url()).searchParams.get("mode"), mode === "text/x-moonbit" ? null : mode)
+      const params = new URL(page.url()).searchParams
+      assert.equal(params.get("mode"), mode === "text/x-moonbit" ? null : mode)
+      assert.equal(params.get("highlighter"), highlighter === "cm" ? "cm" : null)
+      let want = expected[mode] || []
+      if (highlighter === "native" && native[mode]) {
+        const [language, words] = native[mode]
+        assert.deepEqual(active, { name: "native", language, like: mode })
+        want = words
+      } else {
+        assert.equal(active, mode)
+      }
+      assert.equal(await checked(), active === mode ? "cm" : "native", mode)
+      assert.equal(await page.locator('input[value="native"]').isDisabled(), !native[mode], mode)
+      for (const [word, style] of want)
+        assert.ok(tokens.some(([w, s]) => w === word && s === style), `${highlighter} ${mode}: ${word} (${style})`)
     }
+    for (const mode of options) await visit(mode, "native")
+    await selector.selectOption("text/x-moonbit")
+    await page.locator('input[value="cm"]').check()
+    for (const mode of options) await visit(mode, "cm")
     await selector.selectOption("text/x-pug")
     await page.selectOption("#theme", "dracula")
     await page.reload()
     assert.equal(await selector.inputValue(), "text/x-pug")
     assert.equal(await page.locator("#theme").inputValue(), "dracula")
+    assert.equal(await checked(), "cm")
     assert.equal(await page.locator(".CodeMirror").evaluate(w => w.CodeMirror.getLine(0)), "mixin profile(user)")
     assert.ok(await page.locator("#theme-dracula").evaluate(link => !!link.sheet))
     await page.locator(".CodeMirror textarea").press("x")
@@ -63,6 +102,16 @@ export async function checkPagesDemo(browser, url) {
     await page.waitForFunction(firstLineIs, "xmixin profile(user)")
     await page.keyboard.press("ControlOrMeta+z")
     await page.waitForFunction(firstLineIs, "mixin profile(user)")
+    // Back to native highlighting, which edits re-highlight.
+    await selector.selectOption("javascript")
+    await page.locator('input[value="native"]').check()
+    await page.locator(".CodeMirror").evaluate(w => { w.CodeMirror.focus(); w.CodeMirror.setCursor(0, 0) })
+    await page.keyboard.type("/* ")
+    // CodeMirror re-highlights the lines below an edit in the background.
+    await page.waitForFunction(() => {
+      const cm = document.querySelector(".CodeMirror").CodeMirror
+      return cm.getTokenTypeAt({ line: cm.lineCount() - 2, ch: 1 }) === "comment"
+    })
     await page.goto(new URL("?mode=constructor", url).href)
     assert.equal(await selector.inputValue(), "text/x-moonbit")
     assert.deepEqual(errors, [])

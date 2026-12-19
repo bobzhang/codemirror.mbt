@@ -86,204 +86,64 @@ priv enum Word {
 
 ///|
 fn reserved(word : StringView) -> Word? {
-  match word {
-    "function" | "testcase" | "altstep" | "signature" => Some(FunctionKeyword)
-    "type" => Some(TypeKeyword)
-    "var" | "const" | "template" | "modulepar" => Some(DeclarationKeyword)
-    "module" => Some(ModuleKeyword)
-    "activate"
-    | "address"
-    | "alive"
-    | "all"
-    | "alt"
-    | "and"
-    | "and4b"
-    | "any"
-    | "break"
-    | "case"
-    | "complement"
-    | "component"
-    | "continue"
-    | "control"
-    | "deactivate"
-    | "display"
-    | "do"
-    | "else"
-    | "encode"
-    | "enumerated"
-    | "except"
-    | "exception"
-    | "execute"
-    | "extends"
-    | "extension"
-    | "external"
-    | "for"
-    | "friend"
-    | "from"
-    | "goto"
-    | "group"
-    | "if"
-    | "ifpresent"
-    | "import"
-    | "in"
-    | "infinity"
-    | "inout"
-    | "interleave"
-    | "label"
-    | "language"
-    | "length"
-    | "log"
-    | "match"
-    | "message"
-    | "mixed"
-    | "mod"
-    | "modifies"
-    | "mtc"
-    | "noblock"
-    | "not"
-    | "not4b"
-    | "nowait"
-    | "of"
-    | "on"
-    | "optional"
-    | "or"
-    | "or4b"
-    | "out"
-    | "override"
-    | "param"
-    | "pattern"
-    | "permutation"
-    | "port"
-    | "private"
-    | "procedure"
-    | "public"
-    | "record"
-    | "recursive"
-    | "rem"
-    | "repeat"
-    | "return"
-    | "runs"
-    | "select"
-    | "self"
-    | "sender"
-    | "set"
-    | "subset"
-    | "superset"
-    | "system"
-    | "to"
-    | "union"
-    | "value"
-    | "valueof"
-    | "variant"
-    | "while"
-    | "with"
-    | "xor"
-    | "xor4b" => Some(Keyword)
-    "anytype"
-    | "bitstring"
-    | "boolean"
-    | "char"
-    | "charstring"
-    | "default"
-    | "float"
-    | "hexstring"
-    | "integer"
-    | "objid"
-    | "octetstring"
-    | "universal"
-    | "verdicttype"
-    | "timer" => Some(BuiltinType)
-    "bit2hex"
-    | "bit2int"
-    | "bit2oct"
-    | "bit2str"
-    | "char2int"
-    | "char2oct"
-    | "decomp"
-    | "decvalue"
-    | "encvalue"
-    | "enum2int"
-    | "float2int"
-    | "float2str"
-    | "hex2bit"
-    | "hex2int"
-    | "hex2oct"
-    | "hex2str"
-    | "int2bit"
-    | "int2char"
-    | "int2float"
-    | "int2hex"
-    | "int2oct"
-    | "int2str"
-    | "int2unichar"
-    | "isbound"
-    | "ischosen"
-    | "ispresent"
-    | "isvalue"
-    | "lengthof"
-    | "log2str"
-    | "oct2bit"
-    | "oct2char"
-    | "oct2hex"
-    | "oct2int"
-    | "oct2str"
-    | "regexp"
-    | "replace"
-    | "rnd"
-    | "sizeof"
-    | "str2bit"
-    | "str2float"
-    | "str2hex"
-    | "str2int"
-    | "str2oct"
-    | "substr"
-    | "unichar2char"
-    | "unichar2int"
-    // Timer, port, component, verdict and other operations.
-    | "read"
-    | "running"
-    | "start"
-    | "stop"
-    | "timeout"
-    | "call"
-    | "catch"
-    | "check"
-    | "clear"
-    | "getcall"
-    | "getreply"
-    | "halt"
-    | "raise"
-    | "receive"
-    | "reply"
-    | "send"
-    | "trigger"
-    | "create"
-    | "connect"
-    | "disconnect"
-    | "done"
-    | "kill"
-    | "killed"
-    | "map"
-    | "unmap"
-    | "getverdict"
-    | "setverdict"
-    | "action"
-    | "apply"
-    | "derefers"
-    | "refers" => Some(BuiltinFunction)
-    "error"
-    | "fail"
-    | "inconc"
-    | "none"
-    | "pass"
-    | "true"
-    | "false"
-    | "null"
-    | "NULL"
-    | "omit" => Some(Constant)
-    _ => None
-  }
+  reserved_words.get(word)
 }
+
+///|
+let reserved_words : @syntax.WordMap[Word] = @syntax.WordMap::new([
+  (["function", "testcase", "altstep", "signature"], FunctionKeyword),
+  (["type"], TypeKeyword),
+  (["var", "const", "template", "modulepar"], DeclarationKeyword),
+  (["module"], ModuleKeyword),
+  (
+    [
+      "activate", "address", "alive", "all", "alt", "and", "and4b", "any", "break",
+      "case", "complement", "component", "continue", "control", "deactivate", "display",
+      "do", "else", "encode", "enumerated", "except", "exception", "execute", "extends",
+      "extension", "external", "for", "friend", "from", "goto", "group", "if", "ifpresent",
+      "import", "in", "infinity", "inout", "interleave", "label", "language", "length",
+      "log", "match", "message", "mixed", "mod", "modifies", "mtc", "noblock", "not",
+      "not4b", "nowait", "of", "on", "optional", "or", "or4b", "out", "override",
+      "param", "pattern", "permutation", "port", "private", "procedure", "public",
+      "record", "recursive", "rem", "repeat", "return", "runs", "select", "self",
+      "sender", "set", "subset", "superset", "system", "to", "union", "value", "valueof",
+      "variant", "while", "with", "xor", "xor4b",
+    ],
+    Keyword,
+  ),
+  (
+    [
+      "anytype", "bitstring", "boolean", "char", "charstring", "default", "float",
+      "hexstring", "integer", "objid", "octetstring", "universal", "verdicttype",
+      "timer",
+    ],
+    BuiltinType,
+  ),
+  (
+    [
+      "bit2hex", "bit2int", "bit2oct", "bit2str", "char2int", "char2oct", "decomp",
+      "decvalue", "encvalue", "enum2int", "float2int", "float2str", "hex2bit", "hex2int",
+      "hex2oct", "hex2str", "int2bit", "int2char", "int2float", "int2hex", "int2oct",
+      "int2str", "int2unichar", "isbound", "ischosen", "ispresent", "isvalue", "lengthof",
+      "log2str", "oct2bit", "oct2char", "oct2hex", "oct2int", "oct2str", "regexp",
+      "replace", "rnd", "sizeof", "str2bit", "str2float", "str2hex", "str2int", "str2oct",
+      "substr", "unichar2char", "unichar2int",
+      // Timer, port, component, verdict and other operations.
+       "read", "running", "start", "stop", "timeout", "call", "catch", "check", "clear",
+      "getcall", "getreply", "halt", "raise", "receive", "reply", "send", "trigger",
+      "create", "connect", "disconnect", "done", "kill", "killed", "map", "unmap",
+      "getverdict", "setverdict", "action", "apply", "derefers", "refers",
+    ],
+    BuiltinFunction,
+  ),
+  (
+    [
+      "error", "fail", "inconc", "none", "pass", "true", "false", "null", "NULL",
+      "omit",
+    ],
+    Constant,
+  ),
+])
 
 ///|
 /// What the next user name declares.

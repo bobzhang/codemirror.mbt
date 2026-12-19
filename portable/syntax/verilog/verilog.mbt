@@ -118,251 +118,107 @@ priv enum Expect {
 
 ///|
 fn verilog_word(w : StringView) -> Word {
-  match w {
-    "module" | "macromodule" | "primitive" | "config" => Key(TypeName)
-    "function" | "task" => Key(FunctionName)
-    "input"
-    | "output"
-    | "inout"
-    | "parameter"
-    | "localparam"
-    | "specparam"
-    | "genvar" => Key(Declaration)
-    "signed"
-    | "unsigned"
-    | "automatic"
-    | "scalared"
-    | "vectored"
-    | "small"
-    | "medium"
-    | "large" => Keep
-    "reg"
-    | "integer"
-    | "real"
-    | "realtime"
-    | "time"
-    | "event"
-    | "wire"
-    | "tri"
-    | "tri0"
-    | "tri1"
-    | "triand"
-    | "trior"
-    | "trireg"
-    | "wand"
-    | "wor"
-    | "supply0"
-    | "supply1"
-    | "uwire" => BuiltinType
-    "and"
-    | "buf"
-    | "bufif0"
-    | "bufif1"
-    | "cmos"
-    | "nand"
-    | "nmos"
-    | "nor"
-    | "not"
-    | "notif0"
-    | "notif1"
-    | "or"
-    | "pmos"
-    | "pulldown"
-    | "pullup"
-    | "rcmos"
-    | "rnmos"
-    | "rpmos"
-    | "rtran"
-    | "rtranif0"
-    | "rtranif1"
-    | "tran"
-    | "tranif0"
-    | "tranif1"
-    | "xnor"
-    | "xor" => Key(Instance)
-    "always"
-    | "assign"
-    | "begin"
-    | "case"
-    | "casex"
-    | "casez"
-    | "cell"
-    | "deassign"
-    | "default"
-    | "defparam"
-    | "design"
-    | "disable"
-    | "edge"
-    | "else"
-    | "end"
-    | "endcase"
-    | "endconfig"
-    | "endfunction"
-    | "endgenerate"
-    | "endmodule"
-    | "endprimitive"
-    | "endspecify"
-    | "endtable"
-    | "endtask"
-    | "for"
-    | "force"
-    | "forever"
-    | "fork"
-    | "generate"
-    | "highz0"
-    | "highz1"
-    | "if"
-    | "ifnone"
-    | "incdir"
-    | "include"
-    | "initial"
-    | "instance"
-    | "join"
-    | "liblist"
-    | "library"
-    | "negedge"
-    | "noshowcancelled"
-    | "posedge"
-    | "pull0"
-    | "pull1"
-    | "pulsestyle_ondetect"
-    | "pulsestyle_onevent"
-    | "release"
-    | "repeat"
-    | "showcancelled"
-    | "specify"
-    | "strong0"
-    | "strong1"
-    | "table"
-    | "use"
-    | "wait"
-    | "weak0"
-    | "weak1"
-    | "while" => Key(Nothing)
-    _ => Plain
-  }
+  verilog_words.get(w).unwrap_or(Plain)
 }
+
+///|
+let verilog_words : @syntax.WordMap[Word] = @syntax.WordMap::new([
+  (["module", "macromodule", "primitive", "config"], Key(TypeName)),
+  (["function", "task"], Key(FunctionName)),
+  (
+    [
+      "input", "output", "inout", "parameter", "localparam", "specparam", "genvar",
+    ],
+    Key(Declaration),
+  ),
+  (
+    [
+      "signed", "unsigned", "automatic", "scalared", "vectored", "small", "medium",
+      "large",
+    ],
+    Keep,
+  ),
+  (
+    [
+      "reg", "integer", "real", "realtime", "time", "event", "wire", "tri", "tri0",
+      "tri1", "triand", "trior", "trireg", "wand", "wor", "supply0", "supply1", "uwire",
+    ],
+    BuiltinType,
+  ),
+  (
+    [
+      "and", "buf", "bufif0", "bufif1", "cmos", "nand", "nmos", "nor", "not", "notif0",
+      "notif1", "or", "pmos", "pulldown", "pullup", "rcmos", "rnmos", "rpmos", "rtran",
+      "rtranif0", "rtranif1", "tran", "tranif0", "tranif1", "xnor", "xor",
+    ],
+    Key(Instance),
+  ),
+  (
+    [
+      "always", "assign", "begin", "case", "casex", "casez", "cell", "deassign",
+      "default", "defparam", "design", "disable", "edge", "else", "end", "endcase",
+      "endconfig", "endfunction", "endgenerate", "endmodule", "endprimitive", "endspecify",
+      "endtable", "endtask", "for", "force", "forever", "fork", "generate", "highz0",
+      "highz1", "if", "ifnone", "incdir", "include", "initial", "instance", "join",
+      "liblist", "library", "negedge", "noshowcancelled", "posedge", "pull0", "pull1",
+      "pulsestyle_ondetect", "pulsestyle_onevent", "release", "repeat", "showcancelled",
+      "specify", "strong0", "strong1", "table", "use", "wait", "weak0", "weak1",
+      "while",
+    ],
+    Key(Nothing),
+  ),
+])
 
 ///|
 /// The words SystemVerilog adds to Verilog's.
 fn systemverilog_word(w : StringView) -> Word {
-  match w {
-    "class" | "interface" | "package" | "program" | "checker" | "covergroup" =>
-      Key(TypeName)
-    "property" | "sequence" | "let" => Key(FunctionName)
-    "ref" | "clocking" | "modport" | "constraint" => Key(Declaration)
-    "extends" | "implements" => Key(TypeRef)
-    "const"
-    | "var"
-    | "static"
-    | "rand"
-    | "randc"
-    | "local"
-    | "protected"
-    | "virtual"
-    | "pure"
-    | "extern"
-    | "typedef"
-    | "struct"
-    | "union"
-    | "enum"
-    | "packed"
-    | "tagged"
-    | "soft" => Keep
-    "type" => Key(TypeName)
-    "logic"
-    | "bit"
-    | "byte"
-    | "shortint"
-    | "int"
-    | "longint"
-    | "shortreal"
-    | "string"
-    | "chandle"
-    | "void"
-    | "interconnect" => BuiltinType
-    "this" | "super" => BuiltinName
-    "accept_on"
-    | "alias"
-    | "always_comb"
-    | "always_ff"
-    | "always_latch"
-    | "assert"
-    | "assume"
-    | "before"
-    | "bind"
-    | "bins"
-    | "binsof"
-    | "break"
-    | "context"
-    | "continue"
-    | "cover"
-    | "coverpoint"
-    | "cross"
-    | "dist"
-    | "do"
-    | "endchecker"
-    | "endclass"
-    | "endclocking"
-    | "endgroup"
-    | "endinterface"
-    | "endpackage"
-    | "endprogram"
-    | "endproperty"
-    | "endsequence"
-    | "eventually"
-    | "expect"
-    | "export"
-    | "final"
-    | "first_match"
-    | "foreach"
-    | "forkjoin"
-    | "global"
-    | "iff"
-    | "ignore_bins"
-    | "illegal_bins"
-    | "implies"
-    | "import"
-    | "inside"
-    | "intersect"
-    | "join_any"
-    | "join_none"
-    | "matches"
-    | "nettype"
-    | "new"
-    | "nexttime"
-    | "null"
-    | "priority"
-    | "randcase"
-    | "randsequence"
-    | "reject_on"
-    | "restrict"
-    | "return"
-    | "s_always"
-    | "s_eventually"
-    | "s_nexttime"
-    | "s_until"
-    | "s_until_with"
-    | "solve"
-    | "strong"
-    | "sync_accept_on"
-    | "sync_reject_on"
-    | "throughout"
-    | "timeprecision"
-    | "timeunit"
-    | "unique"
-    | "unique0"
-    | "until"
-    | "until_with"
-    | "untyped"
-    | "wait_order"
-    | "weak"
-    | "wildcard"
-    | "with"
-    | "within" => Key(Nothing)
-    _ => Plain
-  }
+  systemverilog_words.get(w).unwrap_or(Plain)
 }
+
+///|
+let systemverilog_words : @syntax.WordMap[Word] = @syntax.WordMap::new([
+  (
+    ["class", "interface", "package", "program", "checker", "covergroup"],
+    Key(TypeName),
+  ),
+  (["property", "sequence", "let"], Key(FunctionName)),
+  (["ref", "clocking", "modport", "constraint"], Key(Declaration)),
+  (["extends", "implements"], Key(TypeRef)),
+  (
+    [
+      "const", "var", "static", "rand", "randc", "local", "protected", "virtual",
+      "pure", "extern", "typedef", "struct", "union", "enum", "packed", "tagged",
+      "soft",
+    ],
+    Keep,
+  ),
+  (["type"], Key(TypeName)),
+  (
+    [
+      "logic", "bit", "byte", "shortint", "int", "longint", "shortreal", "string",
+      "chandle", "void", "interconnect",
+    ],
+    BuiltinType,
+  ),
+  (["this", "super"], BuiltinName),
+  (
+    [
+      "accept_on", "alias", "always_comb", "always_ff", "always_latch", "assert",
+      "assume", "before", "bind", "bins", "binsof", "break", "context", "continue",
+      "cover", "coverpoint", "cross", "dist", "do", "endchecker", "endclass", "endclocking",
+      "endgroup", "endinterface", "endpackage", "endprogram", "endproperty", "endsequence",
+      "eventually", "expect", "export", "final", "first_match", "foreach", "forkjoin",
+      "global", "iff", "ignore_bins", "illegal_bins", "implies", "import", "inside",
+      "intersect", "join_any", "join_none", "matches", "nettype", "new", "nexttime",
+      "null", "priority", "randcase", "randsequence", "reject_on", "restrict", "return",
+      "s_always", "s_eventually", "s_nexttime", "s_until", "s_until_with", "solve",
+      "strong", "sync_accept_on", "sync_reject_on", "throughout", "timeprecision",
+      "timeunit", "unique", "unique0", "until", "until_with", "untyped", "wait_order",
+      "weak", "wildcard", "with", "within",
+    ],
+    Key(Nothing),
+  ),
+])
 
 ///|
 fn word(w : StringView, sv : Bool) -> Word {

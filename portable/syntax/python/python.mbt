@@ -90,204 +90,68 @@ priv enum Expect {
 
 ///|
 fn is_keyword(word : StringView) -> Bool {
-  word
-  is ("False"
-  | "None"
-  | "True"
-  | "and"
-  | "as"
-  | "assert"
-  | "async"
-  | "await"
-  | "break"
-  | "class"
-  | "continue"
-  | "def"
-  | "del"
-  | "elif"
-  | "else"
-  | "except"
-  | "finally"
-  | "for"
-  | "from"
-  | "global"
-  | "if"
-  | "import"
-  | "in"
-  | "is"
-  | "lambda"
-  | "nonlocal"
-  | "not"
-  | "or"
-  | "pass"
-  | "raise"
-  | "return"
-  | "try"
-  | "while"
-  | "with"
-  | "yield")
+  keywords.contains(word)
 }
+
+///|
+let keywords : @syntax.WordSet = @syntax.WordSet::new([
+  "False", "None", "True", "and", "as", "assert", "async", "await", "break", "class",
+  "continue", "def", "del", "elif", "else", "except", "finally", "for", "from", "global",
+  "if", "import", "in", "is", "lambda", "nonlocal", "not", "or", "pass", "raise",
+  "return", "try", "while", "with", "yield",
+])
 
 ///|
 /// Names the language provides, or `None`.
 fn builtin(word : StringView) -> @syntax.Tag? {
-  match word {
-    "bool"
-    | "bytearray"
-    | "bytes"
-    | "classmethod"
-    | "complex"
-    | "dict"
-    | "float"
-    | "frozenset"
-    | "int"
-    | "list"
-    | "memoryview"
-    | "object"
-    | "property"
-    | "range"
-    | "set"
-    | "slice"
-    | "staticmethod"
-    | "str"
-    | "super"
-    | "tuple"
-    | "type"
-    | "BaseException"
-    | "BaseExceptionGroup"
-    | "Exception"
-    | "ExceptionGroup"
-    | "ArithmeticError"
-    | "AssertionError"
-    | "AttributeError"
-    | "BlockingIOError"
-    | "BrokenPipeError"
-    | "BufferError"
-    | "ChildProcessError"
-    | "ConnectionAbortedError"
-    | "ConnectionError"
-    | "ConnectionRefusedError"
-    | "ConnectionResetError"
-    | "EOFError"
-    | "EnvironmentError"
-    | "FileExistsError"
-    | "FileNotFoundError"
-    | "FloatingPointError"
-    | "GeneratorExit"
-    | "IOError"
-    | "ImportError"
-    | "IndentationError"
-    | "IndexError"
-    | "InterruptedError"
-    | "IsADirectoryError"
-    | "KeyError"
-    | "KeyboardInterrupt"
-    | "LookupError"
-    | "MemoryError"
-    | "ModuleNotFoundError"
-    | "NameError"
-    | "NotADirectoryError"
-    | "NotImplementedError"
-    | "OSError"
-    | "OverflowError"
-    | "PermissionError"
-    | "ProcessLookupError"
-    | "RecursionError"
-    | "ReferenceError"
-    | "RuntimeError"
-    | "StopAsyncIteration"
-    | "StopIteration"
-    | "SyntaxError"
-    | "SystemError"
-    | "SystemExit"
-    | "TabError"
-    | "TimeoutError"
-    | "TypeError"
-    | "UnboundLocalError"
-    | "UnicodeDecodeError"
-    | "UnicodeEncodeError"
-    | "UnicodeError"
-    | "UnicodeTranslateError"
-    | "ValueError"
-    | "ZeroDivisionError"
-    | "Warning"
-    | "BytesWarning"
-    | "DeprecationWarning"
-    | "EncodingWarning"
-    | "FutureWarning"
-    | "ImportWarning"
-    | "PendingDeprecationWarning"
-    | "ResourceWarning"
-    | "RuntimeWarning"
-    | "SyntaxWarning"
-    | "UnicodeWarning"
-    | "UserWarning" => Some(type_.add(Builtin))
-    "abs"
-    | "aiter"
-    | "all"
-    | "anext"
-    | "any"
-    | "ascii"
-    | "bin"
-    | "breakpoint"
-    | "callable"
-    | "chr"
-    | "compile"
-    | "delattr"
-    | "dir"
-    | "divmod"
-    | "enumerate"
-    | "eval"
-    | "exec"
-    | "filter"
-    | "format"
-    | "getattr"
-    | "globals"
-    | "hasattr"
-    | "hash"
-    | "help"
-    | "hex"
-    | "id"
-    | "input"
-    | "isinstance"
-    | "issubclass"
-    | "iter"
-    | "len"
-    | "locals"
-    | "map"
-    | "max"
-    | "min"
-    | "next"
-    | "oct"
-    | "open"
-    | "ord"
-    | "pow"
-    | "print"
-    | "repr"
-    | "reversed"
-    | "round"
-    | "setattr"
-    | "sorted"
-    | "sum"
-    | "vars"
-    | "zip"
-    | "__import__" => Some(function.add(Builtin))
-    "self" | "cls" => Some(variable.add(Builtin))
-    "NotImplemented" | "Ellipsis" | "__debug__" => Some(constant.add(Builtin))
-    "__name__"
-    | "__file__"
-    | "__doc__"
-    | "__spec__"
-    | "__loader__"
-    | "__package__"
-    | "__builtins__"
-    | "__path__"
-    | "__dict__"
-    | "__class__"
-    | "__all__" => Some(variable.add(Builtin))
-    _ => None
-  }
+  builtins.get(word)
 }
+
+///|
+let builtins : @syntax.WordMap[@syntax.Tag] = @syntax.WordMap::new([
+  (
+    [
+      "bool", "bytearray", "bytes", "classmethod", "complex", "dict", "float", "frozenset",
+      "int", "list", "memoryview", "object", "property", "range", "set", "slice",
+      "staticmethod", "str", "super", "tuple", "type", "BaseException", "BaseExceptionGroup",
+      "Exception", "ExceptionGroup", "ArithmeticError", "AssertionError", "AttributeError",
+      "BlockingIOError", "BrokenPipeError", "BufferError", "ChildProcessError", "ConnectionAbortedError",
+      "ConnectionError", "ConnectionRefusedError", "ConnectionResetError", "EOFError",
+      "EnvironmentError", "FileExistsError", "FileNotFoundError", "FloatingPointError",
+      "GeneratorExit", "IOError", "ImportError", "IndentationError", "IndexError",
+      "InterruptedError", "IsADirectoryError", "KeyError", "KeyboardInterrupt", "LookupError",
+      "MemoryError", "ModuleNotFoundError", "NameError", "NotADirectoryError", "NotImplementedError",
+      "OSError", "OverflowError", "PermissionError", "ProcessLookupError", "RecursionError",
+      "ReferenceError", "RuntimeError", "StopAsyncIteration", "StopIteration", "SyntaxError",
+      "SystemError", "SystemExit", "TabError", "TimeoutError", "TypeError", "UnboundLocalError",
+      "UnicodeDecodeError", "UnicodeEncodeError", "UnicodeError", "UnicodeTranslateError",
+      "ValueError", "ZeroDivisionError", "Warning", "BytesWarning", "DeprecationWarning",
+      "EncodingWarning", "FutureWarning", "ImportWarning", "PendingDeprecationWarning",
+      "ResourceWarning", "RuntimeWarning", "SyntaxWarning", "UnicodeWarning", "UserWarning",
+    ],
+    type_.add(Builtin),
+  ),
+  (
+    [
+      "abs", "aiter", "all", "anext", "any", "ascii", "bin", "breakpoint", "callable",
+      "chr", "compile", "delattr", "dir", "divmod", "enumerate", "eval", "exec",
+      "filter", "format", "getattr", "globals", "hasattr", "hash", "help", "hex",
+      "id", "input", "isinstance", "issubclass", "iter", "len", "locals", "map",
+      "max", "min", "next", "oct", "open", "ord", "pow", "print", "repr", "reversed",
+      "round", "setattr", "sorted", "sum", "vars", "zip", "__import__",
+    ],
+    function.add(Builtin),
+  ),
+  (["self", "cls"], variable.add(Builtin)),
+  (["NotImplemented", "Ellipsis", "__debug__"], constant.add(Builtin)),
+  (
+    [
+      "__name__", "__file__", "__doc__", "__spec__", "__loader__", "__package__",
+      "__builtins__", "__path__", "__dict__", "__class__", "__all__",
+    ],
+    variable.add(Builtin),
+  ),
+])
 
 ///|
 /// The tag the naming conventions give: `ALL_CAPS` is a constant,

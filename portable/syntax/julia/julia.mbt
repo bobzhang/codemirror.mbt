@@ -206,96 +206,32 @@ fn quoted(
 
 ///|
 fn keyword_word(word : StringView) -> Bool {
-  word
-  is ("if"
-  | "else"
-  | "elseif"
-  | "while"
-  | "for"
-  | "begin"
-  | "let"
-  | "end"
-  | "do"
-  | "try"
-  | "catch"
-  | "finally"
-  | "return"
-  | "break"
-  | "continue"
-  | "global"
-  | "local"
-  | "const"
-  | "export"
-  | "public"
-  | "import"
-  | "using"
-  | "function"
-  | "where"
-  | "macro"
-  | "module"
-  | "baremodule"
-  | "struct"
-  | "mutable"
-  | "abstract"
-  | "primitive"
-  | "type"
-  | "quote"
-  | "outer"
-  | "true"
-  | "false")
+  keyword_words.contains(word)
 }
 
 ///|
+let keyword_words : @syntax.WordSet = @syntax.WordSet::new([
+  "if", "else", "elseif", "while", "for", "begin", "let", "end", "do", "try", "catch",
+  "finally", "return", "break", "continue", "global", "local", "const", "export",
+  "public", "import", "using", "function", "where", "macro", "module", "baremodule",
+  "struct", "mutable", "abstract", "primitive", "type", "quote", "outer", "true",
+  "false",
+])
+
+///|
 fn builtin_type(word : StringView) -> Bool {
-  word
-  is ("Any"
-  | "Nothing"
-  | "Missing"
-  | "Bool"
-  | "Char"
-  | "String"
-  | "Symbol"
-  | "Int"
-  | "Int8"
-  | "Int16"
-  | "Int32"
-  | "Int64"
-  | "Int128"
-  | "UInt"
-  | "UInt8"
-  | "UInt16"
-  | "UInt32"
-  | "UInt64"
-  | "UInt128"
-  | "Float16"
-  | "Float32"
-  | "Float64"
-  | "BigInt"
-  | "BigFloat"
-  | "Complex"
-  | "Rational"
-  | "Number"
-  | "Real"
-  | "Integer"
-  | "AbstractFloat"
-  | "AbstractString"
-  | "Array"
-  | "Vector"
-  | "Matrix"
-  | "AbstractArray"
-  | "AbstractVector"
-  | "AbstractMatrix"
-  | "Tuple"
-  | "NamedTuple"
-  | "Dict"
-  | "Set"
-  | "Pair"
-  | "Function"
-  | "Type"
-  | "Union"
-  | "DataType"
-  | "Exception")
+  builtin_types.contains(word)
 }
+
+///|
+let builtin_types : @syntax.WordSet = @syntax.WordSet::new([
+  "Any", "Nothing", "Missing", "Bool", "Char", "String", "Symbol", "Int", "Int8",
+  "Int16", "Int32", "Int64", "Int128", "UInt", "UInt8", "UInt16", "UInt32", "UInt64",
+  "UInt128", "Float16", "Float32", "Float64", "BigInt", "BigFloat", "Complex", "Rational",
+  "Number", "Real", "Integer", "AbstractFloat", "AbstractString", "Array", "Vector",
+  "Matrix", "AbstractArray", "AbstractVector", "AbstractMatrix", "Tuple", "NamedTuple",
+  "Dict", "Set", "Pair", "Function", "Type", "Union", "DataType", "Exception",
+])
 
 ///|
 fn builtin_constant(word : StringView) -> Bool {

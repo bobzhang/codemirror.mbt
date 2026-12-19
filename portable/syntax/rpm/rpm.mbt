@@ -72,40 +72,26 @@ let link : @syntax.Tag = @syntax.Tag::new(Link)
 ///|
 /// The section a `%name` at the start of a line opens, if it is one.
 fn section(name : StringView) -> State? {
-  match name {
-    "package" => Some(Preamble)
-    "description" => Some(Description)
-    "files" | "sourcelist" | "patchlist" => Some(Files)
-    "changelog" => Some(Changelog)
-    "prep"
-    | "conf"
-    | "generate_buildrequires"
-    | "build"
-    | "install"
-    | "check"
-    | "clean"
-    | "pre"
-    | "post"
-    | "preun"
-    | "postun"
-    | "pretrans"
-    | "posttrans"
-    | "preuntrans"
-    | "postuntrans"
-    | "verifyscript"
-    | "triggerprein"
-    | "triggerin"
-    | "triggerun"
-    | "triggerpostun"
-    | "filetriggerin"
-    | "filetriggerun"
-    | "filetriggerpostun"
-    | "transfiletriggerin"
-    | "transfiletriggerun"
-    | "transfiletriggerpostun" => Some(Script)
-    _ => None
-  }
+  sections.get(name)
 }
+
+///|
+let sections : @syntax.WordMap[State] = @syntax.WordMap::new([
+  (["package"], Preamble),
+  (["description"], Description),
+  (["files", "sourcelist", "patchlist"], Files),
+  (["changelog"], Changelog),
+  (
+    [
+      "prep", "conf", "generate_buildrequires", "build", "install", "check", "clean",
+      "pre", "post", "preun", "postun", "pretrans", "posttrans", "preuntrans", "postuntrans",
+      "verifyscript", "triggerprein", "triggerin", "triggerun", "triggerpostun",
+      "filetriggerin", "filetriggerun", "filetriggerpostun", "transfiletriggerin",
+      "transfiletriggerun", "transfiletriggerpostun",
+    ],
+    Script,
+  ),
+])
 
 ///|
 /// What follows a conditional: `%if` takes an expression, `%ifarch` and
@@ -168,23 +154,15 @@ fn is_architecture_tag(name : StringView) -> Bool {
 /// The tags whose value is a dependency list or a version, where
 /// comparison operators and version numbers mean something.
 fn is_expression_tag(name : StringView) -> Bool {
-  name.to_lower()
-  is ("requires"
-  | "buildrequires"
-  | "provides"
-  | "conflicts"
-  | "buildconflicts"
-  | "obsoletes"
-  | "recommends"
-  | "suggests"
-  | "supplements"
-  | "enhances"
-  | "prereq"
-  | "orderwithrequires"
-  | "version"
-  | "release"
-  | "epoch")
+  expression_tags.contains(name.to_lower())
 }
+
+///|
+let expression_tags : @syntax.WordSet = @syntax.WordSet::new([
+  "requires", "buildrequires", "provides", "conflicts", "buildconflicts", "obsoletes",
+  "recommends", "suggests", "supplements", "enhances", "prereq", "orderwithrequires",
+  "version", "release", "epoch",
+])
 
 ///|
 /// The end of the bracketed text opened at `from` by `open` and closed by

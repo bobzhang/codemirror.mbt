@@ -185,109 +185,49 @@ fn Lexer::name_end(self : Lexer, at : Int32) -> Int32 {
 ///|
 /// The keywords of the dialect, plus the tag of a reserved word.
 fn Lexer::word(self : Lexer, word : StringView) -> @syntax.Tag? {
-  match word {
-    "if"
-    | "else"
-    | "unless"
-    | "then"
-    | "switch"
-    | "when"
-    | "for"
-    | "while"
-    | "until"
-    | "loop"
-    | "do"
-    | "try"
-    | "catch"
-    | "finally"
-    | "return"
-    | "break"
-    | "continue"
-    | "throw"
-    | "new"
-    | "delete"
-    | "typeof"
-    | "class"
-    | "extends"
-    | "super"
-    | "import"
-    | "export"
-    | "default"
-    | "yield"
-    | "await"
-    | "debugger"
-    | "by"
-    | "of"
-    | "own" => Some(keyword)
-    "and" | "or" | "not" | "is" | "isnt" | "in" | "instanceof" => Some(operator)
-    "true" | "false" | "yes" | "no" | "on" | "off" | "null" | "undefined" =>
-      Some(constant)
-    "NaN" | "Infinity" => Some(constant)
-    "this" => Some(builtin_variable)
-    _ =>
-      match self.dialect {
-        CoffeeScript =>
-          match word {
-            "from" | "as" => Some(keyword)
-            _ => None
-          }
-        LiveScript =>
-          match word {
-            "let"
-            | "const"
-            | "var"
-            | "function"
-            | "case"
-            | "fallthrough"
-            | "match"
-            | "otherwise"
-            | "with"
-            | "where"
-            | "implements"
-            | "eval"
-            | "arguments" => Some(keyword)
-            "to" | "til" | "xor" => Some(operator)
-            "void" => Some(constant)
-            "it" | "that" => Some(builtin_variable)
-            "package"
-            | "private"
-            | "protected"
-            | "public"
-            | "interface"
-            | "enum"
-            | "static" => Some(invalid)
-            _ => None
-          }
+  if words.get(word) is Some(tag) {
+    return Some(tag)
+  }
+  match self.dialect {
+    CoffeeScript =>
+      match word {
+        "from" | "as" => Some(keyword)
+        _ => None
       }
+    LiveScript => livescript_words.get(word)
   }
 }
 
 ///|
+/// The words both dialects share.
+let words : @syntax.WordMap[@syntax.Tag] = @syntax.WordMap::new([
+  (
+    [
+      "if", "else", "unless", "then", "switch", "when", "for", "while", "until",
+      "loop", "do", "try", "catch", "finally", "return", "break", "continue", "throw",
+      "new", "delete", "typeof", "class", "extends", "super", "import", "export",
+      "default", "yield", "await", "debugger", "by", "of", "own",
+    ],
+    keyword,
+  ),
+  (["and", "or", "not", "is", "isnt", "in", "instanceof"], operator),
+  (["true", "false", "yes", "no", "on", "off", "null", "undefined"], constant),
+  (["NaN", "Infinity"], constant),
+  (["this"], builtin_variable),
+])
+
+///|
 /// A built-in global, such as `Math` or `Error`.
 fn builtin_global(word : StringView) -> Bool {
-  word
-  is ("Math"
-  | "JSON"
-  | "Object"
-  | "Array"
-  | "String"
-  | "Number"
-  | "Boolean"
-  | "Function"
-  | "RegExp"
-  | "Date"
-  | "Error"
-  | "TypeError"
-  | "RangeError"
-  | "ReferenceError"
-  | "SyntaxError"
-  | "EvalError"
-  | "URIError"
-  | "Promise"
-  | "Symbol"
-  | "Map"
-  | "Set")
+  builtin_globals.contains(word)
 }
+
+///|
+let builtin_globals : @syntax.WordSet = @syntax.WordSet::new([
+  "Math", "JSON", "Object", "Array", "String", "Number", "Boolean", "Function", "RegExp",
+  "Date", "Error", "TypeError", "RangeError", "ReferenceError", "SyntaxError", "EvalError",
+  "URIError", "Promise", "Symbol", "Map", "Set",
+])
 
 ///|
 /// Tokenize the line from the start in `state`.
@@ -919,3 +859,22 @@ fn Lexer::operator(
   }
   (end, operator)
 }
+
+///|
+/// The words LiveScript adds to CoffeeScript's.
+let livescript_words : @syntax.WordMap[@syntax.Tag] = @syntax.WordMap::new([
+  (
+    [
+      "let", "const", "var", "function", "case", "fallthrough", "match", "otherwise",
+      "with", "where", "implements", "eval", "arguments",
+    ],
+    keyword,
+  ),
+  (["to", "til", "xor"], operator),
+  (["void"], constant),
+  (["it", "that"], builtin_variable),
+  (
+    ["package", "private", "protected", "public", "interface", "enum", "static"],
+    invalid,
+  ),
+])

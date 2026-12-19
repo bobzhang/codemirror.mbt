@@ -104,124 +104,45 @@ priv enum Expect {
 
 ///|
 fn word(w : StringView) -> Word {
-  match w {
-    "class"
-    | "struct"
-    | "interface"
-    | "union"
-    | "enum"
-    | "template"
-    | "mixin"
-    | "alias" => Key(TypeName)
-    "module" | "import" => Key(Path)
-    "auto" | "immutable" | "shared" | "__gshared" => Key(Declaration)
-    "abstract"
-    | "align"
-    | "asm"
-    | "assert"
-    | "body"
-    | "break"
-    | "case"
-    | "cast"
-    | "catch"
-    | "const"
-    | "continue"
-    | "debug"
-    | "default"
-    | "delegate"
-    | "delete"
-    | "deprecated"
-    | "do"
-    | "else"
-    | "export"
-    | "extern"
-    | "false"
-    | "final"
-    | "finally"
-    | "for"
-    | "foreach"
-    | "foreach_reverse"
-    | "function"
-    | "goto"
-    | "if"
-    | "in"
-    | "inout"
-    | "invariant"
-    | "is"
-    | "lazy"
-    | "macro"
-    | "new"
-    | "nothrow"
-    | "null"
-    | "out"
-    | "override"
-    | "package"
-    | "pragma"
-    | "private"
-    | "protected"
-    | "public"
-    | "pure"
-    | "ref"
-    | "return"
-    | "scope"
-    | "static"
-    | "switch"
-    | "synchronized"
-    | "throw"
-    | "true"
-    | "try"
-    | "typedef"
-    | "typeid"
-    | "typeof"
-    | "unittest"
-    | "version"
-    | "volatile"
-    | "while"
-    | "with"
-    | "__FILE__"
-    | "__FILE_FULL_PATH__"
-    | "__MODULE__"
-    | "__LINE__"
-    | "__FUNCTION__"
-    | "__PRETTY_FUNCTION__"
-    | "__traits"
-    | "__vector"
-    | "__parameters" => Key(Nothing)
-    "bool"
-    | "byte"
-    | "ubyte"
-    | "short"
-    | "ushort"
-    | "int"
-    | "uint"
-    | "long"
-    | "ulong"
-    | "cent"
-    | "ucent"
-    | "char"
-    | "wchar"
-    | "dchar"
-    | "float"
-    | "double"
-    | "real"
-    | "ifloat"
-    | "idouble"
-    | "ireal"
-    | "cfloat"
-    | "cdouble"
-    | "creal"
-    | "void"
-    | "string"
-    | "wstring"
-    | "dstring"
-    | "size_t"
-    | "ptrdiff_t"
-    | "sizediff_t"
-    | "noreturn" => BuiltinType
-    "this" | "super" => BuiltinName
-    _ => Plain
-  }
+  words.get(w).unwrap_or(Plain)
 }
+
+///|
+let words : @syntax.WordMap[Word] = @syntax.WordMap::new([
+  (
+    [
+      "class", "struct", "interface", "union", "enum", "template", "mixin", "alias",
+    ],
+    Key(TypeName),
+  ),
+  (["module", "import"], Key(Path)),
+  (["auto", "immutable", "shared", "__gshared"], Key(Declaration)),
+  (
+    [
+      "abstract", "align", "asm", "assert", "body", "break", "case", "cast", "catch",
+      "const", "continue", "debug", "default", "delegate", "delete", "deprecated",
+      "do", "else", "export", "extern", "false", "final", "finally", "for", "foreach",
+      "foreach_reverse", "function", "goto", "if", "in", "inout", "invariant", "is",
+      "lazy", "macro", "new", "nothrow", "null", "out", "override", "package", "pragma",
+      "private", "protected", "public", "pure", "ref", "return", "scope", "static",
+      "switch", "synchronized", "throw", "true", "try", "typedef", "typeid", "typeof",
+      "unittest", "version", "volatile", "while", "with", "__FILE__", "__FILE_FULL_PATH__",
+      "__MODULE__", "__LINE__", "__FUNCTION__", "__PRETTY_FUNCTION__", "__traits",
+      "__vector", "__parameters",
+    ],
+    Key(Nothing),
+  ),
+  (
+    [
+      "bool", "byte", "ubyte", "short", "ushort", "int", "uint", "long", "ulong",
+      "cent", "ucent", "char", "wchar", "dchar", "float", "double", "real", "ifloat",
+      "idouble", "ireal", "cfloat", "cdouble", "creal", "void", "string", "wstring",
+      "dstring", "size_t", "ptrdiff_t", "sizediff_t", "noreturn",
+    ],
+    BuiltinType,
+  ),
+  (["this", "super"], BuiltinName),
+])
 
 ///|
 fn skip_spaces(line : StringView, pos : Int32) -> Int32 {

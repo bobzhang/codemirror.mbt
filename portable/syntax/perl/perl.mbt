@@ -106,146 +106,36 @@ let property : @syntax.Tag = @syntax.Tag::new(Property)
 
 ///|
 fn is_keyword(word : StringView) -> Bool {
-  word
-  is ("if"
-  | "elsif"
-  | "else"
-  | "unless"
-  | "while"
-  | "until"
-  | "for"
-  | "foreach"
-  | "do"
-  | "last"
-  | "next"
-  | "redo"
-  | "goto"
-  | "return"
-  | "sub"
-  | "package"
-  | "use"
-  | "no"
-  | "require"
-  | "my"
-  | "our"
-  | "local"
-  | "state"
-  | "and"
-  | "or"
-  | "not"
-  | "xor"
-  | "eq"
-  | "ne"
-  | "lt"
-  | "gt"
-  | "le"
-  | "ge"
-  | "cmp"
-  | "x"
-  | "BEGIN"
-  | "END"
-  | "INIT"
-  | "CHECK"
-  | "UNITCHECK"
-  | "AUTOLOAD"
-  | "DESTROY"
-  | "__PACKAGE__"
-  | "__FILE__"
-  | "__LINE__"
-  | "__SUB__"
-  | "undef"
-  | "eval")
+  keywords.contains(word)
 }
 
 ///|
+let keywords : @syntax.WordSet = @syntax.WordSet::new([
+  "if", "elsif", "else", "unless", "while", "until", "for", "foreach", "do", "last",
+  "next", "redo", "goto", "return", "sub", "package", "use", "no", "require", "my",
+  "our", "local", "state", "and", "or", "not", "xor", "eq", "ne", "lt", "gt", "le",
+  "ge", "cmp", "x", "BEGIN", "END", "INIT", "CHECK", "UNITCHECK", "AUTOLOAD", "DESTROY",
+  "__PACKAGE__", "__FILE__", "__LINE__", "__SUB__", "undef", "eval",
+])
+
+///|
 fn is_builtin(word : StringView) -> Bool {
-  word
-  is ("abs"
-  | "binmode"
-  | "bless"
-  | "caller"
-  | "chdir"
-  | "chmod"
-  | "chomp"
-  | "chop"
-  | "chr"
-  | "close"
-  | "closedir"
-  | "defined"
-  | "delete"
-  | "die"
-  | "each"
-  | "eof"
-  | "exec"
-  | "exists"
-  | "exit"
-  | "fork"
-  | "getc"
-  | "glob"
-  | "gmtime"
-  | "grep"
-  | "hex"
-  | "index"
-  | "int"
-  | "join"
-  | "keys"
-  | "kill"
-  | "lc"
-  | "lcfirst"
-  | "length"
-  | "localtime"
-  | "lock"
-  | "map"
-  | "mkdir"
-  | "oct"
-  | "open"
-  | "opendir"
-  | "ord"
-  | "pack"
-  | "pop"
-  | "pos"
-  | "print"
-  | "printf"
-  | "push"
-  | "quotemeta"
-  | "rand"
-  | "read"
-  | "readdir"
-  | "readline"
-  | "ref"
-  | "rename"
-  | "reverse"
-  | "rindex"
-  | "rmdir"
-  | "say"
-  | "scalar"
-  | "seek"
-  | "shift"
-  | "sleep"
-  | "sort"
-  | "splice"
-  | "split"
-  | "sprintf"
-  | "sqrt"
-  | "srand"
-  | "stat"
-  | "substr"
-  | "system"
-  | "tell"
-  | "time"
-  | "uc"
-  | "ucfirst"
-  | "unlink"
-  | "unpack"
-  | "unshift"
-  | "utime"
-  | "values"
-  | "wait"
-  | "waitpid"
-  | "wantarray"
-  | "warn"
-  | "write")
+  builtins.contains(word)
 }
+
+///|
+let builtins : @syntax.WordSet = @syntax.WordSet::new([
+  "abs", "binmode", "bless", "caller", "chdir", "chmod", "chomp", "chop", "chr",
+  "close", "closedir", "defined", "delete", "die", "each", "eof", "exec", "exists",
+  "exit", "fork", "getc", "glob", "gmtime", "grep", "hex", "index", "int", "join",
+  "keys", "kill", "lc", "lcfirst", "length", "localtime", "lock", "map", "mkdir",
+  "oct", "open", "opendir", "ord", "pack", "pop", "pos", "print", "printf", "push",
+  "quotemeta", "rand", "read", "readdir", "readline", "ref", "rename", "reverse",
+  "rindex", "rmdir", "say", "scalar", "seek", "shift", "sleep", "sort", "splice",
+  "split", "sprintf", "sqrt", "srand", "stat", "substr", "system", "tell", "time",
+  "uc", "ucfirst", "unlink", "unpack", "unshift", "utime", "values", "wait", "waitpid",
+  "wantarray", "warn", "write",
+])
 
 ///|
 /// Names the language predefines.

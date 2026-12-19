@@ -86,34 +86,15 @@ let meta : @syntax.Tag = @syntax.Tag::new(Meta)
 
 ///|
 fn is_keyword(word : StringView) -> Bool {
-  word
-  is ("and"
-  | "application"
-  | "attr"
-  | "case"
-  | "class"
-  | "consumes"
-  | "contain"
-  | "default"
-  | "define"
-  | "else"
-  | "elsif"
-  | "function"
-  | "if"
-  | "import"
-  | "in"
-  | "include"
-  | "inherits"
-  | "node"
-  | "or"
-  | "plan"
-  | "private"
-  | "produces"
-  | "require"
-  | "site"
-  | "type"
-  | "unless")
+  keywords.contains(word)
 }
+
+///|
+let keywords : @syntax.WordSet = @syntax.WordSet::new([
+  "and", "application", "attr", "case", "class", "consumes", "contain", "default",
+  "define", "else", "elsif", "function", "if", "import", "in", "include", "inherits",
+  "node", "or", "plan", "private", "produces", "require", "site", "type", "unless",
+])
 
 ///|
 /// Literal values: booleans, `undef` and the common `ensure` values.
@@ -140,91 +121,33 @@ fn is_constant(word : StringView) -> Bool {
 ///|
 /// Puppet's built-in resource types, in lower case.
 fn is_resource_type(word : StringView) -> Bool {
-  word
-  is ("augeas"
-  | "computer"
-  | "cron"
-  | "exec"
-  | "file"
-  | "filebucket"
-  | "group"
-  | "host"
-  | "interface"
-  | "k5login"
-  | "macauthorization"
-  | "mailalias"
-  | "maillist"
-  | "mcx"
-  | "mount"
-  | "notify"
-  | "package"
-  | "resources"
-  | "router"
-  | "schedule"
-  | "scheduled_task"
-  | "selboolean"
-  | "selmodule"
-  | "service"
-  | "ssh_authorized_key"
-  | "sshkey"
-  | "stage"
-  | "tidy"
-  | "user"
-  | "vlan"
-  | "yumrepo"
-  | "zfs"
-  | "zone"
-  | "zpool") ||
-  word.has_prefix("nagios_")
+  resource_types.contains(word) || word.has_prefix("nagios_")
 }
+
+///|
+let resource_types : @syntax.WordSet = @syntax.WordSet::new([
+  "augeas", "computer", "cron", "exec", "file", "filebucket", "group", "host", "interface",
+  "k5login", "macauthorization", "mailalias", "maillist", "mcx", "mount", "notify",
+  "package", "resources", "router", "schedule", "scheduled_task", "selboolean", "selmodule",
+  "service", "ssh_authorized_key", "sshkey", "stage", "tidy", "user", "vlan", "yumrepo",
+  "zfs", "zone", "zpool",
+])
 
 ///|
 /// Puppet's built-in data types.
 fn is_data_type(word : StringView) -> Bool {
-  word
-  is ("Any"
-  | "Array"
-  | "Binary"
-  | "Boolean"
-  | "Callable"
-  | "CatalogEntry"
-  | "Class"
-  | "Collection"
-  | "Data"
-  | "Default"
-  | "Deferred"
-  | "Enum"
-  | "Error"
-  | "Float"
-  | "Hash"
-  | "Init"
-  | "Integer"
-  | "Iterable"
-  | "Iterator"
-  | "NotUndef"
-  | "Numeric"
-  | "Object"
-  | "Optional"
-  | "Pattern"
-  | "Regexp"
-  | "Resource"
-  | "RichData"
-  | "Runtime"
-  | "Scalar"
-  | "ScalarData"
-  | "SemVer"
-  | "SemVerRange"
-  | "Sensitive"
-  | "String"
-  | "Struct"
-  | "Timespan"
-  | "Timestamp"
-  | "Tuple"
-  | "Type"
-  | "Undef"
-  | "URI"
-  | "Variant")
+  data_types.contains(word)
 }
+
+///|
+let data_types : @syntax.WordSet = @syntax.WordSet::new([
+  "Any", "Array", "Binary", "Boolean", "Callable", "CatalogEntry", "Class", "Collection",
+  "Data", "Default", "Deferred", "Enum", "Error", "Float", "Hash", "Init", "Integer",
+  "Iterable", "Iterator", "NotUndef", "Numeric", "Object", "Optional", "Pattern",
+  "Regexp", "Resource", "RichData", "Runtime", "Scalar", "ScalarData", "SemVer",
+  "SemVerRange", "Sensitive", "String", "Struct", "Timespan", "Timestamp", "Tuple",
+  "Type", "Undef", "URI", "Variant",
+])
 
 ///|
 /// The first non-blank unit of `view`, if any.
