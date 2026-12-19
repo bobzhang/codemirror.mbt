@@ -1,0 +1,12 @@
+// Benchmarks only: `moon bench -p bobzhang/codemirror-lang/syntax/benchmark`.
+
+import {
+  "bobzhang/codemirror-lang/syntax",
+  "bobzhang/codemirror-lang/syntax/languages",
+  "bobzhang/codemirror-lang/syntax/moonbit",
+  "bobzhang/codemirror-lang/syntax/markdown",
+  "bobzhang/codemirror-lang/modes/moonbit" @codemirror_moonbit,
+  "moonbitlang/core/bench",
+} for "test"
+
+supported_targets = "js+native+wasm-gc"

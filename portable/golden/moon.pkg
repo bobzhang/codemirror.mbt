@@ -3,6 +3,8 @@
 import {
   "bobzhang/codemirror-lang" @highlight,
   "bobzhang/codemirror-lang/tokenizer",
+  "bobzhang/codemirror-lang/syntax",
+  "bobzhang/codemirror-lang/syntax/languages",
   "moonbitlang/core/test",
 } for "test"
 

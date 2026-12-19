@@ -1,0 +1,144 @@
+# Syntax highlighting engine
+
+One highlighting engine for codemirror.mbt and openseek's code viewer. A
+language is a pure line function over its own immutable state, and its output
+is typed tokens with gaps between them. This milestone has the core, native
+MoonBit and Markdown modes, a comparison with CodeMirror's modes, a
+re-tokenizing check and a benchmark. The 121 CodeMirror modes in `../modes`
+are unchanged.
+
+| Package | What it holds |
+| --- | --- |
+| `syntax` | The contract: `Mode[S]`, `Tokenizer`, `TokenizerState`, `TokenSink`, `Tag`, and the CodeMirror style table |
+| `syntax/moonbit` | MoonBit as a `Mode[Unit]` |
+| `syntax/markdown` | Markdown and GFM as a `Mode[State]`, with fenced languages and one line of lookahead |
+| `syntax/languages` | Tokenizers by name (`moonbit`, `mbt`, `markdown`, `md`, `gfm`); Markdown fences resolve here |
+| `syntax/benchmark` | `moon bench -p bobzhang/codemirror-lang/syntax/benchmark --release` |
+
+## The contract
+
+```moonbit nocheck
+pub struct Mode[S] {
+  name : String
+  initial : S
+  lookahead : Int
+  tokenize_line : (StringView, S, TokenSink) -> S
+}
+```
+
+- `tokenize_line` writes the tokens of one line to the sink and returns the
+  state at the start of the next line. It never mutates its input state, and
+  equal inputs give equal states: an equal state at the start of a line means
+  the rest of the document tokenizes the same way.
+- Configuration (a dialect, keyword sets, `gfm`, the fence resolver) is fixed
+  when the `Mode` is built and never lives in `S`.
+- `lookahead` is how many following lines `tokenize_line` may read, through
+  `TokenSink::next_line(n)`. Reading further aborts. After an edit, callers
+  re-tokenize from `lookahead` lines above the first changed line. An embedded
+  mode may read no further than both it and its host declared.
+- `Mode::tokenizer()` erases `S` into a `Tokenizer`, the type a registry
+  stores. It interns every state it sees, so a `TokenizerState` is a small
+  integer, and two states of one tokenizer are equal exactly when the mode's
+  states are.
+- `TokenSink::push(start, end, tag)` drops empty tokens and merges a token
+  into the previous one when they touch and share a tag. Text not covered by a
+  token is a gap and renders as plain text.
+- A `Tag` is a `TokenType` plus `Modifier`s, packed in one `Int`.
+  Types: keyword, variable, function, type, property, string, number, comment,
+  operator, punctuation, tag, attribute, regexp, escape, meta, heading, link,
+  emphasis, strong, quote, inserted, deleted, invalid. Modifiers: declaration,
+  builtin, doc, readonly.
+- Tab-aware columns are a helper, `leading_whitespace`, not part of the line.
+- Indentation is not part of a mode. It will be a separate set of rules per
+  language.
+
+An embedded language is an ordinary state field. Markdown's state holds the
+fence's language as a small index into the languages it has resolved, plus
+that language's own `TokenizerState`. It runs the language with
+`TokenSink::embed`, which shifts the tokens to the fence's indentation.
+
+## Comparison with the CodeMirror modes
+
+`../golden/compare_test.mbt` runs each new mode on the golden sample of its
+language. It maps CodeMirror's output through `tag_of_codemirror_style`, and
+lists every difference by old and new tag in
+`../golden/__snapshot__/compare-<language>.txt`. Spaces and tabs are not
+compared. `codemirror-classes.txt` lists every class the 121 modes emit on
+their samples and what the table makes of it. When a style has several
+classes, the type earliest in `type_precedence` wins, and modifiers add up.
+
+Every difference below is intended:
+
+### MoonBit (1483 of 4485 units agree)
+
+| Old → new | Units | Why |
+| --- | ---: | --- |
+| comment → comment+doc | 1344 | `///` is a doc comment |
+| gap → punctuation | 443 | Brackets, `:`, `,`, `.` and `;` are typed now |
+| variable → property | 328 | A name after `.` is a field |
+| variable → function | 260 | A name before `(`, `!(` or `?(` is a call (from openseek) |
+| type+builtin → variable+builtin | 248 | `self` is a variable; CodeMirror styled it `builtin`, which maps to a type |
+| type → type+builtin | 165 | `Int32`, `UInt64` and the other sized types are built in; CodeMirror's list lacked them |
+| variable+declaration → function+declaration | 109 | The name after `fn` is a function |
+| variable+builtin+readonly → type+builtin | 59 | CodeMirror's MoonBit mode used `atom` for built-in types |
+| type → punctuation | 22 | The `::` of a `Type::` qualifier is punctuation; the qualifier stays a type |
+| variable+declaration → type+declaration | 11 | The name after `struct`, `enum`, `type` and the like is a type |
+| type+builtin → keyword | 9 | `true` and `false` are keywords, not types |
+| gap → operator | 3 | The `?` of `T?` |
+| number → punctuation | 1 | The `.` of a tuple index `.1` |
+
+### Markdown and GFM (3161 of 8250 units agree; the sample has no GFM-only syntax)
+
+| Old → new | Units | Why |
+| --- | ---: | --- |
+| variable → gap | 2850 | List item text is prose; only the marker is typed |
+| comment → string | 1977 | Code spans and unknown fenced code are strings, not comments |
+| comment → (MoonBit tags) | 107 | ```` ```moonbit ```` fences are highlighted as MoonBit |
+| comment → meta | 64 | Fence lines are meta (and `@pkg` inside MoonBit fences) |
+| string → link | 79 | A link whose text is an image: the whole `[![alt](src)]` label is link |
+| variable → punctuation | 12 | List markers are punctuation |
+
+Markdown also differs where the sample has no example:
+
+- A setext heading styles the paragraph's last line and its underline, as
+  CodeMirror does; CommonMark would also include the earlier lines of the
+  paragraph.
+- Blockquote text is quote, but quote style does not continue on lazy
+  continuation lines.
+- Emphasis open at the end of a line continues on the next line of the same
+  paragraph, as in CodeMirror; code spans do not.
+- HTML blocks are not recognized; inline tags are `tag`.
+
+## Re-tokenizing
+
+`languages/retokenize_test.mbt` edits documents in the middle, re-tokenizes
+from `lookahead` lines above the edit, and stops at the first unchanged line
+whose state equals its old state. The result must equal tokenizing the edited
+document from scratch, tokens and states alike. The Markdown edits cover an
+underline that changes the line above it, a fence opened, edited and left
+unclosed, and emphasis left open.
+
+## Performance
+
+Mean times with `--release`, from `syntax/benchmark` (124,600 lines of this
+repository's MoonBit, 40 copies of 3,114 lines), on an Apple-silicon Mac:
+
+| Benchmark | Native | Wasm-GC | JS |
+| --- | ---: | ---: | ---: |
+| CodeMirror's MoonBit mode (`modes/moonbit`) | 61.0 ms | 86.7 ms | 83.8 ms |
+| Native MoonBit, erased `Tokenizer` | 25.2 ms | 35.5 ms | 47.1 ms |
+| Native MoonBit, raw `Mode[Unit]` | 25.0 ms | 35.5 ms | 48.3 ms |
+| Markdown with MoonBit fences, erased | 29.8 ms | 40.0 ms | 64.7 ms |
+| Markdown with MoonBit fences, raw | 30.2 ms | 39.8 ms | 57.2 ms |
+
+"Raw" threads the mode's own state through the same loop; "erased" goes
+through the interning `Tokenizer`. The difference is the cost of erasure and
+interning, and it is within noise. A state that changes on every line would
+cost one hash lookup per line, which these inputs do not exercise.
+
+A one-off run on the first 125,000 lines of openseek's `editor/` source gave
+51.0 ms native and 74.5 ms JS for CodeMirror's mode, and 27.4 ms native and
+53.6 ms JS for the new mode. Earlier reference numbers on 125k lines of
+openseek source were 22.8 ms native and 39.8 ms JS for openseek's own lexer,
+whose lexing the new mode reuses, and 54.8 ms for CodeMirror's mode. The new
+mode adds declaration, label and field coloring to that lexer.

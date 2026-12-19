@@ -1,0 +1,172 @@
+///|
+/// A language as a pure line function over its own immutable state.
+///
+/// `tokenize_line(line, state, sink)` writes the tokens of `line` to `sink`
+/// and returns the state at the start of the next line. It must not mutate
+/// `state`, and it must return equal states for equal inputs: equal states
+/// mean the rest of the document tokenizes the same way. Configuration such
+/// as a dialect is fixed when the `Mode` is built and never lives in `S`.
+///
+/// `lookahead` is how many following lines `tokenize_line` may read through
+/// `TokenSink::next_line`. A line's tokens may then depend on up to
+/// `lookahead` lines after it, so after an edit the caller re-tokenizes from
+/// `lookahead` lines above the first changed line.
+pub struct Mode[S] {
+  name : String
+  initial : S
+  lookahead : Int32
+  tokenize_line : (StringView, S, TokenSink) -> S
+}
+
+///|
+pub fn[S] Mode::new(
+  name : String,
+  initial~ : S,
+  lookahead~ : Int32 = 0,
+  tokenize_line~ : (StringView, S, TokenSink) -> S,
+) -> Mode[S] {
+  guard lookahead >= 0 else { abort("negative lookahead") }
+  { name, initial, lookahead, tokenize_line, }
+}
+
+///|
+/// The state at the start of a line, as an opaque small integer. Two states
+/// of the same `Tokenizer` are equal exactly when the mode's states are.
+#derive(Eq, Hash, Compare, Debug)
+struct TokenizerState(Int32)
+
+///|
+pub impl Show for TokenizerState with fn output(self, logger) {
+  logger.write_string("#")
+  logger.write_object(self.0)
+}
+
+///|
+/// A mode with its state type erased, as a registry stores it.
+pub struct Tokenizer {
+  name : String
+  lookahead : Int32
+  initial : TokenizerState
+  priv run : (StringView, TokenizerState, TokenSink) -> TokenizerState
+  priv count : () -> Int32
+}
+
+///|
+/// Erase the state type of `mode`. Each state the mode returns is interned
+/// in a table owned by the new tokenizer, so equal states get the same id.
+/// The table only grows: it holds every distinct state seen so far.
+pub fn[S : Eq + Hash] Mode::tokenizer(self : Mode[S]) -> Tokenizer {
+  let ids : Map[S, Int32] = Map([])
+  let states : Array[S] = []
+  fn intern(state : S) -> TokenizerState {
+    match ids.get(state) {
+      Some(id) => TokenizerState(id)
+      None => {
+        let id = states.length()
+        states.push(state)
+        ids[state] = id
+        TokenizerState(id)
+      }
+    }
+  }
+
+  let tokenize_line = self.tokenize_line
+  {
+    name: self.name,
+    lookahead: self.lookahead,
+    initial: intern(self.initial),
+    run: (line, state, sink) => {
+      let before = states[state.0]
+      let after = tokenize_line(line, before, sink)
+      // Most lines leave the state as it was: skip the hash lookup.
+      if physical_equal(after, before) || after == before {
+        state
+      } else {
+        intern(after)
+      }
+    },
+    count: () => states.length(),
+  }
+}
+
+///|
+/// Tokenize one line from `state`, writing its tokens to `sink`, and return
+/// the state at the start of the next line.
+pub fn Tokenizer::tokenize_line(
+  self : Tokenizer,
+  line : StringView,
+  state : TokenizerState,
+  sink : TokenSink,
+) -> TokenizerState {
+  let limit = sink.limit
+  sink.limit = if self.lookahead < limit { self.lookahead } else { limit }
+  let next = (self.run)(line, state, sink)
+  sink.limit = limit
+  next
+}
+
+///|
+/// How many distinct states this tokenizer has interned.
+pub fn Tokenizer::state_count(self : Tokenizer) -> Int32 {
+  (self.count)()
+}
+
+///|
+/// Tokenize `lines` from `state`. Returns the tokens of each line and the
+/// state at the start of each line, plus one for the end.
+pub fn Tokenizer::tokenize_lines(
+  self : Tokenizer,
+  lines : ArrayView[StringView],
+  state~ : TokenizerState = self.initial,
+) -> (Array[Array[Token]], Array[TokenizerState]) {
+  let mut current = 0
+  let sink = TokenSink::new(next_line=n => lines.get(current + n))
+  let tokens = Array(capacity=lines.length())
+  let states = Array(capacity=lines.length() + 1)
+  let mut state = state
+  states.push(state)
+  for i, line in lines {
+    current = i
+    state = self.tokenize_line(line, state, sink)
+    tokens.push(sink.take())
+    states.push(state)
+  }
+  (tokens, states)
+}
+
+///|
+/// Tokenize a whole document, split with `lines`.
+pub fn Tokenizer::tokenize(
+  self : Tokenizer,
+  text : String,
+) -> Array[Array[Token]] {
+  self.tokenize_lines(lines(text)[:]).0
+}
+
+///|
+/// Split `text` at LF, CRLF and CR. A trailing line break gives a final
+/// empty line, so the result is never empty.
+pub fn lines(text : String) -> Array[StringView] {
+  let out = []
+  let mut start = 0
+  let n = text.length()
+  for i = 0; i < n; {
+    let c = text.unsafe_get(i)
+    if c == '\n' || c == '\r' {
+      out.push(text.unsafe_view(start~, end=i))
+      let next = if c == '\r' && i + 1 < n && text.unsafe_get(i + 1) == '\n' {
+        i + 2
+      } else {
+        i + 1
+      }
+      start = next
+      continue next
+    }
+    continue i + 1
+  }
+  out.push(text.unsafe_view(start~, end=n))
+  out
+}
+
+///|
+pub extend TokenizerState with Show::{to_string}

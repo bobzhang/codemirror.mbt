@@ -1,0 +1,98 @@
+moonbit: 1483 of 4485 non-blank units agree, 3002 differ
+
+comment -> comment+doc: 1344 units in 35 runs
+  L1:1 "///|"
+  L2:1 "/// An immutable source line shared b..."
+  L3:1 "/// readers. Offsets count UTF-16 uni..."
+  L4:1 "/// column and indentation, after tab..."
+  L14:1 "///|"
+  L27:1 "///|"
+  ...
+
+(gap) -> punctuation: 443 units in 400 runs
+  L5:17 "{"
+  L6:8 ":"
+  L7:9 ":"
+  L8:15 ":"
+  L9:22 ":"
+  L10:24 ":"
+  ...
+
+variable -> property: 328 units in 49 runs
+  L31:42 "text"
+  L32:22 "tab_size"
+  L32:54 "tab_size"
+  L33:24 "tabs"
+  L34:17 "scanned"
+  L35:19 "scanned"
+  ...
+
+variable -> function: 260 units in 40 runs
+  L31:20 "clamp"
+  L31:47 "length"
+  L33:29 "last"
+  L33:36 "map"
+  L33:50 "unwrap_or"
+  L38:19 "push"
+  ...
+
+type+builtin -> variable+builtin: 248 units in 62 runs
+  L30:16 "self"
+  L31:37 "self"
+  L32:17 "self"
+  L32:49 "self"
+  L33:19 "self"
+  L34:12 "self"
+  ...
+
+type -> type+builtin: 165 units in 33 runs
+  L7:11 "Int32"
+  L8:17 "Int32"
+  L9:24 "Int32"
+  L10:26 "Int32"
+  L17:14 "Int32"
+  L18:25 "Int32"
+  ...
+
+variable+declaration -> function+declaration: 109 units in 11 runs
+  L30:13 "at"
+  L54:14 "new"
+  L81:14 "indentation"
+  L86:10 "physical_offset"
+  L93:14 "column"
+  L100:14 "segment"
+  ...
+
+variable+builtin+readonly -> type+builtin: 59 units in 11 runs
+  L6:10 "String"
+  L16:10 "String"
+  L18:32 "Map"
+  L20:18 "Map"
+  L20:23 "String"
+  L20:31 "Bool"
+  ...
+
+type -> punctuation: 22 units in 11 runs
+  L30:11 "::"
+  L54:12 "::"
+  L81:12 "::"
+  L86:8 "::"
+  L93:12 "::"
+  L100:12 "::"
+  ...
+
+variable+declaration -> type+declaration: 11 units in 2 runs
+  L5:12 "Line"
+  L15:13 "Columns"
+
+type+builtin -> keyword: 9 units in 2 runs
+  L185:20 "true"
+  L188:43 "false"
+
+(gap) -> operator: 3 units in 3 runs
+  L18:50 "?"
+  L20:52 "?"
+  L21:56 "?"
+
+number -> punctuation: 1 units in 1 runs
+  L43:54 "."
