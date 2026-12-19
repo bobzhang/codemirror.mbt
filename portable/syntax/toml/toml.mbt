@@ -136,6 +136,10 @@ fn Line::close(self : Line) -> Unit {
   self.sink.push(self.pos, self.pos + 1, punctuation)
   self.pos += 1
   if self.depth > 0 {
+    // Forget the closed bracket's kind, so equal depths mean equal states.
+    if self.depth <= 62 {
+      self.tables = self.tables & (1L << (self.depth - 1)).lnot()
+    }
     self.depth -= 1
   }
 }

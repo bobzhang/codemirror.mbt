@@ -120,3 +120,55 @@ test "dialects" {
     ),
   )
 }
+
+///|
+test "an operator stops at a comment" {
+  inspect(
+    show(
+      (
+        #|SELECT 1+/* multi
+        #|line */ 2;
+        #|SELECT 1+-- note
+      ),
+    ),
+    content=(
+      #|1|[keyword SELECT] [number 1][operator +][comment /* multi]
+      #|2|[comment line */] [number 2][punctuation ;]
+      #|3|[keyword SELECT] [number 1][operator +][comment -- note]
+      #|
+    ),
+  )
+}
+
+///|
+test "an exponent after a bare dot is not cut" {
+  inspect(
+    show(
+      (
+        #|SELECT 1.e5
+      ),
+    ),
+    content=(
+      #|1|[keyword SELECT] [number 1][punctuation .][property e5]
+      #|
+    ),
+  )
+}
+
+///|
+test "a prefix before an identifier quote is no string" {
+  inspect(
+    show(
+      dialect=@sql.postgres,
+      (
+        #|SELECT n"col", _x"unclosed
+        #|SELECT 1
+      ),
+    ),
+    content=(
+      #|1|[keyword SELECT] [variable n"col"][punctuation ,] [variable _x]"[variable unclosed]
+      #|2|[keyword SELECT] [number 1]
+      #|
+    ),
+  )
+}

@@ -212,9 +212,9 @@ fn tokenize_line(
     line.push(0, text.length(), meta)
     return line.state(Plain)
   }
-  // Sequence entries and explicit keys: `- `, `? `.
+  // Sequence entries, explicit keys and explicit values: `- `, `? `, `: `.
   while !line.at_end() &&
-        line.peek() is ('-' | '?') &&
+        line.peek() is ('-' | '?' | ':') &&
         line.boundary(line.pos + 1) {
     line.parent = line.pos
     line.push(line.pos, line.pos + 1, punctuation)
@@ -231,7 +231,7 @@ fn Line::properties(self : Line) -> Bool {
     self.skip_spaces()
     guard !self.at_end() else { return false }
     match self.peek() {
-      '#' => {
+      '#' if self.pos == 0 || is_space(self.text[self.pos - 1]) => {
         self.push(self.pos, self.text.length(), comment)
         return false
       }
@@ -277,7 +277,7 @@ fn Line::node(self : Line) -> State {
         guard self.quoted(quote, start) else {
           return self.state(Quoted(quote))
         }
-        if self.key_indicator() {
+        if self.key_indicator(adjacent=self.flow > 0) {
           self.parent = start
           continue
         }
@@ -287,8 +287,9 @@ fn Line::node(self : Line) -> State {
         let end = self.plain_end()
         let trimmed = trim_end(self.text, start, end)
         if trimmed == start {
-          // A lone `:` or `#` that starts nothing.
+          // A lone `:` that starts nothing: a value indicator.
           self.push(start, start + 1, punctuation)
+          self.parent = start
           continue
         }
         if self.char_at(end) == Some(':') {
@@ -337,11 +338,14 @@ fn trim_end(text : StringView, start : Int32, end : Int32) -> Int32 {
 
 ///|
 /// After a key or a quoted scalar: if `:` follows, as a value indicator,
-/// push it and return true.
-fn Line::key_indicator(self : Line) -> Bool {
+/// push it and return true. After a quoted scalar in a flow collection (a
+/// JSON-like key), `:` needs no space after it: `{"a":1}`.
+fn Line::key_indicator(self : Line, adjacent~ : Bool = false) -> Bool {
   let save = self.pos
   self.skip_spaces()
-  if !self.at_end() && self.peek() == ':' && self.boundary(self.pos + 1) {
+  if !self.at_end() &&
+    self.peek() == ':' &&
+    (adjacent || self.boundary(self.pos + 1)) {
     self.push(self.pos, self.pos + 1, punctuation)
     true
   } else {
@@ -421,7 +425,7 @@ fn Line::quoted(self : Line, quote : UInt16, start : Int32) -> Bool {
       self.skip_spaces()
       let key = !self.at_end() &&
         self.peek() == ':' &&
-        self.boundary(self.pos + 1)
+        (self.flow > 0 || self.boundary(self.pos + 1))
       self.pos = save
       if key {
         self.push(start, end, property)
@@ -526,7 +530,7 @@ fn Line::flow_items(self : Line) -> State {
         guard self.quoted(quote, start) else {
           return self.state(Quoted(quote))
         }
-        ignore(self.key_indicator())
+        ignore(self.key_indicator(adjacent=true))
       }
       _ => {
         let end = self.plain_end()

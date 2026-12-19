@@ -43,3 +43,39 @@ test "instructions and their arguments" {
     ),
   )
 }
+
+///|
+test "a string ending in an escaped backslash does not abort" {
+  inspect(
+    show(
+      (
+        #|RUN echo "a\\
+        #|RUN "${\
+      ),
+    ),
+    content=(
+      #|1|[keyword RUN] echo [string "a][escape \\]
+      #|2|[keyword RUN] [string "][variable ${\]
+      #|
+    ),
+  )
+}
+
+///|
+test "the JSON form continues across lines" {
+  inspect(
+    show(
+      (
+        #|CMD [ \
+        #|  "sh", "-c", "echo $PORT" \
+        #|]
+      ),
+    ),
+    content=(
+      #|1|[keyword CMD] [punctuation [] [escape \]
+      #|2|  [string "sh"][punctuation ,] [string "-c"][punctuation ,] [string "echo $PORT"] [escape \]
+      #|3|[punctuation ]]
+      #|
+    ),
+  )
+}

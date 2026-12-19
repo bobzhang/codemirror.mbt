@@ -94,3 +94,58 @@ test "multi-line constructs" {
     ),
   )
 }
+
+///|
+test "a # inside a flow is not a comment" {
+  // Only a `#` after white space starts a comment, in flows too: in
+  // `[#fff, #000]` the `#000]` is a comment.
+  inspect(
+    show(
+      (
+        #|colors: [#fff,#000]
+        #|name: app
+      ),
+    ),
+    content=(
+      #|1|[property colors][punctuation :] [punctuation [][string #fff][punctuation ,][string #000][punctuation ]]
+      #|2|[property name][punctuation :] [string app]
+      #|
+    ),
+  )
+}
+
+///|
+test "a block scalar after an explicit value ends at its sibling" {
+  inspect(
+    show(
+      (
+        #|? key
+        #|: |
+        #|  block text
+        #|next: 1
+      ),
+    ),
+    content=(
+      #|1|[punctuation ?] [string key]
+      #|2|[punctuation :] [punctuation |]
+      #|3|  [string block text]
+      #|4|[property next][punctuation :] [number 1]
+      #|
+    ),
+  )
+}
+
+///|
+test "JSON-like keys take an adjacent colon" {
+  inspect(
+    show(
+      (
+        #|obj: {"a":1, "b":true}
+      ),
+    ),
+    content=(
+      #|1|[property obj][punctuation :] [punctuation {][property "a"][punctuation :][number 1][punctuation ,] [property "b"][punctuation :][keyword true][punctuation }]
+      #|
+    ),
+  )
+}

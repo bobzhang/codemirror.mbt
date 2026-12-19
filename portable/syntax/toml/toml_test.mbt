@@ -53,3 +53,15 @@ test "tables, keys and values" {
     ),
   )
 }
+
+///|
+test "a closed inline table leaves no trace in the state" {
+  let tokenizer = @toml.mode().tokenizer()
+  let (_, after_table) = tokenizer.tokenize_lines(
+    @syntax.lines("a = { x = 1 }\nb = 2")[:],
+  )
+  let (_, after_value) = tokenizer.tokenize_lines(
+    @syntax.lines("a = 1\nb = 2")[:],
+  )
+  assert_eq(after_table[1], after_value[1])
+}

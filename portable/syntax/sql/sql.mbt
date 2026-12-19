@@ -388,7 +388,8 @@ fn Line::token(self : Line) -> State {
     let mut end = start + 1
     while self.get(end) is Some(o) &&
           d.operator_chars.contains_char(o.to_int().unsafe_to_char()) &&
-          !d.brackets.contains_char(o.to_int().unsafe_to_char()) {
+          !d.brackets.contains_char(o.to_int().unsafe_to_char()) &&
+          !self.comment_at(end) {
       end += 1
     }
     self.push(start, end, operator)
@@ -404,6 +405,20 @@ fn Line::token(self : Line) -> State {
     return Code
   }
   self.word(start, end)
+}
+
+///|
+/// Whether a comment starts at `i`, in this dialect.
+fn Line::comment_at(self : Line, i : Int32) -> Bool {
+  let d = self.config.dialect
+  match (self.get(i), self.get(i + 1)) {
+    (Some('-'), Some('-')) =>
+      !d.dash_comment_space || self.get(i + 2) is (None | Some(' ' | '\t'))
+    (Some('/'), Some('*')) => true
+    (Some('/'), Some('/')) => d.slash_comments
+    (Some('#'), _) => d.hash_comments
+    _ => false
+  }
 }
 
 ///|
@@ -424,14 +439,19 @@ fn Line::word(self : Line, start : Int32, end : Int32) -> State {
   let quote = self.get(end)
   if quote is Some('\'' | '"') {
     let single = quote == Some('\'')
+    // Whether this quote delimits strings, as in `token`.
+    let string_quote = single ||
+      (d.double_quote_strings && !d.identifier_quotes.contains_char('"'))
     match word {
-      "n" if d.n_char_cast => return self.string(end, d.backslash_escapes)
-      "e" if d.escape_constants && (single || d.double_quote_strings) =>
-        return self.string(end, true)
+      "n" if d.n_char_cast && string_quote =>
+        return self.string(end, d.backslash_escapes)
+      "e" if d.escape_constants && string_quote => return self.string(end, true)
       "x" if d.hex_numbers && single => return self.quoted_number(start, end)
       "b" if d.binary_numbers && single => return self.quoted_number(start, end)
-      _ if d.charset_cast && word.has_prefix("_") && word.length() > 1 =>
-        return self.string(end, d.backslash_escapes)
+      _ if d.charset_cast &&
+        string_quote &&
+        word.has_prefix("_") &&
+        word.length() > 1 => return self.string(end, d.backslash_escapes)
       _ => ()
     }
   }
@@ -540,7 +560,7 @@ fn Line::number(self : Line, start : Int32) -> Unit {
         if d.decimalless_floats {
           s.length()
         } else {
-          s.length() - 1
+          s.find(".").unwrap()
         }
       (re"^[0-9]+(?:[eE][+\-]?[0-9]+)?" as s, after=_) => s.length()
       _ => 1

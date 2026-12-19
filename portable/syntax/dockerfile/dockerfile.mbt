@@ -18,11 +18,12 @@ pub fn mode() -> @syntax.Mode[State] {
 pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
 
 ///|
-/// Whether the line being started continues an instruction.
+/// Whether the line being started continues an instruction, of which
+/// kind, and whether in the JSON form.
 #derive(Eq, Hash, Debug)
 enum State {
   Start
-  Continued(Kind)
+  Continued(Kind, json~ : Bool)
 }
 
 ///|
@@ -128,7 +129,7 @@ fn tokenize_line(
     return state
   }
   match state {
-    Continued(kind) => args(line, start, kind, false, sink)
+    Continued(kind, json~) => args(line, start, kind, false, json, sink)
     Start => {
       let mut i = start
       // `ONBUILD` takes another instruction after it.
@@ -138,14 +139,14 @@ fn tokenize_line(
           end += 1
         }
         guard end > i && instruction(line[i:end]) is Some(kind) else {
-          return args(line, i, Plain, false, sink)
+          return args(line, i, Plain, false, false, sink)
         }
         sink.push(i, end, keyword)
         if line[i:end].to_lower() == "onbuild" {
           i = skip_spaces(line, end)
           continue
         }
-        return args(line, end, kind, true, sink)
+        return args(line, end, kind, true, false, sink)
       }
       Start
     }
@@ -154,19 +155,23 @@ fn tokenize_line(
 
 ///|
 /// Highlight arguments from `from`. `first` is whether no argument of the
-/// instruction has been seen yet. Returns `Continued` when the line ends in
-/// a backslash.
+/// instruction has been seen yet, and `json` whether an earlier line opened
+/// the JSON form. Returns `Continued` when the line ends in a backslash.
 fn args(
   line : StringView,
   from : Int32,
   kind : Kind,
   first : Bool,
+  json : Bool,
   sink : @syntax.TokenSink,
 ) -> State {
   let n = line.length()
-  let json = first &&
-    skip_spaces(line, from) < n &&
-    line[skip_spaces(line, from)] == '['
+  let json = json ||
+    (
+      first &&
+      skip_spaces(line, from) < n &&
+      line[skip_spaces(line, from)] == '['
+    )
   let mut i = from
   let mut word_start = true
   let mut first_word = first
@@ -181,7 +186,7 @@ fn args(
     }
     if c == '\\' && skip_spaces(line, i + 1) == n {
       sink.push(i, i + 1, escape)
-      return Continued(kind)
+      return Continued(kind, json~)
     }
     let at_word = word_start
     word_start = false
@@ -303,8 +308,9 @@ fn quoted(
     }
     i += 1
   }
-  // Unterminated: a final backslash still continues the line.
-  if n > start + 1 && line[n - 1] == '\\' {
+  // Unterminated: a final backslash still continues the line, unless an
+  // escape or a reference already took it.
+  if run < n && line[n - 1] == '\\' {
     sink.push(run, n - 1, string)
     return n - 1
   }

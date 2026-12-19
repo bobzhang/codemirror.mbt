@@ -115,3 +115,56 @@ test "matched tags" {
     ),
   )
 }
+
+///|
+test "raw-text elements are matched" {
+  inspect(
+    show(
+      html=true,
+      match_tags=true,
+      (
+        #|<p><script>x</script></p>
+      ),
+    ),
+    content=(
+      #|1|[punctuation <][tag p][punctuation ><][tag script][punctuation >]x[punctuation </][tag script][punctuation ></][tag p][punctuation >]
+      #|
+    ),
+  )
+}
+
+///|
+test "a < before a digit starts no tag" {
+  inspect(
+    show(
+      html=true,
+      (
+        #|<p>Use <5g
+        #|of salt</p>
+      ),
+    ),
+    content=(
+      #|1|[punctuation <][tag p][punctuation >]Use <5g
+      #|2|of salt[punctuation </][tag p][punctuation >]
+      #|
+    ),
+  )
+}
+
+///|
+test "an unquoted value takes a slash, as in HTML" {
+  // The HTML tokenizer's unquoted attribute value state appends `/`, so
+  // `id=x/>` sets `id` to `x/` and the tag is not self-closing.
+  inspect(
+    show(
+      html=true,
+      (
+        #|<div id=x/>
+      ),
+    ),
+    content=(
+      #|1|[punctuation <][tag div] [attribute id][operator =][string x/][punctuation >]
+      #|
+    ),
+  )
+}

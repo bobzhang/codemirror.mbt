@@ -128,6 +128,12 @@ fn is_space(c : UInt16) -> Bool {
 }
 
 ///|
+/// A character that may start a tag name.
+fn is_name_start(c : UInt16) -> Bool {
+  c is ('a'..<='z' | 'A'..<='Z' | '_' | ':') || c >= 0x80
+}
+
+///|
 /// A character that may continue a tag or attribute name.
 fn is_name(c : UInt16) -> Bool {
   !(is_space(c) || c is ('/' | '>' | '<' | '=' | '"' | '\''))
@@ -257,14 +263,15 @@ fn Line::markup(self : Line) -> Unit {
   } else {
     let closing = self.looking_at("</")
     let name_start = if closing { start + 2 } else { start + 1 }
-    let mut end = name_start
-    while end < self.text.length() && is_name(self.text[end]) {
-      end += 1
-    }
-    if end == name_start {
-      // `<` before a space or a digit: not a tag.
+    let n = self.text.length()
+    if name_start >= n || !is_name_start(self.text[name_start]) {
+      // `<` before a space, a digit or punctuation: not a tag.
       self.pos = start + 1
       return
+    }
+    let mut end = name_start + 1
+    while end < n && is_name(self.text[end]) {
+      end += 1
     }
     self.push(start, name_start, punctuation)
     let name = self.text[name_start:end].to_owned()
@@ -403,14 +410,12 @@ fn Line::end_tag(
 ) -> Unit {
   self.lex = Text
   guard !closing && !self_closing else { return }
-  if self.config.html && is_raw_text(name) {
-    self.lex = RawText(name)
-    // Raw-text elements close themselves; their end tag never reaches
-    // the stack.
-    return
-  }
   if self.config.match_tags && !(self.config.html && is_void(name)) {
     self.open = self.open.prepend(name)
+  }
+  if self.config.html && is_raw_text(name) {
+    // Raw text ends at `</name`, which then closes the element as usual.
+    self.lex = RawText(name)
   }
 }
 

@@ -255,7 +255,7 @@ test "toml re-tokenizes multi-line strings and arrays" {
   debug_inspect(
     counts,
     content=(
-      #|[10, 2, 6, 4]
+      #|[10, 2, 4, 4]
     ),
   )
 }
