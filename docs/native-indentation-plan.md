@@ -109,13 +109,9 @@ pub struct Electric {
    - Native states also implement the legacy `indent` projection for JS callers: `Column(n)` → `Some(n)`, anything else → `None`.
    - Wrappers (overlay, multiplex) forward `indent_decision`.
 2. **Checkpoint provenance:**
-   - A saved line state records whether it is exact. A state inherits exactness only if it was exact *and* nothing it depends on was edited since; approximate reads can reuse saved states past the retreated frontier (`highlight.mbt:619–623,637–655`), so an exact bit alone would carry stale state.
-   - Exact replay for indentation is a separate entry point; the public `precise` query (`editor/core/methods.mbt:300–307`) keeps its behaviour.
-   - Tests include an edit, then approximate cache warming, then exact indentation.
-   - Approximate restarts, worker skips and long-line restores mark everything after them inexact until a replay from an exact checkpoint.
-   - The three long-line paths are made consistent: a skipped line yields an inexact state.
-   - `state_before(precise=true)` replays from the nearest *exact* checkpoint. Smart indent for a mode with `indent_decision` asks for it.
-   - Tests cover visible and offscreen long lines, distant openers, lookahead edits and different cache-warming orders.
+   - An exact query, `exact_state_before`, answers what a replay from the first line gives. It keeps its own checkpoints and validity, invalidated where text changes, so the approximate and precise paths (`editor/core/methods.mbt:300–307`) and their caches keep CodeMirror's behaviour.
+   - Smart indent for a mode with `indent_decision` asks for it (phase 4).
+   - See "Phase 3 in detail" below.
 3. **The adapter:**
    - `LineReader` carries `indent : IndentState` and the `IndentConfig` from `ModeConfig`: unit, the stream's tab size, and base.
    - It advances once per line when it has the whole line's tokens, *and in `blank_line`* with blank facts.
@@ -250,6 +246,127 @@ As built, the API differs from the sketches above in these ways:
 - **Clipping:** partial, nested and merged-token overlaps with embedded ranges.
 - **Electric:** for every table in the tests, `matches` agrees with `regexp_source` compiled in JS.
 
+## Phase 3 in detail: checkpoint provenance
+
+### Where a saved state can be wrong today
+
+A line's `state_after` is the mode state after that line. Four ways it can differ from a replay from the document's start:
+
+1. **A guessed start.** With no saved state in the 100 lines before `n` (1,000 for nested modes), the approximate read restarts from the start state at the least-indented line (`find_start_line`), and saves what it computes.
+2. **A stale state.** An edit at line `e` retreats `mode_frontier` to `e`, but saved states after `e` stay. An approximate read takes the nearest saved state, stale or not, and saves what it computes from it.
+3. **A skipped long line.** A line longer than `max_highlight_length` is handled three ways:
+   - `get_line_styles` and the worker's visible path restore the state from before the line;
+   - the worker's offscreen path skips it;
+   - replay (`get_context_before`) processes it.
+   The first two save a state that ignores the line.
+4. **Lookahead.** A state that looked `k` lines ahead depends on those lines too.
+
+`precise` (CodeMirror's `getStateAfter(line, true)`) answers 2 and 4: it takes only a saved state at `search - 1` with `search + look_ahead <= mode_frontier`. It does not answer 1 and 3: a state computed from a guess, or across a skipped line, below the frontier passes.
+
+The first design review (Codex) also showed that any rule built on the shared `mode_frontier` can let a stale state pass:
+- **Lookahead resurrection:** a precise replay or the worker raises the frontier past an edit without recomputing a lower state that looked ahead to it.
+- **Lookahead past the end:** only lookups that found a line are recorded.
+- **Renumbering:** a hosted linked document renumbered by an edit above it keeps absolute frontiers.
+
+Exact replay that rewrote the shared caches would also change later approximate answers. So the exact query keeps a cache of its own.
+
+### The exact cache
+
+- **Checkpoints and the cache:**
+  - `Line::exact_after : ExactCheckpoint?` holds a state and `ahead`: the furthest line past its own that the mode asked for, found or not. The replay context counts that in `Context::tried_ahead`, beside CodeMirror's `max_look_ahead`, which stays as it was.
+  - `Doc::exact : ExactCache` holds:
+    - `lines`: how many lines from `doc.first` are unchanged since the exact checkpoints among them were computed;
+    - the mode and tab size they were computed with;
+    - a generation that every edit, renumbering, emptying and change of key moves on;
+    - a count of the `update_doc` calls in progress, nested ones included.
+- **Validity:** a checkpoint after line `first + k` is valid when `ahead < lines - k`.
+  - Positions relative to `first` make renumbering harmless.
+  - The subtraction keeps a lookahead past the last representable line from overflowing.
+  - For the same reason, the query counts lines from `first` (in `Int64` against the requested line), and `is_line` compares in `Int64`: the line after the last can lie past the largest `Int32`, and so can the distance from a negative first line.
+- **Invalidation** happens in `update_doc`, the one place text changes, whatever hosts the document:
+  - an edit at line `e` lowers `lines` to `e - first`;
+  - a checkpoint below `e` that looked ahead to `e` is then invalid too.
+  
+  It cannot become valid again without being recomputed. A replay carries the lookahead on (`tried_ahead` counts down line by line, also from the checkpoint it starts at), so every checkpoint between a line and the line it looked ahead to reads that line too. A replay past the edit therefore starts below all of them and rewrites them.
+- **Other resets:**
+  - `update_line` clears the changed line's checkpoint;
+  - `reset_highlighting` clears them all and empties the cache;
+  - so does a change of mode (checked by identity, so a bare `set_mode` counts) or of tab size.
+  - A host that changes what a mode does without a new `Mode` (registering an inner mode, say) calls `reset_highlighting`, as the highlighter needs too.
+- **Independent copies:** a checkpoint is only safe if `ModeState::copy` shares nothing mutable. CodeMirror's modes may copy shallowly (Go shares its contexts), so `Mode::independent_copies` (default false) says it holds. For other modes the exact query replays from `doc.first` every time and caches nothing: still exact, never stale. Phase 4's native adapter sets it, since engine states are values.
+- **Reentrancy:**
+  - A replay takes the generation before calling into the mode (`copy`, the start state, tokenizing).
+  - It reads on while the lines it is counting exist, by their current numbers (and looks ahead from there, even after a renumbering mid-line), so a callback that deletes lines cannot crash it, and a reset or nested query under another key does not cut its answer short.
+  - It publishes its checkpoints only at the end, only if the generation is unchanged, and only if no `update_doc` is in progress: a height callback, possibly after a nested edit of its own, sees lines half changed.
+  - A bare `set_mode` to another mode moves the generation too: the document's mode decides how blank lines reach inner states, so checkpoints from a replay that straddled a switch must not be published under the old mode.
+- **`exact_state_before(doc, cfg, n)`:**
+  - searches back from `min(n, first + lines)` for a valid checkpoint, or else starts at `doc.first` with the start state;
+  - replays every line in full, saving a checkpoint every fifth line and before `n`, and clearing the rest;
+  - raises `lines` to `n - first`.
+- **What it leaves alone:** the approximate and precise paths, `state_after`, both frontiers and the worker. They behave exactly as before, and a test runs the same random steps on two documents, one also taking exact queries, and compares every line's saved state, styles and both frontiers.
+- **Cost:**
+  - the first exact query in a document replays from its first line, as `precise` does;
+  - after an edit, a query replays from the nearest checkpoint below the edit that did not look ahead to it;
+  - the backward search starts at the trusted prefix, so it does not walk the untrusted lines.
+
+### Tests
+
+The tests are white-box, in `model`, over toy modes.
+- **The mode:**
+  - its state is a checksum of every line it read and of each line's indentation column, which depends on the tab size;
+  - a line starting with `>` also folds in the line two below it;
+  - a counter counts tokenizer calls.
+- **The oracle:**
+  - every checkpoint the exact query would trust holds the state a replay from `doc.first` gives;
+  - the exact answer at a random line matches that replay.
+- **The scenarios:**
+  - **Unchanged behaviour:**
+    - cold reads still guess;
+    - precise still trusts a guessed state under a raised frontier, while exact does not;
+    - with and without exact queries, the shared caches and frontiers come out identical over random steps.
+  - **Edits:**
+    - an edit, then approximate warming over the stale states after it, then exact;
+    - undo, redo and `reset_highlighting`.
+  - **Long lines:** skipped offscreen and restored on screen, then exact across them.
+  - **Lookahead:**
+    - an edit inside a checkpoint's lookahead, then a replay past it;
+    - a replay that starts from a checkpoint inherits its lookahead;
+    - a lookahead past the end, then a line appended.
+  - **Renumbering:** a linked document renumbered down and up by its parent, then edited.
+  - **Keys:** a new mode without `reset_highlighting`, and a new tab size.
+  - **Copies:** a mode whose copies share state is replayed from the first line and caches nothing.
+  - **Reentrancy:**
+    - a query from `update_doc`'s height callback, also after a nested edit;
+    - a tokenizer that, mid-replay:
+      - edits an earlier line;
+      - deletes lines ahead;
+      - asks under another tab size (the outer answer is still whole);
+      - resets highlighting;
+      - switches to a mode that sends blank lines to inner states, then back;
+      - renumbers a linked document by editing its parent.
+  - **Extremes:**
+    - a shared-copy mode in a document starting below zero;
+    - a lookahead past the last representable line, also with the last line at the largest `Int32`.
+  - **Cost:** after an edit at line 4,000 of 5,000, the query before line 4,001 tokenizes at most 6 lines.
+  - **Random orders:** 40 seeds of 40 random steps over edits, approximate and precise reads, styling, worker slices, token queries and exact queries.
+- **Mutation checks:** removing any one guard fails a test:
+  - invalidation in `update_doc`;
+  - counting lookups that found nothing;
+  - inheriting a checkpoint's lookahead;
+  - the mode key;
+  - the tab-size key;
+  - the copy capability;
+  - the generation:
+    - emptying the cache;
+    - renumbering;
+    - switching modes;
+  - reading on to the end rather than stopping;
+  - the nesting count;
+  - the uncached search's start;
+  - the overflow-free validity test;
+  - counting from `first`.
+- The existing editor and model suites pass unchanged on every backend.
+
 ## Verification
 
 1. **Frozen CodeMirror 5 fixtures** (phase 1):
@@ -284,7 +401,7 @@ As built, the API differs from the sketches above in these ways:
 
 1. **Fixtures:** recorder and frozen CodeMirror 5 indentation data. No behaviour change.
 2. **Engine:** `Indent`, `IndentConfig`, `Target`, `LineFacts`, `Indenter`, `Electric`, the frame library, `BracketRules`, and embedded ranges in `TokenSink`. Unit tests only; attaching to modes and erasure wait for phase 4.
-3. **Checkpoint provenance:** exact versus inexact saved states, consistent long-line handling, and `precise` replay from exact checkpoints. Behaviour is unchanged for CodeMirror 5 modes, and tests prove it.
+3. **Checkpoint provenance:** an exact query with its own checkpoints, invalidated where text changes. Behaviour is unchanged for CodeMirror 5 modes, and tests prove it.
 4. **Editor wiring:** `indent_decision`, the adapter's state, config and blank lines, electric mapping, and wrapper forwarding. Native languages without an indenter behave as today.
 5. **First languages, chosen by fixture fit:** CSS, SCSS and Less; Go; Rust; then the C-like family as a custom indenter from frames; then JavaScript, TypeScript and JSX (custom); MoonBit (custom).
 6. **Keyword-block languages:** Ruby (custom), Lua, Julia, Crystal, VB, Verilog, VHDL.
