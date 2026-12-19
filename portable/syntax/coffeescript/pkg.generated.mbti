@@ -1,0 +1,28 @@
+// Generated file, DON'T EDIT IT
+package "bobzhang/codemirror-lang/syntax/coffeescript"
+
+import {
+  "bobzhang/codemirror-lang/syntax",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn mode(dialect? : Dialect) -> @syntax.Mode[State]
+
+pub let tokenizer : @syntax.Tokenizer
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum Dialect {
+  CoffeeScript
+  LiveScript
+}
+
+#derive(Eq, Hash, @debug.Debug)
+type State
+
+// Type aliases
+
+// Traits

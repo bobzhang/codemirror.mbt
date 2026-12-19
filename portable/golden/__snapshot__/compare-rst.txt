@@ -1,0 +1,70 @@
+rst: 343 of 443 non-blank units agree, 100 differ
+
+quote -> link: 34 units in 5 runs
+  L9:18 "[1]_"
+  L9:27 "[#note]_"
+  L9:40 "[CIT2002]_"
+  L13:4 "[1]"
+  L14:4 "[CIT2002]"
+
+meta -> string: 12 units in 1 runs
+  L31:4 "verbatim text"
+
+(gap) -> string: 10 units in 4 runs
+  L23:11 "("
+  L23:13 "):"
+  L33:5 "print("
+  L33:12 ")"
+
+keyword -> string: 10 units in 3 runs
+  L23:4 "def"
+  L24:8 "return"
+  L33:11 "1"
+
+(gap) -> meta: 5 units in 2 runs
+  L29:14 "::"
+  L33:1 ">>>"
+
+(gap) -> heading: 5 units in 1 runs
+  L2:1 "Title"
+
+operator -> meta: 3 units in 1 runs
+  L35:5 ">>>"
+
+(gap) -> operator: 3 units in 3 runs
+  L7:45 "^"
+  L7:48 "+"
+  L19:11 "+"
+
+variable -> string: 3 units in 3 runs
+  L23:12 "x"
+  L24:15 "x"
+  L35:9 "x"
+
+variable+declaration -> string: 3 units in 1 runs
+  L23:8 "foo"
+
+deleted -> (gap): 2 units in 1 runs
+  L5:60 "-7"
+
+keyword -> (gap): 2 units in 1 runs
+  L5:54 "42"
+
+(gap) -> variable: 2 units in 2 runs
+  L7:44 "x"
+  L7:50 "y"
+
+inserted -> (gap): 2 units in 1 runs
+  L5:57 "+3"
+
+link -> (gap): 1 units in 1 runs
+  L5:86 "."
+
+number -> string: 1 units in 1 runs
+  L35:13 "2"
+
+keyword -> number: 1 units in 1 runs
+  L7:46 "2"
+
+operator -> string: 1 units in 1 runs
+  L35:11 "="

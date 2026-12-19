@@ -9,6 +9,16 @@ fn canonical(name : String) -> String? {
     "moonbit" | "mbt" => Some("moonbit")
     "markdown" | "md" => Some("markdown")
     "gfm" => Some("gfm")
+    "rst" | "restructuredtext" => Some("rst")
+    "stex" | "latex" | "tex" => Some("stex")
+    "textile" => Some("textile")
+    "troff" | "man" | "groff" => Some("troff")
+    "mbox" => Some("mbox")
+    "asciiarmor" | "pgp" => Some("asciiarmor")
+    "sass" => Some("sass")
+    "stylus" | "styl" => Some("stylus")
+    "coffeescript" | "coffee" | "coffee-script" => Some("coffeescript")
+    "livescript" | "ls" => Some("livescript")
     _ => None
   }
 }
@@ -25,6 +35,16 @@ pub fn tokenizer(name : String) -> @syntax.Tokenizer? {
   let tokenizer = match key {
     "moonbit" => @moonbit.tokenizer
     "markdown" => @markdown.mode(resolve=tokenizer).tokenizer()
+    "rst" => @rst.mode(resolve=tokenizer).tokenizer()
+    "stex" => @stex.mode(resolve=tokenizer).tokenizer()
+    "textile" => @textile.tokenizer
+    "troff" => @troff.tokenizer
+    "mbox" => @mbox.tokenizer
+    "asciiarmor" => @asciiarmor.tokenizer
+    "sass" => @sass.tokenizer
+    "stylus" => @stylus.tokenizer
+    "coffeescript" => @coffeescript.tokenizer
+    "livescript" => @livescript.tokenizer
     _ => @markdown.mode(gfm=true, resolve=tokenizer).tokenizer()
   }
   built[key] = tokenizer
@@ -34,5 +54,7 @@ pub fn tokenizer(name : String) -> @syntax.Tokenizer? {
 ///|
 /// The names `tokenizer` accepts.
 pub let names : ReadOnlyArray[String] = [
-  "moonbit", "mbt", "markdown", "md", "gfm",
+  "moonbit", "mbt", "markdown", "md", "gfm", "rst", "restructuredtext", "stex", "latex",
+  "tex", "textile", "troff", "man", "groff", "mbox", "asciiarmor", "pgp", "sass",
+  "stylus", "styl", "coffeescript", "coffee", "coffee-script", "livescript", "ls",
 ]

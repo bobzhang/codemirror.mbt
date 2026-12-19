@@ -1,0 +1,20 @@
+// Generated file, DON'T EDIT IT
+package "bobzhang/codemirror-lang/syntax/livescript"
+
+import {
+  "bobzhang/codemirror-lang/syntax",
+  "bobzhang/codemirror-lang/syntax/coffeescript",
+}
+
+// Values
+pub fn mode() -> @syntax.Mode[@coffeescript.State]
+
+pub let tokenizer : @syntax.Tokenizer
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits
