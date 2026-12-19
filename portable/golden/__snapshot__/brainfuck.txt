@@ -1,0 +1,4 @@
+1|[keyword +][keyword +][keyword +][keyword +][bracket [][atom >][keyword +][keyword +][atom <][keyword -][bracket ]][atom >][def .] [comment c][comment o][comment m][comment m][comment e][comment n][comment t] [comment h][comment e][comment r][comment e]
+2|[comment #] [comment h][comment a][comment s][comment h]
+3|[bracket [] [comment l][comment o][comment o][comment p] [comment c][comment o][comment m][comment m][comment e][comment n][comment t] [comment ]]
+4|[def ,][def .][atom <][atom >]

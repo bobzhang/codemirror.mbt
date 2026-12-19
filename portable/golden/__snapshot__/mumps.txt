@@ -1,0 +1,6 @@
+1|[tag LABEL][error  ][comment ; comment]
+2|[error  ][variable-2 set][error  ][variable x][operator =][number 1],[variable y][operator =][string "][variable str][string "][error  ][variable-2 w][error  ][operator !],[variable x]
+3|[error  ][variable-2 i][error  ][variable x][operator >][number 0][error  ][variable-2 d][error  ][variable sub][builtin ^][variable ROU][error  ][variable-2 q]:[variable x][operator =][number 1]
+4|[error  ][variable-2 s][error  ][builtin ^][variable G][bracket (][number 1][bracket )][operator =][builtin $P][bracket (][variable x],[string "],[string "],[number 2][bracket )][error  ][string-2 @][variable ind]
+5|[error  ].[error  ][variable-2 w][error  ][builtin $][builtin $][variable func][bracket (][number 1.5e2][bracket )]
+6|[tag bad][error  ][string "][variable-2 open]

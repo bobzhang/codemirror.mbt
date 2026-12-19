@@ -1,0 +1,19 @@
+1|[comment -- SQL sample]
+2|[comment /* block]
+3|[comment    comment */]
+4|[keyword CREATE] [keyword TABLE] [keyword IF] [keyword NOT] [keyword EXISTS] [keyword users] [bracket (]
+5|  id INTEGER [keyword PRIMARY] [keyword KEY] AUTOINCREMENT[punctuation ,]
+6|  name [type VARCHAR][bracket (][number 255][bracket )] [keyword NOT] NULL DEFAULT [string 'anon'][punctuation ,]
+7|  score [type DECIMAL][bracket (][number 10][punctuation ,] [number 2][bracket )] CHECK [bracket (]score [operator >=] [number 0][bracket )][punctuation ,]
+8|  created_at [type TIMESTAMP] DEFAULT CURRENT_TIMESTAMP
+9|[bracket )][punctuation ;]
+10|[keyword INSERT] [keyword INTO] [keyword users] [bracket (]name[punctuation ,] score[bracket )] [keyword VALUES] [bracket (][string 'O'][string 'Brien'][punctuation ,] [number 1.5e2][bracket )][punctuation ,] [bracket (]"dq"[punctuation ,] [number 0]x1F[bracket )][punctuation ;]
+11|[keyword SELECT] u[variable-2 .id][punctuation ,] [keyword COUNT][bracket (]*[bracket )] [keyword AS] n[punctuation ,] MAX[bracket (]o[variable-2 .total][bracket )] [keyword FROM] [keyword users] u
+12|  LEFT JOIN orders o [keyword ON] o[variable-2 .user_id] [operator =] u[variable-2 .id]
+13|  [keyword WHERE] u[variable-2 .name] LIKE [string 'A%'] [keyword AND] u[variable-2 .score] BETWEEN [number 1] [keyword AND] [number 10] OR u[variable-2 .id] [keyword IN] [bracket (][keyword SELECT] id [keyword FROM] vip[bracket )]
+14|  GROUP [keyword BY] u[variable-2 .id] HAVING n [operator >] [number 1] [keyword ORDER] [keyword BY] n [keyword DESC] [keyword LIMIT] [number 10][punctuation ;]
+15|[keyword UPDATE] [keyword users] [keyword SET] score [operator =] score + [number 1] [keyword WHERE] id [operator =] @id OR id [operator =] [punctuation :]param OR id [operator =] $1[punctuation ;]
+16|[keyword WITH] RECURSIVE t[bracket (]n[bracket )] [keyword AS] [bracket (][keyword SELECT] [number 1] UNION [keyword ALL] [keyword SELECT] n + [number 1] [keyword FROM] t[bracket )] [keyword SELECT] * [keyword FROM] t[punctuation ;]
+17|# hash comment [bracket (]mysql[bracket )]
+18|[keyword DELETE] [keyword FROM] `quoted [keyword table]` [keyword WHERE] [bracket []bracketed[bracket ]] IS NULL[punctuation ;]
+19|

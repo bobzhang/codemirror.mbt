@@ -1,0 +1,11 @@
+1|[comment / comment]
+2|[variable f]:{[[variable x];[variable y]][whitespace  ][variable x]+[variable y]*[number 2]}
+3|[variable t]:([][whitespace  ][variable a]:[number 1][whitespace  ][number 2][whitespace  ][number 3];[whitespace  ][variable b]:[symbol `x][symbol `y][symbol `z])
+4|[keyword select][whitespace  ][keyword from][whitespace  ][variable t][whitespace  ][keyword where][whitespace  ][variable a]>[number 1]
+5|[temporal 2020.01.01][whitespace  ][temporal 12:30:00][whitespace  ][number 0x1F][whitespace  ][number 101b][whitespace  ][number 12i][whitespace  ][number 3.5e2][whitespace  ][number 0N]
+6|[string "str\"ing"]
+7|[comment /]
+8|[comment block]
+9|[comment \]
+10|[variable x]:[whitespace  ][number 1][comment  / trailing]
+11|[builtin \][variable l][whitespace  ][variable script]

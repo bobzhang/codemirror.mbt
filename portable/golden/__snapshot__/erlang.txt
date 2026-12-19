@@ -1,0 +1,29 @@
+1|[attribute -module]([atom foo]).
+2|[attribute -export]([[meta start/0], [meta loop/1]]).
+3|[def -type] [tag t]() :: [property integer]().
+4|[attribute -record]([atom rec], {[atom a] [operator =] [number 1], [atom b]}).
+5|[comment %% comment]
+6|[tag start]() ->
+7|    [variable Pid] [operator =] [builtin spawn]([keyword fun]() -> [tag loop]([number 0]) [keyword end]),
+8|    [builtin erlang]:[builtin put]([atom key], [atom 'quoted atom']),
+9|    [tag foo]:[tag put]([atom x]),
+10|    [variable R] [operator =] [bracket #rec]{[atom a] [operator =] [number 2]},
+11|    [variable X] [operator =] [variable R][bracket #rec].[atom a],
+12|    [keyword case] [variable X] [keyword of]
+13|        [number 1] [keyword when] [builtin is_integer]([variable X]) -> [atom ok];
+14|        [variable _] -> {[atom error], [string "multi]
+15|[string  line"]}
+16|    [keyword end],
+17|    [keyword try] [tag bar]() [keyword catch] [variable _]:[variable _] -> [atom ok] [keyword after] [atom done] [keyword end],
+18|    [keyword receive]
+19|        {[atom msg], [variable M]} -> [tag io]:[tag format]([string "~p~n"], [[variable M]])
+20|    [keyword after] [number 1000] -> [atom timeout]
+21|    [keyword end],
+22|    [variable B] [operator =] <<[number 1], [number 2]:[number 8]>>,
+23|    [variable N] [operator =] [number 16#ff] [operator +] [number 2.5e-3] [operator +] [number 3]. [operator +] [number $a] [operator +] [number $\n] [operator +] [error $\][atom q],
+24|    [variable F] [operator =] [keyword fun] [tag lists]:[meta map/2], [variable G] [operator =] [meta 'f'/1],
+25|    [variable-2 ?MODULE], [variable-2 ?LINE],
+26|    [variable A] [operator =:=] [variable B] [operator orelse] [variable A] [operator =/=] [variable B], [variable A] [operator =<] [variable B], [variable A] [operator >=] [variable B], [variable A] [operator ||] [variable B], [variable L] [operator <-] [variable Ls], [variable Pid] [operator !] [atom hi],
+27|    [atom true].
+28|[atom 'multi]
+29|[atom  atom'].

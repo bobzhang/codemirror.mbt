@@ -1,0 +1,27 @@
+1|[comment # Ruby sample]
+2|[keyword require] [string 'json']
+3|[keyword module] [tag Demo]
+4|  [keyword class] [tag Point] [operator <] [tag Struct][operator .][property new]([atom :x], [atom :y])
+5|    [variable attr_reader] [atom :name]
+6|    [tag CONST] [operator =] [number 0x1F]
+7|    [keyword def] [def initialize]([variable name] [operator =] [string "p"], [operator **][variable opts])
+8|      [variable-2 @name] [operator =] [variable name]
+9|      [variable-2 @@count] [operator ||=] [number 0]
+10|    [keyword end]
+11|    [keyword def] [def to_s] [operator =] [string "Point(#{][variable x][string }, #{][variable y][string }) #{][variable-2 @name][string }"]
+12|    [keyword def] [def each](&[variable block]) [operator =] [[variable x], [variable y]][operator .][property each](&[variable block])
+13|  [keyword end]
+14|[keyword end]
+15|[variable p] [operator =] [atom Demo:][atom :Point][operator .][property new]([number 1], [number 2.5e3])
+16|[variable puts] [variable p][operator .][property to_s] [keyword if] [variable p][operator .][property respond_to?]([atom :to_s]) && ![variable p][operator .][property nil?]
+17|[string %w[a b c]][operator .][property map](&[atom :upcase])[operator .][property each_with_index] { |[def s], [def i]| [variable puts] [string "#{][variable i][string }: #{][variable s][string }"] }
+18|[variable re] [operator =] [string-2 /ab+c/][variable i] [operator =~] [string "xabbc"]
+19|[variable text] [operator =] [string <<~HEREDOC]
+20|[string   Heredoc #{p.x}]
+21|[string HEREDOC]
+22|[variable sym] [operator =] [atom :symbol]; [variable h] [operator =] { [atom key:] [string 'v'], [string "k2"] [operator =>] [keyword nil] }
+23|[comment =begin]
+24|[comment block comment]
+25|[comment =end]
+26|[keyword case] [variable p][operator .][property x] [keyword when] [number 1][operator ..][number 3] [keyword then] [atom :low] [keyword else] [atom :high] [keyword end]
+27|

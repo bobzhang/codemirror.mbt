@@ -1,0 +1,9 @@
+1|[comment ; comment]
+2|[comment ;--] [comment block]
+3|[comment comment --;]
+4|[header [context]]
+5|[atom exten] [strong =>] [tag 100][number ,1],[def strong Answer]()
+6|[atom same] [strong =>] [tag n],[def strong Dial](SIP/[variable-3 ${EXTEN}],30)
+7|[atom include] [strong =>] [tag other]
+8|[strong #include extra.conf]
+9|[atom exten] [strong =] [tag bad]

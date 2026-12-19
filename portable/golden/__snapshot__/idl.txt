@@ -1,0 +1,8 @@
+1|[comment ; comment]
+2|[keyword pro] [variable hello], [variable x]
+3|  [builtin print], [string 'Hello ''world'''], [string "dq"]
+4|  [variable y] [operator =] [builtin sin]([variable x]) [operator +] [number 1.5e3] [operator -] [number 0x1F]
+5|  [keyword if] [variable x] [operator gt] [number 0] [operator and] [variable y] [operator ne] [number 2] [keyword then] [keyword begin]
+6|    [builtin plot], [variable x]
+7|  [keyword endif]
+8|[keyword end]

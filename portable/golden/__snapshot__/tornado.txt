@@ -1,0 +1,4 @@
+1|[tag bracket <][tag html][tag bracket >]
+2|[tag {%][keyword  if][string  ][string x][string  ][tag %}][tag <][tag b][tag >][tag {{][string  ][string n][string a][string m][string e][string  ][tag }}][tag </][tag b][tag >][tag {%][keyword  end][string  ][tag %}]
+3|[tag {#][keyword  comment][comment  ][tag #}]
+4|[tag <][tag p][tag  ][tag class][tag =][tag "a"][tag >][tag {{][keyword  escape][string (][string y][string )][string  ][tag }}][tag bracket </][tag p][tag bracket >]

@@ -1,0 +1,6 @@
+1|[tag bracket <][tag div][tag bracket >]
+2|[comment comment-open <%--][comment  comment ][comment comment-close --%>]
+3|<% [keyword if] ([variable x]) { %>
+4|  [tag bracket <][tag b][tag bracket >]<%[operator =] [variable name] [operator +] [string "s"] %>[tag bracket </][tag b][tag bracket >]
+5|<% } %>
+6|[tag bracket </][tag div][tag bracket >]

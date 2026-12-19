@@ -1,0 +1,10 @@
+1|[header Name:] foo
+2|[comment # comment]
+3|[atom %description]
+4|Text [def $RPM_BUILD_ROOT] [def ${X}]
+5|[keyword %if] [number 0][def %{?fedora}] [operator >=] [number 20]
+6|[keyword %ifarch] [number x86_64]
+7|[keyword %endif]
+8|[keyword %attr(][number 0755],root,root[keyword )] [def %{_bindir}]/foo
+9|[keyword %else]
+10|[number noarch]

@@ -1,0 +1,16 @@
+1|[comment # comment]
+2|[builtin .section] [builtin .text]
+3|.globl main
+4|[tag main:]
+5|  movl $[number 0x1F], %[variable-2 eax]
+6|  pushq %[variable-3 rbp]
+7|  [comment /* block]
+8|[comment   */] call printf
+9|  [builtin .ascii] [string "str\"ing"]
+10|x [tag =] [number 5]
+11|@ comment
+12|.syntax unified
+13|[tag start:]
+14|  mov r0, [comment #10]
+15|  ldr r1, [tag =label]
+16|  [variable bx] lr

@@ -1,0 +1,19 @@
+1|[comment /* Block comment]
+2|   [comment spanning lines */]
+3|[meta #include <stdio.h>]
+4|[meta #define MAX(a, b) ((a) > (b) ? (a) : (b))]
+5|[comment // line comment]
+6|[keyword typedef] [keyword struct] [def point] { [type int] [variable x]; [type float] [variable y]; } [type point_t];
+7|[keyword static] [keyword const] [type char] [type *][variable name] [operator =] [string "hello\n\"world\""];
+8|[type unsigned] [type long] [variable n] [operator =] [number 0x1Fu] [operator +] [number 017] [operator +] [number 3.5e-2f] [operator +] [string 'c'] [operator +] [string '\n'];
+9|[type int] [def main]([type int] [variable argc], [type char] [type *][type *][variable argv]) {
+10|  [keyword for] ([type int] [variable i] [operator =] [number 0]; [variable i] [operator <] [variable argc]; [operator ++][variable i]) {
+11|    [keyword if] ([variable argv][[variable i]] [operator ==] [atom NULL]) [keyword break];
+12|    [variable printf]([string "%d: %s\n"], [variable i], [variable argv][[variable i]]);
+13|  }
+14|  [keyword switch] ([variable argc]) { [keyword case] [number 1]: [keyword return] [number 0]; [keyword default]: [keyword goto] [variable end]; }
+15|[variable end]:
+16|  [keyword return] [keyword sizeof]([type point_t]) [operator >>] [number 1];
+17|}
+18|[type char] [type *][variable unterminated] [operator =] [string "oops]
+19|

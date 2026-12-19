@@ -1,0 +1,18 @@
+1|[comment // SCSS sample]
+2|[def @use] [string 'sass:math'];
+3|[variable-2 $primary]: [atom #3c4fe0] [keyword !default];
+4|[variable-2 $sizes]: ([atom small]: [number 12px], [atom large]: [number 24px]);
+5|[def @mixin] [variable callee center]([variable-2 $w]: [number 100%]) { [property display]: [atom flex]; [property width]: [variable-2 $w]; }
+6|[qualifier .card] {
+7|  [def @include] [variable callee center]([number 50%]);
+8|  [property color]: [variable callee darken]([variable-2 $primary], [number 10%]);
+9|  &:[variable-3 hover] { [property color]: [variable callee rgba]([number 0], [number 0], [number 0], [number .5]); }
+10|  &[tag __title] { [property font]: [atom bold] #{[variable callee math.div]([error 16px][error ,] [error 2])}[operator /][number 1.5] [string "Helvetica"], [atom sans-serif]; }
+11|  [comment /* block]
+12|[comment      comment */]
+13|  [def @each] [variable-2 $name], [variable-2 $size] [tag in] [variable-2 $sizes] { [qualifier .text-]#{[variable-2 $name]} { [property font-size]: [variable-2 $size]; } }
+14|  [def @if] [variable-2 $primary] == [tag blue] { [property border]: [number 1px] [atom solid]; } [def @else] { [property border]: [atom none]; }
+15|}
+16|%[tag placeholder] { [property margin]: [number 0] [atom auto]; }
+17|[qualifier .btn] { [def @extend] %[tag placeholder]; }
+18|

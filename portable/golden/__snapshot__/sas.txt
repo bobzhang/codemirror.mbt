@@ -1,0 +1,15 @@
+1|[comment /*] [comment block]
+2|[comment comment */]
+3|[comment * line comment;]
+4|[builtin data] [variable-2 work][number .]out;
+5|  [def set] [variable-2 in.]data;
+6|  x [operator =] [number 1.5e3]; y [operator =] [string '][string str'];
+7|  [def if] x [operator gt] [number 0] [def then] [def put] x;
+8|  [def format] d [variable date9.];
+9|[builtin run;]
+10|[builtin proc] [variable-2 print] [def data][operator =][def work][number .]out;
+11|[builtin run;]
+12|[builtin %macro] [variable-2 foo][operator (][atom a][operator )][atom ;]
+13|  [def %let] [atom b] [operator =] [variable &a;]
+14|[atom %mend;]
+15|[def libname] [atom x] [string '][string path'][atom ;]

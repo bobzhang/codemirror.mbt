@@ -1,0 +1,8 @@
+1|<div class="[tag {{][variable-2 cls][tag }}]">
+2|  [tag {{][keyword #each] [variable-2 items] [variable-2 as] |[variable-2 i]|[tag }}]<b>[tag {{][variable-2 i][tag }}]</b>[tag {{][keyword /each][tag }}]
+3|</div>
+4|[tag {{][keyword #if] [variable-2 a][tag }}]
+5|  [comment {{!][comment  ][comment c][comment o][comment m][comment m][comment e][comment n][comment t][comment  ][comment }}] [comment {{!--][comment  ][comment l][comment o][comment n][comment g][comment  ][comment --}}]
+6|  [tag {{][keyword >] [variable-2 partial] [variable-2 name][atom =][string "x"] [variable-2 n][atom =][number 1][tag }}]
+7|  [tag {{{]raw[tag }}}] [tag {{][keyword else][tag }}] [tag {{][keyword /if][tag }}]
+8|[tag {{][variable-2 foo.bar] [variable-2 baz] [atom true] [variable-2 null] [number 12][tag }}]

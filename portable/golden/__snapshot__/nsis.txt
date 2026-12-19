@@ -1,0 +1,15 @@
+1|[comment ; comment]
+2|[keyword !define] VER [string "1.0"]
+3|[keyword Name] [string "App ${VER}"]
+4|[keyword Section] [string "Main"] SEC[number 01]
+5|[keyword   SetOutPath] [variable $INSTDIR]
+6|[keyword   File] [operator /]r [string "*.*"]
+7|  [variable-2 ${If}] [variable $0] [operator ==] [number 1]
+8|[keyword     MessageBox] [atom MB_OK] [string 'hi']
+9|  [variable-2 ${EndIf}]
+10|[keyword SectionEnd]
+11|[comment /*][comment  block]
+12|[comment  comment */]
+13|[keyword Function] .onInit
+14|[keyword   StrCpy] [variable $0] [number 0x1]F
+15|[keyword FunctionEnd]

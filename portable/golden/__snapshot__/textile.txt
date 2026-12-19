@@ -1,0 +1,23 @@
+1|[header header-1 h1][header header-1 .][header header-1  Textile heading]
+2|
+3|p[attribute (class#id)]. A paragraph with [strong *][strong strong][strong *], [em _][em emphasis][em _], [strong **][strong bold][strong **], [em __][em italic][em __], [negative -][negative deleted][negative -], [positive +][positive inserted][positive +], [builtin ^][builtin sup][builtin ^] and [builtin ~][builtin sub][builtin ~].
+4|
+5|[bracket bq][bracket .][bracket  A block quote.]
+6|
+7|[variable-2 *][variable-2  bullet one]
+8|[variable-3 **][variable-3  nested bullet]
+9|[variable-2 #][variable-2  numbered]
+10|[variable-3 ##][variable-3  nested numbered]
+11|
+12|[link "link text":http://example.com] and [string !][string image.png][string (][string alt)][string !]
+13|
+14|[variable-3 operator |_.][variable-3 operator  Header ][variable-3 operator |_.][variable-3 operator  Other ][variable-3 operator |]
+15|[variable-3 |][variable-3  cell ][variable-3 |][variable-3  ][variable-3 atom @][variable-3 atom code][variable-3 atom @][variable-3  |]
+16|
+17|[atom bc][atom .][atom  block code]
+18|[atom   continued]
+19|
+20|[string-2 notextile][string-2 .][string-2  ][string-2 <][string-2 b>raw][string-2 <][string-2 /b>]
+21|
+22|[variable fn1][variable .][variable  Footnote text.][variable qualifier [1]]
+23|

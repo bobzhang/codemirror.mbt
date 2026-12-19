@@ -1,0 +1,14 @@
+1|[meta <!DOCTYPE html>]
+2|[tag bracket <][tag html][tag bracket >]
+3|[tag bracket <][tag head][tag bracket >][tag bracket <][tag title][tag bracket >]<%[operator =] [variable title] %>[tag bracket </][tag title][tag bracket >][tag bracket </][tag head][tag bracket >]
+4|[tag bracket <][tag body][tag bracket >]
+5|  [comment comment-open <%--][comment  server comment ][comment comment-close --%>]
+6|  <% [keyword for] ([keyword var] [def i] [operator =] [number 0]; [variable i] [operator <] [variable items].[variable length]; [variable i][operator ++]) { %>
+7|    [tag bracket <][tag li] [attribute class]=[string "item"][tag bracket >]<%[operator =] [variable items][[variable i]].[variable name] %>[tag bracket </][tag li][tag bracket >]
+8|  <% } %>
+9|  <%[meta @] [variable page] [variable language][operator =][string "java"] %>
+10|  [tag bracket <][tag script][tag bracket >][keyword var] [def y] [operator =] [string "]<%[operator =] [keyword value] %>[string ";][tag bracket </][tag script][tag bracket >]
+11|  [tag bracket <][tag p][tag bracket >]Plain [atom &amp;] text[tag bracket </][tag p][tag bracket >]
+12|[tag bracket </][tag body][tag bracket >]
+13|[tag bracket </][tag html][tag bracket >]
+14|

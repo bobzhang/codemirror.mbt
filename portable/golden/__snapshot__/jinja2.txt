@@ -1,0 +1,7 @@
+1|[comment {# comment #}]
+2|[tag {%][keyword  for][variable  ][variable i][variable t][variable e][variable m][keyword  in][variable  ][variable i][variable t][variable e][variable m][variable s][keyword  if][variable  ][variable i][variable t][variable e][variable m][variable .][variable o][variable k][variable  ][tag %}]
+3|  [tag {{][variable  ][variable i][variable t][variable e][variable m][variable .][variable n][variable a][variable m][variable e][operator |][variable u][variable p][variable p][variable e][variable r][variable  ][operator ~][variable  ][string "][string !][string "][variable  ][tag }}] [tag {{][variable  ][variable x][variable [][variable 0][variable ]][variable  ][operator +][variable  ][variable (][variable y][variable  ][operator *][number  2][variable )][variable  ][tag }}]
+4|[tag {%-][keyword  endfor][variable  ][tag %}]
+5|[tag #][keyword  if][variable  ][variable x][variable  ][operator =][operator =][number  1]
+6|[comment ## line comment]
+7|[tag {{][atom  true][keyword  and][number  1.5][variable  ][tag }}]

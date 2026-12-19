@@ -1,0 +1,9 @@
+1|[keyword syntax] = [string "proto3"];
+2|[comment // comment]
+3|[keyword message] [variable Foo] {
+4|  [keyword required] [keyword int32] [variable id] = [number 1] [[keyword default] = [number -0x1F]];
+5|  [keyword optional] [keyword string] [variable name] = [number 2];
+6|  [keyword repeated] [keyword double] [variable v] = [number 3.5e+2];
+7|  [keyword bytes] [variable b] = [string 'x''y'];
+8|}
+9|[keyword service] [variable S] { [keyword rpc] [variable Get]([variable Foo]) [keyword returns] ([variable Foo]); }

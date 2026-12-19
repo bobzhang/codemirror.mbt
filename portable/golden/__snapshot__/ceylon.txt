@@ -1,0 +1,23 @@
+1|[comment /* Java sample */]
+2|[keyword package] [variable com].[variable-2 example].[variable-2 demo];
+3|[keyword import] [variable java].[variable-2 util].[operator *];
+4|[meta @FunctionalInterface]
+5|[variable public] [keyword interface] [type Shape] { [variable double] [variable area](); }
+6|[variable public] [builtin final] [keyword class] [type Circle] [variable implements] [type Shape], [type Comparable][operator <][type Circle][operator >] {
+7|  [variable private] [variable static] [builtin final] [variable long] [type SERIAL] [operator =] [number 0][variable x1FL];
+8|  [variable private] [builtin final] [variable double] [variable r];
+9|  [comment /** Javadoc with {@link Shape} */]
+10|  [variable public] [type Circle]([variable double] [variable r]) { [keyword this].[variable-2 r] [operator =] [variable r]; }
+11|  [meta @Override] [variable public] [variable double] [variable area]() { [keyword return] [type Math].[variable-2 PI] [operator *] [variable r] [operator *] [variable r]; }
+12|  [variable public] [variable int] [variable compareTo]([type Circle] [variable o]) { [keyword return] [type Double].[variable-2 compare]([variable r], [variable o].[variable-2 r]); }
+13|  [variable public] [variable static] [keyword void] [variable main]([type String]... [variable-2 args]) [builtin throws] [type Exception] {
+14|    [variable var] [variable list] [operator =] [keyword new] [type ArrayList][operator <][type Circle][operator >]([type List].[keyword of]([keyword new] [type Circle]([number 1].[number 5][variable e2]), [keyword new] [type Circle](.[number 5])));
+15|    [variable char] [variable c] [operator =] [atom '][variable \u0041][atom '];
+16|    [type String] [variable text] [operator =] [string """]
+17|        [string text block "quoted"]
+18|        [string """];
+19|    [variable synchronized] ([variable list]) { [variable list].[variable-2 sort]([atom null]); }
+20|    [keyword switch] ([variable args].[variable-2 length]) { [keyword case] [number 0] [operator ->] [type System].[keyword out].[variable-2 println]([string "none"]); [builtin default] [operator ->] {} }
+21|  }
+22|}
+23|

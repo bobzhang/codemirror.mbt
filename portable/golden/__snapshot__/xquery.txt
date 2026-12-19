@@ -1,0 +1,15 @@
+1|[keyword xquery] [keyword version] [string "3.1"][variable ;]
+2|[comment (: XQuery sample (: nested :) comment :)]
+3|[keyword declare] [keyword namespace] [variable ex] [keyword =] [string "http://example.com/ns"][variable ;]
+4|[keyword declare] [keyword variable] [variable $limit] [keyword as] [atom xs:integer] [keyword :=] [atom 10][variable ;]
+5|[keyword declare] [keyword function] [variable def local:greet]([variable $name] [keyword as] [atom xs:string]) [keyword as] [atom xs:string] {
+6|  [variable def concat]([string "Hello, "], [variable $name], [string "!"])
+7|}[variable ;]
+8|[keyword for] [variable $b] [keyword in] [variable def doc]([string "books.xml"])[keyword /][keyword /][variable book][[variable @available] [keyword =] [string 'true']]
+9|[keyword let] [variable $p] [keyword :=] [atom xs:decimal]([variable $b][keyword /][variable price])
+10|[keyword where] [variable $p] [keyword >] [atom 1.5][variable e1] [keyword and] [keyword not]([keyword empty]([variable $b][keyword /][variable title]))
+11|[keyword order] [keyword by] [variable $p] [keyword descending]
+12|[keyword return]
+13|  [tag <result ][attribute id]=[string "{ $b/@id }"][tag >]{ [variable def local:greet]([variable def string]([variable $b][keyword /][variable title])) }[tag </result>],
+14|[keyword map] { [variable "a":] [atom 1], [variable "b":] [[atom 1], [atom 2], [atom 3]] }
+15|

@@ -1,0 +1,46 @@
+1|[comment // comment]
+2|[def @import] [string 'foo']
+3|[comment /* block]
+4|[comment    comment */]
+5|[variable-2 $color] [operator =] [atom #fff]
+6|[variable-2 $map] [operator =] { [atom a]: [number 1], [atom b]: [number 2] }
+7|[tag body]
+8|  [property font] [number 14px][operator /][number 1.5] [string Helvetica], [atom sans-serif]
+9|  [property color] [variable-2 $color] [keyword !important]
+10|  [property background] [atom url]([string img.png])
+11|  [variable-3 &]:[variable-3 hover]
+12|    [property color] [keyword red]
+13|  [variable-3 &][qualifier __elem]
+14|    [property margin] [number 0] [atom auto]
+15|  [qualifier .item], [builtin #main] [operator >] [tag a]
+16|    [property padding]: [number 10px] [number 2em]
+17|    [meta -webkit-][property border-radius] [number 3px]
+18|  [tag a][qualifier .b]
+19|    [property width] [keyword calc]([number 10][number 0%] [operator -] [number 10px])
+20|[def @media] [attribute screen] [keyword and] ([property max-width]: [number 60][number 0px])
+21|  [tag div]
+22|    [property display] [atom none]
+23|[def @keyframes] [variable-2 spin]
+24|  [number 0%]
+25|    [property opacity] [number 0]
+26|  [number 10][number 0%]
+27|    [property opacity] [number 1]
+28|[keyword mixin]([variable-2 args][operator ...])
+29|  [keyword if] [variable-2 args] [operator is] [operator defined]
+30|    [property border] [variable-2 args]
+31|  [keyword else]
+32|    [keyword return] [atom null]
+33|[keyword +block-mix]()
+34|  [property color]: [keyword blue]
+35|[qualifier .foo]
+36|  [def @extend] [qualifier .bar]
+37|  {[variable-2 $prop]} [number 1px]
+38|  [variable-2 a] [operator =] [tag b] [keyword if] [variable-2 c]
+39|  [variable-2 i] [operator =] [number 0]
+40|[tag table]
+41|  [property border-collapse] [atom collapse]
+42|[tag input][[atom type][operator =][atom text]]
+43|  [property color]: [keyword rgba]([number 0], [number 0], [number 0], [number .5])
+44|[def @font-face]
+45|  [property font-family] [string Foo]
+46|  [property src] [atom url]([string "foo.woff"])

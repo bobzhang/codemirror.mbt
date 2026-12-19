@@ -1,0 +1,15 @@
+1|[keyword package] [variable main]
+2|
+3|[keyword import] [string "fmt"]
+4|
+5|[comment // comment]
+6|[keyword func] [variable main]() {
+7|	[variable x] :[operator =] [][keyword int]{[number 1], [number 0x1F], [number 017], [number 3.5e2], [number .5]}
+8|	[keyword switch] [variable y] :[operator =] [variable x][[number 0]]; [variable y] {
+9|	[keyword case] [number 1]:
+10|		[variable fmt][number .][variable Println]([string `raw]
+11|[string string`], [string 'c'], [string "s\""])
+12|	[keyword default]:
+13|		[comment /* block */] [keyword return]
+14|	}
+15|}

@@ -1,0 +1,8 @@
+1|[comment # build file]
+2|[variable-2 -cp] src
+3|[variable-2 -main] Main
+4|[keyword a --next]
+5|[keyword c -D] debug
+6|[variable-2 -js] [string 'out file.js']
+7|[keyword a --macro] include([string 'pkg'])
+8|[variable-2 -lib] [string 'unterminated]

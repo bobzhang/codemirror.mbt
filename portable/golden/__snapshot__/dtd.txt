@@ -1,0 +1,8 @@
+1|[meta <?][meta xml version="1.0"?>]
+2|[comment <!-- comment -->]
+3|[keyword <!DOCTYPE] [tag note] [
+4|[keyword <!ELEMENT] [tag note] ([tag to],[tag from],[tag heading]?,[tag body]+)>
+5|[keyword <!ATTLIST] [tag note] [tag id] [tag CDATA] [atom #REQUIRED]>
+6|[keyword <!ENTITY] [number %] [tag ent] [string "value"]>
+7|]>
+8|>

@@ -1,0 +1,8 @@
+1|[variable Object] subclass[operator :] [string-2 #Foo]
+2|  instanceVariableNames[operator :] [string 'a b']
+3|[comment "comment"]
+4|[variable foo][operator :] [variable x]
+5|  [operator |] [variable t] u [operator |]
+6|  [variable t] [operator :=] [variable x] [operator +] [number 3][operator .]
+7|  [operator ^][bracket [][operator :][variable y] [operator |] [variable y] [operator *] [number 2][bracket ]] value[operator :] [string-2 $a][operator ;] yourself[operator .]
+8|  [meta #][bracket (][number 1] [number 2] [string-2 #sym] [string-2 #'quoted'][bracket )]

@@ -1,0 +1,19 @@
+1|[comment # syntax=docker/dockerfile:1]
+2|[keyword FROM] node:20-alpine [keyword AS] build
+3|[keyword ARG] VERSION=1.0
+4|[keyword ENV] NODE_ENV=production \
+5|    PORT=8080
+6|[keyword WORKDIR] /app
+7|[keyword COPY] --chown=node:node package*.json ./
+8|[keyword RUN] npm ci && \
+9|    npm run build # trailing comment
+10|[keyword RUN] [[string "sh"], [string "-c"], [string "echo $PORT"]]
+11|[keyword EXPOSE] [number 8080]/tcp
+12|[keyword HEALTHCHECK] --interval=30s CMD curl -f http://localhost:8080/ || exit 1
+13|[keyword FROM] scratch
+14|[keyword COPY] --from=build /app/dist /dist
+15|[keyword LABEL] maintainer=[string "][string s][string o][string m][string e][string o][string n][string e][string "] version=[string "$VERSION"]
+16|[keyword ENTRYPOINT] [[string "/dist/server"]]
+17|[keyword CMD] [[string "--port"], [string "8080"]]
+18|[keyword onbuild] run echo lowercase
+19|

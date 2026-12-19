@@ -1,0 +1,209 @@
+1|[comment // Headless run of the test pages, for CI (needs `playwright` and a built]
+2|[comment // bundle; upstream CodeMirror 5 checked out in .repos/codemirror5).]
+3|[comment //]
+4|[comment //  1. The upstream test suite on test/baseline.html (upstream itself),]
+5|[comment //     test/native.html (native modes and addons) and test/index.html]
+6|[comment //     (upstream JS modes/addons on the MoonBit core). The port's pages may]
+7|[comment //     only fail tests that upstream also fails in the same browser.]
+8|[comment //  2. The addon scenarios of test/addon_cases.js, on native.html and on]
+9|[comment //     baseline.html (with upstream's addon scripts); the transcripts must]
+10|[comment //     match. Mismatching cases are retried once on fresh pages, since a few]
+11|[comment //     depend on timers.]
+12|[comment //  3. Build the release Pages demo and exercise its editable examples.]
+13|[keyword import] { [def chromium] } [keyword from] [string "playwright"]
+14|[keyword import] { [def existsSync] } [keyword from] [string "node:fs"]
+15|[keyword import] { [def execFileSync], [def spawn] } [keyword from] [string "node:child_process"]
+16|[keyword import] { [def readdir] } [keyword from] [string "node:fs/promises"]
+17|[keyword import] { [def checkPagesDemo] } [keyword from] [string "./pages.test.mjs"]
+18|
+19|[comment // The test pages load the debug bundle; build it, so they never run a stale one.]
+20|[variable execFileSync]([string "moon"], [[string "build"], [string "--target"], [string "js"]], { [property stdio]: [string "inherit"] })
+21|[variable execFileSync]([string "./site/build.sh"], { [property stdio]: [string "inherit"] })
+22|[keyword const] [def port] [operator =] [number 8765]
+23|[keyword const] [def base] [operator =] [string-2 `http://localhost:${][variable port][string-2 }][string-2 /test/`]
+24|[keyword const] [def server] [operator =] [variable spawn]([string "python3"], [[string "-m"], [string "http.server"], [variable String]([variable port])], { [property stdio]: [string "ignore"] })
+25|[keyword const] [def sleep] [operator =] [def ms] [operator =>] [keyword new] [variable Promise]([def r] [operator =>] [variable setTimeout]([variable-2 r], [variable-2 ms]))
+26|[keyword await] [variable sleep]([number 1500])
+27|[comment // PW_CHANNEL=chrome uses an installed Chrome instead of Playwright's Chromium.]
+28|[keyword const] [def browser] [operator =] [keyword await] [variable chromium].[property launch]([variable process].[property env].[property PW_CHANNEL] [operator ?] { [property channel]: [variable process].[property env].[property PW_CHANNEL] } : {})
+29|[keyword let] [def ok] [operator =] [atom true]
+30|
+31|[keyword async] [keyword function] [def newPage]([def url]) {
+32|  [keyword const] [def page] [operator =] [keyword await] [variable browser].[property newPage]({ [property viewport]: { [property width]: [number 1280], [property height]: [number 1000] } })
+33|  [variable-2 page].[property on]([string "pageerror"], [def e] [operator =>] [variable console].[property log]([string-2 `  [${][variable-2 url][string-2 }][string-2 ] page error: ${][variable-2 e].[property message][string-2 }][string-2 `]))
+34|  [keyword await] [variable-2 page].[property goto]([variable base] [operator +] [variable-2 url])
+35|  [keyword return] [variable-2 page]
+36|}
+37|
+38|[keyword async] [keyword function] [def suite]([def name]) {
+39|  [keyword const] [def page] [operator =] [keyword await] [variable newPage]([variable-2 name])
+40|  [keyword await] [variable-2 page].[property waitForFunction](() [operator =>] [variable window].[property done] [operator ===] [atom true], [atom null], { [property timeout]: [number 15] [operator *] [number 60] [operator *] [number 1000], [property polling]: [number 1000] })
+41|  [keyword const] [def r] [operator =] [keyword await] [variable-2 page].[property evaluate](() [operator =>] ({
+42|    [property status]: [variable document].[property getElementById]([string "status"]).[property textContent],
+43|    [property total]: [variable tests].[property length],
+44|    [property failures]: [[meta ...][variable document].[property querySelectorAll]([string "#output dt"])]
+45|      .[property filter]([def dt] [operator =>] [string-2 /fail|error/].[property test]([variable-2 dt].[property className])).[property map]([def dt] [operator =>] [variable-2 dt].[property textContent])
+46|  }))
+47|  [keyword await] [variable-2 page].[property close]()
+48|  [variable console].[property log]([string-2 `${][variable-2 name][string-2 }][string-2 : ${][variable-2 r].[property total][string-2 }] [string-2 tests, ${][variable-2 r].[property status][string-2 }][string-2 `])
+49|  [keyword for] ([keyword const] [def f] [keyword of] [variable-2 r].[property failures]) [variable console].[property log]([string-2 `  failed: ${][variable-2 f][string-2 }][string-2 `])
+50|  [keyword return] [variable-2 r]
+51|}
+52|
+53|[keyword const] [def baseline] [operator =] [keyword await] [variable suite]([string "baseline.html"])
+54|[keyword for] ([keyword const] [def name] [keyword of] [[string "native.html"], [string "index.html"]]) {
+55|  [keyword const] [def r] [operator =] [keyword await] [variable suite]([variable-2 name])
+56|  [keyword const] [def extra] [operator =] [variable-2 r].[property failures].[property filter]([def f] [operator =>] [operator !][variable baseline].[property failures].[property includes]([variable-2 f]))
+57|  [keyword if] ([variable-2 r].[property total] [operator !=] [variable baseline].[property total]) { [variable console].[property log]([string-2 `  ${][variable-2 name][string-2 }][string-2 : ran ${][variable-2 r].[property total][string-2 }] [string-2 tests, baseline ran ${][variable baseline].[property total][string-2 }][string-2 `]); [variable ok] [operator =] [atom false] }
+58|  [keyword if] ([variable-2 extra].[property length]) { [variable console].[property log]([string-2 `  ${][variable-2 name][string-2 }][string-2 : failures not in baseline: ${][variable-2 extra].[property join]([string ", "])[string-2 }][string-2 `]); [variable ok] [operator =] [atom false] }
+59|}
+60|
+61|[keyword const] [def modeFixtures] [operator =] ([keyword await] [variable readdir]([keyword new] [variable URL]([string "./portable_modes/"], [keyword import].[property meta].[property url])))
+62|  .[property filter]([def file] [operator =>] [variable-2 file].[property endsWith]([string ".js"])).[property sort]().[property map]([def file] [operator =>] [string "portable_modes/"] [operator +] [variable-2 file])
+63|
+64|[keyword async] [keyword function] [def addonTranscript]([def url], [def names]) {
+65|  [comment // The hash filter keeps the page's own test suite from running.]
+66|  [keyword const] [def page] [operator =] [keyword await] [variable newPage]([variable-2 url] [operator +] [string "#__none__"])
+67|  [keyword const] [def results] [operator =] [keyword await] [variable-2 page].[property evaluate]([keyword async] ({[def names], [def modeFixtures]}) [operator =>] {
+68|    [keyword for] ([keyword const] [def f] [keyword of] [[string "compare_tokens.js"], [string "addon_cases.js"], [string "command_cases.js"], [meta ...][variable-2 modeFixtures]])
+69|      ([number 0], [variable eval])([keyword await] ([keyword await] [variable fetch]([string "/test/"] [operator +] [variable-2 f] [operator +] [string "?"] [operator +] [variable Date].[property now]())).[property text]())
+70|    [keyword if] ([variable location].[property pathname].[property endsWith]([string "baseline.html"])) [keyword await] [variable loadUpstream]([variable ADDON_UPSTREAM])
+71|    [keyword return] [variable runAddonCaseResults]([variable-2 names])
+72|  }, {[property names], [property modeFixtures]})
+73|  [keyword await] [variable-2 page].[property close]()
+74|  [keyword return] [keyword new] [variable Map]([variable-2 results].[property map]([def row] [operator =>] [[variable-2 row].[property name], [variable-2 row]]))
+75|}
+76|
+77|[keyword let] [def native] [operator =] [keyword await] [variable addonTranscript]([string "native.html"])
+78|[keyword let] [def upstream] [operator =] [keyword await] [variable addonTranscript]([string "baseline.html"])
+79|[keyword function] [def differs]([def name]) {
+80|  [keyword const] [def a] [operator =] [variable native].[property get]([variable-2 name]), [def b] [operator =] [variable upstream].[property get]([variable-2 name])
+81|  [keyword return] [operator !][variable-2 a] [operator ||] [operator !][variable-2 b] [operator ||] [variable-2 a].[property error] [operator !==] [atom undefined] [operator ||] [variable-2 b].[property error] [operator !==] [atom undefined] [operator ||] [variable-2 a].[property output] [operator !==] [variable-2 b].[property output]
+82|}
+83|[keyword function] [def describe]([def row]) {
+84|  [keyword if] ([operator !][variable-2 row]) [keyword return] [string "(missing)"]
+85|  [keyword return] ([variable-2 row].[property error] [operator ===] [atom undefined] [operator ?] [variable-2 row].[property output] : [string "ERROR "] [operator +] [variable-2 row].[property error]).[property slice]([number 0], [number 2000])
+86|}
+87|[keyword let] [def diff] [operator =] [[meta ...][keyword new] [variable Set]([[meta ...][variable upstream].[property keys](), [meta ...][variable native].[property keys]()])].[property filter]([variable differs])
+88|[variable console].[property log]([string-2 `addon cases: ${][variable upstream].[property size][string-2 }] [string-2 on baseline, ${][variable native].[property size][string-2 }] [string-2 native, ${][variable diff].[property length][string-2 }] [string-2 differing`])
+89|[keyword if] ([variable diff].[property length]) {
+90|  [variable console].[property log]([string-2 `  retrying: ${][variable diff].[property join]([string ", "])[string-2 }][string-2 `])
+91|  [variable native] [operator =] [keyword await] [variable addonTranscript]([string "native.html"], [variable diff])
+92|  [variable upstream] [operator =] [keyword await] [variable addonTranscript]([string "baseline.html"], [variable diff])
+93|  [variable diff] [operator =] [variable diff].[property filter]([variable differs])
+94|  [keyword for] ([keyword const] [def k] [keyword of] [variable diff]) {
+95|    [variable console].[property log]([string-2 `  native  : ${][variable describe]([variable native].[property get]([variable-2 k]))[string-2 }][string-2 `])
+96|    [variable console].[property log]([string-2 `  upstream: ${][variable describe]([variable upstream].[property get]([variable-2 k]))[string-2 }][string-2 `])
+97|    [variable ok] [operator =] [atom false]
+98|  }
+99|}
+100|[keyword if] ([variable native].[property size] [operator ==] [number 0]) [variable ok] [operator =] [atom false]
+101|
+102|[comment // JS Slim can pass a negative cursor to a MoonBit mode on tab-indented lines.]
+103|[keyword const] [def mixedPage] [operator =] [keyword await] [variable newPage]([string "native.html#__none__"])
+104|[keyword for] ([keyword const] [def name] [keyword of] [[string "markdown"], [string "slim"]])
+105|  [keyword await] [variable mixedPage].[property addScriptTag]({[property url]: [string "/.repos/codemirror5/mode/"] [operator +] [variable-2 name] [operator +] [string "/"] [operator +] [variable-2 name] [operator +] [string ".js"]})
+106|[keyword await] [variable mixedPage].[property evaluate](() [operator =>] {
+107|  [keyword for] ([keyword const] [def lines] [keyword of] [[[string "css:"], [string "    a"], [string "\tx"]], [[string "markdown:"], [string "    ~~~cmake"], [string "\tmessage(1)"]]]) {
+108|    [keyword const] [def mode] [operator =] [variable CodeMirror].[property getMode]({[property tabSize]: [number 4], [property indentUnit]: [number 2]}, [string "slim"])
+109|    [keyword const] [def state] [operator =] [variable CodeMirror].[property startState]([variable-2 mode])
+110|    [keyword for] ([keyword const] [def line] [keyword of] [variable-2 lines]) {
+111|      [keyword const] [def stream] [operator =] [keyword new] [variable CodeMirror].[property StringStream]([variable-2 line], [number 4])
+112|      [keyword while] ([operator !][variable-2 stream].[property eol]()) {
+113|        [variable-2 mode].[property token]([variable-2 stream], [variable-2 state])
+114|        [keyword if] ([variable-2 stream].[property pos] [operator <=] [variable-2 stream].[property start] [operator ||] [variable-2 stream].[property pos] [operator >] [variable-2 line].[property length])
+115|          [keyword throw] [keyword new] [variable Error]([string "JS Slim returned an invalid token range on "] [operator +] [variable-2 line])
+116|        [variable-2 stream].[property start] [operator =] [variable-2 stream].[property pos]
+117|      }
+118|    }
+119|  }
+120|})
+121|[keyword await] [variable mixedPage].[property close]()
+122|
+123|[comment // A JS caller can leave start behind the buffer after advancing pos to zero.]
+124|[comment // The native overlay rewinds to start before invoking Brainfuck.]
+125|[keyword const] [def overlayPage] [operator =] [keyword await] [variable newPage]([string "native.html#__none__"])
+126|[keyword await] [variable overlayPage].[property evaluate](() [operator =>] {
+127|  [keyword const] [def mode] [operator =] [variable CodeMirror].[property overlayMode]([variable CodeMirror].[property getMode]({}, [string "text/plain"]),
+128|    [variable CodeMirror].[property getMode]({}, [string "brainfuck"]))
+129|  [keyword const] [def stream] [operator =] [keyword new] [variable CodeMirror].[property StringStream]([string "+"], [number 4])
+130|  [variable-2 stream].[property start] [operator =] [operator -][number 1]
+131|  [keyword const] [def style] [operator =] [variable-2 mode].[property token]([variable-2 stream], [variable CodeMirror].[property startState]([variable-2 mode]))
+132|  [keyword if] ([variable-2 style] [operator !==] [string "keyword"] [operator ||] [variable-2 stream].[property pos] [operator !==] [number 1]) [keyword throw] [keyword new] [variable Error]([string "Invalid overlay span"])
+133|})
+134|[keyword await] [variable overlayPage].[property close]()
+135|
+136|[keyword try] {
+137|  [keyword const] [def demo] [operator =] [keyword await] [variable newPage]([variable existsSync]([string "editor/moon.mod"]) [operator ?] [string "../editor/demo/index.html?workspace"] : [string "../demo/index.html"])
+138|  [keyword await] [variable-2 demo].[property locator]([string "#editor .CodeMirror"]).[property waitFor]()
+139|  [keyword await] [variable-2 demo].[property close]()
+140|  [keyword await] [variable checkPagesDemo]([variable browser], [keyword new] [variable URL]([string "../_site/"], [variable base]).[property href])
+141|  [variable console].[property log]([string "GitHub Pages demo: OK"])
+142|} [keyword catch] ([def error]) {
+143|  [variable console].[property error]([variable-2 error])
+144|  [variable ok] [operator =] [atom false]
+145|}
+146|
+147|[keyword await] [variable browser].[property close]()
+148|[variable server].[property kill]()
+149|[variable console].[property log]([variable ok] [operator ?] [string "OK"] : [string "FAILED"])
+150|[variable process].[property exit]([variable ok] [operator ?] [number 0] : [number 1])
+151|
+152|[comment // Tokenizes sample texts with every given MIME type and returns a compact]
+153|[comment // transcript, for comparing native modes against upstream (test/baseline.html).]
+154|[variable window].[property tokenTranscript] [operator =] [keyword function]([def mimes], [def text]) {
+155|  [keyword var] [def out] [operator =] []
+156|  [keyword for] ([keyword var] [def mi] [operator =] [number 0]; [variable-2 mi] [operator <] [variable-2 mimes].[property length]; [variable-2 mi][operator ++]) {
+157|    [keyword var] [def mode] [operator =] [variable CodeMirror].[property getMode]({[property indentUnit]: [number 2], [property tabSize]: [number 4]}, [variable-2 mimes][[variable-2 mi]])
+158|    [keyword var] [def state] [operator =] [variable CodeMirror].[property startState]([variable-2 mode])
+159|    [keyword var] [def lines] [operator =] [variable-2 text].[property split]([string "\n"])
+160|    [variable-2 out].[property push]([string "## "] [operator +] [variable-2 mimes][[variable-2 mi]])
+161|    [keyword for] ([keyword var] [def i] [operator =] [number 0]; [variable-2 i] [operator <] [variable-2 lines].[property length]; [variable-2 i][operator ++]) {
+162|      [keyword var] [def line] [operator =] [variable-2 lines][[variable-2 i]], [def toks] [operator =] []
+163|      [keyword if] ([variable-2 line] [operator ==] [string ""] [operator &&] [variable-2 mode].[property blankLine]) [variable-2 mode].[property blankLine]([variable-2 state])
+164|      [keyword var] [def stream] [operator =] [keyword new] [variable CodeMirror].[property StringStream]([variable-2 line], [number 4], {[property lookAhead]: [keyword function]([def n]) { [keyword return] [variable-2 lines][[variable-2 i] [operator +] [variable-2 n]] }})
+165|      [keyword while] ([operator !][variable-2 stream].[property eol]()) {
+166|        [keyword var] [def style] [operator =] [variable-2 mode].[property token]([variable-2 stream], [variable-2 state])
+167|        [variable-2 toks].[property push]([variable-2 stream].[property current]() [operator +] [string "|"] [operator +] [variable-2 style])
+168|        [variable-2 stream].[property start] [operator =] [variable-2 stream].[property pos]
+169|      }
+170|      [keyword var] [def ind] [operator =] [variable-2 mode].[property indent] [operator ?] [variable-2 mode].[property indent]([variable-2 state], [string ""], [string ""]) : [atom null]
+171|      [keyword var] [def next] [operator =] ([variable-2 lines][[variable-2 i] [operator +] [number 1]] [operator ||] [string ""]).[property replace]([string-2 /^\s+/], [string ""])
+172|      [keyword var] [def ind2] [operator =] [variable-2 mode].[property indent] [operator &&] [variable-2 next] [operator ?] [variable-2 mode].[property indent]([variable-2 state], [variable-2 next], [variable-2 lines][[variable-2 i] [operator +] [number 1]]) : [atom null]
+173|      [variable-2 out].[property push]([variable-2 toks].[property join]([string " "]) [operator +] [string "  @"] [operator +] ([variable-2 ind] [operator ===] [variable CodeMirror].[property Pass] [operator ?] [string "P"] : [variable-2 ind]) [operator +] [string "/"] [operator +] ([variable-2 ind2] [operator ===] [variable CodeMirror].[property Pass] [operator ?] [string "P"] : [variable-2 ind2]))
+174|    }
+175|  }
+176|  [keyword return] [variable-2 out].[property join]([string "\n"])
+177|}
+178|
+179|[comment // Load upstream scripts (paths relative to .repos/codemirror5/), in order.]
+180|[variable window].[property loadUpstream] [operator =] [keyword async] [keyword function]([def paths]) {
+181|  [keyword for] ([keyword const] [def p] [keyword of] [variable-2 paths]) {
+182|    [keyword await] [keyword new] [variable Promise](([def resolve], [def reject]) [operator =>] {
+183|      [keyword const] [def s] [operator =] [variable document].[property createElement]([string "script"])
+184|      [variable-2 s].[property src] [operator =] [string "/.repos/codemirror5/"] [operator +] [variable-2 p]
+185|      [variable-2 s].[property onload] [operator =] [variable-2 resolve]
+186|      [variable-2 s].[property onerror] [operator =] [variable-2 reject]
+187|      [variable document].[property head].[property appendChild]([variable-2 s])
+188|    })
+189|  }
+190|}
+191|
+192|[comment // Compare a transcript with one saved under `key` (by the other page).]
+193|[variable window].[property diffTranscript] [operator =] [keyword function]([def key], [def t]) {
+194|  [keyword const] [def saved] [operator =] [variable localStorage].[property getItem]([variable-2 key])
+195|  [keyword if] ([variable-2 saved] [operator ==] [atom null]) { [variable localStorage].[property setItem]([variable-2 key], [variable-2 t]); [keyword return] [string "saved "] [operator +] [variable-2 t].[property length] }
+196|  [variable localStorage].[property removeItem]([variable-2 key])
+197|  [keyword const] [def a] [operator =] [variable-2 t].[property replace]([string-2 /\|undefined/g], [string "|null"]).[property split]([string "\n"]), [def b] [operator =] [variable-2 saved].[property replace]([string-2 /\|undefined/g], [string "|null"]).[property split]([string "\n"])
+198|  [keyword const] [def diffs] [operator =] []
+199|  [keyword for] ([keyword let] [def i] [operator =] [number 0]; [variable-2 i] [operator <] [variable Math].[property max]([variable-2 a].[property length], [variable-2 b].[property length]); [variable-2 i][operator ++])
+200|    [keyword if] ([variable-2 a][[variable-2 i]] [operator !==] [variable-2 b][[variable-2 i]]) [variable-2 diffs].[property push]([string "this : "] [operator +] [variable-2 a][[variable-2 i]] [operator +] [string "\nsaved: "] [operator +] [variable-2 b][[variable-2 i]])
+201|  [keyword return] [variable-2 diffs].[property length] [operator ?] [variable-2 diffs].[property length] [operator +] [string " diffs\n"] [operator +] [variable-2 diffs].[property slice]([number 0], [number 5]).[property join]([string "\n\n"]) : [string "identical ("] [operator +] [variable-2 a].[property length] [operator +] [string " lines)"]
+202|}
+203|
+204|[comment // items: [spec, sampleKey] pairs.]
+205|[variable window].[property transcriptOf] [operator =] [keyword function]([def items]) {
+206|  [keyword return] [variable-2 items].[property map](([[def spec], [def key]]) [operator =>] [variable tokenTranscript]([[variable-2 spec]], [variable SAMPLES][[variable-2 key]])).[property join]([string "\n"])
+207|}
+208|
+209|

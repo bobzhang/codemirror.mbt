@@ -1,0 +1,12 @@
+1|{
+2|  [string property "name"]: [string "demo"],
+3|  [string property "version"]: [string "1.0.0"],
+4|  [string property "private"]: [atom true],
+5|  [string property "count"]: [number 42],
+6|  [string property "ratio"]: [operator -][number 1.5e-3],
+7|  [string property "nothing"]: [atom null],
+8|  [string property "tags"]: [[string "a"], [string "b\n\"c\""], [string "\u00e9"]],
+9|  [string property "nested"]: { [string property "deep"]: { [string property "array"]: [[number 1], [number 2], [[number 3], {}]] } },
+10|  [string property "empty"]: []
+11|}
+12|

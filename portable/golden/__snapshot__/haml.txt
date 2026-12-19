@@ -1,0 +1,20 @@
+1|[tag !!! 5]
+2|[tag %html]{[atom lang:] [string "en"]}
+3|  [tag %head]
+4|    [tag %title=] [variable-2 @title]
+5|    :css
+6|      body { color: red; }
+7|  [tag %body]
+8|    [comment -# silent comment]
+9|    [comment / html comment]
+10|    [attribute #main.container]{[atom data:] {[atom id:] [number 42]}}
+11|      [tag %h1][attribute .title] Hello #{@name}!
+12|      [operator -] [variable-2 @items][operator .][property each] [keyword do] |[def item]|
+13|        [tag %li=] [variable link_to] [variable item][operator .][property name], [variable item_path]([variable item])
+14|      [operator =] [variable render] [atom partial:] [string 'footer']
+15|      [tag %p]{[atom class:] [string 'note'], [atom id:] [string "n1"]} Text with [atom &amp;] entity
+16|      :javascript
+17|        var x = 1;
+18|      [tag %a]([variable href][operator =][string "/x"] [variable title][operator =][string 'y']) Link
+19|      \= escaped equals
+20|

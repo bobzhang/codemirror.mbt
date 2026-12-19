@@ -1,0 +1,8 @@
+1|[comment # comment]
+2|[def cmake_minimum_required][bracket (]VERSION [number 3].[number 10][bracket )]
+3|[def project ][bracket (]Foo[bracket )]
+4|[def set][bracket (]VAR [string "a ][variable-2 ${B}] [string \$c"] [string 'q'][bracket )]
+5|[def if][bracket (][variable-2 ${X}] STREQUAL [string "multi]
+6|[string line"][bracket )]
+7|  [def message][bracket (][variable-2 $ENV]{HOME} [number 42][bracket )]
+8|[def endif][bracket (][bracket )]

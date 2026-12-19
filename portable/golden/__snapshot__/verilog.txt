@@ -1,0 +1,11 @@
+1|[keyword module] [variable foo] [def #][bracket (][keyword parameter] [variable W] [meta =] [number 8][bracket )] [bracket (][keyword input] [keyword wire] [bracket [][variable W][meta -][number 1]:[number 0][bracket ]] [variable a], [keyword output] [keyword reg] [variable b][bracket )];
+2|  [def `define] [variable X] [number 1]
+3|  [def `ifdef] [variable X]
+4|  [keyword always] [def @][bracket (][keyword posedge] [variable clk][bracket )] [keyword begin]
+5|    [variable b] [meta <=] [number 8'hFF] [meta +] [number 4'b1010] [meta +] [number 3.5e2];
+6|    [meta $display][bracket (][string "%d"], [variable a][bracket )];
+7|  [keyword end]
+8|  [def `endif]
+9|  [def `uvm_object_utils_begin][bracket (][variable foo][bracket )]
+10|  [def `uvm_object_utils_end]
+11|[keyword endmodule]

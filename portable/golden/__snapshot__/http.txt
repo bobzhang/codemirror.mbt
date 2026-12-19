@@ -1,0 +1,9 @@
+1|[keyword POST] [string-2 /path?q=1] [keyword HTTP/1.1]
+2|[atom Host:][string  example.com]
+3|[string   continued]
+4|[error bad header]
+5|[atom Content-Type:][string  text/plain]
+6|
+7|body text here
+8|HTTP/1.1 404 Not Found
+9|X: y

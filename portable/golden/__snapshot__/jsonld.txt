@@ -1,0 +1,13 @@
+1|{
+2|  [meta "@context"]: {
+3|    [meta "@vocab"]: [string "http://schema.org/"],
+4|    [property "name"]: [string "http://schema.org/name"],
+5|    [property "knows"]: { [meta "@id"]: [string "http://schema.org/knows"], [meta "@type"]: [meta "@id"] }
+6|  },
+7|  [meta "@id"]: [string "http://example.com/alice"],
+8|  [meta "@type"]: [string "Person"],
+9|  [property "name"]: [string "Alice"],
+10|  [property "knows"]: [[string "http://example.com/bob"]],
+11|  [property "age"]: [number 30]
+12|}
+13|

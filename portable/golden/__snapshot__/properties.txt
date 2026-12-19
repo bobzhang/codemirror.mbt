@@ -1,0 +1,10 @@
+1|[comment # comment]
+2|[comment ! bang]
+3|[comment ; semi]
+4|[header [section]][def  a][def f][def t][def e][def r]
+5|[def k][def e][def y][def  ]=[quote  ][quote v][quote a][quote l][quote u][quote e]
+6|[def k][def e][def y][def 2]:[quote  ][quote m][quote u][quote l][quote t][quote i][quote  ][quote \]
+7|[quote   c][quote o][quote n][quote t][quote i][quote n][quote u][quote e][quote d]
+8|[def   k][def e][def y][def 3]=[quote v]
+9|
+10|[def o][def t][def h][def e][def r]

@@ -1,0 +1,12 @@
+1|[comment // comment]
+2|[[builtin Constructor], [builtin Exposed][operator =][variable Window]]
+3|[keyword interface] [def Foo] [operator :] [variable Bar] {
+4|  [keyword attribute] [variable-3 unsigned] [variable-3 long] [variable x];
+5|  [keyword readonly] [keyword attribute] [variable-3 DOMString][operator ?] [variable name];
+6|  [variable-3 void] [variable f]([keyword optional] [variable-3 boolean] [variable b] [operator =] [atom true], [variable-3 any]... [variable rest]);
+7|  [keyword const] [variable-3 double] [variable PI] [operator =] [number 3][number .14e0];
+8|  [comment /* multi]
+9|  [comment line */]
+10|};
+11|[keyword typedef] [variable-3 sequence][operator <][variable-3 long][operator >] [def Longs];
+12|[variable Foo] [keyword implements] [variable Baz];

@@ -1,0 +1,8 @@
+1|[comment // comment]
+2|[keyword model] [variable Foo] [string "doc"]
+3|  [keyword parameter] [atom Real] [variable x] [operator =] [number 1.5e3][operator ;]
+4|  [atom Integer] [variable 'quoted id'][operator ;]
+5|  [comment /* block */]
+6|[keyword equation]
+7|  [keyword der][operator (][variable x][operator )] [operator :=] [operator -][variable x] [operator .*] [number 2] [operator <>] [number 3][operator ;]
+8|[keyword end] [variable Foo][operator ;]

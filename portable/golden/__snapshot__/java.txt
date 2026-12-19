@@ -1,0 +1,23 @@
+1|[comment /* Java sample */]
+2|[keyword package] [variable com].[variable example].[variable demo];
+3|[keyword import] [variable java].[variable util].[operator *];
+4|[meta @FunctionalInterface]
+5|[keyword public] [keyword interface] [def Shape] { [type double] [variable area](); }
+6|[keyword public] [keyword final] [keyword class] [def Circle] [keyword implements] [variable Shape], [variable Comparable][operator <][variable Circle][operator >] {
+7|  [keyword private] [keyword static] [keyword final] [type long] [variable SERIAL] [operator =] [number 0x1FL];
+8|  [keyword private] [keyword final] [type double] [variable r];
+9|  [comment /** Javadoc with {@link Shape} */]
+10|  [keyword public] [variable Circle]([type double] [variable r]) { [keyword this].[variable r] [operator =] [variable r]; }
+11|  [meta @Override] [keyword public] [type double] [variable area]() { [keyword return] [variable Math].[variable PI] [operator *] [variable r] [operator *] [variable r]; }
+12|  [keyword public] [type int] [variable compareTo]([variable Circle] [variable o]) { [keyword return] [type Double].[variable compare]([variable r], [variable o].[variable r]); }
+13|  [keyword public] [keyword static] [type void] [variable main]([type String]... [variable args]) [keyword throws] [variable Exception] {
+14|    [type var] [variable list] [operator =] [keyword new] [variable ArrayList][operator <][variable Circle][operator >]([variable List].[variable of]([keyword new] [variable Circle]([number 1.5e2]), [keyword new] [variable Circle]([number .5])));
+15|    [type char] [variable c] [operator =] [string '\u0041'];
+16|    [type String] [variable text] [operator =] [string """]
+17|        [string text block "quoted"]
+18|        [string """];
+19|    [keyword synchronized] ([variable list]) { [variable list].[variable sort]([atom null]); }
+20|    [keyword switch] ([variable args].[variable length]) { [keyword case] [number 0] [operator ->] [variable System].[variable out].[variable println]([string "none"]); [keyword default] [operator ->] {} }
+21|  }
+22|}
+23|

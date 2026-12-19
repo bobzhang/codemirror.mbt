@@ -1,0 +1,15 @@
+1|[comment // TSX sample]
+2|[keyword import] [keyword *] [keyword as] [def React] [keyword from] [string "react"];
+3|[keyword interface] [def Props] { [property items]: [type string][]; [property onPick][operator ?]: ([variable s]: [type string]) [operator =>] [type void] }
+4|[keyword export] [keyword const] [def List]: [type React].[type FC][operator <][type Props][operator >] [operator =] ({ [def items], [def onPick] }: [type Props]) [operator =>] {
+5|  [keyword const] [def sorted] [operator =] [variable React].[property useMemo][operator <][type string][][operator >](() [operator =>] [[meta ...][variable-2 items]].[property sort](), [[variable-2 items]]);
+6|  [keyword return] (
+7|    [tag bracket <][tag ul] [attribute role]=[string "list"][tag bracket >]
+8|      {[variable sorted].[property map](([variable item], [variable i]) [operator =>] (
+9|        [tag bracket <][tag li] [attribute key]={[variable i]} [attribute onClick]={() [operator =>] [variable onPick]?.([variable item])}[tag bracket >]{[variable item] [keyword as] [type string]}[tag bracket </][tag li][tag bracket >]
+10|      ))}
+11|    [tag bracket </][tag ul][tag bracket >]
+12|  );
+13|};
+14|[keyword function] [def generic][operator <][type T],[operator >]([def x]: [type T]): [type T] { [keyword return] [variable-2 x]; }
+15|

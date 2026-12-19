@@ -1,0 +1,8 @@
+1|[comment ; comment]
+2|[keyword alias] test {
+3|  [keyword var] [string %x] [operator =] [keyword $nick]
+4|  [keyword if] ([keyword $me] [operator ==] [string %x]) { [keyword echo] [operator -]a hi }
+5|  [comment /* block */]
+6|  [meta ;(( unparsed )) ;]
+7|  [number \n] [number 12.5] [keyword $calc]([number 1][operator +][number 2]) [keyword "]q
+8|}

@@ -1,0 +1,18 @@
+1|[comment ;; WebAssembly text sample]
+2|([keyword module]
+3|  ([keyword type] [variable-2 $t0] ([keyword func] ([keyword param] [atom i32] [atom i32]) ([keyword result] [atom i32])))
+4|  ([keyword import] [string "env"] [string "log"] ([keyword func] [variable-2 $log] ([keyword param] [atom i32])))
+5|  ([keyword memory] [variable-2 $mem] [number 1])
+6|  ([keyword data] ([keyword i32.const] [number 0]) [string "hello\00\n"])
+7|  ([keyword global] [variable-2 $g] ([keyword mut] [atom i32]) ([keyword i32.const] [number 0x1F]))
+8|  ([keyword func] [variable-2 $add] ([keyword export] [string "add"]) ([keyword type] [variable-2 $t0]) ([keyword param] [variable-2 $a] [atom i32]) ([keyword param] [variable-2 $b] [atom i32]) ([keyword result] [atom i32])
+9|    [keyword local.get] [variable-2 $a]
+10|    [keyword local.get] [variable-2 $b]
+11|    [keyword i32.add])
+12|  [comment (;][comment  block]
+13|[comment      comment ;)]
+14|  ([keyword func] [variable-2 $f] ([keyword result] [atom f64])
+15|    ([keyword f64.mul] ([keyword f64.const] [number 1.5e3]) ([keyword f64.const] [number -0x1p-2])))
+16|  ([keyword table] [number 2] [atom funcref])
+17|  ([keyword start] [variable-2 $f]))
+18|

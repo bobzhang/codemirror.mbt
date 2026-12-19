@@ -1,0 +1,6 @@
+1|[comment ⍝ comment]
+2|[keyword X][apl-arrow ←][function apl-indexOf ⍳][number 10]
+3|[function apl-conjugate +][operator apl-reduce /][keyword X][function apl-multiply ×][number 2]
+4|[string 'str'] [string "dq"]
+5|([function apl-shapeOf ⍴][keyword X])[function apl-reshape ⍴][number ¯1.5] [niladic ⍬]
+6|[keyword A][function jot-dot ∘.][function apl-multiply ×][keyword B] [function apl-rotate ⌽][function apl-axis1Reverse ⊖][keyword X] [comment # c]

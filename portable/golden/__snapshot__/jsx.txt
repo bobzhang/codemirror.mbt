@@ -1,0 +1,19 @@
+1|[comment // JSX sample]
+2|[keyword import] [def React], { [def useState] } [keyword from] [string "react"];
+3|[keyword export] [keyword function] [def Counter]({ [def initial] [operator =] [number 0], [def label] }) {
+4|  [keyword const] [[def count], [def setCount]] [operator =] [variable useState]([variable-2 initial]);
+5|  [keyword return] (
+6|    [tag bracket <][tag div] [attribute className]=[string "counter"] [attribute data-count]={[variable count]}[tag bracket >]
+7|      {[comment /* JSX comment */]}
+8|      [tag bracket <][tag h1][tag bracket >]{[variable label] [operator ??] [string "Count"]}: {[variable count]}[tag bracket </][tag h1][tag bracket >]
+9|      [tag bracket <][tag button] [attribute onClick]={() [operator =>] [variable setCount]([def c] [operator =>] [variable-2 c] [operator +] [number 1])} [attribute disabled]={[variable count] [operator >] [number 10]}[tag bracket >]
+10|        Increment [atom &amp;] go
+11|      [tag bracket </][tag button][tag bracket >]
+12|      {[variable count] [operator %] [number 2] [operator ===] [number 0] [operator ?] [tag bracket <][tag Even] [attribute n]={[variable count]} [tag bracket />] : [tag bracket <][tag span][tag bracket >]odd[tag bracket </][tag span][tag bracket >]}
+13|      [tag bracket <][tag bracket >]
+14|        [tag bracket <][tag Child.Item] [attribute key]=[string "x"] {[meta ...][variable props]} [tag bracket />]
+15|      [tag bracket </][tag bracket >]
+16|    [tag bracket </][tag div][tag bracket >]
+17|  );
+18|}
+19|

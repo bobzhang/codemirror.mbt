@@ -1,0 +1,19 @@
+1|[comment // C++ sample]
+2|[meta #include <vector>]
+3|[keyword namespace] [def demo] {
+4|[keyword template] [operator <][keyword typename] [variable T], [type std::size_t] [variable N] [operator =] [number 4][operator >]
+5|[keyword class] [def Box] [keyword final] : [keyword public] [variable Base][operator <][variable T][operator >] {
+6|[keyword public]:
+7|  [keyword explicit] [variable Box]([variable T] [variable v]) [keyword noexcept] : [variable value_]{[variable std::move]([variable v])} {}
+8|  [keyword virtual] [variable ~Box]() [keyword override] [operator =] [keyword default];
+9|  [keyword constexpr] [keyword auto] [variable get]() [keyword const] [operator ->] [keyword const] [variable T][operator &] { [keyword return] [variable value_]; }
+10|  [keyword static_assert]([keyword sizeof]([variable T]) [operator >] [number 0], [string "size"]);
+11|[keyword private]:
+12|  [variable T] [variable value_];
+13|  [keyword mutable] [type int] [variable hits_] [operator =] [number 0b1010'1010];
+14|};
+15|}  [comment // namespace demo]
+16|[keyword auto] [variable raw] [operator =] [string R"delim(raw "string" \n)delim"];
+17|[keyword auto] [variable lambda] [operator =] [[operator &]]([type int] [variable x]) [keyword mutable] { [keyword return] [variable x] [operator *] [number 2.0L]; };
+18|[type int] [def main]() { [variable std::vector][operator <][type int][operator >] [variable v]{[number 1], [number 2], [number 3]}; [keyword for] ([keyword auto][operator &] [variable x] : [variable v]) [variable x] [operator <<=] [number 1]; [variable co_return]; }
+19|

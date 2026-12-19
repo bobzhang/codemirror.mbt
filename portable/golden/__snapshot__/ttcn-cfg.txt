@@ -1,0 +1,6 @@
+1|[comment # comment]
+2|[number sectionTitle [LOGGING]]
+3|[keyword LogFile] [punctuation :][punctuation =] [string "log.txt"]
+4|[keyword FileMask] [punctuation :][punctuation =] [negative fileNCtrlMaskOptions TTCN_ERROR] [operator |] [negative fileNCtrlMaskOptions TTCN_USER]
+5|[number sectionTitle [EXECUTE]]
+6|[variable Foo][variable .tc] [number 12] [string '01'B]

@@ -1,0 +1,151 @@
+1|[meta <!doctype html>]
+2|
+3|[tag bracket <][tag meta] [attribute charset]=[string "utf-8"][tag bracket />]
+4|[tag bracket <][tag title][tag bracket >]CodeMirror: Test Suite[tag bracket </][tag title][tag bracket >]
+5|[tag bracket <][tag link] [attribute rel]=[string stylesheet] [attribute href]=[string "../.repos/codemirror5/doc/docs.css"][tag bracket >]
+6|
+7|[tag bracket <][tag link] [attribute rel]=[string "stylesheet"] [attribute href]=[string "../css/codemirror.css"][tag bracket >]
+8|[tag bracket <][tag link] [attribute rel]=[string "stylesheet"] [attribute href]=[string "../.repos/codemirror5/test/mode_test.css"][tag bracket >]
+9|[tag bracket <][tag script][tag bracket >]
+10|  [keyword var] [def errored] [operator =] []
+11|  [variable window].[property onerror] [operator =] [keyword function]([def e]) { [variable errored].[property push]([variable-2 e]) }
+12|[tag bracket </][tag script][tag bracket >]
+13|
+14|[tag bracket <][tag script] [attribute src]=[string "../demo/load-debug.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+15|[tag bracket <][tag script] [attribute src]=[string "../debug-build.js"] [attribute data-program]=[string "bundle"][tag bracket >][tag bracket </][tag script][tag bracket >]
+16|[tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/meta.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+17|[tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/addon/mode/overlay.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+18|[tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/addon/mode/multiplex.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+19|[tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/addon/search/searchcursor.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+20|[tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/addon/dialog/dialog.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+21|[tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/addon/edit/matchbrackets.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+22|[tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/addon/hint/sql-hint.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+23|[tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/addon/hint/xml-hint.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+24|[tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/addon/hint/html-hint.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+25|[tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/addon/comment/comment.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+26|[tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/addon/mode/simple.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+27|[tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/css/css.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+28|[tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/clike/clike.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+29|[comment <!-- clike must be after css or vim and sublime tests will fail -->]
+30|[tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/clojure/clojure.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+31|[tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/cypher/cypher.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+32|[tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/d/d.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+33|[tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/dockerfile/dockerfile.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+34|[tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/gfm/gfm.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+35|[tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/haml/haml.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+36|[tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/htmlmixed/htmlmixed.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+37|[tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/javascript/javascript.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+38|[tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/jsx/jsx.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+39|[tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/markdown/markdown.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+40|[tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/php/php.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+41|[tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/python/python.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+42|[tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/powershell/powershell.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+43|[tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/ruby/ruby.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+44|[tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/sass/sass.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+45|[tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/shell/shell.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+46|[tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/slim/slim.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+47|[tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/soy/soy.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+48|[tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/sql/sql.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+49|[tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/stex/stex.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+50|[tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/swift/swift.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+51|[tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/textile/textile.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+52|[tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/verilog/verilog.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+53|[tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/xml/xml.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+54|[tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/xquery/xquery.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+55|[tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/keymap/emacs.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+56|[tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/keymap/sublime.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+57|[tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/keymap/vim.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+58|[tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/rust/rust.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+59|[tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/mscgen/mscgen.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+60|[tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/dylan/dylan.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+61|[tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/wast/wast.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+62|
+63|[tag bracket <][tag style][tag bracket >]
+64|  [qualifier .ok] { [property color]: [atom #090]; }
+65|  [qualifier .fail] { [property color]: [atom #e00]; }
+66|  [qualifier .error] { [property color]: [atom #c90]; }
+67|  [qualifier .done] { [property font-weight]: [atom bold]; }
+68|  [builtin #progress] {
+69|  [property background]: [atom #45d];
+70|  [property color]: [keyword white];
+71|  [property text-shadow]: [number 0] [number 0] [number 1px] [atom #45d], [number 0] [number 0] [number 2px] [atom #45d], [number 0] [number 0] [number 3px] [atom #45d];
+72|  [property font-weight]: [atom bold];
+73|  [property white-space]: [atom pre];
+74|  }
+75|  [builtin #testground] {
+76|  [property visibility]: [atom hidden];
+77|  }
+78|  [builtin #testground][qualifier .offscreen] {
+79|  [property visibility]: [atom visible];
+80|  [property position]: [atom absolute];
+81|  [property left]: [number -10000px];
+82|  [property top]: [number -10000px];
+83|  }
+84|  [qualifier .CodeMirror] { [property border]: [number 1px] [atom solid] [keyword black]; }
+85|[tag bracket </][tag style][tag bracket >]
+86|
+87|[tag bracket <][tag div] [attribute id]=[string nav][tag bracket >]
+88|  [tag bracket <][tag a] [attribute href]=[string "https://codemirror.net/5"][tag bracket >][tag bracket <][tag h1][tag bracket >]CodeMirror[tag bracket </][tag h1][tag bracket >][tag bracket <][tag img] [attribute id]=[string logo] [attribute src]=[string "../doc/logo.png"][tag bracket >][tag bracket </][tag a][tag bracket >]
+89|
+90|  [tag bracket <][tag ul][tag bracket >]
+91|    [tag bracket <][tag li][tag bracket >][tag bracket <][tag a] [attribute href]=[string "../index.html"][tag bracket >]Home[tag bracket </][tag a][tag bracket >]
+92|    [tag bracket <][tag li][tag bracket >][tag bracket <][tag a] [attribute href]=[string "../doc/manual.html"][tag bracket >]Manual[tag bracket </][tag a][tag bracket >]
+93|    [tag bracket <][tag li][tag bracket >][tag bracket <][tag a] [attribute href]=[string "https://code.haverbeke.berlin/codemirror/codemirror5"][tag bracket >]Code[tag bracket </][tag a][tag bracket >]
+94|  [tag bracket </][tag ul][tag bracket >]
+95|  [tag bracket <][tag ul][tag bracket >]
+96|    [tag bracket <][tag li][tag bracket >][tag bracket <][tag a] [attribute class]=[string active] [attribute href]=[string "#"][tag bracket >]Test suite[tag bracket </][tag a][tag bracket >]
+97|  [tag bracket </][tag ul][tag bracket >]
+98|[tag bracket </][tag div][tag bracket >]
+99|
+100|[tag bracket <][tag article][tag bracket >]
+101|  [tag bracket <][tag h2][tag bracket >]Test Suite[tag bracket </][tag h2][tag bracket >]
+102|
+103|    [tag bracket <][tag p][tag bracket >]A limited set of programmatic sanity tests for CodeMirror.[tag bracket </][tag p][tag bracket >]
+104|
+105|    [tag bracket <][tag div] [attribute style]=[string "border: 1px solid black; padding: 1px; max-width: 700px;"][tag bracket >]
+106|      [tag bracket <][tag div] [attribute style]=[string "width: 0px;"] [attribute id]=[string progress][tag bracket >][tag bracket <][tag div] [attribute style]=[string "padding: 3px;"][tag bracket >]Ran [tag bracket <][tag span] [attribute id]=[string "progress_ran"][tag bracket >]0[tag bracket </][tag span][tag bracket >][tag bracket <][tag span] [attribute id]=[string "progress_total"][tag bracket >] of 0[tag bracket </][tag span][tag bracket >] tests[tag bracket </][tag div][tag bracket >][tag bracket </][tag div][tag bracket >]
+107|    [tag bracket </][tag div][tag bracket >]
+108|    [tag bracket <][tag p] [attribute id]=[string status][tag bracket >]Please enable JavaScript...[tag bracket </][tag p][tag bracket >]
+109|    [tag bracket <][tag div] [attribute id]=[string output][tag bracket >][tag bracket </][tag div][tag bracket >]
+110|
+111|    [tag bracket <][tag div] [attribute id]=[string testground][tag bracket >][tag bracket </][tag div][tag bracket >]
+112|
+113|    [tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/test/driver.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+114|    [tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/test/test.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+115|    [tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/test/doc_test.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+116|    [tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/test/multi_test.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+117|    [tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/test/contenteditable_test.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+118|    [tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/test/scroll_test.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+119|    [tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/test/comment_test.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+120|    [tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/test/search_test.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+121|    [tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/test/mode_test.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+122|
+123|    [tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/clike/test.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+124|    [tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/clojure/test.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+125|    [tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/css/test.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+126|    [tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/css/gss_test.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+127|    [tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/css/scss_test.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+128|    [tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/css/less_test.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+129|    [tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/cypher/test.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+130|    [tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/d/test.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+131|    [tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/dockerfile/test.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+132|    [tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/gfm/test.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+133|    [tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/haml/test.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+134|    [tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/javascript/test.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+135|    [tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/jsx/test.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+136|    [tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/markdown/test.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+137|    [tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/php/test.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+138|    [tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/powershell/test.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+139|    [tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/ruby/test.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+140|    [tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/sass/test.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+141|    [tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/shell/test.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+142|    [tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/slim/test.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+143|    [tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/soy/test.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+144|    [tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/stex/test.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+145|    [tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/swift/test.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+146|    [tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/textile/test.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+147|    [tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/verilog/test.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+148|    [tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/xml/test.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+149|    [tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/xquery/test.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+150|    [tag bracket <][tag script] [attribute src]=[string "../.repos/codemirror5/mode/python/test.js"][tag bracket >][tag bracket </][tag script][tag bracket >]
+151|

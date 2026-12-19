@@ -1,0 +1,7 @@
+1|start:  ld a, (hl)
+2|        [keyword jp] [var3 nz], loop [comment ; comment]
+3|        [keyword ld] [var2 b], [number 0FFh]
+4|        [def .org] 100h
+5|[def #define] X
+6|        db [string "str\""], [number 'a'], [number $1F], [number %0101]
+7|        [keyword ld] [error ixh], 1

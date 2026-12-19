@@ -1,0 +1,22 @@
+1|[comment // TypeScript sample]
+2|[keyword import] [def type] { [variable Readable] } [variable from] [string "node:stream"];
+3|[keyword export] [keyword interface] [def Shape] { [keyword readonly] [property kind]: [string "circle"] [operator |] [string "square"]; [property area](): [type number] }
+4|[keyword type] [type Maybe][operator <][type T][operator >] [operator =] [type T] [operator |] [atom null] [operator |] [atom undefined];
+5|[keyword enum] [def Color] { [def Red] [operator =] [number 0x1F], [def Green], [def Blue] [operator =] [string "blue"] }
+6|[keyword abstract] [keyword class] [def Base][operator <][type T] [keyword extends] [type object] [operator =] {}[operator >] [keyword implements] [type Shape] {
+7|  [keyword readonly] [property kind] [operator =] [string "circle"] [keyword as] [property const];
+8|  [keyword private] [keyword static] [property count][operator ?]: [type number];
+9|  [property constructor]([keyword protected] [def value]: [type T]) {}
+10|  [keyword abstract] [property area](): [type number];
+11|}
+12|[keyword export] [keyword default] [keyword class] [def Circle] [keyword extends] [type Base][operator <]{ [property r]: [type number] }[operator >] {
+13|  [operator @][variable memo] [property area](): [type number] { [keyword return] [variable Math].[property PI] [operator *] [keyword this].[property value].[property r] [operator **] [number 2]; }
+14|}
+15|[keyword function] [def assert]([def x]: [type unknown]): [type asserts] [variable-2 x] [variable is] [variable string] {}
+16|[keyword const] [def tpl] [operator =] [string-2 `area: ${][keyword new] [variable Circle]({ [property r]: [number 1.5e3] }).[property area]()[string-2 }] [string-2 and ${][string-2 `nested ${][number 1][string-2 }][string-2 `][string-2 }][string-2 `];
+17|[keyword let] [def re] [operator =] [string-2 /ab+c/gi], [def n] [operator =] [number 10n], [def big] [operator =] [number 1_000_000];
+18|[keyword declare] [variable module] [string "x"] { [keyword export] [keyword const] [def y]: [type number]; }
+19|[keyword for] [keyword await] ([keyword const] [def chunk] [keyword of] [variable stream] [keyword as] [type Readable]) { [variable console].[property log]([variable-2 chunk]?.[property length] [operator ??] [number 0]); }
+20|[comment /* block]
+21|[comment    comment */]
+22|

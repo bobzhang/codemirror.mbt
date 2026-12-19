@@ -1,0 +1,27 @@
+1|[meta <!DOCTYPE html>]
+2|[tag bracket <][tag html][tag bracket >][tag bracket <][tag body][tag bracket >]
+3|[meta <?php]
+4|[comment // PHP sample]
+5|[keyword namespace] [def App][def \Models];
+6|[keyword use] [variable Illuminate][variable \Support][variable \Str];
+7|[comment /** Doc block */]
+8|[comment #[Attribute]]
+9|[keyword final] [keyword class] [def User] [keyword extends] [variable Model] [keyword implements] [variable JsonSerializable] {
+10|    [keyword private] [keyword const] [variable MAX] [operator =] [number 0x1F];
+11|    [keyword public] [keyword function] [def __construct]([keyword private] [keyword readonly] [variable string] [variable-2 $name] [operator =] [string "][string x"]) {}
+12|    [keyword public] [keyword function] [def greet]([operator ?][variable int] [variable-2 $n] [operator =] [atom null]): [variable string] {
+13|        [variable-2 $s] [operator =] [string "][string Hello ]{[variable-2 $this][operator ->][variable name]} [string and ][variable-2 $n][string \n"];
+14|        [variable-2 $t] [operator =] [string 'single \'quoted\''];
+15|        [variable-2 $h] [operator =] [string <<<EOT]
+16|        [string Heredoc ][variable-2 $s]
+17|        [string EOT];
+18|        [keyword return] [keyword match] ([atom true]) { [variable-2 $n] [operator >] [number 1] [operator =>] [builtin strtoupper]([variable-2 $s]), [keyword default] [operator =>] [variable-2 $t] };
+19|    }
+20|}
+21|[variable-2 $arr] [operator =] [[string 'a'] [operator =>] [number 1], [string 'b'] [operator =>] [number 2.5e3]];
+22|[keyword foreach] ([variable-2 $arr] [keyword as] [variable-2 $k] [operator =>] [variable-2 $v]) { [keyword echo] [variable-2 $k] . [variable-2 $v]; }
+23|[comment # hash comment]
+24|[meta ?>]
+25|[tag bracket <][tag p][tag bracket >][meta <?][operator =] [builtin htmlspecialchars]([variable-2 $name]) [meta ?>][tag bracket </][tag p][tag bracket >]
+26|[tag bracket </][tag body][tag bracket >][tag bracket </][tag html][tag bracket >]
+27|

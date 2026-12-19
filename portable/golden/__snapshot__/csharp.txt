@@ -1,0 +1,21 @@
+1|[comment // C# sample]
+2|[keyword using] [variable System];
+3|[keyword using] [variable System].[variable Collections].[variable Generic];
+4|[keyword namespace] [def Demo] {
+5|  [[variable Serializable]]
+6|  [keyword public] [keyword sealed] [keyword class] [def Person] : [variable IComparable][operator <][variable Person][operator >] {
+7|    [keyword public] [type string] [variable Name] { [keyword get]; [keyword init]; } [operator =] [string ""];
+8|    [keyword private] [keyword readonly] [type int] [variable _age] [operator =] [number 0x1F];
+9|    [comment /// <summary>Doc comment</summary>]
+10|    [keyword public] [keyword async] [type Task][operator <][type int][operator >] [variable RunAsync]([type int][operator ?] [variable x] [operator =] [atom null]) {
+11|      [keyword var] [def s] [operator =] [variable $][string "Hello {Name}, {x ?? 0:D2}"];
+12|      [keyword var] [def v] [operator =] [string @"verbatim ""quoted"" \n"];
+13|      [keyword foreach] ([keyword var] [def c] [keyword in] [variable s]) { [keyword if] ([variable c] [keyword is] [string 'a'] [variable or] [string 'b']) [keyword continue]; }
+14|      [keyword return] [keyword await] [type Task].[variable FromResult]([variable _age] [operator >>] [number 2]);
+15|    }
+16|    [variable #region] [variable Helpers]
+17|    [keyword public] [keyword static] [keyword implicit] [keyword operator] [type string]([variable Person] [variable p]) [operator =>] [variable p].[variable Name];
+18|    [variable #endregion]
+19|  }
+20|}
+21|

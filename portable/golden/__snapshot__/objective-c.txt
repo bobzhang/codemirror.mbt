@@ -1,0 +1,23 @@
+1|[comment // Objective-C sample]
+2|[meta #import <Foundation/Foundation.h>]
+3|[keyword @interface] [def Person] : [variable NSObject] [operator <][variable NSCopying][operator >]
+4|[keyword @property] ([keyword nonatomic], [keyword copy]) [variable NSString] [operator *][variable name];
+5|[operator -] ([type instancetype])[variable initWithName]:([variable NSString] [operator *])[variable name];
+6|[operator +] ([type void])[variable sayHello];
+7|[keyword @end]
+8|[keyword @implementation] [def Person]
+9|[operator -] ([type instancetype])[variable initWithName]:([variable NSString] [operator *])[variable name] {
+10|  [keyword if] (([keyword self] [operator =] [[keyword super] [variable init]])) { [variable _name] [operator =] [[variable name] [keyword copy]]; }
+11|  [keyword return] [keyword self];
+12|}
+13|[operator +] ([type void])[variable sayHello] { [variable NSLog]([variable @][string "Hello %@, %d"], [variable @][string "world"], [number 42]); }
+14|[keyword @end]
+15|[type int] [def main]([type void]) {
+16|  [keyword @autoreleasepool] {
+17|    [variable NSArray] [operator *][variable a] [operator =] [variable @][[variable @1], [variable @2][number .5], [variable @YES]];
+18|    [variable NSDictionary] [operator *][variable d] [operator =] [variable @]{[variable @][string "k"]: [variable @][string "v"]};
+19|    [type id] [variable block] [operator =] [variable ^]([type int] [variable x]) { [keyword return] [variable x] [operator *] [number 2]; };
+20|  }
+21|  [keyword return] [number 0];
+22|}
+23|

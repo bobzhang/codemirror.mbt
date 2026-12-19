@@ -1,0 +1,73 @@
+1|[comment #!/usr/bin/env python3]
+2|[string """Module docstring]
+3|[string spanning lines."""]
+4|[keyword from] [variable __future__] [keyword import] [variable annotations]
+5|[keyword import] [variable asyncio], [variable re] [keyword as] [variable regex]
+6|[keyword from] [variable dataclasses] [keyword import] [variable dataclass], [variable field]
+7|
+8|[meta @][meta dataclass]([variable frozen][operator =][keyword True])
+9|[keyword class] [def Point]:
+10|    [variable x]: [builtin float] [operator =] [number 0.0]
+11|    [variable y]: [builtin float] [operator =] [variable field]([variable default][operator =][number 1.5e3])
+12|
+13|    [keyword def] [def __add__]([variable-2 self], [variable other]: [string "Point"]) [operator -][operator >] [string "Point"]:
+14|        [keyword return] [variable Point]([variable-2 self].[property x] [operator +] [variable other].[property x], [variable-2 self].[property y] [operator +] [variable other].[property y])
+15|
+16|[variable async] [keyword def] [def fetch]([variable url]: [builtin str], [operator *][variable args], [variable timeout]: [builtin int] [operator =] [number 0x1F], [operator *][operator *][variable kwargs]) [operator -][operator >] [variable bytes] [operator |] [builtin None]:
+17|    [keyword try]:
+18|        [variable async] [keyword with] [variable session].[property get]([variable url]) [keyword as] [variable resp]:
+19|            [keyword return] [variable await] [variable resp].[property read]()
+20|    [keyword except] ([variable TimeoutError], [variable OSError]) [keyword as] [variable e]:
+21|        [keyword raise] [variable RuntimeError]([string f"failed ]{[variable url][operator !][variable r]}[string : ]{[variable e]}[string "]) [keyword from] [variable e]
+22|    [keyword finally]:
+23|        [keyword pass]
+24|
+25|[variable nums] [operator =] [[variable n] [operator *][operator *] [number 2] [keyword for] [variable n] [keyword in] [builtin range]([number 10]) [keyword if] [variable n] [operator %] [number 2] [operator ==] [number 0] [keyword and] [keyword not] [variable n] [keyword in] {[number 3], [number 5]}]
+26|[variable s] [operator =] [string 'single'] [operator +] [string "double\n"] [operator +] [string r"raw \d+"] [operator +] [string b"bytes"] [operator +] [string f"]{[variable nums][[number 0]]:[operator >][number 10]}[string "]
+27|[variable lam] [operator =] [keyword lambda] [variable a], [variable b][operator =][number 2]: [variable a] [operator @] [variable b]
+28|[variable match] [variable command].[property split]():
+29|    [variable case] [[string "go"], [variable direction]]: [keyword print]([variable direction])
+30|    [variable case] [variable _]: [operator ...]
+31|[variable n] [operator =] [number 1_000_000] [operator +] [number 0o17] [operator +] [number 0b1010] [operator +] [number 3j]
+32|[comment # comment]
+33|[variable global_var]: [builtin int] [operator =] [builtin None] [keyword if] [keyword True] [keyword else] [keyword False]
+34|[comment # Generates native.html: the upstream test page, minus the upstream JS files]
+35|[comment # for modes that are ported natively to MoonBit, so that the upstream mode]
+36|[comment # tests exercise the MoonBit implementations.]
+37|[keyword import] [variable os], [variable re]
+38|[variable here] [operator =] [variable os].[property path].[property dirname]([variable os].[property path].[property realpath]([variable __file__]))
+39|[variable root] [operator =] [variable os].[property path].[property dirname]([variable here])
+40|[variable native] [operator =] [builtin sorted]([variable d] [keyword for] [variable d] [keyword in] [variable os].[property listdir]([variable os].[property path].[property join]([variable root], [string "modes"]))
+41|                [keyword if] [variable os].[property path].[property isdir]([variable os].[property path].[property join]([variable root], [string "modes"], [variable d])))
+42|[variable s] [operator =] [builtin open]([variable os].[property path].[property join]([variable here], [string "index.html"])).[property read]()
+43|[keyword for] [variable m] [keyword in] [variable native]:
+44|    [variable s] [operator =] [variable s].[property replace]([string '<script src="../.repos/codemirror5/mode/%s/%s.js"></script>'] [operator %] ([variable m], [variable m]), [string ""])
+45|[comment # Addons ported natively: the leading comment of an addon/**/*.mbt file]
+46|[comment # names the upstream scripts it ports ("port of addon/<dir>/<name>.js").]
+47|[variable native_addons] [operator =] [builtin set]()
+48|[keyword for] [variable dirpath], [variable _], [variable files] [keyword in] [variable os].[property walk]([variable os].[property path].[property join]([variable root], [string "addon"])):
+49|    [keyword for] [variable f] [keyword in] [variable files]:
+50|        [keyword if] [variable f].[property endswith]([string ".mbt"]):
+51|            [variable head] [operator =] []
+52|            [keyword for] [variable line] [keyword in] [builtin open]([variable os].[property path].[property join]([variable dirpath], [variable f])):
+53|                [keyword if] [keyword not] [variable line].[property startswith]([string "//"]):
+54|                    [keyword break]
+55|                [variable head].[property append]([variable line])
+56|            [variable text] [operator =] [string ""].[property join]([variable head])
+57|            [keyword if] [string "port"] [keyword in] [variable text].[property lower]():
+58|                [keyword for] [variable m] [keyword in] [variable re].[property finditer]([string r"addon/([\w./-]+?)\.js"], [variable text]):
+59|                    [variable native_addons].[property add]([variable m].[property group]([number 1]))
+60|[keyword for] [variable a] [keyword in] [builtin sorted]([variable native_addons]):
+61|    [variable s] [operator =] [variable s].[property replace]([string '<script src="../.repos/codemirror5/addon/%s.js"></script>'] [operator %] [variable a], [string ""])
+62|[keyword print]([string "native addons:"], [builtin sorted]([variable native_addons]))
+63|[comment # Upstream's legacy rule makes the first defined mode the default; there,]
+64|[comment # css.js is the first mode script loaded, so keep that default.]
+65|[variable marker] [operator =] [string "</script>\n<script src=\"../.repos/codemirror5/mode/meta.js\"></script>"]
+66|[variable s] [operator =] [variable s].[property replace]([string "<script src=\"../.repos/codemirror5/mode/meta.js\"></script>"],
+67|              [string "<script>CodeMirror.defaults.mode = \"css\"</script>\n<script src=\"../.repos/codemirror5/mode/meta.js\"></script>"], [number 1])
+68|[comment # Keep the heading short: the scroll tests depend on where the editor sits]
+69|[comment # in the window.]
+70|[variable s] [operator =] [variable s].[property replace]([string "<h2>Test Suite</h2>"], [string "<h2 title=\"%s\">Test Suite (%d native modes)</h2>"] [operator %] ([string ", "].[property join]([variable native]), [builtin len]([variable native])))
+71|[builtin open]([variable os].[property path].[property join]([variable here], [string "native.html"]), [string "w"]).[property write]([variable s])
+72|[keyword print]([string "native modes:"], [variable native])
+73|

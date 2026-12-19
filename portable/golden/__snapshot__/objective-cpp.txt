@@ -1,0 +1,42 @@
+1|[comment // Objective-C sample]
+2|[meta #import <Foundation/Foundation.h>]
+3|[keyword @interface] [def Person] : [variable NSObject] [operator <][variable NSCopying][operator >]
+4|[keyword @property] ([keyword nonatomic], [keyword copy]) [variable NSString] [operator *][variable name];
+5|[operator -] ([type instancetype])[variable initWithName]:([variable NSString] [operator *])[variable name];
+6|[operator +] ([type void])[variable sayHello];
+7|[keyword @end]
+8|[keyword @implementation] [def Person]
+9|[operator -] ([type instancetype])[variable initWithName]:([variable NSString] [operator *])[variable name] {
+10|  [keyword if] (([keyword self] [operator =] [[keyword super] [variable init]])) { [variable _name] [operator =] [[variable name] [keyword copy]]; }
+11|  [keyword return] [keyword self];
+12|}
+13|[operator +] ([type void])[variable sayHello] { [variable NSLog]([variable @][string "Hello %@, %d"], [variable @][string "world"], [number 42]); }
+14|[keyword @end]
+15|[type int] [def main]([type void]) {
+16|  [keyword @autoreleasepool] {
+17|    [variable NSArray] [operator *][variable a] [operator =] [variable @][[variable @1], [variable @2][number .5], [variable @YES]];
+18|    [variable NSDictionary] [operator *][variable d] [operator =] [variable @]{[variable @][string "k"]: [variable @][string "v"]};
+19|    [type id] [variable block] [operator =] [variable ^]([type int] [variable x]) { [keyword return] [variable x] [operator *] [number 2]; };
+20|  }
+21|  [keyword return] [number 0];
+22|}
+23|
+24|[comment // C++ sample]
+25|[meta #include <vector>]
+26|[keyword namespace] [def demo] {
+27|[keyword template] [operator <][keyword typename] [variable T], [type std::size_t] [variable N] [operator =] [number 4][operator >]
+28|[keyword class] [def Box] [keyword final] : [keyword public] [variable Base][operator <][variable T][operator >] {
+29|[keyword public]:
+30|  [keyword explicit] [variable Box]([variable T] [variable v]) [keyword noexcept] : [variable value_]{[variable std::move]([variable v])} {}
+31|  [keyword virtual] [variable ~Box]() [keyword override] [operator =] [keyword default];
+32|  [keyword constexpr] [keyword auto] [variable get]() [keyword const] [operator ->] [keyword const] [variable T][operator &] { [keyword return] [variable value_]; }
+33|  [keyword static_assert]([keyword sizeof]([variable T]) [operator >] [number 0], [string "size"]);
+34|[keyword private]:
+35|  [variable T] [variable value_];
+36|  [keyword mutable] [type int] [variable hits_] [operator =] [number 0b1010'1010];
+37|};
+38|}  [comment // namespace demo]
+39|[keyword auto] [variable raw] [operator =] [string R"delim(raw "string" \n)delim"];
+40|[keyword auto] [variable lambda] [operator =] [[operator &]]([type int] [variable x]) [keyword mutable] { [keyword return] [variable x] [operator *] [number 2.0L]; };
+41|[type int] [def main]() { [variable std::vector][operator <][type int][operator >] [variable v]{[number 1], [number 2], [number 3]}; [keyword for] ([keyword auto][operator &] [variable x] : [variable v]) [variable x] [operator <<=] [number 1]; [variable co_return]; }
+42|

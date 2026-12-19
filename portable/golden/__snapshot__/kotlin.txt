@@ -1,0 +1,20 @@
+1|[comment // Kotlin sample]
+2|[keyword package] [variable demo]
+3|[keyword import] [variable kotlin].[variable math].[variable *]
+4|[meta @JvmInline] [keyword value] [keyword class] [def Meters]([keyword val] [def v]: [type Double])
+5|[keyword data] [keyword class] [def User]([keyword val] [def name]: [type String], [keyword var] [def age]: [type Int] [operator =] [number 0]) {
+6|  [keyword companion] [keyword object] { [keyword const] [keyword val] [def MAX] [operator =] [number 0xFF] }
+7|}
+8|[keyword sealed] [keyword interface] [def Expr]
+9|[keyword fun] [operator <][variable T] : [type Comparable][operator <][variable T][operator >>] [variable max]([variable a]: [variable T], [variable b]: [variable T]): [variable T] [operator =] [keyword if] ([variable a] [operator >] [variable b]) [variable a] [keyword else] [variable b]
+10|[keyword suspend] [keyword fun] [def main]([variable args]: [variable Array][operator <][type String][operator >]) {
+11|  [keyword val] [def s] [operator =] [string "Hello ${args.firstOrNull() ?: "world"} and $MAX"]
+12|  [keyword val] [def raw] [operator =] [string """raw]
+13|    [string multi-line $s"""]
+14|  [keyword val] [def n] [operator =] [number 1_000L] [operator +] [number 3.5e3f].[variable toLong]()
+15|  [keyword when] ([keyword val] [def x] [operator =] [variable args].[variable size]) { [number 0] [operator ->] [variable println]([string "none"]); [keyword in] [number 1].[number .3] [operator ->] [variable println]([variable x]) [keyword else] [operator ->] {} }
+16|  [variable listOf]([number 1], [number 2]).[variable map] { [variable it] [operator *] [number 2] }.[variable forEach](::[variable println])
+17|  [comment /* block /* nested */ comment */]
+18|  [keyword val] [def c] [operator =] [string 'c']
+19|}
+20|
