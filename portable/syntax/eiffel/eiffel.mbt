@@ -15,7 +15,7 @@ pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
 ///|
 /// What the next line continues.
 #derive(Eq, Hash, Debug)
-pub enum State {
+enum State {
   /// Ordinary code.
   Code
   /// A quoted string continued with `%` at the line end.

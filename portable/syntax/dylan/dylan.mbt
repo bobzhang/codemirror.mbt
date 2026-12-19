@@ -13,7 +13,7 @@ pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
 ///|
 /// What the next line continues.
 #derive(Eq, Hash, Debug)
-pub enum State {
+enum State {
   /// The first line of a file, where a header may begin.
   Start
   /// The file header after its first `Keyword: value` line, up to the

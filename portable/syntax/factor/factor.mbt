@@ -13,7 +13,7 @@ pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
 ///|
 /// What the next line continues.
 #derive(Eq, Hash, Debug)
-pub enum State {
+enum State {
   /// Ordinary code.
   Code
   /// Vocabulary names after `USING:`, up to `;`.

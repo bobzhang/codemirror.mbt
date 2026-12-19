@@ -22,7 +22,7 @@ pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
 ///|
 /// What the next line continues.
 #derive(Eq, Hash, Debug)
-pub enum State {
+enum State {
   /// Code.
   Code(Statement)
   /// A `/* */` comment, after which code resumes at `start`.
@@ -207,7 +207,7 @@ fn is_macro_function(word : String) -> Bool {
 /// the statement's keyword takes `name=` options, and `expect` what the
 /// next name means.
 #derive(Eq, Hash, Debug)
-pub struct Statement {
+priv struct Statement {
   start : Bool
   options : Bool
   expect : Expect
@@ -216,7 +216,7 @@ pub struct Statement {
 ///|
 /// What the next name means, from the words before it in the statement.
 #derive(Eq, Hash, Debug)
-pub enum Expect {
+priv enum Expect {
   Nothing
   /// After `data`: the data sets being created.
   DataSets

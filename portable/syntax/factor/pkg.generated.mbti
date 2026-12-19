@@ -15,14 +15,7 @@ pub let tokenizer : @syntax.Tokenizer
 
 // Types and methods
 #derive(Eq, Hash, @debug.Debug)
-pub enum State {
-  Code
-  Vocabulary
-  Slots(position~ : Int32)
-  Stack
-  Text(slot~ : Int32)
-  StringBlock
-}
+type State
 
 // Type aliases
 
