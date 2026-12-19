@@ -1,6 +1,6 @@
 ///|
 fn show(source : String) -> String {
-  @syntax.render(source, @solr.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @solr.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|

@@ -8,10 +8,6 @@ pub fn changes_mode() -> @syntax.Mode[Unit] {
 }
 
 ///|
-/// The `.changes` mode with its state erased.
-pub let changes_tokenizer : @syntax.Tokenizer = changes_mode().tokenizer()
-
-///|
 fn changes_line(
   line : StringView,
   _state : Unit,

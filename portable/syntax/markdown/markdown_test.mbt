@@ -1,7 +1,7 @@
 ///|
 fn resolve(name : String) -> @syntax.Tokenizer? {
   match name {
-    "moonbit" | "mbt" => Some(@moonbit.tokenizer)
+    "moonbit" | "mbt" => Some(@moonbit.mode().tokenizer())
     _ => None
   }
 }

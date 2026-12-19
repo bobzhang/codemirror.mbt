@@ -1,6 +1,6 @@
 ///|
 fn show(source : String) -> String {
-  @syntax.render(source, @moonbit.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @moonbit.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|

@@ -1,6 +1,6 @@
 ///|
 fn show(source : String) -> String {
-  @syntax.render(source, @puppet.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @puppet.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|

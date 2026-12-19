@@ -3,16 +3,17 @@ package "bobzhang/codemirror-lang/syntax/moonbit"
 
 import {
   "bobzhang/codemirror-lang/syntax",
+  "moonbitlang/core/debug",
 }
 
 // Values
-pub fn mode() -> @syntax.Mode[Unit]
-
-pub let tokenizer : @syntax.Tokenizer
+pub fn mode(resolve? : (String) -> @syntax.Tokenizer?) -> @syntax.Mode[State]
 
 // Errors
 
 // Types and methods
+#derive(Eq, Hash, @debug.Debug)
+type State
 
 // Type aliases
 

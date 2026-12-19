@@ -1,6 +1,6 @@
 ///|
 fn show(source : String) -> String {
-  @syntax.render(source, @cmake.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @cmake.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|

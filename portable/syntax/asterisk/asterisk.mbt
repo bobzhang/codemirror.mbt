@@ -11,10 +11,6 @@ pub fn mode() -> @syntax.Mode[State] {
 }
 
 ///|
-/// The Asterisk mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
 #derive(Eq, Hash, Debug)
 enum State {
   Code

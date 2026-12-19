@@ -87,17 +87,15 @@ priv struct Languages {
 
 ///|
 /// The index of the tokenizer for `name`, or -1 when nothing resolves it.
+/// Names that resolve to nothing are not remembered: a half-typed name
+/// would otherwise stay in the table for good.
 fn Languages::index(self : Languages, name : String) -> Int32 {
   if self.names.get(name) is Some(index) {
     return index
   }
-  let index = match (self.resolve)(name) {
-    Some(tokenizer) => {
-      self.tokenizers.push(tokenizer)
-      self.tokenizers.length() - 1
-    }
-    None => -1
-  }
+  guard (self.resolve)(name) is Some(tokenizer) else { return -1 }
+  self.tokenizers.push(tokenizer)
+  let index = self.tokenizers.length() - 1
   self.names[name] = index
   index
 }
@@ -353,6 +351,7 @@ fn Line::tokenize(self : Line, state : State) -> State {
   }
   // Paragraph text. Outside lists, the next line may turn it into a heading.
   let underlined = list_indent == 0 &&
+    self.sink.lookahead() >= 1 &&
     self.sink.next_line(1) is Some(next) &&
     is_underline(next)
   if underlined {
@@ -379,6 +378,45 @@ fn Line::fence_language(self : Line, info : StringView) -> Int32 {
 }
 
 ///|
+/// Where the closing fence on `text` starts and how long it is, or `None`
+/// when `text` does not close a fence of `size` or more `marker`s. A closing
+/// fence may be indented up to three columns past the content column of the
+/// list it is in, wherever the opening fence was.
+fn closes_fence(
+  text : StringView,
+  list_indent : Int32,
+  marker : UInt16,
+  length : Int32,
+) -> (Int32, Int32)? {
+  let (column, start) = @syntax.leading_whitespace(text)
+  let relative = if list_indent > 0 && column >= list_indent {
+    column - list_indent
+  } else {
+    column
+  }
+  guard relative <= 3 && start < text.length() && text[start] == marker else {
+    return None
+  }
+  let size = run(text, start, marker)
+  if size >= length && start + size == trimmed_end(text) {
+    Some((start, size))
+  } else {
+    None
+  }
+}
+
+///|
+/// How many leading spaces a content line loses: up to the opening fence's
+/// indentation.
+fn fence_strip(text : StringView, indent : Int32) -> Int32 {
+  let mut strip = 0
+  while strip < indent && strip < text.length() && text[strip] == ' ' {
+    strip += 1
+  }
+  strip
+}
+
+///|
 fn Line::fence_line(
   self : Line,
   state : State,
@@ -389,32 +427,27 @@ fn Line::fence_line(
   inner : @syntax.TokenizerState?,
 ) -> State {
   let text = self.text
-  let (column, start) = @syntax.leading_whitespace(text)
-  // A closing fence may be indented up to three columns past the content
-  // column of the list it is in, wherever the opening fence was.
-  let relative = if state.list_indent > 0 && column >= state.list_indent {
-    column - state.list_indent
-  } else {
-    column
+  if closes_fence(text, state.list_indent, marker, length)
+    is Some((start, size)) {
+    self.sink.push(start, start + size, meta)
+    return { ..state, block: Flow, paragraph: false, }
   }
-  if relative <= 3 && start < text.length() && text[start] == marker {
-    let size = run(text, start, marker)
-    if size >= length && start + size == trimmed_end(text) {
-      self.sink.push(start, start + size, meta)
-      return { ..state, block: Flow, paragraph: false, }
-    }
-  }
-  // Content lines lose up to the opening fence's indentation.
-  let mut strip = 0
-  while strip < indent && strip < text.length() && text[strip] == ' ' {
-    strip += 1
-  }
+  let strip = fence_strip(text, indent)
   guard inner is Some(inner) else {
     self.sink.push(strip, text.length(), code)
     return state
   }
   let tokenizer = self.languages.tokenizers[language]
-  let next = self.sink.embed(strip, tokenizer, text[strip:], inner)
+  // The fenced language reads ahead as it would see the lines: without the
+  // fence's indentation, and only up to the closing fence.
+  let list_indent = state.list_indent
+  let next = self.sink.embed(strip, tokenizer, text[strip:], inner, following=line => {
+    if closes_fence(line, list_indent, marker, length) is Some(_) {
+      None
+    } else {
+      Some(line[fence_strip(line, indent):])
+    }
+  })
   if next == inner {
     state
   } else {

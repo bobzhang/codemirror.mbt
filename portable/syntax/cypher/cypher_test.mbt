@@ -1,6 +1,6 @@
 ///|
 fn show(source : String) -> String {
-  @syntax.render(source, @cypher.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @cypher.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|

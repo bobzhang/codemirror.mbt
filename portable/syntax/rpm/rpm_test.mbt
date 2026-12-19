@@ -1,11 +1,11 @@
 ///|
 fn show(source : String) -> String {
-  @syntax.render(source, @rpm.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @rpm.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|
 fn show_changes(source : String) -> String {
-  @syntax.render(source, @rpm.changes_tokenizer.tokenize(source)[:])
+  @syntax.render(source, @rpm.changes_mode().tokenizer().tokenize(source)[:])
 }
 
 ///|

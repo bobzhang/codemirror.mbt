@@ -13,10 +13,6 @@ pub fn mode() -> @syntax.Mode[State] {
 }
 
 ///|
-/// The RPM spec mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
 /// The section the next line is in.
 #derive(Eq, Hash, Debug)
 enum State {

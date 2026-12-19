@@ -1,9 +1,4 @@
 ///|
-/// Tokenizers built so far, by canonical name. Each language is built once,
-/// so a fence that names it shares its interned states.
-let built : Map[String, @syntax.Tokenizer] = Map([])
-
-///|
 fn canonical(name : String) -> String? {
   match name.to_lower() {
     "moonbit" | "mbt" => Some("moonbit")
@@ -31,37 +26,38 @@ fn canonical(name : String) -> String? {
 }
 
 ///|
-/// The tokenizer for a language name or alias, ASCII case-insensitive, or
-/// `None` for a language without a native mode yet. Markdown fences resolve
-/// their languages here too.
+/// A new tokenizer for a language name or alias, ASCII case-insensitive, or
+/// `None` for a language without a native mode yet. Markdown fences and
+/// MoonBit's `// language` blocks resolve their languages here too.
+///
+/// Each call builds a new tokenizer with its own table of interned states,
+/// and the languages it embeds are built for it alone. Give each document
+/// its own tokenizer and drop it with the document, so the states a
+/// document produced do not outlive it.
 pub fn tokenizer(name : String) -> @syntax.Tokenizer? {
   guard canonical(name) is Some(key) else { return None }
-  if built.get(key) is Some(tokenizer) {
-    return Some(tokenizer)
-  }
   let tokenizer = match key {
-    "moonbit" => @moonbit.tokenizer
+    "moonbit" => @moonbit.mode(resolve=tokenizer).tokenizer()
     "markdown" => @markdown.mode(resolve=tokenizer).tokenizer()
-    "nginx" => @nginx.tokenizer
-    "cmake" => @cmake.tokenizer
-    "http" => @http.tokenizer
-    "puppet" => @puppet.tokenizer
-    "rpm" => @rpm.tokenizer
-    "rpm-changes" => @rpm.changes_tokenizer
-    "sieve" => @sieve.tokenizer
-    "asterisk" => @asterisk.tokenizer
-    "tcl" => @tcl.tokenizer
-    "gherkin" => @gherkin.tokenizer
-    "ntriples" => @ntriples.tokenizer
-    "turtle" => @turtle.tokenizer
-    "sparql" => @sparql.tokenizer
-    "cypher" => @cypher.tokenizer
-    "pig" => @pig.tokenizer
-    "q" => @q.tokenizer
-    "solr" => @solr.tokenizer
+    "nginx" => @nginx.mode().tokenizer()
+    "cmake" => @cmake.mode().tokenizer()
+    "http" => @http.mode().tokenizer()
+    "puppet" => @puppet.mode().tokenizer()
+    "rpm" => @rpm.mode().tokenizer()
+    "rpm-changes" => @rpm.changes_mode().tokenizer()
+    "sieve" => @sieve.mode().tokenizer()
+    "asterisk" => @asterisk.mode().tokenizer()
+    "tcl" => @tcl.mode().tokenizer()
+    "gherkin" => @gherkin.mode().tokenizer()
+    "ntriples" => @ntriples.mode().tokenizer()
+    "turtle" => @turtle.mode().tokenizer()
+    "sparql" => @sparql.mode().tokenizer()
+    "cypher" => @cypher.mode().tokenizer()
+    "pig" => @pig.mode().tokenizer()
+    "q" => @q.mode().tokenizer()
+    "solr" => @solr.mode().tokenizer()
     _ => @markdown.mode(gfm=true, resolve=tokenizer).tokenizer()
   }
-  built[key] = tokenizer
   Some(tokenizer)
 }
 

@@ -11,10 +11,6 @@ pub fn mode() -> @syntax.Mode[State] {
 }
 
 ///|
-/// The Pig mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
 /// Whether the next line starts inside a block comment.
 #derive(Eq, Hash, Debug)
 enum State {

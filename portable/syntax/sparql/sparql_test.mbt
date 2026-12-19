@@ -1,6 +1,6 @@
 ///|
 fn show(source : String) -> String {
-  @syntax.render(source, @sparql.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @sparql.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|

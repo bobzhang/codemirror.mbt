@@ -20,10 +20,6 @@ pub fn mode() -> @syntax.Mode[State] {
 }
 
 ///|
-/// The Turtle mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
 /// Where the next term stands.
 #derive(Eq, Hash, Debug)
 priv enum Position {

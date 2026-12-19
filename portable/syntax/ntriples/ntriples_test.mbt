@@ -1,6 +1,6 @@
 ///|
 fn show(source : String) -> String {
-  @syntax.render(source, @ntriples.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @ntriples.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|

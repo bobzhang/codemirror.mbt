@@ -1,6 +1,6 @@
 ///|
 fn show(source : String) -> String {
-  @syntax.render(source, @gherkin.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @gherkin.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|

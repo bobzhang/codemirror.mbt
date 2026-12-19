@@ -10,10 +10,6 @@ pub fn mode() -> @syntax.Mode[State] {
 }
 
 ///|
-/// The NGINX mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
 /// Where the next line starts.
 #derive(Eq, Hash, Debug)
 enum State {

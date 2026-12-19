@@ -16,10 +16,6 @@ pub fn mode() -> @syntax.Mode[State] {
 }
 
 ///|
-/// The Gherkin mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
 #derive(Eq, Hash, Debug)
 struct State {
   /// The delimiter (`"` or `` ` ``) of the open doc string, or 0.
