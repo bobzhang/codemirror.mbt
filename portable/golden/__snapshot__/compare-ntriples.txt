@@ -1,17 +1,26 @@
-ntriples: 3 of 135 non-blank units agree, 132 differ
+ntriples: 12 of 135 non-blank units agree, 123 differ
 
-variable -> (gap): 109 units in 6 runs
-  L1:1 "<http://ex.org/s>"
+variable -> property: 56 units in 3 runs
   L1:19 "<http://ex.org/p>"
   L2:6 "<http://ex.org/p#frag>"
-  L2:36 "^^<http://ex.org/t>"
-  L3:1 "<http://ex.org/s>"
   L3:19 "<http://ex.org/p>"
 
-string -> (gap): 15 units in 2 runs
-  L1:37 ""lit"@en "
-  L2:29 ""typed""
+variable -> link: 51 units in 3 runs
+  L1:1 "<http://ex.org/s>"
+  L2:38 "<http://ex.org/t>"
+  L3:1 "<http://ex.org/s>"
 
-type+builtin -> (gap): 8 units in 2 runs
-  L2:1 "_:b1 "
-  L3:37 "_:b2 "
+type+builtin -> variable: 8 units in 2 runs
+  L2:1 "_:b1"
+  L3:37 "_:b2"
+
+string -> meta: 3 units in 1 runs
+  L1:42 "@en"
+
+(gap) -> punctuation: 3 units in 3 runs
+  L1:46 "."
+  L2:56 "."
+  L3:42 "."
+
+variable -> operator: 2 units in 1 runs
+  L2:36 "^^"

@@ -1,22 +1,9 @@
-turtle: 9 of 110 non-blank units agree, 101 differ
+turtle: 21 of 110 non-blank units agree, 89 differ
 
-comment -> (gap): 22 units in 4 runs
-  L2:1 "# comment"
-  L3:4 "Book"
-  L3:14 "Thing"
-  L6:17 "Upper"
-
-variable+builtin+readonly -> (gap): 21 units in 1 runs
+variable+builtin+readonly -> link: 21 units in 1 runs
   L1:13 "<http://example.org/>"
 
-keyword -> (gap): 16 units in 5 runs
-  L4:6 "title"
-  L4:19 "@en"
-  L5:6 "tags"
-  L6:6 "obj"
-  L6:15 "p"
-
-type -> (gap): 14 units in 7 runs
+type -> meta: 14 units in 7 runs
   L1:9 "ex"
   L3:1 "ex"
   L3:11 "ex"
@@ -25,16 +12,30 @@ type -> (gap): 14 units in 7 runs
   L6:3 "ex"
   ...
 
-string -> (gap): 13 units in 3 runs
-  L4:12 ""Title""
-  L5:13 ""a""
-  L5:17 "'b'"
+keyword -> property: 13 units in 4 runs
+  L4:6 "title"
+  L5:6 "tags"
+  L6:6 "obj"
+  L6:15 "p"
 
-meta -> (gap): 8 units in 2 runs
+comment -> link: 9 units in 2 runs
+  L3:4 "Book"
+  L3:14 "Thing"
+
+(gap) -> punctuation: 9 units in 9 runs
+  L1:35 "."
+  L3:20 ";"
+  L4:23 ";"
+  L5:11 "("
+  L5:21 ")"
+  L5:23 ";"
+  ...
+
+meta -> keyword: 8 units in 2 runs
   L1:1 "@prefix"
   L3:9 "a"
 
-operator -> (gap): 7 units in 7 runs
+operator -> meta: 7 units in 7 runs
   L1:11 ":"
   L3:3 ":"
   L3:13 ":"
@@ -42,3 +43,9 @@ operator -> (gap): 7 units in 7 runs
   L5:5 ":"
   L6:5 ":"
   ...
+
+comment -> (gap): 5 units in 1 runs
+  L6:17 "Upper"
+
+keyword -> meta: 3 units in 1 runs
+  L4:19 "@en"
