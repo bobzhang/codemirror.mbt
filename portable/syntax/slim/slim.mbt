@@ -140,29 +140,23 @@ fn Languages::index(self : Languages, name : String) -> Int32 {
 ///|
 /// The language of each filter, by its name in the registry, or `None`
 /// for those without one.
-fn filter_language(name : StringView) -> String?? {
-  match name {
-    "ruby" => Some(Some("ruby"))
-    "javascript" => Some(Some("javascript"))
-    "css" => Some(Some("css"))
-    "sass" => Some(Some("sass"))
-    "scss" => Some(Some("scss"))
-    "less" => Some(Some("less"))
-    "styl" => Some(Some("stylus"))
-    "coffee" => Some(Some("coffeescript"))
-    "markdown" => Some(Some("markdown"))
-    "textile" => Some(Some("textile"))
-    "erb" => Some(Some("erb"))
-    "asciidoc"
-    | "creole"
-    | "wiki"
-    | "mediawiki"
-    | "rdoc"
-    | "builder"
-    | "nokogiri" => Some(None)
-    _ => None
-  }
-}
+let filters : @syntax.WordMap[String?] = @syntax.WordMap::new([
+  (["ruby"], Some("ruby")),
+  (["javascript"], Some("javascript")),
+  (["css"], Some("css")),
+  (["sass"], Some("sass")),
+  (["scss"], Some("scss")),
+  (["less"], Some("less")),
+  (["styl"], Some("stylus")),
+  (["coffee"], Some("coffeescript")),
+  (["markdown"], Some("markdown")),
+  (["textile"], Some("textile")),
+  (["erb"], Some("erb")),
+  (
+    ["asciidoc", "creole", "wiki", "mediawiki", "rdoc", "builder", "nokogiri"],
+    None,
+  ),
+])
 
 ///|
 let tag : @syntax.Tag = @syntax.Tag::new(Tag)
@@ -459,7 +453,7 @@ fn Line::start_line(self : Line) -> Step {
   let name_end = self.run_of(pos, is_word)
   if name_end < text.length() &&
     text[name_end] == ':' &&
-    filter_language(text[pos:name_end]) is Some(name) {
+    filters.get(text[pos:name_end]) is Some(name) {
     self.sink.push(pos, name_end + 1, keyword)
     self.pos = name_end + 1
     let language = match name {
