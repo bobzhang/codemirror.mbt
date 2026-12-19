@@ -9,6 +9,8 @@ import {
 // Values
 pub fn hxml_mode() -> @syntax.Mode[Unit]
 
+pub fn languages() -> Array[@syntax.Language]
+
 pub fn mode() -> @syntax.Mode[State]
 
 // Errors

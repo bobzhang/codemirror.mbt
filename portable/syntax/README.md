@@ -2,17 +2,18 @@
 
 One highlighting engine for codemirror.mbt and openseek's code viewer. A
 language is a pure line function over its own immutable state, and its output
-is typed tokens with gaps between them. This milestone has the core, native
-MoonBit and Markdown modes, a comparison with CodeMirror's modes, a
-re-tokenizing check and a benchmark. The 121 CodeMirror modes in `../modes`
-are unchanged.
+is typed tokens with gaps between them. It has the core, 105 native language
+packages ported from CodeMirror's modes (146 languages under 272 names), a
+comparison with CodeMirror's output, a re-tokenizing check and a benchmark.
+The 121 CodeMirror modes in `../modes` are unchanged.
 
 | Package | What it holds |
 | --- | --- |
-| `syntax` | The contract: `Mode[S]`, `Tokenizer`, `TokenizerState`, `TokenSink`, `Tag`, and the CodeMirror style table |
+| `syntax` | The contract: `Mode[S]`, `Tokenizer`, `TokenizerState`, `TokenSink`, `Tag`, `Language`, `Registry`, and the CodeMirror style table |
 | `syntax/moonbit` | MoonBit as a `Mode[State]`; a `// language = <name>` comment highlights the next `#\|` block in that language |
 | `syntax/markdown` | Markdown and GFM as a `Mode[State]`, with fenced languages and one line of lookahead |
-| `syntax/languages` | Tokenizers by name (`moonbit`, `mbt`, `markdown`, `md`, `gfm`); Markdown fences resolve here |
+| `syntax/<language>` | One package per language: its `mode(...)`, and `languages()` describing it for a `Registry` |
+| `syntax/languages` | `all()`, every native language, and `tokenizer(name)` and `names()` over them |
 | `syntax/benchmark` | `moon bench -p bobzhang/codemirror-lang/syntax/benchmark --release` |
 
 ## The contract
@@ -42,7 +43,7 @@ pub struct Mode[S] {
   stores. It interns every state it sees, so a `TokenizerState` is a small
   integer, and two states of one tokenizer are equal exactly when the mode's
   states are. The table only grows and is freed with the tokenizer, so an
-  editor gives each document its own: `@languages.tokenizer(name)` builds a
+  editor gives each document its own: `Registry::tokenizer(name)` builds a
   new one, embedded languages included, on every call.
 - `TokenSink::push(start, end, tag)` drops empty tokens and merges a token
   into the previous one when they touch and share a tag. Text not covered by a
@@ -86,6 +87,30 @@ without `#|`, and a name with no native mode leaves the block a plain string.
 `embed`'s `following` argument lets the embedded language read ahead through
 the next `#|` lines with the prefix removed, so a Markdown underline inside the
 block still makes a heading.
+
+
+## Languages and registries
+
+Each language package describes its languages with `languages()`: a
+`Language` is a name, its aliases, and a `build` function that makes a new
+tokenizer. A host builds a `Registry` from the languages it wants:
+
+```moonbit nocheck
+let registry = @syntax.Registry::new([
+  ..@moonbit.languages(),
+  ..@markdown.languages(),
+  ..@python.languages(),
+])
+let tokenizer = registry.tokenizer("mbt") // a new tokenizer, or None
+```
+
+`build` gets the registry's own lookup, so Markdown fences, MoonBit's
+`// language` blocks and the other embedding modes find their languages in
+the same registry. A block that names a language the host left out stays
+plain, and the packages the host does not import stay out of its bundle.
+Names match ASCII case-insensitively, and `Registry::new` aborts when two
+languages claim one name. `@languages.all()` lists every native language,
+for a host that wants them all.
 
 ## Comparison with the CodeMirror modes
 

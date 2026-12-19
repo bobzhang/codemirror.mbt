@@ -7,6 +7,8 @@ import {
 }
 
 // Values
+pub fn languages() -> Array[@syntax.Language]
+
 pub fn mode(dialect? : Dialect) -> @syntax.Mode[State]
 
 // Errors

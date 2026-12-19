@@ -25,6 +25,12 @@ pub let token_types : ReadOnlyArray[TokenType]
 // Errors
 
 // Types and methods
+pub(all) struct Language {
+  name : String
+  aliases : ReadOnlyArray[String]
+  build : ((String) -> Tokenizer?) -> Tokenizer
+}
+
 pub struct Mode[S] {
   name : String
   initial : S
@@ -48,6 +54,12 @@ pub(all) enum OnMistake {
   Abort
   Repair
 }
+
+type Registry
+pub fn Registry::languages(Self) -> ArrayView[Language]
+pub fn Registry::names(Self) -> Array[String]
+pub fn Registry::new(ArrayView[Language]) -> Self
+pub fn Registry::tokenizer(Self, String) -> Tokenizer?
 
 #derive(Compare, Eq, Hash)
 type Tag
