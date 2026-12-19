@@ -1,0 +1,87 @@
+markdown: 3161 of 8250 non-blank units agree, 5089 differ
+
+variable -> (gap): 2850 units in 217 runs
+  L59:30 "Document model (B-tree of lines, mark..."
+  L60:3 "bookmarks, line widgets, linked docum..."
+  L61:3 "engine, display (viewport rendering, ..."
+  L62:3 "wrapping, gutters, scrollbars), both ..."
+  L63:3 "contenteditable), keymaps, commands, ..."
+  L64:33 "("
+  ...
+
+comment -> string: 1977 units in 203 runs
+  L4:67 "`moon.pkg`"
+  L8:3 ""bobzhang/codemirror-lang""
+  L13:33 ""Go""
+  L13:39 ""package main"
+  L13:56 """
+  L17:30 "`modes/`"
+  ...
+
+string -> link: 79 units in 1 runs
+  L46:7 "(https://github.com/bobzhang/codemirr..."
+
+comment -> meta: 64 units in 9 runs
+  L6:1 "```moonbit"
+  L8:30 "@highlight"
+  L10:1 "```"
+  L12:1 "```moonbit"
+  L13:13 "@highlight"
+  L15:1 "```"
+  ...
+
+comment -> function: 22 units in 3 runs
+  L13:24 "tokenize"
+  L13:59 "unwrap"
+  L28:19 "tokenize"
+
+comment -> punctuation: 21 units in 17 runs
+  L7:8 "{"
+  L8:40 ","
+  L9:1 "}"
+  L13:23 "."
+  L13:32 "("
+  L13:37 ","
+  ...
+
+comment -> variable+declaration: 20 units in 4 runs
+  L13:5 "lines"
+  L14:5 "first"
+  L28:5 "lines"
+  L29:5 "first"
+
+comment -> keyword: 18 units in 5 runs
+  L7:1 "import"
+  L13:1 "let"
+  L14:1 "let"
+  L28:1 "let"
+  L29:1 "let"
+
+variable -> punctuation: 12 units in 12 runs
+  L59:1 "-"
+  L64:1 "-"
+  L68:1 "-"
+  L76:1 "-"
+  L83:1 "-"
+  L101:1 "-"
+  ...
+
+comment -> variable: 10 units in 2 runs
+  L14:13 "lines"
+  L29:13 "lines"
+
+comment -> escape: 8 units in 2 runs
+  L13:52 "\r\n"
+  L28:35 "\r\n"
+
+comment -> number: 4 units in 4 runs
+  L14:19 "0"
+  L14:22 "0"
+  L29:19 "0"
+  L29:22 "0"
+
+comment -> operator: 4 units in 4 runs
+  L13:11 "="
+  L14:11 "="
+  L28:11 "="
+  L29:11 "="

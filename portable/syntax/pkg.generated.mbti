@@ -1,0 +1,119 @@
+// Generated file, DON'T EDIT IT
+package "bobzhang/codemirror-lang/syntax"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn codemirror_class(StringView) -> (TokenType?, Array[Modifier])?
+
+pub fn leading_whitespace(StringView, tab_size? : Int32) -> (Int32, Int32)
+
+pub fn lines(String) -> Array[StringView]
+
+pub let modifiers : ReadOnlyArray[Modifier]
+
+pub fn render(String, ArrayView[Array[Token]]) -> String
+
+pub fn render_line(StringView, ArrayView[Token]) -> String
+
+pub fn tag_of_codemirror_style(StringView) -> Tag?
+
+pub let token_types : ReadOnlyArray[TokenType]
+
+// Errors
+
+// Types and methods
+pub struct Mode[S] {
+  name : String
+  initial : S
+  lookahead : Int32
+  tokenize_line : (StringView, S, TokenSink) -> S
+}
+pub fn[S] Mode::new(String, initial~ : S, lookahead? : Int32, tokenize_line~ : (StringView, S, TokenSink) -> S) -> Self[S]
+pub fn[S : Eq + Hash] Mode::tokenizer(Self[S]) -> Tokenizer
+
+#derive(Compare, Eq, Hash, @debug.Debug)
+pub(all) enum Modifier {
+  Declaration
+  Builtin
+  Doc
+  Readonly
+}
+pub fn Modifier::name(Self) -> String
+
+#derive(Compare, Eq, Hash)
+type Tag
+pub fn Tag::add(Self, Modifier) -> Self
+pub fn Tag::has(Self, Modifier) -> Bool
+pub fn Tag::modifiers(Self) -> Iter[Modifier]
+pub fn Tag::new(TokenType) -> Self
+pub fn Tag::to_string(Self) -> String
+pub fn Tag::token_type(Self) -> TokenType
+pub impl Show for Tag
+pub impl @debug.Debug for Tag
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Token {
+  start : Int32
+  end : Int32
+  tag : Tag
+}
+
+type TokenSink
+pub fn TokenSink::clear(Self) -> Unit
+pub fn TokenSink::embed(Self, Int32, Tokenizer, StringView, TokenizerState) -> TokenizerState
+pub fn TokenSink::new(next_line? : (Int32) -> StringView?) -> Self
+pub fn TokenSink::next_line(Self, Int32) -> StringView?
+pub fn TokenSink::push(Self, Int32, Int32, Tag) -> Unit
+pub fn TokenSink::take(Self) -> Array[Token]
+pub fn TokenSink::tokens(Self) -> ArrayView[Token]
+
+#derive(Compare, Eq, Hash, @debug.Debug)
+pub(all) enum TokenType {
+  Keyword
+  Variable
+  Function
+  Type
+  Property
+  String
+  Number
+  Comment
+  Operator
+  Punctuation
+  Tag
+  Attribute
+  Regexp
+  Escape
+  Meta
+  Heading
+  Link
+  Emphasis
+  Strong
+  Quote
+  Inserted
+  Deleted
+  Invalid
+}
+pub fn TokenType::name(Self) -> String
+
+pub struct Tokenizer {
+  name : String
+  lookahead : Int32
+  initial : TokenizerState
+  // private fields
+}
+pub fn Tokenizer::state_count(Self) -> Int32
+pub fn Tokenizer::tokenize(Self, String) -> Array[Array[Token]]
+pub fn Tokenizer::tokenize_line(Self, StringView, TokenizerState, TokenSink) -> TokenizerState
+pub fn Tokenizer::tokenize_lines(Self, ArrayView[StringView], state? : TokenizerState) -> (Array[Array[Token]], Array[TokenizerState])
+
+#derive(Compare, Eq, Hash, @debug.Debug)
+type TokenizerState
+pub fn TokenizerState::to_string(Self) -> String
+pub impl Show for TokenizerState
+
+// Type aliases
+
+// Traits
