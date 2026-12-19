@@ -30,7 +30,11 @@ let io : @syntax.Tag = @syntax.Tag::new(Function).add(Builtin)
 let punctuation : @syntax.Tag = @syntax.Tag::new(Punctuation)
 
 ///|
-fn tokenize_line(line : StringView, _state : Unit, sink : @syntax.TokenSink) -> Unit {
+fn tokenize_line(
+  line : StringView,
+  _state : Unit,
+  sink : @syntax.TokenSink,
+) -> Unit {
   for i in 0..<line.length() {
     let tag = match line[i] {
       ' ' | '\t' => continue

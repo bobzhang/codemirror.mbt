@@ -5,7 +5,10 @@ fn show(source : String) -> String {
 
 ///|
 fn show_arm(source : String) -> String {
-  @syntax.render(source, @gas.mode(architecture=Arm).tokenizer().tokenize(source)[:])
+  @syntax.render(
+    source,
+    @gas.mode(architecture=Arm).tokenizer().tokenize(source)[:],
+  )
 }
 
 ///|
@@ -70,7 +73,6 @@ test "arm" {
       #|7|  [keyword ldr] [variable+builtin r2][punctuation ,] [punctuation [][variable+builtin sp][punctuation ,] [number #-4][punctuation ]!]
       #|8|  [keyword bx] [variable+builtin lr]
       #|
-
     ),
   )
 }

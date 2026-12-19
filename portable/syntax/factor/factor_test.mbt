@@ -44,7 +44,6 @@ test "sample" {
       #|15|[keyword ;]
       #|16|[keyword SBUF][string " buffer"] [variable drop]
       #|
-
     ),
   )
 }

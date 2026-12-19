@@ -2,7 +2,7 @@
 /// The WebAssembly text format as a `Mode[Int]`. The state is the depth of
 /// open `(; ;)` block comments, which nest; 0 is code. Strings and `;;`
 /// comments end with their line.
-pub fn mode() -> @syntax.Mode[Int] {
+pub fn mode() -> @syntax.Mode[Int32] {
   @syntax.Mode::new("wast", initial=0, tokenize_line~)
 }
 
@@ -131,7 +131,11 @@ fn block_comment(
 
 ///|
 /// Tokenize a string's text after its opening quote.
-fn string_body(line : StringView, at : Int32, sink : @syntax.TokenSink) -> Int32 {
+fn string_body(
+  line : StringView,
+  at : Int32,
+  sink : @syntax.TokenSink,
+) -> Int32 {
   for i = at; i < line.length(); {
     match line[i] {
       '"' => {

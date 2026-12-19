@@ -28,7 +28,6 @@ test "sample" {
       #|7|[function+declaration bad] [string "open]
       #|8| [keyword f] [variable i][operator =][number 1][punctuation :][number 1][punctuation :][number 10] [keyword w] [variable i]  [keyword q]
       #|
-
     ),
   )
 }

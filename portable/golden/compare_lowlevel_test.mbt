@@ -67,3 +67,27 @@ test "compare/mumps" (it : @test.Test) {
   it.write(compare("mumps", lowlevel_sample("mumps")))
   it.snapshot(filename="compare-mumps.txt")
 }
+
+///|
+test "compare/cobol" (it : @test.Test) {
+  it.write(compare("cobol", lowlevel_sample("cobol")))
+  it.snapshot(filename="compare-cobol.txt")
+}
+
+///|
+test "compare/eiffel" (it : @test.Test) {
+  it.write(compare("eiffel", lowlevel_sample("eiffel")))
+  it.snapshot(filename="compare-eiffel.txt")
+}
+
+///|
+test "compare/dylan" (it : @test.Test) {
+  it.write(compare("dylan", lowlevel_sample("dylan")))
+  it.snapshot(filename="compare-dylan.txt")
+}
+
+///|
+test "compare/sas" (it : @test.Test) {
+  it.write(compare("sas", lowlevel_sample("sas")))
+  it.snapshot(filename="compare-sas.txt")
+}

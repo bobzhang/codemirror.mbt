@@ -1,0 +1,23 @@
+// Generated file, DON'T EDIT IT
+package "bobzhang/codemirror-lang/syntax/gas"
+
+import {
+  "bobzhang/codemirror-lang/syntax",
+}
+
+// Values
+pub fn mode(architecture? : Architecture) -> @syntax.Mode[Bool]
+
+pub let tokenizer : @syntax.Tokenizer
+
+// Errors
+
+// Types and methods
+pub(all) enum Architecture {
+  X86
+  Arm
+}
+
+// Type aliases
+
+// Traits

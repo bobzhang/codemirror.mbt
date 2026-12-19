@@ -184,7 +184,8 @@ fn tokenize_line(
           sink.push(at, end, meta)
         } else if statement {
           sink.push(at, end, keyword)
-        } else if architecture is Arm && is_arm_register(s.to_owned().to_lower()) {
+        } else if architecture is Arm &&
+          is_arm_register(s.to_owned().to_lower()) {
           sink.push(at, end, register)
         } else {
           sink.push(at, end, variable)

@@ -183,11 +183,7 @@ fn reference(word : StringView) -> @syntax.Tag {
   }
   // Slot accessors: `x>>` reads, `>>x` and `x<<` write, `change-x` updates.
   if word.length() > 2 &&
-    (
-      word.has_suffix(">>") ||
-      word.has_prefix(">>") ||
-      word.has_suffix("<<")
-    ) {
+    (word.has_suffix(">>") || word.has_prefix(">>") || word.has_suffix("<<")) {
     return property
   }
   variable

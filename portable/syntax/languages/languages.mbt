@@ -18,6 +18,10 @@ fn canonical(name : String) -> String? {
     "ez80" => Some("ez80")
     "wast" | "wat" => Some("wast")
     "mumps" | "m" => Some("mumps")
+    "cobol" | "cbl" | "cob" => Some("cobol")
+    "eiffel" | "e" => Some("eiffel")
+    "dylan" | "dyl" => Some("dylan")
+    "sas" => Some("sas")
     _ => None
   }
 }
@@ -43,6 +47,10 @@ pub fn tokenizer(name : String) -> @syntax.Tokenizer? {
     "ez80" => @z80.ez80_tokenizer
     "wast" => @wast.tokenizer
     "mumps" => @mumps.tokenizer
+    "cobol" => @cobol.tokenizer
+    "eiffel" => @eiffel.tokenizer
+    "dylan" => @dylan.tokenizer
+    "sas" => @sas.tokenizer
     _ => @markdown.mode(gfm=true, resolve=tokenizer).tokenizer()
   }
   built[key] = tokenizer
@@ -52,5 +60,7 @@ pub fn tokenizer(name : String) -> @syntax.Tokenizer? {
 ///|
 /// The names `tokenizer` accepts.
 pub let names : ReadOnlyArray[String] = [
-  "moonbit", "mbt", "markdown", "md", "gfm", "apl", "brainfuck", "bf", "forth", "4th", "fth", "factor", "gas", "z80", "ez80", "wast", "wat", "mumps", "m",
+  "moonbit", "mbt", "markdown", "md", "gfm", "apl", "brainfuck", "bf", "forth", "4th",
+  "fth", "factor", "gas", "z80", "ez80", "wast", "wat", "mumps", "m", "cobol", "cbl",
+  "cob", "eiffel", "e", "dylan", "dyl", "sas",
 ]

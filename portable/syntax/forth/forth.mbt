@@ -94,23 +94,21 @@ fn keyword_next(upper : String) -> Next? {
 ///|
 /// The words of the Forth 2012 core and its common word sets, uppercased.
 let core_words : Set[String] = Set::from_iter(
-  (
-    "INVERT AND OR XOR 2* 2/ LSHIFT RSHIFT 0= = 0< < > U< MIN MAX" +
-    " 2DROP 2DUP 2OVER 2SWAP ?DUP DEPTH DROP DUP OVER ROT SWAP >R R> R@" +
-    " + - 1+ 1- ABS NEGATE S>D * M* UM* FM/MOD SM/REM UM/MOD */ */MOD / /MOD MOD" +
-    " HERE , @ ! CELL+ CELLS C, C@ C! CHARS 2@ 2! ALIGN ALIGNED +! ALLOT" +
-    " CHAR [CHAR] BL FIND EXECUTE COUNT LITERAL STATE >BODY" +
-    " EVALUATE SOURCE >IN <# # #S #> HOLD SIGN BASE >NUMBER HEX DECIMAL FILL MOVE" +
-    " . CR EMIT SPACE SPACES TYPE U. .R U.R ACCEPT TRUE FALSE <> U> 0<> 0>" +
-    " NIP TUCK ROLL PICK 2>R 2R@ 2R> WITHIN UNUSED MARKER I J COMPILE," +
-    " SAVE-INPUT RESTORE-INPUT PAD ERASE 2LITERAL DNEGATE" +
-    " D- D+ D0< D0= D2* D2/ D< D= DMAX DMIN D>S DABS M+ M*/ D. D.R 2ROT DU<" +
-    " CATCH THROW FREE RESIZE ALLOCATE CS-PICK CS-ROLL" +
-    " GET-CURRENT SET-CURRENT FORTH-WORDLIST GET-ORDER SET-ORDER" +
-    " PREVIOUS SEARCH-WORDLIST WORDLIST ALSO ONLY FORTH DEFINITIONS ORDER" +
-    " -TRAILING /STRING SEARCH COMPARE CMOVE CMOVE> BLANK SLITERAL" +
-    " KEY KEY? WORD PARSE PARSE-NAME REFILL QUIT ABORT BYE ? DUMP SEE WORDS"
-  )
+  ("INVERT AND OR XOR 2* 2/ LSHIFT RSHIFT 0= = 0< < > U< MIN MAX" +
+  " 2DROP 2DUP 2OVER 2SWAP ?DUP DEPTH DROP DUP OVER ROT SWAP >R R> R@" +
+  " + - 1+ 1- ABS NEGATE S>D * M* UM* FM/MOD SM/REM UM/MOD */ */MOD / /MOD MOD" +
+  " HERE , @ ! CELL+ CELLS C, C@ C! CHARS 2@ 2! ALIGN ALIGNED +! ALLOT" +
+  " CHAR [CHAR] BL FIND EXECUTE COUNT LITERAL STATE >BODY" +
+  " EVALUATE SOURCE >IN <# # #S #> HOLD SIGN BASE >NUMBER HEX DECIMAL FILL MOVE" +
+  " . CR EMIT SPACE SPACES TYPE U. .R U.R ACCEPT TRUE FALSE <> U> 0<> 0>" +
+  " NIP TUCK ROLL PICK 2>R 2R@ 2R> WITHIN UNUSED MARKER I J COMPILE," +
+  " SAVE-INPUT RESTORE-INPUT PAD ERASE 2LITERAL DNEGATE" +
+  " D- D+ D0< D0= D2* D2/ D< D= DMAX DMIN D>S DABS M+ M*/ D. D.R 2ROT DU<" +
+  " CATCH THROW FREE RESIZE ALLOCATE CS-PICK CS-ROLL" +
+  " GET-CURRENT SET-CURRENT FORTH-WORDLIST GET-ORDER SET-ORDER" +
+  " PREVIOUS SEARCH-WORDLIST WORDLIST ALSO ONLY FORTH DEFINITIONS ORDER" +
+  " -TRAILING /STRING SEARCH COMPARE CMOVE CMOVE> BLANK SLITERAL" +
+  " KEY KEY? WORD PARSE PARSE-NAME REFILL QUIT ABORT BYE ? DUMP SEE WORDS")
   .split(" ")
   .map(word => word.to_owned()),
 )
@@ -194,7 +192,11 @@ fn tokenize_line(
         continue end
       }
       Quote => {
-        let tag = if core_words.contains(upper) { builtin_word } else { function }
+        let tag = if core_words.contains(upper) {
+          builtin_word
+        } else {
+          function
+        }
         sink.push(at, end, tag)
         next = Plain
         continue end

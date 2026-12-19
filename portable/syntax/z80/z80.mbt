@@ -147,7 +147,11 @@ priv enum Position {
 }
 
 ///|
-fn tokenize_line(ez80 : Bool, line : StringView, sink : @syntax.TokenSink) -> Unit {
+fn tokenize_line(
+  ez80 : Bool,
+  line : StringView,
+  sink : @syntax.TokenSink,
+) -> Unit {
   let mut position = LineStart
   for at = 0, view = line {
     lexmatch view with longest {

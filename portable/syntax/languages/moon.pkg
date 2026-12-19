@@ -10,6 +10,10 @@ import {
   "bobzhang/codemirror-lang/syntax/z80",
   "bobzhang/codemirror-lang/syntax/wast",
   "bobzhang/codemirror-lang/syntax/mumps",
+  "bobzhang/codemirror-lang/syntax/cobol",
+  "bobzhang/codemirror-lang/syntax/eiffel",
+  "bobzhang/codemirror-lang/syntax/dylan",
+  "bobzhang/codemirror-lang/syntax/sas",
 }
 
 import {

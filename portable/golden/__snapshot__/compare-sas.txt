@@ -1,0 +1,87 @@
+sas: 56 of 172 non-blank units agree, 116 differ
+
+variable+declaration -> keyword: 29 units in 7 runs
+  L5:3 "set"
+  L7:3 "if"
+  L7:13 "then"
+  L7:18 "put"
+  L8:3 "format"
+  L13:3 "%let"
+  ...
+
+type+builtin -> keyword: 20 units in 5 runs
+  L4:1 "data"
+  L9:1 "run"
+  L10:1 "proc"
+  L11:1 "run"
+  L12:1 "%macro"
+
+(gap) -> variable: 12 units in 7 runs
+  L5:10 "data"
+  L6:3 "x"
+  L6:14 "y"
+  L7:6 "x"
+  L7:22 "x"
+  L8:10 "d"
+  ...
+
+(gap) -> punctuation: 7 units in 7 runs
+  L4:14 ";"
+  L5:14 ";"
+  L6:12 ";"
+  L6:23 ";"
+  L7:23 ";"
+  L8:18 ";"
+  ...
+
+variable -> type: 6 units in 1 runs
+  L8:12 "date9."
+
+variable -> function+builtin: 5 units in 1 runs
+  L10:6 "print"
+
+variable+builtin+readonly -> keyword: 5 units in 1 runs
+  L14:1 "%mend"
+
+variable -> variable+declaration: 4 units in 1 runs
+  L4:6 "work"
+
+variable+declaration -> variable: 4 units in 1 runs
+  L10:17 "work"
+
+variable+declaration -> attribute: 4 units in 1 runs
+  L10:12 "data"
+
+(gap) -> variable+declaration: 3 units in 1 runs
+  L4:11 "out"
+
+variable -> function+declaration: 3 units in 1 runs
+  L12:8 "foo"
+
+variable+builtin+readonly -> punctuation: 3 units in 3 runs
+  L12:14 ";"
+  L14:6 ";"
+  L15:17 ";"
+
+number -> punctuation: 2 units in 2 runs
+  L4:10 "."
+  L10:21 "."
+
+operator -> punctuation: 2 units in 2 runs
+  L12:11 "("
+  L12:13 ")"
+
+variable -> punctuation: 2 units in 2 runs
+  L5:9 "."
+  L13:14 ";"
+
+type+builtin -> punctuation: 2 units in 2 runs
+  L9:4 ";"
+  L11:4 ";"
+
+variable+builtin+readonly -> variable: 2 units in 2 runs
+  L12:12 "a"
+  L15:9 "x"
+
+variable+builtin+readonly -> variable+declaration: 1 units in 1 runs
+  L13:8 "b"
