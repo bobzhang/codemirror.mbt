@@ -105,3 +105,45 @@ test "inline syntax" {
     ),
   )
 }
+
+///|
+test "a block after a list item closes the list" {
+  inspect(
+    show(
+      (
+        #|- a
+        #|# H
+        #|    code
+      ),
+    ),
+    content=(
+      #|1|[punctuation -] a
+      #|2|[heading # H]
+      #|3|    [string code]
+      #|
+    ),
+  )
+}
+
+///|
+test "a closing fence is indented at most three columns" {
+  inspect(
+    show(
+      (
+        #|   ```
+        #|      ```
+        #|x
+        #|   ```
+        #|after
+      ),
+    ),
+    content=(
+      #|1|   [meta ```]
+      #|2|   [string    ```]
+      #|3|[string x]
+      #|4|   [meta ```]
+      #|5|after
+      #|
+    ),
+  )
+}

@@ -258,11 +258,11 @@ fn Line::tokenize(self : Line, state : State) -> State {
     }
   }
   let (column, start) = @syntax.leading_whitespace(text)
-  // A line indented less than the open list item, after something other
-  // than paragraph text, closes the list.
-  let list_indent = if state.list_indent > 0 &&
-    column < state.list_indent &&
-    !state.paragraph {
+  // A line indented less than the open list item is outside it. After
+  // something other than paragraph text that closes the list; after
+  // paragraph text only a block other than a lazy paragraph line does.
+  let outside = state.list_indent > 0 && column < state.list_indent
+  let list_indent = if outside && !state.paragraph {
     0
   } else {
     state.list_indent
@@ -273,7 +273,15 @@ fn Line::tokenize(self : Line, state : State) -> State {
     column
   }
   let flow = { ..state, list_indent, underline: false, inline: plain_inline, }
-  let block = { ..flow, paragraph: false, }
+  let block = {
+    ..flow,
+    list_indent: if outside {
+      0
+    } else {
+      list_indent
+    },
+    paragraph: false,
+  }
   if relative >= 4 && !state.paragraph {
     self.sink.push(start, text.length(), code)
     return block
@@ -382,7 +390,14 @@ fn Line::fence_line(
 ) -> State {
   let text = self.text
   let (column, start) = @syntax.leading_whitespace(text)
-  if column < indent + 4 && start < text.length() && text[start] == marker {
+  // A closing fence may be indented up to three columns past the content
+  // column of the list it is in, wherever the opening fence was.
+  let relative = if state.list_indent > 0 && column >= state.list_indent {
+    column - state.list_indent
+  } else {
+    column
+  }
+  if relative <= 3 && start < text.length() && text[start] == marker {
     let size = run(text, start, marker)
     if size >= length && start + size == trimmed_end(text) {
       self.sink.push(start, start + size, meta)

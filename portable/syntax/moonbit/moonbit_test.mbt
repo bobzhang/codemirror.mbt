@@ -31,3 +31,18 @@ test "definitions" {
     ),
   )
 }
+
+///|
+test "option types are not labels" {
+  inspect(
+    show(
+      (
+        #|fn f(x? : Int, y~ : String?) -> Int32? { x }
+      ),
+    ),
+    content=(
+      #|1|[keyword fn] [function+declaration f][punctuation (][attribute x?] [punctuation :] [type+builtin Int][punctuation ,] [attribute y~] [punctuation :] [type+builtin String][operator ?][punctuation )] [operator ->] [type+builtin Int32][operator ?] [punctuation {] [variable x] [punctuation }]
+      #|
+    ),
+  )
+}

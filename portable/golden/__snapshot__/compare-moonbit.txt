@@ -1,4 +1,4 @@
-moonbit: 1483 of 4485 non-blank units agree, 3002 differ
+moonbit: 1471 of 4485 non-blank units agree, 3014 differ
 
 comment -> comment+doc: 1344 units in 35 runs
   L1:1 "///|"
@@ -85,6 +85,10 @@ variable+declaration -> type+declaration: 11 units in 2 runs
   L5:12 "Line"
   L15:13 "Columns"
 
+attribute -> type+builtin: 10 units in 2 runs
+  L121:11 "Int32"
+  L186:6 "Int32"
+
 type+builtin -> keyword: 9 units in 2 runs
   L185:20 "true"
   L188:43 "false"
@@ -93,6 +97,10 @@ type+builtin -> keyword: 9 units in 2 runs
   L18:50 "?"
   L20:52 "?"
   L21:56 "?"
+
+attribute -> operator: 2 units in 2 runs
+  L121:16 "?"
+  L186:11 "?"
 
 number -> punctuation: 1 units in 1 runs
   L43:54 "."

@@ -69,7 +69,7 @@ classes, the type earliest in `type_precedence` wins, and modifiers add up.
 
 Every difference below is intended:
 
-### MoonBit (1483 of 4485 units agree)
+### MoonBit (1471 of 4485 units agree)
 
 | Old → new | Units | Why |
 | --- | ---: | --- |
@@ -84,7 +84,9 @@ Every difference below is intended:
 | type → punctuation | 22 | The `::` of a `Type::` qualifier is punctuation; the qualifier stays a type |
 | variable+declaration → type+declaration | 11 | The name after `struct`, `enum`, `type` and the like is a type |
 | type+builtin → keyword | 9 | `true` and `false` are keywords, not types |
+| attribute → type+builtin | 10 | `Int32?` is an option type; CodeMirror took it for a `y?` label |
 | gap → operator | 3 | The `?` of `T?` |
+| attribute → operator | 2 | The `?` of `Int32?`, as above |
 | number → punctuation | 1 | The `.` of a tuple index `.1` |
 
 ### Markdown and GFM (3161 of 8250 units agree; the sample has no GFM-only syntax)

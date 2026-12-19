@@ -478,7 +478,8 @@ fn tokenize_line(
               _ => ()
             }
             settle()
-            if !after_dot && label_sigil(rest) {
+            // Labels are lowercase: `Int?` is an option type.
+            if !after_dot && !is_capitalized(s) && label_sigil(rest) {
               sink.push(at, end + 1, attribute)
               continue end + 1, rest[1:], modes
             }
