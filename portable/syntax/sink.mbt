@@ -17,29 +17,62 @@ pub(all) struct Token {
 ///
 /// `next_line(n)` returns the `n`th line after the current one. A mode may
 /// read only as far as its declared `lookahead`, and an embedded mode no
-/// further than the mode that embeds it.
+/// further than the mode that embeds it. `lookahead()` says how far that is.
+///
+/// What the sink does with a mode's mistakes (a token out of order,
+/// overlapping the one before or outside the line, or a read past the
+/// mode's own declared lookahead) is chosen when it is made: see
+/// `OnMistake`.
 struct TokenSink {
   mut tokens : Array[Token]
   mut base : Int32
+  /// How far the mode being run may read: its own lookahead, capped by
+  /// every mode embedding it.
   mut limit : Int32
-  next_line : (Int32) -> StringView?
+  /// The lookahead the mode being run declared itself.
+  mut own : Int32
+  /// One past the last offset the mode being run may push, in line offsets.
+  mut line_end : Int32
+  mut next_line : (Int32) -> StringView?
+  on_mistake : OnMistake
+  mut mistakes : Int32
 }
 
 ///|
-/// An empty sink. `next_line(n)` answers lookahead requests; without it the
-/// current line is treated as the last one.
-pub fn TokenSink::new(next_line? : (Int32) -> StringView?) -> TokenSink {
+/// What a `TokenSink` does when a mode makes a mistake.
+#derive(Eq, Debug)
+pub(all) enum OnMistake {
+  /// Abort, so that a test fails on the mode's bug.
+  Abort
+  /// Trim or drop the bad token, answer the bad read with `None`, and count
+  /// the mistake in `TokenSink::mistakes()`: an editor uses this, so that a
+  /// bug in one mode cannot take it down.
+  Repair
+}
+
+///|
+/// An empty sink that handles a mode's mistakes as `on_mistake` says.
+/// `next_line(n)` answers lookahead requests; without it the current line
+/// is treated as the last one.
+pub fn TokenSink::new(
+  on_mistake : OnMistake,
+  next_line? : (Int32) -> StringView?,
+) -> TokenSink {
   {
     tokens: [],
     base: 0,
     limit: 0x7fffffff,
+    own: 0x7fffffff,
+    line_end: 0x7fffffff,
     next_line: next_line.unwrap_or(_ => None),
+    on_mistake,
+    mistakes: 0,
   }
 }
 
 ///|
 /// Record `tag` over `start..end` of the line being tokenized. Tokens must
-/// come in order and must not overlap.
+/// come in order, must not overlap and must lie within the line.
 pub fn TokenSink::push(
   self : TokenSink,
   start : Int32,
@@ -47,12 +80,25 @@ pub fn TokenSink::push(
   tag : Tag,
 ) -> Unit {
   guard start < end else { return }
+  let n = self.tokens.length()
+  // The offsets the mode being run may use, relative to its slice: after
+  // the last token and within the line. Checking them before adding `base`
+  // keeps huge offsets from wrapping around.
+  let floor = if n > 0 { self.tokens.unsafe_get(n - 1).end } else { 0 }
+  let low = if floor > self.base { floor - self.base } else { 0 }
+  let high = self.line_end - self.base
+  let mut start = start
+  let mut end = end
+  if start < low || end > high {
+    self.mistake("token out of order, overlapping or outside the line")
+    start = if start < low { low } else { start }
+    end = if end > high { high } else { end }
+    guard start < end else { return }
+  }
   let start = start + self.base
   let end = end + self.base
-  let n = self.tokens.length()
   if n > 0 {
     let last = self.tokens.unsafe_get(n - 1)
-    guard start >= last.end else { abort("tokens out of order or overlapping") }
     if last.end == start && last.tag == tag {
       self.tokens.unsafe_set(n - 1, { start: last.start, end, tag, })
       return
@@ -62,13 +108,40 @@ pub fn TokenSink::push(
 }
 
 ///|
-/// The `n`th line after the current one (`n` counts from 1), or `None` past
-/// the end of the document. Reading past the declared lookahead aborts.
-pub fn TokenSink::next_line(self : TokenSink, n : Int32) -> StringView? {
-  guard n >= 1 && n <= self.limit else {
-    abort("read past the declared lookahead")
+/// Abort, or count the mistake and let the caller repair it.
+fn TokenSink::mistake(self : TokenSink, message : String) -> Unit {
+  match self.on_mistake {
+    Abort => abort(message)
+    Repair => self.mistakes += 1
   }
+}
+
+///|
+/// How many mistakes a `Repair` sink has repaired so far.
+pub fn TokenSink::mistakes(self : TokenSink) -> Int32 {
+  self.mistakes
+}
+
+///|
+/// The `n`th line after the current one (`n` counts from 1), or `None` past
+/// the end of the document. Beyond what an embedding mode allows, it is
+/// `None` too, as if the document ended there. Reading past the mode's own
+/// declared lookahead is a mistake (see `TokenSink`).
+pub fn TokenSink::next_line(self : TokenSink, n : Int32) -> StringView? {
+  if n < 1 || n > self.own {
+    self.mistake("read past the declared lookahead")
+    return None
+  }
+  guard n <= self.limit else { return None }
   (self.next_line)(n)
+}
+
+///|
+/// How many following lines the mode being run may read with `next_line`:
+/// the smaller of its own declared lookahead and that of every mode
+/// embedding it. A mode that can do without lookahead checks this first.
+pub fn TokenSink::lookahead(self : TokenSink) -> Int32 {
+  self.limit
 }
 
 ///|
@@ -95,17 +168,47 @@ pub fn TokenSink::clear(self : TokenSink) -> Unit {
 /// Run an embedded tokenizer over `line`, a slice of the current line that
 /// starts at offset `at`. Its tokens are shifted by `at`, and it may read
 /// no further ahead than both it and its host declared.
+///
+/// `following` maps each following host line to what the embedded language
+/// would see of it, such as the text after a `#|` prefix, or `None` where
+/// the embedded text ends; every line after that reads as `None` too.
+/// Without it the embedded tokenizer reads the host's lines unchanged.
 pub fn TokenSink::embed(
   self : TokenSink,
   at : Int32,
   tokenizer : Tokenizer,
   line : StringView,
   state : TokenizerState,
+  following? : (StringView) -> StringView?,
 ) -> TokenizerState {
   let base = self.base
+  let outer = self.next_line
+  // The slice starts within the host's line.
+  let room = self.line_end - base
+  let at = if at < 0 || at > room {
+    self.mistake("embedded slice outside the line")
+    if at < 0 {
+      0
+    } else {
+      room
+    }
+  } else {
+    at
+  }
   self.base = base + at
+  if following is Some(map) {
+    self.next_line = n => {
+      let mut seen = None
+      for k in 1..<=n {
+        guard outer(k).bind(map) is Some(view) else { return None }
+        seen = Some(view)
+      }
+      seen
+    }
+  }
   let next = tokenizer.tokenize_line(line, state, self)
   self.base = base
+  self.next_line = outer
   next
 }
 

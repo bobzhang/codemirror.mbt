@@ -4,8 +4,8 @@
 fn render_resolved(source : String) -> String {
   let tokenizer = @rst.mode(resolve=name => {
     match name {
-      "stylus" => Some(@stylus.tokenizer)
-      "rst" => Some(@rst.tokenizer)
+      "stylus" => Some(@stylus.mode().tokenizer())
+      "rst" => Some(@rst.mode().tokenizer())
       _ => None
     }
   }).tokenizer()

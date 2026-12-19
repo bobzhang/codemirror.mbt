@@ -26,11 +26,6 @@ pub fn mode(
 }
 
 ///|
-/// The rst mode with its state erased. Code blocks stay strings; use
-/// `@languages.tokenizer("rst")` to highlight them.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
 /// The block a line continues.
 #derive(Eq, Hash, Debug)
 enum State {
@@ -76,7 +71,7 @@ fn Languages::index(self : Languages, name : String) -> Int32 {
     return index
   }
   let found = if name == math_key {
-    Some(@stex.math_tokenizer)
+    Some(@stex.mode(math=true).tokenizer())
   } else {
     (self.resolve)(name)
   }
@@ -291,8 +286,7 @@ fn Line::code_line(
 ///|
 /// Run `tokenizer` over `line`, this line from `at` on. The lines it reads
 /// ahead lose up to `content` columns of indentation too, so the embedded
-/// language sees its block as a document of its own; `TokenSink::embed`
-/// would hand it the following lines with the block's indentation.
+/// language sees its block as a document of its own.
 fn Line::embed_block(
   self : Line,
   at : Int32,
@@ -301,26 +295,11 @@ fn Line::embed_block(
   line : StringView,
   state : @syntax.TokenizerState,
 ) -> @syntax.TokenizerState {
-  let host = self.sink
-  let inner = @syntax.TokenSink::new(next_line=n => {
-    match host.next_line(n) {
-      Some(next) => {
-        let column = indentation(next)
-        let cut = if content < 0 {
-          column
-        } else {
-          @cmp.minimum(column, content)
-        }
-        Some(next[cut:])
-      }
-      None => None
-    }
+  self.sink.embed(at, tokenizer, line, state, following=next => {
+    let column = indentation(next)
+    let cut = if content < 0 { column } else { @cmp.minimum(column, content) }
+    Some(next[cut:])
   })
-  let after = tokenizer.tokenize_line(line, state, inner)
-  for token in inner.tokens() {
-    host.push(at + token.start, at + token.end, token.tag)
-  }
-  after
 }
 
 ///|
@@ -366,7 +345,9 @@ fn Line::flow(self : Line, column : Int32) -> State {
     return Flow
   }
   // A title: the next line is its underline.
-  if self.sink.next_line(1) is Some(next) && is_adornment(next) {
+  if self.sink.lookahead() >= 1 &&
+    self.sink.next_line(1) is Some(next) &&
+    is_adornment(next) {
     self.sink.push(column, end, heading)
     return Flow
   }
@@ -760,7 +741,7 @@ fn Line::interpreted(
     (suffix is Some(stop) && text[after + 1:stop] == "math")
   sink.push(at, at + 1, meta)
   if is_math && at + 1 < close {
-    let math = @stex.math_tokenizer
+    let math = self.languages.tokenizers[self.languages.index(math_key)]
     ignore(sink.embed(at + 1, math, text[at + 1:close], math.initial))
   } else {
     sink.push(at + 1, close, string)

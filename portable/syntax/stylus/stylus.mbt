@@ -19,10 +19,6 @@ pub fn mode() -> @syntax.Mode[State] {
 }
 
 ///|
-/// The Stylus mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
 /// The state between two lines.
 #derive(Eq, Hash, Debug)
 enum State {
@@ -197,7 +193,8 @@ fn tokenize_line(
   }
   // A deeper-indented next line makes this line a block's head.
   let column = indentation(line)
-  let opens_block = sink.next_line(1) is Some(next) &&
+  let opens_block = sink.lookahead() >= 1 &&
+    sink.next_line(1) is Some(next) &&
     indentation(next) < next.length() &&
     indentation(next) > column
   lexer.statement(start, opens_block)

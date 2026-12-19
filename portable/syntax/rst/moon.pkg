@@ -8,6 +8,7 @@ import {
   "bobzhang/codemirror-lang/syntax/rst",
   "bobzhang/codemirror-lang/syntax/stylus",
   "bobzhang/codemirror-lang/syntax/moonbit",
+  "bobzhang/codemirror-lang/syntax/markdown",
 } for "test"
 
 supported_targets = "js+native+wasm-gc"

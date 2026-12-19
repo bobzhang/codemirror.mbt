@@ -1,6 +1,6 @@
 ///|
 fn show(source : String) -> String {
-  @syntax.render(source, @stex.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @stex.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|
@@ -94,7 +94,7 @@ test "options without an argument on the same line" {
 test "minted embeds a resolved language" {
   let resolve = name => {
     if name == "latex" {
-      Some(@stex.tokenizer)
+      Some(@stex.mode().tokenizer())
     } else {
       None
     }

@@ -2,7 +2,7 @@
 
 ///|
 fn styl(source : String) -> String {
-  @syntax.render(source, @stylus.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @stylus.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|

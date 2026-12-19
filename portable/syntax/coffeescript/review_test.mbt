@@ -2,7 +2,7 @@
 
 ///|
 fn cs(source : String) -> String {
-  @syntax.render(source, @coffeescript.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @coffeescript.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|
@@ -16,7 +16,7 @@ test "a backslash at the end of an interpolated string" {
   for source in ["\"#{\"\\", "\"#{'\\", "///#{\"\\"] {
     for
       tokenizer in [
-        @coffeescript.tokenizer,
+        @coffeescript.mode().tokenizer(),
         @coffeescript.mode(dialect=LiveScript).tokenizer(),
       ] {
       for token in tokenizer.tokenize(source)[0] {

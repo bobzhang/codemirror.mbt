@@ -16,10 +16,6 @@ pub fn mode() -> @syntax.Mode[State] {
 }
 
 ///|
-/// The Sass mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
 /// The state between two lines.
 #derive(Eq, Hash, Debug)
 enum State {

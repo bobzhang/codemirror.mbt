@@ -13,10 +13,6 @@ pub fn mode() -> @syntax.Mode[State] {
 }
 
 ///|
-/// The mbox mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
 /// Where a line falls in a message.
 #derive(Eq, Hash, Debug)
 enum State {

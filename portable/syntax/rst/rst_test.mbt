@@ -2,7 +2,7 @@
 fn show(source : String) -> String {
   let resolve = name => {
     if name == "moonbit" {
-      Some(@moonbit.tokenizer)
+      Some(@moonbit.mode().tokenizer())
     } else {
       None
     }

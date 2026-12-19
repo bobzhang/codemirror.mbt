@@ -25,7 +25,7 @@ an unbalanced `{` does not change the state.
   body text. `minted{lang}` and `lstlisting[language=lang]` embed the
   language through `resolve`, and are strings while it has no native mode.
 - A blank line ends math opened by a delimiter, as TeX would reject it.
-- `mode(math=true)` starts and stays in math: `math_tokenizer` is what rst
+- `mode(math=true)` starts and stays in math: it is what rst
   embeds for `:math:` and `.. math::`.
 
 ## Comparison with the CodeMirror mode (303 of 476 units agree)

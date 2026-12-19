@@ -11,10 +11,6 @@ pub fn mode() -> @syntax.Mode[State] {
 }
 
 ///|
-/// The ASCII armor mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
 /// Where a line falls in an armored block.
 #derive(Eq, Hash, Debug)
 enum State {

@@ -13,10 +13,6 @@ pub fn mode() -> @syntax.Mode[Font] {
 }
 
 ///|
-/// The troff mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
 /// The current font, set by `\f` escapes.
 #derive(Eq, Hash, Debug)
 enum Font {

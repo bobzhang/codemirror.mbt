@@ -14,7 +14,7 @@ test "an embedded language may read the line after it" {
   // Stylus reads one line ahead; stex must declare that much lookahead.
   let resolve = name => {
     if name == "stylus" {
-      Some(@stylus.tokenizer)
+      Some(@stylus.mode().tokenizer())
     } else {
       None
     }
@@ -40,7 +40,13 @@ test "verbatim takes no options" {
       #|body
       #|\end{verbatim}
     ),
-    name => if name == "stylus" { Some(@stylus.tokenizer) } else { None },
+    name => {
+      if name == "stylus" {
+        Some(@stylus.mode().tokenizer())
+      } else {
+        None
+      }
+    },
   )
   assert_true(out.contains("[string [language=stylus]]"))
   assert_true(out.contains("2|[string body]"))

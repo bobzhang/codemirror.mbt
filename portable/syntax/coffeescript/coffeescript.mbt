@@ -42,10 +42,6 @@ pub fn mode(dialect~ : Dialect = CoffeeScript) -> @syntax.Mode[State] {
 }
 
 ///|
-/// The CoffeeScript mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
 /// The multi-line token a line ends in.
 #derive(Eq, Hash, Debug)
 enum State {

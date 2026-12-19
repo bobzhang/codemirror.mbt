@@ -1,6 +1,6 @@
 ///|
 fn show(source : String) -> String {
-  @syntax.render(source, @coffeescript.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @coffeescript.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|

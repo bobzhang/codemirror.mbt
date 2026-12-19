@@ -1,6 +1,6 @@
 ///|
 fn show(source : String) -> String {
-  @syntax.render(source, @livescript.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @livescript.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|

@@ -42,14 +42,6 @@ pub fn mode(
 }
 
 ///|
-/// The LaTeX mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
-/// TeX math that never closes, with its state erased.
-pub let math_tokenizer : @syntax.Tokenizer = mode(math=true).tokenizer()
-
-///|
 /// The state between two lines.
 #derive(Eq, Hash, Debug)
 enum State {

@@ -19,10 +19,6 @@ pub fn mode() -> @syntax.Mode[State] {
 }
 
 ///|
-/// The Textile mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
 /// The open block.
 #derive(Eq, Hash, Debug)
 enum State {

@@ -6,7 +6,3 @@
 pub fn mode() -> @syntax.Mode[@coffeescript.State] {
   @coffeescript.mode(dialect=LiveScript)
 }
-
-///|
-/// The LiveScript mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()

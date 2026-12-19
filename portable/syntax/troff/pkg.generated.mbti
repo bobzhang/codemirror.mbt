@@ -9,8 +9,6 @@ import {
 // Values
 pub fn mode() -> @syntax.Mode[Font]
 
-pub let tokenizer : @syntax.Tokenizer
-
 // Errors
 
 // Types and methods
