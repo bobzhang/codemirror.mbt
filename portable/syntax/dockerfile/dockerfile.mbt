@@ -14,10 +14,6 @@ pub fn mode() -> @syntax.Mode[State] {
 }
 
 ///|
-/// The Dockerfile mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
 /// Whether the line being started continues an instruction, of which
 /// kind, and whether in the JSON form.
 #derive(Eq, Hash, Debug)

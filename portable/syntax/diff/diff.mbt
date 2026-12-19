@@ -11,10 +11,6 @@ pub fn mode() -> @syntax.Mode[Bool] {
 }
 
 ///|
-/// The diff mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
 let inserted : @syntax.Tag = @syntax.Tag::new(Inserted)
 
 ///|

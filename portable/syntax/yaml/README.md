@@ -1,7 +1,7 @@
 # YAML
 
-`mode()` is YAML as a `Mode[State]`; `tokenizer` is it erased. The registry
-names it `yaml` and `yml`.
+`mode()` is YAML as a `Mode[State]`. The registry names it `yaml` and
+`yml`.
 
 Keys are properties. A plain scalar is typed by its form, as in the YAML 1.2
 core schema: a number, a keyword (`true`, `false`, `null`, `~`, and YAML

@@ -7,11 +7,7 @@ import {
 }
 
 // Values
-pub let html_tokenizer : @syntax.Tokenizer
-
 pub fn mode(html? : Bool, match_tags? : Bool) -> @syntax.Mode[State]
-
-pub let tokenizer : @syntax.Tokenizer
 
 // Errors
 

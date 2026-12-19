@@ -1,7 +1,7 @@
 # Dockerfile
 
-`mode()` is Dockerfiles as a `Mode[State]`; `tokenizer` is it erased. The
-registry names it `dockerfile` and `docker`.
+`mode()` is Dockerfiles as a `Mode[State]`. The registry names it
+`dockerfile` and `docker`.
 
 An instruction keyword, matched case-insensitively, starts a line, and
 `ONBUILD` takes another after it. The arguments are highlighted for what

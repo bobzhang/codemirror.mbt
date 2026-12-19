@@ -1,9 +1,8 @@
 # XML and HTML
 
 `mode(html~, match_tags~)` is XML, or HTML with `html=true`, as a
-`Mode[State]`. `tokenizer` and `html_tokenizer` are the two erased. The
-registry names XML `xml`, `xsl`, `xslt`, `xsd`, `svg`, `rss` and `plist`,
-and HTML `html`, `htm` and `xhtml`.
+`Mode[State]`. The registry names XML `xml`, `xsl`, `xslt`, `xsd`, `svg`,
+`rss` and `plist`, and HTML `html`, `htm` and `xhtml`.
 
 Tag names are tags and their `<`, `</`, `>` and `/>` are punctuation.
 Attribute names are attributes, `=` is an operator and values are strings,

@@ -38,10 +38,6 @@ pub fn mode(dialect~ : Dialect = standard) -> @syntax.Mode[State] {
 }
 
 ///|
-/// Standard SQL with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
 /// One of CodeMirror's SQL dialects. Word lists are lower case and
 /// separated by white space; character sets are strings of characters.
 pub(all) struct Dialect {

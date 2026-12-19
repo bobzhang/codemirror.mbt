@@ -1,6 +1,6 @@
 ///|
 fn show(source : String) -> String {
-  @syntax.render(source, @dockerfile.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @dockerfile.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|

@@ -1,6 +1,6 @@
 ///|
 fn show(source : String) -> String {
-  @syntax.render(source, @yaml.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @yaml.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|

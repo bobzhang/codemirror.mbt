@@ -1,7 +1,6 @@
 # TOML
 
-`mode()` is TOML as a `Mode[State]`; `tokenizer` is it erased. The registry
-names it `toml`.
+`mode()` is TOML as a `Mode[State]`. The registry names it `toml`.
 
 Table headers (`[table]`, `[[array]]`) are headings with punctuation
 brackets. Keys, bare, quoted and dotted, are properties. Values are strings

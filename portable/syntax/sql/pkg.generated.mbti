@@ -37,8 +37,6 @@ pub let sqlite : Dialect
 
 pub let standard : Dialect
 
-pub let tokenizer : @syntax.Tokenizer
-
 pub let trino : Dialect
 
 // Errors

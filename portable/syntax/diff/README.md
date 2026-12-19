@@ -1,7 +1,7 @@
 # Diff
 
-`mode()` is unified and git diffs as a `Mode[Bool]`; `tokenizer` is it
-erased. The registry names it `diff` and `patch`.
+`mode()` is unified and git diffs as a `Mode[Bool]`. The registry names it
+`diff` and `patch`.
 
 Inside a hunk, a `+` line is inserted, a `-` line is deleted, a space starts
 context and a `\` line (`\ No newline at end of file`) is a comment. A `@@`

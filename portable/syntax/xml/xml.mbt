@@ -42,14 +42,6 @@ pub fn mode(
 }
 
 ///|
-/// The XML mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
-/// The HTML mode with its state erased.
-pub let html_tokenizer : @syntax.Tokenizer = mode(html=true).tokenizer()
-
-///|
 /// The state between two lines.
 #derive(Eq, Hash, Debug)
 struct State {

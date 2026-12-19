@@ -10,10 +10,6 @@ pub fn mode() -> @syntax.Mode[Bool] {
 }
 
 ///|
-/// The properties mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
 let comment : @syntax.Tag = @syntax.Tag::new(Comment)
 
 ///|

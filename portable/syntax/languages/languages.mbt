@@ -1,9 +1,4 @@
 ///|
-/// Tokenizers built so far, by canonical name. Each language is built once,
-/// so a fence that names it shares its interned states.
-let built : Map[String, @syntax.Tokenizer] = Map([])
-
-///|
 fn canonical(name : String) -> String? {
   match name.to_lower() {
     "moonbit" | "mbt" => Some("moonbit")
@@ -35,33 +30,42 @@ fn canonical(name : String) -> String? {
 }
 
 ///|
-/// The tokenizer for a language name or alias, ASCII case-insensitive, or
-/// `None` for a language without a native mode yet. Markdown fences resolve
-/// their languages here too.
+/// A new tokenizer for a language name or alias, ASCII case-insensitive, or
+/// `None` for a language without a native mode yet. Markdown fences and
+/// MoonBit's `// language` blocks resolve their languages here too.
+///
+/// Each call builds a new tokenizer with its own table of interned states,
+/// and the languages it embeds are built for it alone. Give each document
+/// its own tokenizer and drop it with the document, so the states a
+/// document produced do not outlive it.
 pub fn tokenizer(name : String) -> @syntax.Tokenizer? {
   guard canonical(name) is Some(key) else { return None }
-  if built.get(key) is Some(tokenizer) {
-    return Some(tokenizer)
-  }
   let tokenizer = match key {
-    "moonbit" => @moonbit.tokenizer
+    "moonbit" => @moonbit.mode(resolve=tokenizer).tokenizer()
     "markdown" => @markdown.mode(resolve=tokenizer).tokenizer()
-    "yaml" => @yaml.tokenizer
-    "toml" => @toml.tokenizer
-    "xml" => @xml.tokenizer
-    "html" => @xml.html_tokenizer
-    "dockerfile" => @dockerfile.tokenizer
-    "diff" => @diff.tokenizer
-    "properties" => @properties.tokenizer
-    "sql" => @sql.tokenizer
-    "gfm" => @markdown.mode(gfm=true, resolve=tokenizer).tokenizer()
-    // The other SQL dialects, by their names in `@sql.dialects`.
-    dialect => {
-      let d = @sql.dialects.iter().find_first(d => d.name == dialect).unwrap()
-      @sql.mode(dialect=d).tokenizer()
-    }
+    "yaml" => @yaml.mode().tokenizer()
+    "toml" => @toml.mode().tokenizer()
+    "xml" => @xml.mode().tokenizer()
+    "html" => @xml.mode(html=true).tokenizer()
+    "dockerfile" => @dockerfile.mode().tokenizer()
+    "diff" => @diff.mode().tokenizer()
+    "properties" => @properties.mode().tokenizer()
+    "sql" => @sql.mode().tokenizer()
+    "mysql" => @sql.mode(dialect=@sql.mysql).tokenizer()
+    "mariadb" => @sql.mode(dialect=@sql.mariadb).tokenizer()
+    "sqlite" => @sql.mode(dialect=@sql.sqlite).tokenizer()
+    "postgres" => @sql.mode(dialect=@sql.postgres).tokenizer()
+    "mssql" => @sql.mode(dialect=@sql.mssql).tokenizer()
+    "plsql" => @sql.mode(dialect=@sql.plsql).tokenizer()
+    "hive" => @sql.mode(dialect=@sql.hive).tokenizer()
+    "cassandra" => @sql.mode(dialect=@sql.cassandra).tokenizer()
+    "gql" => @sql.mode(dialect=@sql.gql).tokenizer()
+    "greenplum" => @sql.mode(dialect=@sql.greenplum).tokenizer()
+    "sparksql" => @sql.mode(dialect=@sql.sparksql).tokenizer()
+    "esper" => @sql.mode(dialect=@sql.esper).tokenizer()
+    "trino" => @sql.mode(dialect=@sql.trino).tokenizer()
+    _ => @markdown.mode(gfm=true, resolve=tokenizer).tokenizer()
   }
-  built[key] = tokenizer
   Some(tokenizer)
 }
 

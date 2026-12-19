@@ -1,12 +1,11 @@
 # SQL
 
-`mode(dialect~)` is SQL in one of CodeMirror's dialects as a `Mode[State]`;
-`tokenizer` is standard SQL erased. The dialect is configuration, a
-`Dialect` value: `standard`, `mysql`, `mariadb`, `sqlite`, `postgres`,
-`mssql`, `plsql`, `hive`, `cassandra`, `gql`, `greenplum`, `sparksql`,
-`esper` and `trino`, all listed in `dialects`. The registry names them
-`sql`, the dialect names, and the aliases `postgresql`, `pgsql`, `tsql` and
-`cql`.
+`mode(dialect~)` is SQL in one of CodeMirror's dialects as a `Mode[State]`.
+The dialect is configuration, a `Dialect` value: `standard`, `mysql`,
+`mariadb`, `sqlite`, `postgres`, `mssql`, `plsql`, `hive`, `cassandra`,
+`gql`, `greenplum`, `sparksql`, `esper` and `trino`, all listed in
+`dialects`. The registry names them `sql`, the dialect names, and the
+aliases `postgresql`, `pgsql`, `tsql` and `cql`.
 
 A dialect holds CodeMirror's word lists (keywords, built-in types, atoms,
 client commands and date words), its operator, bracket and punctuation

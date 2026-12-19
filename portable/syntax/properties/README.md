@@ -1,7 +1,7 @@
 # Properties and INI
 
-`mode()` is Java properties and INI files as a `Mode[Bool]`; `tokenizer` is
-it erased. The registry names it `properties` and `ini`.
+`mode()` is Java properties and INI files as a `Mode[Bool]`. The registry
+names it `properties` and `ini`.
 
 A line is a comment (`#`, `!` or `;` first), a `[section]` header, or an
 entry. A section name is a heading with punctuation brackets, and a comment

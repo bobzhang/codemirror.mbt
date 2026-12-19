@@ -1,6 +1,6 @@
 ///|
 fn show(source : String) -> String {
-  @syntax.render(source, @toml.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @toml.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|
@@ -59,9 +59,11 @@ test "a closed inline table leaves no trace in the state" {
   let tokenizer = @toml.mode().tokenizer()
   let (_, after_table) = tokenizer.tokenize_lines(
     @syntax.lines("a = { x = 1 }\nb = 2")[:],
+    Abort,
   )
   let (_, after_value) = tokenizer.tokenize_lines(
     @syntax.lines("a = 1\nb = 2")[:],
+    Abort,
   )
   assert_eq(after_table[1], after_value[1])
 }
