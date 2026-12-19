@@ -5,14 +5,44 @@
 /// `build` gets the registry's own lookup, so a mode that embeds other
 /// languages, as Markdown fences and MoonBit's `// language` blocks do,
 /// finds them among the languages the same host chose. Other modes ignore
-/// it. A `Language` is a recipe, not a tokenizer: it holds no states, and
-/// each call to `build` makes a new tokenizer with its own.
+/// it. Call the lookup when a block needs its language, from the mode's
+/// line function, not while building: a language the registry is still
+/// building resolves to `None`, so a cycle of eager lookups ends in plain
+/// text instead of recursing.
 ///
-/// Each language package exports its languages as `languages()`.
-pub(all) struct Language {
+/// A `Language` is a recipe, not a tokenizer: it holds no states, and each
+/// call to `build` makes a new tokenizer with its own. Each language
+/// package exports its languages as `languages()`.
+pub struct Language {
   name : String
   aliases : ReadOnlyArray[String]
   build : ((String) -> Tokenizer?) -> Tokenizer
+}
+
+///|
+/// A language called `name`, also answering to `aliases`. Aborts on an
+/// empty name.
+pub fn Language::new(
+  name : String,
+  aliases~ : ReadOnlyArray[String] = [],
+  build~ : ((String) -> Tokenizer?) -> Tokenizer,
+) -> Language {
+  guard name != "" else { abort("a language needs a name") }
+  { name, aliases, build, }
+}
+
+///|
+/// Two languages given to `Registry::new` claim one name, ignoring ASCII
+/// case: `name` belongs to both `first` and `second`.
+#derive(Debug)
+pub(all) suberror NameClash {
+  NameClash(name~ : String, first~ : String, second~ : String)
+}
+
+///|
+pub impl Show for NameClash with fn output(self, logger) {
+  let NameClash(name~, first~, second~) = self
+  logger.write_string("the name \{name} belongs to both \{first} and \{second}")
 }
 
 ///|
@@ -23,37 +53,41 @@ pub(all) struct Language {
 struct Registry {
   languages : Array[Language]
   by_name : Map[String, Language]
+  // The languages whose `build` is running, so an eager lookup cycle ends.
+  // Empty between calls to `tokenizer`.
+  building : Array[String]
 }
 
 ///|
 /// A registry of `languages`. Names are matched ASCII case-insensitively.
 ///
-/// Aborts when two languages, or a language and an alias, share a name:
-/// which one a name meant would otherwise depend on the order of the list.
-pub fn Registry::new(languages : ArrayView[Language]) -> Registry {
+/// Raises `NameClash` when two languages, or a language and another's
+/// alias, share a name: which one the name meant would otherwise depend on
+/// the order of the list. A language may repeat its own name.
+pub fn Registry::new(
+  languages : ArrayView[Language],
+) -> Registry raise NameClash {
   let by_name : Map[String, Language] = Map([])
-  fn add(name : String, language : Language) {
-    let key = name.to_lower()
-    if by_name.get(key) is Some(other) {
-      abort(
-        "the name \{name} belongs to both \{other.name} and \{language.name}",
-      )
-    }
-    by_name[key] = language
-  }
-
   for language in languages {
-    add(language.name, language)
+    let names = [language.name]
     for other in language.aliases {
-      add(other, language)
+      names.push(other)
+    }
+    for name in names {
+      let key = name.to_lower()
+      if by_name.get(key) is Some(owner) && !physical_equal(owner, language) {
+        raise NameClash(name~, first=owner.name, second=language.name)
+      }
+      by_name[key] = language
     }
   }
-  { languages: languages.to_owned(), by_name, }
+  { languages: languages.to_owned(), by_name, building: [], }
 }
 
 ///|
 /// A new tokenizer for the language `name` names, or `None` when this
-/// registry has no such language.
+/// registry has no such language, or is building it already (see
+/// `Language`).
 ///
 /// Each call builds a new tokenizer with its own table of interned states,
 /// and the languages it embeds are built for it alone. Give each document
@@ -61,7 +95,11 @@ pub fn Registry::new(languages : ArrayView[Language]) -> Registry {
 /// document produced do not outlive it.
 pub fn Registry::tokenizer(self : Registry, name : String) -> Tokenizer? {
   guard self.by_name.get(name.to_lower()) is Some(language) else { return None }
-  Some((language.build)(name => self.tokenizer(name)))
+  guard !self.building.contains(language.name) else { return None }
+  self.building.push(language.name)
+  let tokenizer = (language.build)(name => self.tokenizer(name))
+  ignore(self.building.pop())
+  Some(tokenizer)
 }
 
 ///|

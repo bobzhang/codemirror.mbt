@@ -39,8 +39,8 @@ pub struct Mode[S] {
   further than its host allows either: past that, `next_line` answers `None`,
   as if the document ended there, and `TokenSink::lookahead()` tells a mode
   how far it may read.
-- `Mode::tokenizer()` erases `S` into a `Tokenizer`, the type a registry
-  stores. It interns every state it sees, so a `TokenizerState` is a small
+- `Mode::tokenizer()` erases `S` into a `Tokenizer`, the type
+  `Registry::tokenizer` returns. It interns every state it sees, so a `TokenizerState` is a small
   integer, and two states of one tokenizer are equal exactly when the mode's
   states are. The table only grows and is freed with the tokenizer, so an
   editor gives each document its own: `Registry::tokenizer(name)` builds a

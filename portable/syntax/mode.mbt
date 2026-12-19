@@ -42,7 +42,7 @@ pub impl Show for TokenizerState with fn output(self, logger) {
 }
 
 ///|
-/// A mode with its state type erased, as a registry stores it.
+/// A mode with its state type erased, as `Registry::tokenizer` returns it.
 pub struct Tokenizer {
   name : String
   lookahead : Int32

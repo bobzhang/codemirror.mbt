@@ -115,7 +115,9 @@ pub fn all() -> Array[@syntax.Language] {
 }
 
 ///|
-let everything : @syntax.Registry = @syntax.Registry::new(all())
+let everything : @syntax.Registry = @syntax.Registry::new(all()) catch {
+  clash => abort("@languages.all() lists one name twice: \{clash}")
+}
 
 ///|
 /// A new tokenizer for a language name or alias from `all()`, ASCII

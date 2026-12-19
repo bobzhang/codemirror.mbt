@@ -1,5 +1,5 @@
 ///|
 /// The languages this package highlights, for a `@syntax.Registry`.
 pub fn languages() -> Array[@syntax.Language] {
-  [{ name: "http", aliases: [], build: _ => mode().tokenizer(), }]
+  [@syntax.Language::new("http", build=_ => mode().tokenizer())]
 }

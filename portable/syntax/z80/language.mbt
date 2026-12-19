@@ -2,7 +2,7 @@
 /// The languages this package highlights, for a `@syntax.Registry`.
 pub fn languages() -> Array[@syntax.Language] {
   [
-    { name: "z80", aliases: [], build: _ => mode().tokenizer(), },
-    { name: "ez80", aliases: [], build: _ => mode(ez80=true).tokenizer(), },
+    @syntax.Language::new("z80", build=_ => mode().tokenizer()),
+    @syntax.Language::new("ez80", build=_ => mode(ez80=true).tokenizer()),
   ]
 }
