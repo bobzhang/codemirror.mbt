@@ -1,0 +1,23 @@
+modelica: 68 of 102 non-blank units agree, 34 differ
+
+variable -> variable+declaration: 11 units in 2 runs
+  L3:18 "x"
+  L4:11 "'quoted id'"
+
+variable+builtin+readonly -> type+builtin: 11 units in 2 runs
+  L3:13 "Real"
+  L4:3 "Integer"
+
+operator -> punctuation: 6 units in 6 runs
+  L3:27 ";"
+  L4:22 ";"
+  L7:6 "("
+  L7:8 ")"
+  L7:25 ";"
+  L8:8 ";"
+
+variable -> type: 3 units in 1 runs
+  L8:5 "Foo"
+
+variable -> type+declaration: 3 units in 1 runs
+  L2:7 "Foo"

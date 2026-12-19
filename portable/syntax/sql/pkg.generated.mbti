@@ -19,6 +19,8 @@ pub let greenplum : Dialect
 
 pub let hive : Dialect
 
+pub fn languages() -> Array[@syntax.Language]
+
 pub let mariadb : Dialect
 
 pub fn mode(dialect? : Dialect) -> @syntax.Mode[State]

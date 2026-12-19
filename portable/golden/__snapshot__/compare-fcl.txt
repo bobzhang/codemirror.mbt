@@ -1,0 +1,25 @@
+fcl: 141 of 165 non-blank units agree, 24 differ
+
+variable -> punctuation: 9 units in 8 runs
+  L3:11 ";"
+  L7:15 "("
+  L7:17 ","
+  L7:20 ")"
+  L7:22 "("
+  L7:28 ","
+  ...
+
+variable -> variable+declaration: 5 units in 3 runs
+  L3:3 "x"
+  L7:8 "low"
+  L9:11 "r"
+
+variable -> type+declaration: 4 units in 1 runs
+  L1:16 "test"
+
+variable+builtin+readonly -> type+builtin: 4 units in 1 runs
+  L3:7 "REAL"
+
+variable -> number: 2 units in 2 runs
+  L7:16 "0"
+  L7:23 "1"

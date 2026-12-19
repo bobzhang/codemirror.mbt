@@ -1,0 +1,47 @@
+spreadsheet: 31 of 65 non-blank units agree, 34 differ
+
+string -> meta: 8 units in 1 runs
+  L2:2 "'Sheet 1'"
+
+variable+builtin+readonly -> operator: 6 units in 6 runs
+  L1:1 "="
+  L1:12 "+"
+  L1:17 "*"
+  L2:1 "="
+  L3:1 "="
+  L3:8 "+"
+
+keyword -> function+builtin: 5 units in 2 runs
+  L1:2 "SUM"
+  L3:9 "IF"
+
+string -> escape: 2 units in 1 runs
+  L3:28 "\n"
+
+(gap) -> operator: 2 units in 2 runs
+  L2:14 "&"
+  L3:14 ">"
+
+operator -> escape: 2 units in 1 runs
+  L3:4 "\]"
+
+operator -> property: 2 units in 2 runs
+  L3:3 "x"
+  L3:6 "y"
+
+type+builtin -> variable: 2 units in 2 runs
+  L1:13 "$"
+  L1:15 "$"
+
+variable+builtin+readonly -> punctuation: 2 units in 2 runs
+  L3:16 ","
+  L3:18 ","
+
+number -> variable: 1 units in 1 runs
+  L1:16 "3"
+
+(gap) -> punctuation: 1 units in 1 runs
+  L2:11 "!"
+
+variable+builtin+readonly -> number: 1 units in 1 runs
+  L1:19 "."

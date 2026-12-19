@@ -1,0 +1,19 @@
+// Generated file, DON'T EDIT IT
+package "bobzhang/codemirror-lang/syntax/spreadsheet"
+
+import {
+  "bobzhang/codemirror-lang/syntax",
+}
+
+// Values
+pub fn languages() -> Array[@syntax.Language]
+
+pub fn mode() -> @syntax.Mode[Unit]
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

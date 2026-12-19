@@ -1,0 +1,22 @@
+ttcn-cfg: 45 of 87 non-blank units agree, 42 differ
+
+deleted -> variable+builtin+readonly: 19 units in 2 runs
+  L4:13 "TTCN_ERROR"
+  L4:26 "TTCN_USER"
+
+number -> heading: 14 units in 2 runs
+  L2:2 "LOGGING"
+  L5:2 "EXECUTE"
+
+number -> punctuation: 4 units in 4 runs
+  L2:1 "["
+  L2:9 "]"
+  L5:1 "["
+  L5:9 "]"
+
+punctuation -> operator: 4 units in 2 runs
+  L3:9 ":="
+  L4:10 ":="
+
+variable -> punctuation: 1 units in 1 runs
+  L6:4 "."

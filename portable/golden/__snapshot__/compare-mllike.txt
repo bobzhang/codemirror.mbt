@@ -1,0 +1,42 @@
+mllike: 126 of 178 non-blank units agree, 52 differ
+
+variable -> attribute: 10 units in 2 runs
+  L6:22 "~label"
+  L6:29 "?opt"
+
+variable -> type: 9 units in 1 runs
+  L6:64 "Not_found"
+
+type -> type+builtin: 8 units in 2 runs
+  L3:16 "int"
+  L3:33 "float"
+
+(gap) -> punctuation: 5 units in 5 runs
+  L2:48 "("
+  L2:54 ")"
+  L3:10 "{"
+  L3:19 ";"
+  L3:39 "}"
+
+type+builtin -> function+builtin: 5 units in 1 runs
+  L6:58 "raise"
+
+quote -> type: 4 units in 1 runs
+  L6:14 "`Tag"
+
+variable -> function+declaration: 4 units in 1 runs
+  L2:9 "fact"
+
+string -> escape: 2 units in 1 runs
+  L4:13 "\""
+
+operator -> punctuation: 2 units in 2 runs
+  L3:14 ":"
+  L3:31 ":"
+
+variable -> variable+declaration: 2 units in 2 runs
+  L4:5 "s"
+  L4:24 "q"
+
+variable -> type+declaration: 1 units in 1 runs
+  L3:6 "t"

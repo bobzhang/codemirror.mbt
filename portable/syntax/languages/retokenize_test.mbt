@@ -300,6 +300,701 @@ test "an indented Markdown fence reads ahead without its indentation" {
 }
 
 ///|
+test "mathematica re-tokenizes through nested comments and strings" {
+  let text =
+    #|f[x_] := x^2
+    #|(* outer (* inner *)
+    #|   still outer *)
+    #|s = "a
+    #|  b"
+    #|g[y_] := y
+  let counts = check("mathematica", text, [
+    // Opening a comment runs to the end of the document.
+    (0, 1, "(* f[x_] := x^2"),
+    // Closing the inner comment early leaves the outer one open.
+    (1, 2, "(* outer *)"),
+    // Removing the string's closing quote.
+    (4, 5, "  b"),
+    (5, 6, "g[y_] := \"y"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[6, 2, 2, 1]
+    ),
+  )
+}
+
+///|
+test "octave re-tokenizes through nested block comments" {
+  let text =
+    #|x = 1;
+    #|%{
+    #|  %{
+    #|  inner
+    #|  %}
+    #|still comment
+    #|%}
+    #|y = 'a''b';
+  let counts = check("octave", text, [
+    (0, 1, "%{"),
+    (2, 3, "  inner text"),
+    (6, 7, "z = 2;"),
+    (4, 5, " "),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[8, 5, 2, 4]
+    ),
+  )
+}
+
+///|
+test "science modes re-tokenize through block comments and strings" {
+  let cases : Array[(String, String, Array[(Int32, Int32, String)])] = [
+    (
+      "modelica",
+      (
+        #|model M "doc
+        #|  more doc"
+        #|  Real x; /* a
+        #|  b */
+        #|end M;
+      ),
+      [(0, 1, "model M \"doc\""), (2, 3, "  Real x;"), (3, 4, "  b")],
+    ),
+    (
+      "yacas",
+      (
+        #|f(x) := x;
+        #|/* a
+        #|   b */
+        #|"s
+        #|t"
+      ),
+      [(1, 2, "/* a */"), (0, 1, "\"f(x)"), (4, 5, "t")],
+    ),
+    (
+      "oz",
+      (
+        #|local X in
+        #|  /* a
+        #|  b */ X = 'at
+        #|  om'
+        #|end
+      ),
+      [(1, 2, "  a"), (2, 3, "  b */ X = 'atom'"), (0, 1, "/* local X in")],
+    ),
+    (
+      "smalltalk",
+      (
+        #|at: i put: v
+        #|  "a
+        #|  b"
+        #|  | t |
+        #|  t := 'x
+        #|  y'.
+        #|  ^t
+      ),
+      [(0, 1, "  x foo"), (1, 2, "  \"a\""), (4, 5, "  t := 3.")],
+    ),
+    (
+      "ecl",
+      (
+        #|x := 1;
+        #|/* a
+        #|   b */
+        #|s := 'a \
+        #|  b';
+      ),
+      [(1, 2, "// a"), (3, 4, "s := 'a';"), (0, 1, "/* x := 1;")],
+    ),
+    (
+      "fcl",
+      (
+        #|FUNCTION_BLOCK f
+        #|(* a
+        #|   b *)
+        #|END_FUNCTION_BLOCK
+      ),
+      [(1, 2, "(* a *)"), (0, 1, "/* FUNCTION_BLOCK f")],
+    ),
+    (
+      "mirc",
+      (
+        #|alias a {
+        #|  /* x
+        #|     y */
+        #|  echo -a hi
+        #|}
+      ),
+      [(1, 2, "  ; x"), (0, 1, "/* alias a {")],
+    ),
+    (
+      "nsis",
+      (
+        #|Section "s"
+        #|  /* a
+        #|     b */
+        #|  File x
+        #|SectionEnd
+      ),
+      [(1, 2, "  ; a"), (2, 3, "     b"), (0, 1, "/* Section")],
+    ),
+  ]
+  let counts = cases.map(c => check(c.0, c.1, c.2))
+  debug_inspect(
+    counts,
+    content=(
+      #|[
+      #|  [5, 2, 2],
+      #|  [2, 5, 1],
+      #|  [2, 3, 2],
+      #|  [4, 6, 3],
+      #|  [2, 2, 2],
+      #|  [2, 2],
+      #|  [2, 2],
+      #|  [2, 3, 2],
+      #|]
+    ),
+  )
+}
+
+///|
+test "xquery re-tokenizes through XML constructors and comments" {
+  let text =
+    #|(: a (: b :)
+    #|   c :)
+    #|for $x in //item
+    #|return <li class="{ $x/@k }">
+    #|  { $x/name }
+    #|  text
+    #|</li>
+    #|, "s
+    #|t"
+  let counts = check("xquery", text, [
+    // Closing the outer comment early.
+    (0, 1, "(: a :)"),
+    // A start tag that stays open across lines.
+    (3, 4, "return <li class=\"{ $x/@k }\""),
+    // Removing the end tag leaves the element open.
+    (6, 7, " "),
+    // A block opened in content and not closed.
+    (4, 5, "  { $x/name"),
+    (7, 8, ", \"s\""),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[2, 6, 3, 5, 2]
+    ),
+  )
+}
+
+///|
+test "asn1 re-tokenizes strings and block comments" {
+  let text =
+    #|M DEFINITIONS ::= BEGIN
+    #|  T ::= SEQUENCE {
+    #|    a INTEGER,
+    #|    b UTF8String DEFAULT "x"
+    #|  }
+    #|  /* note */
+    #|END
+  let counts = check("asn1", text, [
+    // An unclosed string runs to the end.
+    (3, 4, "    b UTF8String DEFAULT \"x"),
+    // Opening a block comment.
+    (5, 6, "  /* note"),
+    // A `--` comment ends at the line end.
+    (2, 3, "    a INTEGER -- x"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[4, 2, 1]
+    ),
+  )
+}
+
+///|
+test "dtd re-tokenizes declarations, comments and literals" {
+  let text =
+    #|<!ELEMENT note (to,body)>
+    #|<!ATTLIST note
+    #|  id ID #REQUIRED
+    #|  kind CDATA "memo">
+    #|<!-- c -->
+    #|<!ENTITY e "v">
+  let counts = check("dtd", text, [
+    // Ending the attribute list early changes the next lines' roles.
+    (1, 2, "<!ATTLIST note>"),
+    // An open comment.
+    (4, 5, "<!-- c"),
+    // An open literal.
+    (3, 4, "  kind CDATA \"memo"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[3, 2, 3]
+    ),
+  )
+}
+
+///|
+test "ebnf re-tokenizes comments and classes" {
+  let text =
+    #|(* c *)
+    #|a = "x" | b ;
+    #|b = [a-z] ;
+    #|c = a , b ;
+  let counts = check("ebnf", text, [
+    (0, 1, "(* c"),
+    (2, 3, "b = [a-z"),
+    (1, 2, "a = 'x' ;"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[4, 2, 1]
+    ),
+  )
+}
+
+///|
+test "pegjs re-tokenizes actions and comments" {
+  let text =
+    #|start = a:word { return {
+    #|  w: a
+    #|}; }
+    #|word = [a-z]+
+    #|/* end */
+  let counts = check("pegjs", text, [
+    // Closing the action on its first line.
+    (0, 1, "start = a:word { return a; }"),
+    // A brace inside a JavaScript string does not count.
+    (1, 2, "  w: \"}\" + a"),
+    // An open grammar comment.
+    (4, 5, "/* end"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[3, 1, 1]
+    ),
+  )
+}
+
+///|
+test "webidl re-tokenizes comments and extended attributes" {
+  let text =
+    #|[Exposed=Window,
+    #| SecureContext]
+    #|interface Foo {
+    #|  /* c */
+    #|  attribute long x;
+    #|};
+  let counts = check("webidl", text, [
+    (0, 1, "[Exposed=Window]"),
+    (3, 4, "  /* c"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[2, 3]
+    ),
+  )
+}
+
+///|
+test "ttcn re-tokenizes comments and strings" {
+  let text =
+    #|module M {
+    #|  /* c */
+    #|  const charstring s := "x";
+    #|  const integer i := 1;
+    #|}
+  let counts = check("ttcn", text, [
+    (1, 2, "  /* c"),
+    (2, 3, "  const charstring s := \"x"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[4, 3]
+    ),
+  )
+}
+
+///|
+test "ttcn-cfg re-tokenizes strings" {
+  let text =
+    #|[LOGGING]
+    #|LogFile := "a"
+    #|FileMask := LOG_ALL
+  let counts = check("ttcn-cfg", text, [
+    (1, 2, "LogFile := \"a"),
+    (0, 1, "/* x"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[2, 3]
+    ),
+  )
+}
+
+///|
+test "mscgen re-tokenizes attribute lists and strings" {
+  let text =
+    #|msc {
+    #|  a [label="x",
+    #|     textcolor="red"];
+    #|  a => b [label="y"];
+    #|}
+  let counts = check("mscgen", text, [
+    (1, 2, "  a [label=\"x\"];"),
+    (3, 4, "  a => b [label=\"y"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[2, 2]
+    ),
+  )
+}
+
+///|
+test "tiddlywiki re-tokenizes code, comments and formatting" {
+  let text =
+    #|! Title
+    #|Some ''bold'' text
+    #|{{{
+    #|code
+    #|}}}
+    #|/% c %/ <<tag x>>
+  let counts = check("tiddlywiki", text, [
+    (1, 2, "Some ''bold text"),
+    (4, 5, "not the end"),
+    (5, 6, "/% c <<tag"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[5, 2, 1]
+    ),
+  )
+}
+
+///|
+test "tiki re-tokenizes tables, plugins and raw sections" {
+  let text =
+    #|!! Title
+    #|||a|b||
+    #|{DIV(class="x")}body{DIV}
+    #|~np~raw~/np~
+    #|text
+  let counts = check("tiki", text, [
+    (1, 2, "||a|b"),
+    (2, 3, "{DIV(class=\"x"),
+    (3, 4, "~np~raw"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[4, 3, 2]
+    ),
+  )
+}
+
+// Functional and Lisp-family languages: nested block comments, whose depth
+// lives in the state, and strings that span lines.
+
+///|
+let haskell_text : String =
+  #|module Main where
+  #|{- a {- nested -} comment -}
+  #|main :: IO ()
+  #|main = do
+  #|  putStrLn "a gap \
+  #|    \continues"
+  #|  print 1
+  #|-- end
+
+///|
+test "haskell re-tokenizes nested comments and string gaps" {
+  let counts = check("haskell", haskell_text, [
+    // Unbalancing the nesting comments out the rest of the document.
+    (1, 2, "{- a {- nested comment -}"),
+    // Closing the outer level again restores it.
+    (1, 2, "{- a {- nested -} -} -}"),
+    // Breaking the gap ends the string on its line.
+    (4, 5, "  putStrLn \"a gap\""),
+    // A pragma that never closes.
+    (0, 0, "{-# LANGUAGE GADTs"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[7, 1, 2, 9]
+    ),
+  )
+}
+
+///|
+let haskell_literate_text : String =
+  #|Prose.
+  #|> main = print 42
+  #|More prose.
+  #|\begin{code}
+  #|f x = x {- open
+  #|-}
+  #|\end{code}
+  #|> g = 1
+
+///|
+test "haskell-literate re-tokenizes code blocks and comments across prose" {
+  let counts = check("haskell-literate", haskell_literate_text, [
+    // Removing `\end{code}` turns the rest into code.
+    (6, 7, ""),
+    // A comment opened on a bird-track line runs through the prose.
+    (1, 2, "> main = {- open"),
+    // Removing `\begin{code}` turns the block into prose.
+    (3, 4, "Prose again."),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[1, 7, 4]
+    ),
+  )
+}
+
+///|
+let elm_text : String =
+  #|module Main exposing (..)
+  #|{- outer {- inner -} -}
+  #|main =
+  #|  text """multi
+  #|line"""
+  #|shader = [glsl| void main() {
+  #|} |]
+  #|f x = x
+
+///|
+test "elm re-tokenizes nested comments, triple strings and shaders" {
+  let counts = check("elm", elm_text, [
+    (1, 2, "{- outer {- inner -}"),
+    (3, 4, "  text \"\"\"multi \"\"\""),
+    (6, 7, "}"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[7, 5, 2]
+    ),
+  )
+}
+
+///|
+let ocaml_text : String =
+  #|(* a (* nested *) comment *)
+  #|let s = "two
+  #|lines"
+  #|let q = {id|quoted
+  #||} is not the end
+  #||id}
+  #|let x = 1
+
+///|
+test "ocaml re-tokenizes nested comments and quoted strings" {
+  let counts = check("ocaml", ocaml_text, [
+    (0, 1, "(* a (* nested *) comment"),
+    (1, 2, "let s = \"one\""),
+    (5, 6, "|other}"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[7, 6, 2]
+    ),
+  )
+}
+
+///|
+let fsharp_text : String =
+  #|let s = """triple
+  #|"quoted" """
+  #|let v = @"C:\
+  #|path"
+  #|(* block *)
+  #|let x = 1
+
+///|
+test "fsharp re-tokenizes triple-quoted and verbatim strings" {
+  let counts = check("fsharp", fsharp_text, [
+    (1, 2, "\"quoted\""),
+    (3, 4, "path\"\" still"),
+    (4, 5, "(* open"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[5, 3, 2]
+    ),
+  )
+}
+
+///|
+let erlang_text : String =
+  #|-module(foo).
+  #|f() ->
+  #|    {error, "multi
+  #| line"},
+  #|    'multi
+  #| atom'.
+  #|g() -> ok.
+
+///|
+test "erlang re-tokenizes strings and quoted atoms" {
+  let counts = check("erlang", erlang_text, [
+    (3, 4, " line still open"),
+    (4, 5, "    'closed',"),
+    (2, 3, "    {error, \"one\"},"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[4, 3, 5]
+    ),
+  )
+}
+
+///|
+let clojure_text : String =
+  #|(defn f
+  #|  "doc
+  #|  string"
+  #|  [x]
+  #|  #_(ignored
+  #|     (form))
+  #|  (inc x))
+
+///|
+test "clojure re-tokenizes strings and discarded forms" {
+  let counts = check("clojure", clojure_text, [
+    (2, 3, "  string still open"),
+    (5, 6, "     (form)"),
+    (4, 5, "  #_"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[5, 2, 2]
+    ),
+  )
+}
+
+///|
+let scheme_text : String =
+  #|#| outer #| inner |#
+  #|   still outer |#
+  #|(define (f x)
+  #|  #;(commented
+  #|     out)
+  #|  (display "two
+  #|lines"))
+
+///|
+test "scheme re-tokenizes nested comments and datum comments" {
+  let counts = check("scheme", scheme_text, [
+    (1, 2, "   still inner |#"),
+    (4, 5, "     (still out)"),
+    (6, 7, "lines))"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[1, 3, 1]
+    ),
+  )
+}
+
+///|
+let commonlisp_text : String =
+  #|#| outer #| inner |#
+  #|   still outer |#
+  #|(defun f (x)
+  #|  "doc
+  #|string"
+  #|  (* x x))
+
+///|
+test "commonlisp re-tokenizes nested comments and strings" {
+  let counts = check("commonlisp", commonlisp_text, [
+    (1, 2, "   still inner |#"),
+    (3, 4, "  \"doc\""),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[1, 3]
+    ),
+  )
+}
+
+///|
+let julia_text : String =
+  #|#= outer #= inner =#
+  #|   still outer =#
+  #|function f(x)
+  #|  s = """triple $(x)
+  #|  more"""
+  #|  return s
+  #|end
+
+///|
+test "julia re-tokenizes nested comments and triple-quoted strings" {
+  let counts = check("julia", julia_text, [
+    (1, 2, "   still inner =#"),
+    (4, 5, "  more"),
+    (3, 4, "  s = \"one line\""),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[1, 3, 4]
+    ),
+  )
+}
+
+///|
+let r_text : String =
+  #|x <- "two
+  #|lines"
+  #|r <- r"(raw
+  #|)" text "
+  #|)"
+  #|f <- function(a) a
+
+///|
+test "r re-tokenizes strings and raw strings" {
+  let counts = check("r", r_text, [
+    (1, 2, "lines still open"),
+    (3, 4, "still raw"),
+    (2, 3, "r <- 'one'"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[5, 2, 4]
+    ),
+  )
+}
+
+///|
 test "factor re-tokenizes through strings, vocabularies and stack effects" {
   let text =
     #|USING: kernel math

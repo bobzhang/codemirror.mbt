@@ -1,0 +1,55 @@
+ecl: 40 of 158 non-blank units agree, 118 differ
+
+variable -> keyword: 22 units in 5 runs
+  L3:11 "RECORD"
+  L6:1 "END"
+  L7:31 "THOR"
+  L9:23 "NAMED"
+  L10:4 "TRUE"
+
+(gap) -> punctuation: 21 units in 17 runs
+  L4:16 ";"
+  L5:16 ";"
+  L6:4 ";"
+  L7:14 "("
+  L7:21 ","
+  L7:29 ","
+  ...
+
+type -> type+builtin: 17 units in 2 runs
+  L4:3 "STRING20"
+  L5:3 "UNSIGNED4"
+
+(gap) -> variable+declaration: 15 units in 4 runs
+  L3:1 "Person"
+  L4:12 "name"
+  L5:13 "age"
+  L7:1 "ds"
+
+keyword -> function+builtin: 13 units in 3 runs
+  L7:7 "DATASET"
+  L9:8 "SORT"
+  L10:1 "IF"
+
+(gap) -> variable: 11 units in 3 runs
+  L7:23 "Person"
+  L9:13 "ds"
+  L9:17 "age"
+
+variable -> function+builtin: 6 units in 1 runs
+  L9:1 "OUTPUT"
+
+meta -> keyword: 4 units in 1 runs
+  L1:15 "true"
+
+meta -> punctuation: 4 units in 3 runs
+  L1:9 "("
+  L1:13 ","
+  L1:19 ");"
+
+meta -> string: 3 units in 1 runs
+  L1:10 "'x'"
+
+(gap) -> operator: 2 units in 2 runs
+  L3:8 ":"
+  L7:4 ":"

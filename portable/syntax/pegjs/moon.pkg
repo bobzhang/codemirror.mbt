@@ -1,0 +1,10 @@
+import {
+  "bobzhang/codemirror-lang/syntax",
+  "moonbitlang/core/list",
+}
+
+import {
+  "bobzhang/codemirror-lang/syntax/pegjs",
+} for "test"
+
+supported_targets = "js+native+wasm-gc"

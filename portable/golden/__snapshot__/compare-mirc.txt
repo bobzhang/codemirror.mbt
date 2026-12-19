@@ -1,0 +1,39 @@
+mirc: 44 of 92 non-blank units agree, 48 differ
+
+meta -> comment: 14 units in 1 runs
+  L6:3 ";(( unparsed )) ;"
+
+(gap) -> punctuation: 8 units in 8 runs
+  L2:12 "{"
+  L4:6 "("
+  L4:16 ")"
+  L4:18 "{"
+  L4:31 "}"
+  L7:16 "("
+  ...
+
+keyword -> variable+builtin: 8 units in 2 runs
+  L3:12 "$nick"
+  L4:7 "$me"
+
+keyword -> function+builtin: 5 units in 1 runs
+  L7:11 "$calc"
+
+string -> variable: 4 units in 2 runs
+  L3:7 "%x"
+  L4:14 "%x"
+
+(gap) -> function+declaration: 4 units in 1 runs
+  L2:7 "test"
+
+number -> (gap): 2 units in 1 runs
+  L7:3 "\n"
+
+keyword -> (gap): 1 units in 1 runs
+  L7:22 """
+
+(gap) -> attribute: 1 units in 1 runs
+  L4:26 "a"
+
+operator -> attribute: 1 units in 1 runs
+  L4:25 "-"
