@@ -33,16 +33,27 @@ pub struct Mode[S] {
 - Configuration (a dialect, keyword sets, `gfm`, the fence resolver) is fixed
   when the `Mode` is built and never lives in `S`.
 - `lookahead` is how many following lines `tokenize_line` may read, through
-  `TokenSink::next_line(n)`. Reading further aborts. After an edit, callers
-  re-tokenize from `lookahead` lines above the first changed line. An embedded
-  mode may read no further than both it and its host declared.
+  `TokenSink::next_line(n)`. After an edit, callers re-tokenize from
+  `lookahead` lines above the first changed line. An embedded mode reads no
+  further than its host allows either: past that, `next_line` answers `None`,
+  as if the document ended there, and `TokenSink::lookahead()` tells a mode
+  how far it may read.
 - `Mode::tokenizer()` erases `S` into a `Tokenizer`, the type a registry
   stores. It interns every state it sees, so a `TokenizerState` is a small
   integer, and two states of one tokenizer are equal exactly when the mode's
-  states are.
+  states are. The table only grows and is freed with the tokenizer, so an
+  editor gives each document its own: `@languages.tokenizer(name)` builds a
+  new one, embedded languages included, on every call.
 - `TokenSink::push(start, end, tag)` drops empty tokens and merges a token
   into the previous one when they touch and share a tag. Text not covered by a
   token is a gap and renders as plain text.
+- A mode's mistakes (a token out of order, overlapping or outside its line,
+  or a read past its own declared lookahead) are handled as the sink's
+  `OnMistake` says, chosen when the sink is made. `Abort` is for tests, so
+  they fail on the bug; `Tokenizer::tokenize` aborts. `Repair` is for
+  editors: the sink trims or drops the bad token, answers the read with
+  `None` and counts the mistake in `TokenSink::mistakes()`, so one mode's bug
+  cannot take the editor down.
 - A `Tag` is a `TokenType` plus `Modifier`s, packed in one `Int`.
   Types: keyword, variable, function, type, property, string, number, comment,
   operator, punctuation, tag, attribute, regexp, escape, meta, heading, link,

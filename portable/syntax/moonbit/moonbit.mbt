@@ -42,10 +42,6 @@ pub fn mode(resolve? : (String) -> @syntax.Tokenizer?) -> @syntax.Mode[State] {
 }
 
 ///|
-/// The MoonBit mode with its state erased, without language injection.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
 /// The state between two lines: whether a `// language = <name>` comment
 /// is waiting for its `#|` block, or such a block is open.
 #derive(Eq, Hash, Debug)
@@ -77,7 +73,6 @@ priv struct Languages {
 
 ///|
 /// The index of the tokenizer for `name`, or -1 when nothing resolves it.
-/// Aliases of one language share an index, so their states compare equal.
 /// Names that resolve to nothing are not remembered: a half-typed name
 /// would otherwise stay in the table for good.
 fn Languages::index(self : Languages, name : String) -> Int32 {
@@ -85,14 +80,8 @@ fn Languages::index(self : Languages, name : String) -> Int32 {
     return index
   }
   guard (self.resolve)(name) is Some(tokenizer) else { return -1 }
-  let index = match
-    self.tokenizers.search_by(known => physical_equal(known, tokenizer)) {
-    Some(index) => index
-    None => {
-      self.tokenizers.push(tokenizer)
-      self.tokenizers.length() - 1
-    }
-  }
+  self.tokenizers.push(tokenizer)
+  let index = self.tokenizers.length() - 1
   self.names[name] = index
   index
 }
