@@ -38,13 +38,12 @@ ADDON_CASES.runmode_rst = async place => {
   scan(st,'xx  >>> if x:',2,2)
   scan(st,'   return value')
   scan(st,'😀' + tick + 'abc' + tick + '_',1,1)
-  // MoonBit's editor forwards a blank line to its deepest TeX mode. The
-  // pinned JavaScript overlay stops this callback at the RST base mode.
+  // The overlay's blankLine stops a blank line at the RST base mode: it
+  // does not reach the TeX mode inside, which stays in its math.
   const cm=CodeMirror(place,{mode:'text/x-rst',value:'.. math::\n  $x\n\n  y'})
   const before=cm.getTokenAt({line:1,ch:4},true).type
   const after=cm.getTokenAt({line:3,ch:3},true).type
-  const expected=location.pathname.endsWith('baseline.html') ? 'variable-2' : null
-  if(before!=='variable-2' || after!==expected) throw Error('RST TeX blank-line transition')
+  if(before!=='variable-2' || after!=='variable-2') throw Error('RST TeX blank-line transition')
   // The same stream may be truncated by more than one multiplex layer.
   // Replace source text at an unchanged cut and then move the closing token.
   const cfg={indentUnit:2},plain=CodeMirror.getMode(cfg,'text/plain')
