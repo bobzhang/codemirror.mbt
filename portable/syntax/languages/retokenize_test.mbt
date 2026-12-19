@@ -3154,3 +3154,249 @@ test "velocity re-tokenizes through parameters, comments and unparsed blocks" {
     ),
   )
 }
+
+///|
+let htmlmixed_text : String =
+  #|<p class="a">text</p>
+  #|<script
+  #|  type="text/javascript">
+  #|  var x = `one
+  #|  two`
+  #|</script>
+  #|<style>
+  #|  p { color: red }
+  #|</style>
+  #|<p>end</p>
+
+///|
+test "htmlmixed re-tokenizes embedded scripts and styles" {
+  let counts = check("htmlmixed", htmlmixed_text, [
+    // A type that makes the script plain text.
+    (2, 3, "  type=\"text/plain\">"),
+    // Closing the script early, inside the template string.
+    (3, 4, "  var x = `one</script>"),
+    // Removing the end tag: the rest is CSS.
+    (8, 9, " "),
+    // Opening a comment before the script.
+    (0, 1, "<!-- <p>"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[5, 4, 3, 10]
+    ),
+  )
+}
+
+///|
+let htmlembedded_text : String =
+  #|<ul>
+  #|  <% for (const x of xs) { %>
+  #|    <li><%= x %></li>
+  #|  <% } %>
+  #|  <%-- note --%>
+  #|</ul>
+
+///|
+test "ejs re-tokenizes blocks and comments" {
+  let counts = check("ejs", htmlembedded_text, [
+    // A block left open.
+    (1, 2, "  <% for (const x of xs) {"),
+    // A comment left open.
+    (4, 5, "  <%-- note"),
+    // A block inside an attribute.
+    (2, 3, "    <li class=\"<%= c %>\">"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[2, 2, 1]
+    ),
+  )
+}
+
+///|
+let vue_text : String =
+  #|<template>
+  #|  <p>{{ msg }}</p>
+  #|</template>
+  #|<script>
+  #|export default { data() { return {} } }
+  #|</script>
+  #|<style lang="scss">
+  #|$c: #fff;
+  #|</style>
+
+///|
+test "vue re-tokenizes when a block's language changes" {
+  let counts = check("vue", vue_text, [
+    (6, 7, "<style lang=\"stylus\">"),
+    (3, 4, "<script lang=\"coffee\">"),
+    (2, 3, " "),
+    (1, 2, "  <p>{{ msg </p>"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[4, 4, 8, 2]
+    ),
+  )
+}
+
+///|
+let haml_text : String =
+  #|%p{a: "x",
+  #|   b: 1} text
+  #|- foo(1,
+  #|  2)
+  #|/ comment
+  #|  nested
+  #|%p= @x
+  #|%a(href="/") link
+
+///|
+test "haml re-tokenizes attributes, Ruby lines and comments" {
+  let counts = check("haml", haml_text, [
+    // Closing the attributes on the first line.
+    (0, 1, "%p{a: \"x\"}"),
+    // A Ruby line that no longer continues.
+    (2, 3, "- foo(1)"),
+    // A comment that no longer nests the line under it.
+    (4, 5, "%p comment"),
+    // An attribute string left open.
+    (7, 8, "%a(href=\"/) link"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[2, 2, 3, 1]
+    ),
+  )
+}
+
+///|
+let pug_text : String =
+  #|div
+  #|  a(href='/x'
+  #|    title=t) link
+  #|  script.
+  #|    var x = 1
+  #|    var y = 2
+  #|  // comment
+  #|    nested
+  #|  +m(a,
+  #|    b)
+  #|  p #{x}
+  #|  p end
+
+///|
+test "pug re-tokenizes attributes, blocks and arguments" {
+  let counts = check("pug", pug_text, [
+    // Closing the attributes on their first line.
+    (1, 2, "  a(href='/x') link"),
+    // A block opener that no longer opens a block.
+    (3, 4, "  script"),
+    // A block line that leaves the block.
+    (4, 5, "  var x = 1"),
+    // Arguments closed early.
+    (8, 9, "  +m(a)"),
+    // An interpolation left open.
+    (10, 11, "  p #{x"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[3, 9, 8, 4, 2]
+    ),
+  )
+}
+
+///|
+let pug_js_text : String =
+  #|+m(`a ${
+  #|  b / 2
+  #|} c`, /x\//)
+  #|#{a
+  #|  / 2}
+  #|case x
+  #|  when a ? b : c: p ok
+  #|p end
+
+///|
+test "pug re-tokenizes JavaScript arguments, interpolations and when" {
+  let counts = check("pug", pug_js_text, [
+    // A template hole closed on its first line.
+    (0, 1, "+m(`a ${b} c`)"),
+    // A hole's body that opens an object across the line end.
+    (1, 2, "  {b: 1}.b / {"),
+    // Arguments that close before the template ends.
+    (2, 3, "} c`)"),
+    // An interpolation left open, in an object.
+    (3, 4, "#{a ? {"),
+    // A when whose expression gains a colon of its own.
+    (6, 7, "  when a ? b : c ? d : e: p ok"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[3, 8, 2, 6, 2]
+    ),
+  )
+}
+
+///|
+let slim_text : String =
+  #|p
+  #|  | text
+  #|    more text
+  #|  javascript:
+  #|    var x = 1;
+  #|  a[href=url
+  #|    title="t"] link
+  #|  - foo(1,
+  #|    2)
+  #|  p end
+
+///|
+test "slim re-tokenizes text, filters, brackets and Ruby lines" {
+  let counts = check("slim", slim_text, [
+    // Text that no longer opens a block.
+    (1, 2, "  span text"),
+    // A filter that is no longer one.
+    (3, 4, "  javascripts"),
+    // Closing the brackets on their first line.
+    (5, 6, "  a[href=url] link"),
+    // A Ruby line that no longer continues.
+    (7, 8, "  - foo(1)"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[4, 4, 4, 4]
+    ),
+  )
+}
+
+///|
+let frontmatter_text : String =
+  #|---
+  #|title: x
+  #|---
+  #|Heading
+  #|=======
+  #|text
+
+///|
+test "yaml-frontmatter re-tokenizes when the header opens or closes" {
+  let counts = check("yaml-frontmatter", frontmatter_text, [
+    (0, 1, "# no header"),
+    (2, 3, "more: y"),
+    (4, 5, "text"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[4, 5, 3]
+    ),
+  )
+}

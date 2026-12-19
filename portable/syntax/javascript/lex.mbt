@@ -9,14 +9,18 @@ priv struct Lexer {
   mut decl : Decl
   mut typing : Bool
   mut ended : Bool
+  /// Whether a `(` may look ahead on the line for an arrow's `=>`: not in
+  /// an expression embedded in another language (other than JSX), whose
+  /// line goes on past the expression.
+  arrows : Bool
 }
 
 ///|
 /// Tokenize `line` from offset `from` in `state`, writing tokens at their
 /// offsets in `line`. Runs to the end of the line, or stops before a JSX
 /// element's `<` where an expression may start (only when `jsx` is set), or
-/// at the `}` that closes a `hole`. At the end of the line the returned state
-/// is the next line's.
+/// before the delimiter that ends an `expression` or a `hole`. At the end of
+/// the line the returned state is the next line's.
 pub fn run(
   dialect : Dialect,
   line : StringView,
@@ -35,23 +39,56 @@ pub fn run(
     decl: state.decl,
     typing: state.typing,
     ended: state.ended,
+    arrows: jsx || !in_embedding(state.stack),
   }
   lexer.run(state, jsx)
 }
 
 ///|
-fn is_ident_start(c : UInt16) -> Bool {
-  c is ('a'..<='z' | 'A'..<='Z' | '_' | '$') || c >= 0x80
+/// Whether the bottom frame of `stack` is an embedded expression's.
+fn in_embedding(stack : @list.List[Frame]) -> Bool {
+  let mut rest = stack
+  while rest is More(frame, tail~) {
+    if tail is Empty {
+      return frame is Hole(_, _)
+    }
+    rest = tail
+  }
+  false
 }
 
 ///|
-fn is_ident_char(c : UInt16) -> Bool {
-  c is ('a'..<='z' | 'A'..<='Z' | '0'..<='9' | '_' | '$') || c >= 0x80
+/// Whether `c` may start a name. Names include no character `is_space`
+/// skips.
+pub fn is_ident_start(c : UInt16) -> Bool {
+  c is ('a'..<='z' | 'A'..<='Z' | '_' | '$') || (c >= 0x80 && !is_space(c))
 }
 
 ///|
-fn is_space(c : UInt16) -> Bool {
-  c is (' ' | '\t' | '\u{a0}' | '\u{feff}')
+/// Whether `c` may continue a name.
+pub fn is_ident_char(c : UInt16) -> Bool {
+  c is ('a'..<='z' | 'A'..<='Z' | '0'..<='9' | '_' | '$') ||
+  (c >= 0x80 && !is_space(c))
+}
+
+///|
+/// Whether `c` is ECMAScript white space, or a line terminator a line can
+/// hold (U+2028 and U+2029).
+pub fn is_space(c : UInt16) -> Bool {
+  c
+  is (' '
+  | '\t'
+  | '\u{0b}'
+  | '\u{0c}'
+  | '\u{a0}'
+  | '\u{1680}'
+  | '\u{2000}'..<='\u{200a}'
+  | '\u{2028}'
+  | '\u{2029}'
+  | '\u{202f}'
+  | '\u{205f}'
+  | '\u{3000}'
+  | '\u{feff}')
 }
 
 ///|
@@ -131,7 +168,13 @@ fn Lexer::json(self : Lexer) -> Bool {
 /// Whether an expression may start here: a `/` is a regular expression and
 /// a `<` may open a JSX element.
 fn Lexer::expression_allowed(self : Lexer) -> Bool {
-  self.prev is (Start | Expr | Arrow)
+  self.prev.allows_expression()
+}
+
+///|
+/// Whether an expression may start after what `self` describes.
+fn Prev::allows_expression(self : Prev) -> Bool {
+  self is (Start | Expr | Arrow)
 }
 
 ///|
@@ -299,10 +342,10 @@ fn escape_end(line : StringView, from : Int32) -> Int32 {
     Some('x') => hex(from + 4)
     Some('u') if line.get(from + 2) == Some('{') => {
       let mut i = from + 3
-      while i < n && line[i] != '}' {
+      while i < n && line[i] is ('0'..<='9' | 'a'..<='f' | 'A'..<='F') {
         i += 1
       }
-      if i < n {
+      if i > from + 3 && i < n && line[i] == '}' {
         i + 1
       } else {
         from + 2
@@ -629,7 +672,7 @@ fn Lexer::run(self : Lexer, state : State, jsx : Bool) -> (State, Stop) {
         while self.top() is Some(Angle(_) | Paren(_) | Params(..) | Bracket(_)) {
           self.pop()
         }
-        if self.top() is Some(Hole) {
+        if self.top() is Some(Hole(Brace, _)) {
           return (self.state(NoComment, 0), Hole(at))
         }
         self.close_brace()
@@ -637,6 +680,9 @@ fn Lexer::run(self : Lexer, state : State, jsx : Bool) -> (State, Stop) {
       '(' => self.open_paren()
       ')' => {
         self.pop_angles()
+        if self.top() is Some(Hole(Paren, _)) {
+          return (self.state(NoComment, 0), Hole(at))
+        }
         match self.top() {
           Some(Params(typed~, ..)) => {
             self.pop()
@@ -691,6 +737,12 @@ fn Lexer::run(self : Lexer, state : State, jsx : Bool) -> (State, Stop) {
         self.emit(at + 1, punctuation)
       }
       ':' => {
+        match self.top() {
+          Some(Hole(Colon, 0)) => return (self.state(NoComment, 0), Hole(at))
+          Some(Hole(Colon, ternaries)) =>
+            self.replace(Hole(Colon, ternaries - 1))
+          _ => ()
+        }
         self.colon()
         self.emit(at + 1, punctuation)
       }
@@ -831,6 +883,9 @@ fn Lexer::operator(self : Lexer, at : Int32) -> Unit {
   let end = operator_end(self.line, at)
   let op = self.line[at:end]
   self.emit(end, operator)
+  if op == "?" && self.top() is Some(Hole(Colon, ternaries)) {
+    self.replace(Hole(Colon, ternaries + 1))
+  }
   if op is ("++" | "--") && self.prev is (Operand | Close) {
     return
   }
@@ -995,7 +1050,7 @@ fn Lexer::close_brace(self : Lexer) -> Unit {
     return
   }
   while self.top() is Some(frame) {
-    if frame is (Interp | Hole | Template) {
+    if frame is (Interp | Hole(_, _) | Template) {
       break
     }
     self.pop()
@@ -1035,7 +1090,7 @@ fn Lexer::open_paren(self : Lexer) -> Unit {
     }
     self.push(Params(init=false, typed=false))
   } else if self.typing && self.prev is Expr {
-    if arrow_follows(self.line, at) {
+    if self.arrows && arrow_follows(self.line, at) {
       self.push(Params(init=false, typed=true))
       self.typing = false
     } else {
@@ -1045,7 +1100,9 @@ fn Lexer::open_paren(self : Lexer) -> Unit {
     self.prev = Expr
     self.emit(at + 1, punctuation)
     return
-  } else if self.expression_allowed() && arrow_follows(self.line, at) {
+  } else if self.expression_allowed() &&
+    self.arrows &&
+    arrow_follows(self.line, at) {
     self.push(Params(init=false, typed=false))
   } else {
     self.push(Paren(typed=false))

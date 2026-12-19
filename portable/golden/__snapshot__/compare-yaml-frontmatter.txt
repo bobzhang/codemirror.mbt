@@ -1,0 +1,24 @@
+yaml-frontmatter: 22 of 55 non-blank units agree, 33 differ
+
+variable+builtin+readonly -> property: 9 units in 2 runs
+  L2:1 "title"
+  L3:1 "tags"
+
+(gap) -> string: 7 units in 3 runs
+  L2:8 "Hello"
+  L3:8 "a"
+  L3:11 "b"
+
+comment -> string: 6 units in 1 runs
+  L7:17 "`code`"
+
+variable+declaration -> meta: 6 units in 2 runs
+  L1:1 "---"
+  L4:1 "---"
+
+meta -> punctuation: 5 units in 5 runs
+  L2:6 ":"
+  L3:5 ":"
+  L3:7 "["
+  L3:9 ","
+  L3:12 "]"

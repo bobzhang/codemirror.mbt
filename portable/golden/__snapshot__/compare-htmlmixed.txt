@@ -1,0 +1,40 @@
+htmlmixed: 6038 of 6802 non-blank units agree, 764 differ
+
+tag -> punctuation: 551 units in 348 runs
+  L3:1 "<"
+  L3:22 "/>"
+  L4:1 "<"
+  L4:7 ">"
+  L4:30 "</"
+  L4:37 ">"
+  ...
+
+(gap) -> operator: 110 units in 110 runs
+  L3:14 "="
+  L5:10 "="
+  L5:26 "="
+  L7:10 "="
+  L7:28 "="
+  L8:10 "="
+  ...
+
+(gap) -> punctuation: 58 units in 57 runs
+  L10:17 "[]"
+  L11:9 "."
+  L11:28 "("
+  L11:30 ")"
+  L11:32 "{"
+  L11:41 "."
+  ...
+
+type+builtin -> meta: 31 units in 3 runs
+  L68:3 "#progress"
+  L75:3 "#testground"
+  L78:3 "#testground"
+
+keyword -> variable+builtin+readonly: 10 units in 2 runs
+  L70:10 "white"
+  L84:35 "black"
+
+property -> function: 4 units in 1 runs
+  L11:42 "push"

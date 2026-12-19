@@ -247,3 +247,149 @@ test "review: async generic arrow" {
     ),
   )
 }
+
+///|
+/// Where `run` stops on each line from `expression(until)`, carrying the
+/// state over line ends.
+fn stops(until : @javascript.Delimiter, lines : Array[String]) -> String {
+  let mut state = @javascript.expression(until)
+  let out = StringBuilder()
+  for line in lines {
+    let sink = @syntax.TokenSink::new(Repair)
+    let (next, stop) = @javascript.run(JavaScript, line, 0, state, sink)
+    match stop {
+      Hole(at) => {
+        out.write_string("stop \{at}; ")
+        state = @javascript.expression(until)
+      }
+      _ => {
+        out.write_string("end; ")
+        state = next
+      }
+    }
+  }
+  out.to_string()
+}
+
+///|
+test "an embedded expression stops before its delimiter" {
+  inspect(
+    stops(Paren, ["f(a) / 2, /\\)/)", "a", "  / 2)", "`${", "  ')'", "}`)"]),
+    content="stop 14; end; stop 5; end; end; stop 2; ",
+  )
+  inspect(
+    stops(Brace, ["{a: 1}.a / 2}", "() => { throw /}/ }}"]),
+    content="stop 12; stop 19; ",
+  )
+  inspect(
+    stops(Colon, [
+      "a ? b : c: x", "a?.b ?? c: x", "a ? b ? c : d : e: x", "{a: 1}:",
+    ]),
+    content="stop 9; stop 9; stop 17; stop 6; ",
+  )
+}
+
+///|
+test "review: a code point escape holds only hex digits" {
+  inspect(
+    show(
+      (
+        #|String.raw`\u{`; f({ a: x / 2 })
+        #|'\u{1F600}' + `\u{41}`
+      ),
+    ),
+    content=(
+      #|1|[variable String][punctuation .][property raw][string `][escape \u][string {`][punctuation ;] [function f][punctuation ({] [property a][punctuation :] [variable x] [operator /] [number 2] [punctuation })]
+      #|2|[string '][escape \u{1F600}][string '] [operator +] [string `][escape \u{41}][string `]
+      #|
+    ),
+  )
+}
+
+///|
+test "review: a non-breaking space ends a name" {
+  inspect(
+    show(
+      (
+        #|typeof /a/
+        #|a﻿/ 2
+      ),
+    ),
+    content=(
+      #|1|[keyword typeof] [regexp /a/]
+      #|2|[variable a]﻿[operator /] [number 2]
+      #|
+    ),
+  )
+}
+
+///|
+test "review: object keys named case and default" {
+  inspect(
+    show(
+      (
+        #|export default { options: { case: 1, default: 2 } }
+      ),
+    ),
+    content=(
+      #|1|[keyword export] [keyword default] [punctuation {] [variable options][punctuation :] [punctuation {] [property case][punctuation :] [number 1][punctuation ,] [property default][punctuation :] [number 2] [punctuation }] [punctuation }]
+      #|
+    ),
+  )
+}
+
+///|
+test "review: a declaration after a bare return" {
+  inspect(
+    show(
+      (
+        #|function outer() {
+        #|  return
+        #|  function f() {}
+        #|  /re/.test(s)
+        #|}
+      ),
+    ),
+    content=(
+      #|1|[keyword function] [function+declaration outer][punctuation ()] [punctuation {]
+      #|2|  [keyword return]
+      #|3|  [keyword function] [function+declaration f][punctuation ()] [punctuation {}]
+      #|4|  [regexp /re/][punctuation .][function test][punctuation (][variable s][punctuation )]
+      #|5|[punctuation }]
+      #|
+    ),
+  )
+}
+
+///|
+test "review: a return type that is a string with a bracket" {
+  inspect(
+    show(
+      (
+        #|const f = (a?: T): ")" => ")";
+      ),
+      dialect=TypeScript,
+    ),
+    content=(
+      #|1|[keyword const] [variable+declaration f] [operator =] [punctuation (][variable+declaration a][operator ?][punctuation :] [type T][punctuation ):] [string ")"] [operator =>] [string ")"][punctuation ;]
+      #|
+    ),
+  )
+}
+
+///|
+test "review: any ECMAScript white space ends a name" {
+  inspect(
+    show(
+      (
+        #|return /a/.test(x)
+        #|typeof　/b/
+      ),
+    ),
+    content=(
+      #|1|[keyword return] [regexp /a/][punctuation .][function test][punctuation (][variable x][punctuation )]
+      #|2|[keyword typeof]　[regexp /b/]
+      #|
+    ),
+  )
+}

@@ -1,0 +1,15 @@
+import {
+  "bobzhang/codemirror-lang/syntax",
+  "bobzhang/codemirror-lang/syntax/htmlmixed",
+  "bobzhang/codemirror-lang/syntax/xml",
+}
+
+import {
+  "bobzhang/codemirror-lang/syntax/vue",
+  "bobzhang/codemirror-lang/syntax/javascript",
+  "bobzhang/codemirror-lang/syntax/css",
+  "bobzhang/codemirror-lang/syntax/coffeescript",
+  "bobzhang/codemirror-lang/syntax/stylus",
+} for "test"
+
+supported_targets = "js+native+wasm-gc"

@@ -1,0 +1,16 @@
+htmlembedded: 217 of 258 non-blank units agree, 41 differ
+
+tag -> punctuation: 35 units in 26 runs
+  L2:1 "<"
+  L2:6 ">"
+  L3:1 "<"
+  L3:6 "><"
+  L3:13 ">"
+  L3:26 "</"
+  ...
+
+variable+builtin+readonly -> escape: 5 units in 1 runs
+  L11:12 "&amp;"
+
+(gap) -> operator: 1 units in 1 runs
+  L7:14 "="

@@ -7,9 +7,19 @@ import {
 }
 
 // Values
+pub fn expression(Delimiter) -> State
+
+pub fn expression_follows(StringView) -> Bool
+
 pub let hole : State
 
 pub let initial : State
+
+pub fn is_ident_char(UInt16) -> Bool
+
+pub fn is_ident_start(UInt16) -> Bool
+
+pub fn is_space(UInt16) -> Bool
 
 pub fn languages() -> Array[@syntax.Language]
 
@@ -20,6 +30,13 @@ pub fn run(Dialect, StringView, Int32, State, @syntax.TokenSink, jsx? : Bool) ->
 // Errors
 
 // Types and methods
+#derive(Eq, Hash, @debug.Debug)
+pub(all) enum Delimiter {
+  Brace
+  Paren
+  Colon
+}
+
 #derive(Eq, @debug.Debug)
 pub(all) enum Dialect {
   JavaScript

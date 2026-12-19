@@ -1,0 +1,15 @@
+erb: 37 of 46 non-blank units agree, 9 differ
+
+tag -> punctuation: 5 units in 4 runs
+  L1:1 "<"
+  L1:3 ">"
+  L1:21 "</"
+  L1:24 ">"
+
+(gap) -> punctuation: 2 units in 2 runs
+  L2:15 "|"
+  L2:17 "|"
+
+operator -> punctuation: 2 units in 2 runs
+  L1:13 "."
+  L2:5 "."

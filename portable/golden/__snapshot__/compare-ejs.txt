@@ -1,0 +1,16 @@
+ejs: 47 of 61 non-blank units agree, 14 differ
+
+tag -> punctuation: 10 units in 8 runs
+  L1:1 "<"
+  L1:5 ">"
+  L4:3 "<"
+  L4:5 ">"
+  L4:23 "</"
+  L4:26 ">"
+  ...
+
+(gap) -> punctuation: 4 units in 4 runs
+  L3:7 "("
+  L3:9 ")"
+  L3:11 "{"
+  L5:4 "}"

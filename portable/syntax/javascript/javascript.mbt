@@ -44,8 +44,45 @@ pub let initial : State = {
 
 ///|
 /// The state for a JSX expression container, after its `{`: `run` stops at
-/// the `}` that closes it.
-pub let hole : State = { ..initial, stack: @list.List([Hole]), prev: Expr, }
+/// the `}` that closes it. The same as `expression(Brace)`.
+pub let hole : State = embedded(Brace)
+
+///|
+/// The delimiter that ends an expression embedded in another language.
+#derive(Eq, Hash, Debug)
+pub(all) enum Delimiter {
+  /// `}`, as after JSX's `{` or Pug's `#{`.
+  Brace
+  /// `)`, as after a Pug mixin call's `(`.
+  Paren
+  /// `:`, as after Pug's `when`; the `:` of a ternary does not count.
+  Colon
+}
+
+///|
+/// The state for an expression embedded in another language, which ends at
+/// `until`: `run` starts it where an operand may start, and stops with
+/// `Stop::Hole` before the first `until` outside the brackets, strings,
+/// template strings, regular expressions and comments the expression opens.
+/// The host reads the delimiter itself.
+pub fn expression(until : Delimiter) -> State {
+  match until {
+    Brace => hole
+    Paren => paren
+    Colon => colon
+  }
+}
+
+///|
+let paren : State = embedded(Paren)
+
+///|
+let colon : State = embedded(Colon)
+
+///|
+fn embedded(until : Delimiter) -> State {
+  { ..initial, stack: @list.List([Hole(until, 0)]), prev: Expr, }
+}
 
 ///|
 /// `state` after a JSX element ends: the element is an operand.
@@ -61,7 +98,7 @@ pub(all) enum Stop {
   End
   /// At a `<` that opens a JSX element.
   Element(Int32)
-  /// At the `}` that closes a JSX expression container.
+  /// Before the delimiter that ends an `expression` or a `hole`.
   Hole(Int32)
 }
 
@@ -119,8 +156,9 @@ priv enum Frame {
   Template
   /// A template string's `${}`.
   Interp
-  /// A JSX expression container's `{}`.
-  Hole
+  /// An embedded expression up to its delimiter, with the number of
+  /// ternary `?` still waiting for their `:`.
+  Hole(Delimiter, Int32)
 }
 
 ///|
