@@ -1,9 +1,8 @@
 # Z80 and eZ80
 
-`mode(ez80~)` is Z80 assembly, or eZ80 with `ez80=true`, as a `Mode[Unit]`;
-`tokenizer` and `ez80_tokenizer` are the two modes erased. `languages`
-knows them as `z80` and `ez80`. eZ80 adds mnemonic suffixes (`ld.sil`) and
-the `mb` register.
+`mode(ez80~)` is Z80 assembly, or eZ80 with `ez80=true`, as a `Mode[Unit]`.
+`languages` knows them as `z80` and `ez80`. eZ80 adds mnemonic suffixes
+(`ld.sil`) and the `mb` register.
 
 ## State
 

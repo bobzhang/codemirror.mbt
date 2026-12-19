@@ -1,7 +1,7 @@
 # Eiffel
 
-`mode()` is Eiffel as a `Mode[State]`; `tokenizer` is the same mode erased.
-`languages` knows it as `eiffel` and `e`.
+`mode()` is Eiffel as a `Mode[State]`. `languages` knows it as `eiffel`
+and `e`.
 
 ## State
 

@@ -7,10 +7,6 @@ pub fn mode() -> @syntax.Mode[State] {
 }
 
 ///|
-/// The Factor mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
 /// What the next line continues.
 #derive(Eq, Hash, Debug)
 enum State {

@@ -1,7 +1,7 @@
 # Brainfuck
 
-`mode()` is Brainfuck as a `Mode[Unit]`; `tokenizer` is the same mode
-erased. `languages` knows it as `brainfuck` and `bf`.
+`mode()` is Brainfuck as a `Mode[Unit]`. `languages` knows it as
+`brainfuck` and `bf`.
 
 ## State
 

@@ -1,7 +1,7 @@
 # WebAssembly text format
 
-`mode()` is the WebAssembly text format as a `Mode[Int]`; `tokenizer` is
-the same mode erased. `languages` knows it as `wast` and `wat`.
+`mode()` is the WebAssembly text format as a `Mode[Int]`. `languages`
+knows it as `wast` and `wat`.
 
 ## State
 

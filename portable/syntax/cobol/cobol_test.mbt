@@ -1,6 +1,6 @@
 ///|
 fn show(source : String) -> String {
-  @syntax.render(source, @cobol.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @cobol.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|

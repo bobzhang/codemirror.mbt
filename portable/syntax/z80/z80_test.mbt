@@ -1,11 +1,11 @@
 ///|
 fn show(source : String) -> String {
-  @syntax.render(source, @z80.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @z80.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|
 fn show_ez80(source : String) -> String {
-  @syntax.render(source, @z80.ez80_tokenizer.tokenize(source)[:])
+  @syntax.render(source, @z80.mode(ez80=true).tokenizer().tokenize(source)[:])
 }
 
 ///|

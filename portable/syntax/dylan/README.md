@@ -1,7 +1,7 @@
 # Dylan
 
-`mode()` is Dylan as a `Mode[State]`; `tokenizer` is the same mode erased.
-`languages` knows it as `dylan` and `dyl`.
+`mode()` is Dylan as a `Mode[State]`. `languages` knows it as `dylan`
+and `dyl`.
 
 ## State
 

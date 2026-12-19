@@ -1,6 +1,6 @@
 ///|
 fn show(source : String) -> String {
-  @syntax.render(source, @eiffel.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @eiffel.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|

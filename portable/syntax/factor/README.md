@@ -1,7 +1,6 @@
 # Factor
 
-`mode()` is Factor as a `Mode[State]`; `tokenizer` is the same mode erased.
-`languages` knows it as `factor`.
+`mode()` is Factor as a `Mode[State]`. `languages` knows it as `factor`.
 
 ## State
 

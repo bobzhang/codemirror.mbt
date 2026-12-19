@@ -11,7 +11,7 @@ test "tags pack a type and modifiers" {
 
 ///|
 test "the sink skips gaps and merges equal neighbours" {
-  let sink = @syntax.TokenSink::new()
+  let sink = @syntax.TokenSink::new(Abort)
   let s = @syntax.Tag::new(String)
   sink.push(0, 1, s)
   sink.push(1, 3, s)
@@ -80,6 +80,7 @@ test "erasing interns equal states to equal ids" {
   let tokenizer = depth_mode().tokenizer()
   let (_, states) = tokenizer.tokenize_lines(
     @syntax.lines("(a\n(b\n)\nc)\n(")[:],
+    Abort,
   )
   debug_inspect(
     states.map(s => s.to_string()),
@@ -136,4 +137,176 @@ test "panic reading past the declared lookahead" {
     sink,
   ) => ignore(sink.next_line(2))).tokenizer()
   ignore(greedy.tokenize("a\nb\nc"))
+}
+
+///|
+/// A mode that pushes tokens backwards and past the end of its line, and
+/// reads further ahead than it declared.
+fn careless() -> @syntax.Tokenizer {
+  @syntax.Mode::new("careless", initial=(), tokenize_line=(line, state, sink) => {
+    sink.push(2, 4, @syntax.Tag::new(Keyword))
+    sink.push(0, 3, @syntax.Tag::new(String))
+    sink.push(3, line.length() + 5, @syntax.Tag::new(Comment))
+    ignore(sink.next_line(1))
+    state
+  }).tokenizer()
+}
+
+///|
+test "a lenient sink trims a careless mode's tokens instead of aborting" {
+  let sink = @syntax.TokenSink::new(Repair)
+  ignore(careless().tokenize_line("abcdef", careless().initial, sink))
+  inspect(
+    @syntax.render_line("abcdef", sink.tokens()),
+    content=(
+      #|ab[keyword cd][comment ef]
+    ),
+  )
+  inspect(
+    sink.mistakes(),
+    content=(
+      #|3
+    ),
+  )
+  let tokens = careless().tokenize_lines(@syntax.lines("abcdef\nxy")[:], Repair).0
+  inspect(
+    tokens.length(),
+    content=(
+      #|2
+    ),
+  )
+}
+
+///|
+test "panic a strict sink aborts on a token out of order" {
+  let sink = @syntax.TokenSink::new(Abort)
+  ignore(careless().tokenize_line("abcdef", careless().initial, sink))
+}
+
+///|
+/// Reads one line ahead and tags the line `heading` when one follows.
+fn peeking() -> @syntax.Tokenizer {
+  @syntax.Mode::new("peeking", initial=(), lookahead=1, tokenize_line=(
+    line,
+    state,
+    sink,
+  ) => {
+    if sink.next_line(1) is Some(_) {
+      sink.push(0, line.length(), @syntax.Tag::new(Heading))
+    }
+    state
+  }).tokenizer()
+}
+
+///|
+test "an embedded mode reads no further than its host allows" {
+  let inner = peeking()
+  let host = @syntax.Mode::new("host", initial=(), tokenize_line=(
+    line,
+    state,
+    sink,
+  ) => {
+    ignore(sink.embed(0, inner, line, inner.initial))
+    state
+  }).tokenizer()
+  // The host declares no lookahead: to the embedded mode the document ends
+  // at every line, so nothing aborts and nothing is a heading.
+  inspect(
+    host.tokenize("a\nb").map(t => t.length()),
+    content=(
+      #|[0, 0]
+    ),
+  )
+  inspect(
+    peeking().tokenize("a\nb").map(t => t.length()),
+    content=(
+      #|[1, 0]
+    ),
+  )
+}
+
+///|
+/// Pushes one token over the whole slice it is given.
+fn whole() -> @syntax.Tokenizer {
+  @syntax.Mode::new("whole", initial=(), tokenize_line=(line, state, sink) => {
+    sink.push(0, line.length(), @syntax.Tag::new(String))
+    state
+  }).tokenizer()
+}
+
+///|
+/// A host that embeds `inner` wrongly: at `at`, over `slice` of its own
+/// choosing.
+fn careless_host(
+  at : Int32,
+  slice : (StringView) -> StringView,
+) -> @syntax.Tokenizer {
+  let inner = whole()
+  @syntax.Mode::new("host", initial=(), tokenize_line=(line, state, sink) => {
+    ignore(sink.embed(at, inner, slice(line), inner.initial))
+    state
+  }).tokenizer()
+}
+
+///|
+fn repaired(tokenizer : @syntax.Tokenizer, line : String) -> String {
+  let sink = @syntax.TokenSink::new(Repair)
+  ignore(tokenizer.tokenize_line(line, tokenizer.initial, sink))
+  "\{@syntax.render_line(line, sink.tokens())} (\{sink.mistakes()} mistakes)"
+}
+
+///|
+test "an embedded mode cannot write outside its host's line" {
+  // The host passes its whole line instead of the slice after `at`.
+  inspect(
+    repaired(careless_host(2, line => line), "abc"),
+    content=(
+      #|ab[string c] (1 mistakes)
+    ),
+  )
+  // A negative offset.
+  inspect(
+    repaired(careless_host(-2, line => line[1:]), "abc"),
+    content=(
+      #|[string ab]c (1 mistakes)
+    ),
+  )
+  // An offset past the line.
+  inspect(
+    repaired(careless_host(9, line => line), "abc"),
+    content=(
+      #|abc (2 mistakes)
+    ),
+  )
+}
+
+///|
+test "a huge end offset does not wrap around" {
+  let inner = @syntax.Mode::new("huge", initial=(), tokenize_line=(
+    _,
+    state,
+    sink,
+  ) => {
+    sink.push(0, 0x7fffffff, @syntax.Tag::new(Keyword))
+    state
+  }).tokenizer()
+  let host = @syntax.Mode::new("host", initial=(), tokenize_line=(
+    line,
+    state,
+    sink,
+  ) => {
+    ignore(sink.embed(1, inner, line[1:], inner.initial))
+    state
+  }).tokenizer()
+  inspect(
+    repaired(host, "abcd"),
+    content=(
+      #|a[keyword bcd] (1 mistakes)
+    ),
+  )
+}
+
+///|
+test "panic an abort sink stops an embedded token past the line" {
+  ignore(careless_host(2, line => line).tokenize("abc"))
 }

@@ -1,6 +1,6 @@
 ///|
 fn show(source : String) -> String {
-  @syntax.render(source, @brainfuck.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @brainfuck.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|

@@ -6,11 +6,7 @@ import {
 }
 
 // Values
-pub let ez80_tokenizer : @syntax.Tokenizer
-
 pub fn mode(ez80? : Bool) -> @syntax.Mode[Unit]
-
-pub let tokenizer : @syntax.Tokenizer
 
 // Errors
 

@@ -14,14 +14,6 @@ pub fn mode(ez80~ : Bool = false) -> @syntax.Mode[Unit] {
 }
 
 ///|
-/// The Z80 mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
-/// The eZ80 mode with its state erased.
-pub let ez80_tokenizer : @syntax.Tokenizer = mode(ez80=true).tokenizer()
-
-///|
 let keyword : @syntax.Tag = @syntax.Tag::new(Keyword)
 
 ///|

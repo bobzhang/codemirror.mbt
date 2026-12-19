@@ -1,9 +1,4 @@
 ///|
-/// Tokenizers built so far, by canonical name. Each language is built once,
-/// so a fence that names it shares its interned states.
-let built : Map[String, @syntax.Tokenizer] = Map([])
-
-///|
 fn canonical(name : String) -> String? {
   match name.to_lower() {
     "moonbit" | "mbt" => Some("moonbit")
@@ -27,33 +22,34 @@ fn canonical(name : String) -> String? {
 }
 
 ///|
-/// The tokenizer for a language name or alias, ASCII case-insensitive, or
-/// `None` for a language without a native mode yet. Markdown fences resolve
-/// their languages here too.
+/// A new tokenizer for a language name or alias, ASCII case-insensitive, or
+/// `None` for a language without a native mode yet. Markdown fences and
+/// MoonBit's `// language` blocks resolve their languages here too.
+///
+/// Each call builds a new tokenizer with its own table of interned states,
+/// and the languages it embeds are built for it alone. Give each document
+/// its own tokenizer and drop it with the document, so the states a
+/// document produced do not outlive it.
 pub fn tokenizer(name : String) -> @syntax.Tokenizer? {
   guard canonical(name) is Some(key) else { return None }
-  if built.get(key) is Some(tokenizer) {
-    return Some(tokenizer)
-  }
   let tokenizer = match key {
-    "moonbit" => @moonbit.tokenizer
+    "moonbit" => @moonbit.mode(resolve=tokenizer).tokenizer()
     "markdown" => @markdown.mode(resolve=tokenizer).tokenizer()
-    "apl" => @apl.tokenizer
-    "brainfuck" => @brainfuck.tokenizer
-    "forth" => @forth.tokenizer
-    "factor" => @factor.tokenizer
-    "gas" => @gas.tokenizer
-    "z80" => @z80.tokenizer
-    "ez80" => @z80.ez80_tokenizer
-    "wast" => @wast.tokenizer
-    "mumps" => @mumps.tokenizer
-    "cobol" => @cobol.tokenizer
-    "eiffel" => @eiffel.tokenizer
-    "dylan" => @dylan.tokenizer
-    "sas" => @sas.tokenizer
+    "apl" => @apl.mode().tokenizer()
+    "brainfuck" => @brainfuck.mode().tokenizer()
+    "forth" => @forth.mode().tokenizer()
+    "factor" => @factor.mode().tokenizer()
+    "gas" => @gas.mode().tokenizer()
+    "z80" => @z80.mode().tokenizer()
+    "ez80" => @z80.mode(ez80=true).tokenizer()
+    "wast" => @wast.mode().tokenizer()
+    "mumps" => @mumps.mode().tokenizer()
+    "cobol" => @cobol.mode().tokenizer()
+    "eiffel" => @eiffel.mode().tokenizer()
+    "dylan" => @dylan.mode().tokenizer()
+    "sas" => @sas.mode().tokenizer()
     _ => @markdown.mode(gfm=true, resolve=tokenizer).tokenizer()
   }
-  built[key] = tokenizer
   Some(tokenizer)
 }
 

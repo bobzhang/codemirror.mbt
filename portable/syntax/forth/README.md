@@ -1,7 +1,7 @@
 # Forth
 
-`mode()` is Forth as a `Mode[Unit]`; `tokenizer` is the same mode erased.
-`languages` knows it as `forth`, `4th` and `fth`.
+`mode()` is Forth as a `Mode[Unit]`. `languages` knows it as `forth`,
+`4th` and `fth`.
 
 ## State
 

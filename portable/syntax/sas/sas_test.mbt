@@ -1,6 +1,6 @@
 ///|
 fn show(source : String) -> String {
-  @syntax.render(source, @sas.tokenizer.tokenize(source)[:])
+  @syntax.render(source, @sas.mode().tokenizer().tokenize(source)[:])
 }
 
 ///|

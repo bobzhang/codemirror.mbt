@@ -11,10 +11,6 @@ pub fn mode() -> @syntax.Mode[Unit] {
 }
 
 ///|
-/// The MUMPS mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
 let keyword : @syntax.Tag = @syntax.Tag::new(Keyword)
 
 ///|

@@ -2,7 +2,7 @@
 
 `mode(architecture~)` is the GNU assembler as a `Mode[Bool]`, for `X86`
 (the default) or `Arm`, as CodeMirror's `architecture` option chose.
-`tokenizer` is the x86 mode erased. `languages` knows it as `gas`.
+`languages` knows the x86 mode as `gas`.
 
 ## State
 

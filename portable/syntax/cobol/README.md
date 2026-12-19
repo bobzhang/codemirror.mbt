@@ -1,7 +1,7 @@
 # COBOL
 
-`mode()` is COBOL in fixed reference format as a `Mode[Unit]`; `tokenizer`
-is the same mode erased. `languages` knows it as `cobol`, `cbl` and `cob`.
+`mode()` is COBOL in fixed reference format as a `Mode[Unit]`.
+`languages` knows it as `cobol`, `cbl` and `cob`.
 
 ## State
 

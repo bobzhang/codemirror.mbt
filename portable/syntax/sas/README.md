@@ -1,7 +1,6 @@
 # SAS
 
-`mode()` is SAS as a `Mode[State]`; `tokenizer` is the same mode erased.
-`languages` knows it as `sas`.
+`mode()` is SAS as a `Mode[State]`. `languages` knows it as `sas`.
 
 ## State
 

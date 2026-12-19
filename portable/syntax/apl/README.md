@@ -1,7 +1,6 @@
 # APL
 
-`mode()` is APL as a `Mode[Unit]`; `tokenizer` is the same mode erased.
-`languages` knows it as `apl`.
+`mode()` is APL as a `Mode[Unit]`. `languages` knows it as `apl`.
 
 ## State
 

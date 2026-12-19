@@ -1,7 +1,7 @@
 # MUMPS
 
-`mode()` is MUMPS (M) as a `Mode[Unit]`; `tokenizer` is the same mode
-erased. `languages` knows it as `mumps` and `m`.
+`mode()` is MUMPS (M) as a `Mode[Unit]`. `languages` knows it as `mumps`
+and `m`.
 
 ## State
 

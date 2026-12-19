@@ -43,6 +43,12 @@ pub(all) enum Modifier {
 }
 pub fn Modifier::name(Self) -> String
 
+#derive(Eq, @debug.Debug)
+pub(all) enum OnMistake {
+  Abort
+  Repair
+}
+
 #derive(Compare, Eq, Hash)
 type Tag
 pub fn Tag::add(Self, Modifier) -> Self
@@ -63,8 +69,10 @@ pub(all) struct Token {
 
 type TokenSink
 pub fn TokenSink::clear(Self) -> Unit
-pub fn TokenSink::embed(Self, Int32, Tokenizer, StringView, TokenizerState) -> TokenizerState
-pub fn TokenSink::new(next_line? : (Int32) -> StringView?) -> Self
+pub fn TokenSink::embed(Self, Int32, Tokenizer, StringView, TokenizerState, following? : (StringView) -> StringView?) -> TokenizerState
+pub fn TokenSink::lookahead(Self) -> Int32
+pub fn TokenSink::mistakes(Self) -> Int32
+pub fn TokenSink::new(OnMistake, next_line? : (Int32) -> StringView?) -> Self
 pub fn TokenSink::next_line(Self, Int32) -> StringView?
 pub fn TokenSink::push(Self, Int32, Int32, Tag) -> Unit
 pub fn TokenSink::take(Self) -> Array[Token]
@@ -107,7 +115,7 @@ pub struct Tokenizer {
 pub fn Tokenizer::state_count(Self) -> Int32
 pub fn Tokenizer::tokenize(Self, String) -> Array[Array[Token]]
 pub fn Tokenizer::tokenize_line(Self, StringView, TokenizerState, TokenSink) -> TokenizerState
-pub fn Tokenizer::tokenize_lines(Self, ArrayView[StringView], state? : TokenizerState) -> (Array[Array[Token]], Array[TokenizerState])
+pub fn Tokenizer::tokenize_lines(Self, ArrayView[StringView], OnMistake, state? : TokenizerState) -> (Array[Array[Token]], Array[TokenizerState])
 
 #derive(Compare, Eq, Hash, @debug.Debug)
 type TokenizerState

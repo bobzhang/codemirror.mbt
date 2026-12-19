@@ -16,10 +16,6 @@ pub fn mode() -> @syntax.Mode[State] {
 }
 
 ///|
-/// The SAS mode with its state erased.
-pub let tokenizer : @syntax.Tokenizer = mode().tokenizer()
-
-///|
 /// What the next line continues.
 #derive(Eq, Hash, Debug)
 enum State {
@@ -307,7 +303,7 @@ fn tokenize_line(
   let mut statement = false
   let mut options = false
   let mut expect = Nothing
-  fn resume(context : Statement) {
+  fn continue_code(context : Statement) {
     statement = context.start
     options = context.options
     expect = context.expect
@@ -318,9 +314,9 @@ fn tokenize_line(
   }
   let mut first = 0
   match state {
-    Code(context) => resume(context)
+    Code(context) => continue_code(context)
     BlockComment(context) => {
-      resume(context)
+      continue_code(context)
       match block_comment(line, 0, sink) {
         Some(end) => first = end
         None => return state
@@ -335,7 +331,7 @@ fn tokenize_line(
         None => return state
       }
     Quoted(quote~, context) => {
-      resume(context)
+      continue_code(context)
       match string_body(line, 0, quote, sink) {
         Some(end) => first = end
         None => return state
