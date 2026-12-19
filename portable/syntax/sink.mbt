@@ -36,6 +36,11 @@ struct TokenSink {
   mut next_line : (Int32) -> StringView?
   on_mistake : OnMistake
   mut mistakes : Int32
+  /// The ranges `embed` filled, outermost only, in line offsets; allocated
+  /// on the first embed.
+  mut embedded : Array[(Int32, Int32)]?
+  /// How many `embed` calls are running.
+  mut embedding : Int32
 }
 
 ///|
@@ -67,6 +72,8 @@ pub fn TokenSink::new(
     next_line: next_line.unwrap_or(_ => None),
     on_mistake,
     mistakes: 0,
+    embedded: None,
+    embedding: 0,
   }
 }
 
@@ -155,13 +162,29 @@ pub fn TokenSink::tokens(self : TokenSink) -> ArrayView[Token] {
 pub fn TokenSink::take(self : TokenSink) -> Array[Token] {
   let out = self.tokens
   self.tokens = []
+  self.embedded = None
   out
+}
+
+///|
+/// The ranges of the current line that embedded languages tokenized, in
+/// line offsets, in the order `embed` was called: an embed inside another
+/// counts once, as the outer one. A host that embeds out of order or twice
+/// over the same text gets its ranges as it wrote them; `LineFacts::new`
+/// sorts and merges them. Read them before `take` or `clear`, which forget
+/// them.
+pub fn TokenSink::embedded(self : TokenSink) -> ArrayView[(Int32, Int32)] {
+  match self.embedded {
+    Some(ranges) => ranges[:]
+    None => []
+  }
 }
 
 ///|
 /// Forget the tokens written so far.
 pub fn TokenSink::clear(self : TokenSink) -> Unit {
   self.tokens.clear()
+  self.embedded = None
 }
 
 ///|
@@ -206,7 +229,20 @@ pub fn TokenSink::embed(
       seen
     }
   }
+  if self.embedding == 0 {
+    let start = base + at
+    let end = start + line.length()
+    let end = if end < self.line_end { end } else { self.line_end }
+    if end > start {
+      match self.embedded {
+        Some(ranges) => ranges.push((start, end))
+        None => self.embedded = Some([(start, end)])
+      }
+    }
+  }
+  self.embedding += 1
   let next = tokenizer.tokenize_line(line, state, self)
+  self.embedding -= 1
   self.base = base
   self.next_line = outer
   next
