@@ -10,6 +10,8 @@ pub struct Line {
   mut height : Double
   mut parent : Chunk?
   mut state_after : SavedContext?
+  /// The exact query's own checkpoint: see `exact_state_before`.
+  mut exact_after : ExactCheckpoint?
   mut styles : LineStyles?
   mut style_classes : StyleClasses?
   mut order : BidiOrder
@@ -262,6 +264,8 @@ pub struct Doc {
   mut clean_generation : Int32
   mut mode_frontier : Int32
   mut highlight_frontier : Int32
+  /// What the exact query trusts: see `exact_state_before`.
+  exact : ExactCache
   mut sel : Selection
   mut history : History
   id : Int32

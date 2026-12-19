@@ -12,6 +12,7 @@ fn Line::new(
     height: 1.0,
     parent: None,
     state_after: None,
+    exact_after: None,
     styles: None,
     style_classes: None,
     order: NotComputed,
@@ -97,6 +98,7 @@ fn update_line(
 ) -> Unit {
   line.text = text
   line.state_after = None
+  line.exact_after = None
   line.styles = None
   line.order = NotComputed
   detach_marked_spans(line)

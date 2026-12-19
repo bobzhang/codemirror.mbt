@@ -35,12 +35,18 @@ priv struct Context {
   doc : Doc
   mut line : Int32
   mut max_look_ahead : Int32
+  /// The furthest line ahead the mode asked for, found or not, relative to
+  /// this line: what the exact query's checkpoints depend on.
+  mut tried_ahead : Int32
   mut base_tokens : LineStyles?
   mut base_token_pos : Int32
 }
 
 ///|
 impl @mode.LineOracle for Context with fn look_ahead(self, n) {
+  if n > self.tried_ahead {
+    self.tried_ahead = n
+  }
   let line = self.doc.get_line(self.line + n)
   if line is Some(_) && n > self.max_look_ahead {
     self.max_look_ahead = n
@@ -69,12 +75,14 @@ fn Context::new(
   state : &@mode.ModeState,
   line : Int32,
   look_ahead~ : Int32 = 0,
+  tried_ahead~ : Int32 = 0,
 ) -> Context {
   {
     state,
     doc,
     line,
     max_look_ahead: look_ahead,
+    tried_ahead,
     base_tokens: None,
     base_token_pos: 0,
   }
@@ -85,6 +93,9 @@ fn Context::next_line(self : Context) -> Unit {
   self.line += 1
   if self.max_look_ahead > 0 {
     self.max_look_ahead -= 1
+  }
+  if self.tried_ahead > 0 {
+    self.tried_ahead -= 1
   }
 }
 
@@ -667,6 +678,7 @@ pub fn Doc::reset_highlighting(self : Doc) -> Unit {
   })
   self.set_mode_frontier(self.first)
   self.set_highlight_frontier(self.first)
+  self.exact.lines = 0
 }
 
 ///|

@@ -45,6 +45,7 @@ pub fn update_doc(
   }
   let from = change.from
   let to = change.to
+  exact_changed(doc, if change.full { doc.first } else { from.line })
   let first_line = get_line(doc, from.line)
   let last_line = get_line(doc, to.line)
   let last_spans = spans_for(text.length() - 1)

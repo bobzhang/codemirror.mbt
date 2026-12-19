@@ -50,6 +50,7 @@ pub fn Doc::from_lines(
     clean_generation: 1,
     mode_frontier: first_line,
     highlight_frontier: first_line,
+    exact: ExactCache::new(),
     sel: simple_selection(start),
     history: History::new(None),
     id: next_doc_id.val,

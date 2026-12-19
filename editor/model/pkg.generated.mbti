@@ -30,6 +30,8 @@ pub fn copyable_ranges(Doc) -> (Array[String], Array[@selection.Range])
 
 pub fn current_deferred_batch() -> Array[() -> Unit]?
 
+pub fn exact_state_before(Doc, HighlightConfig, Int32) -> &@mode.ModeState
+
 pub fn extend_range(@selection.Range, @selection.Pos, @selection.Pos?, Bool) -> @selection.Range
 
 pub fn extend_selection(Doc, @selection.Pos, other? : @selection.Pos, extend_? : Bool, scroll? : Bool, origin? : String) -> Unit
@@ -233,6 +235,7 @@ pub struct Doc {
   mut clean_generation : Int32
   mut mode_frontier : Int32
   mut highlight_frontier : Int32
+  exact : ExactCache
   mut sel : Selection
   mut history : History
   id : Int32
@@ -362,6 +365,10 @@ pub fn[A] Emitter::off(Self[A], String, (Array[A]) -> Unit) -> Unit
 pub fn[A] Emitter::on(Self[A], String, (Array[A]) -> Unit) -> Unit
 pub fn[A] Emitter::signal(Self[A], String, Array[A]) -> Unit
 
+type ExactCache
+
+type ExactCheckpoint
+
 pub(all) struct HighlightConfig {
   tab_size : Int32
   flatten_spans : Bool
@@ -434,6 +441,7 @@ pub struct Line {
   mut height : Double
   mut parent : Chunk?
   mut state_after : SavedContext?
+  mut exact_after : ExactCheckpoint?
   mut styles : LineStyles?
   mut style_classes : StyleClasses?
   mut order : BidiOrder
