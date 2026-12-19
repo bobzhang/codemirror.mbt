@@ -4,6 +4,20 @@ fn canonical(name : String) -> String? {
     "moonbit" | "mbt" => Some("moonbit")
     "markdown" | "md" => Some("markdown")
     "gfm" => Some("gfm")
+    "d" => Some("d")
+    "pascal" => Some("pascal")
+    "fortran" | "f90" | "f95" => Some("fortran")
+    "verilog" | "v" => Some("verilog")
+    "systemverilog" | "sv" => Some("systemverilog")
+    "vhdl" | "vhd" => Some("vhdl")
+    "crystal" | "cr" => Some("crystal")
+    "groovy" => Some("groovy")
+    "haxe" | "hx" => Some("haxe")
+    "hxml" => Some("hxml")
+    "protobuf" | "proto" => Some("protobuf")
+    "powershell" | "ps1" | "pwsh" => Some("powershell")
+    "vb" | "vb.net" | "vbnet" => Some("vb")
+    "vbscript" | "vbs" => Some("vbscript")
     "nginx" => Some("nginx")
     "cmake" => Some("cmake")
     "http" => Some("http")
@@ -98,6 +112,20 @@ pub fn tokenizer(name : String) -> @syntax.Tokenizer? {
     "perl" => @perl.mode().tokenizer()
     "php" => @php.mode().tokenizer()
     "markdown" => @markdown.mode(resolve=tokenizer).tokenizer()
+    "d" => @d.mode().tokenizer()
+    "pascal" => @pascal.mode().tokenizer()
+    "fortran" => @fortran.mode().tokenizer()
+    "verilog" => @verilog.mode().tokenizer()
+    "systemverilog" => @verilog.mode(systemverilog=true).tokenizer()
+    "vhdl" => @vhdl.mode().tokenizer()
+    "crystal" => @crystal.mode().tokenizer()
+    "groovy" => @groovy.mode().tokenizer()
+    "haxe" => @haxe.mode().tokenizer()
+    "hxml" => @haxe.hxml_mode().tokenizer()
+    "protobuf" => @protobuf.mode().tokenizer()
+    "powershell" => @powershell.mode().tokenizer()
+    "vb" => @vb.mode().tokenizer()
+    "vbscript" => @vbscript.mode().tokenizer()
     "nginx" => @nginx.mode().tokenizer()
     "cmake" => @cmake.mode().tokenizer()
     "http" => @http.mode().tokenizer()
@@ -170,18 +198,21 @@ pub fn tokenizer(name : String) -> @syntax.Tokenizer? {
 ///|
 /// The names `tokenizer` accepts.
 pub let names : ReadOnlyArray[String] = [
-  "moonbit", "mbt", "markdown", "md", "gfm", "nginx", "cmake", "http", "puppet",
-  "pp", "rpm", "rpm-spec", "spec", "rpm-changes", "sieve", "siv", "asterisk", "tcl",
-  "gherkin", "feature", "ntriples", "n-triples", "nt", "turtle", "ttl", "sparql",
-  "rq", "cypher", "cyp", "pig", "q", "solr", "clike", "c", "h", "cpp", "c++", "cc",
-  "cxx", "hpp", "java", "csharp", "c#", "cs", "kotlin", "kt", "scala", "objective-c",
-  "objc", "objective-c++", "objcpp", "dart", "glsl", "nesc", "squirrel", "ceylon",
-  "rust", "rs", "go", "golang", "swift", "python", "py", "python3", "py3", "shell",
-  "sh", "bash", "zsh", "lua", "ruby", "rb", "perl", "pl", "pm", "php", "yaml", "yml",
-  "toml", "xml", "xsl", "xslt", "xsd", "svg", "rss", "plist", "html", "htm", "xhtml",
-  "dockerfile", "docker", "diff", "patch", "properties", "ini", "sql", "mysql", "mariadb",
-  "sqlite", "postgres", "postgresql", "pgsql", "mssql", "tsql", "plsql", "hive",
-  "cassandra", "cql", "gql", "greenplum", "sparksql", "esper", "trino", "css", "scss",
-  "less", "javascript", "js", "mjs", "cjs", "ecmascript", "node", "typescript", "ts",
-  "mts", "cts", "json", "jsonld", "json-ld", "jsx", "tsx",
+  "moonbit", "mbt", "markdown", "md", "gfm", "d", "pascal", "fortran", "f90", "f95",
+  "verilog", "v", "systemverilog", "sv", "vhdl", "vhd", "crystal", "cr", "groovy",
+  "haxe", "hx", "hxml", "protobuf", "proto", "powershell", "ps1", "pwsh", "vb", "vb.net",
+  "vbnet", "vbscript", "vbs", "nginx", "cmake", "http", "puppet", "pp", "rpm", "rpm-spec",
+  "spec", "rpm-changes", "sieve", "siv", "asterisk", "tcl", "gherkin", "feature",
+  "ntriples", "n-triples", "nt", "turtle", "ttl", "sparql", "rq", "cypher", "cyp",
+  "pig", "q", "solr", "clike", "c", "h", "cpp", "c++", "cc", "cxx", "hpp", "java",
+  "csharp", "c#", "cs", "kotlin", "kt", "scala", "objective-c", "objc", "objective-c++",
+  "objcpp", "dart", "glsl", "nesc", "squirrel", "ceylon", "rust", "rs", "go", "golang",
+  "swift", "python", "py", "python3", "py3", "shell", "sh", "bash", "zsh", "lua",
+  "ruby", "rb", "perl", "pl", "pm", "php", "yaml", "yml", "toml", "xml", "xsl", "xslt",
+  "xsd", "svg", "rss", "plist", "html", "htm", "xhtml", "dockerfile", "docker", "diff",
+  "patch", "properties", "ini", "sql", "mysql", "mariadb", "sqlite", "postgres",
+  "postgresql", "pgsql", "mssql", "tsql", "plsql", "hive", "cassandra", "cql", "gql",
+  "greenplum", "sparksql", "esper", "trino", "css", "scss", "less", "javascript",
+  "js", "mjs", "cjs", "ecmascript", "node", "typescript", "ts", "mts", "cts", "json",
+  "jsonld", "json-ld", "jsx", "tsx",
 ]

@@ -1,0 +1,49 @@
+groovy: 98 of 166 non-blank units agree, 68 differ
+
+property -> function: 15 units in 2 runs
+  L5:28 "toUpperCase"
+  L10:10 "each"
+
+(gap) -> punctuation: 14 units in 13 runs
+  L2:6 "("
+  L2:10 ")"
+  L3:11 "{"
+  L5:27 "."
+  L5:39 "()"
+  L9:8 "("
+  ...
+
+string -> regexp: 7 units in 1 runs
+  L8:11 "/regex/"
+
+variable -> function+builtin: 7 units in 1 runs
+  L11:7 "println"
+
+variable -> type+builtin: 6 units in 1 runs
+  L5:3 "String"
+
+string -> escape: 4 units in 3 runs
+  L5:21 "${"
+  L5:41 "}"
+  L5:43 "$"
+
+variable -> property: 4 units in 1 runs
+  L5:48 "prop"
+
+variable -> variable+declaration: 4 units in 4 runs
+  L4:7 "x"
+  L5:10 "s"
+  L6:7 "t"
+  L8:7 "r"
+
+variable -> type+declaration: 3 units in 1 runs
+  L3:7 "Foo"
+
+(gap) -> operator: 2 units in 1 runs
+  L10:20 "->"
+
+variable -> punctuation: 1 units in 1 runs
+  L5:47 "."
+
+variable -> function+declaration: 1 units in 1 runs
+  L9:7 "f"

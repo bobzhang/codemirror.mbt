@@ -1,0 +1,77 @@
+haxe: 287 of 547 non-blank units agree, 260 differ
+
+(gap) -> punctuation: 94 units in 81 runs
+  L1:12 "."
+  L1:16 ";"
+  L2:12 "."
+  L2:15 "."
+  L2:25 ";"
+  L3:18 ";"
+  ...
+
+type -> type+builtin: 53 units in 10 runs
+  L3:7 "StringTools"
+  L7:23 "Int"
+  L8:32 "Float"
+  L11:33 "Void"
+  L22:29 "Dynamic"
+  L25:13 "Array"
+  ...
+
+attribute -> keyword: 30 units in 5 runs
+  L7:3 "static"
+  L7:10 "inline"
+  L8:3 "public"
+  L11:3 "public"
+  L11:10 "static"
+
+(gap) -> operator: 18 units in 13 runs
+  L7:27 "="
+  L8:38 "="
+  L12:11 "="
+  L12:26 "="
+  L13:16 "..."
+  L14:18 "+"
+  ...
+
+keyword -> function+builtin: 10 units in 2 runs
+  L14:7 "trace"
+  L22:40 "trace"
+
+string -> regexp: 9 units in 1 runs
+  L23:13 "~/ab+c/gi"
+
+variable -> function: 9 units in 2 runs
+  L22:11 "foo"
+  L26:13 "__js__"
+
+variable+declaration -> function+declaration: 9 units in 2 runs
+  L11:26 "main"
+  L27:14 "inner"
+
+variable+builtin+readonly -> keyword: 8 units in 2 runs
+  L24:14 "null"
+  L24:42 "true"
+
+variable -> keyword: 7 units in 1 runs
+  L1:1 "package"
+
+type -> type+declaration: 5 units in 2 runs
+  L6:20 "Main"
+  L31:9 "T"
+
+property -> variable: 3 units in 1 runs
+  L1:13 "bar"
+
+type -> punctuation: 2 units in 2 runs
+  L25:18 "<"
+  L25:22 ">"
+
+number -> operator: 1 units in 1 runs
+  L8:40 "-"
+
+type -> variable+declaration: 1 units in 1 runs
+  L7:21 "X"
+
+variable -> variable+declaration: 1 units in 1 runs
+  L27:31 "z"

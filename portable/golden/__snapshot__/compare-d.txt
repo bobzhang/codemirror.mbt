@@ -1,0 +1,76 @@
+d: 258 of 460 non-blank units agree, 202 differ
+
+(gap) -> punctuation: 66 units in 56 runs
+  L2:12 "."
+  L2:16 ";"
+  L3:11 "."
+  L3:17 ","
+  L3:22 "."
+  L3:32 ";"
+  ...
+
+comment -> comment+doc: 31 units in 2 runs
+  L4:1 "/++ nested /+ doc +/"
+  L5:1 "/** Doc comment */"
+
+variable -> function: 17 units in 3 runs
+  L9:23 "map"
+  L12:22 "writeln"
+  L14:15 "writeln"
+
+variable -> string: 13 units in 4 runs
+  L10:41 "r"
+  L10:50 "q"
+  L10:52 "token"
+  L10:58 "string"
+
+variable -> type+builtin: 12 units in 2 runs
+  L7:25 "string"
+  L8:11 "string"
+
+variable -> function+declaration: 12 units in 3 runs
+  L6:39 "len"
+  L7:32 "speak"
+  L8:6 "main"
+
+variable -> type+declaration: 11 units in 2 runs
+  L6:8 "Point"
+  L7:7 "Animal"
+
+variable -> variable+declaration: 10 units in 6 runs
+  L6:21 "x"
+  L8:20 "args"
+  L9:8 "xs"
+  L10:13 "s"
+  L11:9 "n"
+  L15:8 "c"
+
+variable -> comment+doc: 7 units in 1 runs
+  L4:22 "comment"
+
+variable -> property: 5 units in 1 runs
+  L9:40 "array"
+
+string -> escape: 4 units in 2 runs
+  L10:20 "\n"
+  L15:13 "\'"
+
+variable+builtin+readonly -> keyword: 4 units in 1 runs
+  L14:9 "exit"
+
+variable -> type: 3 units in 3 runs
+  L6:14 "T"
+  L6:19 "T"
+  L6:37 "T"
+
+variable -> operator: 3 units in 3 runs
+  L10:24 "~"
+  L10:39 "~"
+  L10:48 "~"
+
+(gap) -> string: 2 units in 2 runs
+  L10:51 "{"
+  L10:64 "}"
+
+operator -> comment+doc: 2 units in 1 runs
+  L4:30 "+/"
