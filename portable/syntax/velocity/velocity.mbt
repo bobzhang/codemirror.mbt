@@ -49,8 +49,9 @@ struct State {
 priv enum At {
   /// In the base language's text.
   Text
-  /// Inside `#* ... *#`.
-  Comment
+  /// Inside `#* ... *#`, which goes back to text, or to the brackets it
+  /// interrupted.
+  Comment(Expr?)
   /// Inside `#[[ ... ]]#`.
   Unparsed
   /// Inside the brackets of a directive's parameters, a method's arguments
@@ -111,16 +112,34 @@ let meta : @syntax.Tag = @syntax.Tag::new(Meta)
 
 ///|
 /// Directives, which are keywords with or without parameters.
-let directives : ReadOnlyArray[String] = [
+let directives : @syntax.WordSet = @syntax.WordSet::new([
   "if", "elseif", "else", "end", "foreach", "set", "include", "parse", "macro", "define",
   "evaluate", "break", "stop",
-]
+])
+
+///|
+/// Directives that take no parameters: a `(` after them is text.
+let bare_directives : @syntax.WordSet = @syntax.WordSet::new([
+  "else", "end", "break", "stop",
+])
 
 ///|
 /// References Velocity defines itself.
-let builtins : ReadOnlyArray[String] = [
+let builtins : @syntax.WordSet = @syntax.WordSet::new([
   "foreach", "velocityCount", "velocityHasNext", "bodyContent",
-]
+])
+
+///|
+/// What starts at a `#` or `$` in text.
+priv enum Construct {
+  Reference
+  LineComment
+  BlockComment
+  Unparsed
+  /// A directive whose keyword ends at `end`, and whether a `(` after it
+  /// opens its parameters.
+  Directive(end~ : Int32, params~ : Bool)
+}
 
 ///|
 priv struct Run {
@@ -138,7 +157,7 @@ fn Run::run(self : Run) -> State {
   while true {
     match self.at {
       Text => self.text_part()
-      Comment => self.comment_part()
+      Comment(back) => self.comment_part(back)
       Unparsed => self.unparsed_part()
       Expr(expr) => self.expr_part(expr)
     }
@@ -163,11 +182,6 @@ fn Run::embed(self : Run, start : Int32, end : Int32) -> Unit {
       self.base,
     )
   }
-}
-
-///|
-fn Run::at(self : Run, pos : Int32, s : String) -> Bool {
-  self.text[pos:].has_prefix(s)
 }
 
 ///|
@@ -210,27 +224,29 @@ fn Run::char_at(self : Run, pos : Int32) -> UInt16 {
 }
 
 ///|
-/// The directive at `i`, a `#`: the end of its name, whether it is braced
-/// (`#{else}`), or `None` when `#` starts no directive there.
-fn Run::directive(self : Run, i : Int32) -> (Int32, Bool)? {
+/// The directive at `i`, a `#`, or `None` when `#` starts no directive
+/// there: a known directive, a braced one (`#{else}`), or a macro call
+/// `#name(...)` or `#@name(...)`.
+fn Run::directive(self : Run, i : Int32) -> Construct? {
   let mut j = i + 1
   let braced = self.char_at(j) == '{'
   if braced {
     j += 1
   }
-  if self.char_at(j) == '@' {
+  let block = self.char_at(j) == '@'
+  if block {
     j += 1
   }
   guard is_ident_start(self.char_at(j)) else { return None }
   let name_start = j
   let end = self.ident_end(j)
-  let name = self.text[name_start:end].to_owned()
+  let name = self.text[name_start:end]
   if braced {
     guard self.char_at(end) == '}' else { return None }
-    return Some((end + 1, true))
+    return Some(Directive(end=end + 1, params=!bare_directives.contains(name)))
   }
-  if directives.contains(name) && self.char_at(name_start - 1) != '@' {
-    return Some((end, false))
+  if !block && directives.contains(name) {
+    return Some(Directive(end~, params=!bare_directives.contains(name)))
   }
   // A macro call needs its parameters.
   let mut k = end
@@ -238,7 +254,7 @@ fn Run::directive(self : Run, i : Int32) -> (Int32, Bool)? {
     k += 1
   }
   if self.char_at(k) == '(' {
-    Some((end, false))
+    Some(Directive(end~, params=true))
   } else {
     None
   }
@@ -258,21 +274,23 @@ fn Run::reference_at(self : Run, i : Int32) -> Bool {
 }
 
 ///|
-/// A construct starts at `i`.
-fn Run::starts(self : Run, i : Int32) -> Bool {
+/// The construct that starts at `i`, if any.
+fn Run::construct(self : Run, i : Int32) -> Construct? {
   let c = self.text[i]
-  guard c is ('#' | '$') else { return false }
+  guard c is ('#' | '$') else { return None }
   // `\$name` and `\#if` are literal.
   if self.char_at(i - 1) == '\\' {
-    return false
+    return None
   }
   if c == '$' {
-    return self.reference_at(i)
+    return if self.reference_at(i) { Some(Reference) } else { None }
   }
-  self.at(i + 1, "#") ||
-  self.at(i + 1, "*") ||
-  self.at(i + 1, "[[") ||
-  self.directive(i) is Some(_)
+  match self.char_at(i + 1) {
+    '#' => Some(LineComment)
+    '*' => Some(BlockComment)
+    '[' if self.char_at(i + 2) == '[' => Some(Unparsed)
+    _ => self.directive(i)
+  }
 }
 
 ///|
@@ -281,73 +299,73 @@ fn Run::text_part(self : Run) -> Unit {
   let len = text.length()
   let start = self.pos
   let mut i = start
-  while i < len && !self.starts(i) {
+  let mut found = None
+  while i < len {
+    found = self.construct(i)
+    if found is Some(_) {
+      break
+    }
     i += 1
   }
   self.embed(start, i)
-  if i >= len {
+  guard found is Some(construct) else {
     self.pos = len
     return
   }
-  if text[i] == '$' {
-    self.pos = i
-    self.reference()
-    return
-  }
-  if self.at(i + 1, "#") {
-    self.sink.push(i, len, comment)
-    self.pos = len
-    return
-  }
-  if self.at(i + 1, "*") {
-    self.sink.push(i, i + 2, comment)
-    self.pos = i + 2
-    self.at = Comment
-    return
-  }
-  if self.at(i + 1, "[[") {
-    self.sink.push(i, i + 3, meta)
-    self.pos = i + 3
-    self.at = Unparsed
-    return
-  }
-  guard self.directive(i) is Some((end, braced)) else {
-    // `starts` said so; never stall if the two disagree.
-    self.embed(i, i + 1)
-    self.pos = i + 1
-    return
-  }
-  self.sink.push(i, end, keyword)
-  self.pos = end
-  if braced {
-    return
-  }
-  let mut k = end
-  while k < len && is_space(text[k]) {
-    k += 1
-  }
-  if k < len && text[k] == '(' {
-    self.sink.push(k, k + 1, punctuation)
-    self.pos = k + 1
-    self.at = Expr({
-      depth: 1,
-      quote: 0,
-      reference: false,
-      braced: false,
-      dot: false,
-    })
+  match construct {
+    Reference => {
+      self.pos = i
+      self.reference()
+    }
+    LineComment => {
+      self.sink.push(i, len, comment)
+      self.pos = len
+    }
+    BlockComment => {
+      self.sink.push(i, i + 2, comment)
+      self.pos = i + 2
+      self.at = Comment(None)
+    }
+    Unparsed => {
+      self.sink.push(i, i + 3, meta)
+      self.pos = i + 3
+      self.at = Unparsed
+    }
+    Directive(end~, params~) => {
+      self.sink.push(i, end, keyword)
+      self.pos = end
+      guard params else { return }
+      let mut k = end
+      while k < len && is_space(text[k]) {
+        k += 1
+      }
+      if k < len && text[k] == '(' {
+        self.sink.push(k, k + 1, punctuation)
+        self.pos = k + 1
+        self.at = Expr({
+          depth: 1,
+          quote: 0,
+          reference: false,
+          braced: false,
+          dot: false,
+        })
+      }
+    }
   }
 }
 
 ///|
-fn Run::comment_part(self : Run) -> Unit {
+fn Run::comment_part(self : Run, back : Expr?) -> Unit {
   let text = self.text
   let start = self.pos
   match text[start:].find("*#") {
     Some(offset) => {
       self.sink.push(start, start + offset + 2, comment)
       self.pos = start + offset + 2
-      self.at = Text
+      self.at = match back {
+        Some(expr) => Expr(expr)
+        None => Text
+      }
     }
     None => {
       self.sink.push(start, text.length(), comment)
@@ -388,8 +406,11 @@ fn Run::head(self : Run, pos : Int32) -> (Int32, Bool) {
   }
   let name_start = j
   let end = self.ident_end(j)
-  let name = self.text[name_start:end].to_owned()
-  let token = if builtins.contains(name) { builtin_variable } else { variable }
+  let token = if builtins.contains(self.text[name_start:end]) {
+    builtin_variable
+  } else {
+    variable
+  }
   self.sink.push(pos, end, token)
   (end, braced)
 }
@@ -517,15 +538,52 @@ fn Run::expr_part(self : Run, expr : Expr) -> Unit {
       self.pos = pos + 1
       continue
     }
+    // Comments may sit between parameters.
+    if c == '#' && self.char_at(pos + 1) == '#' {
+      self.sink.push(pos, len, comment)
+      self.pos = len
+      break
+    }
+    if c == '#' && self.char_at(pos + 1) == '*' {
+      match text[pos + 2:].find("*#") {
+        Some(offset) => {
+          self.sink.push(pos, pos + 2 + offset + 2, comment)
+          self.pos = pos + 2 + offset + 2
+          continue
+        }
+        None => {
+          self.sink.push(pos, len, comment)
+          self.pos = len
+          self.at = Comment(Some({ ..expr, depth, quote, dot, }))
+          return
+        }
+      }
+    }
     let follows_dot = dot
     dot = false
     if c == '$' && self.reference_at(pos) {
       let (end, braced) = self.head(pos)
-      self.pos = end
-      if braced && self.char_at(end) == '}' {
-        self.sink.push(end, end + 1, variable)
-        self.pos = end + 1
+      let mut k = end
+      if braced {
+        // `${a.b}`: its properties, then the `}` that closes it. With a
+        // method or index in it, its `{` counts as one more bracket open.
+        while self.char_at(k) == '.' && is_ident_start(self.char_at(k + 1)) {
+          let e = self.ident_end(k + 1)
+          if self.char_at(e) is ('(' | '[') {
+            break
+          }
+          self.sink.push(k, k + 1, punctuation)
+          self.sink.push(k + 1, e, property)
+          k = e
+        }
+        if self.char_at(k) == '}' {
+          self.sink.push(k, k + 1, variable)
+          k += 1
+        } else {
+          depth += 1
+        }
       }
+      self.pos = k
       continue
     }
     if is_digit(c) {

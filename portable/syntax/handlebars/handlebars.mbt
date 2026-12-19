@@ -228,21 +228,31 @@ fn Run::comment_part(self : Run, dash : Bool) -> Unit {
 /// The end of a raw block's content: where `{{{{/name}}}}` starts, or the
 /// line's length.
 fn Run::raw_end(self : Run, name : String) -> Int32 {
-  let close = "{{{{/" + name + "}}}}"
-  match self.text[self.pos:].find(close) {
-    Some(offset) => self.pos + offset
-    None => self.text.length()
+  let text = self.text
+  let mut from = self.pos
+  while text[from:].find("{{{{/") is Some(offset) {
+    let at = from + offset
+    let after = at + 5 + name.length()
+    if text[at + 5:].has_prefix(name) && text[after:].has_prefix("}}}}") {
+      return at
+    }
+    from = at + 1
   }
+  text.length()
 }
 
 ///|
+/// A raw block's content, up to its end tag, which a backslash does not
+/// escape: Handlebars reads raw content verbatim.
 fn Run::raw_part(self : Run, name : String) -> Unit {
   let start = self.pos
   let end = self.raw_end(name)
   self.embed(start, end)
   self.pos = end
   if end < self.text.length() {
-    self.at = Text
+    self.sink.push(end, end + 4, tag)
+    self.pos = end + 4
+    self.at = Mustache(close=4, expr=fresh)
   }
 }
 

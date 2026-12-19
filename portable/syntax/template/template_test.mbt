@@ -3,6 +3,7 @@ let dialect : @template.Dialect = {
   keywords: ["if", "endif"],
   operators: ["and"],
   atoms: ["true"],
+  atom_phrases: [],
   trim: "-",
   blocks: [{ open: "raw", close: "endraw", comment: false, }],
   line_syntax: false,

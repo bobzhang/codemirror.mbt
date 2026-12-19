@@ -73,3 +73,131 @@ test "soy over html" {
     ),
   )
 }
+
+///|
+/// A `/* */` comment inside a command may span lines and goes back to the
+/// command, as in CodeMirror, whose comment state returns to the tag.
+test "soy comment across lines in a command" {
+  inspect(
+    show(
+      (
+        #|{template .hello /*
+        #|  multi-line comment
+        #|*/ kind="text"}
+        #|<b>
+        #|{/template}
+      ),
+    ),
+    content=(
+      #|1|[keyword {template] [variable+declaration .hello] [comment /*]
+      #|2|[comment   multi-line comment]
+      #|3|[comment */] [attribute kind][operator =][string "text"][keyword }]
+      #|4|<b>
+      #|5|[keyword {/template}]
+      #|
+    ),
+  )
+}
+
+///|
+/// Every block command opens a frame, so a nested `{let}` without a `kind`
+/// ends its own frame, not the enclosing one, as with CodeMirror's
+/// contexts.
+test "soy nested block without kind" {
+  inspect(
+    show(
+      (
+        #|{template .demo}
+        #|  {let $a kind="text"}
+        #|    {let $b}<i>{/let}
+        #|    {let $c: 1 /}
+        #|    <b>
+        #|  {/let}
+        #|  <b>
+        #|{/template}
+      ),
+    ),
+    content=(
+      #|1|[keyword {template] [variable+declaration .demo][keyword }]
+      #|2|  [keyword {let] [variable+declaration $a] [attribute kind][operator =][string "text"][keyword }]
+      #|3|    [keyword {let] [variable+declaration $b][keyword }]<i>[keyword {/let}]
+      #|4|    [keyword {let] [variable+declaration $c][punctuation :] [number 1] [keyword /}]
+      #|5|    <b>
+      #|6|  [keyword {/let}]
+      #|7|  [punctuation <][tag b][punctuation >]
+      #|8|[keyword {/template}]
+      #|
+    ),
+  )
+}
+
+///|
+/// A `kind=` whose value is on the next line does not switch, as in
+/// CodeMirror.
+test "soy kind split across lines" {
+  inspect(
+    show(
+      (
+        #|{template .styles
+        #|  kind=
+        #|  "text"}
+        #|  <b>
+        #|{/template}
+      ),
+    ),
+    content=(
+      #|1|[keyword {template] [variable+declaration .styles]
+      #|2|  [attribute kind][operator =]
+      #|3|  [string "text"][keyword }]
+      #|4|  [punctuation <][tag b][punctuation >]
+      #|5|[keyword {/template}]
+      #|
+    ),
+  )
+}
+
+///|
+/// Union and qualified parameter types are types, as in CodeMirror.
+test "soy parameter types" {
+  inspect(
+    show(
+      (
+        #|{@param x: string|int}
+        #|{@param y: foo.Bar}
+        #|{@param? z: string|null = null}
+      ),
+    ),
+    content=(
+      #|1|[keyword {@param] [variable+declaration x][punctuation :] [type string][operator |][type int][keyword }]
+      #|2|[keyword {@param] [variable+declaration y][punctuation :] [type foo][punctuation .][type Bar][keyword }]
+      #|3|[keyword {@param?] [variable+declaration z][punctuation :] [type string][operator |][type null] [operator =] [variable+builtin+readonly null][keyword }]
+      #|
+    ),
+  )
+}
+
+///|
+/// Top-level imports, as in CodeMirror.
+test "soy import" {
+  inspect(
+    show(
+      (
+        #|import {foo} from 'bar.soy';
+        #|import {a as b,
+        #|  c} from "x.soy";
+        #|{template .t}
+        #|import {x}
+        #|{/template}
+      ),
+    ),
+    content=(
+      #|1|[keyword import] [punctuation {][variable+declaration foo][punctuation }] [keyword from] [string 'bar.soy'][punctuation ;]
+      #|2|[keyword import] [punctuation {][variable a] [keyword as] [variable+declaration b][punctuation ,]
+      #|3|  [variable+declaration c][punctuation }] [keyword from] [string "x.soy"][punctuation ;]
+      #|4|[keyword {template] [variable+declaration .t][keyword }]
+      #|5|import [keyword {x}]
+      #|6|[keyword {/template}]
+      #|
+    ),
+  )
+}

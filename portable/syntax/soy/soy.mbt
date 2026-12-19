@@ -67,13 +67,23 @@ priv enum Kind {
 }
 
 ///|
-/// An open command that switched the kind: its name, and the kind and
-/// state to go back to at its end tag.
+/// An open block command that may switch the kind: which one, and, when
+/// its `kind` switched it, the kind and state to go back to at its end tag.
 #derive(Eq, Hash, Debug)
 priv struct Frame {
-  tag : String
-  kind : Kind
-  base : @syntax.TokenizerState?
+  block : Block
+  back : (Kind, @syntax.TokenizerState?)?
+}
+
+///|
+/// The commands that take a `kind` and have an end tag.
+#derive(Eq, Hash, Debug)
+priv enum Block {
+  Template
+  Deltemplate
+  Element
+  Let
+  Param
 }
 
 ///|
@@ -88,13 +98,22 @@ priv enum At {
   Literal
   /// Inside a command.
   Tag(Command)
+  /// Inside a top-level `import ... ;`.
+  Import
 }
 
 ///|
 #derive(Eq, Hash, Debug)
 priv struct Command {
-  /// The command's name, with a leading `/` for an end tag, or `print`.
-  name : String
+  /// The block command it opens or ends, if it is one.
+  block : Block?
+  /// It is an end tag, `{/name}`.
+  end : Bool
+  /// It declares parameters (`{@param}`, `{extern}`), whose types follow
+  /// a `:`.
+  declares : Bool
+  /// Inside a `/* ... */` comment.
+  comment : Bool
   /// The quote of the open string, or 0.
   quote : UInt16
   /// What the next name is.
@@ -132,6 +151,44 @@ priv struct Bases {
   css : @template.Base
   js : @template.Base
 }
+
+///|
+/// What a command's name tells: the name it expects next, the block it
+/// opens and whether it declares parameters.
+priv struct Info {
+  expect : Expect
+  block : Block?
+  declares : Bool
+}
+
+///|
+let commands : @syntax.WordMap[Info] = @syntax.WordMap::new([
+  (
+    ["template"],
+    { expect: TemplateName, block: Some(Template), declares: false, },
+  ),
+  (
+    ["deltemplate"],
+    { expect: TemplateName, block: Some(Deltemplate), declares: false, },
+  ),
+  (
+    ["element"],
+    { expect: TemplateName, block: Some(Element), declares: false, },
+  ),
+  (["const"], { expect: TemplateName, block: None, declares: false, }),
+  (["namespace"], { expect: Namespace, block: None, declares: false, }),
+  (
+    [
+      "@param", "@param?", "@inject", "@inject?", "@state", "@attribute", "@attribute?",
+      "extern",
+    ],
+    { expect: ParamName, block: None, declares: true, },
+  ),
+  (["let"], { expect: VariableName, block: Some(Let), declares: false, }),
+  (["for", "foreach"], { expect: VariableName, block: None, declares: false, }),
+  (["call", "delcall"], { expect: Callee, block: None, declares: false, }),
+  (["param"], { expect: ParamRef, block: Some(Param), declares: false, }),
+])
 
 ///|
 let keyword : @syntax.Tag = @syntax.Tag::new(Keyword)
@@ -193,6 +250,7 @@ fn Run::run(self : Run) -> State {
       Comment => self.comment_part()
       Literal => self.literal_part()
       Tag(command) => self.command_part(command)
+      Import => self.import_part()
     }
     if self.pos >= len {
       break
@@ -273,6 +331,16 @@ fn Run::text_part(self : Run) -> Unit {
   let text = self.text
   let len = text.length()
   let start = self.pos
+  // `import {a} from 'b.soy';` at the start of a line, outside templates.
+  if start == 0 &&
+    self.frames.is_empty() &&
+    self.at(0, "import") &&
+    !is_word(self.char_at(6)) {
+    self.sink.push(0, 6, keyword)
+    self.pos = 6
+    self.at = Import
+    return
+  }
   let mut i = start
   while i < len {
     if text[i] == '{' || self.at(i, "/*") || self.line_comment_at(i) {
@@ -305,6 +373,7 @@ fn Run::text_part(self : Run) -> Unit {
   // A command: `{name`, `{/name`, `{@param`, `{\n}`, followed by white
   // space, the end of the line, `}`, `/}` or a comment.
   let mut begin = i + 1
+  let end_tag = self.char_at(begin) == '/'
   if self.char_at(begin) is ('/' | '@' | '\\') {
     begin += 1
   }
@@ -323,34 +392,82 @@ fn Run::text_part(self : Run) -> Unit {
       self.at(end, "//") ||
       self.at(end, "/*")
     )
-  let name = if command { text[i + 1:end].to_owned() } else { "print" }
   let tag_end = if command { end } else { i + 1 }
   self.sink.push(i, tag_end, keyword)
   self.pos = tag_end
-  let expect = match name {
-    "template" | "deltemplate" | "element" | "const" => TemplateName
-    "namespace" => Namespace
-    "@param"
-    | "@param?"
-    | "@inject"
-    | "@inject?"
-    | "@state"
-    | "@attribute"
-    | "@attribute?"
-    | "extern" => ParamName
-    "let" | "for" | "foreach" => VariableName
-    "call" | "delcall" => Callee
-    "param" => ParamRef
-    _ => Nothing
+  // A print tag, `{$x}`, is none of the commands.
+  let info = if !command {
+    None
+  } else if end_tag {
+    commands.get(text[i + 2:end])
+  } else {
+    commands.get(text[i + 1:end])
+  }
+  let (expect, block, declares) = match info {
+    Some(info) if end_tag => (Nothing, info.block, false)
+    Some(info) => (info.expect, info.block, info.declares)
+    None => (Nothing, None, false)
   }
   self.at = Tag({
-    name,
+    block,
+    end: end_tag,
+    declares,
+    comment: false,
     quote: 0,
     expect,
     types: false,
     after: 0,
     switch: None,
   })
+}
+
+///|
+/// The rest of `import {a, b as c} from 'd.soy';`, up to its `;`.
+fn Run::import_part(self : Run) -> Unit {
+  let text = self.text
+  let len = text.length()
+  while self.pos < len {
+    let pos = self.pos
+    let c = text[pos]
+    if c == ';' {
+      self.sink.push(pos, pos + 1, punctuation)
+      self.pos = pos + 1
+      self.at = Text
+      return
+    }
+    if is_word_start(c) {
+      let end = self.word_end(pos)
+      let mut k = end
+      while is_space(self.char_at(k)) {
+        k += 1
+      }
+      let token = if text[pos:end] is ("from" | "as") {
+        keyword
+      } else if k > end && self.at(k, "as") && !is_word(self.char_at(k + 2)) {
+        // The name imported, before its local name.
+        variable
+      } else {
+        definition
+      }
+      self.sink.push(pos, end, token)
+      self.pos = end
+      continue
+    }
+    if c is ('"' | '\'') {
+      let mut j = pos + 1
+      while j < len && text[j] != c {
+        j += 1
+      }
+      let end = (j + 1).min(len)
+      self.sink.push(pos, end, string)
+      self.pos = end
+      continue
+    }
+    if c is ('{' | '}' | ',') {
+      self.sink.push(pos, pos + 1, punctuation)
+    }
+    self.pos = pos + 1
+  }
 }
 
 ///|
@@ -400,20 +517,29 @@ fn kind_of(value : StringView) -> Kind {
 /// A command closes: an end tag ends the frame it matches, and a start
 /// tag with a `kind` opens one.
 fn Run::close(self : Run, command : Command, self_closing : Bool) -> Unit {
-  if command.name.has_prefix("/") {
-    if self.frames is More(frame, tail~) && "/" + frame.tag == command.name {
-      self.kind = frame.kind
-      self.base = frame.base
+  guard command.block is Some(block) else {
+    self.at = Text
+    return
+  }
+  if command.end {
+    if self.frames is More(frame, tail~) && frame.block == block {
+      if frame.back is Some((kind, base)) {
+        self.kind = kind
+        self.base = base
+      }
       self.frames = tail
     }
-  } else if command.switch is Some(kind) && !self_closing {
-    self.frames = self.frames.prepend({
-      tag: command.name,
-      kind: self.kind,
-      base: self.base,
-    })
-    self.kind = kind
-    self.base = None
+  } else if !self_closing {
+    let back = match command.switch {
+      Some(kind) => {
+        let back = Some((self.kind, self.base))
+        self.kind = kind
+        self.base = None
+        back
+      }
+      None => None
+    }
+    self.frames = self.frames.prepend({ block, back, })
   }
   self.at = Text
 }
@@ -427,10 +553,23 @@ fn Run::command_part(self : Run, command : Command) -> Unit {
   let mut types = command.types
   let mut after = command.after
   let mut switch = command.switch
+  let mut comment_open = command.comment
   let mut kind_value = false
   while self.pos < len {
     let pos = self.pos
     let c = text[pos]
+    if comment_open {
+      let end = match text[pos:].find("*/") {
+        Some(offset) => {
+          comment_open = false
+          pos + offset + 2
+        }
+        None => len
+      }
+      self.sink.push(pos, end, comment)
+      self.pos = end
+      continue
+    }
     if quote != 0 {
       let mut j = pos
       while j < len {
@@ -460,12 +599,9 @@ fn Run::command_part(self : Run, command : Command) -> Unit {
       return
     }
     if self.at(pos, "/*") {
-      let end = match text[pos + 2:].find("*/") {
-        Some(offset) => pos + 2 + offset + 2
-        None => len
-      }
-      self.sink.push(pos, end, comment)
-      self.pos = end
+      self.sink.push(pos, pos + 2, comment)
+      self.pos = pos + 2
+      comment_open = true
       continue
     }
     if self.line_comment_at(pos) {
@@ -546,14 +682,15 @@ fn Run::command_part(self : Run, command : Command) -> Unit {
         definition
       } else if expected is ParamRef {
         property
+      } else if types {
+        // `string|int`, `foo.Bar`, `string|null`.
+        type_
       } else if follows == '.' {
         property
       } else if follows == '|' {
         function
       } else if self.char_at(end) == '=' && self.char_at(end + 1) != '=' {
-        kind_value = word == "kind" &&
-          command.name
-          is ("template" | "deltemplate" | "element" | "let" | "param")
+        kind_value = word == "kind" && command.block is Some(_) && !command.end
         attribute
       } else if word is ("and" | "or" | "not" | "in" | "as" | "if" | "for") {
         keyword
@@ -561,8 +698,6 @@ fn Run::command_part(self : Run, command : Command) -> Unit {
         atom
       } else if word is ("map" | "record") && self.char_at(end) == '(' {
         keyword
-      } else if types {
-        type_
       } else if self.char_at(end) == '(' {
         function
       } else {
@@ -586,7 +721,7 @@ fn Run::command_part(self : Run, command : Command) -> Unit {
         Some(punctuation)
       }
       ':' => {
-        if command.name.has_prefix("@") || command.name == "extern" {
+        if command.declares {
           types = true
         }
         Some(punctuation)
@@ -605,5 +740,13 @@ fn Run::command_part(self : Run, command : Command) -> Unit {
     }
     self.pos = pos + 1
   }
-  self.at = Tag({ ..command, quote, expect, types, after, switch, })
+  self.at = Tag({
+    ..command,
+    comment: comment_open,
+    quote,
+    expect,
+    types,
+    after,
+    switch,
+  })
 }

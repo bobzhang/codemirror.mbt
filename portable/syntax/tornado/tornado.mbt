@@ -37,6 +37,7 @@ let dialect : @template.Dialect = {
   ],
   operators: ["and", "or", "not", "in", "is", "if", "else", "lambda", "for"],
   atoms: ["True", "False", "None"],
+  atom_phrases: [],
   trim: "",
   blocks: [],
   line_syntax: false,

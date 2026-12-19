@@ -370,6 +370,16 @@ fn Run::tag_part(self : Run, expr : Expr) -> Unit {
       after = '$'
       continue
     }
+    // An array modifier, `{$items|@count}`.
+    if c == '@' &&
+      follows == '|' &&
+      pos + 1 < len &&
+      is_word_start(text[pos + 1]) {
+      let end = self.word_end(pos + 1)
+      self.sink.push(pos, end, function)
+      self.pos = end
+      continue
+    }
     if c == '@' &&
       follows == '$' &&
       pos + 1 < len &&

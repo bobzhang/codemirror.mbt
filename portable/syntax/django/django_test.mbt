@@ -45,3 +45,16 @@ test "django over html" {
     ),
   )
 }
+
+///|
+/// Boolean words are keywords in statements only, as in CodeMirror; `is`
+/// is one too, since Django 1.10 has it in `{% if %}`.
+test "django operators" {
+  inspect(
+    show("{{ and }}{{ a or b }}{% if x is not None and y in z %}"),
+    content=(
+      #|1|[tag {{] [variable and] [tag }}{{] [variable a] [variable or] [variable b] [tag }}{%] [keyword if] [variable x] [keyword is] [keyword not] [variable+builtin+readonly None] [keyword and] [variable y] [keyword in] [variable z] [tag %}]
+      #|
+    ),
+  )
+}

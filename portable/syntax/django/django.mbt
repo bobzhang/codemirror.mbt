@@ -27,17 +27,18 @@ struct State(@template.Curly)
 ///|
 let dialect : @template.Dialect = {
   keywords: [
-    "in", "not", "or", "and", "block", "endblock", "for", "endfor", "true", "false",
-    "filter", "endfilter", "loop", "none", "self", "super", "if", "elif", "endif",
-    "as", "else", "import", "with", "endwith", "without", "context", "ifequal", "endifequal",
-    "ifnotequal", "endifnotequal", "extends", "include", "load", "comment", "endcomment",
-    "empty", "url", "static", "trans", "blocktrans", "endblocktrans", "now", "regroup",
-    "lorem", "ifchanged", "endifchanged", "firstof", "debug", "cycle", "csrf_token",
-    "autoescape", "endautoescape", "spaceless", "endspaceless", "ssi", "templatetag",
-    "verbatim", "endverbatim", "widthratio",
+    "in", "not", "or", "and", "is", "block", "endblock", "for", "endfor", "true",
+    "false", "filter", "endfilter", "loop", "none", "self", "super", "if", "elif",
+    "endif", "as", "else", "import", "with", "endwith", "without", "context", "ifequal",
+    "endifequal", "ifnotequal", "endifnotequal", "extends", "include", "load", "comment",
+    "endcomment", "empty", "url", "static", "trans", "blocktrans", "endblocktrans",
+    "now", "regroup", "lorem", "ifchanged", "endifchanged", "firstof", "debug", "cycle",
+    "csrf_token", "autoescape", "endautoescape", "spaceless", "endspaceless", "ssi",
+    "templatetag", "verbatim", "endverbatim", "widthratio",
   ],
-  operators: ["and", "or", "not", "in", "is"],
+  operators: [],
   atoms: ["True", "False", "None"],
+  atom_phrases: [],
   trim: "",
   blocks: [
     { open: "comment", close: "endcomment", comment: true, },

@@ -47,3 +47,15 @@ test "smarty over html" {
     ),
   )
 }
+
+///|
+/// An array modifier, `|@name`, is a modifier, as in CodeMirror.
+test "smarty array modifier" {
+  inspect(
+    show("{$items|@count} {$x|@json_encode:1|escape}"),
+    content=(
+      #|1|[tag {][variable $items][operator |][function @count][tag }] [tag {][variable $x][operator |][function @json_encode][punctuation :][number 1][operator |][function escape][tag }]
+      #|
+    ),
+  )
+}

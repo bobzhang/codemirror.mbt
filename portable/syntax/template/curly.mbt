@@ -10,6 +10,9 @@ pub(all) struct Dialect {
   operators : ReadOnlyArray[String]
   /// Constants, such as `true` and `none`.
   atoms : ReadOnlyArray[String]
+  /// Constants of two words with white space between them, such as Twig's
+  /// `same as`.
+  atom_phrases : ReadOnlyArray[(String, String)]
   /// Characters that may follow an opening delimiter or come before a
   /// closing one to control whitespace, such as Jinja's `-` in `{%-`.
   trim : String
@@ -95,6 +98,7 @@ priv struct Config {
   keywords : @syntax.WordSet
   operators : @syntax.WordSet
   atoms : @syntax.WordSet
+  atom_phrases : ReadOnlyArray[(String, String)]
   trim : String
   blocks : ReadOnlyArray[Block]
   line_syntax : Bool
@@ -116,6 +120,7 @@ pub fn curly(
     keywords: @syntax.WordSet::new(dialect.keywords),
     operators: @syntax.WordSet::new(dialect.operators),
     atoms: @syntax.WordSet::new(dialect.atoms),
+    atom_phrases: dialect.atom_phrases,
     trim: dialect.trim,
     blocks: dialect.blocks,
     line_syntax: dialect.line_syntax,
@@ -265,6 +270,27 @@ fn fresh_expr(kind : Kind) -> Expr {
     block: -1,
     comment: false,
   }
+}
+
+///|
+/// The end of a two-word constant whose first word, `word`, ends at `end`.
+fn Run::phrase_end(self : Run, word : StringView, end : Int32) -> Int32? {
+  let text = self.text
+  for phrase in self.config.atom_phrases {
+    let (first, second) = phrase
+    guard word == first else { continue }
+    let mut k = end
+    while k < text.length() && text[k] is (' ' | '\t') {
+      k += 1
+    }
+    let stop = k + second.length()
+    if k > end &&
+      text[k:].has_prefix(second) &&
+      !(stop < text.length() && is_word(text[stop])) {
+      return Some(stop)
+    }
+  }
+  None
 }
 
 ///|
@@ -466,6 +492,11 @@ fn Run::tag_part(self : Run, kind : Kind, expr : Expr) -> Unit {
         j += 1
       }
       let word = text[pos:j]
+      if !first && after == 0 && self.phrase_end(word, j) is Some(end) {
+        self.sink.push(pos, end, atom)
+        self.pos = end
+        continue
+      }
       let token = if after == '.' {
         property
       } else if after == '|' {
@@ -504,6 +535,13 @@ fn Run::tag_part(self : Run, kind : Kind, expr : Expr) -> Unit {
       let j = number_end(text, pos)
       self.sink.push(pos, j, number)
       self.pos = j
+      after = 0
+      continue
+    }
+    // The range operator, `1..n`: what follows is no property.
+    if c == '.' && pos + 1 < len && text[pos + 1] == '.' {
+      self.sink.push(pos, pos + 2, operator)
+      self.pos = pos + 2
       after = 0
       continue
     }

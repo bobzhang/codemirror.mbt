@@ -30,6 +30,7 @@ pub(all) struct Dialect {
   keywords : ReadOnlyArray[String]
   operators : ReadOnlyArray[String]
   atoms : ReadOnlyArray[String]
+  atom_phrases : ReadOnlyArray[(String, String)]
   trim : String
   blocks : ReadOnlyArray[Block]
   line_syntax : Bool

@@ -37,6 +37,7 @@ let dialect : @template.Dialect = {
     "true", "false", "null", "none", "empty", "defined", "divisibleby", "even", "odd",
     "iterable", "sameas",
   ],
+  atom_phrases: [("same", "as"), ("divisible", "by")],
   trim: "-~",
   blocks: [
     { open: "verbatim", close: "endverbatim", comment: false, },

@@ -43,8 +43,10 @@ raw block is base text; a comment block is a comment.
 Soy also switches the base: `kind="css"`, `"js"` or `"text"` on a
 `template`, `deltemplate`, `element`, `let` or `param` makes its content CSS
 (`css`), JavaScript (`javascript`) or plain text until the matching end tag.
-The state keeps a stack of the open switches with the kind and base state to
-return to.
+The state keeps a stack of these block commands while they are open, each
+with the kind and base state to return to when its `kind` switched them, so
+a nested `{let}` without a `kind` ends only itself. As in CodeMirror, a
+`kind=` whose value is on the next line does not switch.
 
 ## Tags
 
@@ -92,7 +94,12 @@ Behaviour of CodeMirror's modes that was not copied:
 - Smarty: `{literal}` content is not parsed (CodeMirror parsed it), and the
   default is Smarty 3's auto-literal (CodeMirror's default was Smarty 2).
 - Handlebars: a `{{!-- --}}` comment ends at `--}}`, not at the first `}}`,
-  and `\{{` is literal text.
+  and `\{{` is literal text. As in Handlebars' own lexer, the escape covers
+  two braces: `\{{{{raw}}}}` is the text `{{`, the mustache `{{raw}}` and
+  the text `}}`. Inside a raw block a backslash escapes nothing, so
+  `\{{{{/raw}}}}` still ends it.
+- Django: `is` is a keyword in statements, as `{% if x is None %}` has been
+  valid since Django 1.10; CodeMirror's Django mode predates it.
 - Velocity: numbers, operators and quotes in plain text stay text;
   CodeMirror tokenized them as if all of the text were code.
 - Django's `{# #}` and Tornado's tags are allowed to span lines, as in

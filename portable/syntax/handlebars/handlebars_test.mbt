@@ -51,3 +51,26 @@ test "handlebars over html" {
     ),
   )
 }
+
+///|
+/// A raw block ends at its end tag even after a backslash, since
+/// Handlebars reads raw content verbatim. Outside a raw block, `\{{`
+/// escapes two braces only: Handlebars' lexer ends escaped content at the
+/// next `{{`, so `\{{{{raw}}}}` is `{{`, the mustache `{{raw}}`, and `}}`.
+test "handlebars escapes and raw blocks" {
+  inspect(
+    show(
+      (
+        #|\{{{{raw}}}} after <b>
+        #|{{{{raw}}}} {{x}} \{{{{/raw}}}} <i> {{{{/raw}}}}
+        #|{{{{raw}}}} {{{{/rawx}}}} {{{{/raw}}}} {{y}}
+      ),
+    ),
+    content=(
+      #|1|\{{[tag {{][variable raw][tag }}]}} after [punctuation <][tag b][punctuation >]
+      #|2|[tag {{{{][variable raw][tag }}}}] {{x}} \[tag {{{{][keyword /raw][tag }}}}] [punctuation <][tag i][punctuation >] [tag {{{{][keyword /raw][tag }}}}]
+      #|3|[tag {{{{][variable raw][tag }}}}] {{{{/rawx}}}} [tag {{{{][keyword /raw][tag }}}}] [tag {{][variable y][tag }}]
+      #|
+    ),
+  )
+}
