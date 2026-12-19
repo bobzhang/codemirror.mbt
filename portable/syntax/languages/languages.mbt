@@ -4,6 +4,27 @@ fn canonical(name : String) -> String? {
     "moonbit" | "mbt" => Some("moonbit")
     "markdown" | "md" => Some("markdown")
     "gfm" => Some("gfm")
+    "yaml" | "yml" => Some("yaml")
+    "toml" => Some("toml")
+    "xml" | "xsl" | "xslt" | "xsd" | "svg" | "rss" | "plist" => Some("xml")
+    "html" | "htm" | "xhtml" => Some("html")
+    "dockerfile" | "docker" => Some("dockerfile")
+    "diff" | "patch" => Some("diff")
+    "properties" | "ini" => Some("properties")
+    "sql" => Some("sql")
+    "mysql" => Some("mysql")
+    "mariadb" => Some("mariadb")
+    "sqlite" => Some("sqlite")
+    "postgres" | "postgresql" | "pgsql" => Some("postgres")
+    "mssql" | "tsql" => Some("mssql")
+    "plsql" => Some("plsql")
+    "hive" => Some("hive")
+    "cassandra" | "cql" => Some("cassandra")
+    "gql" => Some("gql")
+    "greenplum" => Some("greenplum")
+    "sparksql" => Some("sparksql")
+    "esper" => Some("esper")
+    "trino" => Some("trino")
     "css" => Some("css")
     "scss" => Some("scss")
     "less" => Some("less")
@@ -32,6 +53,27 @@ pub fn tokenizer(name : String) -> @syntax.Tokenizer? {
   let tokenizer = match key {
     "moonbit" => @moonbit.mode(resolve=tokenizer).tokenizer()
     "markdown" => @markdown.mode(resolve=tokenizer).tokenizer()
+    "yaml" => @yaml.mode().tokenizer()
+    "toml" => @toml.mode().tokenizer()
+    "xml" => @xml.mode().tokenizer()
+    "html" => @xml.mode(html=true).tokenizer()
+    "dockerfile" => @dockerfile.mode().tokenizer()
+    "diff" => @diff.mode().tokenizer()
+    "properties" => @properties.mode().tokenizer()
+    "sql" => @sql.mode().tokenizer()
+    "mysql" => @sql.mode(dialect=@sql.mysql).tokenizer()
+    "mariadb" => @sql.mode(dialect=@sql.mariadb).tokenizer()
+    "sqlite" => @sql.mode(dialect=@sql.sqlite).tokenizer()
+    "postgres" => @sql.mode(dialect=@sql.postgres).tokenizer()
+    "mssql" => @sql.mode(dialect=@sql.mssql).tokenizer()
+    "plsql" => @sql.mode(dialect=@sql.plsql).tokenizer()
+    "hive" => @sql.mode(dialect=@sql.hive).tokenizer()
+    "cassandra" => @sql.mode(dialect=@sql.cassandra).tokenizer()
+    "gql" => @sql.mode(dialect=@sql.gql).tokenizer()
+    "greenplum" => @sql.mode(dialect=@sql.greenplum).tokenizer()
+    "sparksql" => @sql.mode(dialect=@sql.sparksql).tokenizer()
+    "esper" => @sql.mode(dialect=@sql.esper).tokenizer()
+    "trino" => @sql.mode(dialect=@sql.trino).tokenizer()
     "css" => @css.mode().tokenizer()
     "scss" => @css.mode(dialect=Scss).tokenizer()
     "less" => @css.mode(dialect=Less).tokenizer()
@@ -49,7 +91,11 @@ pub fn tokenizer(name : String) -> @syntax.Tokenizer? {
 ///|
 /// The names `tokenizer` accepts.
 pub let names : ReadOnlyArray[String] = [
-  "moonbit", "mbt", "markdown", "md", "gfm", "css", "scss", "less", "javascript",
+  "moonbit", "mbt", "markdown", "md", "gfm", "yaml", "yml", "toml", "xml", "xsl",
+  "xslt", "xsd", "svg", "rss", "plist", "html", "htm", "xhtml", "dockerfile", "docker",
+  "diff", "patch", "properties", "ini", "sql", "mysql", "mariadb", "sqlite", "postgres",
+  "postgresql", "pgsql", "mssql", "tsql", "plsql", "hive", "cassandra", "cql", "gql",
+  "greenplum", "sparksql", "esper", "trino", "css", "scss", "less", "javascript",
   "js", "mjs", "cjs", "ecmascript", "node", "typescript", "ts", "mts", "cts", "json",
   "jsonld", "json-ld", "jsx", "tsx",
 ]
