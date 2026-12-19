@@ -244,15 +244,20 @@ fn Line::priority(self : Line, at : Int32, end : Int32) -> Unit {
 fn Line::application(self : Line, at : Int32) -> State {
   let text = self.text
   let mut end = at
-  while end < text.length() && text[end] is ('a'..='z' | 'A'..='Z' | '0'..='9' | '_') {
+  while end < text.length() &&
+        text[end] is ('a'..<='z' | 'A'..<='Z' | '0'..<='9' | '_') {
     end += 1
   }
   let name = text[at:end].to_owned().to_lower()
-  self.sink.push(at, end, if apps.contains(name) {
-    function.add(Builtin)
-  } else {
-    function
-  })
+  self.sink.push(
+    at,
+    end,
+    if apps.contains(name) {
+      function.add(Builtin)
+    } else {
+      function
+    },
+  )
   self.value(end)
 }
 
@@ -301,7 +306,7 @@ fn tokenize_line(
   state : State,
   sink : @syntax.TokenSink,
 ) -> State {
-  let line = Line::{ text, sink }
+  let line = Line::{ text, sink, }
   let start = match state {
     Comment =>
       match line.block_comment(0) {

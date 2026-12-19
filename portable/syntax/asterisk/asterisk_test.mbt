@@ -34,8 +34,6 @@ test "dialplan" {
       #|10|[keyword include] [operator =>] [variable default]
       #|11|[meta #include] [string "users.conf"]
       #|
-
-
     ),
   )
 }
@@ -55,7 +53,6 @@ test "block comments span lines" {
       #|2|[comment still a comment]
       #|3|[comment --;] [keyword exten] [operator =>] [variable+declaration 2][punctuation ,][number 1][punctuation ,][function+builtin Hangup][punctuation ()]
       #|
-
     ),
   )
 }

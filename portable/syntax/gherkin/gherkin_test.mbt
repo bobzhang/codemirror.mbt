@@ -56,8 +56,6 @@ test "features, outlines and tables" {
       #|21|  [keyword Scenario:] [heading Plain <not a placeholder>]
       #|22|    [keyword When] I call [string "x"]
       #|
-
-
     ),
   )
 }
@@ -81,8 +79,6 @@ test "other dialects" {
       #|4|    [keyword Soit] un client
       #|5|    [keyword Et] un panier
       #|
-
-
     ),
   )
 }

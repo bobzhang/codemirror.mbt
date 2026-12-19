@@ -10,7 +10,7 @@
 pub fn mode() -> @syntax.Mode[State] {
   @syntax.Mode::new(
     "gherkin",
-    initial={ doc: 0, outline: false, header: false },
+    initial={ doc: 0, outline: false, header: false, },
     tokenize_line~,
   )
 }
@@ -191,7 +191,7 @@ fn tokenize_line(
   if state.doc != 0 {
     if delimiter == state.doc {
       sink.push(at, at + 3, string)
-      return { ..state, doc: 0 }
+      return { ..state, doc: 0, }
     }
     sink.push(at, end, string)
     return state
@@ -200,7 +200,7 @@ fn tokenize_line(
     // An opening delimiter may name the content type: `"""json`.
     sink.push(at, at + 3, string)
     sink.push(skip_spaces(line, at + 3), end, meta)
-    return { ..state, doc: delimiter }
+    return { ..state, doc: delimiter, }
   }
   match rest {
     ['#', ..] => {
@@ -231,7 +231,7 @@ fn tokenize_line(
     }
     ['|', ..] => {
       row(sink, line, at, state)
-      return { ..state, header: false }
+      return { ..state, header: false, }
     }
     _ => ()
   }
@@ -255,7 +255,7 @@ fn tokenize_line(
         Feature | Background | Rule | Scenario => false
       }
       text(sink, line, title, end, Some(heading), outline, false)
-      { doc: 0, outline, header: kind is Examples }
+      { doc: 0, outline, header: kind is Examples, }
     }
   }
 }

@@ -40,8 +40,6 @@ test "statements and blocks" {
       #|13|  [punctuation }]
       #|14|[punctuation }]
       #|
-
-
     ),
   )
 }
@@ -63,7 +61,6 @@ test "strings and arguments span lines" {
       #|3|  flush=5s[punctuation ;]
       #|4|[keyword types] [punctuation {] text/html html[punctuation ;] [punctuation }]
       #|
-
     ),
   )
 }

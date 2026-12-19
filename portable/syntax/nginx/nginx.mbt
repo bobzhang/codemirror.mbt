@@ -44,7 +44,9 @@ let number : @syntax.Tag = @syntax.Tag::new(Number)
 let variable : @syntax.Tag = @syntax.Tag::new(Variable)
 
 ///|
-let constant : @syntax.Tag = @syntax.Tag::new(Variable).add(Readonly).add(Builtin)
+let constant : @syntax.Tag = @syntax.Tag::new(Variable)
+  .add(Readonly)
+  .add(Builtin)
 
 ///|
 let operator : @syntax.Tag = @syntax.Tag::new(Operator)
@@ -188,7 +190,8 @@ fn word_end(line : StringView, from : Int32, condition : Bool) -> Int32 {
       '(' | ')' if condition => break
       '$' if end > from &&
         end + 1 < line.length() &&
-        line[end + 1] is ('a'..='z' | 'A'..='Z' | '0'..='9' | '_' | '{') => break
+        line[end + 1] is ('a'..<='z' | 'A'..<='Z' | '0'..<='9' | '_' | '{') =>
+        break
       _ => end += 1
     }
   }

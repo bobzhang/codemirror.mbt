@@ -22,8 +22,6 @@ test "queries" {
       #|4|[string "phrase spanning]
       #|5|[string two lines"][operator ~][number 3] [string done]
       #|
-
-
     ),
   )
 }

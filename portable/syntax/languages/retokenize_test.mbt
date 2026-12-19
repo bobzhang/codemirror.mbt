@@ -165,3 +165,101 @@ test "markdown re-tokenizes through fences and underlines" {
     ),
   )
 }
+
+///|
+test "nginx re-tokenizes through multi-line strings and arguments" {
+  let text =
+    #|http {
+    #|  log_format main '$remote_addr
+    #|    "$request"';
+    #|  server {
+    #|    listen 80;
+    #|  }
+    #|}
+  let counts = check("nginx", text, [
+    // Closing the string early leaves the next line among arguments.
+    (1, 2, "  log_format main '$remote_addr'"),
+    // An unclosed quote runs to the end of the document.
+    (4, 5, "    listen \"80;"),
+    // A statement split over two lines.
+    (4, 5, "    listen\n      80;"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[6, 3, 2]
+    ),
+  )
+}
+
+///|
+test "asterisk re-tokenizes through block comments" {
+  let text =
+    #|[internal]
+    #|exten => 100,1,Answer()
+    #| same => n,Dial(SIP/${EXTEN},30)
+    #|;-- disabled
+    #|exten => 200,1,Hangup()
+    #|--;
+    #|exten => 300,1,Playback(hello)
+  let counts = check("asterisk", text, [
+    // Opening a block comment comments out the rest of the document.
+    (1, 2, "exten => 100,1,Answer() ;--"),
+    // Closing it early.
+    (4, 5, "--; exten => 200,1,Hangup()"),
+    // Removing the closer.
+    (5, 6, ""),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[3, 2, 1]
+    ),
+  )
+}
+
+///|
+test "gherkin re-tokenizes through doc strings and tables" {
+  let text =
+    #|Feature: F
+    #|  Scenario Outline: S <a>
+    #|    Given a doc
+    #|      """
+    #|      text <a>
+    #|      """
+    #|    Examples:
+    #|      | a |
+    #|      | 1 |
+  let counts = check("gherkin", text, [
+    // Removing the opening delimiter turns the closer into an opener.
+    (3, 4, ""),
+    // A plain scenario has no placeholders.
+    (1, 2, "  Scenario: S <a>"),
+    // A row inserted before the header becomes the header.
+    (7, 7, "      | b |"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[5, 8, 2]
+    ),
+  )
+}
+
+///|
+test "solr re-tokenizes through quoted phrases" {
+  let text =
+    #|title:"a b"
+    #|AND body:c
+    #|OR d
+  let counts = check("solr", text, [
+    (0, 1, "title:\"a b"),
+    (1, 2, "AND body:\"c\""),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[3, 1]
+    ),
+  )
+}
