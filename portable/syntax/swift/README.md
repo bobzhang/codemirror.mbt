@@ -15,7 +15,8 @@ lines is:
   zero (`#"""`).
 
 One-line strings end with their line. An interpolation `\(...)` is code
-until its matching `)`; one that spans lines is not carried over.
+until its matching `)`; one that spans lines is not carried over, nor is a
+block comment left open in it: the string resumes on the next line.
 
 ## Within a line
 
@@ -24,7 +25,8 @@ until its matching `)`; one that spans lines is not carried over.
   even when it reuses a built-in name (`enum Result`); `let` and `var`
   declare a variable. The module after `import` is meta.
 - `name(` and `name {` (a trailing closure) are calls; `Name(` builds a
-  type. A name after `.` is a property or method, implicit members
+  type. The condition of `if`, `while`, `guard`, `for` and `switch` cannot
+  take a trailing closure, so there `name {` is a name before the body. A name after `.` is a property or method, implicit members
   (`.pi`) included.
 - `PascalCase` names are types, and `Int`, `String`, `Self` and the other
   standard types built in. `self` is `variable+builtin`. `ALL_CAPS` names

@@ -23,8 +23,10 @@ end with their line.
   built-in functions. A name after `.` is a field or method.
 - A name is a type after another name (`x int`), after the `)` of a
   parameter list (a result type), after `[]`, `[n]` or `map[K]`, inside
-  `map[...]`, and after a pointer `*` that follows a name or `]`. In a
-  qualified type (`http.Request`) the package is meta and the name a type.
+  `map[...]`, and after a pointer `*` that follows a name or `]`. A
+  pointer is written `*T` as gofmt prints it, with a space before it after
+  a name (`p *T`); `a * b` and `a*b` multiply. In a qualified type
+  (`http.Request`) the package is meta and the name a type.
 - The package after `package` and an import alias are meta.
 - `true`, `false` and `nil` are keywords, `iota` a built-in constant,
   `int`, `string`, `error` and the other predeclared types built-in types.

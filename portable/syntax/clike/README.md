@@ -36,7 +36,8 @@ The state between lines is what a line leaves open, and nothing else:
   whose line ends in `\` continue.
 
 A line that ends inside an interpolation resumes the string around it on the
-next line; the code inside the interpolation does not carry over.
+next line; the code inside the interpolation does not carry over, nor does a
+block comment left open there.
 
 ## Within a line
 
@@ -182,7 +183,8 @@ arguments are types, and a template value parameter cannot be told apart.
 
 `{Name}` inside the interpolation is a type: a bare `PascalCase` name is a
 type in C#, though C# properties are `PascalCase` too. The `:D2` format of
-an interpolation is a string.
+an interpolation is a string; a `:` inside brackets there (`{(ok ? a : b)}`,
+`{f(a: 1)}`) or in `::` is code.
 
 ### Kotlin (297 of 508 units agree)
 

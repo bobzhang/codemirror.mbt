@@ -192,7 +192,7 @@ priv enum Frame {
   Code
   /// Code inside a string interpolation, closed as the interpolation says.
   Interpolated(Interpolation)
-  /// A `{` opened inside an interpolation.
+  /// A bracket opened inside an interpolation: `(`, `[` or `{`.
   Nested
   Comment(Int32, Bool)
   Text(Quote)
@@ -304,20 +304,40 @@ fn Config::end_state(
   line : StringView,
   stack : Array[Frame],
 ) -> State {
-  match stack.last() {
-    Some(Comment(depth, doc)) => return Comment(depth, doc)
-    Some(Text(quote)) if !quote.multiline &&
-      self.continuation &&
-      trailing_backslashes(line) % 2 == 1 => return Text(quote)
-    _ => ()
+  if stack.last() is Some(Text(quote)) &&
+    !quote.multiline &&
+    self.continuation &&
+    trailing_backslashes(line) % 2 == 1 {
+    return Text(quote)
   }
-  // A line that ends inside an interpolation resumes the string around it.
+  // A line that ends inside an interpolation resumes the string around it,
+  // even inside a comment there: the string is what the next lines need.
   for i = stack.length() - 1; i >= 0; i = i - 1 {
     if stack[i] is Text(quote) && quote.multiline {
       return Text(quote)
     }
   }
-  Code
+  match stack.last() {
+    Some(Comment(depth, doc)) => Comment(depth, doc)
+    _ => Code
+  }
+}
+
+///|
+/// Opens a bracket; inside an interpolation it is a frame of its own, so the
+/// interpolation's own closer and `:` count only outside brackets.
+fn nest(stack : Array[Frame]) -> Unit {
+  if stack.last() is Some(Interpolated(_) | Nested) {
+    stack.push(Nested)
+  }
+}
+
+///|
+/// Closes a bracket opened by `nest`.
+fn unnest(stack : Array[Frame]) -> Unit {
+  if stack.last() is Some(Nested) {
+    ignore(stack.pop())
+  }
 }
 
 ///|
@@ -371,7 +391,7 @@ fn Config::comment(
 ///|
 /// The body of a string, up to its end, an escape or an interpolation.
 fn Config::text(
-  _self : Config,
+  self : Config,
   line : StringView,
   at : Int32,
   quote : Quote,
@@ -400,6 +420,12 @@ fn Config::text(
     }
     match quote.interpolation {
       Dollar if c == '$' && i + 1 < n => {
+        if self.dialect == Scala && line[i + 1] == '$' {
+          // Scala writes a literal `$` as `$$`.
+          sink.push(at, i, string)
+          sink.push(i, i + 2, escape)
+          return i + 2
+        }
         if line[i + 1] == '{' {
           sink.push(at, i, string)
           sink.push(i, i + 2, escape)
@@ -692,10 +718,11 @@ fn Config::code(
   }
   // Interpolations close.
   match stack.last() {
-    Some(Interpolated(Brace)) if c == ':' => {
-      // A C# format specifier: `{x:D2}`.
+    Some(Interpolated(Brace)) if c == ':' && next != ':' => {
+      // A C# format specifier: `{x:D2}`. A `:` inside brackets in the
+      // interpolation is code, and the frame on top is then `Nested`.
       let mut j = at + 1
-      while j < n && line[j] != '}' {
+      while j < n && !(line[j] is ('}' | '"')) {
         j += 1
       }
       sink.push(at, j, string)
@@ -763,18 +790,30 @@ fn directive(
       }
     }
     "define" => cx.expect = MacroName
-    "region"
-    | "endregion"
-    | "pragma"
+    "region" | "endregion" => {
+      let i = skip_spaces(line, end)
+      sink.push(i, n, meta)
+      return n
+    }
+    "pragma"
     | "error"
     | "warning"
     | "line"
     | "nullable"
     | "version"
     | "extension" => {
+      // The rest is meta up to a comment, which may span lines.
       let i = skip_spaces(line, end)
-      sink.push(i, n, meta)
-      return n
+      let mut j = i
+      while j < n && !starts(line, j, "/*") && !starts(line, j, "//") {
+        j += 1
+      }
+      let mut k = j
+      while k > i && line[k - 1] is (' ' | '\t') {
+        k -= 1
+      }
+      sink.push(i, k, meta)
+      return j
     }
     _ => ()
   }
@@ -885,6 +924,9 @@ fn Config::word(
   cx.prev = match tag.token_type() {
     Type => TypeLike
     Variable if !tag.has(Declaration) => Ident
+    // `<` right after a function's name opens its type arguments:
+    // `Swap<T>(`, `make_unique<T>(`.
+    Function if rest is ['<', ..] => Ident
     _ => Other
   }
   end
@@ -972,7 +1014,16 @@ fn Config::classify(
       ) {
       return type_
     }
-    if i < rest.length() && rest[i] == '(' {
+    // `T twice(` and `void Swap<T>(` declare a function.
+    if i < rest.length() &&
+      (
+        rest[i] == '(' ||
+        (
+          rest[i] == '<' &&
+          generic_end(rest, i + 1) is Some(close) &&
+          is_call(rest[close:])
+        )
+      ) {
       return function.add(Declaration)
     }
     if self.dialect == CSharp &&
@@ -1118,16 +1169,19 @@ fn Config::symbol(
 
   match c {
     '(' => {
+      nest(stack)
       cx.parens += 1
       cx.settle()
       punct(at + 1, Other)
     }
     ')' => {
+      unnest(stack)
       cx.parens -= 1
       cx.settle()
       punct(at + 1, Close)
     }
     '[' => {
+      nest(stack)
       cx.brackets += 1
       let typed = cx.prev is TypeLike
       cx.settle()
@@ -1137,21 +1191,18 @@ fn Config::symbol(
       punct(at + 1, Open(typed))
     }
     ']' => {
+      unnest(stack)
       cx.brackets -= 1
       cx.settle()
       punct(at + 1, if cx.prev is Open(true) { TypeLike } else { Close })
     }
     '{' => {
-      if stack.last() is Some(Interpolated(_) | Nested) {
-        stack.push(Nested)
-      }
+      nest(stack)
       cx.expect = Nothing
       punct(at + 1, Start)
     }
     '}' => {
-      if stack.last() is Some(Nested) {
-        ignore(stack.pop())
-      }
+      unnest(stack)
       cx.expect = Nothing
       punct(at + 1, Start)
     }

@@ -297,11 +297,13 @@ fn escape_end(line : StringView, i : Int32) -> Int32 {
     c if c.is_leading_surrogate() && i + 2 < n => return i + 3
     _ => return i + 2
   }
-  if i + 2 + digits < n {
-    i + 2 + digits
-  } else {
-    n
+  let mut j = i + 2
+  while j < n &&
+        j < i + 2 + digits &&
+        line[j] is ('0'..<='9' | 'a'..<='f' | 'A'..<='F') {
+    j += 1
   }
+  j
 }
 
 ///|
@@ -459,10 +461,10 @@ fn word(
       type_.add(Declaration)
     }
     BindingName =>
-      if cx.prev is Name {
-        // var x T: the type after the name.
+      if cx.prev is (Name | TypeNext) {
+        // var x T, var x *T, var x pkg.T: the type after the name.
         cx.expect = Nothing
-        type_
+        type_or_package(rest)
       } else {
         variable.add(Declaration)
       }
@@ -477,12 +479,7 @@ fn word(
         }
       } else if cx.prev is (Name | TypeNext) ||
         (cx.map_key >= 0 && cx.brackets == cx.map_key) {
-        // A qualified type: pkg.Type.
-        if rest is ['.', 'a'..<='z' | 'A'..<='Z' | '_', ..] {
-          meta
-        } else {
-          type_
-        }
+        type_or_package(rest)
       } else if call {
         function
       } else {
@@ -503,6 +500,17 @@ fn word(
     Name
   } else {
     Other
+  }
+}
+
+///|
+/// A name where a type goes: the package of a qualified type (`pkg.Type`)
+/// is meta.
+fn type_or_package(rest : StringView) -> @syntax.Tag {
+  if rest is ['.', 'a'..<='z' | 'A'..<='Z' | '_', ..] {
+    meta
+  } else {
+    type_
   }
 }
 
@@ -591,8 +599,14 @@ fn symbol(
       op(at + 2, Other)
     }
     ':' => punct(at + 1, Start)
-    '*' if cx.prev is (Name | TypeNext) ||
-      (cx.expect == Receiver && cx.prev is Start) => op(at + 1, TypeNext)
+    // A pointer type is written `*T`: after a name it follows a space
+    // (`p *T`), while `a * b` and `a*b` multiply.
+    '*' if !(next is (' ' | '\t' | 0)) &&
+      (
+        cx.prev is TypeNext ||
+        (cx.prev is Name && at > 0 && line[at - 1] is (' ' | '\t')) ||
+        (cx.expect == Receiver && cx.prev is Start)
+      ) => op(at + 1, TypeNext)
     '<' if next == '-' => op(at + 2, Other)
     '+'
     | '-'

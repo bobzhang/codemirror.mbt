@@ -105,6 +105,9 @@ priv struct Cx {
   mut expect : Expect
   mut prev : Prev
   mut generic : Int32
+  /// In the condition of `if`, `while`, `guard`, `for` or `switch`, where
+  /// `name {` opens the body rather than a trailing closure.
+  mut condition : Bool
 }
 
 ///|
@@ -236,7 +239,7 @@ fn tokenize_line(
     Comment(depth, doc) => stack.push(Comment(depth, doc))
     Text(hashes) => stack.push(Text(hashes, true))
   }
-  let cx : Cx = { expect: Nothing, prev: Start, generic: 0, }
+  let cx : Cx = { expect: Nothing, prev: Start, generic: 0, condition: false, }
   let n = line.length()
   let mut at = 0
   while at < n {
@@ -248,16 +251,17 @@ fn tokenize_line(
       _ => code(line, at, stack, cx, sink)
     }
   }
-  match stack.last() {
-    Some(Comment(depth, doc)) => return Comment(depth, doc)
-    _ => ()
-  }
+  // A line that ends inside an interpolation resumes the string around it,
+  // even inside a comment there: the string is what the next lines need.
   for frame in stack {
     if frame is Text(hashes, true) {
       return Text(hashes)
     }
   }
-  Code
+  match stack.last() {
+    Some(Comment(depth, doc)) => Comment(depth, doc)
+    _ => Code
+  }
 }
 
 ///|
@@ -366,7 +370,9 @@ fn escape_end(line : StringView, e : Int32) -> Int32 {
   let n = line.length()
   if line[e] == 'u' && e + 1 < n && line[e + 1] == '{' {
     let mut j = e + 2
-    while j < n && line[j] != '}' && j < e + 12 {
+    while j < n &&
+          j < e + 10 &&
+          line[j] is ('0'..<='9' | 'a'..<='f' | 'A'..<='F') {
       j += 1
     }
     return if j < n && line[j] == '}' { j + 1 } else { j }
@@ -580,6 +586,9 @@ fn word(
     // `enum Result`: a declaration may reuse a built-in name.
     !(tag != keyword && cx.expect is (FunctionName | TypeName | BindingName)) {
     sink.push(at, end, tag)
+    if word is ("if" | "while" | "guard" | "for" | "switch") {
+      cx.condition = true
+    }
     if next != Nothing {
       cx.expect = next
     } else if tag != keyword || cx.expect != BindingName {
@@ -589,7 +598,8 @@ fn word(
     return end
   }
   let i = skip_spaces(rest, 0)
-  let call = i < rest.length() && rest[i] is ('(' | '{')
+  let call = i < rest.length() &&
+    (rest[i] == '(' || (rest[i] == '{' && !cx.condition))
   let tag = match cx.expect {
     Path => meta
     FunctionName => {
@@ -627,7 +637,11 @@ fn word(
     tag
   }
   sink.push(at, end, tag)
-  cx.prev = if tag.token_type() is (Function | Meta) { Other } else { Name }
+  cx.prev = if tag.token_type() is (Function | Meta) && !tag.has(Declaration) {
+    Other
+  } else {
+    Name
+  }
   end
 }
 
@@ -702,6 +716,9 @@ fn symbol(
       punct(at + 1, Start)
     }
     '[' | ']' | '{' | '}' | ';' => {
+      if c == '{' {
+        cx.condition = false
+      }
       settle(cx)
       punct(at + 1, if c == ']' { Name } else { Start })
     }

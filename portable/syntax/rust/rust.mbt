@@ -342,20 +342,29 @@ fn escape_end(line : StringView, i : Int32) -> Int32 {
   guard i + 1 < n else { return n }
   match line[i + 1] {
     'u' if i + 2 < n && line[i + 2] == '{' => {
-      let mut j = i + 3
-      while j < n && line[j] != '}' && j < i + 12 {
-        j += 1
-      }
+      let j = hex_end(line, i + 3, i + 9)
       if j < n && line[j] == '}' {
         j + 1
       } else {
         j
       }
     }
-    'x' => if i + 4 < n { i + 4 } else { n }
+    'x' => hex_end(line, i + 2, i + 4)
     c if c.is_leading_surrogate() && i + 2 < n => i + 3
     _ => i + 2
   }
+}
+
+///|
+/// The end of a run of hex digits from `from`, at most up to `limit`.
+fn hex_end(line : StringView, from : Int32, limit : Int32) -> Int32 {
+  let mut j = from
+  while j < line.length() &&
+        j < limit &&
+        line[j] is ('0'..<='9' | 'a'..<='f' | 'A'..<='F' | '_') {
+    j += 1
+  }
+  j
 }
 
 ///|
@@ -668,10 +677,14 @@ fn word(
     Nothing => reference(word, rest, after_dot)
   }
   sink.push(at, end, tag)
-  if cx.generic == 0 {
-    cx.expect = Nothing
+  // The name took what was expected, also inside `<...>`: `<const N: usize, T>`.
+  cx.expect = Nothing
+  // `<` right after a declared function name opens its type parameters.
+  cx.prev = if tag.token_type() is (Function | Meta) && !tag.has(Declaration) {
+    Other
+  } else {
+    Name
   }
-  cx.prev = if tag.token_type() is (Function | Meta) { Other } else { Name }
   end
 }
 
