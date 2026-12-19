@@ -4,6 +4,19 @@ fn canonical(name : String) -> String? {
     "moonbit" | "mbt" => Some("moonbit")
     "markdown" | "md" => Some("markdown")
     "gfm" => Some("gfm")
+    "apl" => Some("apl")
+    "brainfuck" | "bf" => Some("brainfuck")
+    "forth" | "4th" | "fth" => Some("forth")
+    "factor" => Some("factor")
+    "gas" => Some("gas")
+    "z80" => Some("z80")
+    "ez80" => Some("ez80")
+    "wast" | "wat" => Some("wast")
+    "mumps" | "m" => Some("mumps")
+    "cobol" | "cbl" | "cob" => Some("cobol")
+    "eiffel" | "e" => Some("eiffel")
+    "dylan" | "dyl" => Some("dylan")
+    "sas" => Some("sas")
     "rst" | "restructuredtext" => Some("rst")
     "stex" | "latex" | "tex" => Some("stex")
     "textile" => Some("textile")
@@ -122,6 +135,19 @@ pub fn tokenizer(name : String) -> @syntax.Tokenizer? {
     "perl" => @perl.mode().tokenizer()
     "php" => @php.mode().tokenizer()
     "markdown" => @markdown.mode(resolve=tokenizer).tokenizer()
+    "apl" => @apl.mode().tokenizer()
+    "brainfuck" => @brainfuck.mode().tokenizer()
+    "forth" => @forth.mode().tokenizer()
+    "factor" => @factor.mode().tokenizer()
+    "gas" => @gas.mode().tokenizer()
+    "z80" => @z80.mode().tokenizer()
+    "ez80" => @z80.mode(ez80=true).tokenizer()
+    "wast" => @wast.mode().tokenizer()
+    "mumps" => @mumps.mode().tokenizer()
+    "cobol" => @cobol.mode().tokenizer()
+    "eiffel" => @eiffel.mode().tokenizer()
+    "dylan" => @dylan.mode().tokenizer()
+    "sas" => @sas.mode().tokenizer()
     "rst" => @rst.mode(resolve=tokenizer).tokenizer()
     "stex" => @stex.mode(resolve=tokenizer).tokenizer()
     "textile" => @textile.mode().tokenizer()
@@ -218,15 +244,17 @@ pub fn tokenizer(name : String) -> @syntax.Tokenizer? {
 ///|
 /// The names `tokenizer` accepts.
 pub let names : ReadOnlyArray[String] = [
-  "moonbit", "mbt", "markdown", "md", "gfm", "rst", "restructuredtext", "stex", "latex",
-  "tex", "textile", "troff", "man", "groff", "mbox", "asciiarmor", "pgp", "sass",
-  "stylus", "styl", "coffeescript", "coffee", "coffee-script", "livescript", "ls",
-  "d", "pascal", "fortran", "f90", "f95", "verilog", "v", "systemverilog", "sv",
-  "vhdl", "vhd", "crystal", "cr", "groovy", "haxe", "hx", "hxml", "protobuf", "proto",
-  "powershell", "ps1", "pwsh", "vb", "vb.net", "vbnet", "vbscript", "vbs", "nginx",
-  "cmake", "http", "puppet", "pp", "rpm", "rpm-spec", "spec", "rpm-changes", "sieve",
-  "siv", "asterisk", "tcl", "gherkin", "feature", "ntriples", "n-triples", "nt",
-  "turtle", "ttl", "sparql", "rq", "cypher", "cyp", "pig", "q", "solr", "clike",
+  "moonbit", "mbt", "markdown", "md", "gfm", "apl", "brainfuck", "bf", "forth", "4th",
+  "fth", "factor", "gas", "z80", "ez80", "wast", "wat", "mumps", "m", "cobol", "cbl",
+  "cob", "eiffel", "e", "dylan", "dyl", "sas", "rst", "restructuredtext", "stex",
+  "latex", "tex", "textile", "troff", "man", "groff", "mbox", "asciiarmor", "pgp",
+  "sass", "stylus", "styl", "coffeescript", "coffee", "coffee-script", "livescript",
+  "ls", "d", "pascal", "fortran", "f90", "f95", "verilog", "v", "systemverilog",
+  "sv", "vhdl", "vhd", "crystal", "cr", "groovy", "haxe", "hx", "hxml", "protobuf",
+  "proto", "powershell", "ps1", "pwsh", "vb", "vb.net", "vbnet", "vbscript", "vbs",
+  "nginx", "cmake", "http", "puppet", "pp", "rpm", "rpm-spec", "spec", "rpm-changes",
+  "sieve", "siv", "asterisk", "tcl", "gherkin", "feature", "ntriples", "n-triples",
+  "nt", "turtle", "ttl", "sparql", "rq", "cypher", "cyp", "pig", "q", "solr", "clike",
   "c", "h", "cpp", "c++", "cc", "cxx", "hpp", "java", "csharp", "c#", "cs", "kotlin",
   "kt", "scala", "objective-c", "objc", "objective-c++", "objcpp", "dart", "glsl",
   "nesc", "squirrel", "ceylon", "rust", "rs", "go", "golang", "swift", "python",

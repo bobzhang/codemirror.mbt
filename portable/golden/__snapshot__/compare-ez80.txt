@@ -1,0 +1,20 @@
+ez80: 19 of 36 non-blank units agree, 17 differ
+
+(gap) -> variable+builtin: 7 units in 4 runs
+  L1:16 "a"
+  L1:20 "ix"
+  L3:13 "ix"
+  L3:17 "iy"
+
+(gap) -> variable: 4 units in 1 runs
+  L2:18 "func"
+
+(gap) -> punctuation: 4 units in 4 runs
+  L1:17 ","
+  L1:19 "("
+  L1:24 ")"
+  L3:15 ","
+
+(gap) -> operator: 2 units in 2 runs
+  L1:22 "+"
+  L3:19 "+"

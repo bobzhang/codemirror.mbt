@@ -1,0 +1,25 @@
+cobol: 99 of 145 non-blank units agree, 46 differ
+
+variable+declaration -> comment: 18 units in 3 runs
+  L1:1 "000100"
+  L2:1 "000200"
+  L4:1 "000300"
+
+(gap) -> variable: 12 units in 2 runs
+  L6:25 "WS-X"
+  L7:65 "AAAAAAAA"
+
+link -> punctuation: 7 units in 7 runs
+  L1:31 "."
+  L2:18 "."
+  L2:25 "."
+  L4:26 "."
+  L5:31 "."
+  L6:40 "."
+  ...
+
+(gap) -> function+declaration: 5 units in 1 runs
+  L2:20 "HELLO"
+
+number -> variable: 4 units in 1 runs
+  L6:36 "0x1F"

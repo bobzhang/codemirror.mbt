@@ -1,0 +1,42 @@
+wast: 261 of 382 non-blank units agree, 121 differ
+
+(gap) -> punctuation: 54 units in 46 runs
+  L2:1 "("
+  L3:3 "("
+  L3:13 "("
+  L3:19 "("
+  L3:33 ")"
+  L3:35 "("
+  ...
+
+variable+builtin+readonly -> type+builtin: 34 units in 10 runs
+  L3:26 "i32"
+  L3:30 "i32"
+  L3:43 "i32"
+  L4:41 "i32"
+  L7:19 "i32"
+  L8:50 "i32"
+  ...
+
+variable -> function+declaration: 10 units in 3 runs
+  L4:29 "$log"
+  L8:9 "$add"
+  L14:9 "$f"
+
+variable -> variable+declaration: 10 units in 4 runs
+  L5:11 "$mem"
+  L7:11 "$g"
+  L8:47 "$a"
+  L8:62 "$b"
+
+string -> escape: 5 units in 1 runs
+  L6:29 "\00\n"
+
+variable -> type: 3 units in 1 runs
+  L8:35 "$t0"
+
+variable -> type+declaration: 3 units in 1 runs
+  L3:9 "$t0"
+
+variable -> function: 2 units in 1 runs
+  L17:10 "$f"

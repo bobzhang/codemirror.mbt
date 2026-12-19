@@ -300,6 +300,152 @@ test "an indented Markdown fence reads ahead without its indentation" {
 }
 
 ///|
+test "factor re-tokenizes through strings, vocabularies and stack effects" {
+  let text =
+    #|USING: kernel math
+    #|  sequences ;
+    #|: sq ( x
+    #|  -- y ) dup * ;
+    #|"two
+    #|lines" print
+    #|STRING: banner
+    #|Hello
+    #|;
+    #|TUPLE: point x y ;
+  let counts = check("factor", text, [
+    // Closing the vocabulary list early.
+    (0, 1, "USING: kernel ;"),
+    // Opening a string that runs to the end.
+    (2, 3, ": sq \"open"),
+    // Removing the end of a STRING: block.
+    (8, 9, ""),
+    (9, 10, "TUPLE: point"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[2, 8, 1, 1]
+    ),
+  )
+}
+
+///|
+test "gas re-tokenizes through block comments" {
+  let text =
+    #|main:
+    #|  movl $1, %eax
+    #|  /* block
+    #|  still */ ret
+    #|  pushq %rbp
+  let counts = check("gas", text, [
+    (1, 2, "  /* opened"),
+    (3, 4, "  ret"),
+    (0, 1, "x = 5"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[2, 2, 1]
+    ),
+  )
+}
+
+///|
+test "wast re-tokenizes through nested block comments" {
+  let text =
+    #|(module
+    #|  (; outer (; inner ;)
+    #|     still ;)
+    #|  (func $f (result i32)
+    #|    i32.const 1))
+  let counts = check("wast", text, [
+    (2, 3, "     still (; deeper ;)"),
+    (1, 2, "  ;; line"),
+    (3, 4, "  (; open"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[3, 2, 2]
+    ),
+  )
+}
+
+///|
+test "eiffel re-tokenizes through verbatim and continued strings" {
+  let text =
+    #|class HELLO
+    #|feature
+    #|  s := "[
+    #|    text
+    #|  ]"
+    #|  t := "a %
+    #|    %b"
+    #|  x := 1
+    #|end
+  let counts = check("eiffel", text, [
+    (4, 5, "  ]x\""),
+    (2, 3, "  s := \"xy{"),
+    (5, 6, "  t := \"a\""),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[5, 7, 2]
+    ),
+  )
+}
+
+///|
+test "dylan re-tokenizes through headers, comments and strings" {
+  let text =
+    #|Module: hello
+    #|Author: me
+    #|
+    #|define method f () /* a /* b */
+    #|  c */ 1
+    #|end method;
+    #|format-out("x\
+    #|y");
+  let counts = check("dylan", text, [
+    (2, 3, "Synopsis: more"),
+    (4, 5, "  c */ */ 2"),
+    (6, 7, "format-out(\"x\");"),
+    (0, 1, "define constant $x = 1;"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[2, 1, 2, 3]
+    ),
+  )
+}
+
+///|
+test "sas re-tokenizes through statements, comments and strings" {
+  let text =
+    #|data out;
+    #|  x = 1;
+    #|  * comment
+    #|    continued;
+    #|  title "two
+    #|lines";
+    #|run;
+  let counts = check("sas", text, [
+    (1, 2, "  x = 1"),
+    (3, 4, "    still"),
+    (4, 5, "  title \"one\";"),
+    (0, 1, "/* open"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[3, 3, 3, 7]
+    ),
+  )
+}
+
+///|
 let rst_text : String =
   #|Title
   #|
