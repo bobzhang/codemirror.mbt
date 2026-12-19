@@ -103,61 +103,37 @@ priv enum Command {
 
 ///|
 fn command(name : StringView) -> Command {
-  match name.to_lower() {
-    "if" | "elseif" | "else" | "endif" | "while" | "endwhile" => Condition
-    "function" | "macro" => Definition
-    "foreach"
-    | "endforeach"
-    | "endfunction"
-    | "endmacro"
-    | "return"
-    | "break"
-    | "continue"
-    | "block"
-    | "endblock" => Control
-    _ => Call
-  }
+  commands.get(name.to_lower()).unwrap_or(Call)
 }
+
+///|
+let commands : @syntax.WordMap[Command] = @syntax.WordMap::new([
+  (["if", "elseif", "else", "endif", "while", "endwhile"], Condition),
+  (["function", "macro"], Definition),
+  (
+    [
+      "foreach", "endforeach", "endfunction", "endmacro", "return", "break", "continue",
+      "block", "endblock",
+    ],
+    Control,
+  ),
+])
 
 ///|
 /// The unary and binary operators of a condition.
 fn is_condition_operator(word : StringView) -> Bool {
-  word
-  is ("NOT"
-  | "AND"
-  | "OR"
-  | "COMMAND"
-  | "POLICY"
-  | "TARGET"
-  | "TEST"
-  | "DEFINED"
-  | "EXISTS"
-  | "IS_READABLE"
-  | "IS_WRITABLE"
-  | "IS_EXECUTABLE"
-  | "IS_NEWER_THAN"
-  | "IS_DIRECTORY"
-  | "IS_SYMLINK"
-  | "IS_ABSOLUTE"
-  | "PATH_EQUAL"
-  | "MATCHES"
-  | "LESS"
-  | "GREATER"
-  | "EQUAL"
-  | "LESS_EQUAL"
-  | "GREATER_EQUAL"
-  | "STRLESS"
-  | "STRGREATER"
-  | "STREQUAL"
-  | "STRLESS_EQUAL"
-  | "STRGREATER_EQUAL"
-  | "VERSION_LESS"
-  | "VERSION_GREATER"
-  | "VERSION_EQUAL"
-  | "VERSION_LESS_EQUAL"
-  | "VERSION_GREATER_EQUAL"
-  | "IN_LIST")
+  condition_operators.contains(word)
 }
+
+///|
+let condition_operators : @syntax.WordSet = @syntax.WordSet::new([
+  "NOT", "AND", "OR", "COMMAND", "POLICY", "TARGET", "TEST", "DEFINED", "EXISTS",
+  "IS_READABLE", "IS_WRITABLE", "IS_EXECUTABLE", "IS_NEWER_THAN", "IS_DIRECTORY",
+  "IS_SYMLINK", "IS_ABSOLUTE", "PATH_EQUAL", "MATCHES", "LESS", "GREATER", "EQUAL",
+  "LESS_EQUAL", "GREATER_EQUAL", "STRLESS", "STRGREATER", "STREQUAL", "STRLESS_EQUAL",
+  "STRGREATER_EQUAL", "VERSION_LESS", "VERSION_GREATER", "VERSION_EQUAL", "VERSION_LESS_EQUAL",
+  "VERSION_GREATER_EQUAL", "IN_LIST",
+])
 
 ///|
 fn is_constant(word : StringView) -> Bool {

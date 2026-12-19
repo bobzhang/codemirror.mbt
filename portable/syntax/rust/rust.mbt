@@ -105,128 +105,51 @@ priv struct Cx {
 
 ///|
 fn word_kind(word : StringView) -> (@syntax.Tag, Expect)? {
-  match word {
-    "fn" => Some((keyword, FunctionName))
-    "struct" | "enum" | "union" | "trait" | "type" => Some((keyword, TypeName))
-    "let" => Some((keyword, BindingName))
-    "const" | "static" => Some((keyword, ConstantName))
-    "mod" => Some((keyword, ModuleName))
-    "as"
-    | "async"
-    | "await"
-    | "break"
-    | "continue"
-    | "crate"
-    | "dyn"
-    | "else"
-    | "extern"
-    | "for"
-    | "if"
-    | "impl"
-    | "in"
-    | "loop"
-    | "match"
-    | "move"
-    | "mut"
-    | "pub"
-    | "ref"
-    | "return"
-    | "super"
-    | "unsafe"
-    | "use"
-    | "where"
-    | "while"
-    | "yield"
-    | "true"
-    | "false"
-    | "abstract"
-    | "become"
-    | "box"
-    | "do"
-    | "final"
-    | "gen"
-    | "macro"
-    | "macro_rules"
-    | "override"
-    | "priv"
-    | "try"
-    | "typeof"
-    | "unsized"
-    | "virtual"
-    | "_" => Some((keyword, Nothing))
-    "self" => Some((variable.add(Builtin), Nothing))
-    "Self"
-    | "bool"
-    | "char"
-    | "str"
-    | "i8"
-    | "i16"
-    | "i32"
-    | "i64"
-    | "i128"
-    | "isize"
-    | "u8"
-    | "u16"
-    | "u32"
-    | "u64"
-    | "u128"
-    | "usize"
-    | "f16"
-    | "f32"
-    | "f64"
-    | "f128"
-    | "Option"
-    | "Result"
-    | "Vec"
-    | "String"
-    | "Box"
-    | "Some"
-    | "None"
-    | "Ok"
-    | "Err" => Some((builtin_type, Nothing))
-    _ => None
-  }
+  word_kinds.get(word)
 }
+
+///|
+let word_kinds : @syntax.WordMap[(@syntax.Tag, Expect)] = @syntax.WordMap::new([
+  (["fn"], (keyword, FunctionName)),
+  (["struct", "enum", "union", "trait", "type"], (keyword, TypeName)),
+  (["let"], (keyword, BindingName)),
+  (["const", "static"], (keyword, ConstantName)),
+  (["mod"], (keyword, ModuleName)),
+  (
+    [
+      "as", "async", "await", "break", "continue", "crate", "dyn", "else", "extern",
+      "for", "if", "impl", "in", "loop", "match", "move", "mut", "pub", "ref", "return",
+      "super", "unsafe", "use", "where", "while", "yield", "true", "false", "abstract",
+      "become", "box", "do", "final", "gen", "macro", "macro_rules", "override",
+      "priv", "try", "typeof", "unsized", "virtual", "_",
+    ],
+    (keyword, Nothing),
+  ),
+  (["self"], (variable.add(Builtin), Nothing)),
+  (
+    [
+      "Self", "bool", "char", "str", "i8", "i16", "i32", "i64", "i128", "isize",
+      "u8", "u16", "u32", "u64", "u128", "usize", "f16", "f32", "f64", "f128", "Option",
+      "Result", "Vec", "String", "Box", "Some", "None", "Ok", "Err",
+    ],
+    (builtin_type, Nothing),
+  ),
+])
 
 ///|
 /// Macros from the standard library.
 fn is_builtin_macro(word : StringView) -> Bool {
-  word
-  is ("println"
-  | "print"
-  | "eprintln"
-  | "eprint"
-  | "format"
-  | "format_args"
-  | "write"
-  | "writeln"
-  | "vec"
-  | "panic"
-  | "assert"
-  | "assert_eq"
-  | "assert_ne"
-  | "debug_assert"
-  | "debug_assert_eq"
-  | "debug_assert_ne"
-  | "todo"
-  | "unimplemented"
-  | "unreachable"
-  | "matches"
-  | "dbg"
-  | "cfg"
-  | "env"
-  | "concat"
-  | "stringify"
-  | "include"
-  | "include_str"
-  | "include_bytes"
-  | "line"
-  | "column"
-  | "file"
-  | "module_path"
-  | "compile_error"
-  | "macro_rules")
+  builtin_macros.contains(word)
 }
+
+///|
+let builtin_macros : @syntax.WordSet = @syntax.WordSet::new([
+  "println", "print", "eprintln", "eprint", "format", "format_args", "write", "writeln",
+  "vec", "panic", "assert", "assert_eq", "assert_ne", "debug_assert", "debug_assert_eq",
+  "debug_assert_ne", "todo", "unimplemented", "unreachable", "matches", "dbg", "cfg",
+  "env", "concat", "stringify", "include", "include_str", "include_bytes", "line",
+  "column", "file", "module_path", "compile_error", "macro_rules",
+])
 
 ///|
 fn tokenize_line(

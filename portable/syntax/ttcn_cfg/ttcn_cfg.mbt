@@ -55,45 +55,18 @@ let constant : @syntax.Tag = variable.add(Readonly).add(Builtin)
 
 ///|
 fn is_keyword(word : StringView) -> Bool {
-  word
-  is ("Yes"
-  | "No"
-  | "LogFile"
-  | "FileMask"
-  | "ConsoleMask"
-  | "AppendFile"
-  | "TimeStampFormat"
-  | "LogEventTypes"
-  | "SourceInfoFormat"
-  | "LogEntityName"
-  | "LogSourceInfo"
-  | "DiskFullAction"
-  | "LogFileNumber"
-  | "LogFileSize"
-  | "MatchingHints"
-  | "Detailed"
-  | "Compact"
-  | "SubCategories"
-  | "Stack"
-  | "Single"
-  | "None"
-  | "Seconds"
-  | "DateTime"
-  | "Time"
-  | "Stop"
-  | "Error"
-  | "Retry"
-  | "Delete"
-  | "TCPPort"
-  | "KillTimer"
-  | "NumHCs"
-  | "UnixSocketsEnabled"
-  | "LocalAddress"
-  | "BeginControlPart"
-  | "EndControlPart"
-  | "BeginTestCase"
-  | "EndTestCase")
+  keywords.contains(word)
 }
+
+///|
+let keywords : @syntax.WordSet = @syntax.WordSet::new([
+  "Yes", "No", "LogFile", "FileMask", "ConsoleMask", "AppendFile", "TimeStampFormat",
+  "LogEventTypes", "SourceInfoFormat", "LogEntityName", "LogSourceInfo", "DiskFullAction",
+  "LogFileNumber", "LogFileSize", "MatchingHints", "Detailed", "Compact", "SubCategories",
+  "Stack", "Single", "None", "Seconds", "DateTime", "Time", "Stop", "Error", "Retry",
+  "Delete", "TCPPort", "KillTimer", "NumHCs", "UnixSocketsEnabled", "LocalAddress",
+  "BeginControlPart", "EndControlPart", "BeginTestCase", "EndTestCase",
+])
 
 ///|
 /// The logging event classes; a mask value is one of these, maybe with a

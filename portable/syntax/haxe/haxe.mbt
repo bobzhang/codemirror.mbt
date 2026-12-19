@@ -118,80 +118,39 @@ priv enum Expect {
 
 ///|
 fn word(w : StringView) -> Word {
-  match w {
-    "class" | "interface" | "enum" | "abstract" | "typedef" => Key(TypeName)
-    "var" | "final" => Key(VarName)
-    "function" => Key(FunctionName)
-    "catch" => Key(Params)
-    "for" => Key(ForHead)
-    "package" | "import" | "using" => Key(Path)
-    "break"
-    | "case"
-    | "cast"
-    | "continue"
-    | "default"
-    | "do"
-    | "dynamic"
-    | "else"
-    | "extends"
-    | "extern"
-    | "false"
-    | "if"
-    | "implements"
-    | "in"
-    | "inline"
-    | "is"
-    | "macro"
-    | "new"
-    | "null"
-    | "overload"
-    | "override"
-    | "private"
-    | "public"
-    | "return"
-    | "static"
-    | "switch"
-    | "throw"
-    | "true"
-    | "try"
-    | "untyped"
-    | "while" => Key(Nothing)
-    "Any"
-    | "Array"
-    | "ArrayAccess"
-    | "Bool"
-    | "Class"
-    | "Date"
-    | "Dynamic"
-    | "EReg"
-    | "Enum"
-    | "EnumValue"
-    | "Float"
-    | "Int"
-    | "IntIterator"
-    | "Iterable"
-    | "Iterator"
-    | "KeyValueIterable"
-    | "KeyValueIterator"
-    | "Lambda"
-    | "Map"
-    | "Math"
-    | "Null"
-    | "Reflect"
-    | "Std"
-    | "String"
-    | "StringBuf"
-    | "StringTools"
-    | "Sys"
-    | "Type"
-    | "UInt"
-    | "Void"
-    | "Xml" => BuiltinType
-    "this" | "super" => BuiltinName
-    "trace" => BuiltinFunction
-    _ => Plain
-  }
+  words.get(w).unwrap_or(Plain)
 }
+
+///|
+let words : @syntax.WordMap[Word] = @syntax.WordMap::new([
+  (["class", "interface", "enum", "abstract", "typedef"], Key(TypeName)),
+  (["var", "final"], Key(VarName)),
+  (["function"], Key(FunctionName)),
+  (["catch"], Key(Params)),
+  (["for"], Key(ForHead)),
+  (["package", "import", "using"], Key(Path)),
+  (
+    [
+      "break", "case", "cast", "continue", "default", "do", "dynamic", "else", "extends",
+      "extern", "false", "if", "implements", "in", "inline", "is", "macro", "new",
+      "null", "overload", "override", "private", "public", "return", "static", "switch",
+      "throw", "true", "try", "untyped", "while",
+    ],
+    Key(Nothing),
+  ),
+  (
+    [
+      "Any", "Array", "ArrayAccess", "Bool", "Class", "Date", "Dynamic", "EReg",
+      "Enum", "EnumValue", "Float", "Int", "IntIterator", "Iterable", "Iterator",
+      "KeyValueIterable", "KeyValueIterator", "Lambda", "Map", "Math", "Null", "Reflect",
+      "Std", "String", "StringBuf", "StringTools", "Sys", "Type", "UInt", "Void",
+      "Xml",
+    ],
+    BuiltinType,
+  ),
+  (["this", "super"], BuiltinName),
+  (["trace"], BuiltinFunction),
+])
 
 ///|
 /// Where the scan is within a line.

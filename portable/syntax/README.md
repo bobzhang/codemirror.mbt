@@ -2,8 +2,8 @@
 
 One highlighting engine for codemirror.mbt and openseek's code viewer. A
 language is a pure line function over its own immutable state, and its output
-is typed tokens with gaps between them. It has the core, 105 native language
-packages ported from CodeMirror's modes (146 languages under 272 names), a
+is typed tokens with gaps between them. It has the core, 113 native language
+packages ported from CodeMirror's modes (154 languages under 286 names), a
 comparison with CodeMirror's output, a re-tokenizing check and a benchmark.
 The 121 CodeMirror modes in `../modes` are unchanged.
 
@@ -61,6 +61,12 @@ pub struct Mode[S] {
   operator, punctuation, tag, attribute, regexp, escape, meta, heading, link,
   emphasis, strong, quote, inserted, deleted, invalid. Modifiers: declaration,
   builtin, doc, readonly.
+- A long list of words goes in a `WordSet`, or a `WordMap` when the words
+  fall into groups, built once as a package-level `let`. Looking a
+  `StringView` up allocates nothing and costs about what a `match` does,
+  but a string `match` on a `StringView` compiles to a decision tree over
+  every character: hundreds of kilobytes of JavaScript for a long list.
+  Short matches stay `match`es.
 - Tab-aware columns are a helper, `leading_whitespace`, not part of the line.
 - Indentation is not part of a mode. It will be a separate set of rules per
   language.

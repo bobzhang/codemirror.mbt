@@ -65,69 +65,20 @@ let invalid : @syntax.Tag = @syntax.Tag::new(Invalid)
 
 ///|
 fn is_keyword(word : StringView) -> Bool {
-  word
-  is ("andthen"
-  | "at"
-  | "attr"
-  | "case"
-  | "catch"
-  | "choice"
-  | "class"
-  | "cond"
-  | "declare"
-  | "define"
-  | "dis"
-  | "div"
-  | "do"
-  | "else"
-  | "elsecase"
-  | "elseif"
-  | "elseof"
-  | "end"
-  | "export"
-  | "false"
-  | "feat"
-  | "finally"
-  | "for"
-  | "from"
-  | "fun"
-  | "functor"
-  | "if"
-  | "import"
-  | "in"
-  | "lazy"
-  | "local"
-  | "lock"
-  | "meth"
-  | "mod"
-  | "nil"
-  | "not"
-  | "of"
-  | "or"
-  | "orelse"
-  | "prepare"
-  | "proc"
-  | "prop"
-  | "raise"
-  | "require"
-  | "self"
-  | "skip"
-  | "suchthat"
-  | "then"
-  | "thread"
-  | "true"
-  | "try"
-  | "unit"
-  | "with"
-  // Gump scanners and parsers.
-  | "lex"
-  | "mode"
-  | "parser"
-  | "prod"
-  | "scanner"
-  | "syn"
-  | "token")
+  keywords.contains(word)
 }
+
+///|
+let keywords : @syntax.WordSet = @syntax.WordSet::new([
+  "andthen", "at", "attr", "case", "catch", "choice", "class", "cond", "declare",
+  "define", "dis", "div", "do", "else", "elsecase", "elseif", "elseof", "end", "export",
+  "false", "feat", "finally", "for", "from", "fun", "functor", "if", "import", "in",
+  "lazy", "local", "lock", "meth", "mod", "nil", "not", "of", "or", "orelse", "prepare",
+  "proc", "prop", "raise", "require", "self", "skip", "suchthat", "then", "thread",
+  "true", "try", "unit", "with",
+  // Gump scanners and parsers.
+   "lex", "mode", "parser", "prod", "scanner", "syn", "token",
+])
 
 ///|
 /// What the next name means.

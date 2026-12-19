@@ -61,55 +61,19 @@ let constant : @syntax.Tag = variable.add(Builtin).add(Readonly)
 ///|
 /// Variables NSIS defines: `$INSTDIR`, `$0`, `$R0`. `name` must be uppercase.
 fn is_builtin_variable(name : StringView) -> Bool {
-  match name {
-    ['0'..<='9'] | ['R', '0'..<='9'] => true
-    "INSTDIR"
-    | "OUTDIR"
-    | "CMDLINE"
-    | "LANGUAGE"
-    | "PROGRAMFILES"
-    | "PROGRAMFILES32"
-    | "PROGRAMFILES64"
-    | "COMMONFILES"
-    | "COMMONFILES32"
-    | "COMMONFILES64"
-    | "DESKTOP"
-    | "EXEDIR"
-    | "EXEFILE"
-    | "EXEPATH"
-    | "WINDIR"
-    | "SYSDIR"
-    | "TEMP"
-    | "STARTMENU"
-    | "SMPROGRAMS"
-    | "SMSTARTUP"
-    | "QUICKLAUNCH"
-    | "DOCUMENTS"
-    | "SENDTO"
-    | "RECENT"
-    | "FAVORITES"
-    | "MUSIC"
-    | "PICTURES"
-    | "VIDEOS"
-    | "NETHOOD"
-    | "FONTS"
-    | "TEMPLATES"
-    | "APPDATA"
-    | "LOCALAPPDATA"
-    | "PRINTHOOD"
-    | "INTERNET_CACHE"
-    | "COOKIES"
-    | "HISTORY"
-    | "PROFILE"
-    | "ADMINTOOLS"
-    | "RESOURCES"
-    | "RESOURCES_LOCALIZED"
-    | "CDBURN_AREA"
-    | "HWNDPARENT"
-    | "PLUGINSDIR" => true
-    _ => false
-  }
+  name is (['0'..<='9'] | ['R', '0'..<='9']) || builtin_variables.contains(name)
 }
+
+///|
+let builtin_variables : @syntax.WordSet = @syntax.WordSet::new([
+  "INSTDIR", "OUTDIR", "CMDLINE", "LANGUAGE", "PROGRAMFILES", "PROGRAMFILES32", "PROGRAMFILES64",
+  "COMMONFILES", "COMMONFILES32", "COMMONFILES64", "DESKTOP", "EXEDIR", "EXEFILE",
+  "EXEPATH", "WINDIR", "SYSDIR", "TEMP", "STARTMENU", "SMPROGRAMS", "SMSTARTUP",
+  "QUICKLAUNCH", "DOCUMENTS", "SENDTO", "RECENT", "FAVORITES", "MUSIC", "PICTURES",
+  "VIDEOS", "NETHOOD", "FONTS", "TEMPLATES", "APPDATA", "LOCALAPPDATA", "PRINTHOOD",
+  "INTERNET_CACHE", "COOKIES", "HISTORY", "PROFILE", "ADMINTOOLS", "RESOURCES", "RESOURCES_LOCALIZED",
+  "CDBURN_AREA", "HWNDPARENT", "PLUGINSDIR",
+])
 
 ///|
 /// What the next bare word means, from the instruction that starts the line.

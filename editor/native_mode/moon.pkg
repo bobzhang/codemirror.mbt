@@ -1,0 +1,20 @@
+import {
+  "bobzhang/codemirror/mode",
+  "bobzhang/codemirror-lang/syntax",
+}
+
+import {
+  "bobzhang/codemirror/headless",
+  "bobzhang/codemirror/selection",
+  "bobzhang/codemirror-lang/syntax/css",
+  "bobzhang/codemirror-lang/syntax/javascript",
+  "bobzhang/codemirror-lang/syntax/markdown",
+  "bobzhang/codemirror-lang/syntax/moonbit",
+  "bobzhang/codemirror-lang/syntax/python",
+} for "test"
+
+supported_targets = "js+native+wasm-gc"
+
+options(
+  targets: { "nested_js_test.mbt": [ "js" ] },
+)

@@ -81,49 +81,32 @@ priv enum Word {
 
 ///|
 fn classify(w : StringView) -> Word {
-  match w {
-    "message" | "enum" | "service" | "extend" | "group" => Key(TypeName)
-    "oneof" => Key(OneofName)
-    "rpc" => Key(RpcName)
-    "option" => Key(OptionName)
-    "package" | "import" => Key(Path)
-    "syntax"
-    | "edition"
-    | "public"
-    | "weak"
-    | "returns"
-    | "stream"
-    | "map"
-    | "extensions"
-    | "reserved"
-    | "to"
-    | "max"
-    | "required"
-    | "optional"
-    | "repeated"
-    | "default"
-    | "true"
-    | "false"
-    | "inf"
-    | "nan" => Key(Nothing)
-    "double"
-    | "float"
-    | "int32"
-    | "int64"
-    | "uint32"
-    | "uint64"
-    | "sint32"
-    | "sint64"
-    | "fixed32"
-    | "fixed64"
-    | "sfixed32"
-    | "sfixed64"
-    | "bool"
-    | "string"
-    | "bytes" => Scalar
-    _ => Plain
-  }
+  words.get(w).unwrap_or(Plain)
 }
+
+///|
+let words : @syntax.WordMap[Word] = @syntax.WordMap::new([
+  (["message", "enum", "service", "extend", "group"], Key(TypeName)),
+  (["oneof"], Key(OneofName)),
+  (["rpc"], Key(RpcName)),
+  (["option"], Key(OptionName)),
+  (["package", "import"], Key(Path)),
+  (
+    [
+      "syntax", "edition", "public", "weak", "returns", "stream", "map", "extensions",
+      "reserved", "to", "max", "required", "optional", "repeated", "default", "true",
+      "false", "inf", "nan",
+    ],
+    Key(Nothing),
+  ),
+  (
+    [
+      "double", "float", "int32", "int64", "uint32", "uint64", "sint32", "sint64",
+      "fixed32", "fixed64", "sfixed32", "sfixed64", "bool", "string", "bytes",
+    ],
+    Scalar,
+  ),
+])
 
 ///|
 fn skip_spaces(line : StringView, pos : Int32) -> Int32 {

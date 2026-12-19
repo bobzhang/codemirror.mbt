@@ -145,68 +145,19 @@ fn reserved(word : StringView) -> Bool? {
 ///|
 /// The shell's own commands.
 fn is_builtin(word : StringView) -> Bool {
-  word
-  is ("."
-  | ":"
-  | "["
-  | "alias"
-  | "bg"
-  | "bind"
-  | "break"
-  | "builtin"
-  | "caller"
-  | "cd"
-  | "command"
-  | "compgen"
-  | "complete"
-  | "continue"
-  | "declare"
-  | "dirs"
-  | "disown"
-  | "echo"
-  | "enable"
-  | "eval"
-  | "exec"
-  | "exit"
-  | "export"
-  | "false"
-  | "fc"
-  | "fg"
-  | "getopts"
-  | "hash"
-  | "help"
-  | "history"
-  | "jobs"
-  | "kill"
-  | "let"
-  | "local"
-  | "logout"
-  | "mapfile"
-  | "popd"
-  | "printf"
-  | "pushd"
-  | "pwd"
-  | "read"
-  | "readarray"
-  | "readonly"
-  | "return"
-  | "set"
-  | "shift"
-  | "shopt"
-  | "source"
-  | "suspend"
-  | "test"
-  | "times"
-  | "trap"
-  | "true"
-  | "type"
-  | "typeset"
-  | "ulimit"
-  | "umask"
-  | "unalias"
-  | "unset"
-  | "wait")
+  builtins.contains(word)
 }
+
+///|
+let builtins : @syntax.WordSet = @syntax.WordSet::new([
+  ".", ":", "[", "alias", "bg", "bind", "break", "builtin", "caller", "cd", "command",
+  "compgen", "complete", "continue", "declare", "dirs", "disown", "echo", "enable",
+  "eval", "exec", "exit", "export", "false", "fc", "fg", "getopts", "hash", "help",
+  "history", "jobs", "kill", "let", "local", "logout", "mapfile", "popd", "printf",
+  "pushd", "pwd", "read", "readarray", "readonly", "return", "set", "shift", "shopt",
+  "source", "suspend", "test", "times", "trap", "true", "type", "typeset", "ulimit",
+  "umask", "unalias", "unset", "wait",
+])
 
 ///|
 /// Commands whose arguments may be assignments.

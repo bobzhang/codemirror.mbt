@@ -264,118 +264,54 @@ priv enum Expect {
 ///|
 /// The keyword table, or `None` for an ordinary identifier.
 fn keyword_expect(word : StringView) -> Expect? {
-  match word {
-    "fn" => Some(FunctionName)
-    "let" | "letrec" => Some(BindingName)
-    "const" => Some(ConstantName)
-    "struct"
-    | "enum"
-    | "enumview"
-    | "extenum"
-    | "trait"
-    | "type"
-    | "suberror"
-    | "typealias"
-    | "traitalias" => Some(TypeName)
-    "and"
-    | "as"
-    | "async"
-    | "break"
-    | "catch"
-    | "continue"
-    | "declare"
-    | "defer"
-    | "derive"
-    | "else"
-    | "errdefer"
-    | "extend"
-    | "extern"
-    | "fnalias"
-    | "for"
-    | "guard"
-    | "if"
-    | "impl"
-    | "import"
-    | "in"
-    | "is"
-    | "lexmatch"
-    | "lexscan"
-    | "loop"
-    | "match"
-    | "mut"
-    | "nobreak"
-    | "nocancel"
-    | "noraise"
-    | "package"
-    | "priv"
-    | "proof_assert"
-    | "proof_let"
-    | "pub"
-    | "raise"
-    | "readonly"
-    | "return"
-    | "test"
-    | "throw"
-    | "try"
-    | "using"
-    | "var"
-    | "where"
-    | "while"
-    | "with"
-    | "true"
-    | "false"
-    | "_" => Some(Nothing)
-    _ => None
-  }
+  keyword_expects.get(word)
 }
+
+///|
+let keyword_expects : @syntax.WordMap[Expect] = @syntax.WordMap::new([
+  (["fn"], FunctionName),
+  (["let", "letrec"], BindingName),
+  (["const"], ConstantName),
+  (
+    [
+      "struct", "enum", "enumview", "extenum", "trait", "type", "suberror", "typealias",
+      "traitalias",
+    ],
+    TypeName,
+  ),
+  (
+    [
+      "and", "as", "async", "break", "catch", "continue", "declare", "defer", "derive",
+      "else", "errdefer", "extend", "extern", "fnalias", "for", "guard", "if", "impl",
+      "import", "in", "is", "lexmatch", "lexscan", "loop", "match", "mut", "nobreak",
+      "nocancel", "noraise", "package", "priv", "proof_assert", "proof_let", "pub",
+      "raise", "readonly", "return", "test", "throw", "try", "using", "var", "where",
+      "while", "with", "true", "false", "_",
+    ],
+    Nothing,
+  ),
+])
 
 ///|
 /// Names the language provides.
 fn builtin(word : StringView) -> @syntax.Tag? {
-  match word {
-    "Int"
-    | "Int8"
-    | "Int16"
-    | "Int32"
-    | "Int64"
-    | "UInt"
-    | "UInt8"
-    | "UInt16"
-    | "UInt32"
-    | "UInt64"
-    | "Byte"
-    | "Bool"
-    | "Char"
-    | "Double"
-    | "Float"
-    | "String"
-    | "StringView"
-    | "Bytes"
-    | "BytesView"
-    | "Unit"
-    | "Array"
-    | "ArrayView"
-    | "FixedArray"
-    | "ReadOnlyArray"
-    | "Map"
-    | "Set"
-    | "Option"
-    | "Result"
-    | "Ref"
-    | "Iter"
-    | "Iter2"
-    | "Json"
-    | "BigInt"
-    | "Error"
-    | "Self"
-    | "Some"
-    | "None"
-    | "Ok"
-    | "Err" => Some(builtin_type)
-    "self" => Some(builtin_variable)
-    _ => None
-  }
+  builtins.get(word)
 }
+
+///|
+let builtins : @syntax.WordMap[@syntax.Tag] = @syntax.WordMap::new([
+  (
+    [
+      "Int", "Int8", "Int16", "Int32", "Int64", "UInt", "UInt8", "UInt16", "UInt32",
+      "UInt64", "Byte", "Bool", "Char", "Double", "Float", "String", "StringView",
+      "Bytes", "BytesView", "Unit", "Array", "ArrayView", "FixedArray", "ReadOnlyArray",
+      "Map", "Set", "Option", "Result", "Ref", "Iter", "Iter2", "Json", "BigInt",
+      "Error", "Self", "Some", "None", "Ok", "Err",
+    ],
+    builtin_type,
+  ),
+  (["self"], builtin_variable),
+])
 
 ///|
 fn is_capitalized(word : StringView) -> Bool {

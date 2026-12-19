@@ -108,120 +108,46 @@ priv struct Cx {
 
 ///|
 fn word_kind(word : StringView) -> (@syntax.Tag, Expect)? {
-  match word {
-    "func" => Some((keyword, FunctionName))
-    "class"
-    | "struct"
-    | "enum"
-    | "protocol"
-    | "extension"
-    | "actor"
-    | "typealias"
-    | "associatedtype"
-    | "precedencegroup" => Some((keyword, TypeName))
-    "let" | "var" => Some((keyword, BindingName))
-    "import" => Some((keyword, Path))
-    "open"
-    | "public"
-    | "internal"
-    | "fileprivate"
-    | "private"
-    | "package"
-    | "deinit"
-    | "init"
-    | "new"
-    | "override"
-    | "subscript"
-    | "super"
-    | "convenience"
-    | "dynamic"
-    | "final"
-    | "indirect"
-    | "lazy"
-    | "required"
-    | "static"
-    | "unowned"
-    | "weak"
-    | "as"
-    | "is"
-    | "break"
-    | "case"
-    | "continue"
-    | "default"
-    | "else"
-    | "fallthrough"
-    | "for"
-    | "guard"
-    | "if"
-    | "in"
-    | "repeat"
-    | "switch"
-    | "where"
-    | "while"
-    | "defer"
-    | "return"
-    | "inout"
-    | "mutating"
-    | "nonmutating"
-    | "isolated"
-    | "nonisolated"
-    | "catch"
-    | "do"
-    | "rethrows"
-    | "throw"
-    | "throws"
-    | "async"
-    | "await"
-    | "try"
-    | "didSet"
-    | "get"
-    | "set"
-    | "willSet"
-    | "operator"
-    | "infix"
-    | "prefix"
-    | "postfix"
-    | "some"
-    | "any"
-    | "consume"
-    | "borrowing"
-    | "consuming"
-    | "macro"
-    | "true"
-    | "false"
-    | "nil"
-    | "_" => Some((keyword, Nothing))
-    "self" => Some((variable.add(Builtin), Nothing))
-    "Self"
-    | "Any"
-    | "AnyObject"
-    | "Array"
-    | "Bool"
-    | "Character"
-    | "Dictionary"
-    | "Double"
-    | "Error"
-    | "Float"
-    | "Int"
-    | "Int8"
-    | "Int16"
-    | "Int32"
-    | "Int64"
-    | "Never"
-    | "Optional"
-    | "Result"
-    | "Set"
-    | "String"
-    | "Substring"
-    | "UInt"
-    | "UInt8"
-    | "UInt16"
-    | "UInt32"
-    | "UInt64"
-    | "Void" => Some((type_.add(Builtin), Nothing))
-    _ => None
-  }
+  word_kinds.get(word)
 }
+
+///|
+let word_kinds : @syntax.WordMap[(@syntax.Tag, Expect)] = @syntax.WordMap::new([
+  (["func"], (keyword, FunctionName)),
+  (
+    [
+      "class", "struct", "enum", "protocol", "extension", "actor", "typealias", "associatedtype",
+      "precedencegroup",
+    ],
+    (keyword, TypeName),
+  ),
+  (["let", "var"], (keyword, BindingName)),
+  (["import"], (keyword, Path)),
+  (
+    [
+      "open", "public", "internal", "fileprivate", "private", "package", "deinit",
+      "init", "new", "override", "subscript", "super", "convenience", "dynamic",
+      "final", "indirect", "lazy", "required", "static", "unowned", "weak", "as",
+      "is", "break", "case", "continue", "default", "else", "fallthrough", "for",
+      "guard", "if", "in", "repeat", "switch", "where", "while", "defer", "return",
+      "inout", "mutating", "nonmutating", "isolated", "nonisolated", "catch", "do",
+      "rethrows", "throw", "throws", "async", "await", "try", "didSet", "get", "set",
+      "willSet", "operator", "infix", "prefix", "postfix", "some", "any", "consume",
+      "borrowing", "consuming", "macro", "true", "false", "nil", "_",
+    ],
+    (keyword, Nothing),
+  ),
+  (["self"], (variable.add(Builtin), Nothing)),
+  (
+    [
+      "Self", "Any", "AnyObject", "Array", "Bool", "Character", "Dictionary", "Double",
+      "Error", "Float", "Int", "Int8", "Int16", "Int32", "Int64", "Never", "Optional",
+      "Result", "Set", "String", "Substring", "UInt", "UInt8", "UInt16", "UInt32",
+      "UInt64", "Void",
+    ],
+    (type_.add(Builtin), Nothing),
+  ),
+])
 
 ///|
 fn tokenize_line(

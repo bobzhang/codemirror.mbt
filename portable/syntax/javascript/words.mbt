@@ -211,55 +211,122 @@ fn Lexer::type_word(self : Lexer, word : StringView, end : Int32) -> Unit {
 }
 
 ///|
+/// The words `Lexer::keyword` treats as keywords or atoms, grouped by the
+/// rule each follows.
+priv enum Special {
+  Function
+  Class
+  Binding
+  Interface
+  Type
+  Enum
+  Import
+  From
+  As
+  Satisfies
+  Export
+  Default
+  Extends
+  Implements
+  Of
+  In
+  Operator
+  Control
+  Catch
+  Statement
+  This
+  Atom
+  Async
+  Ambient
+  Modifier
+}
+
+///|
+let specials : @syntax.WordMap[Special] = @syntax.WordMap::new([
+  (["function"], Function),
+  (["class"], Class),
+  (["let", "const", "var"], Binding),
+  (["interface"], Interface),
+  (["type"], Type),
+  (["enum"], Enum),
+  (["import"], Special::Import),
+  (["from"], From),
+  (["as"], As),
+  (["satisfies"], Satisfies),
+  (["export"], Special::Export),
+  (["default"], Default),
+  (["extends"], Extends),
+  (["implements"], Implements),
+  (["of"], Of),
+  (["in"], In),
+  (
+    [
+      "return", "typeof", "instanceof", "new", "delete", "void", "throw", "case",
+      "yield", "await",
+    ],
+    Operator,
+  ),
+  (["if", "for", "while", "switch", "with"], Control),
+  (["catch"], Catch),
+  (["else", "do", "try", "finally", "break", "continue", "debugger"], Statement),
+  (["this", "super"], This),
+  (["true", "false", "null", "undefined", "NaN", "Infinity"], Atom),
+  (["async"], Async),
+  (["declare", "abstract", "namespace", "module"], Ambient),
+  (["public", "private", "protected", "readonly", "override"], Modifier),
+])
+
+///|
 /// A keyword or atom, in its context. Returns false for an ordinary name.
 fn Lexer::keyword(self : Lexer, word : StringView, end : Int32) -> Bool {
+  guard specials.get(word) is Some(special) else { return false }
   let line = self.line
   let ts = self.typescript()
   let after = next_char(line, end)
   let name_follows = after is Some(c) && is_ident_start(c)
   let prev = self.prev
-  match word {
-    "function" => {
+  match special {
+    Function => {
       self.decl = FunctionName
       self.prev = Signature
     }
-    "class" => self.decl = ClassName
-    "let" | "const" | "var" => {
+    Class => self.decl = ClassName
+    Binding => {
       self.decl = Binding(self.depth())
       self.prev = Expr
     }
-    "interface" if ts && name_follows => self.decl = InterfaceName
-    "type" if ts &&
+    Interface if ts && name_follows => self.decl = InterfaceName
+    Type if ts &&
       (name_follows || after == Some('{')) &&
       (prev is Start || self.decl is Import) =>
       if !(self.decl is Import) {
         self.decl = TypeName
       }
-    "enum" if ts && name_follows => self.decl = EnumName
-    "import" =>
+    Enum if ts && name_follows => self.decl = EnumName
+    Special::Import =>
       if after is Some('(' | '.') {
         self.prev = Expr
       } else {
         self.decl = Import
         self.prev = Expr
       }
-    "from" if self.decl is (Import | Export) => {
+    From if self.decl is (Import | Export) => {
       self.decl = NoDecl
       self.prev = Expr
     }
-    "as" if self.decl is (Import | Export) => ()
-    "as" | "satisfies" if ts && prev is (Operand | Close) => {
+    As if self.decl is (Import | Export) => ()
+    As | Satisfies if ts && prev is (Operand | Close) => {
       self.typing = true
       self.prev = Expr
     }
-    "export" => {
+    Special::Export => {
       if after is Some('{' | '*') {
         self.decl = Export
       }
       self.prev = Start
     }
-    "default" => self.prev = Start
-    "extends" => {
+    Default => self.prev = Start
+    Extends => {
       if ts &&
         (
           self.decl is (ClassHead | InterfaceHead) ||
@@ -269,45 +336,34 @@ fn Lexer::keyword(self : Lexer, word : StringView, end : Int32) -> Bool {
       }
       self.prev = Expr
     }
-    "implements" if ts => {
+    Implements if ts => {
       self.typing = true
       self.prev = Expr
     }
-    "of" if prev is Operand => {
+    Of if prev is Operand => {
       self.decl = NoDecl
       self.prev = Expr
     }
-    "in" => {
+    In => {
       self.decl = NoDecl
       self.prev = Expr
     }
-    "return"
-    | "typeof"
-    | "instanceof"
-    | "new"
-    | "delete"
-    | "void"
-    | "throw"
-    | "case"
-    | "yield"
-    | "await" => self.prev = Expr
-    "if" | "for" | "while" | "switch" | "with" => self.prev = Start
-    "catch" => self.prev = Signature
-    "else" | "do" | "try" | "finally" | "break" | "continue" | "debugger" =>
-      self.prev = Start
-    "this" | "super" => self.prev = Operand
-    "true" | "false" | "null" | "undefined" | "NaN" | "Infinity" => {
+    Operator => self.prev = Expr
+    Control => self.prev = Start
+    Catch => self.prev = Signature
+    Statement => self.prev = Start
+    This => self.prev = Operand
+    Atom => {
       self.emit(end, atom)
       self.prev = Operand
       return true
     }
-    "async" if name_follows || after is Some('(' | '<') => ()
-    "declare" | "abstract" | "namespace" | "module" if ts &&
+    Async if name_follows || after is Some('(' | '<') => ()
+    Ambient if ts &&
       prev is Start &&
       (name_follows || after is Some('"' | '\'')) => ()
-    "public" | "private" | "protected" | "readonly" | "override" if ts &&
-      self.top() is Some(Params(init=false, ..)) &&
-      name_follows => ()
+    Modifier if ts && self.top() is Some(Params(init=false, ..)) && name_follows =>
+      ()
     _ => return false
   }
   self.emit(end, keyword)
