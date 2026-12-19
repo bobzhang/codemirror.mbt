@@ -108,10 +108,10 @@ test "openseek: fallback characters keep UTF-16 offsets" {
 test "numbers" {
   inspect(
     strict(
-      "[0, -0, 1.5, -12.5e2, 1E+3, 2e-7, 01, 1., .5, -, 1e, 0x1, 1_000, 3n]",
+      "[0, -0, 1.5, -12.5e2, 1E+3, 2e-7, 01, 1., .5, -, 1e, 0x1, 1_000, 3n, +1]",
     ),
     content=(
-      #|1|[punctuation [][number 0][punctuation ,] [number -0][punctuation ,] [number 1.5][punctuation ,] [number -12.5e2][punctuation ,] [number 1E+3][punctuation ,] [number 2e-7][punctuation ,] [invalid 01][punctuation ,] [invalid 1.][punctuation ,] [invalid .][number 5][punctuation ,] [invalid -][punctuation ,] [invalid 1e][punctuation ,] [invalid 0x1][punctuation ,] [invalid 1_000][punctuation ,] [invalid 3n][punctuation ]]
+      #|1|[punctuation [][number 0][punctuation ,] [number -0][punctuation ,] [number 1.5][punctuation ,] [number -12.5e2][punctuation ,] [number 1E+3][punctuation ,] [number 2e-7][punctuation ,] [invalid 01][punctuation ,] [invalid 1.][punctuation ,] [invalid .5][punctuation ,] [invalid -][punctuation ,] [invalid 1e][punctuation ,] [invalid 0x1][punctuation ,] [invalid 1_000][punctuation ,] [invalid 3n][punctuation ,] [invalid +1][punctuation ]]
       #|
     ),
   )
@@ -128,6 +128,20 @@ test "strings and escapes" {
     content=(
       #|1|[punctuation {][property "a][escape \"][property b"][punctuation :] [string "][escape \\][string  ][escape \/][string  ][escape \b][string  ][escape \f][string  ][escape \n][string  ][escape \r][string  ][escape \t][string  ][escape \u00e9][string  ][escape \uD83C\uDF1F][string "][punctuation ,] [property "bad"][punctuation :] [string "][invalid \x][string  ][invalid \u][string 12 ][invalid \q][string "][punctuation }]
       #|
+    ),
+  )
+}
+
+///|
+test "only JSON's whitespace separates" {
+  // A byte order mark at the start of a line, then one inside an array,
+  // and a no-break space before a colon.
+  let text = "\u{FEFF}[0,\u{FEFF}1, {\"key\"\u{A0}:1}]"
+  let tokens = @javascript.json().tokenizer().tokenize(text)[0]
+  inspect(
+    tokens.map(t => "\{t.start}-\{t.end} \{t.tag}").join(" "),
+    content=(
+      #|1-2 punctuation 2-3 number 3-4 punctuation 4-5 invalid 5-6 number 6-7 punctuation 8-9 punctuation 9-14 string 14-15 invalid 15-16 punctuation 16-17 number 17-19 punctuation
     ),
   )
 }

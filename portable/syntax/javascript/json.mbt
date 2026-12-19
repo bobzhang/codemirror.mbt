@@ -21,8 +21,17 @@ let invalid : @syntax.Tag = @syntax.Tag::new(Invalid)
 
 ///|
 fn json_space(c : UInt16) -> Bool {
-  // JSON's whitespace, plus a byte order mark.
-  c is (' ' | '\t' | '\r' | '\n' | '\u{FEFF}')
+  c is (' ' | '\t' | '\r' | '\n')
+}
+
+///|
+/// The first character at or after `from` that is not JSON whitespace.
+fn json_next(line : StringView, from : Int32) -> UInt16? {
+  let mut i = from
+  while i < line.length() && json_space(line[i]) {
+    i += 1
+  }
+  line.get(i)
 }
 
 ///|
@@ -33,12 +42,17 @@ fn json_line(line : StringView, sink : @syntax.TokenSink) -> Unit {
     let c = line[at]
     match c {
       _ if json_space(c) => at += 1
+      // A byte order mark starts a line only where it starts the file.
+      '\u{FEFF}' if at == 0 => at += 1
       '{' | '}' | '[' | ']' | ',' | ':' => {
         sink.push(at, at + 1, punctuation)
         at += 1
       }
       '"' => at = json_string(line, at, sink)
       '-' | '0'..<='9' => at = json_number(line, at, sink)
+      // Not JSON numbers, but read as one run so all of it is invalid.
+      '.' | '+' if line.get(at + 1) is Some('0'..<='9') =>
+        at = json_number(line, at, sink)
       _ if is_ident_start(c) => {
         let end = ident_end(line, at)
         let tag = if line[at:end] is ("true" | "false" | "null") {
@@ -86,7 +100,7 @@ fn json_string(
       _ => end += 1
     }
   }
-  let body = if closed && next_char(line, end) == Some(':') {
+  let body = if closed && json_next(line, end) == Some(':') {
     property
   } else {
     string

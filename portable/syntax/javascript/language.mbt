@@ -14,7 +14,14 @@ pub fn languages() -> Array[@syntax.Language] {
       json().tokenizer()
     }),
     @syntax.Language::new("jsonc", aliases=["json5"], build=_ => {
-      mode(dialect=Json).tokenizer()
+      // Named for itself, so that resolving the name again finds it.
+      let json = mode(dialect=Json)
+      @syntax.Mode::new(
+        "jsonc",
+        initial=json.initial,
+        lookahead=json.lookahead,
+        tokenize_line=json.tokenize_line,
+      ).tokenizer()
     }),
     @syntax.Language::new("jsonld", aliases=["json-ld"], build=_ => {
       mode(dialect=JsonLd).tokenizer()
