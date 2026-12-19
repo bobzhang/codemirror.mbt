@@ -5,4 +5,4 @@ import {
   "moonbit-community/unicode-data/case_mapping",
 }
 
-supported_targets = "js+native+wasm-gc"
+supported_targets = "js+native+wasm+wasm-gc"

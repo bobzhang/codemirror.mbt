@@ -42,10 +42,11 @@ jobs:
       - name: Unit tests
         run: moon test --target js
 
-      - name: Test supported packages on Native and Wasm GC
+      - name: Test supported packages on Native, Wasm GC and Wasm
         run: |
           moon test --target native
           moon test --target wasm-gc
+          (cd portable && moon test --target wasm)
 
       - name: Verify both module archives and test the packaged language library
         run: |
@@ -60,7 +61,7 @@ jobs:
           test -s moon.mod
           test -s tokenizer/tokenizer.mbt
           test -s modes/diff/diff.mbt
-          for backend in js native wasm-gc; do moon test --target "$backend"; done
+          for backend in js native wasm-gc wasm; do moon test --target "$backend"; done
 
       - name: Build
         run: moon build --target js

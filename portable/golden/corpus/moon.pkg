@@ -1,4 +1,4 @@
 // The golden samples, as a library: the golden tests and the tools that
 // record fixtures from other implementations read the same inputs.
 
-supported_targets = "js+native+wasm-gc"
+supported_targets = "js+native+wasm+wasm-gc"

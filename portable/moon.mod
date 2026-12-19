@@ -1,6 +1,6 @@
 name = "bobzhang/codemirror-lang"
 
-version = "0.2.0"
+version = "0.2.1"
 
 readme = "README.md"
 
@@ -14,7 +14,7 @@ keywords = [ "codemirror", "syntax-highlighting" ]
 
 preferred_target = "js"
 
-supported_targets = "js+native+wasm-gc"
+supported_targets = "js+native+wasm+wasm-gc"
 
 import {
   "moonbit-community/unicode-data@0.9.0",

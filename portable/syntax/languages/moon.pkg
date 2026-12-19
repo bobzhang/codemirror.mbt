@@ -97,6 +97,7 @@ import {
   "bobzhang/codemirror-lang/syntax/php",
   "bobzhang/codemirror-lang/syntax/yaml",
   "bobzhang/codemirror-lang/syntax/toml",
+  "bobzhang/codemirror-lang/syntax/moon_config",
   "bobzhang/codemirror-lang/syntax/xml",
   "bobzhang/codemirror-lang/syntax/sql",
   "bobzhang/codemirror-lang/syntax/dockerfile",
@@ -128,4 +129,4 @@ import {
   "moonbitlang/core/cmp",
 } for "test"
 
-supported_targets = "js+native+wasm-gc"
+supported_targets = "js+native+wasm+wasm-gc"

@@ -273,20 +273,17 @@ let keyword_expects : @syntax.WordMap[Expect] = @syntax.WordMap::new([
   (["let", "letrec"], BindingName),
   (["const"], ConstantName),
   (
-    [
-      "struct", "enum", "enumview", "extenum", "trait", "type", "suberror", "typealias",
-      "traitalias",
-    ],
+    ["struct", "enum", "enumview", "extenum", "trait", "type", "suberror"],
     TypeName,
   ),
   (
     [
       "and", "as", "async", "break", "catch", "continue", "declare", "defer", "derive",
-      "else", "errdefer", "extend", "extern", "fnalias", "for", "guard", "if", "impl",
-      "import", "in", "is", "lexmatch", "lexscan", "loop", "match", "mut", "nobreak",
-      "nocancel", "noraise", "package", "priv", "proof_assert", "proof_let", "pub",
-      "raise", "readonly", "return", "test", "throw", "try", "using", "var", "where",
-      "while", "with", "true", "false", "_",
+      "else", "errdefer", "extend", "extern", "for", "guard", "if", "impl", "import",
+      "in", "is", "lexmatch", "lexscan", "loop", "match", "mut", "nobreak", "nocancel",
+      "noraise", "package", "priv", "proof_assert", "proof_let", "pub", "raise",
+      "readonly", "return", "test", "throw", "try", "using", "var", "where", "while",
+      "with", "true", "false", "_",
     ],
     Nothing,
   ),
@@ -501,8 +498,9 @@ fn lex_line(
             settle()
             continue end, rest, modes
           }
+          // An exponent needs a `.`, as in the compiler: `1e3` is `1`, `e3`.
           (
-            re"^(?:0[xX][0-9a-fA-F][0-9a-fA-F_]*|0[oO][0-7][0-7_]*|0[bB][01][01_]*|[0-9][0-9_]*(?:[eE][+\-]?[0-9][0-9_]*)?)(?:UL|[ULNF])?" as s,
+            re"^(?:0[xX][0-9a-fA-F][0-9a-fA-F_]*|0[oO][0-7][0-7_]*|0[bB][01][01_]*|[0-9][0-9_]*)(?:UL|[ULNF])?" as s,
             after=rest,
           ) => {
             let end = at + s.length()

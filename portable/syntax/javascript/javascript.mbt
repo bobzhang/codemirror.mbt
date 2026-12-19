@@ -1,6 +1,8 @@
 ///|
 /// A JavaScript dialect: TypeScript adds type positions, JSON and JSON-LD
-/// are the data subsets, with object keys as properties.
+/// are the data subsets, with object keys as properties. `Json` reads JSON
+/// as JavaScript would, with comments, as for JSONC and JSON5; strict JSON
+/// is `json()`.
 #derive(Eq, Debug)
 pub(all) enum Dialect {
   JavaScript

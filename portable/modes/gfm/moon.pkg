@@ -4,4 +4,4 @@ import {
   "bobzhang/codemirror-lang/modes/markdown",
 }
 
-supported_targets = "js+native+wasm-gc"
+supported_targets = "js+native+wasm+wasm-gc"

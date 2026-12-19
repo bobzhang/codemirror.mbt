@@ -50,10 +50,10 @@ fn tag_name(tag : @syntax.Tag?) -> String {
 
 ///|
 /// Compare non-blank units, grouping differing runs by (old, new) tags.
-fn compare(language : String, source : String) -> String {
+fn compare(language : String, source : String, native? : String) -> String {
   let texts = @syntax.lines(source)
   let old = old_tags(language, source)
-  let new = new_tags(language, source)
+  let new = new_tags(native.unwrap_or(language), source)
   let groups : Map[String, (Int32, Array[String])] = Map([])
   let mut total = 0
   let mut same = 0

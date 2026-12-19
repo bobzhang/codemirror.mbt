@@ -4,4 +4,4 @@ import {
   "bobzhang/codemirror-lang/modes/htmlmixed",
 }
 
-supported_targets = "js+native+wasm-gc"
+supported_targets = "js+native+wasm+wasm-gc"

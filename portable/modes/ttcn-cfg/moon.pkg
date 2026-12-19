@@ -4,7 +4,7 @@ import {
   "bobzhang/codemirror-lang/tokenizer",
 }
 
-supported_targets = "js+native+wasm-gc"
+supported_targets = "js+native+wasm+wasm-gc"
 
 import {
   "bobzhang/codemirror-lang/modes/ttcn-cfg" @ttcn_cfg,
