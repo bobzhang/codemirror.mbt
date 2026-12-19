@@ -4,9 +4,9 @@
 // reviewed in each mode's README under `portable/syntax/<language>/`.
 
 ///|
-/// The sample `all_cases` gives `language`.
+/// The sample `@corpus.all_cases` gives `language`.
 fn lowlevel_sample(language : String) -> String {
-  for case in all_cases {
+  for case in @corpus.all_cases {
     if case.0 == language {
       return case.1
     }
