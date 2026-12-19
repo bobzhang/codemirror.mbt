@@ -26,6 +26,8 @@
   #status { font-size: 13px; color: #57606a; margin-top: 8px; min-height: 1.5em; }
   .keys { margin-top: 18px; font-size: 14px; color: #57606a; }
   kbd { font: 12px ui-monospace, monospace; background: #fff; border: 1px solid #d0d7de; border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; }
+  .seg { display: inline-flex; gap: 10px; align-items: center; }
+  .seg label:has(input:disabled) { color: #8c959f; }
   footer { margin-top: 24px; font-size: 13px; color: #57606a; }
 </style>
 </head>
@@ -33,11 +35,17 @@
 <main>
   <h1>CodeMirror 5, ported to MoonBit</h1>
   <p class="lede">The editor core, all language modes and all addons on this page are MoonBit, compiled to
-    JavaScript, behind the same <code>CodeMirror</code> API as the original.
+    JavaScript, behind the same <code>CodeMirror</code> API as the original. The <b>native</b> highlighter
+    tokenizes each line with the new portable engine, which also runs on Wasm and native backends and
+    highlights blocks in other languages, such as Markdown in a MoonBit string.
     <a href="https://github.com/bobzhang/codemirror.mbt">Source on GitHub</a> &middot;
     <a href="https://mooncakes.io/docs/bobzhang/codemirror">mooncakes.io</a></p>
   <div class="bar">
     <label>Mode <select id="mode"></select></label>
+    <span class="seg" role="radiogroup" aria-label="Highlighter">Highlighter
+      <label><input type="radio" name="hl" value="native" checked> Native</label>
+      <label><input type="radio" name="hl" value="cm"> CodeMirror 5</label>
+    </span>
     <label>Theme <select id="theme">
         <option>default</option>
         <option>3024-day</option>
@@ -124,7 +132,7 @@
 <script>
 // Each mode has one label and one editable sample.
 const samples = {
-  "text/x-moonbit": { label: "MoonBit", source: `///|
+  "text/x-moonbit": { label: "MoonBit", native: "moonbit", source: `///|
 /// A tiny expression evaluator.
 enum Expr {
   Num(Int)
@@ -159,8 +167,21 @@ test "eval" {
     #|keep "quotes" as is
   println(@json.stringify(doc))
 }
+
+///|
+/// A comment names the language of the string below it, and the native
+/// highlighter highlights the string as Markdown, fences included.
+// language = markdown
+let readme : String =
+  #|# Evaluator
+  #|
+  #|Supports **addition** and *multiplication*, see [eval](#eval).
+  #|
+  #|\`\`\`python
+  #|print(1 + 2 * 3)  # 7
+  #|\`\`\`
 ` },
-  "javascript": { label: "JavaScript", source: `// Fibonacci, with a twist
+  "javascript": { label: "JavaScript", native: "javascript", source: `// Fibonacci, with a twist
 function fib(n) {
   let [a, b] = [0, 1];
   for (let i = 0; i < n; i++) [a, b] = [b, a + b];
@@ -170,7 +191,7 @@ function fib(n) {
 const nums = Array.from({length: 10}, (_, i) => fib(i));
 console.log(\`fib: \${nums.join(", ")}\`, /\\d+/g.test("42"));
 ` },
-  "text/x-python": { label: "Python", source: `import math
+  "text/x-python": { label: "Python", native: "python", source: `import math
 
 class Circle:
     """A circle with a radius."""
@@ -183,7 +204,7 @@ class Circle:
 
 print([Circle(r).area for r in range(1, 4)])
 ` },
-  "text/x-rustsrc": { label: "Rust", source: `use std::collections::HashMap;
+  "text/x-rustsrc": { label: "Rust", native: "rust", source: `use std::collections::HashMap;
 
 fn word_counts(text: &str) -> HashMap<&str, usize> {
     let mut counts = HashMap::new();
@@ -193,7 +214,7 @@ fn word_counts(text: &str) -> HashMap<&str, usize> {
     counts
 }
 ` },
-  "text/x-go": { label: "Go", source: `package main
+  "text/x-go": { label: "Go", native: "go", source: `package main
 
 import "fmt"
 
@@ -203,7 +224,7 @@ func main() {
 \tfmt.Println("answer:", <-ch)
 }
 ` },
-  "text/x-haskell": { label: "Haskell", source: `module Main where
+  "text/x-haskell": { label: "Haskell", native: "haskell", source: `module Main where
 
 quicksort :: Ord a => [a] -> [a]
 quicksort [] = []
@@ -211,13 +232,13 @@ quicksort (p:xs) = quicksort [x | x <- xs, x < p] ++ [p] ++ quicksort [x | x <- 
 
 main = print (quicksort [3, 1, 4, 1, 5, 9, 2, 6])
 ` },
-  "text/x-ocaml": { label: "OCaml", source: `let rec fold_left f acc = function
+  "text/x-ocaml": { label: "OCaml", native: "ocaml", source: `let rec fold_left f acc = function
   | [] -> acc
   | x :: xs -> fold_left f (f acc x) xs
 
 let () = Printf.printf "%d\\n" (fold_left ( + ) 0 [1; 2; 3])
 ` },
-  "text/x-csrc": { label: "C", source: `#include <stdio.h>
+  "text/x-csrc": { label: "C", native: "c", source: `#include <stdio.h>
 
 /* Print the first few squares. */
 int main(void) {
@@ -226,7 +247,7 @@ int main(void) {
     return 0;
 }
 ` },
-  "css": { label: "CSS", source: `/* A tiny stylesheet */
+  "css": { label: "CSS", native: "css", source: `/* A tiny stylesheet */
 @media screen and (max-width: 600px) {
   body { margin: 0; }
 }
@@ -252,7 +273,7 @@ int main(void) {
   </body>
 </html>
 ` },
-  "text/x-markdown": { label: "Markdown", source: `# Markdown
+  "text/x-markdown": { label: "Markdown", native: "markdown", source: `# Markdown
 
 Some *emphasis*, **strong** text and \`code\`.
 
@@ -263,7 +284,7 @@ Some *emphasis*, **strong** text and \`code\`.
 console.log("fenced code")
 \`\`\`
 ` },
-  "text/x-sql": { label: "SQL", source: `-- Top customers
+  "text/x-sql": { label: "SQL", native: "sql", source: `-- Top customers
 SELECT c.name, SUM(o.total) AS spent
 FROM customers c
 JOIN orders o ON o.customer_id = c.id
@@ -272,7 +293,7 @@ GROUP BY c.name
 ORDER BY spent DESC
 LIMIT 10;
 ` },
-  "text/x-yaml": { label: "YAML", source: `# Service config
+  "text/x-yaml": { label: "YAML", native: "yaml", source: `# Service config
 name: demo
 replicas: 3
 env:
@@ -280,13 +301,13 @@ env:
     value: debug
 ports: [80, 443]
 ` },
-  "text/x-sh": { label: "Shell", source: `#!/bin/sh
+  "text/x-sh": { label: "Shell", native: "shell", source: `#!/bin/sh
 for f in *.txt; do
   echo "processing $f"
   wc -l "$f" | awk '{ print $1 }'
 done
 ` },
-  "text/typescript": { label: "TypeScript", source: `type Point = { x: number; y: number };
+  "text/typescript": { label: "TypeScript", native: "typescript", source: `type Point = { x: number; y: number };
 
 function midpoint(a: Point, b: Point): Point {
   return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
@@ -294,7 +315,7 @@ function midpoint(a: Point, b: Point): Point {
 
 const center = midpoint({ x: 0, y: 0 }, { x: 4, y: 6 });
 ` },
-  "text/jsx": { label: "JSX", source: `export function ReadingList({ books }) {
+  "text/jsx": { label: "JSX", native: "jsx", source: `export function ReadingList({ books }) {
   return (
     <ul>
       {books.map(book => (
@@ -343,7 +364,7 @@ tags: [hiking, maps]
 
 We followed the **blue markers** to the lake.
 ` },
-  "text/x-toml": { label: "TOML", source: `[project]
+  "text/x-toml": { label: "TOML", native: "toml", source: `[project]
 name = "field-notes"
 version = "1.2.0"
 
@@ -351,12 +372,12 @@ version = "1.2.0"
 ports = [8080, 8081]
 enabled = true
 ` },
-  "text/x-dockerfile": { label: "Dockerfile", source: `FROM httpd:2.4-alpine
+  "text/x-dockerfile": { label: "Dockerfile", native: "dockerfile", source: `FROM httpd:2.4-alpine
 
 # Serve the project's index page with Apache.
 COPY index.html /usr/local/apache2/htdocs/
 ` },
-  "application/dart": { label: "Dart", source: `class Trail {
+  "application/dart": { label: "Dart", native: "dart", source: `class Trail {
   final String name;
   const Trail(this.name);
 
@@ -377,10 +398,32 @@ const requestedMode = params.get("mode")
 const startMode = Object.keys(samples).includes(requestedMode) ? requestedMode : "text/x-moonbit"
 const startTheme = params.get("theme") || "default"
 modeSel.value = startMode
+const hlInputs = [...document.querySelectorAll('input[name="hl"]')]
+let highlighter = params.get("highlighter") == "cm" ? "cm" : "native"
+// The mode option for a sample: the native tokenizer of its language, which
+// borrows comment syntax and folding from the CodeMirror mode it replaces,
+// or the CodeMirror mode where there is no native one yet.
+function modeOption(mode) {
+  const language = samples[mode].native
+  return highlighter == "native" && language ? { name: "native", language, like: mode } : mode
+}
+function syncHighlighter() {
+  const hasNative = !!samples[modeSel.value].native
+  // Show which highlighter is in use: CodeMirror 5 when there is no native
+  // mode, though the choice of native is kept for the next sample.
+  const using = hasNative ? highlighter : "cm"
+  for (const input of hlInputs) {
+    input.checked = input.value == using
+    if (input.value == "native") {
+      input.disabled = !hasNative
+      input.parentElement.title = hasNative ? "" : "No native mode for this language yet"
+    }
+  }
+}
 
 const cm = CodeMirror(document.getElementById("editor"), {
   value: samples[startMode].source,
-  mode: startMode,
+  mode: modeOption(startMode),
   lineNumbers: true,
   indentUnit: 2,
   tabSize: 4,
@@ -413,15 +456,25 @@ function updateUrl() {
   const p = new URLSearchParams()
   if (modeSel.value != "text/x-moonbit") p.set("mode", modeSel.value)
   if (cm.getOption("theme") != "default") p.set("theme", cm.getOption("theme"))
+  if (highlighter == "cm") p.set("highlighter", "cm")
   history.replaceState(null, "", p.toString() ? "?" + p : location.pathname)
 }
 modeSel.onchange = () => {
-  cm.setOption("mode", modeSel.value)
+  cm.setOption("mode", modeOption(modeSel.value))
+  syncHighlighter()
   cm.setValue(samples[modeSel.value].source)
   cm.clearHistory()
   updateUrl()
   cm.focus()
 }
+for (const input of hlInputs) input.onchange = () => {
+  highlighter = input.value
+  cm.setOption("mode", modeOption(modeSel.value))
+  syncHighlighter()
+  updateUrl()
+  showStatus()
+}
+syncHighlighter()
 document.getElementById("theme").onchange = e => { loadTheme(e.target.value); updateUrl() }
 document.getElementById("wrap").onchange = e => cm.setOption("lineWrapping", e.target.checked)
 document.getElementById("ce").onchange = e => cm.setOption("inputStyle", e.target.checked ? "contenteditable" : "textarea")
@@ -430,7 +483,8 @@ const status = document.getElementById("status")
 function showStatus() {
   const pos = cm.getCursor(), tok = cm.getTokenAt(pos, true)
   status.textContent = "Line " + (pos.line + 1) + ", column " + (pos.ch + 1) +
-    (tok.type ? " · token: " + tok.type : "") + " · mode: " + cm.getModeAt(pos).name
+    (tok.type ? " · token: " + tok.type : "") + " · mode: " + cm.getModeAt(pos).name +
+    (cm.getModeAt(pos).name == "native" ? " (" + samples[modeSel.value].native + ")" : "")
 }
 cm.on("cursorActivity", showStatus)
 showStatus()

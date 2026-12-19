@@ -1,5 +1,7 @@
 import {
   "bobzhang/codemirror/jsapi",
+  "bobzhang/codemirror/native_mode",
+  "bobzhang/codemirror/bundle/languages",
   "bobzhang/codemirror/addon/search",
   "bobzhang/codemirror/addon/comment",
   "bobzhang/codemirror/addon/dialog",
