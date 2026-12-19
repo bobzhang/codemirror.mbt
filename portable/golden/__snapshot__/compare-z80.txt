@@ -1,0 +1,40 @@
+z80: 36 of 85 non-blank units agree, 49 differ
+
+variable+declaration -> meta: 11 units in 2 runs
+  L4:9 ".org"
+  L5:1 "#define"
+
+(gap) -> punctuation: 10 units in 10 runs
+  L1:6 ":"
+  L1:13 ","
+  L1:15 "("
+  L1:18 ")"
+  L2:14 ","
+  L3:13 ","
+  ...
+
+(gap) -> variable+declaration: 6 units in 2 runs
+  L1:1 "start"
+  L5:9 "X"
+
+(gap) -> number: 5 units in 2 runs
+  L4:14 "100h"
+  L7:17 "1"
+
+(gap) -> keyword: 4 units in 2 runs
+  L1:9 "ld"
+  L2:12 "nz"
+
+(gap) -> variable: 4 units in 1 runs
+  L2:16 "loop"
+
+(gap) -> variable+builtin: 4 units in 3 runs
+  L1:12 "a"
+  L1:16 "hl"
+  L3:12 "b"
+
+invalid -> variable+builtin: 3 units in 1 runs
+  L7:12 "ixh"
+
+(gap) -> meta: 2 units in 1 runs
+  L6:9 "db"
