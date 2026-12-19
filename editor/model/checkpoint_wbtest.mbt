@@ -54,9 +54,13 @@ impl @mode.ModeState for Sum with fn token(self, stream) {
   if text.has_prefix(">>") {
     self.mix(stream.look_ahead(5).unwrap_or("<none>"))
   }
-  if text == "EDIT" && edit_hook.val is Some(hook) {
+  if (text == "EDIT" || text == "EDIT!") && edit_hook.val is Some(hook) {
     edit_hook.val = None
     hook()
+  }
+  if text == "EDIT!" {
+    // Look ahead after the hook, on the same line.
+    self.mix(stream.look_ahead(1).unwrap_or("<none>"))
   }
   self.mix(text)
   Some("sum")
@@ -823,4 +827,26 @@ test "a query far past the end of a document starting below zero" {
     sum_of(exact_state_before(doc, cfg, 2147483647)),
     replayed(doc, cfg)[2],
   )
+}
+
+///|
+test "a linked document renumbered mid-line, then a lookahead on that line" {
+  let parent = Doc::new(
+    numbered(40, at=i => if i == 25 { Some("EDIT!") } else { None }),
+  )
+  let child = parent.linked_doc(from=20, to=35)
+  child.set_mode(sum_mode())
+  let cfg = checkpoint_config()
+  edit_hook.val = Some(() => parent.replace_range("p\nq\n", Pos::new(0, 0)))
+  let outer = sum_of(exact_state_before(child, cfg, 33))
+  assert_eq(outer, replayed(child, cfg)[12])
+}
+
+///|
+test "is_line far past the end of a document starting below zero" {
+  let doc = Doc::new("a\nb\nc", first_line=-4)
+  assert_true(!is_line(doc, 2147483647))
+  assert_true(is_line(doc, -2))
+  assert_true(!is_line(doc, -1))
+  assert_true(doc.get_line_handle(2147483647) is None)
 }

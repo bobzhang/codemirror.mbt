@@ -38,6 +38,9 @@ priv struct Context {
   /// The furthest line ahead the mode asked for, found or not, relative to
   /// this line: what the exact query's checkpoints depend on.
   mut tried_ahead : Int32
+  /// For the exact query: this line counted from the document's first, so
+  /// that lookahead follows a renumbering by a callback mid-line.
+  mut relative : Int32?
   mut base_tokens : LineStyles?
   mut base_token_pos : Int32
 }
@@ -47,7 +50,11 @@ impl @mode.LineOracle for Context with fn look_ahead(self, n) {
   if n > self.tried_ahead {
     self.tried_ahead = n
   }
-  let line = self.doc.get_line(self.line + n)
+  let at = match self.relative {
+    Some(r) => self.doc.first + r
+    None => self.line
+  }
+  let line = self.doc.get_line(at + n)
   if line is Some(_) && n > self.max_look_ahead {
     self.max_look_ahead = n
   }
@@ -83,6 +90,7 @@ fn Context::new(
     line,
     max_look_ahead: look_ahead,
     tried_ahead,
+    relative: None,
     base_tokens: None,
     base_token_pos: 0,
   }
@@ -91,6 +99,7 @@ fn Context::new(
 ///|
 fn Context::next_line(self : Context) -> Unit {
   self.line += 1
+  self.relative = self.relative.map(r => r + 1)
   if self.max_look_ahead > 0 {
     self.max_look_ahead -= 1
   }

@@ -163,8 +163,10 @@ pub fn exact_state_before(
   let mut i = start
   while i < count && i < doc.size() {
     let line = get_line(doc, doc.first + i)
-    // A callback may have renumbered the lines: look ahead from here.
+    // A callback may renumber the lines, even mid-line: look ahead from
+    // this line wherever it is then.
     context.line = doc.first + i
+    context.relative = Some(i)
     process_line(doc, cfg, line.text, context)
     if caching {
       saved.push(
