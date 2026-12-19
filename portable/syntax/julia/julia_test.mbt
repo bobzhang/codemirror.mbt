@@ -43,3 +43,47 @@ test "sample" {
     ),
   )
 }
+
+///|
+/// Whether `source` renders with `expected` on its line `line` (from 1).
+fn renders(source : String, line : Int32, expected : String) -> Bool {
+  show(source).split("\n").nth(line - 1).unwrap().contains(expected)
+}
+
+///|
+test "interpolation stops at its closing parenthesis" {
+  // A comment or string opened inside `$(...)` ends with the interpolation.
+  assert_true(renders("s = \"$(#= ) =#)\"\nx", 2, "[variable x]"))
+  assert_true(renders("s = \"$(#= )\"\nx", 2, "[variable x]"))
+  assert_true(renders("s = \"$(`a)\"\nx", 2, "[variable x]"))
+  assert_true(renders("s = \"$(r\"\\\\\")\"\nx", 2, "[variable x]"))
+}
+
+///|
+test "unicode operators are operators" {
+  assert_true(renders("a ≤ b", 1, "[operator ≤]"))
+  assert_true(renders("a≤b", 1, "[variable a][operator ≤][variable b]"))
+  assert_true(renders("√x", 1, "[operator √][variable x]"))
+  assert_true(renders("a÷b", 1, "[operator ÷]"))
+  assert_true(renders("y = π", 1, "[variable+builtin+readonly π]"))
+}
+
+///|
+test "raw strings close after an even run of backslashes" {
+  assert_true(renders("r\"\\\\\"\nx", 2, "[variable x]"))
+  assert_true(renders("raw\"C:\\dir\\\\\"\nx", 2, "[variable x]"))
+  assert_true(renders("raw\"a\\\"b\"\nx", 2, "[variable x]"))
+}
+
+///|
+test "NaN and Inf are constants" {
+  assert_true(renders("x = NaN + Inf", 1, "[variable+builtin+readonly NaN]"))
+  assert_true(renders("x = NaN + Inf", 1, "[variable+builtin+readonly Inf]"))
+}
+
+///|
+test "∂ and ∇ start names" {
+  assert_true(
+    renders("∇f = ∂x", 1, "[variable ∇f] [operator =] [variable ∂x]"),
+  )
+}

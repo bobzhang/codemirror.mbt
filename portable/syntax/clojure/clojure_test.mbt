@@ -45,3 +45,31 @@ test "sample" {
     ),
   )
 }
+
+///|
+/// Whether `source` renders with `expected` on its line `line` (from 1).
+fn renders(source : String, line : Int32, expected : String) -> Bool {
+  show(source).split("\n").nth(line - 1).unwrap().contains(expected)
+}
+
+///|
+test "strings inside discarded forms span lines" {
+  assert_true(
+    renders("#_\"hello\nworld\" x", 2, "[comment world\"] [variable x]"),
+  )
+  assert_true(
+    renders(
+      "#_(foo \"hello\nworld\") (inc x)", 2, "[comment world\")] [punctuation (]",
+    ),
+  )
+  assert_true(renders("#_#\"re\" x", 1, "[comment #_#\"re\"] [variable x]"))
+  // A symbol and the list after it are two forms.
+  assert_true(renders("#_foo(bar)", 1, "[comment #_foo][punctuation (]"))
+}
+
+///|
+test "discarded characters" {
+  assert_true(renders("#_\\( x", 1, "[comment #_\\(] [variable x]"))
+  assert_true(renders("(f #_\\a)", 1, "[comment #_\\a][punctuation )]"))
+  assert_true(renders("(f #_(g \\)) x)", 1, "[comment #_(g \\))] [variable x]"))
+}

@@ -18,7 +18,8 @@ Within a line:
 - Capitalized names are types, `type+builtin` for `Int64` and the other
   built-in types; `nothing`, `missing`, `NaN`, `Inf` and `pi` are
   `variable+readonly+builtin`; `true` and `false` are keywords; `in` and
-  `isa` are operators.
+  `isa` are operators, and so are arrows and the Mathematical Operators
+  (`≤`, `√`, `∘`), except `∂` and `∇`, which start names.
 - `@macro` is `meta`; `:symbol` is `variable+readonly`. After a value, `:`
   is the range operator and `'` the adjoint, as in CodeMirror.
 - A string macro's prefix, such as `r` in `r"..."`, is `meta`, and `r"..."`

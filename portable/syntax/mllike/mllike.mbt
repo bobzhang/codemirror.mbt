@@ -541,7 +541,10 @@ fn tokenize_line(
         continue at + 3, rest
       }
       (re"^[(][*]" as s, after=_) => {
-        let doc = line[at:] is ['(', '*', '*', c, ..] && c != ')'
+        // `(**` opens a doc comment, even at the end of a line; `(**)` and
+        // `(***` do not.
+        let doc = line[at:] is ['(', '*', '*', .. rest] &&
+          !(rest is [')' | '*', ..])
         ignore(s)
         let (end, next) = block(line, at, doc, 0, sink)
         guard next is Code else { return next }

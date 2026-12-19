@@ -43,3 +43,12 @@ test "sample" {
     ),
   )
 }
+
+///|
+test "type and data instances declare their type" {
+  assert_true(
+    show("type instance F Int = Bool").contains("[type+declaration F]"),
+  )
+  assert_true(show("data instance D Int = D").contains("[type+declaration D]"))
+  assert_true(show("type family F a").contains("[type+declaration F]"))
+}

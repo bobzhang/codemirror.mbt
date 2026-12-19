@@ -24,8 +24,9 @@ enum State {
   Code
   /// Inside a string opened by this quote.
   Text(Char)
-  /// Inside a raw string closed by this delimiter, such as `)"` or `]--'`.
-  Raw(String)
+  /// Inside a raw string closed by `bracket`, `dashes` dashes and `quote`,
+  /// such as `)"` or `]--'`.
+  Raw(bracket~ : Char, dashes~ : Int32, quote~ : Char)
 }
 
 ///|
@@ -102,6 +103,18 @@ fn quoted(
     }
   }
   (n, false)
+}
+
+///|
+/// The delimiter that closes a raw string, such as `]--'`.
+fn closer(bracket : Char, dashes : Int32, quote : Char) -> String {
+  let buffer = StringBuilder()
+  buffer.write_char(bracket)
+  for _ in 0..<dashes {
+    buffer.write_char('-')
+  }
+  buffer.write_char(quote)
+  buffer.to_string()
 }
 
 ///|
@@ -212,8 +225,8 @@ fn builtin_function(word : StringView) -> Bool {
 /// What follows a name past spaces.
 priv enum Follow {
   Call
-  /// `<-`, `<<-` or `=` and then `function`.
-  FunctionAssignment
+  /// `<-`, `<<-` or `=` and then `function`; `equals` for `=`.
+  FunctionAssignment(equals~ : Bool)
   /// `<-`, `<<-` or `=`.
   Assignment
   /// A single `=`.
@@ -225,8 +238,10 @@ priv enum Follow {
 fn follow(rest : StringView) -> Follow {
   lexmatch rest with longest {
     (re"^[ \t]*\(", after=_) => Call
-    (re"^[ \t]*(?:<<?-|=)[ \t]*(?:function|\\)[ \t]*\(", after=_) =>
-      FunctionAssignment
+    (re"^[ \t]*<<?-[ \t]*(?:function|\\)[ \t]*\(", after=_) =>
+      FunctionAssignment(equals=false)
+    (re"^[ \t]*=[ \t]*(?:function|\\)[ \t]*\(", after=_) =>
+      FunctionAssignment(equals=true)
     (re"^[ \t]*<<?-", after=_) => Assignment
     (re"^[ \t]*=[^=]", after=_) => Equals
     re"^[ \t]*=$" => Equals
@@ -247,8 +262,8 @@ fn tokenize_line(
         (end, true) => end
         _ => return state
       }
-    Raw(close) =>
-      match raw(line, 0, close, sink) {
+    Raw(bracket~, dashes~, quote~) =>
+      match raw(line, 0, closer(bracket, dashes, quote), sink) {
         (end, true) => end
         _ => return state
       }
@@ -275,17 +290,17 @@ fn tokenize_line(
         break
       }
       (re"^[rR][\"'](-*)[(\[{]" as s, after=_) => {
-        let quote = s[1:2]
-        let dashes = s[2:s.length() - 1]
-        let close = match s[s.length() - 1] {
-          '(' => ")"
-          '[' => "]"
-          _ => "}"
+        let quote = if s[1] == '"' { '"' } else { '\'' }
+        let dashes = s.length() - 3
+        let bracket = match s[s.length() - 1] {
+          '(' => ')'
+          '[' => ']'
+          _ => '}'
         }
-        let close = close + dashes.to_owned() + quote.to_owned()
         sink.push(at, at + s.length(), string)
+        let close = closer(bracket, dashes, quote)
         let (end, closed) = raw(line, at + s.length(), close, sink)
-        guard closed else { return Raw(close) }
+        guard closed else { return Raw(bracket~, dashes~, quote~) }
         continue end, line[end:]
       }
       (re"^[\"']" as q, after=_) => {
@@ -351,9 +366,10 @@ fn tokenize_line(
               _ if field => property
               _ if parameters is Some(p) && depth == p =>
                 variable.add(Declaration)
-              FunctionAssignment if depth == 0 => function.add(Declaration)
+              FunctionAssignment(_) if depth == 0 => function.add(Declaration)
               Assignment | Equals if depth == 0 => variable.add(Declaration)
-              Equals => attribute
+              // A named argument, whose value may be a function.
+              Equals | FunctionAssignment(equals=true) => attribute
               _ => variable
             }
           }

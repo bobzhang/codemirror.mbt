@@ -26,8 +26,9 @@ enum State {
   /// Inside a `#| |#` comment, this many levels deep.
   Block(Int32)
   /// Inside a datum commented out with `#;`, this many brackets deep; at
-  /// depth 0 the next datum is commented out.
-  Datum(Int32)
+  /// depth 0 the next datum is commented out. `quote` is the `"` or `|` of
+  /// a string or symbol open inside it.
+  Datum(depth~ : Int32, quote~ : UInt16?)
 }
 
 ///|
@@ -115,20 +116,20 @@ fn block(
 
 ///|
 /// Where a string or `|symbol|` that starts at `at` closes, or the end of
-/// the line.
-fn skip_quoted(line : StringView, at : Int32, quote : UInt16) -> Int32 {
+/// the line, and whether it closed there.
+fn skip_quoted(line : StringView, at : Int32, quote : UInt16) -> (Int32, Bool) {
   let n = line.length()
   let mut i = at
   while i < n {
     if line[i] == '\\' {
       i += 2
     } else if line[i] == quote {
-      return i + 1
+      return (i + 1, true)
     } else {
       i += 1
     }
   }
-  n
+  (n, false)
 }
 
 ///|
@@ -137,16 +138,44 @@ fn is_delimiter(c : UInt16) -> Bool {
 }
 
 ///|
-/// Scan a commented-out datum from `at`, `depth` brackets deep.
+/// Whether `c` may continue a symbol, as in `1+` or `2d-vec`.
+fn is_symbol_char(c : Char) -> Bool {
+  !(c is (' ' | '\t' | '(' | ')' | '[' | ']' | '"' | ';' | '\'' | '`' | ','))
+}
+
+///|
+/// Whether `token` is only datum prefixes, such as `'` or `#`, which belong
+/// to the datum after them.
+fn is_prefix(token : StringView) -> Bool {
+  token is ("#u8" | "#U8") ||
+  token.iter().all(c => c is ('#' | '\'' | '`' | ',' | '@'))
+}
+
+///|
+/// Scan a commented-out datum from `at`, `depth` brackets deep, inside the
+/// string or `|symbol|` that `quote` opened if any.
 fn datum(
   line : StringView,
   at : Int32,
   depth : Int32,
+  quote : UInt16?,
   sink : @syntax.TokenSink,
 ) -> (Int32, State) {
   let n = line.length()
   let mut depth = depth
   let mut i = at
+  if quote is Some(q) {
+    let (end, closed) = skip_quoted(line, at, q)
+    if !closed {
+      sink.push(at, n, comment)
+      return (n, Datum(depth~, quote~))
+    }
+    i = end
+    if depth == 0 {
+      sink.push(at, i, comment)
+      return (i, Code)
+    }
+  }
   while i < n {
     match line[i] {
       ' ' | '\t' if depth == 0 => i += 1
@@ -167,7 +196,12 @@ fn datum(
         }
       }
       '"' | '|' as q => {
-        i = skip_quoted(line, i + 1, q)
+        let (end, closed) = skip_quoted(line, i + 1, q)
+        if !closed {
+          sink.push(at, n, comment)
+          return (n, Datum(depth~, quote=Some(q)))
+        }
+        i = end
         if depth == 0 {
           sink.push(at, i, comment)
           return (i, Code)
@@ -175,15 +209,23 @@ fn datum(
       }
       ';' => {
         sink.push(at, n, comment)
-        return (n, Datum(depth))
+        return (n, Datum(depth~, quote=None))
       }
+      // A character such as `#\(` or `#\"`.
+      '#' if depth > 0 && i + 1 < n && line[i + 1] == '\\' => i += 3
       _ =>
         if depth == 0 {
           // An atom, or the prefix of a datum such as `'` or `#`.
-          while i < n && !is_delimiter(line[i]) {
+          let start = i
+          i = if line[i] == '#' && i + 1 < n && line[i + 1] == '\\' {
+            (i + 3).min(n)
+          } else {
+            i + 1
+          }
+          while i < n && !is_delimiter(line[i]) && line[i] != '|' {
             i += 1
           }
-          if i < n && i > at && line[i] is ('(' | '[') {
+          if i < n && is_prefix(line[start:i]) {
             continue
           }
           sink.push(at, i, comment)
@@ -194,7 +236,7 @@ fn datum(
     }
   }
   sink.push(at, n, comment)
-  (n, Datum(depth))
+  (n, Datum(depth~, quote=None))
 }
 
 ///|
@@ -256,8 +298,8 @@ fn tokenize_line(
         (end, Code) => end
         (_, next) => return next
       }
-    Datum(depth) =>
-      match datum(line, 0, depth, sink) {
+    Datum(depth~, quote~) =>
+      match datum(line, 0, depth, quote, sink) {
         (end, Code) => end
         (_, next) => return next
       }
@@ -302,7 +344,7 @@ fn tokenize_line(
       }
       (re"^#;", after=_) => {
         sink.push(at, at + 2, comment)
-        let (end, next) = datum(line, at + 2, 0, sink)
+        let (end, next) = datum(line, at + 2, 0, None, sink)
         guard next is Code else { return next }
         continue end, line[end:]
       }
@@ -349,6 +391,11 @@ fn tokenize_line(
         let end = at + s.length()
         sink.push(at, end - 1, meta)
         sink.push(end - 1, end, punctuation)
+        // A vector is a literal: its elements are data.
+        depth += 1
+        if data is None {
+          data = Some(depth)
+        }
         continue end, rest
       }
       (re"^[)\]]", after=rest) => {
@@ -385,19 +432,23 @@ fn tokenize_line(
       (
         re"^(?:#[eEiI])?#[xX](?:#[eEiI])?[+\-]?[0-9a-fA-F]+(?:/[0-9a-fA-F]+)?" as s,
         after=rest,
-      ) => {
-        let end = at + s.length()
-        sink.push(at, end, number)
-        continue end, rest
-      }
+      ) =>
+        // `1+` and `2d-vec` are symbols.
+        if !(rest is [c, ..] && is_symbol_char(c)) {
+          let end = at + s.length()
+          sink.push(at, end, number)
+          continue end, rest
+        }
       (
         re"^(?:#[eEiI])?(?:#[bBoOdD])?(?:#[eEiI])?[+\-]?(?:[0-9]+(?:/[0-9]+|\.[0-9]*)?|\.[0-9]+)(?:[eE][+\-]?[0-9]+)?" as s,
         after=rest,
-      ) => {
-        let end = at + s.length()
-        sink.push(at, end, number)
-        continue end, rest
-      }
+      ) =>
+        // `1+` and `2d-vec` are symbols.
+        if !(rest is [c, ..] && is_symbol_char(c)) {
+          let end = at + s.length()
+          sink.push(at, end, number)
+          continue end, rest
+        }
       (re"^\|[^|]*\|" as s, after=rest) => {
         let end = at + s.length()
         let tag = if quoted_symbol || data is Some(_) {

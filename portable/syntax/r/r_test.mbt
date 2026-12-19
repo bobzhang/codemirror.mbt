@@ -41,3 +41,19 @@ test "sample" {
     ),
   )
 }
+
+///|
+test "a named argument may be a function" {
+  assert_true(
+    show("lapply(xs, FUN = function(x) x)").contains("[attribute FUN]"),
+  )
+  assert_true(show("f(g = \\(x) x)").contains("[attribute g]"))
+  // Assigning a function with `<-` inside parentheses is not an argument.
+  assert_true(show("f <- function(x) x").contains("[function+declaration f]"))
+}
+
+///|
+test "raw strings with dashes" {
+  let shown = show("r <- r\"--(a )\" )-\"\nb)--\" x")
+  assert_true(shown.contains("2|[string b)--\"] [variable x]"))
+}

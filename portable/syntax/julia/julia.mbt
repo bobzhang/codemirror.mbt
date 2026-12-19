@@ -163,8 +163,9 @@ fn quoted(
   while i < n {
     let c = line[i]
     if c == '\\' && i + 1 < n {
-      // A raw string keeps its backslashes, but `\"` still escapes.
-      if !text.raw || line[i + 1] == delimiter {
+      // A raw string keeps its backslashes, but `\"` still escapes a quote
+      // and `\\` a backslash, so `raw"a\\"` closes.
+      if !text.raw || line[i + 1] == delimiter || line[i + 1] == '\\' {
         sink.push(i, i + 2, if text.raw { tag } else { escape })
         i += 2
         continue
@@ -174,7 +175,9 @@ fn quoted(
       if line[i + 1] == '(' {
         if closing_paren(line, i + 2) is Some(close) {
           sink.push(i, i + 2, escape)
-          ignore(code(line, i + 2, close, sink))
+          // The expression ends at `close`: a comment or string left open
+          // inside it ends there too.
+          ignore(code(line[:close], i + 2, close, sink))
           sink.push(close, close + 1, escape)
           i = close + 1
           continue
@@ -460,7 +463,7 @@ fn code(
         continue end, rest
       }
       (
-        re"^[a-zA-Z_\u{a1}-\u{2207}\u{2209}-\u{10ffff}][a-zA-Z0-9_!\u{a1}-\u{2207}\u{2209}-\u{10ffff}]*" as s,
+        re"^[a-zA-Z_\u{a1}-\u{ab}\u{ad}-\u{d6}\u{d8}-\u{f6}\u{f8}-\u{218f}\u{2202}\u{2207}\u{2300}-\u{10ffff}][a-zA-Z0-9_!\u{a1}-\u{ab}\u{ad}-\u{d6}\u{d8}-\u{f6}\u{f8}-\u{218f}\u{2202}\u{2207}\u{2300}-\u{10ffff}]*" as s,
         after=rest,
       ) => {
         let end = at + s.length()
@@ -499,14 +502,14 @@ fn code(
               function
             } else if after_dot {
               property
+            } else if builtin_constant(s) {
+              variable.add(Readonly).add(Builtin)
             } else if capital {
               if builtin_type(s) {
                 type_.add(Builtin)
               } else {
                 type_
               }
-            } else if builtin_constant(s) {
-              variable.add(Readonly).add(Builtin)
             } else {
               variable
             }
@@ -538,8 +541,9 @@ fn code(
         expect = Nothing
         continue at + 1, rest
       }
+      // Arrows and the Mathematical Operators block, `÷`, `×` and `¬`.
       (
-        re"^[+\-*/\\^%<>=!~&|÷≤≥≠≡≢∈∉∋∌⊆⊈⊂⊄⊊⊇⊉⊃⊅⊋∘√∛⊻⋅×∪∩.:?$]+" as s,
+        re"^[+\-*/\\^%<>=!~&|÷×¬.:?$\u{2190}-\u{21ff}\u{2200}-\u{22ff}]+" as s,
         after=rest,
       ) => {
         let end = at + s.length()

@@ -41,3 +41,44 @@ test "sample" {
     ),
   )
 }
+
+///|
+/// Whether `source` renders with `expected` on its line `line` (from 1).
+fn renders(source : String, line : Int32, expected : String) -> Bool {
+  show(source).split("\n").nth(line - 1).unwrap().contains(expected)
+}
+
+///|
+test "strings inside datum comments span lines" {
+  assert_true(
+    renders("#;\"hello\nworld\" x", 2, "[comment world\"] [variable x]"),
+  )
+  assert_true(
+    renders(
+      "#;(display \"hello\nworld\") (car xs)", 2, "[comment world\")] [punctuation (]",
+    ),
+  )
+  assert_true(renders("#;|a\nb| x", 2, "[comment b|] [variable x]"))
+}
+
+///|
+test "vectors count as brackets" {
+  assert_true(
+    renders("(let ((v #(1 2)) (x 3)) x)", 1, "[variable+declaration x]"),
+  )
+  assert_true(renders("'(#(1 2) foo bar)", 1, "[variable+readonly foo]"))
+}
+
+///|
+test "a number followed by symbol characters is a symbol" {
+  assert_true(renders("(1+ x)", 1, "[function 1+]"))
+  assert_true(renders("(f 2d-vec)", 1, "[variable 2d-vec]"))
+  assert_true(renders("(f -1/2 1.5e3)", 1, "[number -1/2] [number 1.5e3]"))
+}
+
+///|
+test "datum comments of characters and vectors" {
+  assert_true(renders("#;#\\( x", 1, "[comment #;#\\(] [variable x]"))
+  assert_true(renders("#;#u8(1 2) x", 1, "[comment #;#u8(1 2)] [variable x]"))
+  assert_true(renders("(f #;#\\a)", 1, "[comment #;#\\a][punctuation )]"))
+}

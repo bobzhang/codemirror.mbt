@@ -3,7 +3,7 @@
 `mode()` is Clojure (and ClojureScript and EDN) as a `Mode[State]`, with no
 configuration. The state is what is open at the end of a line (a string, a
 `#"..."` regular expression, or a form discarded with `#_`, with its bracket
-depth) and whether a `fn` or `defn` form still waits for its parameter
+depth and whether a string is open inside it) and whether a `fn` or `defn` form still waits for its parameter
 vector, which usually comes a line or two after the name.
 
 Within a line:

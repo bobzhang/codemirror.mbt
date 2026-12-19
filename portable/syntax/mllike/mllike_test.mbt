@@ -87,3 +87,12 @@ test "sml" {
     ),
   )
 }
+
+///|
+test "a doc comment may open at the end of a line" {
+  let shown = show(OCaml, "(**\n  Docs.\n*)\n(***)\n(**)")
+  assert_true(shown.contains("1|[comment+doc (**]"))
+  assert_true(shown.contains("3|[comment+doc *)]"))
+  assert_true(shown.contains("4|[comment (***)]"))
+  assert_true(shown.contains("5|[comment (**)]"))
+}

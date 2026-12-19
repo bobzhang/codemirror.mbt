@@ -40,8 +40,8 @@ priv enum Context {
   /// Inside a regular expression.
   Pattern
   /// Inside a form discarded with `#_`, `depth` brackets deep; at depth 0
-  /// the next form is discarded.
-  Discard(Int32)
+  /// the next form is discarded. `text` is a string open inside it.
+  Discard(depth~ : Int32, text~ : Bool)
 }
 
 ///|
@@ -106,18 +106,19 @@ fn quoted(
 }
 
 ///|
-/// Where a string that starts at `at` closes, or the end of the line.
-fn skip_string(line : StringView, at : Int32) -> Int32 {
+/// Where a string that starts at `at` closes, or the end of the line, and
+/// whether it closed there.
+fn skip_string(line : StringView, at : Int32) -> (Int32, Bool) {
   let n = line.length()
   let mut i = at
   while i < n {
     match line[i] {
       '\\' => i += 2
-      '"' => return i + 1
+      '"' => return (i + 1, true)
       _ => i += 1
     }
   }
-  n
+  (n, false)
 }
 
 ///|
@@ -126,17 +127,37 @@ fn is_delimiter(c : UInt16) -> Bool {
 }
 
 ///|
-/// Scan a discarded form from `at`, `depth` brackets deep. Returns where
-/// the code resumes and the state.
+/// Whether `token` is only reader prefixes, such as `#` or `#?`, which
+/// belong to the form after them.
+fn is_prefix(token : StringView) -> Bool {
+  token.iter().all(c => c is ('#' | '\'' | '`' | '~' | '@' | '^' | '?'))
+}
+
+///|
+/// Scan a discarded form from `at`, `depth` brackets deep, inside a string
+/// when `text`. Returns where the code resumes and what is open.
 fn discard(
   line : StringView,
   at : Int32,
   depth : Int32,
+  text : Bool,
   sink : @syntax.TokenSink,
 ) -> (Int32, Context) {
   let n = line.length()
   let mut depth = depth
   let mut i = at
+  if text {
+    let (end, closed) = skip_string(line, at)
+    if !closed {
+      sink.push(at, n, comment)
+      return (n, Discard(depth~, text=true))
+    }
+    i = end
+    if depth == 0 {
+      sink.push(at, i, comment)
+      return (i, Code)
+    }
+  }
   while i < n {
     match line[i] {
       ' ' | '\t' | ',' if depth == 0 => i += 1
@@ -158,7 +179,12 @@ fn discard(
         }
       }
       '"' => {
-        i = skip_string(line, i + 1)
+        let (end, closed) = skip_string(line, i + 1)
+        if !closed {
+          sink.push(at, n, comment)
+          return (n, Discard(depth~, text=true))
+        }
+        i = end
         if depth == 0 {
           sink.push(at, i, comment)
           return (i, Code)
@@ -166,16 +192,20 @@ fn discard(
       }
       ';' => {
         sink.push(at, n, comment)
-        return (n, Discard(depth))
+        return (n, Discard(depth~, text=false))
       }
+      // A character such as `\"` or `\(`.
+      '\\' if depth > 0 => i += 2
       _ =>
         if depth == 0 {
-          // A form without brackets, such as a symbol: to its end. The
-          // reader prefixes before a bracket belong to the same form.
+          // A form without brackets, such as a symbol or character: to its
+          // end. Reader prefixes belong to the form after them.
+          let start = i
+          i = (i + (if line[i] == '\\' { 2 } else { 1 })).min(n)
           while i < n && !is_delimiter(line[i]) {
             i += 1
           }
-          if i < n && i > at && line[i] is ('(' | '[' | '{') {
+          if i < n && is_prefix(line[start:i]) {
             continue
           }
           sink.push(at, i, comment)
@@ -186,7 +216,7 @@ fn discard(
     }
   }
   sink.push(at, n, comment)
-  (n, Discard(depth))
+  (n, Discard(depth~, text=false))
 }
 
 ///|
@@ -221,8 +251,8 @@ fn tokenize_line(
         (end, true) => end
         _ => return state
       }
-    Discard(depth) =>
-      match discard(line, 0, depth, sink) {
+    Discard(depth~, text~) =>
+      match discard(line, 0, depth, text, sink) {
         (end, Code) => end
         (_, next) => return { ..state, context: next, }
       }
@@ -265,7 +295,7 @@ fn tokenize_line(
       }
       (re"^#_", after=_) => {
         sink.push(at, at + 2, comment)
-        let (end, next) = discard(line, at + 2, 0, sink)
+        let (end, next) = discard(line, at + 2, 0, false, sink)
         guard next is Code else {
           return { context: next, parameters: pending, }
         }

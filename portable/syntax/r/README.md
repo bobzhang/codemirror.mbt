@@ -2,7 +2,7 @@
 
 `mode()` is R as a `Mode[State]`, with no configuration. The state is
 `Code`, a string with its quote, or a raw string such as `r"(...)"` with its
-closing delimiter.
+closing bracket, dash count and quote.
 
 Within a line:
 
@@ -10,7 +10,8 @@ Within a line:
   declaration: `function+declaration` when `function` or `\` follows,
   `variable+declaration` otherwise. The parameters of `function(...)` are
   `variable+declaration`.
-- `name =` inside other parentheses is a named argument (`attribute`).
+- `name =` inside other parentheses is a named argument (`attribute`), even
+  when its value is a function.
 - A name before `(` is a call, `function+builtin` for `c`, `list`, `print`
   and other base functions; `x$name` and `x@name` are `property`; `pkg::`
   is a qualifier (`meta`).

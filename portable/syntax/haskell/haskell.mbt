@@ -320,7 +320,10 @@ fn tokenize_line(
           if leading && s == "import" {
             import_line = true
           }
-          type_name = s is ("data" | "newtype" | "type" | "class")
+          // `type instance F` and `data instance D` name their type after
+          // `instance`.
+          type_name = s is ("data" | "newtype" | "type" | "class") ||
+            (type_name && s == "instance")
           binding = s is ("let" | "where")
           continue end, rest
         }

@@ -2,7 +2,8 @@
 
 `mode()` is Scheme as a `Mode[State]`, with no configuration. The state is
 `Code`, a string, a `#| |#` comment with its nesting depth, or a datum
-commented out with `#;`, with its bracket depth.
+commented out with `#;`, with its bracket depth and the quote of a string
+or `|symbol|` open inside it.
 
 Within a line:
 
@@ -15,7 +16,10 @@ Within a line:
   The parameters of `lambda` and the names a `let` binds are
   `variable+declaration`, and a named `let`'s name is a function.
 - A quoted symbol, and every symbol in a quoted list, is `variable+readonly`;
-  the quote itself is `meta`, as are `` ` ``, `,` and `,@`.
+  the quote itself is `meta`, as are `` ` ``, `,` and `,@`. The elements of
+  a `#(...)` vector are data too.
+- A number followed by symbol characters, as in `1+` or `2d-vec`, is a
+  symbol.
 - `#t` and `#f` are keywords and `#\c` is a character (`string`).
 
 ## Comparison with the CodeMirror mode
