@@ -1,0 +1,96 @@
+kotlin: 297 of 508 non-blank units agree, 211 differ
+
+(gap) -> punctuation: 54 units in 46 runs
+  L3:14 "."
+  L3:19 "."
+  L4:30 "("
+  L4:36 ":"
+  L4:44 ")"
+  L5:16 "("
+  ...
+
+variable -> function: 36 units in 6 runs
+  L14:27 "toLong"
+  L15:35 "println"
+  L15:63 "println"
+  L16:3 "listOf"
+  L16:16 "map"
+  L16:31 "forEach"
+
+type -> type+builtin: 31 units in 5 runs
+  L4:38 "Double"
+  L5:27 "String"
+  L5:44 "Int"
+  L9:10 "Comparable"
+  L10:30 "String"
+
+variable -> meta: 14 units in 3 runs
+  L2:9 "demo"
+  L3:8 "kotlin"
+  L3:15 "math"
+
+variable+declaration -> type+declaration: 14 units in 3 runs
+  L4:24 "Meters"
+  L5:12 "User"
+  L8:18 "Expr"
+
+string -> function: 11 units in 1 runs
+  L11:25 "firstOrNull"
+
+operator -> punctuation: 6 units in 5 runs
+  L9:5 "<"
+  L9:20 "<"
+  L9:22 ">>"
+  L10:29 "<"
+  L10:36 ">"
+
+string -> escape: 5 units in 4 runs
+  L11:18 "${"
+  L11:49 "}"
+  L11:55 "$"
+  L13:16 "$"
+
+variable -> type: 5 units in 5 runs
+  L9:6 "T"
+  L9:21 "T"
+  L9:32 "T"
+  L9:38 "T"
+  L9:42 "T"
+
+string -> variable: 5 units in 2 runs
+  L11:20 "args"
+  L13:17 "s"
+
+variable -> type+builtin: 5 units in 1 runs
+  L10:24 "Array"
+
+variable -> property: 4 units in 1 runs
+  L15:22 "size"
+
+variable+declaration -> function+declaration: 4 units in 1 runs
+  L10:13 "main"
+
+string -> punctuation: 3 units in 2 runs
+  L11:24 "."
+  L11:36 "()"
+
+string -> variable+readonly: 3 units in 1 runs
+  L11:56 "MAX"
+
+variable -> function+declaration: 3 units in 1 runs
+  L9:25 "max"
+
+variable+declaration -> variable+declaration+readonly: 3 units in 1 runs
+  L6:32 "MAX"
+
+string -> operator: 2 units in 1 runs
+  L11:39 "?:"
+
+(gap) -> operator: 1 units in 1 runs
+  L15:56 "."
+
+number -> operator: 1 units in 1 runs
+  L15:57 "."
+
+variable -> operator: 1 units in 1 runs
+  L3:20 "*"

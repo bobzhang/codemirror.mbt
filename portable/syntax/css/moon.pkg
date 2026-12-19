@@ -1,0 +1,6 @@
+import {
+  "bobzhang/codemirror-lang/syntax",
+  "moonbitlang/core/list",
+}
+
+supported_targets = "js+native+wasm-gc"

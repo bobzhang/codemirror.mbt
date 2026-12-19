@@ -1,0 +1,44 @@
+tcl: 49 of 113 non-blank units agree, 64 differ
+
+meta -> comment: 14 units in 1 runs
+  L9:1 "#[[ unparsed ]] #"
+
+(gap) -> punctuation: 14 units in 13 runs
+  L2:10 "{"
+  L2:14 "}"
+  L2:16 "{"
+  L3:9 "["
+  L3:15 "{"
+  L3:25 "}]"
+  ...
+
+type+builtin -> variable: 12 units in 4 runs
+  L3:16 "$a"
+  L4:7 "$x"
+  L4:27 "$x"
+  L7:10 "$::env"
+
+comment -> function: 7 units in 1 runs
+  L6:3 "comment"
+
+(gap) -> string: 6 units in 2 runs
+  L4:23 "str "
+  L10:2 "odd"
+
+comment -> string: 3 units in 3 runs
+  L4:22 """
+  L4:29 """
+  L10:1 """
+
+(gap) -> function+declaration: 3 units in 1 runs
+  L2:6 "foo"
+
+comment -> (gap): 2 units in 1 runs
+  L6:11 "*#"
+
+comment -> operator: 2 units in 2 runs
+  L3:19 "+"
+  L4:10 ">"
+
+(gap) -> variable: 1 units in 1 runs
+  L3:7 "x"

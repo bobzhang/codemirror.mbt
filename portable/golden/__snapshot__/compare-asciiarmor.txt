@@ -1,0 +1,13 @@
+asciiarmor: 30 of 94 non-blank units agree, 64 differ
+
+tag -> meta: 48 units in 2 runs
+  L1:1 "-----BEGIN PGP MESSAGE-----"
+  L7:1 "-----END PGP MESSAGE-----"
+
+variable+builtin+readonly -> property: 14 units in 2 runs
+  L2:1 "Version"
+  L3:1 "Comment"
+
+variable+builtin+readonly -> punctuation: 2 units in 2 runs
+  L2:8 ":"
+  L3:8 ":"

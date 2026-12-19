@@ -1,0 +1,121 @@
+objective-c++: 474 of 959 non-blank units agree, 485 differ
+
+(gap) -> punctuation: 121 units in 101 runs
+  L3:19 ":"
+  L4:11 "("
+  L4:21 ","
+  L4:27 ")"
+  L4:43 ";"
+  L5:3 "("
+  ...
+
+variable -> type: 77 units in 16 runs
+  L3:21 "NSObject"
+  L3:31 "NSCopying"
+  L4:29 "NSString"
+  L5:31 "NSString"
+  L9:31 "NSString"
+  L17:5 "NSArray"
+  ...
+
+type -> type+builtin: 56 units in 12 runs
+  L5:4 "instancetype"
+  L6:4 "void"
+  L9:4 "instancetype"
+  L13:4 "void"
+  L15:1 "int"
+  L15:10 "void"
+  ...
+
+variable -> function+declaration: 46 units in 6 runs
+  L5:17 "initWithName"
+  L6:9 "sayHello"
+  L9:17 "initWithName"
+  L13:9 "sayHello"
+  L30:12 "Box"
+  L32:18 "get"
+
+variable -> variable+declaration: 44 units in 15 runs
+  L4:39 "name"
+  L5:42 "name"
+  L9:42 "name"
+  L17:14 "a"
+  L18:19 "d"
+  L19:8 "block"
+  ...
+
+meta -> string: 33 units in 2 runs
+  L2:9 "<Foundation/Foundation.h>"
+  L25:10 "<vector>"
+
+variable+declaration -> type+declaration: 15 units in 3 runs
+  L3:12 "Person"
+  L8:17 "Person"
+  L28:7 "Box"
+
+keyword -> variable+builtin: 13 units in 3 runs
+  L10:8 "self"
+  L10:16 "super"
+  L11:10 "self"
+
+variable -> keyword: 12 units in 2 runs
+  L17:31 "YES"
+  L41:70 "co_return"
+
+variable -> function: 11 units in 3 runs
+  L10:22 "init"
+  L30:44 "move"
+  L31:12 "Box"
+
+operator -> punctuation: 8 units in 8 runs
+  L3:30 "<"
+  L3:40 ">"
+  L27:10 "<"
+  L27:40 ">"
+  L28:30 "<"
+  L28:32 ">"
+  ...
+
+variable+declaration -> function+declaration: 8 units in 2 runs
+  L15:5 "main"
+  L41:5 "main"
+
+variable -> punctuation: 7 units in 5 runs
+  L17:18 "@"
+  L17:30 "@"
+  L18:23 "@"
+  L30:42 "::"
+  L41:17 "::"
+
+variable -> meta: 6 units in 2 runs
+  L30:39 "std"
+  L41:14 "std"
+
+variable -> function+builtin: 5 units in 1 runs
+  L13:20 "NSLog"
+
+variable -> number: 4 units in 2 runs
+  L17:20 "@1"
+  L17:24 "@2"
+
+variable -> string: 4 units in 4 runs
+  L13:26 "@"
+  L13:43 "@"
+  L18:25 "@"
+  L18:31 "@"
+
+keyword -> function: 4 units in 1 runs
+  L10:46 "copy"
+
+variable+declaration -> meta: 4 units in 1 runs
+  L26:11 "demo"
+
+type -> meta: 3 units in 1 runs
+  L27:23 "std"
+
+type -> punctuation: 2 units in 1 runs
+  L27:26 "::"
+
+variable -> operator: 2 units in 2 runs
+  L19:16 "^"
+  L31:11 "~"

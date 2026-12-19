@@ -1,0 +1,76 @@
+swift: 401 of 618 non-blank units agree, 217 differ
+
+variable -> type: 62 units in 13 runs
+  L5:21 "T"
+  L5:24 "Numeric"
+  L5:34 "Equatable"
+  L6:10 "T"
+  L6:16 "T"
+  L7:23 "Point"
+  ...
+
+variable -> type+builtin: 32 units in 6 runs
+  L10:28 "Double"
+  L11:31 "Error"
+  L13:23 "Double"
+  L14:13 "Double"
+  L15:12 "Double"
+  L23:29 "Int"
+
+variable+declaration -> type+declaration: 22 units in 4 runs
+  L5:15 "Point"
+  L10:10 "Shape"
+  L11:6 "Result"
+  L12:13 "Circle"
+
+variable -> function: 19 units in 3 runs
+  L11:45 "success"
+  L11:63 "failure"
+  L25:1 "print"
+
+comment -> comment+doc: 13 units in 1 runs
+  L3:1 "/// Doc comment"
+
+attribute -> meta: 10 units in 1 runs
+  L4:1 "@available"
+
+variable+declaration -> meta: 10 units in 1 runs
+  L2:8 "Foundation"
+
+type+builtin -> meta: 9 units in 2 runs
+  L24:1 "#if"
+  L26:1 "#endif"
+
+property -> function: 8 units in 2 runs
+  L23:51 "sleep"
+  L23:88 "map"
+
+variable+declaration -> function+declaration: 7 units in 2 runs
+  L8:17 "move"
+  L23:6 "run"
+
+string -> escape: 5 units in 3 runs
+  L18:16 "\("
+  L18:19 ")"
+  L18:26 "\n"
+
+variable -> variable+readonly: 5 units in 1 runs
+  L24:5 "DEBUG"
+
+operator -> punctuation: 4 units in 4 runs
+  L5:20 "<"
+  L5:31 ">"
+  L11:12 "<"
+  L11:36 ">"
+
+property -> punctuation: 4 units in 4 runs
+  L14:22 "."
+  L15:59 "."
+  L23:50 "."
+  L23:87 "."
+
+variable+builtin+readonly -> variable+builtin: 4 units in 1 runs
+  L15:55 "self"
+
+variable+builtin+readonly -> keyword: 3 units in 1 runs
+  L15:48 "nil"

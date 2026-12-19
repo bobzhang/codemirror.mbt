@@ -1,0 +1,22 @@
+fortran: 107 of 130 non-blank units agree, 23 differ
+
+(gap) -> punctuation: 8 units in 8 runs
+  L5:7 "("
+  L5:9 ")"
+  L6:6 "("
+  L6:27 ")"
+  L7:12 ","
+  L7:21 ","
+  ...
+
+variable -> variable+declaration: 7 units in 3 runs
+  L2:9 "hello"
+  L4:14 "i"
+  L5:14 "x"
+
+operator -> punctuation: 4 units in 2 runs
+  L4:11 "::"
+  L5:11 "::"
+
+type+builtin -> function+builtin: 4 units in 1 runs
+  L9:8 "sqrt"

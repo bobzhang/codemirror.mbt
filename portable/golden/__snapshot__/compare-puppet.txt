@@ -1,0 +1,35 @@
+puppet: 141 of 211 non-blank units agree, 70 differ
+
+tag -> property: 13 units in 2 runs
+  L5:5 "ensure"
+  L8:5 "content"
+
+(gap) -> type+declaration: 13 units in 1 runs
+  L2:7 "apache::vhost"
+
+(gap) -> punctuation: 12 units in 11 runs
+  L2:21 "("
+  L2:32 ")"
+  L4:20 ":"
+  L5:22 ","
+  L7:29 ":"
+  L8:24 "("
+  ...
+
+variable+declaration -> function: 8 units in 1 runs
+  L8:16 "template"
+
+type -> regexp: 7 units in 1 runs
+  L12:23 "/regex/"
+
+variable+declaration -> type+builtin: 7 units in 1 runs
+  L12:3 "Service"
+
+variable+declaration -> type: 6 units in 1 runs
+  L3:11 "apache"
+
+(gap) -> meta: 2 units in 1 runs
+  L10:3 "@@"
+
+(gap) -> operator: 2 units in 1 runs
+  L12:20 "->"

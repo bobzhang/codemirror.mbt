@@ -1,0 +1,80 @@
+stex: 303 of 476 non-blank units agree, 173 differ
+
+variable+builtin+readonly -> type: 48 units in 6 runs
+  L5:8 "document"
+  L12:8 "equation"
+  L14:6 "equation"
+  L15:8 "verbatim"
+  L17:6 "verbatim"
+  L19:6 "document"
+
+tag -> keyword: 30 units in 6 runs
+  L5:1 "\begin"
+  L12:1 "\begin"
+  L14:1 "\end"
+  L15:1 "\begin"
+  L17:1 "\end"
+  L19:1 "\end"
+
+variable+builtin+readonly -> string: 14 units in 2 runs
+  L2:22 "article"
+  L3:13 "amsmath"
+
+variable+builtin+readonly -> variable: 14 units in 2 runs
+  L9:50 "sec:intro"
+  L9:71 "knuth"
+
+(gap) -> string: 12 units in 2 runs
+  L16:1 "raw "
+  L16:11 "not parsed"
+
+(gap) -> operator: 10 units in 10 runs
+  L10:18 "+"
+  L10:24 "="
+  L11:21 "-"
+  L11:29 "="
+  L13:8 "="
+  L13:14 "_"
+  ...
+
+(gap) -> variable: 9 units in 9 runs
+  L13:3 "f"
+  L13:5 "x"
+  L13:16 "n"
+  L13:22 "N"
+  L13:25 "a"
+  L13:27 "n"
+  ...
+
+variable+builtin+readonly -> variable+declaration: 9 units in 1 runs
+  L8:23 "sec:intro"
+
+tag -> escape: 8 units in 4 runs
+  L11:24 "\,"
+  L18:9 "\%"
+  L18:24 "\{"
+  L18:34 "\}"
+
+tag -> string: 5 units in 1 runs
+  L16:5 "\text"
+
+tag -> operator: 5 units in 5 runs
+  L10:15 "^"
+  L10:21 "_"
+  L11:8 "_"
+  L11:10 "^"
+  L11:19 "^"
+
+variable+builtin+readonly -> attribute: 4 units in 1 runs
+  L2:16 "11pt"
+
+(gap) -> punctuation: 2 units in 2 runs
+  L13:4 "("
+  L13:6 ")"
+
+punctuation -> string: 2 units in 2 runs
+  L16:10 "{"
+  L16:21 "}"
+
+(gap) -> number: 1 units in 1 runs
+  L13:18 "0"

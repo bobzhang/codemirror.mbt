@@ -1,0 +1,646 @@
+sql: 329 of 636 non-blank units agree, 307 differ
+
+(gap) -> variable: 226 units in 57 runs
+  L4:14 "IF"
+  L4:21 "EXISTS"
+  L4:28 "users"
+  L5:3 "id"
+  L5:14 "PRIMARY"
+  L5:22 "KEY"
+  ...
+
+type -> type+builtin: 30 units in 4 runs
+  L5:6 "INTEGER"
+  L6:8 "VARCHAR"
+  L7:9 "DECIMAL"
+  L8:14 "TIMESTAMP"
+
+variable -> property: 29 units in 8 runs
+  L11:10 "id"
+  L11:35 "total"
+  L12:27 "user_id"
+  L12:39 "id"
+  L13:11 "name"
+  L13:32 "score"
+  ...
+
+variable -> punctuation: 8 units in 8 runs
+  L11:9 "."
+  L11:34 "."
+  L12:26 "."
+  L12:38 "."
+  L13:10 "."
+  L13:31 "."
+  ...
+
+variable+builtin+readonly -> keyword: 8 units in 2 runs
+  L6:25 "NULL"
+  L18:49 "NULL"
+
+(gap) -> function: 4 units in 2 runs
+  L11:29 "MAX"
+  L16:16 "t"
+
+string -> escape: 2 units in 1 runs
+  L10:43 "''"
+
+mysql: 421 of 636 non-blank units agree, 215 differ
+
+(gap) -> variable: 137 units in 41 runs
+  L4:28 "users"
+  L5:3 "id"
+  L5:26 "AUTOINCREMENT"
+  L6:3 "name"
+  L7:3 "score"
+  L7:31 "score"
+  ...
+
+type -> type+builtin: 30 units in 4 runs
+  L5:6 "INTEGER"
+  L6:8 "VARCHAR"
+  L7:9 "DECIMAL"
+  L8:14 "TIMESTAMP"
+
+variable -> property: 29 units in 8 runs
+  L11:10 "id"
+  L11:35 "total"
+  L12:27 "user_id"
+  L12:39 "id"
+  L13:11 "name"
+  L13:32 "score"
+  ...
+
+variable -> punctuation: 8 units in 8 runs
+  L11:9 "."
+  L11:34 "."
+  L12:26 "."
+  L12:38 "."
+  L13:10 "."
+  L13:31 "."
+  ...
+
+variable+builtin+readonly -> keyword: 8 units in 2 runs
+  L6:25 "NULL"
+  L18:49 "NULL"
+
+string -> escape: 2 units in 1 runs
+  L10:43 "''"
+
+(gap) -> function: 1 units in 1 runs
+  L16:16 "t"
+
+mariadb: 421 of 636 non-blank units agree, 215 differ
+
+(gap) -> variable: 137 units in 41 runs
+  L4:28 "users"
+  L5:3 "id"
+  L5:26 "AUTOINCREMENT"
+  L6:3 "name"
+  L7:3 "score"
+  L7:31 "score"
+  ...
+
+type -> type+builtin: 30 units in 4 runs
+  L5:6 "INTEGER"
+  L6:8 "VARCHAR"
+  L7:9 "DECIMAL"
+  L8:14 "TIMESTAMP"
+
+variable -> property: 29 units in 8 runs
+  L11:10 "id"
+  L11:35 "total"
+  L12:27 "user_id"
+  L12:39 "id"
+  L13:11 "name"
+  L13:32 "score"
+  ...
+
+variable -> punctuation: 8 units in 8 runs
+  L11:9 "."
+  L11:34 "."
+  L12:26 "."
+  L12:38 "."
+  L13:10 "."
+  L13:31 "."
+  ...
+
+variable+builtin+readonly -> keyword: 8 units in 2 runs
+  L6:25 "NULL"
+  L18:49 "NULL"
+
+string -> escape: 2 units in 1 runs
+  L10:43 "''"
+
+(gap) -> function: 1 units in 1 runs
+  L16:16 "t"
+
+sqlite: 411 of 636 non-blank units agree, 225 differ
+
+(gap) -> variable: 127 units in 41 runs
+  L4:28 "users"
+  L5:3 "id"
+  L6:3 "name"
+  L7:3 "score"
+  L7:31 "score"
+  L8:3 "created_at"
+  ...
+
+type -> type+builtin: 30 units in 4 runs
+  L5:6 "INTEGER"
+  L6:8 "VARCHAR"
+  L7:9 "DECIMAL"
+  L8:14 "TIMESTAMP"
+
+variable -> property: 29 units in 8 runs
+  L11:10 "id"
+  L11:35 "total"
+  L12:27 "user_id"
+  L12:39 "id"
+  L13:11 "name"
+  L13:32 "score"
+  ...
+
+variable+builtin+readonly -> keyword: 25 units in 3 runs
+  L6:25 "NULL"
+  L8:32 "CURRENT_TIMESTAMP"
+  L18:49 "NULL"
+
+variable -> punctuation: 8 units in 8 runs
+  L11:9 "."
+  L11:34 "."
+  L12:26 "."
+  L12:38 "."
+  L13:10 "."
+  L13:31 "."
+  ...
+
+(gap) -> function: 4 units in 2 runs
+  L11:29 "MAX"
+  L16:16 "t"
+
+string -> escape: 2 units in 1 runs
+  L10:43 "''"
+
+postgres: 436 of 636 non-blank units agree, 200 differ
+
+(gap) -> variable: 123 units in 34 runs
+  L4:28 "users"
+  L5:26 "AUTOINCREMENT"
+  L7:3 "score"
+  L7:31 "score"
+  L8:3 "created_at"
+  L10:13 "users"
+  ...
+
+type -> type+builtin: 30 units in 4 runs
+  L5:6 "INTEGER"
+  L6:8 "VARCHAR"
+  L7:9 "DECIMAL"
+  L8:14 "TIMESTAMP"
+
+variable -> property: 29 units in 8 runs
+  L11:10 "id"
+  L11:35 "total"
+  L12:27 "user_id"
+  L12:39 "id"
+  L13:11 "name"
+  L13:32 "score"
+  ...
+
+variable -> punctuation: 8 units in 8 runs
+  L11:9 "."
+  L11:34 "."
+  L12:26 "."
+  L12:38 "."
+  L13:10 "."
+  L13:31 "."
+  ...
+
+variable+builtin+readonly -> keyword: 8 units in 2 runs
+  L6:25 "NULL"
+  L18:49 "NULL"
+
+string -> escape: 2 units in 1 runs
+  L10:43 "''"
+
+mssql: 293 of 636 non-blank units agree, 343 differ
+
+(gap) -> variable: 209 units in 52 runs
+  L4:28 "users"
+  L5:3 "id"
+  L5:6 "INTEGER"
+  L5:26 "AUTOINCREMENT"
+  L6:3 "name"
+  L6:30 "DEFAULT"
+  ...
+
+variable+builtin+readonly -> keyword: 58 units in 17 runs
+  L4:17 "NOT"
+  L4:21 "EXISTS"
+  L6:21 "NOT"
+  L6:25 "NULL"
+  L12:3 "LEFT"
+  L12:8 "JOIN"
+  ...
+
+type -> type+builtin: 33 units in 5 runs
+  L4:8 "TABLE"
+  L6:8 "VARCHAR"
+  L7:9 "DECIMAL"
+  L8:14 "TIMESTAMP"
+  L18:21 "table"
+
+variable -> property: 29 units in 8 runs
+  L11:10 "id"
+  L11:35 "total"
+  L12:27 "user_id"
+  L12:39 "id"
+  L13:11 "name"
+  L13:32 "score"
+  ...
+
+variable -> punctuation: 8 units in 8 runs
+  L11:9 "."
+  L11:34 "."
+  L12:26 "."
+  L12:38 "."
+  L13:10 "."
+  L13:31 "."
+  ...
+
+(gap) -> function: 4 units in 2 runs
+  L11:29 "MAX"
+  L16:16 "t"
+
+string -> escape: 2 units in 1 runs
+  L10:43 "''"
+
+plsql: 373 of 636 non-blank units agree, 263 differ
+
+(gap) -> variable: 184 units in 49 runs
+  L4:28 "users"
+  L5:3 "id"
+  L5:26 "AUTOINCREMENT"
+  L6:3 "name"
+  L7:3 "score"
+  L7:31 "score"
+  ...
+
+variable -> property: 29 units in 8 runs
+  L11:10 "id"
+  L11:35 "total"
+  L12:27 "user_id"
+  L12:39 "id"
+  L13:11 "name"
+  L13:32 "score"
+  ...
+
+type -> type+builtin: 22 units in 4 runs
+  L5:6 "INTEGER"
+  L6:8 "VARCHAR"
+  L11:14 "COUNT"
+  L11:29 "MAX"
+
+(gap) -> type+builtin: 9 units in 1 runs
+  L8:14 "TIMESTAMP"
+
+variable -> punctuation: 8 units in 8 runs
+  L11:9 "."
+  L11:34 "."
+  L12:26 "."
+  L12:38 "."
+  L13:10 "."
+  L13:31 "."
+  ...
+
+variable+builtin+readonly -> keyword: 8 units in 2 runs
+  L6:25 "NULL"
+  L18:49 "NULL"
+
+string -> escape: 2 units in 1 runs
+  L10:43 "''"
+
+(gap) -> function: 1 units in 1 runs
+  L16:16 "t"
+
+hive: 374 of 636 non-blank units agree, 262 differ
+
+(gap) -> variable: 190 units in 51 runs
+  L4:28 "users"
+  L5:3 "id"
+  L5:6 "INTEGER"
+  L5:14 "PRIMARY"
+  L5:22 "KEY"
+  L5:26 "AUTOINCREMENT"
+  ...
+
+variable -> property: 29 units in 8 runs
+  L11:10 "id"
+  L11:35 "total"
+  L12:27 "user_id"
+  L12:39 "id"
+  L13:11 "name"
+  L13:32 "score"
+  ...
+
+type -> type+builtin: 16 units in 2 runs
+  L6:8 "VARCHAR"
+  L8:14 "TIMESTAMP"
+
+(gap) -> function: 9 units in 3 runs
+  L11:14 "COUNT"
+  L11:29 "MAX"
+  L16:16 "t"
+
+variable -> punctuation: 8 units in 8 runs
+  L11:9 "."
+  L11:34 "."
+  L12:26 "."
+  L12:38 "."
+  L13:10 "."
+  L13:31 "."
+  ...
+
+variable+builtin+readonly -> keyword: 8 units in 2 runs
+  L6:25 "NULL"
+  L18:49 "NULL"
+
+string -> escape: 2 units in 1 runs
+  L10:43 "''"
+
+cassandra: 330 of 636 non-blank units agree, 306 differ
+
+(gap) -> variable: 240 units in 62 runs
+  L5:3 "id"
+  L5:6 "INTEGER"
+  L5:26 "AUTOINCREMENT"
+  L6:3 "name"
+  L6:25 "NULL"
+  L6:30 "DEFAULT"
+  ...
+
+variable -> property: 29 units in 8 runs
+  L11:10 "id"
+  L11:35 "total"
+  L12:27 "user_id"
+  L12:39 "id"
+  L13:11 "name"
+  L13:32 "score"
+  ...
+
+type -> type+builtin: 23 units in 3 runs
+  L6:8 "VARCHAR"
+  L7:9 "DECIMAL"
+  L8:14 "TIMESTAMP"
+
+variable -> punctuation: 8 units in 8 runs
+  L11:9 "."
+  L11:34 "."
+  L12:26 "."
+  L12:38 "."
+  L13:10 "."
+  L13:31 "."
+  ...
+
+(gap) -> function: 4 units in 2 runs
+  L11:29 "MAX"
+  L16:16 "t"
+
+string -> escape: 2 units in 1 runs
+  L10:43 "''"
+
+gql: 230 of 636 non-blank units agree, 406 differ
+
+(gap) -> variable: 317 units in 79 runs
+  L4:1 "CREATE"
+  L4:8 "TABLE"
+  L4:14 "IF"
+  L4:17 "NOT"
+  L4:21 "EXISTS"
+  L4:28 "users"
+  ...
+
+variable -> property: 29 units in 8 runs
+  L11:10 "id"
+  L11:35 "total"
+  L12:27 "user_id"
+  L12:39 "id"
+  L13:11 "name"
+  L13:32 "score"
+  ...
+
+(gap) -> function: 23 units in 5 runs
+  L6:8 "VARCHAR"
+  L7:9 "DECIMAL"
+  L11:14 "COUNT"
+  L11:29 "MAX"
+  L16:16 "t"
+
+type -> type+builtin: 18 units in 4 runs
+  L5:6 "INTEGER"
+  L5:22 "KEY"
+  L6:25 "NULL"
+  L18:49 "NULL"
+
+(gap) -> type+builtin: 9 units in 1 runs
+  L8:14 "TIMESTAMP"
+
+variable -> punctuation: 8 units in 8 runs
+  L11:9 "."
+  L11:34 "."
+  L12:26 "."
+  L12:38 "."
+  L13:10 "."
+  L13:31 "."
+  ...
+
+string -> escape: 2 units in 1 runs
+  L10:43 "''"
+
+greenplum: 411 of 636 non-blank units agree, 225 differ
+
+(gap) -> variable: 135 units in 42 runs
+  L4:28 "users"
+  L5:3 "id"
+  L5:26 "AUTOINCREMENT"
+  L7:3 "score"
+  L7:31 "score"
+  L8:3 "created_at"
+  ...
+
+type -> type+builtin: 34 units in 5 runs
+  L5:6 "INTEGER"
+  L6:8 "VARCHAR"
+  L7:9 "DECIMAL"
+  L8:14 "TIMESTAMP"
+  L16:1 "WITH"
+
+variable -> property: 29 units in 8 runs
+  L11:10 "id"
+  L11:35 "total"
+  L12:27 "user_id"
+  L12:39 "id"
+  L13:11 "name"
+  L13:32 "score"
+  ...
+
+(gap) -> function: 9 units in 3 runs
+  L11:14 "COUNT"
+  L11:29 "MAX"
+  L16:16 "t"
+
+variable -> punctuation: 8 units in 8 runs
+  L11:9 "."
+  L11:34 "."
+  L12:26 "."
+  L12:38 "."
+  L13:10 "."
+  L13:31 "."
+  ...
+
+variable+builtin+readonly -> keyword: 8 units in 2 runs
+  L6:25 "NULL"
+  L18:49 "NULL"
+
+string -> escape: 2 units in 1 runs
+  L10:43 "''"
+
+sparksql: 298 of 636 non-blank units agree, 338 differ
+
+(gap) -> variable: 195 units in 52 runs
+  L4:28 "users"
+  L5:3 "id"
+  L5:6 "INTEGER"
+  L5:14 "PRIMARY"
+  L5:22 "KEY"
+  L5:26 "AUTOINCREMENT"
+  ...
+
+type -> type+builtin: 88 units in 19 runs
+  L4:14 "IF"
+  L4:17 "NOT"
+  L4:21 "EXISTS"
+  L6:21 "NOT"
+  L7:9 "DECIMAL"
+  L8:14 "TIMESTAMP"
+  ...
+
+variable -> property: 29 units in 8 runs
+  L11:10 "id"
+  L11:35 "total"
+  L12:27 "user_id"
+  L12:39 "id"
+  L13:11 "name"
+  L13:32 "score"
+  ...
+
+(gap) -> function: 8 units in 2 runs
+  L6:8 "VARCHAR"
+  L16:16 "t"
+
+variable -> punctuation: 8 units in 8 runs
+  L11:9 "."
+  L11:34 "."
+  L12:26 "."
+  L12:38 "."
+  L13:10 "."
+  L13:31 "."
+  ...
+
+variable+builtin+readonly -> keyword: 8 units in 2 runs
+  L6:25 "NULL"
+  L18:49 "NULL"
+
+string -> escape: 2 units in 1 runs
+  L10:43 "''"
+
+esper: 360 of 636 non-blank units agree, 276 differ
+
+(gap) -> variable: 214 units in 56 runs
+  L4:14 "IF"
+  L4:28 "users"
+  L5:3 "id"
+  L5:6 "INTEGER"
+  L5:14 "PRIMARY"
+  L5:22 "KEY"
+  ...
+
+variable -> property: 29 units in 8 runs
+  L11:10 "id"
+  L11:35 "total"
+  L12:27 "user_id"
+  L12:39 "id"
+  L13:11 "name"
+  L13:32 "score"
+  ...
+
+(gap) -> function: 15 units in 3 runs
+  L6:8 "VARCHAR"
+  L7:9 "DECIMAL"
+  L16:16 "t"
+
+variable -> punctuation: 8 units in 8 runs
+  L11:9 "."
+  L11:34 "."
+  L12:26 "."
+  L12:38 "."
+  L13:10 "."
+  L13:31 "."
+  ...
+
+variable+builtin+readonly -> keyword: 8 units in 2 runs
+  L6:25 "NULL"
+  L18:49 "NULL"
+
+string -> escape: 2 units in 1 runs
+  L10:43 "''"
+
+trino: 397 of 636 non-blank units agree, 239 differ
+
+(gap) -> variable: 159 units in 47 runs
+  L4:28 "users"
+  L5:3 "id"
+  L5:14 "PRIMARY"
+  L5:26 "AUTOINCREMENT"
+  L6:3 "name"
+  L7:3 "score"
+  ...
+
+type -> type+builtin: 30 units in 4 runs
+  L5:6 "INTEGER"
+  L6:8 "VARCHAR"
+  L7:9 "DECIMAL"
+  L8:14 "TIMESTAMP"
+
+variable -> property: 29 units in 8 runs
+  L11:10 "id"
+  L11:35 "total"
+  L12:27 "user_id"
+  L12:39 "id"
+  L13:11 "name"
+  L13:32 "score"
+  ...
+
+variable -> punctuation: 8 units in 8 runs
+  L11:9 "."
+  L11:34 "."
+  L12:26 "."
+  L12:38 "."
+  L13:10 "."
+  L13:31 "."
+  ...
+
+variable+builtin+readonly -> keyword: 8 units in 2 runs
+  L6:25 "NULL"
+  L18:49 "NULL"
+
+string -> escape: 2 units in 1 runs
+  L10:43 "''"
+
+operator -> punctuation: 2 units in 2 runs
+  L18:34 "["
+  L18:44 "]"
+
+(gap) -> function: 1 units in 1 runs
+  L16:16 "t"
+

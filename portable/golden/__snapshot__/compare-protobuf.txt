@@ -1,0 +1,44 @@
+protobuf: 96 of 162 non-blank units agree, 66 differ
+
+keyword -> type+builtin: 22 units in 4 runs
+  L4:12 "int32"
+  L5:12 "string"
+  L6:12 "double"
+  L7:3 "bytes"
+
+(gap) -> punctuation: 16 units in 14 runs
+  L1:18 ";"
+  L3:13 "{"
+  L4:25 "["
+  L4:41 "];"
+  L5:27 ";"
+  L6:29 ";"
+  ...
+
+variable -> property+declaration: 8 units in 4 runs
+  L4:18 "id"
+  L5:19 "name"
+  L6:19 "v"
+  L7:9 "b"
+
+variable -> type: 6 units in 2 runs
+  L9:21 "Foo"
+  L9:35 "Foo"
+
+(gap) -> operator: 6 units in 6 runs
+  L1:8 "="
+  L4:21 "="
+  L4:34 "="
+  L5:24 "="
+  L6:21 "="
+  L7:11 "="
+
+variable -> type+declaration: 4 units in 2 runs
+  L3:9 "Foo"
+  L9:9 "S"
+
+variable -> function+declaration: 3 units in 1 runs
+  L9:17 "Get"
+
+number -> operator: 1 units in 1 runs
+  L4:36 "-"
