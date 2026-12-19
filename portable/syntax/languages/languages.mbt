@@ -4,6 +4,23 @@ fn canonical(name : String) -> String? {
     "moonbit" | "mbt" => Some("moonbit")
     "markdown" | "md" => Some("markdown")
     "gfm" => Some("gfm")
+    "nginx" => Some("nginx")
+    "cmake" => Some("cmake")
+    "http" => Some("http")
+    "puppet" | "pp" => Some("puppet")
+    "rpm" | "rpm-spec" | "spec" => Some("rpm")
+    "rpm-changes" => Some("rpm-changes")
+    "sieve" | "siv" => Some("sieve")
+    "asterisk" => Some("asterisk")
+    "tcl" => Some("tcl")
+    "gherkin" | "feature" => Some("gherkin")
+    "ntriples" | "n-triples" | "nt" => Some("ntriples")
+    "turtle" | "ttl" => Some("turtle")
+    "sparql" | "rq" => Some("sparql")
+    "cypher" | "cyp" => Some("cypher")
+    "pig" => Some("pig")
+    "q" => Some("q")
+    "solr" => Some("solr")
     "clike" | "c" | "h" => Some("c")
     "cpp" | "c++" | "cc" | "cxx" | "hpp" => Some("cpp")
     "java" => Some("java")
@@ -81,6 +98,23 @@ pub fn tokenizer(name : String) -> @syntax.Tokenizer? {
     "perl" => @perl.mode().tokenizer()
     "php" => @php.mode().tokenizer()
     "markdown" => @markdown.mode(resolve=tokenizer).tokenizer()
+    "nginx" => @nginx.mode().tokenizer()
+    "cmake" => @cmake.mode().tokenizer()
+    "http" => @http.mode().tokenizer()
+    "puppet" => @puppet.mode().tokenizer()
+    "rpm" => @rpm.mode().tokenizer()
+    "rpm-changes" => @rpm.changes_mode().tokenizer()
+    "sieve" => @sieve.mode().tokenizer()
+    "asterisk" => @asterisk.mode().tokenizer()
+    "tcl" => @tcl.mode().tokenizer()
+    "gherkin" => @gherkin.mode().tokenizer()
+    "ntriples" => @ntriples.mode().tokenizer()
+    "turtle" => @turtle.mode().tokenizer()
+    "sparql" => @sparql.mode().tokenizer()
+    "cypher" => @cypher.mode().tokenizer()
+    "pig" => @pig.mode().tokenizer()
+    "q" => @q.mode().tokenizer()
+    "solr" => @solr.mode().tokenizer()
     "c" => @clike.mode(C).tokenizer()
     "cpp" => @clike.mode(Cpp).tokenizer()
     "java" => @clike.mode(Java).tokenizer()
@@ -136,7 +170,10 @@ pub fn tokenizer(name : String) -> @syntax.Tokenizer? {
 ///|
 /// The names `tokenizer` accepts.
 pub let names : ReadOnlyArray[String] = [
-  "moonbit", "mbt", "markdown", "md", "gfm", "clike", "c", "h", "cpp", "c++", "cc",
+  "moonbit", "mbt", "markdown", "md", "gfm", "nginx", "cmake", "http", "puppet",
+  "pp", "rpm", "rpm-spec", "spec", "rpm-changes", "sieve", "siv", "asterisk", "tcl",
+  "gherkin", "feature", "ntriples", "n-triples", "nt", "turtle", "ttl", "sparql",
+  "rq", "cypher", "cyp", "pig", "q", "solr", "clike", "c", "h", "cpp", "c++", "cc",
   "cxx", "hpp", "java", "csharp", "c#", "cs", "kotlin", "kt", "scala", "objective-c",
   "objc", "objective-c++", "objcpp", "dart", "glsl", "nesc", "squirrel", "ceylon",
   "rust", "rs", "go", "golang", "swift", "python", "py", "python3", "py3", "shell",
