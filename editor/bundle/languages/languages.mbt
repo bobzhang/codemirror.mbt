@@ -22,6 +22,12 @@ pub fn registry() -> @syntax.Registry {
       ..@shell.languages(),
       ..@toml.languages(),
       ..@dockerfile.languages(),
+      ..@htmlmixed.languages(),
+      ..@vue.languages(),
+      ..@pug.languages(),
+      ..@slim.languages(),
+      ..@ruby.languages(),
+      ..@yaml_frontmatter.languages(),
     ],
   ) catch {
     clash => abort("\{clash}")

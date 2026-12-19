@@ -258,7 +258,7 @@ int main(void) {
   color: #333 !important;
 }
 ` },
-  "htmlmixed": { label: "HTML", source: `<!doctype html>
+  "htmlmixed": { label: "HTML", native: "htmlmixed", source: `<!doctype html>
 <html>
   <head>
     <style>
@@ -325,7 +325,7 @@ const center = midpoint({ x: 0, y: 0 }, { x: 4, y: 6 });
   );
 }
 ` },
-  "text/x-vue": { label: "Vue", source: `<template>
+  "text/x-vue": { label: "Vue", native: "vue", source: `<template>
   <button @click="count++">Count: {{ count }}</button>
 </template>
 
@@ -338,7 +338,7 @@ const count = ref(0)
 button { cursor: pointer; }
 </style>
 ` },
-  "text/x-pug": { label: "Pug", source: `mixin profile(user)
+  "text/x-pug": { label: "Pug", native: "pug", source: `mixin profile(user)
   article(class={'is-active': user.active} title=user.name)
     h2= user.name
     if user.bio
@@ -347,7 +347,7 @@ button { cursor: pointer; }
 each user in users
   +profile(user)
 ` },
-  "text/x-slim": { label: "Slim", source: `article.profile
+  "text/x-slim": { label: "Slim", native: "slim", source: `article.profile
   h2 = user.name
   - if user.bio
     p = user.bio
@@ -355,7 +355,7 @@ each user in users
   css:
     .profile { color: teal; }
 ` },
-  "yaml-frontmatter": { label: "Markdown with YAML front matter", source: `---
+  "yaml-frontmatter": { label: "Markdown with YAML front matter", native: "yaml-frontmatter", source: `---
 title: Field notes
 tags: [hiking, maps]
 ---
