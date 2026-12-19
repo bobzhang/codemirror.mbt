@@ -2,8 +2,8 @@
 
 One highlighting engine for codemirror.mbt and openseek's code viewer. A
 language is a pure line function over its own immutable state, and its output
-is typed tokens with gaps between them. It has the core, 105 native language
-packages ported from CodeMirror's modes (146 languages under 272 names), a
+is typed tokens with gaps between them. It has the core, 112 native language
+packages ported from CodeMirror's modes (157 languages under 285 names), a
 comparison with CodeMirror's output, a re-tokenizing check and a benchmark.
 The 121 CodeMirror modes in `../modes` are unchanged.
 

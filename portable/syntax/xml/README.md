@@ -15,8 +15,9 @@ lines.
 HTML differs from XML in three ways. Attribute values may be unquoted (in
 XML they are invalid). Names are case-insensitive. And the content of
 `script`, `style`, `textarea` and `title` is raw text that ends only at its
-end tag. Raw text is not highlighted yet: embedding JavaScript and CSS waits
-for those modes.
+end tag. Raw text is plain here; `mode(content=...)` hands the content of
+chosen elements to other languages, which is how `htmlmixed` highlights
+`script` and `style` as JavaScript and CSS (see `../htmlmixed`).
 
 ## The state, and the open-element stack
 

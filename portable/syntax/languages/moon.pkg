@@ -105,6 +105,13 @@ import {
   "bobzhang/codemirror-lang/syntax/css",
   "bobzhang/codemirror-lang/syntax/javascript",
   "bobzhang/codemirror-lang/syntax/jsx",
+  "bobzhang/codemirror-lang/syntax/htmlmixed",
+  "bobzhang/codemirror-lang/syntax/htmlembedded",
+  "bobzhang/codemirror-lang/syntax/vue",
+  "bobzhang/codemirror-lang/syntax/yaml_frontmatter",
+  "bobzhang/codemirror-lang/syntax/haml",
+  "bobzhang/codemirror-lang/syntax/pug",
+  "bobzhang/codemirror-lang/syntax/slim",
 }
 
 import {

@@ -1,0 +1,22 @@
+// Generated file, DON'T EDIT IT
+package "bobzhang/codemirror-lang/syntax/vue"
+
+import {
+  "bobzhang/codemirror-lang/syntax",
+  "bobzhang/codemirror-lang/syntax/xml",
+}
+
+// Values
+pub fn language(String, String) -> String?
+
+pub fn languages() -> Array[@syntax.Language]
+
+pub fn mode(resolve? : (String) -> @syntax.Tokenizer?) -> @syntax.Mode[@xml.State]
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

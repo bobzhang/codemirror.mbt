@@ -15,18 +15,32 @@
 /// unbounded and changes it at every tag, so an edit that opens or closes an
 /// element changes the state of every line after it. Without it, which is
 /// the default, the state is the lexical context alone.
+///
+/// `content` highlights the content of some elements as other languages,
+/// as `htmlmixed` does for `script` and `style`: see `Content`. The mode
+/// then reads one line ahead, for the languages it embeds.
 pub fn mode(
   html~ : Bool = false,
   match_tags~ : Bool = false,
+  content? : Content,
 ) -> @syntax.Mode[State] {
-  let config = Config::{ html, match_tags, }
+  let config = Config::{
+    html,
+    match_tags,
+    content: content.map(content => Embedding::{
+      content,
+      names: Map([]),
+      tokenizers: [],
+    }),
+  }
   @syntax.Mode::new(
     if html {
       "html"
     } else {
       "xml"
     },
-    initial={ lex: Text, open: @list.List([]), },
+    initial={ lex: Text, open: @list.List([]), pending: None, },
+    lookahead=if content is Some(_) { 1 } else { 0 },
     tokenize_line=(line, state, sink) => {
       let line = Line::{
         text: line,
@@ -35,10 +49,45 @@ pub fn mode(
         pos: 0,
         lex: state.lex,
         open: state.open,
+        pending: state.pending,
+        pending_from: 0,
       }
       line.run()
     },
   )
+}
+
+///|
+/// The elements whose content other languages highlight, for
+/// `mode(content=...)`.
+///
+/// After the start tag of one of `tags` (lowercase names), `language` gets
+/// the element's name and the text of its start tag after the name, with
+/// each line break read as a space, and names the content's language, or
+/// `None` for plain text. `resolve` finds the language by that name; a name
+/// it does not know leaves the content plain. Names are resolved when a
+/// tag needs them, and remembered per name by each tokenizer.
+///
+/// The content ends at the first `</name>` (spaces allowed inside, case
+/// ignored), even inside a string or comment of the embedded language, and
+/// the embedded language reads ahead only to the line that has it. A start
+/// tag closed by `/>` has plain content up to `</name>` too, as in
+/// CodeMirror.
+pub struct Content {
+  tags : ReadOnlyArray[String]
+  language : (String, String) -> String?
+  resolve : (String) -> @syntax.Tokenizer?
+}
+
+///|
+/// The content of `tags` in the languages that `language` names, found
+/// with `resolve`.
+pub fn Content::new(
+  tags~ : ReadOnlyArray[String],
+  language~ : (String, String) -> String?,
+  resolve~ : (String) -> @syntax.Tokenizer?,
+) -> Content {
+  { tags, language, resolve, }
 }
 
 ///|
@@ -48,6 +97,9 @@ struct State {
   lex : Lex
   /// The open elements, innermost first, when tags are matched.
   open : @list.List[String]
+  /// In a start tag whose element has embedded content: the tag's text
+  /// after its name on the lines before this one.
+  pending : String?
 }
 
 ///|
@@ -69,12 +121,46 @@ priv enum Lex {
   Declaration(subset~ : Bool)
   /// The content of an HTML raw-text element, until `</name`.
   RawText(String)
+  /// The content of an element in `Content::tags`, until `</name>`: in the
+  /// language at index `language` of the mode's embedding, in state
+  /// `inner`, or plain when `language` is -1 and `inner` is `None`.
+  Embedded(name~ : String, language~ : Int32, inner~ : @syntax.TokenizerState?)
 }
 
 ///|
 priv struct Config {
   html : Bool
   match_tags : Bool
+  content : Embedding?
+}
+
+///|
+/// `Content` and the languages resolved for it so far. Resolution is
+/// memoized here, per exact name, so a state stores only a small index.
+priv struct Embedding {
+  content : Content
+  names : Map[String, Int32]
+  tokenizers : Array[@syntax.Tokenizer]
+}
+
+///|
+/// The index of the tokenizer for `name`, or -1 when nothing resolves it.
+/// Names that resolve to nothing are not remembered.
+fn Embedding::index(self : Embedding, name : String) -> Int32 {
+  if self.names.get(name) is Some(index) {
+    return index
+  }
+  guard (self.content.resolve)(name) is Some(tokenizer) else { return -1 }
+  self.tokenizers.push(tokenizer)
+  let index = self.tokenizers.length() - 1
+  self.names[name] = index
+  index
+}
+
+///|
+/// Whether the content of element `name` is embedded.
+fn Config::embeds(self : Config, name : String) -> Bool {
+  self.content is Some(embedding) && embedding.content.tags.contains(name)
 }
 
 ///|
@@ -112,6 +198,10 @@ priv struct Line {
   mut pos : Int32
   mut lex : Lex
   mut open : @list.List[String]
+  /// See `State::pending`.
+  mut pending : String?
+  /// Where this line's part of the pending start tag text begins.
+  mut pending_from : Int32
 }
 
 ///|
@@ -189,9 +279,32 @@ fn Line::run(self : Line) -> State {
       Instruction => if self.until("?>", meta) { self.lex = Text }
       Declaration(subset~) => self.declaration(subset)
       RawText(name) => self.raw_text(name)
+      Embedded(name~, language~, inner~) => self.embedded(name, language, inner)
     }
   }
-  { lex: self.lex, open: self.open, }
+  // Embedded content sees its blank lines too.
+  if self.text.length() == 0 && self.lex is Embedded(name~, language~, inner~) {
+    self.embedded(name, language, inner)
+  }
+  let pending = match self.pending {
+    // CodeMirror adds a space at the end of each line that has text of the
+    // tag after its name.
+    Some(before) => {
+      let n = self.text.length()
+      if self.pending_from < n && before.length() < pending_limit {
+        let text = before + self.text[self.pending_from:].to_owned() + " "
+        if text.length() > pending_limit {
+          Some(text[:pending_limit].to_owned())
+        } else {
+          Some(text)
+        }
+      } else {
+        Some(before)
+      }
+    }
+    None => None
+  }
+  { lex: self.lex, open: self.open, pending, }
 }
 
 ///|
@@ -272,6 +385,10 @@ fn Line::markup(self : Line) -> Unit {
     if !closing && self.config.match_tags {
       self.implied_ends(name)
     }
+    if !closing && self.config.embeds(name) {
+      self.pending = Some("")
+      self.pending_from = end
+    }
     self.lex = InTag(name=self.remembered(name), closing~)
   }
 }
@@ -279,7 +396,9 @@ fn Line::markup(self : Line) -> Unit {
 ///|
 /// The name kept in the state while inside a tag: only when it matters.
 fn Line::remembered(self : Line, name : String) -> String {
-  if self.config.match_tags || (self.config.html && is_raw_text(name)) {
+  if self.config.match_tags ||
+    (self.config.html && is_raw_text(name)) ||
+    self.config.embeds(name) {
     name
   } else {
     ""
@@ -297,17 +416,18 @@ fn Line::in_tag(self : Line, name : String, closing : Bool) -> Unit {
       c if is_space(c) => self.pos += 1
       '>' => {
         self.push(start, start + 1, punctuation)
-        self.end_tag(name, closing, false)
+        self.end_tag(name, closing, false, start)
         return
       }
       '/' if start + 1 < n && text[start + 1] == '>' => {
         self.push(start, start + 2, punctuation)
-        self.end_tag(name, closing, true)
+        self.end_tag(name, closing, true, start)
         return
       }
       '<' => {
         // An unclosed tag: the next one starts here.
         self.lex = Text
+        self.pending = None
         return
       }
       '=' => {
@@ -393,14 +513,42 @@ fn Line::value(self : Line, quote : UInt16) -> Bool {
 }
 
 ///|
-/// After `>` or `/>`: open the element, or enter raw text.
+/// After `>` or `/>`, which starts at `at`: open the element, or enter raw
+/// text or embedded content.
 fn Line::end_tag(
   self : Line,
   name : String,
   closing : Bool,
   self_closing : Bool,
+  at : Int32,
 ) -> Unit {
   self.lex = Text
+  if self.pending is Some(before) {
+    self.pending = None
+    if !closing && self.config.content is Some(embedding) {
+      let attributes = before + self.text[self.pending_from:at].to_owned()
+      let language = if self_closing {
+        -1
+      } else {
+        match (embedding.content.language)(name, attributes) {
+          Some(language) => embedding.index(language)
+          None => -1
+        }
+      }
+      let inner = if language >= 0 {
+        Some(embedding.tokenizers[language].initial)
+      } else {
+        None
+      }
+      if self.config.match_tags &&
+        !self_closing &&
+        !(self.config.html && is_void(name)) {
+        self.open = self.open.prepend(name)
+      }
+      self.lex = Embedded(name~, language~, inner~)
+      return
+    }
+  }
   guard !closing && !self_closing else { return }
   if self.config.match_tags && !(self.config.html && is_void(name)) {
     self.open = self.open.prepend(name)
@@ -484,6 +632,83 @@ fn Line::raw_text(self : Line, name : String) -> Unit {
     i += 1
   }
   self.pos = n
+}
+
+///|
+
+///|
+/// How much of a start tag's text over several lines the state keeps for
+/// choosing its content's language: a tag over thousands of lines would
+/// otherwise copy a growing text at every line.
+const PENDING_LIMIT : Int32 = 4096
+
+///|
+let pending_limit : Int32 = PENDING_LIMIT
+
+///|
+/// Embedded content up to `</name>`, which then starts an end tag.
+fn Line::embedded(
+  self : Line,
+  name : String,
+  language : Int32,
+  inner : @syntax.TokenizerState?,
+) -> Unit {
+  let text = self.text
+  let start = self.pos
+  let close = find_close(text, start, name)
+  let end = close.unwrap_or(text.length())
+  if self.config.content is Some(embedding) &&
+    inner is Some(state) &&
+    (close is None || end > start) {
+    let next = self.sink.embed(
+      start,
+      embedding.tokenizers[language],
+      text[start:end],
+      state,
+      following=line => {
+        if find_close(line, 0, name) is Some(_) {
+          None
+        } else {
+          Some(line)
+        }
+      },
+    )
+    if close is None {
+      self.lex = Embedded(name~, language~, inner=Some(next))
+    }
+  }
+  self.pos = end
+  if close is Some(_) {
+    self.lex = Text
+  }
+}
+
+///|
+/// Where the first `</name>` at or after `from` starts, allowing spaces
+/// after `</` and before `>` and ignoring ASCII case.
+fn find_close(text : StringView, from : Int32, name : String) -> Int32? {
+  let n = text.length()
+  let mut i = from
+  while i + 1 < n {
+    if text[i] == '<' && text[i + 1] == '/' {
+      let mut j = i + 2
+      while j < n && is_space(text[j]) {
+        j += 1
+      }
+      let end = j + name.length()
+      if end <= n && text[j:end].to_lower() == name {
+        let mut k = end
+        while k < n && is_space(text[k]) {
+          k += 1
+        }
+        if k < n && text[k] == '>' {
+          return Some(i)
+        }
+      }
+    }
+    i += 1
+  }
+  None
 }
 
 ///|

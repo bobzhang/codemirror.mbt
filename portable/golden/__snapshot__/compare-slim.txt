@@ -1,0 +1,19 @@
+slim: 248 of 270 non-blank units agree, 22 differ
+
+variable -> function: 9 units in 1 runs
+  L13:33 "item_path"
+
+(gap) -> punctuation: 6 units in 6 runs
+  L6:16 ";"
+  L12:24 "|"
+  L12:29 "|"
+  L13:31 ","
+  L13:42 "("
+  L13:47 ")"
+
+attribute+declaration -> attribute: 5 units in 1 runs
+  L10:5 "#main"
+
+operator -> punctuation: 2 units in 2 runs
+  L12:15 "."
+  L13:26 "."

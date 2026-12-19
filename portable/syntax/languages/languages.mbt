@@ -111,6 +111,13 @@ pub fn all() -> Array[@syntax.Language] {
     ..@css.languages(),
     ..@javascript.languages(),
     ..@jsx.languages(),
+    ..@htmlmixed.languages(),
+    ..@htmlembedded.languages(),
+    ..@vue.languages(),
+    ..@yaml_frontmatter.languages(),
+    ..@haml.languages(),
+    ..@pug.languages(),
+    ..@slim.languages(),
   ]
 }
 

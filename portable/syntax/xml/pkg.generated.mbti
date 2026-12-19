@@ -9,11 +9,18 @@ import {
 // Values
 pub fn languages() -> Array[@syntax.Language]
 
-pub fn mode(html? : Bool, match_tags? : Bool) -> @syntax.Mode[State]
+pub fn mode(html? : Bool, match_tags? : Bool, content? : Content) -> @syntax.Mode[State]
 
 // Errors
 
 // Types and methods
+pub struct Content {
+  tags : ReadOnlyArray[String]
+  language : (String, String) -> String?
+  resolve : (String) -> @syntax.Tokenizer?
+}
+pub fn Content::new(tags~ : ReadOnlyArray[String], language~ : (String, String) -> String?, resolve~ : (String) -> @syntax.Tokenizer?) -> Self
+
 #derive(Eq, Hash, @debug.Debug)
 type State
 

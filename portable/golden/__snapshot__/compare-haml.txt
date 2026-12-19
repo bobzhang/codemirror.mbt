@@ -1,0 +1,28 @@
+haml: 266 of 323 non-blank units agree, 57 differ
+
+variable+builtin+readonly -> variable+readonly: 30 units in 6 runs
+  L2:7 "lang:"
+  L10:21 "data:"
+  L10:28 "id:"
+  L14:16 "partial:"
+  L15:10 "class:"
+  L15:25 "id:"
+
+(gap) -> punctuation: 11 units in 11 runs
+  L2:6 "{"
+  L10:20 "{"
+  L10:27 "{"
+  L12:24 "|"
+  L12:29 "|"
+  L13:31 ","
+  ...
+
+variable -> function: 9 units in 1 runs
+  L13:33 "item_path"
+
+variable+builtin+readonly -> escape: 5 units in 1 runs
+  L15:45 "&amp;"
+
+operator -> punctuation: 2 units in 2 runs
+  L12:15 "."
+  L13:26 "."

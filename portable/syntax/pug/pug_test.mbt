@@ -1,0 +1,148 @@
+///|
+fn resolve(name : String) -> @syntax.Tokenizer? {
+  match name {
+    "javascript" => Some(@javascript.mode().tokenizer())
+    "css" => Some(@css.mode().tokenizer())
+    "markdown" => Some(@markdown.mode().tokenizer())
+    "htmlmixed" => Some(@htmlmixed.mode(resolve~).tokenizer())
+    _ => None
+  }
+}
+
+///|
+fn show(source : String) -> String {
+  let tokenizer = @pug.mode(resolve~).tokenizer()
+  @syntax.render(source, tokenizer.tokenize(source)[:])
+}
+
+///|
+test "pug" {
+  inspect(
+    show(
+      (
+        #|doctype html
+        #|html(lang="en")
+        #|  head
+        #|    title= pageTitle
+        #|    script(type='text/javascript').
+        #|      if (foo) { bar(1 + 5) }
+        #|    style.
+        #|      body { color: red }
+        #|  body
+        #|    // a comment
+        #|      continued comment
+        #|    h1#main.big.red(class=active ? 'on' : 'off', data-x={a: [1, 2]}) Pug - #{name}
+        #|    extends layout
+        #|    block append content
+        #|    include:markdown-it article.md
+        #|    mixin list(items)
+        #|    +list(['a', 'b'])
+        #|    +#{dyn}(x)
+        #|    +named(a=1)
+        #|    each item, i in items
+        #|      li= item
+        #|    case friends
+        #|      when 0: p none
+        #|      default: p many
+        #|    if user.admin
+        #|      p Admin
+        #|    else if x
+        #|      | plain text #{interp}
+        #|    - var x = 1
+        #|    != raw
+        #|    a(href='/x')&attributes({'data-y': 1})
+        #|    <div class="raw">html</div>
+        #|    p.
+        #|      dotted text
+        #|    :markdown
+        #|      # heading
+        #|
+        #|      text
+        #|    while n < 4
+        #|    yield
+      ),
+    ),
+    content=(
+      #|1|[meta doctype html]
+      #|2|[tag html][punctuation (][attribute lang][operator =][string "en"][punctuation )]
+      #|3|  [tag head]
+      #|4|    [tag title][punctuation =] [variable pageTitle]
+      #|5|    [tag script][punctuation (][attribute type][operator =][string 'text/javascript'][punctuation ).]
+      #|6|      [keyword if] [punctuation (][variable foo][punctuation )] [punctuation {] [function bar][punctuation (][number 1] [operator +] [number 5][punctuation )] [punctuation }]
+      #|7|    [tag style][punctuation .]
+      #|8|      [tag body] [punctuation {] [property color][punctuation :] [variable+builtin+readonly red] [punctuation }]
+      #|9|  [tag body]
+      #|10|    [comment // a comment]
+      #|11|      [comment continued comment]
+      #|12|    [tag h1][attribute #main.big.red][punctuation (][attribute class][operator =][variable active] [operator ?] [string 'on'] [punctuation :] [string 'off'][punctuation ,] [attribute data-x][operator =][punctuation {][variable a][punctuation :] [punctuation [][number 1][punctuation ,] [number 2][punctuation ]})][string  Pug - #{name}]
+      #|13|    [keyword extends] [string layout]
+      #|14|    [keyword block append] [variable content]
+      #|15|    [keyword include][string :markdown-it article.md]
+      #|16|    [keyword mixin] [function list][punctuation (][variable items][punctuation )]
+      #|17|    [variable +list][punctuation ([][string 'a'][punctuation ,] [string 'b'][punctuation ])]
+      #|18|    [punctuation +#{][variable dyn][punctuation }(][variable x][punctuation )]
+      #|19|    [variable +named][punctuation (][attribute a][operator =][number 1][punctuation )]
+      #|20|    [keyword each] [variable item, i] [keyword in] [variable items]
+      #|21|      [tag li][punctuation =] [variable item]
+      #|22|    [keyword case] [variable friends]
+      #|23|      [keyword when] [number 0][punctuation :] [tag p][string  none]
+      #|24|      [keyword default][punctuation :] [tag p][string  many]
+      #|25|    [keyword if] [variable user][punctuation .][property admin]
+      #|26|      [tag p][string  Admin]
+      #|27|    [keyword else if] [variable x]
+      #|28|      [string | plain text #{interp}]
+      #|29|    [punctuation -] [keyword var] [variable+declaration x] [operator =] [number 1]
+      #|30|    [punctuation !=] [variable raw]
+      #|31|    [tag a][punctuation (][attribute href][operator =][string '/x'][punctuation )][keyword &attributes][punctuation ({][string 'data-y'][punctuation :] [number 1][punctuation })]
+      #|32|    [punctuation <][tag div] [attribute class][operator =][string "raw"][punctuation >]html[punctuation </][tag div][punctuation >]
+      #|33|    [tag p][punctuation .]
+      #|34|      [string dotted text]
+      #|35|    [meta :markdown]
+      #|36|      [heading # heading]
+      #|37|
+      #|38|      text
+      #|39|    [keyword while] [variable n] [operator <] [number 4]
+      #|40|    [keyword yield]
+      #|
+    ),
+  )
+}
+
+///|
+test "attributes" {
+  inspect(
+    show(
+      (
+        #|a(a b c)
+        #|a(x=1 y="2", z=f(1, 2) checked)
+        #|a(x=new Foo y=a.b c=a ? b
+        #|  : c, d=`t
+        #|  u` e)
+        #|a(x!='raw' y)
+        #|script(type="text/template").
+        #|  plain
+        #|p #{a + {b: 1}.b} c
+        #|p #{a +
+        #|  b}
+        #|+m(a,
+        #|  b) text
+      ),
+    ),
+    content=(
+      #|1|[tag a][punctuation (][attribute a b c][punctuation )]
+      #|2|[tag a][punctuation (][attribute x][operator =][number 1] [attribute y][operator =][string "2"][punctuation ,] [attribute z][operator =][function f][punctuation (][number 1][punctuation ,] [number 2][punctuation )] [attribute checked][punctuation )]
+      #|3|[tag a][punctuation (][attribute x][operator =][keyword new] [variable Foo] [attribute y][operator =][variable a][punctuation .][property b] [attribute c][operator =][variable a] [operator ?] [variable b]
+      #|4|  [punctuation :] [variable c][punctuation ,] [attribute d][operator =][string `t]
+      #|5|[string   u`] [attribute e][punctuation )]
+      #|6|[tag a][punctuation (][attribute x][operator !=][string 'raw'] [attribute y][punctuation )]
+      #|7|[tag script][punctuation (][attribute type][operator =][string "text/template"][punctuation ).]
+      #|8|  [string plain]
+      #|9|[tag p][string  #{a + {b: 1}.b} c]
+      #|10|[tag p][string  #{a +]
+      #|11|  [tag b]}
+      #|12|[variable +m][punctuation (][variable a][punctuation ,]
+      #|13|  [variable b][punctuation )][string  text]
+      #|
+    ),
+  )
+}

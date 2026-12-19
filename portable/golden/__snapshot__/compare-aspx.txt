@@ -1,0 +1,35 @@
+aspx: 188 of 258 non-blank units agree, 70 differ
+
+tag -> punctuation: 35 units in 26 runs
+  L2:1 "<"
+  L2:6 ">"
+  L3:1 "<"
+  L3:6 "><"
+  L3:13 ">"
+  L3:26 "</"
+  ...
+
+(gap) -> punctuation: 10 units in 9 runs
+  L6:10 "("
+  L6:20 ";"
+  L6:31 "."
+  L6:38 ";"
+  L6:43 ")"
+  L6:45 "{"
+  ...
+
+variable -> property: 10 units in 2 runs
+  L6:32 "length"
+  L7:35 "name"
+
+variable -> variable+declaration: 8 units in 1 runs
+  L9:12 "language"
+
+variable+builtin+readonly -> escape: 5 units in 1 runs
+  L11:12 "&amp;"
+
+(gap) -> operator: 1 units in 1 runs
+  L7:14 "="
+
+meta -> punctuation: 1 units in 1 runs
+  L9:5 "@"

@@ -1,0 +1,14 @@
+import {
+  "bobzhang/codemirror-lang/syntax",
+  "moonbitlang/core/list",
+}
+
+import {
+  "bobzhang/codemirror-lang/syntax/pug",
+  "bobzhang/codemirror-lang/syntax/javascript",
+  "bobzhang/codemirror-lang/syntax/css",
+  "bobzhang/codemirror-lang/syntax/htmlmixed",
+  "bobzhang/codemirror-lang/syntax/markdown",
+} for "test"
+
+supported_targets = "js+native+wasm-gc"

@@ -1,0 +1,64 @@
+pug: 425 of 539 non-blank units agree, 114 differ
+
+(gap) -> punctuation: 37 units in 32 runs
+  L5:35 "."
+  L6:10 "("
+  L6:14 ")"
+  L6:16 "{"
+  L6:21 "("
+  L6:27 ")"
+  ...
+
+(gap) -> string: 10 units in 1 runs
+  L34:7 "dotted text"
+
+(gap) -> keyword: 10 units in 2 runs
+  L37:5 "while"
+  L38:5 "yield"
+
+(gap) -> meta: 9 units in 1 runs
+  L35:5 ":markdown"
+
+(gap) -> heading: 8 units in 1 runs
+  L36:7 "# heading"
+
+meta -> attribute: 8 units in 1 runs
+  L12:12 ".big.red"
+
+variable -> function: 7 units in 2 runs
+  L6:18 "bar"
+  L17:11 "list"
+
+tag -> punctuation: 5 units in 4 runs
+  L32:5 "<"
+  L32:21 ">"
+  L32:26 "</"
+  L32:31 ">"
+
+variable -> property: 5 units in 1 runs
+  L25:13 "admin"
+
+type+builtin -> attribute: 5 units in 1 runs
+  L12:7 "#main"
+
+keyword -> variable+builtin+readonly: 3 units in 1 runs
+  L8:21 "red"
+
+(gap) -> operator: 2 units in 2 runs
+  L32:15 "="
+  L37:13 "<"
+
+(gap) -> tag: 1 units in 1 runs
+  L33:5 "p"
+
+(gap) -> number: 1 units in 1 runs
+  L37:15 "4"
+
+(gap) -> variable: 1 units in 1 runs
+  L37:11 "n"
+
+property -> variable: 1 units in 1 runs
+  L12:58 "a"
+
+variable -> variable+declaration: 1 units in 1 runs
+  L29:11 "x"
