@@ -1,0 +1,17 @@
+oz: 73 of 99 non-blank units agree, 26 differ
+
+variable+declaration -> function+declaration: 7 units in 2 runs
+  L4:9 "Foo"
+  L8:10 "init"
+
+variable -> function: 6 units in 1 runs
+  L5:6 "Browse"
+
+string -> variable+readonly: 6 units in 1 runs
+  L10:21 "'atom'"
+
+variable -> keyword: 4 units in 1 runs
+  L8:15 "skip"
+
+type -> type+declaration: 3 units in 1 runs
+  L7:9 "Bar"

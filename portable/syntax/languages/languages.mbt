@@ -4,6 +4,18 @@ fn canonical(name : String) -> String? {
     "moonbit" | "mbt" => Some("moonbit")
     "markdown" | "md" => Some("markdown")
     "gfm" => Some("gfm")
+    "mathematica" | "nb" | "wl" | "wls" => Some("mathematica")
+    "octave" | "matlab" => Some("octave")
+    "modelica" | "mo" => Some("modelica")
+    "yacas" | "ys" => Some("yacas")
+    "oz" => Some("oz")
+    "smalltalk" | "st" => Some("smalltalk")
+    "ecl" => Some("ecl")
+    "fcl" => Some("fcl")
+    "mirc" | "mrc" => Some("mirc")
+    "nsis" | "nsi" | "nsh" => Some("nsis")
+    "spreadsheet" => Some("spreadsheet")
+    "xquery" | "xq" | "xqy" => Some("xquery")
     "asn1" | "asn.1" => Some("asn1")
     "dtd" => Some("dtd")
     "ebnf" => Some("ebnf")
@@ -172,6 +184,18 @@ pub fn tokenizer(name : String) -> @syntax.Tokenizer? {
     "perl" => @perl.mode().tokenizer()
     "php" => @php.mode().tokenizer()
     "markdown" => @markdown.mode(resolve=tokenizer).tokenizer()
+    "mathematica" => @mathematica.mode().tokenizer()
+    "octave" => @octave.mode().tokenizer()
+    "modelica" => @modelica.mode().tokenizer()
+    "yacas" => @yacas.mode().tokenizer()
+    "oz" => @oz.mode().tokenizer()
+    "smalltalk" => @smalltalk.mode().tokenizer()
+    "ecl" => @ecl.mode().tokenizer()
+    "fcl" => @fcl.mode().tokenizer()
+    "mirc" => @mirc.mode().tokenizer()
+    "nsis" => @nsis.mode().tokenizer()
+    "spreadsheet" => @spreadsheet.mode().tokenizer()
+    "xquery" => @xquery.mode().tokenizer()
     "asn1" => @asn1.mode().tokenizer()
     "dtd" => @dtd.mode().tokenizer()
     "ebnf" => @ebnf.mode().tokenizer()
@@ -294,30 +318,33 @@ pub fn tokenizer(name : String) -> @syntax.Tokenizer? {
 ///|
 /// The names `tokenizer` accepts.
 pub let names : ReadOnlyArray[String] = [
-  "moonbit", "mbt", "markdown", "md", "gfm", "asn1", "asn.1", "dtd", "ebnf", "pegjs",
-  "peggy", "idl", "webidl", "web-idl", "ttcn", "ttcn3", "ttcnpp", "ttcn-cfg", "mscgen",
-  "msc", "xu", "msgenny", "tiddlywiki", "tiki", "tikiwiki", "haskell", "hs", "haskell-literate",
-  "lhs", "elm", "ocaml", "mllike", "ml", "fsharp", "f#", "sml", "erlang", "erl",
-  "clojure", "clj", "cljs", "cljc", "edn", "scheme", "scm", "commonlisp", "common-lisp",
-  "lisp", "cl", "julia", "jl", "r", "rscript", "apl", "brainfuck", "bf", "forth",
-  "4th", "fth", "factor", "gas", "z80", "ez80", "wast", "wat", "mumps", "m", "cobol",
-  "cbl", "cob", "eiffel", "e", "dylan", "dyl", "sas", "rst", "restructuredtext",
-  "stex", "latex", "tex", "textile", "troff", "man", "groff", "mbox", "asciiarmor",
-  "pgp", "sass", "stylus", "styl", "coffeescript", "coffee", "coffee-script", "livescript",
-  "ls", "d", "pascal", "fortran", "f90", "f95", "verilog", "v", "systemverilog",
-  "sv", "vhdl", "vhd", "crystal", "cr", "groovy", "haxe", "hx", "hxml", "protobuf",
-  "proto", "powershell", "ps1", "pwsh", "vb", "vb.net", "vbnet", "vbscript", "vbs",
-  "nginx", "cmake", "http", "puppet", "pp", "rpm", "rpm-spec", "spec", "rpm-changes",
-  "sieve", "siv", "asterisk", "tcl", "gherkin", "feature", "ntriples", "n-triples",
-  "nt", "turtle", "ttl", "sparql", "rq", "cypher", "cyp", "pig", "q", "solr", "clike",
-  "c", "h", "cpp", "c++", "cc", "cxx", "hpp", "java", "csharp", "c#", "cs", "kotlin",
-  "kt", "scala", "objective-c", "objc", "objective-c++", "objcpp", "dart", "glsl",
-  "nesc", "squirrel", "ceylon", "rust", "rs", "go", "golang", "swift", "python",
-  "py", "python3", "py3", "shell", "sh", "bash", "zsh", "lua", "ruby", "rb", "perl",
-  "pl", "pm", "php", "yaml", "yml", "toml", "xml", "xsl", "xslt", "xsd", "svg", "rss",
-  "plist", "html", "htm", "xhtml", "dockerfile", "docker", "diff", "patch", "properties",
-  "ini", "sql", "mysql", "mariadb", "sqlite", "postgres", "postgresql", "pgsql",
-  "mssql", "tsql", "plsql", "hive", "cassandra", "cql", "gql", "greenplum", "sparksql",
-  "esper", "trino", "css", "scss", "less", "javascript", "js", "mjs", "cjs", "ecmascript",
-  "node", "typescript", "ts", "mts", "cts", "json", "jsonld", "json-ld", "jsx", "tsx",
+  "moonbit", "mbt", "markdown", "md", "gfm", "mathematica", "nb", "wl", "wls", "octave",
+  "matlab", "modelica", "mo", "yacas", "ys", "oz", "smalltalk", "st", "ecl", "fcl",
+  "mirc", "mrc", "nsis", "nsi", "nsh", "spreadsheet", "xquery", "xq", "xqy", "asn1",
+  "asn.1", "dtd", "ebnf", "pegjs", "peggy", "idl", "webidl", "web-idl", "ttcn", "ttcn3",
+  "ttcnpp", "ttcn-cfg", "mscgen", "msc", "xu", "msgenny", "tiddlywiki", "tiki", "tikiwiki",
+  "haskell", "hs", "haskell-literate", "lhs", "elm", "ocaml", "mllike", "ml", "fsharp",
+  "f#", "sml", "erlang", "erl", "clojure", "clj", "cljs", "cljc", "edn", "scheme",
+  "scm", "commonlisp", "common-lisp", "lisp", "cl", "julia", "jl", "r", "rscript",
+  "apl", "brainfuck", "bf", "forth", "4th", "fth", "factor", "gas", "z80", "ez80",
+  "wast", "wat", "mumps", "m", "cobol", "cbl", "cob", "eiffel", "e", "dylan", "dyl",
+  "sas", "rst", "restructuredtext", "stex", "latex", "tex", "textile", "troff", "man",
+  "groff", "mbox", "asciiarmor", "pgp", "sass", "stylus", "styl", "coffeescript",
+  "coffee", "coffee-script", "livescript", "ls", "d", "pascal", "fortran", "f90",
+  "f95", "verilog", "v", "systemverilog", "sv", "vhdl", "vhd", "crystal", "cr", "groovy",
+  "haxe", "hx", "hxml", "protobuf", "proto", "powershell", "ps1", "pwsh", "vb", "vb.net",
+  "vbnet", "vbscript", "vbs", "nginx", "cmake", "http", "puppet", "pp", "rpm", "rpm-spec",
+  "spec", "rpm-changes", "sieve", "siv", "asterisk", "tcl", "gherkin", "feature",
+  "ntriples", "n-triples", "nt", "turtle", "ttl", "sparql", "rq", "cypher", "cyp",
+  "pig", "q", "solr", "clike", "c", "h", "cpp", "c++", "cc", "cxx", "hpp", "java",
+  "csharp", "c#", "cs", "kotlin", "kt", "scala", "objective-c", "objc", "objective-c++",
+  "objcpp", "dart", "glsl", "nesc", "squirrel", "ceylon", "rust", "rs", "go", "golang",
+  "swift", "python", "py", "python3", "py3", "shell", "sh", "bash", "zsh", "lua",
+  "ruby", "rb", "perl", "pl", "pm", "php", "yaml", "yml", "toml", "xml", "xsl", "xslt",
+  "xsd", "svg", "rss", "plist", "html", "htm", "xhtml", "dockerfile", "docker", "diff",
+  "patch", "properties", "ini", "sql", "mysql", "mariadb", "sqlite", "postgres",
+  "postgresql", "pgsql", "mssql", "tsql", "plsql", "hive", "cassandra", "cql", "gql",
+  "greenplum", "sparksql", "esper", "trino", "css", "scss", "less", "javascript",
+  "js", "mjs", "cjs", "ecmascript", "node", "typescript", "ts", "mts", "cts", "json",
+  "jsonld", "json-ld", "jsx", "tsx",
 ]

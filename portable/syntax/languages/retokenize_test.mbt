@@ -300,6 +300,199 @@ test "an indented Markdown fence reads ahead without its indentation" {
 }
 
 ///|
+test "mathematica re-tokenizes through nested comments and strings" {
+  let text =
+    #|f[x_] := x^2
+    #|(* outer (* inner *)
+    #|   still outer *)
+    #|s = "a
+    #|  b"
+    #|g[y_] := y
+  let counts = check("mathematica", text, [
+    // Opening a comment runs to the end of the document.
+    (0, 1, "(* f[x_] := x^2"),
+    // Closing the inner comment early leaves the outer one open.
+    (1, 2, "(* outer *)"),
+    // Removing the string's closing quote.
+    (4, 5, "  b"),
+    (5, 6, "g[y_] := \"y"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[6, 2, 2, 1]
+    ),
+  )
+}
+
+///|
+test "octave re-tokenizes through nested block comments" {
+  let text =
+    #|x = 1;
+    #|%{
+    #|  %{
+    #|  inner
+    #|  %}
+    #|still comment
+    #|%}
+    #|y = 'a''b';
+  let counts = check("octave", text, [
+    (0, 1, "%{"),
+    (2, 3, "  inner text"),
+    (6, 7, "z = 2;"),
+    (4, 5, " "),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[8, 5, 2, 4]
+    ),
+  )
+}
+
+///|
+test "science modes re-tokenize through block comments and strings" {
+  let cases : Array[(String, String, Array[(Int32, Int32, String)])] = [
+    (
+      "modelica",
+      (
+        #|model M "doc
+        #|  more doc"
+        #|  Real x; /* a
+        #|  b */
+        #|end M;
+      ),
+      [(0, 1, "model M \"doc\""), (2, 3, "  Real x;"), (3, 4, "  b")],
+    ),
+    (
+      "yacas",
+      (
+        #|f(x) := x;
+        #|/* a
+        #|   b */
+        #|"s
+        #|t"
+      ),
+      [(1, 2, "/* a */"), (0, 1, "\"f(x)"), (4, 5, "t")],
+    ),
+    (
+      "oz",
+      (
+        #|local X in
+        #|  /* a
+        #|  b */ X = 'at
+        #|  om'
+        #|end
+      ),
+      [(1, 2, "  a"), (2, 3, "  b */ X = 'atom'"), (0, 1, "/* local X in")],
+    ),
+    (
+      "smalltalk",
+      (
+        #|at: i put: v
+        #|  "a
+        #|  b"
+        #|  | t |
+        #|  t := 'x
+        #|  y'.
+        #|  ^t
+      ),
+      [(0, 1, "  x foo"), (1, 2, "  \"a\""), (4, 5, "  t := 3.")],
+    ),
+    (
+      "ecl",
+      (
+        #|x := 1;
+        #|/* a
+        #|   b */
+        #|s := 'a \
+        #|  b';
+      ),
+      [(1, 2, "// a"), (3, 4, "s := 'a';"), (0, 1, "/* x := 1;")],
+    ),
+    (
+      "fcl",
+      (
+        #|FUNCTION_BLOCK f
+        #|(* a
+        #|   b *)
+        #|END_FUNCTION_BLOCK
+      ),
+      [(1, 2, "(* a *)"), (0, 1, "/* FUNCTION_BLOCK f")],
+    ),
+    (
+      "mirc",
+      (
+        #|alias a {
+        #|  /* x
+        #|     y */
+        #|  echo -a hi
+        #|}
+      ),
+      [(1, 2, "  ; x"), (0, 1, "/* alias a {")],
+    ),
+    (
+      "nsis",
+      (
+        #|Section "s"
+        #|  /* a
+        #|     b */
+        #|  File x
+        #|SectionEnd
+      ),
+      [(1, 2, "  ; a"), (2, 3, "     b"), (0, 1, "/* Section")],
+    ),
+  ]
+  let counts = cases.map(c => check(c.0, c.1, c.2))
+  debug_inspect(
+    counts,
+    content=(
+      #|[
+      #|  [5, 2, 2],
+      #|  [2, 5, 1],
+      #|  [2, 3, 2],
+      #|  [4, 6, 3],
+      #|  [2, 2, 2],
+      #|  [2, 2],
+      #|  [2, 2],
+      #|  [2, 3, 2],
+      #|]
+    ),
+  )
+}
+
+///|
+test "xquery re-tokenizes through XML constructors and comments" {
+  let text =
+    #|(: a (: b :)
+    #|   c :)
+    #|for $x in //item
+    #|return <li class="{ $x/@k }">
+    #|  { $x/name }
+    #|  text
+    #|</li>
+    #|, "s
+    #|t"
+  let counts = check("xquery", text, [
+    // Closing the outer comment early.
+    (0, 1, "(: a :)"),
+    // A start tag that stays open across lines.
+    (3, 4, "return <li class=\"{ $x/@k }\""),
+    // Removing the end tag leaves the element open.
+    (6, 7, " "),
+    // A block opened in content and not closed.
+    (4, 5, "  { $x/name"),
+    (7, 8, ", \"s\""),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[2, 6, 3, 5, 2]
+    ),
+  )
+}
+
+///|
 test "asn1 re-tokenizes strings and block comments" {
   let text =
     #|M DEFINITIONS ::= BEGIN

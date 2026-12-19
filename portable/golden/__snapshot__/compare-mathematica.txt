@@ -1,0 +1,52 @@
+mathematica: 80 of 137 non-blank units agree, 57 differ
+
+keyword -> variable+builtin: 9 units in 1 runs
+  L7:17 "$Version`"
+
+type -> escape: 8 units in 1 runs
+  L7:1 "\[Gamma]"
+
+variable -> type: 7 units in 1 runs
+  L6:5 "Integer"
+
+keyword -> function+builtin: 6 units in 1 runs
+  L6:22 "Module"
+
+variable+builtin+readonly -> function+builtin: 5 units in 2 runs
+  L3:1 "In"
+  L3:7 "Out"
+
+keyword -> variable: 4 units in 4 runs
+  L2:10 "x"
+  L6:30 "y"
+  L6:43 "a"
+  L6:46 "b"
+
+variable -> operator: 4 units in 3 runs
+  L2:4 "_"
+  L6:4 "_"
+  L6:15 "__"
+
+variable+builtin+readonly -> punctuation: 4 units in 4 runs
+  L3:3 "["
+  L3:5 "]"
+  L3:10 "["
+  L3:12 "]"
+
+operator -> punctuation: 3 units in 3 runs
+  L6:12 ","
+  L6:32 ","
+  L6:44 ","
+
+variable -> variable+declaration: 3 units in 3 runs
+  L2:3 "x"
+  L6:3 "a"
+  L6:14 "b"
+
+keyword -> function: 2 units in 2 runs
+  L2:1 "f"
+  L6:1 "g"
+
+variable+builtin+readonly -> number: 2 units in 2 runs
+  L3:4 "1"
+  L3:11 "2"
