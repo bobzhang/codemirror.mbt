@@ -2,6 +2,22 @@ import {
   "bobzhang/codemirror-lang/syntax",
   "bobzhang/codemirror-lang/syntax/markdown",
   "bobzhang/codemirror-lang/syntax/moonbit",
+  "bobzhang/codemirror-lang/syntax/nginx",
+  "bobzhang/codemirror-lang/syntax/cmake",
+  "bobzhang/codemirror-lang/syntax/http",
+  "bobzhang/codemirror-lang/syntax/puppet",
+  "bobzhang/codemirror-lang/syntax/rpm",
+  "bobzhang/codemirror-lang/syntax/sieve",
+  "bobzhang/codemirror-lang/syntax/asterisk",
+  "bobzhang/codemirror-lang/syntax/tcl",
+  "bobzhang/codemirror-lang/syntax/gherkin",
+  "bobzhang/codemirror-lang/syntax/ntriples",
+  "bobzhang/codemirror-lang/syntax/turtle",
+  "bobzhang/codemirror-lang/syntax/sparql",
+  "bobzhang/codemirror-lang/syntax/cypher",
+  "bobzhang/codemirror-lang/syntax/pig",
+  "bobzhang/codemirror-lang/syntax/q",
+  "bobzhang/codemirror-lang/syntax/solr",
 }
 
 import {

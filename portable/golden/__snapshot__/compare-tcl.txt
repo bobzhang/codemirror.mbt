@@ -1,0 +1,31 @@
+tcl: 30 of 113 non-blank units agree, 83 differ
+
+comment -> (gap): 29 units in 8 runs
+  L1:1 "# comment"
+  L3:19 "+"
+  L4:10 ">"
+  L4:22 """
+  L4:29 """
+  L5:3 "#* block"
+  ...
+
+keyword -> (gap): 23 units in 6 runs
+  L2:1 "proc"
+  L3:3 "set"
+  L3:10 "expr"
+  L4:3 "if"
+  L4:17 "puts"
+  L7:3 "return"
+
+meta -> (gap): 14 units in 1 runs
+  L9:1 "#[[ unparsed ]] #"
+
+type+builtin -> (gap): 12 units in 4 runs
+  L3:16 "$a"
+  L4:7 "$x"
+  L4:27 "$x"
+  L7:10 "$::env"
+
+number -> (gap): 5 units in 2 runs
+  L3:21 "12.5"
+  L4:12 "0"

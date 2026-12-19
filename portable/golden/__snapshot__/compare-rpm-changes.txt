@@ -1,0 +1,8 @@
+rpm-changes: 13 of 119 non-blank units agree, 106 differ
+
+tag -> (gap): 90 units in 2 runs
+  L1:1 "-------------------------------------..."
+  L2:1 "Mon Jan  2 12:34:56 UTC 2017 - "
+
+string -> (gap): 16 units in 1 runs
+  L2:32 "user@example.com"

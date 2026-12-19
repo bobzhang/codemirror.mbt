@@ -1,0 +1,43 @@
+pig: 16 of 168 non-blank units agree, 152 differ
+
+keyword -> (gap): 67 units in 14 runs
+  L2:5 "LOAD"
+  L2:17 "USING"
+  L2:39 "AS"
+  L4:5 "FILTER"
+  L4:14 "BY"
+  L4:24 "AND"
+  ...
+
+variable -> (gap): 33 units in 15 runs
+  L2:1 "A"
+  L2:23 "PigStorage"
+  L2:43 "x"
+  L2:50 "y"
+  L4:1 "B"
+  L4:12 "A"
+  ...
+
+comment -> (gap): 18 units in 2 runs
+  L1:1 "-- comment"
+  L3:1 "/* block */"
+
+invalid -> (gap): 14 units in 3 runs
+  L2:10 "'data'"
+  L2:34 "','"
+  L4:38 ""a.*""
+
+type -> (gap): 12 units in 2 runs
+  L2:45 "int"
+  L2:52 "chararray"
+
+operator -> (gap): 6 units in 6 runs
+  L2:3 "="
+  L2:44 ":"
+  L2:51 ":"
+  L4:3 "="
+  L4:19 ">"
+  L5:3 "="
+
+number -> (gap): 2 units in 1 runs
+  L4:21 "10"

@@ -1,0 +1,52 @@
+sparql: 0 of 142 non-blank units agree, 142 differ
+
+keyword -> (gap): 45 units in 9 runs
+  L1:1 "PREFIX"
+  L3:1 "SELECT"
+  L3:21 "AS"
+  L4:1 "WHERE"
+  L7:3 "FILTER"
+  L8:3 "OPTIONAL"
+  ...
+
+variable+builtin+readonly -> (gap): 43 units in 5 runs
+  L1:8 "ex:"
+  L1:12 "<http://example.org/>"
+  L5:8 "ex:Thing"
+  L6:6 "ex:name"
+  L8:17 "ex:p"
+
+variable -> (gap): 17 units in 9 runs
+  L3:8 "?x"
+  L3:24 "?n"
+  L5:3 "?x"
+  L7:10 "?n"
+  L7:15 "1"
+  L8:14 "?x"
+  ...
+
+punctuation -> (gap): 12 units in 12 runs
+  L3:11 "("
+  L3:17 "("
+  L3:19 ")"
+  L3:26 ")"
+  L4:7 "{"
+  L5:17 ";"
+  ...
+
+comment -> (gap): 8 units in 1 runs
+  L2:1 "# comment"
+
+string -> (gap): 6 units in 1 runs
+  L6:14 ""name""
+
+type+builtin -> (gap): 6 units in 2 runs
+  L3:12 "COUNT"
+  L5:6 "a"
+
+meta -> (gap): 3 units in 1 runs
+  L6:20 "@en"
+
+operator -> (gap): 2 units in 2 runs
+  L3:18 "*"
+  L7:13 ">"

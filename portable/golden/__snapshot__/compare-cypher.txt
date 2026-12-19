@@ -1,0 +1,49 @@
+cypher: 76 of 462 non-blank units agree, 386 differ
+
+keyword -> (gap): 146 units in 33 runs
+  L2:1 "MATCH"
+  L3:1 "WHERE"
+  L3:28 "name"
+  L3:33 "STARTS"
+  L3:40 "WITH"
+  L4:1 "WITH"
+  ...
+
+variable -> (gap): 107 units in 36 runs
+  L2:35 ":KNOWS"
+  L2:42 "1"
+  L2:45 "3"
+  L3:7 "f"
+  L3:9 "age"
+  L3:15 "30"
+  ...
+
+variable+builtin+readonly -> (gap): 63 units in 11 runs
+  L2:8 "p:Person"
+  L2:18 "name:"
+  L2:50 "f:Person"
+  L5:21 "r:LIKES"
+  L5:32 "m:Movie"
+  L8:9 "n:Node"
+  ...
+
+type+builtin -> (gap): 34 units in 6 runs
+  L4:9 "collect"
+  L4:32 "count"
+  L6:16 "size"
+  L6:31 "avg"
+  L9:49 "timestamp"
+  L10:9 "labels"
+
+string -> (gap): 16 units in 4 runs
+  L2:24 "'Alice'"
+  L3:45 ""B""
+  L8:48 "'a'"
+  L8:53 "'b'"
+
+comment -> (gap): 14 units in 1 runs
+  L1:1 "// Cypher sample"
+
+variable+declaration -> (gap): 6 units in 2 runs
+  L3:18 "AND"
+  L3:22 "NOT"

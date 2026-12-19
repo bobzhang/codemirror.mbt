@@ -1,0 +1,40 @@
+gherkin: 27 of 141 non-blank units agree, 114 differ
+
+keyword -> (gap): 57 units in 7 runs
+  L2:1 "Feature:"
+  L4:3 "Background:"
+  L5:5 "Given "
+  L6:3 "Scenario Outline:"
+  L7:5 "When "
+  L8:5 "Then "
+  ...
+
+string -> (gap): 25 units in 6 runs
+  L5:13 ""user""
+  L9:7 """""
+  L10:7 "doc string"
+  L11:7 """""
+  L14:9 "bob  "
+  L14:16 "1 "
+
+variable -> (gap): 9 units in 2 runs
+  L6:26 "<x>"
+  L7:18 "<name>"
+
+comment -> (gap): 8 units in 1 runs
+  L15:3 "# comment"
+
+punctuation -> (gap): 6 units in 6 runs
+  L13:7 "|"
+  L13:14 "| "
+  L13:18 "|"
+  L14:7 "| "
+  L14:14 "| "
+  L14:18 "|"
+
+heading -> (gap): 5 units in 2 runs
+  L13:9 "name "
+  L13:16 "x "
+
+tag -> (gap): 4 units in 1 runs
+  L1:1 "@tag"

@@ -1,0 +1,48 @@
+nginx: 46 of 134 non-blank units agree, 88 differ
+
+string -> keyword: 21 units in 3 runs
+  L5:5 "listen"
+  L6:5 "server_name"
+  L8:7 "root"
+
+variable -> keyword: 20 units in 4 runs
+  L3:1 "http"
+  L4:3 "server"
+  L7:5 "location"
+  L9:7 "if"
+
+(gap) -> punctuation: 15 units in 15 runs
+  L2:9 ";"
+  L3:6 "{"
+  L4:10 "{"
+  L5:14 ";"
+  L6:28 ";"
+  L7:16 "{"
+  ...
+
+comment -> (gap): 13 units in 2 runs
+  L14:1 "/* c */"
+  L14:9 "<!-- s -->"
+
+meta -> (gap): 6 units in 1 runs
+  L13:1 "@media"
+
+(gap) -> number: 5 units in 2 runs
+  L5:12 "80"
+  L9:31 "301"
+
+(gap) -> operator: 2 units in 1 runs
+  L9:14 "~="
+
+number -> variable: 2 units in 1 runs
+  L9:11 "$x"
+
+number -> punctuation: 2 units in 2 runs
+  L9:10 "("
+  L9:20 ")"
+
+tag -> number: 1 units in 1 runs
+  L13:15 "1"
+
+variable -> (gap): 1 units in 1 runs
+  L13:8 "x "

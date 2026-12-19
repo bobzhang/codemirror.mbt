@@ -9,6 +9,23 @@ fn canonical(name : String) -> String? {
     "moonbit" | "mbt" => Some("moonbit")
     "markdown" | "md" => Some("markdown")
     "gfm" => Some("gfm")
+    "nginx" => Some("nginx")
+    "cmake" => Some("cmake")
+    "http" => Some("http")
+    "puppet" | "pp" => Some("puppet")
+    "rpm" | "rpm-spec" | "spec" => Some("rpm")
+    "rpm-changes" => Some("rpm-changes")
+    "sieve" | "siv" => Some("sieve")
+    "asterisk" => Some("asterisk")
+    "tcl" => Some("tcl")
+    "gherkin" | "feature" => Some("gherkin")
+    "ntriples" | "n-triples" | "nt" => Some("ntriples")
+    "turtle" | "ttl" => Some("turtle")
+    "sparql" | "rq" => Some("sparql")
+    "cypher" | "cyp" => Some("cypher")
+    "pig" => Some("pig")
+    "q" => Some("q")
+    "solr" => Some("solr")
     _ => None
   }
 }
@@ -25,6 +42,23 @@ pub fn tokenizer(name : String) -> @syntax.Tokenizer? {
   let tokenizer = match key {
     "moonbit" => @moonbit.tokenizer
     "markdown" => @markdown.mode(resolve=tokenizer).tokenizer()
+    "nginx" => @nginx.tokenizer
+    "cmake" => @cmake.tokenizer
+    "http" => @http.tokenizer
+    "puppet" => @puppet.tokenizer
+    "rpm" => @rpm.tokenizer
+    "rpm-changes" => @rpm.changes_tokenizer
+    "sieve" => @sieve.tokenizer
+    "asterisk" => @asterisk.tokenizer
+    "tcl" => @tcl.tokenizer
+    "gherkin" => @gherkin.tokenizer
+    "ntriples" => @ntriples.tokenizer
+    "turtle" => @turtle.tokenizer
+    "sparql" => @sparql.tokenizer
+    "cypher" => @cypher.tokenizer
+    "pig" => @pig.tokenizer
+    "q" => @q.tokenizer
+    "solr" => @solr.tokenizer
     _ => @markdown.mode(gfm=true, resolve=tokenizer).tokenizer()
   }
   built[key] = tokenizer
@@ -34,5 +68,8 @@ pub fn tokenizer(name : String) -> @syntax.Tokenizer? {
 ///|
 /// The names `tokenizer` accepts.
 pub let names : ReadOnlyArray[String] = [
-  "moonbit", "mbt", "markdown", "md", "gfm",
+  "moonbit", "mbt", "markdown", "md", "gfm", "nginx", "cmake", "http", "puppet",
+  "pp", "rpm", "rpm-spec", "spec", "rpm-changes", "sieve", "siv", "asterisk", "tcl",
+  "gherkin", "feature", "ntriples", "n-triples", "nt", "turtle", "ttl", "sparql",
+  "rq", "cypher", "cyp", "pig", "q", "solr",
 ]

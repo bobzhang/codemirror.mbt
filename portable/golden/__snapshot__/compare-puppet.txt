@@ -1,0 +1,63 @@
+puppet: 29 of 211 non-blank units agree, 182 differ
+
+string -> (gap): 45 units in 8 runs
+  L4:13 "'httpd'"
+  L7:10 ""/etc/"
+  L7:23 ".conf""
+  L8:25 "'x'"
+  L10:12 "'bob'"
+  L11:21 "'RedHat'"
+  ...
+
+variable -> (gap): 23 units in 3 runs
+  L2:22 "$port"
+  L7:16 "${name}"
+  L11:6 "$::osfamily"
+
+type+builtin -> (gap): 21 units in 4 runs
+  L4:3 "package"
+  L7:3 "file"
+  L10:5 "user"
+  L11:32 "notify"
+
+variable+declaration -> (gap): 21 units in 3 runs
+  L3:11 "apache"
+  L8:16 "template"
+  L12:3 "Service"
+
+keyword -> (gap): 14 units in 3 runs
+  L2:1 "class"
+  L3:3 "include"
+  L11:3 "if"
+
+tag -> (gap): 13 units in 2 runs
+  L5:5 "ensure"
+  L8:5 "content"
+
+punctuation -> (gap): 12 units in 12 runs
+  L2:34 "{"
+  L4:11 "{"
+  L6:3 "}"
+  L7:8 "{"
+  L9:3 "}"
+  L10:10 "{"
+  ...
+
+comment -> (gap): 8 units in 1 runs
+  L1:1 "# comment"
+
+type -> (gap): 7 units in 1 runs
+  L12:23 "/regex/"
+
+operator -> (gap): 7 units in 4 runs
+  L2:28 "="
+  L5:12 "=>"
+  L8:13 "=>"
+  L11:18 "=="
+
+variable+builtin+readonly -> (gap): 7 units in 1 runs
+  L5:15 "present"
+
+number -> (gap): 4 units in 2 runs
+  L2:30 "80"
+  L12:31 "42"

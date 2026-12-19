@@ -1,0 +1,37 @@
+q: 42 of 134 non-blank units agree, 92 differ
+
+number -> (gap): 24 units in 11 runs
+  L2:14 "2"
+  L3:9 "1"
+  L3:11 "2"
+  L3:13 "3"
+  L4:23 "1"
+  L5:21 "0x1F"
+  ...
+
+comment -> (gap): 24 units in 5 runs
+  L1:1 "/ comment"
+  L7:1 "/"
+  L8:1 "block"
+  L9:1 "\"
+  L10:6 "/ trailing"
+
+variable -> (gap): 18 units in 13 runs
+  L2:1 "f"
+  L2:5 "x"
+  L2:7 "y"
+  L2:10 "x"
+  L2:12 "y"
+  L3:1 "t"
+  ...
+
+keyword -> (gap): 15 units in 3 runs
+  L4:1 "select"
+  L4:8 "from"
+  L4:15 "where"
+
+string -> (gap): 10 units in 1 runs
+  L6:1 ""str\"ing""
+
+type+builtin -> (gap): 1 units in 1 runs
+  L11:1 "\"
