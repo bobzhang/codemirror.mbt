@@ -1,0 +1,18 @@
+eiffel: 99 of 122 non-blank units agree, 23 differ
+
+tag -> type: 12 units in 2 runs
+  L3:7 "HELLO"
+  L7:14 "INTEGER"
+
+keyword -> variable+builtin: 6 units in 1 runs
+  L10:7 "Result"
+
+string -> escape: 2 units in 1 runs
+  L2:23 "%""
+
+(gap) -> punctuation: 2 units in 2 runs
+  L2:14 ":"
+  L7:12 ":"
+
+tag -> number: 1 units in 1 runs
+  L9:15 "F"

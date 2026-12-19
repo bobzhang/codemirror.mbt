@@ -1,0 +1,105 @@
+livescript: 225 of 422 non-blank units agree, 197 differ
+
+keyword -> operator: 36 units in 25 runs
+  L5:5 "="
+  L5:14 "->"
+  L5:19 "+"
+  L7:24 "->"
+  L8:11 "..."
+  L9:10 "->"
+  ...
+
+number+builtin+readonly -> number: 24 units in 8 runs
+  L11:9 "1"
+  L11:14 "10"
+  L11:28 "2"
+  L12:11 "1"
+  L26:5 "0xFF"
+  L26:12 "16rFF"
+  ...
+
+variable -> function: 22 units in 5 runs
+  L4:1 "require"
+  L11:21 "map"
+  L11:34 "filter"
+  L15:11 "log"
+  L29:6 "max"
+
+variable -> function+declaration: 19 units in 3 runs
+  L5:1 "add"
+  L7:3 "constructor"
+  L9:3 "greet"
+
+variable -> property: 15 units in 6 runs
+  L7:18 "name"
+  L12:8 "a"
+  L12:14 "b"
+  L12:24 "c"
+  L12:32 "d"
+  L33:5 "message"
+
+comment+doc -> comment: 14 units in 2 runs
+  L2:1 "/* doc"
+  L3:2 "comment */"
+
+(gap) -> punctuation: 10 units in 10 runs
+  L5:7 "("
+  L5:12 ")"
+  L7:16 "("
+  L7:22 ")"
+  L11:8 "["
+  L11:16 "]"
+  ...
+
+keyword -> punctuation: 9 units in 9 runs
+  L5:9 ","
+  L12:12 ","
+  L12:22 ","
+  L12:30 ","
+  L14:10 ","
+  L15:10 "."
+  ...
+
+keyword -> property: 7 units in 2 runs
+  L7:17 "@"
+  L33:14 "length"
+
+string+doc -> string: 6 units in 2 runs
+  L21:5 "'''"
+  L24:5 """""
+
+variable -> punctuation: 6 units in 6 runs
+  L7:14 ":"
+  L9:8 ":"
+  L12:9 ":"
+  L12:15 ":"
+  L12:25 ":"
+  L12:33 ":"
+
+string -> property: 5 units in 1 runs
+  L10:14 "@name"
+
+(gap) -> type+builtin: 5 units in 1 runs
+  L31:13 "Error"
+
+function -> type+builtin: 4 units in 1 runs
+  L29:1 "Math"
+
+variable -> type: 3 units in 1 runs
+  L6:19 "Bar"
+
+string -> punctuation: 3 units in 2 runs
+  L10:12 "#{"
+  L10:19 "}"
+
+variable -> type+declaration: 3 units in 1 runs
+  L6:7 "Foo"
+
+variable -> keyword: 2 units in 1 runs
+  L13:1 "if"
+
+variable -> operator: 2 units in 1 runs
+  L11:11 "to"
+
+variable -> variable+builtin: 2 units in 1 runs
+  L29:10 "it"

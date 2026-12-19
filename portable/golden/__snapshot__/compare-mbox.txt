@@ -1,0 +1,21 @@
+mbox: 42 of 111 non-blank units agree, 69 differ
+
+variable+builtin+readonly -> meta: 23 units in 2 runs
+  L1:1 "From"
+  L1:23 "Mon Jan 1 00:00:00 2017"
+
+string -> link: 21 units in 2 runs
+  L2:10 "<me@example.com>"
+  L6:5 "a@b.c"
+
+variable+builtin+readonly -> property: 21 units in 4 runs
+  L2:1 "From"
+  L3:1 "Subject"
+  L5:1 "X-Custom"
+  L6:1 "To"
+
+variable+builtin+readonly -> punctuation: 4 units in 4 runs
+  L2:5 ":"
+  L3:8 ":"
+  L5:9 ":"
+  L6:3 ":"

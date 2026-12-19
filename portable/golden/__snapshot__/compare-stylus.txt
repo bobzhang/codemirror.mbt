@@ -1,0 +1,81 @@
+stylus: 366 of 546 non-blank units agree, 180 differ
+
+variable+declaration -> keyword: 40 units in 5 runs
+  L2:1 "@import"
+  L20:1 "@media"
+  L23:1 "@keyframes"
+  L36:3 "@extend"
+  L44:1 "@font-face"
+
+(gap) -> punctuation: 32 units in 31 runs
+  L6:8 "{"
+  L6:11 ":"
+  L6:14 ","
+  L6:17 ":"
+  L6:21 "}"
+  L8:26 ","
+  ...
+
+keyword -> function: 17 units in 3 runs
+  L19:11 "calc"
+  L33:2 "block-mix"
+  L43:10 "rgba"
+
+variable -> variable+declaration: 16 units in 5 runs
+  L5:1 "$color"
+  L6:1 "$map"
+  L23:12 "spin"
+  L38:3 "a"
+  L39:3 "i"
+
+string -> variable+builtin+readonly: 12 units in 2 runs
+  L8:17 "Helvetica"
+  L45:15 "Foo"
+
+variable -> variable+builtin+readonly: 9 units in 3 runs
+  L29:6 "args"
+  L30:12 "args"
+  L38:12 "c"
+
+meta -> property: 8 units in 1 runs
+  L17:5 "-webkit-"
+
+keyword -> variable+builtin+readonly: 7 units in 2 runs
+  L12:11 "red"
+  L34:10 "blue"
+
+variable+builtin+readonly -> function: 6 units in 2 runs
+  L10:14 "url"
+  L46:7 "url"
+
+attribute -> variable+builtin+readonly: 6 units in 1 runs
+  L20:8 "screen"
+
+type+builtin -> meta: 5 units in 1 runs
+  L15:10 "#main"
+
+keyword -> function+declaration: 5 units in 1 runs
+  L28:1 "mixin"
+
+variable+builtin+readonly -> string: 4 units in 1 runs
+  L42:12 "text"
+
+variable+builtin+readonly -> attribute: 4 units in 1 runs
+  L42:7 "type"
+
+keyword -> operator: 3 units in 1 runs
+  L20:15 "and"
+
+type -> variable+builtin+readonly: 2 units in 2 runs
+  L11:3 "&"
+  L13:3 "&"
+
+variable+builtin+readonly -> property: 2 units in 2 runs
+  L6:10 "a"
+  L6:16 "b"
+
+(gap) -> type: 1 units in 1 runs
+  L11:4 ":"
+
+tag -> variable+builtin+readonly: 1 units in 1 runs
+  L38:7 "b"

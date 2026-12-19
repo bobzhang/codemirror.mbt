@@ -1,0 +1,45 @@
+verilog: 110 of 202 non-blank units agree, 92 differ
+
+variable+declaration -> meta: 63 units in 5 runs
+  L2:3 "`define"
+  L3:3 "`ifdef"
+  L8:3 "`endif"
+  L9:3 "`uvm_object_utils_begin"
+  L10:3 "`uvm_object_utils_end"
+
+keyword -> type+builtin: 7 units in 2 runs
+  L1:38 "wire"
+  L1:61 "reg"
+
+meta -> operator: 6 units in 5 runs
+  L1:26 "="
+  L1:45 "-"
+  L5:7 "<="
+  L5:16 "+"
+  L5:26 "+"
+
+(gap) -> punctuation: 6 units in 6 runs
+  L1:47 ":"
+  L1:52 ","
+  L1:67 ";"
+  L5:33 ";"
+  L6:18 ","
+  L6:22 ";"
+
+variable -> type+declaration: 3 units in 1 runs
+  L1:8 "foo"
+
+variable -> variable+declaration: 3 units in 3 runs
+  L1:24 "W"
+  L1:51 "a"
+  L1:65 "b"
+
+variable+declaration -> operator: 2 units in 2 runs
+  L1:12 "#"
+  L4:10 "@"
+
+variable -> meta: 1 units in 1 runs
+  L3:10 "X"
+
+variable -> meta+declaration: 1 units in 1 runs
+  L2:11 "X"

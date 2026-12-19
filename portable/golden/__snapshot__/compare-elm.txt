@@ -1,0 +1,32 @@
+elm: 153 of 188 non-blank units agree, 35 differ
+
+keyword -> operator: 9 units in 8 runs
+  L1:23 ".."
+  L5:6 "="
+  L7:18 "="
+  L7:24 ":"
+  L8:5 "="
+  L8:12 ">"
+  ...
+
+variable -> type: 8 units in 2 runs
+  L1:8 "Main"
+  L4:8 "Html"
+
+type+builtin -> punctuation: 6 units in 6 runs
+  L1:22 "("
+  L1:25 ")"
+  L4:22 "("
+  L4:27 ")"
+  L7:20 "{"
+  L7:30 "}"
+
+variable -> type+declaration: 5 units in 1 runs
+  L7:12 "Model"
+
+string -> escape: 4 units in 2 runs
+  L6:15 "\""
+  L6:18 "\""
+
+variable -> type+builtin: 3 units in 1 runs
+  L7:26 "Int"

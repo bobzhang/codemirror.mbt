@@ -1,0 +1,19 @@
+// Generated file, DON'T EDIT IT
+package "bobzhang/codemirror-lang/syntax/shell"
+
+import {
+  "bobzhang/codemirror-lang/syntax",
+}
+
+// Values
+pub fn mode() -> @syntax.Mode[State]
+
+// Errors
+
+// Types and methods
+#derive(Eq, Hash)
+type State
+
+// Type aliases
+
+// Traits

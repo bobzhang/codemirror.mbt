@@ -1,0 +1,45 @@
+squirrel: 221 of 412 non-blank units agree, 191 differ
+
+type -> variable: 55 units in 12 runs
+  L6:24 "int"
+  L6:31 "float"
+  L6:42 "point_t"
+  L7:14 "char"
+  L8:1 "unsigned"
+  L8:10 "long"
+  ...
+
+meta -> comment: 49 units in 2 runs
+  L3:1 "#include <stdio.h>"
+  L4:1 "#define MAX(a, b) ((a) > (b) ? (a) : ..."
+
+(gap) -> punctuation: 42 units in 40 runs
+  L6:22 "{"
+  L6:29 ";"
+  L6:38 ";"
+  L6:40 "}"
+  L6:49 ";"
+  L7:45 ";"
+  ...
+
+variable -> keyword: 15 units in 4 runs
+  L10:3 "for"
+  L11:5 "if"
+  L14:3 "switch"
+  L14:19 "case"
+
+variable -> function: 12 units in 2 runs
+  L12:5 "printf"
+  L16:10 "sizeof"
+
+string -> escape: 10 units in 4 runs
+  L7:33 "\n\""
+  L7:42 "\""
+  L8:50 "\n"
+  L12:19 "\n"
+
+variable -> variable+readonly: 4 units in 1 runs
+  L11:20 "NULL"
+
+variable+declaration -> function: 4 units in 1 runs
+  L9:5 "main"

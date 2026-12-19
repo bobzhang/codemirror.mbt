@@ -1,0 +1,25 @@
+hxml: 43 of 91 non-blank units agree, 48 differ
+
+keyword -> attribute: 15 units in 3 runs
+  L4:1 "--next"
+  L5:1 "-D"
+  L7:1 "--macro"
+
+variable -> attribute: 15 units in 4 runs
+  L2:1 "-cp"
+  L3:1 "-main"
+  L6:1 "-js"
+  L8:1 "-lib"
+
+(gap) -> function: 7 units in 1 runs
+  L7:9 "include"
+
+(gap) -> variable+declaration: 5 units in 1 runs
+  L5:4 "debug"
+
+(gap) -> type: 4 units in 1 runs
+  L3:7 "Main"
+
+(gap) -> punctuation: 2 units in 2 runs
+  L7:16 "("
+  L7:22 ")"

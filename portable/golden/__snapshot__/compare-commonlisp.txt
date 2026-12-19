@@ -1,0 +1,31 @@
+commonlisp: 59 of 95 non-blank units agree, 36 differ
+
+variable -> function+builtin: 10 units in 3 runs
+  L4:13 "*"
+  L6:9 "format"
+  L6:28 "car"
+
+variable -> function+declaration: 6 units in 1 runs
+  L2:8 "square"
+
+(gap) -> variable: 5 units in 1 runs
+  L6:54 "|sym|"
+
+variable -> keyword: 5 units in 1 runs
+  L6:37 "&rest"
+
+variable+builtin+readonly -> variable+readonly: 4 units in 1 runs
+  L6:32 ":key"
+
+(gap) -> meta: 2 units in 1 runs
+  L6:26 "#'"
+
+variable -> variable+declaration: 2 units in 2 runs
+  L2:16 "x"
+  L4:10 "y"
+
+variable -> number: 1 units in 1 runs
+  L6:52 "F"
+
+variable+builtin+readonly -> keyword: 1 units in 1 runs
+  L6:16 "t"

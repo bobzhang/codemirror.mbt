@@ -1,0 +1,26 @@
+troff: 25 of 83 non-blank units agree, 58 differ
+
+string -> escape: 26 units in 6 runs
+  L4:1 "\fB"
+  L4:8 "\fR"
+  L4:12 "\m[red]"
+  L4:20 "\s+2"
+  L4:26 "\(em"
+  L4:31 "\*(Tm"
+
+quote -> heading: 10 units in 2 runs
+  L1:5 "TITLE 1"
+  L2:5 "NAME"
+
+(gap) -> strong: 8 units in 2 runs
+  L3:4 "bold"
+  L4:4 "bold"
+
+attribute -> keyword: 8 units in 3 runs
+  L3:1 ".B"
+  L6:1 ".PP"
+  L7:1 ".br"
+
+quote -> keyword: 6 units in 2 runs
+  L1:1 ".TH"
+  L2:1 ".SH"

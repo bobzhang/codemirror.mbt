@@ -1,0 +1,44 @@
+ebnf: 67 of 105 non-blank units agree, 38 differ
+
+type+builtin -> variable+builtin: 10 units in 2 runs
+  L7:1 "$$"
+  L7:11 "<<rule>>"
+
+operator -> keyword: 6 units in 1 runs
+  L9:1 "return"
+
+variable -> comment: 4 units in 1 runs
+  L8:13 "line"
+
+(gap) -> operator: 3 units in 3 runs
+  L3:8 "="
+  L4:8 "="
+  L7:4 "="
+
+operator -> regexp: 3 units in 1 runs
+  L3:23 "a-z"
+
+heading -> meta: 2 units in 1 runs
+  L5:1 "%%"
+
+operator -> punctuation: 2 units in 2 runs
+  L3:30 ";"
+  L4:14 ";"
+
+type -> variable+builtin: 2 units in 1 runs
+  L7:6 "$1"
+
+variable+builtin+readonly -> comment: 2 units in 1 runs
+  L8:10 "//"
+
+punctuation -> escape: 1 units in 1 runs
+  L3:27 "]"
+
+variable+builtin+readonly -> escape: 1 units in 1 runs
+  L3:26 "\"
+
+variable+builtin+readonly -> operator: 1 units in 1 runs
+  L7:9 "+"
+
+variable+builtin+readonly -> punctuation: 1 units in 1 runs
+  L7:20 "."

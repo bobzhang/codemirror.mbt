@@ -1,0 +1,12 @@
+http: 85 of 112 non-blank units agree, 27 differ
+
+variable+builtin+readonly -> property: 16 units in 2 runs
+  L2:1 "Host"
+  L5:1 "Content-Type"
+
+string -> link: 9 units in 1 runs
+  L1:6 "/path?q=1"
+
+variable+builtin+readonly -> punctuation: 2 units in 2 runs
+  L2:5 ":"
+  L5:13 ":"

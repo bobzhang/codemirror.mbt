@@ -1,0 +1,94 @@
+csharp: 217 of 474 non-blank units agree, 257 differ
+
+variable -> meta: 66 units in 8 runs
+  L2:7 "System"
+  L3:7 "System"
+  L3:14 "Collections"
+  L3:26 "Generic"
+  L5:4 "Serializable"
+  L16:5 "#region"
+  ...
+
+(gap) -> punctuation: 38 units in 37 runs
+  L2:13 ";"
+  L3:13 "."
+  L3:25 "."
+  L3:33 ";"
+  L4:16 "{"
+  L5:3 "["
+  ...
+
+comment -> comment+doc: 32 units in 1 runs
+  L9:5 "/// <summary>Doc comment</summary>"
+
+type -> type+builtin: 29 units in 7 runs
+  L7:12 "string"
+  L8:22 "int"
+  L10:18 "Task"
+  L10:23 "int"
+  L10:37 "int"
+  L14:20 "Task"
+  ...
+
+variable -> type: 23 units in 3 runs
+  L6:32 "IComparable"
+  L6:44 "Person"
+  L17:44 "Person"
+
+variable -> function: 10 units in 1 runs
+  L14:25 "FromResult"
+
+string -> escape: 8 units in 6 runs
+  L11:23 "{"
+  L11:28 "}"
+  L11:31 "{"
+  L11:41 "}"
+  L12:26 """"
+  L12:34 """"
+
+variable -> function+declaration: 8 units in 1 runs
+  L10:28 "RunAsync"
+
+variable -> variable+declaration: 6 units in 3 runs
+  L8:26 "_age"
+  L10:42 "x"
+  L17:51 "p"
+
+variable+declaration -> type+declaration: 6 units in 1 runs
+  L6:23 "Person"
+
+string -> type: 4 units in 1 runs
+  L11:24 "Name"
+
+variable -> property: 4 units in 1 runs
+  L17:59 "Name"
+
+operator -> punctuation: 4 units in 4 runs
+  L6:43 "<"
+  L6:50 ">"
+  L10:22 "<"
+  L10:26 ">"
+
+variable+declaration -> meta: 4 units in 1 runs
+  L4:11 "Demo"
+
+variable -> property+declaration: 4 units in 1 runs
+  L7:19 "Name"
+
+variable+builtin+readonly -> keyword: 4 units in 1 runs
+  L10:46 "null"
+
+string -> operator: 2 units in 1 runs
+  L11:34 "??"
+
+variable -> keyword: 2 units in 1 runs
+  L13:43 "or"
+
+string -> number: 1 units in 1 runs
+  L11:37 "0"
+
+string -> variable: 1 units in 1 runs
+  L11:32 "x"
+
+variable -> string: 1 units in 1 runs
+  L11:15 "$"

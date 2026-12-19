@@ -1,0 +1,44 @@
+r: 78 of 143 non-blank units agree, 65 differ
+
+(gap) -> punctuation: 21 units in 21 runs
+  L2:7 "("
+  L2:9 ","
+  L2:16 ","
+  L2:22 ","
+  L2:26 ","
+  L2:31 ")"
+  ...
+
+string -> escape: 10 units in 2 runs
+  L7:11 "\x41"
+  L7:16 "\u{1F}"
+
+type -> variable: 9 units in 1 runs
+  L6:11 "`odd name`"
+
+variable -> function+builtin: 6 units in 2 runs
+  L2:6 "c"
+  L9:3 "print"
+
+variable+builtin+readonly -> keyword: 6 units in 2 runs
+  L10:10 "TRUE"
+  L10:20 "NA"
+
+type+builtin -> function+builtin: 4 units in 1 runs
+  L10:1 "list"
+
+variable -> variable+declaration: 4 units in 4 runs
+  L2:1 "x"
+  L3:15 "a"
+  L3:18 "b"
+  L7:1 "s"
+
+variable -> number: 2 units in 1 runs
+  L2:14 "e3"
+
+variable -> attribute: 2 units in 2 runs
+  L10:6 "a"
+  L10:16 "b"
+
+variable -> function+declaration: 1 units in 1 runs
+  L3:1 "f"

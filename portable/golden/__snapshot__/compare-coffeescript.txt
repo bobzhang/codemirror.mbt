@@ -1,0 +1,40 @@
+coffeescript: 137 of 185 non-blank units agree, 48 differ
+
+variable -> function+declaration: 17 units in 2 runs
+  L5:3 "constructor"
+  L9:3 "method"
+
+string -> regexp: 7 units in 1 runs
+  L12:9 "/regex/"
+
+punctuation -> operator: 7 units in 7 runs
+  L5:23 "="
+  L6:8 "="
+  L10:7 "="
+  L12:7 "="
+  L13:7 "="
+  L14:9 "="
+  ...
+
+property -> function: 4 units in 1 runs
+  L15:15 "call"
+
+variable -> type: 3 units in 1 runs
+  L4:19 "Bar"
+
+string -> punctuation: 3 units in 2 runs
+  L8:19 "#{"
+  L8:22 "}"
+
+variable -> type+declaration: 3 units in 1 runs
+  L4:7 "Foo"
+
+variable -> property: 2 units in 2 runs
+  L14:12 "a"
+  L14:18 "b"
+
+string -> variable: 1 units in 1 runs
+  L8:21 "x"
+
+variable -> regexp: 1 units in 1 runs
+  L12:16 "g"

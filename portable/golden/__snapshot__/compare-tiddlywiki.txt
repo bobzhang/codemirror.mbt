@@ -1,0 +1,54 @@
+tiddlywiki: 254 of 353 non-blank units agree, 99 differ
+
+comment -> string: 25 units in 3 runs
+  L16:1 "code"
+  L16:6 "block"
+  L25:14 "{{{inline code}}}"
+
+(gap) -> emphasis: 13 units in 1 runs
+  L23:34 "__underline__"
+
+keyword -> function: 13 units in 2 runs
+  L25:34 "tag"
+  L25:46 "newTiddler"
+
+(gap) -> punctuation: 12 units in 7 runs
+  L8:7 "|"
+  L8:12 "|"
+  L25:32 "<<"
+  L25:41 ">>"
+  L25:44 "<<"
+  L25:64 ">>"
+  ...
+
+(gap) -> link: 8 units in 1 runs
+  L24:3 "[[link]]"
+
+comment -> meta: 6 units in 2 runs
+  L15:1 "{{{"
+  L17:1 "}}}"
+
+(gap) -> quote: 5 units in 1 runs
+  L7:3 "quote"
+
+(gap) -> function: 5 units in 1 runs
+  L26:3 "macro"
+
+comment -> punctuation: 5 units in 4 runs
+  L3:1 "*"
+  L4:1 "##"
+  L5:1 ";"
+  L6:1 ":"
+
+number -> (gap): 3 units in 1 runs
+  L24:66 "123"
+
+string -> (gap): 2 units in 2 runs
+  L24:74 """
+  L24:76 """
+
+(gap) -> escape: 1 units in 1 runs
+  L24:78 "~"
+
+heading -> punctuation: 1 units in 1 runs
+  L8:1 "|"

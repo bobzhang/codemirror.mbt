@@ -1,0 +1,92 @@
+objective-c: 173 of 485 non-blank units agree, 312 differ
+
+(gap) -> punctuation: 64 units in 54 runs
+  L3:19 ":"
+  L4:11 "("
+  L4:21 ","
+  L4:27 ")"
+  L4:43 ";"
+  L5:3 "("
+  ...
+
+variable -> type: 60 units in 7 runs
+  L3:21 "NSObject"
+  L3:31 "NSCopying"
+  L4:29 "NSString"
+  L5:31 "NSString"
+  L9:31 "NSString"
+  L17:5 "NSArray"
+  ...
+
+type -> type+builtin: 44 units in 8 runs
+  L5:4 "instancetype"
+  L6:4 "void"
+  L9:4 "instancetype"
+  L13:4 "void"
+  L15:1 "int"
+  L15:10 "void"
+  ...
+
+variable -> function+declaration: 40 units in 4 runs
+  L5:17 "initWithName"
+  L6:9 "sayHello"
+  L9:17 "initWithName"
+  L13:9 "sayHello"
+
+meta -> string: 25 units in 1 runs
+  L2:9 "<Foundation/Foundation.h>"
+
+variable -> variable+declaration: 20 units in 7 runs
+  L4:39 "name"
+  L5:42 "name"
+  L9:42 "name"
+  L17:14 "a"
+  L18:19 "d"
+  L19:8 "block"
+  ...
+
+keyword -> variable+builtin: 13 units in 3 runs
+  L10:8 "self"
+  L10:16 "super"
+  L11:10 "self"
+
+variable+declaration -> type+declaration: 12 units in 2 runs
+  L3:12 "Person"
+  L8:17 "Person"
+
+variable -> function+builtin: 5 units in 1 runs
+  L13:20 "NSLog"
+
+variable -> number: 4 units in 2 runs
+  L17:20 "@1"
+  L17:24 "@2"
+
+variable -> string: 4 units in 4 runs
+  L13:26 "@"
+  L13:43 "@"
+  L18:25 "@"
+  L18:31 "@"
+
+keyword -> function: 4 units in 1 runs
+  L10:46 "copy"
+
+variable -> function: 4 units in 1 runs
+  L10:22 "init"
+
+variable+declaration -> function+declaration: 4 units in 1 runs
+  L15:5 "main"
+
+variable -> keyword: 3 units in 1 runs
+  L17:31 "YES"
+
+variable -> punctuation: 3 units in 3 runs
+  L17:18 "@"
+  L17:30 "@"
+  L18:23 "@"
+
+operator -> punctuation: 2 units in 2 runs
+  L3:30 "<"
+  L3:40 ">"
+
+variable -> operator: 1 units in 1 runs
+  L19:16 "^"

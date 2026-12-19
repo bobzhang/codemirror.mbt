@@ -1,0 +1,10 @@
+import {
+  "bobzhang/codemirror-lang/syntax",
+}
+
+import {
+  "bobzhang/codemirror-lang/syntax/stex",
+  "bobzhang/codemirror-lang/syntax/stylus",
+} for "test"
+
+supported_targets = "js+native+wasm-gc"
