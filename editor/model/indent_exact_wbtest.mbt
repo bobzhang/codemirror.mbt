@@ -132,6 +132,8 @@ test "indenting a selection when the mode's answer edits the document" {
   })
   indent_selection(doc, Smart, indent_options, () => checkpoint_config())
   assert_eq(doc.get_value(), "abc")
+  // The range moved with the join and keeps its end; its start is clipped.
+  assert_true(doc.sel.ranges[0].to() == Pos::new(0, 3))
 }
 
 ///|
@@ -180,4 +182,63 @@ test "a mode without exact states is checked for edits too" {
     assert_false(smart(doc, 1))
     assert_eq(doc.get_value(), "abc")
   }
+}
+
+///|
+test "smart indentation asked for during update_doc leaves the line alone" {
+  for exact in [true, false] {
+    let doc = Doc::new("a\nb\nc\nd")
+    doc.set_mode(
+      @mode.Mode::new(
+        "sum",
+        _ => { sum: 7, },
+        has_indent=true,
+        exact_indent=exact,
+        independent_copies=true,
+      ),
+    )
+    let change = ChangeObj::new(Pos::new(0, 0), Pos::new(1, 0), ["", ""])
+    let answers = []
+    update_doc(
+      doc,
+      change,
+      None,
+      Some(_ => {
+        answers.push(smart(doc, 2))
+        1.0
+      }),
+    )
+    assert_true(answers.length() > 0)
+    assert_true(answers.iter().all(changed => !changed))
+    // Afterwards it indents.
+    assert_true(smart(doc, 2))
+  }
+}
+
+///|
+test "electric re-indenting when reading the host's config edits the document" {
+  let doc = Doc::new("a\nb}")
+  doc.set_mode(
+    @mode.Mode::new(
+      "sum",
+      _ => { sum: 7, },
+      has_indent=true,
+      exact_indent=true,
+      independent_copies=true,
+      electric_input=@mode.ElectricInput::of("\\}$", text => {
+        text.has_suffix("}")
+      }),
+    ),
+  )
+  doc.set_cursor(Pos::new(1, 2))
+  let reads = Ref::new(0)
+  let highlight = () => {
+    reads.val += 1
+    if reads.val == 1 {
+      doc.replace_range("", Pos::new(0, 1), to=Pos::new(1, 2))
+    }
+    checkpoint_config()
+  }
+  reindent_electric(doc, "}", indent_options, highlight, _ => ())
+  assert_eq(doc.get_value(), "a")
 }
