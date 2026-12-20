@@ -354,3 +354,35 @@ test "literals and directives are kept as they are" {
     ),
   )
 }
+
+///|
+test "null checks, ternaries, linkage blocks and stringified macros" {
+  let java =
+    #|class A {
+    #|  boolean ok = user != null &&
+    #|    user.isActive();
+    #|  int n = ok ?
+    #|    1 :
+    #|    0;
+    #|}
+  assert_eq(reindent(Java, flatten(java)), java)
+  let cpp =
+    #|extern "C" {
+    #|int f();
+    #|}
+    #|extern "C" int g() {
+    #|  return 1;
+    #|}
+    #|int h(int a) {
+    #|  return a ?
+    #|    1 :
+    #|    0;
+    #|}
+  assert_eq(reindent(Cpp, flatten(cpp)), cpp)
+  // A macro's `#x` continues the directive; it is not one itself.
+  let c =
+    #|#define STR(x) \
+    #|  #x
+    #|int y;
+  assert_eq(reindent(C, c), c)
+}

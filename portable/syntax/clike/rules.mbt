@@ -27,7 +27,7 @@ fn rules(dialect : Dialect) -> @syntax.IndentRules[State] {
   @syntax.IndentRules::new(
     indent_after=facts => is_label(facts, dialect),
     indent_next~,
-    continues=ends_with_operator,
+    continues=facts => ends_with_operator(facts, dialect),
     continued=facts => {
       starts_with_operator(facts, objc~) ||
       (dialect is CSharp && continues_query(facts))
@@ -54,7 +54,7 @@ fn rules(dialect : Dialect) -> @syntax.IndentRules[State] {
     electric=@syntax.Electric::new(
       words=[
         "default:", "default ->", "public:", "protected:", "private:", "{", "}",
-        "]", ")", ".", "..", "?", ":",
+        "]", ")", ".", "..", "...", "?", ":",
       ],
       patterns=[(case_label_source, case_label)],
     ),
@@ -214,15 +214,19 @@ fn continues_query(facts : @syntax.LineFacts) -> Bool {
 
 ///|
 /// Whether the line opens a C++ `namespace` or `extern "C"` block, which
-/// clang-format does not indent.
+/// clang-format does not indent (not `extern "C" int f() {`).
 fn opens_namespace(facts : @syntax.LineFacts) -> Bool {
   let pieces = facts.pieces()
   guard pieces.last() is Some(last) && text_of(facts, last) == "{" else {
     return false
   }
-  for piece in pieces {
+  for i, piece in pieces {
     match text_of(facts, piece) {
-      "namespace" | "extern" => return piece.kind is Some(Keyword)
+      "namespace" => return piece.kind is Some(Keyword)
+      "extern" =>
+        return piece.kind is Some(Keyword) &&
+          i + 3 == pieces.length() &&
+          pieces[i + 1].kind is Some(String)
       "inline" | "export" => continue
       _ => return false
     }
@@ -231,15 +235,22 @@ fn opens_namespace(facts : @syntax.LineFacts) -> Bool {
 }
 
 ///|
-/// Whether the line is a `goto` label alone, `end:`.
+/// Whether the line is a `goto` label alone, `end:` (not a ternary's
+/// `1 :`).
 fn goto_label(facts : @syntax.LineFacts) -> Bool {
-  match facts.pieces() {
-    [name, colon] =>
-      !(name.kind is Some(Keyword | Punctuation | Operator)) &&
-      text_of(facts, colon) == ":" &&
-      facts.text.get(colon.end) != Some(':')
-    _ => false
+  guard facts.pieces() is [name, colon] &&
+    name.kind is (None | Some(Variable)) &&
+    text_of(facts, colon) == ":" &&
+    facts.text.get(colon.end) != Some(':') else {
+    return false
   }
+  let word = text_of(facts, name)
+  for c in word {
+    guard c is ('a'..<='z' | 'A'..<='Z' | '0'..<='9' | '_') else {
+      return false
+    }
+  }
+  !(word is ['0'..<='9', ..])
 }
 
 ///|
@@ -281,25 +292,33 @@ fn indent_next(facts : @syntax.LineFacts) -> Bool {
 
 ///|
 /// Whether the line ends with an operator that wants an operand on the
-/// next line, as `x =`, `a &&` or Kotlin's `1 ->` does. Left out: `<`, `>`
-/// and `>>`, which end type arguments; `*` and `&` after a type, which end
-/// C's pointer and reference types; `?`, which ends a nullable type; and
-/// postfix `++`, `--` and `!!`.
-fn ends_with_operator(facts : @syntax.LineFacts) -> Bool {
+/// next line, as `x =`, `a &&`, a ternary's `a ?` and `b :` or Kotlin's
+/// `1 ->` does. Left out: `<`, `>` and `>>`, which end type arguments; `*`
+/// and `&` after a type, which end C's pointer and reference types;
+/// Kotlin's `?`, which ends a nullable type; and postfix `++`, `--` and
+/// `!!`.
+fn ends_with_operator(facts : @syntax.LineFacts, dialect : Dialect) -> Bool {
   let pieces = facts.pieces()
-  guard pieces.last() is Some(last) && last.kind is Some(Operator) else {
-    return false
+  guard pieces.last() is Some(last) else { return false }
+  let before = if pieces.length() > 1 {
+    Some(pieces[pieces.length() - 2])
+  } else {
+    None
   }
   match text_of(facts, last) {
-    "++" | "--" | "!" | "!!" | "<" | ">" | ">>" | ">>>" | "?" => false
-    // `char *` and `const T &`, after a type or a keyword, end a
-    // declaration's type; `a *` multiplies.
-    // `import kotlin.math.*` imports.
+    // A ternary's `b :`, not `std::` (labels indent by `indent_after`, and
+    // `goto` labels are set aside).
+    ":" => facts.text.get(last.start - 1) != Some(':')
+    _ if !(last.kind is Some(Operator)) => false
+    "++" | "--" | "!" | "!!" | "<" | ">" | ">>" | ">>>" => false
+    // Kotlin's `String?`.
+    "?" => dialect != Kotlin
+    // `char *`, `const T &`, `auto &&`; `import kotlin.math.*`.
     "*" | "&" | "**" | "&&" =>
-      !(pieces.length() > 1 &&
+      !(before is Some(piece) &&
       (
-        pieces[pieces.length() - 2].kind is Some(Type | Keyword) ||
-        text_of(facts, pieces[pieces.length() - 2]) == "."
+        piece.kind is Some(Type) ||
+        text_of(facts, piece) is ("." | "const" | "volatile" | "auto")
       ))
     _ => true
   }

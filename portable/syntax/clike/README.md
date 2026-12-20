@@ -349,15 +349,16 @@ comments never count.
   back where the header's statement started; a `{` starting a line after
   such a header stays at the header's level (Allman braces). A `do` loop's
   `} while (…)` is not a header.
-- **Continued statements:** a line ending with an operator (Kotlin's
-  `1 ->`, Scala's and Dart's `=` and `=>` included) indents the statement's
+- **Continued statements:** a line ending with an operator (a ternary's
+  `a ?` and `b :`, Kotlin's `1 ->`, Scala's and Dart's `=` and `=>`
+  included) indents the statement's
   later lines one unit; so does a line starting with `.`, Dart's `..`, `?`
   (Kotlin's `?.` and `?:`), `:` (not `::`) or a binary operator (`+`, `-`,
   `*`, `&` and `^` only with a space after them, so not `-1`, `*p`,
   Objective-C's `^(…)` blocks or its `- (void)run` methods), and C#'s query
   clauses (`select`, `orderby`, …). Not continuing: a line ending with `*`
-  or `&` after a type (`char *`), a `.*` import, a nullable type's `?`,
-  type arguments' `>`, a label's `:`.
+  or `&` after a type, `const` or `auto` (`char *`), a `.*` import,
+  Kotlin's nullable `String?`, type arguments' `>`, a label's `:`.
 - **Continued headers:** a line starting with `extends`, `implements`,
   `throws`, `permits`, `where`, `with`, `satisfies`, `of`, `requires`, or a
   constructor's initializers' `:`, goes one unit in, and the block it opens
@@ -379,11 +380,11 @@ comments never count.
   lines: Ceylon's `case` lines up with its `switch`.
 - **Electric input:** typing `{`, `}`, `]`, `)`, `default:`, `default ->`,
   `public:`, `protected:`, `private:` or a whole `case …:` (`case … ->`,
-  `case … =>`) label re-indents the line, and so does typing `.`, `..`, `?`
-  or `:` at its start.
+  `case … =>`) label re-indents the line, and so does typing `.`, `..`,
+  `...`, `?` or `:` at its start.
 
 Rules are a good guess, not a parse. On the golden samples they agree with
-CodeMirror 5's clike.js (and dart.js) on 524 of 560 answers
+CodeMirror 5's clike.js (and dart.js) on 525 of 560 answers
 (`golden/__snapshot__/indent-rules-<name>.txt`):
 
 | Language | Agree |
@@ -399,7 +400,7 @@ CodeMirror 5's clike.js (and dart.js) on 524 of 560 answers
 | nesC | 36 of 38 |
 | Objective-C | 44 of 46 |
 | Objective-C++ | 75 of 84 |
-| Squirrel | 35 of 38 |
+| Squirrel | 36 of 38 |
 | Ceylon | 46 of 46 |
 
 `indent_test.mbt` asks the rules about harder samples recorded from
@@ -421,8 +422,23 @@ remain on conventionally indented code:
 | A line continuing a macro after `\` | Left alone (`Pass`) | Kept as it is (`Keep`) |
 | `implements …`, `throws …`, `satisfies …` on their own line | Left alone, or two units in | One unit in, the block back at the declaration's level |
 | Scala's `def f =` and `case x =>` with the body on the next line | At the definition's level | One unit in, as scalafmt writes it |
-| A Squirrel statement after a C-style label (`end:`) | At the statement's level | At the label's level: Squirrel has no labels |
 | Dart: an interpolation in a single-quoted string that continues on the next line, `'a ${b +` | Keeps the string open | The lexer ends the string at the line end, so the interpolation's `}` closes the enclosing block |
+
+Beyond what a few lines can tell, rules guess, and these come out wrong:
+
+- **Scala 3's significant indentation** (`def run(): Unit =` followed by
+  several statements, `object A:`): only the first line after the header
+  goes in. Re-indenting such code can change its meaning.
+- A brace-less `if (a &&` whose condition closes on a later line: the body
+  stays at the header's level (as in JavaScript).
+- Nested brace-less `if`s with an `else`: the `else` goes to the outer
+  `if`'s level.
+- `implements A,` continued with `B {` on the next line, and C++
+  initializer lists over several lines: the later lines lose the header's
+  indentation.
+- A C++ `namespace` whose `{` is on its own line is indented.
+- Kotlin's `do { … }` with `while (…)` on a line of its own reads the
+  `while` as a loop header.
 
 `rules_test.mbt` re-indents flattened C, C++, Java, C#, Kotlin, Dart and
 Scala and checks that re-indenting again changes nothing.

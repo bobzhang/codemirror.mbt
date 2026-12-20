@@ -13,7 +13,7 @@ test "electric input agrees with its regular expression" {
     "default ->", "default->", "  public:", "private:", "protected :", "public",
   ]
   // The closers, `{`, labels and the starts of continued lines.
-  let upstream = "^\\s*(?:case .*?(?::|->|=>)|default:|default ->|public:|protected:|private:|\\{|\\}|\\]|\\)|\\.|\\.\\.|\\?|:)$"
+  let upstream = "^\\s*(?:case .*?(?::|->|=>)|default:|default ->|public:|protected:|private:|\\{|\\}|\\]|\\)|\\.|\\.\\.|\\.\\.\\.|\\?|:)$"
   for
     dialect in [
       @clike.C,

@@ -241,12 +241,13 @@ pub fn Tokenizer::indent(
     return Some(answer)
   }
   let line = walk.read(target, 0, before)
-  if line.aside {
-    return Some(Column(config.base))
-  }
-  // A line continuing a directive after its final `\`.
+  // A line continuing a directive after its final `\`, even one that
+  // looks like a directive itself (a macro's `#x`).
   if walk.continues_aside(0) {
     return Some(Keep)
+  }
+  if line.aside {
+    return Some(Column(config.base))
   }
   Some(walk.suggest(line))
 }
