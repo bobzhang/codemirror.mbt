@@ -355,3 +355,79 @@ test "CSS: re-indenting, Enter and an electric brace" {
   })
   assert_eq(doc.get_line(2), Some("}"))
 }
+
+///|
+test "Rust: re-indenting, Enter and an electric brace" {
+  let rust = text => {
+    let doc = @model.Doc::new(text)
+    doc.set_mode(@native_mode.mode(@rust.mode().tokenizer(), name="rust"))
+    doc
+  }
+  let doc = rust(
+    (
+      #|fn main() {
+      #|let v = vec![
+      #|1,
+      #|];
+      #|/* a {
+      #|b */
+      #|match v[0] {
+      #|_ => {
+      #|foo(|x| {
+      #|x
+      #|});
+      #|}
+      #|}
+      #|}
+    ),
+  )
+  // A line inside a block comment keeps its whitespace.
+  inspect(
+    indent_all(doc),
+    content=(
+      #|fn main() {
+      #|  let v = vec![
+      #|    1,
+      #|  ];
+      #|  /* a {
+      #|b */
+      #|  match v[0] {
+      #|    _ => {
+      #|      foo(|x| {
+      #|        x
+      #|      });
+      #|    }
+      #|  }
+      #|}
+    ),
+  )
+  // Enter between braces opens an indented line and dedents the brace.
+  let doc = rust("fn f() {}")
+  doc.replace_range("\n\n", @selection.Pos::new(0, 8))
+  for n in [1, 2] {
+    ignore(
+      @model.indent_line(
+        doc,
+        n,
+        Smart,
+        indent_options,
+        highlight_config(),
+        aggressive=true,
+      ),
+    )
+  }
+  inspect(doc.get_value(), content="fn f() {\n  \n}")
+  // Only a `}` alone on its line is electric.
+  let mode = doc.get_mode()
+  assert_true(mode.electric_chars is None)
+  let input = mode.electric_input.unwrap()
+  assert_eq(["  }", "x }", "  )"].map(s => input.matches(s)), [
+    true, false, false,
+  ])
+  let doc = rust("fn f() {\n  x\n  }")
+  doc.set_cursor(@selection.Pos::new(2, 3))
+  @model.reindent_electric(doc, "}", indent_options, () => highlight_config(), _ => {
+    ()
+  })
+  assert_eq(doc.get_line(2), Some("}"))
+}
