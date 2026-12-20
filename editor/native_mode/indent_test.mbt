@@ -654,3 +654,89 @@ test "C: re-indenting, Enter and an electric case label" {
   })
   assert_eq(doc.get_line(4), Some("    case 2:"))
 }
+
+///|
+test "JavaScript: re-indenting, Enter and electric input" {
+  let js = text => {
+    let doc = @model.Doc::new(text)
+    doc.set_mode(
+      @native_mode.mode(@javascript.mode().tokenizer(), name="javascript"),
+    )
+    doc
+  }
+  let doc = js(
+    (
+      #|function f(a,
+      #|b) {
+      #|const x = 1,
+      #|y = 2;
+      #|switch (a) {
+      #|case 1:
+      #|g(x,
+      #|y);
+      #|break;
+      #|default:
+      #|h();
+      #|}
+      #|const s = `kept
+      #|      as is`;
+      #|return a
+      #|+ b;
+      #|}
+    ),
+  )
+  inspect(
+    indent_all(doc),
+    content=(
+      #|function f(a,
+      #|           b) {
+      #|  const x = 1,
+      #|        y = 2;
+      #|  switch (a) {
+      #|    case 1:
+      #|      g(x,
+      #|        y);
+      #|      break;
+      #|    default:
+      #|      h();
+      #|  }
+      #|  const s = `kept
+      #|      as is`;
+      #|  return a
+      #|    + b;
+      #|}
+    ),
+  )
+  let mode = doc.get_mode()
+  assert_true(mode.electric_chars is None)
+  // Enter between braces opens an indented line and dedents the brace.
+  let doc = js("if (x) {}")
+  doc.replace_range("\n\n", @selection.Pos::new(0, 8))
+  for n in [1, 2] {
+    ignore(
+      @model.indent_line(
+        doc,
+        n,
+        Smart,
+        indent_options,
+        highlight_config(),
+        aggressive=true,
+      ),
+    )
+  }
+  inspect(doc.get_value(), content="if (x) {\n  \n}")
+  // Typing the `:` of a `case` label dedents it from the case body.
+  let doc = js("switch (x) {\n  case 1:\n    g();\n    case 2:")
+  doc.set_cursor(@selection.Pos::new(3, 11))
+  @model.reindent_electric(doc, ":", indent_options, () => highlight_config(), _ => {
+    ()
+  })
+  assert_eq(doc.get_line(3), Some("  case 2:"))
+  // Typing a closing brace dedents it.
+  let doc = js("if (x) {\n  g();\n  }")
+  doc.set_cursor(@selection.Pos::new(2, 3))
+  @model.reindent_electric(doc, "}", indent_options, () => highlight_config(), _ => {
+    ()
+  })
+  assert_eq(doc.get_line(2), Some("}"))
+}
