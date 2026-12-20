@@ -77,19 +77,23 @@ count.
   unit in from it, so arguments are indented one level, not aligned. A
   line starting with `)`, `]` or `}` goes back to the line holding the
   outermost one's opener, and so does the line after one that closes
-  brackets opened above it. An attribute's `#[` and `]`, which the mode
-  tags meta, count as brackets.
+  brackets opened above it. An attribute's `#[`, which the mode tags meta
+  (and its `]` on the same line), counts as a bracket.
 - **Continued statements:** a line ending with a binary operator, `=`, a
   closure's `|x|` or a match arm's `=>` carries its statement on: the next
   line goes one unit in from where the statement started, and so do the
   statement's later lines. So does a line starting with `.` (a method
   chain) or with a binary operator and a space (`&& b`, `+ c`). A
   pattern's leading `|`, a struct update's `..`, a `>` (which may close
-  type parameters) and prefix operators (`&x`, `*x`, `-1`) do not.
+  type parameters), prefix operators (`&x`, `*x`, `-1`) and a closure `||`
+  passed as an argument (`|| {`, or a line ending with `,`) do not; nor
+  does a macro repetition's `)*` or `)+` at a line's end.
 - **`where` clauses:** after `where` alone on its line, the bounds go one
-  unit in; a line starting with a bound (`T: Clone`, `Self: Sized`,
-  `'a: 'b`) carries the clause on, so the `{` or `;` after the clause goes
-  back to its level. A `{` on its own line after a condition continued
+  unit in; a line starting with a bound (`T: Clone`, `I::Item: Debug`,
+  `Vec<T>: Send`, `for<'a> &'a T: Trait`, `'a: 'b`) carries the clause on,
+  so the `{` or `;` after the clause goes back to its level. A field named
+  by a primitive type (`str: &str`) or a loop label (`'outer: loop`) is not
+  a bound. A `{` on its own line after a condition continued
   over lines goes back to the `if` the same way.
 - **Left alone (`Pass`):** a line inside a block comment, or a string that
   spans lines; a block comment's line starting with `*` lines up one
@@ -133,8 +137,18 @@ Not covered:
   not from the bound.
 - Type parameters split over lines (`impl<` / `T,` / `> Foo`) are not
   indented, since `<` and `>` are not brackets.
-- A `||` closure starting an argument's line is read as `||` carrying on a
-  condition, and goes one unit too far.
+- A bound on a primitive type (`u8: From<T>`) is not read as one, and a
+  field with a capitalized name (`Foo: u32`, in FFI bindings) is.
+- A binary `|`, `>` or `>>` starting a line (`| Flags::WRITE`) does not
+  carry the statement on; `|` there is read as a pattern's.
+- Continuations do not nest: in `let v =` / `values.iter()` / `.map(f)`,
+  the `.map` line goes one unit in from `let`, like `values.iter()`.
+- A condition continued over lines with its `{` on the last one
+  (`if a` / `    && b {`) indents its block from that line, one unit too
+  far; rustfmt puts that `{` on a line of its own, which works.
+- In the editor, a whitespace-only line inside a string loses its
+  whitespace on re-indent: the editor clears blank lines before it reads a
+  `Pass`.
 
 ## Not covered
 

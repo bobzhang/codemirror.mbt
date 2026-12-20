@@ -154,6 +154,66 @@ test "everyday Rust, as rustfmt lays it out" {
 }
 
 ///|
+test "where clauses, closures and macro repetitions" {
+  let rust =
+    #|fn dump<I>(it: I)
+    #|where
+    #|    I: Iterator,
+    #|    I::Item: std::fmt::Debug,
+    #|    Vec<I>: Send,
+    #|    for<'a> &'a I: IntoIterator,
+    #|    DB: Database,
+    #|    'a: 'b,
+    #|    T: ?Sized,
+    #|{
+    #|    consume(it);
+    #|}
+    #|fn next() {}
+    #|
+    #|fn g(
+    #|    str: &str,
+    #|    limit: usize,
+    #|) {}
+    #|
+    #|struct Packet<'a> {
+    #|    tag: u32,
+    #|    str: &'a str,
+    #|    flags: u32,
+    #|}
+    #|
+    #|fn f() {
+    #|    let x = option.map_or_else(
+    #|        || default_value(),
+    #|        |v| v.to_string(),
+    #|    );
+    #|    let y = thread::spawn(
+    #|        a,
+    #|        || {
+    #|            work();
+    #|        },
+    #|    );
+    #|    let ok = a
+    #|        || b;
+    #|    'outer: loop {
+    #|        break 'outer;
+    #|    }
+    #|    let s = Self::helper();
+    #|    Foo::new()
+    #|}
+    #|
+    #|macro_rules! list {
+    #|    ($($x:expr),*) => {{
+    #|        let mut v = Vec::new();
+    #|        $(
+    #|            v.push($x);
+    #|        )*
+    #|        v
+    #|    }};
+    #|}
+  assert_eq(reindent(flatten(rust)), rust)
+}
+
+///|
 test "comments and strings that span lines are kept" {
   let rust =
     #|fn f() {

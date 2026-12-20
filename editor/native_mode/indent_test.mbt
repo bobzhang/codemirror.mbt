@@ -442,6 +442,20 @@ test "Rust: re-indenting, Enter and an electric brace" {
     ()
   })
   assert_eq(doc.get_line(2), Some("}"))
+  // A `.` starting a line carries a method chain on; a struct update's
+  // `..` takes that back.
+  let doc = rust("fn f() {\n  let n = v\n  .")
+  doc.set_cursor(@selection.Pos::new(2, 3))
+  @model.reindent_electric(doc, ".", indent_options, () => highlight_config(), _ => {
+    ()
+  })
+  assert_eq(doc.get_line(2), Some("    ."))
+  let doc = rust("fn f() {\n  C {\n    a,\n      ..")
+  doc.set_cursor(@selection.Pos::new(3, 8))
+  @model.reindent_electric(doc, ".", indent_options, () => highlight_config(), _ => {
+    ()
+  })
+  assert_eq(doc.get_line(3), Some("    .."))
 }
 
 ///|
