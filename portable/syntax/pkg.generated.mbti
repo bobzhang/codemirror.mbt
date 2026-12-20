@@ -30,6 +30,12 @@ pub(all) suberror NameClash {
 pub impl Show for NameClash
 
 // Types and methods
+pub(all) struct Above {
+  text : StringView
+  from : Int32
+  before : TokenizerState
+}
+
 type BracketRules
 pub fn[S] BracketRules::indenter(Self) -> Indenter[S, BracketState]
 pub fn BracketRules::new(pairs? : String, align? : String, outdent? : Array[String], continues? : (LineFacts) -> Bool, structural? : Array[TokenType]) -> Self
@@ -99,6 +105,10 @@ pub struct IndentConfig {
 }
 pub fn IndentConfig::new(unit? : Int32, tab_size? : Int32, base? : Int32) -> Self
 
+type IndentRules[S]
+pub fn[S] IndentRules::electric(Self[S]) -> Electric
+pub fn[S] IndentRules::new(brackets? : String, structural? : Array[TokenType], indent_after? : (LineFacts) -> Bool, indent_next? : (LineFacts) -> Bool, continues? : (LineFacts) -> Bool, continued? : (LineFacts) -> Bool, inside? : (LineFacts) -> Int32?, literal? : (S) -> Indent?, stars? : (S) -> Bool, electric? : Electric) -> Self[S]
+
 type IndentState
 pub fn IndentState::advance(Self, TokenizerState, LineFacts, TokenizerState, IndentConfig) -> Self
 pub fn IndentState::suggest(Self, TokenizerState, Target, IndentConfig) -> Indent
@@ -134,6 +144,8 @@ pub fn LineFacts::code_from(Self, Int32) -> Bool
 pub fn LineFacts::column(Self, Int32) -> Int32
 pub fn LineFacts::in_comment(Self, Int32) -> Bool
 pub fn LineFacts::new(StringView, ArrayView[Token], tab_size? : Int32, embedded? : ArrayView[(Int32, Int32)]) -> Self
+pub fn LineFacts::piece_text(Self, Piece) -> StringView
+pub fn LineFacts::pieces(Self) -> Array[Piece]
 pub fn LineFacts::structural(Self, types? : ArrayView[TokenType]) -> Iter[(Int32, UInt16)]
 
 pub struct Mode[S] {
@@ -147,6 +159,7 @@ pub fn[S] Mode::folding(Self[S]) -> ReadOnlyArray[FoldRule]
 pub fn[S] Mode::new(String, initial~ : S, lookahead? : Int32, tokenize_line~ : (StringView, S, TokenSink) -> S) -> Self[S]
 pub fn[S : Eq + Hash] Mode::tokenizer(Self[S]) -> Tokenizer
 pub fn[S] Mode::with_folding(Self[S], ReadOnlyArray[FoldRule]) -> Self[S]
+pub fn[S] Mode::with_indent_rules(Self[S], IndentRules[S]) -> Self[S]
 pub fn[S, I] Mode::with_indenter(Self[S], Indenter[S, I]) -> Self[S]
 
 #derive(Compare, Eq, Hash, @debug.Debug)
@@ -162,6 +175,13 @@ pub fn Modifier::name(Self) -> String
 pub(all) enum OnMistake {
   Abort
   Repair
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Piece {
+  start : Int32
+  end : Int32
+  kind : TokenType?
 }
 
 type Registry
@@ -242,7 +262,10 @@ pub struct Tokenizer {
   // private fields
 }
 pub fn Tokenizer::folding(Self) -> ReadOnlyArray[FoldRule]
+pub fn Tokenizer::indent(Self, StringView, TokenizerState, Iter[Above], IndentConfig) -> Indent?
+pub fn Tokenizer::indent_rules(Self) -> IndentRules[TokenizerState]?
 pub fn Tokenizer::indentation(Self) -> Indentation?
+pub fn Tokenizer::reindent(Self, String, IndentConfig) -> String
 pub fn Tokenizer::state_count(Self) -> Int32
 pub fn Tokenizer::tokenize(Self, String) -> Array[Array[Token]]
 pub fn Tokenizer::tokenize_line(Self, StringView, TokenizerState, TokenSink) -> TokenizerState

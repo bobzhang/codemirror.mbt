@@ -19,6 +19,8 @@ pub struct Mode[S] {
   // The indenter, waiting for the lookup from interned ids to states that
   // only `Mode::tokenizer` has.
   priv indentation : (((TokenizerState) -> S) -> Indentation)?
+  // The indentation rules, waiting for the same lookup.
+  priv rules : (((TokenizerState) -> S) -> IndentRules[TokenizerState])?
   priv folding : ReadOnlyArray[FoldRule]
 }
 
@@ -30,18 +32,41 @@ pub fn[S] Mode::new(
   tokenize_line~ : (StringView, S, TokenSink) -> S,
 ) -> Mode[S] {
   guard lookahead >= 0 else { abort("negative lookahead") }
-  { name, initial, lookahead, tokenize_line, indentation: None, folding: [], }
+  {
+    name,
+    initial,
+    lookahead,
+    tokenize_line,
+    indentation: None,
+    rules: None,
+    folding: [],
+  }
 }
 
 ///|
-/// The mode with `indenter` as its indentation, replacing any it had. The
-/// tokenizer built from it carries the indenter with its state type erased:
-/// see `Tokenizer::indentation`.
+/// The mode with `indenter` as its indentation, replacing any indenter or
+/// rules it had. The tokenizer built from it carries the indenter with its
+/// state type erased: see `Tokenizer::indentation`.
 pub fn[S, I] Mode::with_indenter(
   self : Mode[S],
   indenter : Indenter[S, I],
 ) -> Mode[S] {
-  { ..self, indentation: Some(lookup => Indentation::erase(indenter, lookup)), }
+  {
+    ..self,
+    indentation: Some(lookup => Indentation::erase(indenter, lookup)),
+    rules: None,
+  }
+}
+
+///|
+/// The mode with `rules` as its indentation, replacing any indenter or
+/// rules it had. The tokenizer built from it indents with them:
+/// see `Tokenizer::indent`.
+pub fn[S] Mode::with_indent_rules(
+  self : Mode[S],
+  rules : IndentRules[S],
+) -> Mode[S] {
+  { ..self, indentation: None, rules: Some(lookup => rules.map_state(lookup)), }
 }
 
 ///|
@@ -65,6 +90,7 @@ pub struct Tokenizer {
   priv run : (StringView, TokenizerState, TokenSink) -> TokenizerState
   priv count : () -> Int32
   priv indentation : Indentation?
+  priv rules : IndentRules[TokenizerState]?
   priv folding : ReadOnlyArray[FoldRule]
 }
 
@@ -92,6 +118,7 @@ pub fn[S : Eq + Hash] Mode::tokenizer(self : Mode[S]) -> Tokenizer {
 
   let tokenize_line = self.tokenize_line
   let indentation = self.indentation.map(erase => erase(id => states[id.0]))
+  let rules = self.rules.map(erase => erase(id => states[id.0]))
   {
     name: self.name,
     lookahead: self.lookahead,
@@ -108,6 +135,7 @@ pub fn[S : Eq + Hash] Mode::tokenizer(self : Mode[S]) -> Tokenizer {
     },
     count: () => states.length(),
     indentation,
+    rules,
     folding: self.folding,
   }
 }
@@ -141,6 +169,15 @@ pub fn Tokenizer::tokenize_line(
 /// (`Mode::with_indenter`). Its states read this tokenizer's states.
 pub fn Tokenizer::indentation(self : Tokenizer) -> Indentation? {
   self.indentation
+}
+
+///|
+/// The language's indentation rules, if its mode has them
+/// (`Mode::with_indent_rules`): `Tokenizer::indent` answers by them.
+pub fn Tokenizer::indent_rules(
+  self : Tokenizer,
+) -> IndentRules[TokenizerState]? {
+  self.rules
 }
 
 ///|
