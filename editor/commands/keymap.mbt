@@ -167,7 +167,7 @@ fn split_key_name(name : String) -> Array[String] {
   let parts = []
   let mut start = 0
   for i in 0..<name.length() {
-    if name.code_unit_at(i) == '-' && i != name.length() - 1 {
+    if name[i] == '-' && i != name.length() - 1 {
       parts.push(name.unsafe_view(start~, end=i).to_owned())
       start = i + 1
     }
@@ -307,10 +307,10 @@ pub fn[H] lookup_key(
 /// `Shift-` binding handles the key.
 pub fn is_motion_command(name : String) -> Bool {
   name.length() >= 3 &&
-  name.code_unit_at(0) == 'g' &&
-  name.code_unit_at(1) == 'o' &&
-  name.code_unit_at(2) >= 'A' &&
-  name.code_unit_at(2) <= 'Z'
+  name[0] == 'g' &&
+  name[1] == 'o' &&
+  name[2] >= 'A' &&
+  name[2] <= 'Z'
 }
 
 ///|

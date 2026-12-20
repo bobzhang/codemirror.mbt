@@ -36,7 +36,7 @@ fn dmax(a : Double, b : Double) -> Double {
 /// `s.charCodeAt(i)`, or -1 outside the string.
 fn code_at(s : String, i : Int32) -> Int32 {
   if i >= 0 && i < s.length() {
-    s.code_unit_at(i).to_int()
+    s[i].to_int()
   } else {
     -1
   }

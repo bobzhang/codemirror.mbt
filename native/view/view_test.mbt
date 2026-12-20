@@ -683,8 +683,8 @@ test "text items never split a character or pass the byte limit" {
       let t = i.2
       let n = t.length()
       // No lone surrogate at either end, and within 4096 bytes.
-      !(n > 0 && t.code_unit_at(n - 1).is_leading_surrogate()) &&
-      !(n > 0 && t.code_unit_at(0).is_trailing_surrogate()) &&
+      !(n > 0 && t[n - 1].is_leading_surrogate()) &&
+      !(n > 0 && t[0].is_trailing_surrogate()) &&
       @utf8.encode(t).length() <= 4096
     })
   }
@@ -913,7 +913,7 @@ test "pieces: lone surrogates, very wide tabs, a mark at a line's start" {
   let bytes = (t : String) => {
     let mut n = 0
     for i in 0..<t.length() {
-      let u = t.code_unit_at(i).to_int()
+      let u = t[i].to_int()
       n += if u < 0x80 {
         1
       } else if u < 0x800 {
@@ -923,7 +923,7 @@ test "pieces: lone surrogates, very wide tabs, a mark at a line's start" {
       } else if u >= 0xDC00 &&
         u < 0xE000 &&
         i > 0 &&
-        t.code_unit_at(i - 1).is_leading_surrogate() {
+        t[i - 1].is_leading_surrogate() {
         2
       } else {
         3

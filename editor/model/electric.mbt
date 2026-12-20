@@ -83,9 +83,9 @@ fn reindent_electric_in_op(
 /// `text.indexOf(units.charAt(j)) > -1` for some `j`).
 fn has_code_unit_of(text : String, units : String) -> Bool {
   for j in 0..<units.length() {
-    let u = units.code_unit_at(j)
+    let u = units[j]
     for k in 0..<text.length() {
-      if text.code_unit_at(k) == u {
+      if text[k] == u {
         return true
       }
     }

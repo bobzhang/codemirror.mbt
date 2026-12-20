@@ -146,7 +146,7 @@ fn special(word : StringView) -> Bool {
         return false
       }
       for i in 2..<word.length() {
-        if word.code_unit_at(i) != 't' {
+        if word[i] != 't' {
           return false
         }
       }
