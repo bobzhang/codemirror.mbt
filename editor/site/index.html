@@ -500,7 +500,8 @@ function eachLine(f) {
   cm.operation(() => { for (let i = 0; i < cm.lineCount(); i++) f(i) })
   cm.focus()
 }
-document.getElementById("flatten").onclick = () => eachLine(i => {
+const flatten = document.getElementById("flatten")
+flatten.onclick = () => eachLine(i => {
   const text = cm.getLine(i), lead = /^\s*/.exec(text)[0].length
   if (lead) cm.replaceRange("", {line: i, ch: 0}, {line: i, ch: lead})
 })
@@ -511,16 +512,20 @@ const status = document.getElementById("status")
 function showStatus() {
   const pos = cm.getCursor(), tok = cm.getTokenAt(pos, true)
   const mode = cm.getModeAt(pos), native = mode.name == "native"
-  // A native mode indents when its language has an indenter; otherwise a
-  // new line keeps the previous line's indentation.
-  const indents = typeof cm.getMode().indent == "function"
-  // Re-indenting a language without indentation would flatten it.
-  reindent.disabled = !indents
+  // A native mode says whether its language has indentation rules; without
+  // them it keeps each line's indentation, and a new line the previous
+  // line's. A CodeMirror 5 mode indents when it has an indent method.
+  const top = cm.getMode()
+  const indents = top.name == "native" ? !!top.indentRules : typeof top.indent == "function"
+  // Without indentation, flattened lines could not be indented again.
+  reindent.disabled = flatten.disabled = !indents
   reindent.title = indents ? "Indent every line as the mode says" : "This mode does not indent"
+  flatten.title = indents ? "Remove every line's indentation" : "This mode could not indent the lines again"
   status.textContent = "Line " + (pos.line + 1) + ", column " + (pos.ch + 1) +
     (tok.type ? " · token: " + tok.type : "") + " · mode: " + mode.name +
     (native ? " (" + samples[modeSel.value].native + ")" : "") +
-    " · indentation: " + (indents ? (cm.getMode().name == "native" ? "native" : "CodeMirror 5") : "keeps the previous line")
+    " · indentation: " + (indents ? (top.name == "native" ? "native" : "CodeMirror 5") :
+      top.name == "native" ? "keeps each line's" : "keeps the previous line")
 }
 cm.on("cursorActivity", showStatus)
 showStatus()
