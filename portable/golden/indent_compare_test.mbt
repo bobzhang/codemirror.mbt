@@ -164,17 +164,17 @@ test "every native indenter is compared" {
 }
 
 ///|
-test "indent-compare/css" (it : @test.Test) {
+test "indent-rules/css" (it : @test.Test) {
   check_indentation(it, "css")
 }
 
 ///|
-test "indent-compare/scss" (it : @test.Test) {
+test "indent-rules/scss" (it : @test.Test) {
   check_indentation(it, "scss")
 }
 
 ///|
-test "indent-compare/less" (it : @test.Test) {
+test "indent-rules/less" (it : @test.Test) {
   check_indentation(it, "less")
 }
 
