@@ -638,3 +638,22 @@ test "shared closing lines preserve signatures and leading operators" {
     ),
   )
 }
+
+///|
+test "beyond openseek: a trait object's methods are declarations" {
+  inspect(
+    openseek(
+      (
+        #|fn &Logger::log(
+        #|  self : &Logger,
+        #|  // first
+        #|  // second
+        #|  s : String,
+        #|) -> Unit {
+        #|  self.write_string(s)
+        #|}
+      ),
+    ),
+    content="body 0 5 7",
+  )
+}

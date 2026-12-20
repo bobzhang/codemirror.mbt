@@ -326,22 +326,39 @@ fn Builder::apply(self : Builder, outline : @syntax.Outline) -> Unit {
         )
     }
   }
+  // Sorted by header, with the furthest end so far, to find the spans a
+  // range overlaps without reading them all.
+  spans.sort_by((a, b) => Compare::compare(a.0, b.0))
+  let reach : Array[Pos] = []
+  for span in spans {
+    let end = span.1.to
+    reach.push(
+      match reach.last() {
+        Some(far) if far > end => far
+        _ => end
+      },
+    )
+  }
+  // A range overlaps a span when it reaches the header's line and starts
+  // before the fold ends. It stays if, for each span it overlaps, it lies
+  // inside the fold (past a comment run's first line, or within a body,
+  // though not the body itself) or holds it whole, header and all.
   let keeps = (r : Range) => {
-    for span in spans {
-      let (header, fold) = span
-      guard header <= r.to.line && r.from.line <= fold.to.line else { continue }
-      // Inside the fold: past a comment run's first line, or within a body
-      // (on its first line too, as long as it isn't the body itself).
+    let mut i = match
+      reach.binary_search_by(far => if far > r.from { 1 } else { -1 }) {
+      Ok(i) | Err(i) => i
+    }
+    while i < spans.length() && spans[i].0 <= r.to.line {
+      let (header, fold) = spans[i]
+      i += 1
+      guard r.from < fold.to else { continue }
       let inside = if fold.kind is LineComments {
         r.from.line > fold.from.line && r.to.line <= fold.to.line
       } else {
         fold.from <= r.from && r.to <= fold.to && r != { ..fold, kind: r.kind, }
       }
-      if inside {
-        return true
-      }
-      // Around it, header and all.
-      if !(r.from.line < header && r.to >= fold.to) {
+      let around = r.from.line < header && r.to >= fold.to
+      if !(inside || around) {
         return false
       }
     }

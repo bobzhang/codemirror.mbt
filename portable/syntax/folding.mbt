@@ -37,10 +37,12 @@ pub(all) enum FoldRule {
 /// A language's own fold pass: `find` reads all of a block of the
 /// language's lines and gives its folds, in line numbers from 0 and columns
 /// in those lines. The fold pass keeps them, and drops any other range that
-/// reaches into an outline fold's `header` lines without lying inside the
-/// fold or containing it whole.
+/// reaches into an outline fold, from its `header` line to its end, without
+/// lying inside the fold or containing it whole. A language has one outline:
+/// with more than one `Outline` rule, the last counts.
 pub struct Outline {
-  /// A name for the pass, which makes two outlines equal.
+  /// A name for the pass, unique among outlines: two outlines with the
+  /// same name are equal.
   name : String
   find : (ArrayView[StringView]) -> Array[OutlineFold]
 }

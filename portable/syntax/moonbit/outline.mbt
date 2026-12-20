@@ -478,7 +478,8 @@ fn moonbit_source_folds(
             '[' => function_keyword_bracket_depth += 1
             ']' if function_keyword_bracket_depth > 0 =>
               function_keyword_bracket_depth -= 1
-            '@' if function_keyword_bracket_depth == 0 => ()
+            // `fn @pkg.T::f` and `fn &Trait::f` (a trait object's method).
+            '@' | '&' if function_keyword_bracket_depth == 0 => ()
             _ if function_keyword_bracket_depth == 0 => {
               function_keyword_line = 0
               function_keyword_bracket_depth = 0
@@ -571,10 +572,10 @@ fn moonbit_source_folds(
               is [';', .. rest] &&
               !(moonbit_outline_trim_start(rest) is ([] | ['/', '/', ..]))
             // Lines and columns from 0: from after the brace, to the
-            // closing brace, or to the end of the line before it.
-            let to = if shares_closing_line {
-              let end_line = (line_number - 1).max(body_start_line)
-              (end_line - 1, lines[end_line - 1].length())
+            // closing brace, or, when the closing line goes on with the next
+            // declaration, to the end of the line before it.
+            let to = if shares_closing_line && line_number > body_start_line {
+              (line_number - 2, lines[line_number - 2].length())
             } else {
               (line_number - 1, index)
             }

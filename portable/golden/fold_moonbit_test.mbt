@@ -124,3 +124,29 @@ test "MoonBit: declarations in a Markdown fence fold in the document's offsets" 
     content="Declaration 4:12-6:2",
   )
 }
+
+///|
+test "MoonBit: a one-line body keeps only its own line's start visible" {
+  inspect(
+    embedded_folds(
+      "moonbit",
+      (
+        #|fn a() -> Int { 0 }; let xs : Array[Int] = [
+        #|  1,
+        #|]
+        #|fn &Logger::log(
+        #|  self : &Logger,
+        #|  // first
+        #|  // second
+        #|  s : String,
+        #|) -> Unit {
+        #|  self.write_string(s)
+        #|}
+      ),
+    ),
+    content=(
+      #|Brackets 0:44-2:0
+      #|Declaration 8:11-10:0
+    ),
+  )
+}

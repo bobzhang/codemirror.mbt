@@ -399,3 +399,38 @@ test "an outline's folds replace ranges that reach into their headers" {
     ),
   )
 }
+
+///|
+test "an outline's folds count in any order, nested too" {
+  // A comment run inside an outer body but in an inner declaration's header
+  // is dropped, whichever fold the outline gives first.
+  let text = "a {\nb(\n// c\n// d\n) {\n}\n\n}"
+  let found = [false, true].map(reverse => {
+    let outline = @syntax.Outline::new("fixed", _ => {
+      let folds : Array[@syntax.OutlineFold] = [
+        Body(header=0, from=(0, 3), to=(7, 0)),
+        Body(header=1, from=(4, 3), to=(5, 0)),
+      ]
+      if reverse {
+        folds.rev_in_place()
+      }
+      folds
+    })
+    folds(
+      text,
+      tokenizer=toy(rules=[
+        Brackets("{}()"),
+        LineComments("//", docs=None),
+        Outline(outline),
+      ]),
+    )
+  })
+  assert_eq(found[0], found[1])
+  inspect(
+    found[0],
+    content=(
+      #|Declaration 0:3-7:0
+      #|Declaration 4:3-5:0
+    ),
+  )
+}
