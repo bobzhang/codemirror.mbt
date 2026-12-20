@@ -308,3 +308,19 @@ test "openseek's auto-fold: embedded ranges end with the string over blank lines
     ),
   )
 }
+
+///|
+test "openseek's auto-fold: a string wins over an embedded range of the same span" {
+  let text =
+    #|// language = markdown
+    #|let doc : String = #|# Title
+    #|  #|body
+    #|
+    #|let n : Int = 1
+  inspect(
+    top_level(text),
+    content=(
+      #|String 1:28-2:8 | let doc : String = #|# Title
+    ),
+  )
+}

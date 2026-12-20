@@ -233,6 +233,8 @@ fn moonbit_source_folds(
   let mut bracket_depth = 0
   let mut expression_nesting_depth = 0
   let mut pending_expression_continuation = false
+  // Each line's last meaningful character, for the string folds.
+  let last_codes : Array[Int32] = []
   for line_number in 1..<=lines.length() {
     let line = lines[line_number - 1]
     // Comment lines inside an in-progress declaration (between a formatted
@@ -614,6 +616,7 @@ fn moonbit_source_folds(
       !next_line_continues_type_header(lines, line_number) {
       declaration_start_line = 0
     }
+    last_codes.push(line_last_code)
     if joins_comment_run {
       if comment_run_start_line == 0 {
         comment_run_start_line = line_number
@@ -667,7 +670,7 @@ fn moonbit_source_folds(
   for run in comment_runs {
     folds.push(Comments(first=run.0 - 1, last=run.1 - 1))
   }
-  moonbit_string_folds(lines, folds)
+  moonbit_string_folds(lines, last_codes, folds)
   folds
 }
 
@@ -681,15 +684,30 @@ fn is_moonbit_string_line(line : StringView) -> Bool {
 
 ///|
 /// The multi-line strings, anywhere in the file: each run of consecutive
-/// `#|`/`$|` lines folds after the line before it, the `let x =` that holds
-/// it or the `let x = #|…` line it starts on, through its last line. With
-/// no line before it, a blank one, or the end of a comment run, the run
-/// keeps its own first line visible instead, so a one-line run there folds
-/// nothing.
+/// `#|`/`$|` lines folds after the line that leads into it through its last
+/// line. That line, which stays visible, is the line before the run when it
+/// ends ready for an operand (`let x =`, `content=(`, `let x = #|…`, a
+/// trailing `+`) or is a lone comment (`// language = javascript`).
+/// Otherwise (no line before the run, a blank line, the end of a comment
+/// run, whose fold would hide it, or a finished line such as `}`) the run
+/// keeps its own first line visible, and a one-line run folds nothing.
+/// `last_codes` holds each line's last meaningful character, 0 for none.
 fn moonbit_string_folds(
   lines : ArrayView[StringView],
+  last_codes : Array[Int32],
   folds : Array[@syntax.OutlineFold],
 ) -> Unit {
+  let leads_in = (n : Int32) => {
+    if n < 0 {
+      return false
+    }
+    let line = lines[n]
+    if is_moonbit_plain_comment_line(line) {
+      return !(n > 0 && is_moonbit_plain_comment_line(lines[n - 1]))
+    }
+    let code = last_codes[n]
+    code is ('(' | '[' | '{') || is_moonbit_expression_continuation_code(code)
+  }
   let mut n = 0
   while n < lines.length() {
     guard is_moonbit_string_line(lines[n]) else {
@@ -700,17 +718,7 @@ fn moonbit_string_folds(
     while n < lines.length() && is_moonbit_string_line(lines[n]) {
       n += 1
     }
-    // A comment run before the block folds through the line before it,
-    // which would hide the block's header.
-    let first = if start > 0 &&
-      moonbit_outline_trim_start(lines[start - 1]) is [_, ..] &&
-      !(start > 1 &&
-      is_moonbit_plain_comment_line(lines[start - 1]) &&
-      is_moonbit_plain_comment_line(lines[start - 2])) {
-      start - 1
-    } else {
-      start
-    }
+    let first = if leads_in(start - 1) { start - 1 } else { start }
     if n - 1 > first {
       folds.push(Strings(first~, last=n - 1))
     }

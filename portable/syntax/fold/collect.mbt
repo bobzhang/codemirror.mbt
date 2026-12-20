@@ -379,11 +379,12 @@ fn Builder::apply(self : Builder, outline : @syntax.Outline) -> Unit {
       let (header, fold) = spans[i]
       i += 1
       guard r.from < fold.to else { continue }
-      // A string keeps no header of its own: only a range that crosses it
-      // goes.
+      // A string keeps no header of its own: only a range that crosses it,
+      // or folds just what it folds, goes.
       if fold.kind is String {
         if (r.from < fold.from && fold.from < r.to && r.to < fold.to) ||
-          (fold.from < r.from && fold.to < r.to) {
+          (fold.from < r.from && fold.to < r.to) ||
+          (r.from == fold.from && r.to == fold.to) {
           return false
         }
         continue

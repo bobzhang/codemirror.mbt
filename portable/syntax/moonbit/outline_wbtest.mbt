@@ -70,6 +70,44 @@ test "MoonBit strings: a run of #| or $| lines folds after the line before it" {
 }
 
 ///|
+test "MoonBit strings: only a line that leads in heads a string" {
+  // A finished line (`}`, `let x = 1`) is not the string's header, nor is
+  // the end of a comment run; a lone comment and a trailing operator are.
+  inspect(
+    strings(
+      (
+        #|fn greet(name : String) -> String {
+        #|  if name.is_empty() {
+        #|    return "hi"
+        #|  }
+        #|  $|hello \{name}
+        #|}
+        #|let a =
+        #|  // language = javascript
+        #|  #|f()
+        #|let b =
+        #|  // one
+        #|  // two
+        #|  #|x
+        #|  #|y
+        #|let c = "a" +
+        #|  #|b
+        #|  #|c
+        #|let d = foo(1) // note
+        #|  #|e
+        #|  #|f
+      ),
+    ),
+    content=(
+      #|7 8
+      #|12 13
+      #|14 16
+      #|18 19
+    ),
+  )
+}
+
+///|
 test "MoonBit strings: a run at the start or after a blank line keeps its own first line" {
   inspect(
     strings(
