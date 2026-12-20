@@ -21,6 +21,9 @@ pub(all) enum Kind {
   /// A declaration's body, as the language's outline
   /// (`@syntax.FoldRule::Outline`) finds it.
   Declaration
+  /// A multi-line string, after the line it follows or starts on, as the
+  /// language's outline finds it: MoonBit's `#|` and `$|` blocks.
+  String
 }
 
 ///|
@@ -314,21 +317,45 @@ fn Builder::apply(self : Builder, outline : @syntax.Outline) -> Unit {
           ),
         )
       Comments(first=from, last~) =>
-        spans.push(
-          (
-            from + first,
-            {
-              kind: LineComments,
-              from: Pos::new(from + first, self.end_of(from + first)),
-              to: Pos::new(last + first, self.end_of(last + first)),
-            },
-          ),
-        )
+        spans.push((from + first, self.whole_lines(LineComments, from, last)))
+      Strings(first=from, last~) =>
+        spans.push((from + first, self.whole_lines(String, from, last)))
     }
   }
+  // A string in a declaration's header, such as a default argument, stays
+  // open: folding it would hide part of the header.
+  let bodies = spans.filter(s => s.1.kind is Declaration)
+  spans.retain(s => {
+    !(s.1.kind is String) ||
+    !bodies.any(b => b.0 <= s.1.from.line && s.1.from < b.1.from)
+  })
   // Sorted by header, with the furthest end so far, to find the spans a
   // range overlaps without reading them all.
   spans.sort_by((a, b) => Compare::compare(a.0, b.0))
+  // A block of code embedded in a string is carried across the blank lines
+  // after it, so its ranges can run on past the string over them: they end
+  // with the string instead.
+  let strings = spans.filter(s => s.1.kind is String).map(s => s.1)
+  let blank_after = (string : Range, last : Int32) => {
+    for line in (string.to.line + 1)..<=last {
+      let text = self.texts[line - first]
+      if first_text(text) != text.length() {
+        return false
+      }
+    }
+    true
+  }
+  for k, r in self.found {
+    let j = match
+      strings.binary_search_by(s => if s.from <= r.from { -1 } else { 1 }) {
+      Ok(i) | Err(i) => i - 1
+    }
+    guard j >= 0 else { continue }
+    let string = strings[j]
+    if r.from < string.to && string.to < r.to && blank_after(string, r.to.line) {
+      self.found[k] = { ..r, to: string.to, }
+    }
+  }
   let reach : Array[Pos] = []
   for span in spans {
     let end = span.1.to
@@ -352,6 +379,16 @@ fn Builder::apply(self : Builder, outline : @syntax.Outline) -> Unit {
       let (header, fold) = spans[i]
       i += 1
       guard r.from < fold.to else { continue }
+      // A string keeps no header of its own: only a range that crosses it,
+      // or folds just what it folds, goes.
+      if fold.kind is String {
+        if (r.from < fold.from && fold.from < r.to && r.to < fold.to) ||
+          (fold.from < r.from && fold.to < r.to) ||
+          (r.from == fold.from && r.to == fold.to) {
+          return false
+        }
+        continue
+      }
       let inside = if fold.kind is LineComments {
         r.from.line > fold.from.line && r.to.line <= fold.to.line
       } else {
@@ -369,6 +406,23 @@ fn Builder::apply(self : Builder, outline : @syntax.Outline) -> Unit {
     if span.1.to.line > span.1.from.line {
       self.found.push(span.1)
     }
+  }
+}
+
+///|
+/// A fold of whole lines, relative to this builder's first line: from the
+/// end of line `from` to the end of line `last`.
+fn Builder::whole_lines(
+  self : Builder,
+  kind : Kind,
+  from : Int32,
+  last : Int32,
+) -> Range {
+  let first = self.first
+  {
+    kind,
+    from: Pos::new(from + first, self.end_of(from + first)),
+    to: Pos::new(last + first, self.end_of(last + first)),
   }
 }
 
@@ -631,7 +685,9 @@ pub(all) struct LineRange {
 /// the line before its end when only whitespace precedes its end there, or,
 /// for brackets and bodies, whitespace and closing brackets: a closing
 /// bracket starting a line stays visible, and so does `}).next(x => {`,
-/// where the next fold starts. Else it ends on that line.
+/// where the next fold starts. Else it ends on that line: a comment run or
+/// a string keeps its first line visible and hides the rest, its last line
+/// included.
 /// Ranges that would hide nothing, start on a line where an earlier one
 /// starts, or cross an earlier one are left out.
 pub fn Folds::lines(

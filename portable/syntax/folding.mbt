@@ -37,8 +37,9 @@ pub(all) enum FoldRule {
 /// A language's own fold pass: `find` reads all of a block of the
 /// language's lines and gives its folds, in line numbers from 0 and columns
 /// in those lines. The fold pass keeps them, and drops any other range that
-/// reaches into an outline fold, from its `header` line to its end, without
-/// lying inside the fold or containing it whole. A language has one outline:
+/// reaches into an outline fold, from its `header` line (a string's: from
+/// the end of its `first` line) to its end, without lying inside the fold
+/// or containing it whole. A language has one outline:
 /// with more than one `Outline` rule, the last counts.
 pub struct Outline {
   /// A name for the pass, unique among outlines: two outlines with the
@@ -75,6 +76,9 @@ pub(all) enum OutlineFold {
   Body(header~ : Int32, from~ : (Int32, Int32), to~ : (Int32, Int32))
   /// A run of line comments, folding after line `first` through `last`.
   Comments(first~ : Int32, last~ : Int32)
+  /// A multi-line string, folding after line `first`, which stays visible,
+  /// through `last`: `first` is the line the string follows or starts on.
+  Strings(first~ : Int32, last~ : Int32)
 }
 
 ///|

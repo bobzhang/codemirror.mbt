@@ -262,6 +262,7 @@ fn kind(k : @fold.Kind) -> String {
     Indentation => "Indentation"
     Heading => "Heading"
     Declaration => "Declaration"
+    String => "String"
   }
 }
 

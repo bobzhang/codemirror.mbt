@@ -1,18 +1,132 @@
 // openseek's outline tests (`folding_host_wbtest.mbt`), on the scan alone:
 // each text's folds as openseek's scanner gives them, in its terms (lines
-// from 0: `body header first last`, `comments first last`).
+// from 0: `body header first last`, `comments first last`). openseek's
+// scanner has no string folds, so these leave them out; `strings` shows them.
 
 ///|
 fn openseek(text : String) -> String {
   let lines = text.split("\n").collect()
-  let out = moonbit_source_folds(lines[:]).map(fold => {
+  let out = []
+  for fold in moonbit_source_folds(lines[:]) {
     match fold {
-      Body(header~, from~, to~) => "body \{header} \{from.0} \{to.0}"
-      Comments(first~, last~) => "comments \{first} \{last}"
+      Body(header~, from~, to~) => out.push("body \{header} \{from.0} \{to.0}")
+      Comments(first~, last~) => out.push("comments \{first} \{last}")
+      Strings(..) => ()
     }
-  })
+  }
   out.sort()
   out.join("\n")
+}
+
+///|
+/// The string folds of `text`: `first last` for each, lines from 0.
+fn strings(text : String) -> String {
+  let lines = text.split("\n").collect()
+  let out = []
+  for fold in moonbit_source_folds(lines[:]) {
+    if fold is Strings(first~, last~) {
+      out.push("\{first} \{last}")
+    }
+  }
+  out.join("\n")
+}
+
+///|
+test "MoonBit strings: a run of #| or $| lines folds after the line before it" {
+  inspect(
+    strings(
+      (
+        #|let prompt : String =
+        #|  #|line 1
+        #|  #|line 2
+        #|
+        #|let inline = #|first
+        #|  #|second
+        #|  #|third
+        #|
+        #|let one =
+        #|  #|only
+        #|
+        #|let alone = #|alone
+        #|
+        #|fn f() -> String {
+        #|  let name = "x"
+        #|  let s =
+        #|    $|hello \{name}
+        #|    #|and more
+        #|  s
+        #|}
+        #|///|
+        #|let y = 1
+      ),
+    ),
+    content=(
+      #|0 2
+      #|4 6
+      #|8 9
+      #|15 17
+    ),
+  )
+}
+
+///|
+test "MoonBit strings: only a line that leads in heads a string" {
+  // A finished line (`}`, `let x = 1`) is not the string's header, nor is
+  // the end of a comment run; a lone comment and a trailing operator are.
+  inspect(
+    strings(
+      (
+        #|fn greet(name : String) -> String {
+        #|  if name.is_empty() {
+        #|    return "hi"
+        #|  }
+        #|  $|hello \{name}
+        #|}
+        #|let a =
+        #|  // language = javascript
+        #|  #|f()
+        #|let b =
+        #|  // one
+        #|  // two
+        #|  #|x
+        #|  #|y
+        #|let c = "a" +
+        #|  #|b
+        #|  #|c
+        #|let d = foo(1) // note
+        #|  #|e
+        #|  #|f
+      ),
+    ),
+    content=(
+      #|7 8
+      #|12 13
+      #|14 16
+      #|18 19
+    ),
+  )
+}
+
+///|
+test "MoonBit strings: a run at the start or after a blank line keeps its own first line" {
+  inspect(
+    strings(
+      (
+        #|  #|a
+        #|  #|b
+        #|
+        #|  #|c
+        #|
+        #|  #|d
+        #|  #|e
+        #|  #|f
+      ),
+    ),
+    content=(
+      #|0 1
+      #|5 7
+    ),
+  )
 }
 
 ///|

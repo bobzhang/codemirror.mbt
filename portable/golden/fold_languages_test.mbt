@@ -14,6 +14,7 @@ fn ranges(language : String, text : String) -> String {
       Indentation => "Indentation"
       Heading => "Heading"
       Declaration => "Declaration"
+      String => "String"
     }
     "\{kind} \{key(r.from)}-\{key(r.to)}"
   })
