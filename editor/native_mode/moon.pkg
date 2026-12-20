@@ -13,6 +13,7 @@ import {
   "bobzhang/codemirror-lang/syntax/markdown",
   "bobzhang/codemirror-lang/syntax/moonbit",
   "bobzhang/codemirror-lang/syntax/python",
+  "bobzhang/codemirror-lang/syntax/rust",
 } for "test"
 
 supported_targets = "js+native+wasm-gc"
