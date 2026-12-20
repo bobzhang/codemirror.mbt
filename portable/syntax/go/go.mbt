@@ -8,8 +8,12 @@
 /// name after `.` is a field or method; a name after a name (`x int`), a
 /// `)` (a result type), `[]`, `map[K]` or a pointer `*` is a type; the
 /// package after `package` or `import` is meta.
+///
+/// It indents as CodeMirror 5's Go mode does (`indent.mbt`).
 pub fn mode() -> @syntax.Mode[State] {
-  @syntax.Mode::new("go", initial=Code, tokenize_line~)
+  @syntax.Mode::new("go", initial=Code, tokenize_line~).with_indenter(
+    indenter(),
+  )
 }
 
 ///|

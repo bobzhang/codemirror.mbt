@@ -72,7 +72,7 @@ fn cm5_answers(row : String) -> (Cm5Answer, Cm5Answer) raise {
 fn fingerprint(text : String) -> UInt32 {
   let mut h : UInt32 = 0x811c9dc5
   for i in 0..<text.length() {
-    h = (h ^ text.code_unit_at(i).to_int().reinterpret_as_uint()) * 0x01000193
+    h = (h ^ text[i].to_int().reinterpret_as_uint()) * 0x01000193
   }
   h
 }
@@ -82,7 +82,7 @@ fn fingerprint(text : String) -> UInt32 {
 /// (ECMAScript white space and line terminators).
 fn is_blank(line : StringView) -> Bool {
   for i in 0..<line.length() {
-    match line.code_unit_at(i).to_int() {
+    match line[i].to_int() {
       0x09 | 0x0A | 0x0B | 0x0C | 0x0D | 0x20 | 0xA0 | 0x1680 => ()
       0x2000..<=0x200A | 0x2028 | 0x2029 | 0x202F | 0x205F | 0x3000 | 0xFEFF =>
         ()

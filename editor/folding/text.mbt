@@ -18,7 +18,7 @@ fn index_of(s : String, sub : String, from : Int32) -> Int32 {
 /// Whether `sub` is in `s` at `i`.
 fn matches_at(s : String, i : Int32, sub : String) -> Bool {
   for j in 0..<sub.length() {
-    if s.code_unit_at(i + j) != sub.code_unit_at(j) {
+    if s[i + j] != sub[j] {
       return false
     }
   }
@@ -74,7 +74,7 @@ fn is_js_space(c : UInt16) -> Bool {
 /// The first offset of `s` not in `\s` (`s.search(/\S/)`), or -1.
 fn first_non_space(s : String) -> Int32 {
   for i in 0..<s.length() {
-    if !is_js_space(s.code_unit_at(i)) {
+    if !is_js_space(s[i]) {
       return i
     }
   }
@@ -96,8 +96,8 @@ fn has_word(s : String, word : String) -> Bool {
   let n = word.length()
   let mut i = index_of(s, word, 0)
   while i >= 0 {
-    let before = i == 0 || !is_js_word(s.code_unit_at(i - 1))
-    let after = i + n >= s.length() || !is_js_word(s.code_unit_at(i + n))
+    let before = i == 0 || !is_js_word(s[i - 1])
+    let after = i + n >= s.length() || !is_js_word(s[i + n])
     if before && after {
       return true
     }

@@ -44,7 +44,7 @@ fn is_electric_input(text : String) -> Bool {
   }
   if rest.has_prefix("case ") && rest.has_suffix(":") {
     for j in 5..<(rest.length() - 1) {
-      if is_line_terminator(rest.code_unit_at(j)) {
+      if is_line_terminator(rest[j]) {
         return false
       }
     }

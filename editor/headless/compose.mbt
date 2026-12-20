@@ -116,10 +116,10 @@ fn Editor::compose_to(self : Editor, text : String, mark~ : Bool) -> Unit {
     // cursor.
     let mut same = 0
     let n = prev.length().min(text.length())
-    while same < n && prev.code_unit_at(same) == text.code_unit_at(same) {
+    while same < n && prev[same] == text[same] {
       same += 1
     }
-    if same > 0 && prev.code_unit_at(same - 1).is_leading_surrogate() {
+    if same > 0 && prev[same - 1].is_leading_surrogate() {
       same -= 1
     }
     let del = prev.unsafe_view(start=same, end=prev.length()).to_owned()

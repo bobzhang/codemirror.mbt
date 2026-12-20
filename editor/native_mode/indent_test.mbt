@@ -433,6 +433,74 @@ test "Rust: re-indenting, Enter and an electric brace" {
 }
 
 ///|
+test "Go: re-indenting, Enter and electric input" {
+  let go = text => {
+    let doc = @model.Doc::new(text)
+    doc.set_mode(@native_mode.mode(@go.mode().tokenizer(), name="go"))
+    doc
+  }
+  let doc = go(
+    (
+      #|func f(a int,
+      #|b int) {
+      #|switch a {
+      #|case 1:
+      #|case 2:
+      #|g(a,
+      #|b)
+      #|default:
+      #|}
+      #|}
+    ),
+  )
+  // As CodeMirror 5: arguments align after `(`, a case's body sits at its
+  // `case`, and a `case` right after an empty one dedents to the switch.
+  inspect(
+    indent_all(doc),
+    content=(
+      #|func f(a int,
+      #|       b int) {
+      #|  switch a {
+      #|    case 1:
+      #|  case 2:
+      #|    g(a,
+      #|      b)
+      #|    default:
+      #|  }
+      #|}
+    ),
+  )
+  let mode = doc.get_mode()
+  assert_eq(mode.electric_chars, Some("{}):"))
+  // Enter between braces opens an indented line and dedents the brace.
+  let doc = go("func f() {}")
+  doc.replace_range("\n\n", @selection.Pos::new(0, 10))
+  for n in [1, 2] {
+    ignore(
+      @model.indent_line(
+        doc,
+        n,
+        Smart,
+        indent_options,
+        highlight_config(),
+        aggressive=true,
+      ),
+    )
+  }
+  inspect(doc.get_value(), content="func f() {\n  \n}")
+  // A `)` typed on an indented line goes back under its opener's line.
+  let doc = go("x := f(\n  a,\n  )")
+  doc.set_cursor(@selection.Pos::new(2, 3))
+  @model.reindent_electric(doc, ")", indent_options, () => highlight_config(), _ => {
+    ()
+  })
+  assert_eq(doc.get_line(2), Some(")"))
+  // Inside a raw string the line is left alone.
+  let doc = go("s := `a\n      b`")
+  inspect(indent_all(doc), content="s := `a\n      b`")
+}
+
+///|
 test "C: re-indenting, Enter and an electric case label" {
   let c = text => {
     let doc = @model.Doc::new(text)

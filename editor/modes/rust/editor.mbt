@@ -41,7 +41,7 @@ impl @mode.ModeState for Editor with fn get(self, key) {
 ///|
 fn is_electric_input(text : String) -> Bool {
   let i = @tokenizer.whitespace_end(text, 0)
-  i + 1 == text.length() && text.code_unit_at(i) == '}'
+  i + 1 == text.length() && text[i] == '}'
 }
 
 ///|

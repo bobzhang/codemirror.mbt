@@ -148,7 +148,7 @@ fn char_code_at(s : String, i : Int32) -> Int32 {
   if i < 0 || i >= s.length() {
     -1
   } else {
-    s.code_unit_at(i).to_int()
+    s[i].to_int()
   }
 }
 

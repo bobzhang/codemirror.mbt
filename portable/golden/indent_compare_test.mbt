@@ -118,7 +118,8 @@ test "every native indenter is compared" {
   }
   assert_eq(compared, [
     "objective-c++", "clike", "cpp", "csharp", "java", "kotlin", "scala", "dart",
-    "glsl", "nesc", "objective-c", "squirrel", "ceylon", "css", "scss", "less", "rust",
+    "glsl", "nesc", "objective-c", "squirrel", "ceylon", "css", "scss", "less", "go",
+    "rust",
   ])
 }
 
@@ -200,6 +201,11 @@ test "indent-compare/squirrel" (it : @test.Test) {
 ///|
 test "indent-compare/ceylon" (it : @test.Test) {
   check_indentation(it, "ceylon")
+}
+
+///|
+test "indent-compare/go" (it : @test.Test) {
+  check_indentation(it, "go")
 }
 
 ///|
