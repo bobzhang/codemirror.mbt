@@ -56,6 +56,21 @@ tokenizer. A language describes what it folds as data on its mode
   lines that start with a comment do not count.
 - `Headings`: Markdown sections, as CodeMirror 5's Markdown fold finds
   them.
+- `Outline(outline)`: the language's own pass over a block's lines, for
+  folds the rules can't describe. Its folds replace each other range that
+  reaches into their headers, unless the range lies inside one or holds
+  one whole, header and all.
+
+MoonBit's outline (`syntax/moonbit/outline.mbt`) is openseek's editor's: the
+body of a top-level `fn`, `struct`, `enum`, `extenum`, `trait` or
+`suberror` folds from its opening brace (a `Declaration` range) and its
+header stays visible, however many lines it spans and whatever prefixes,
+attributes or comments it has. A body whose closing line goes on with the
+next declaration (`}; let x = 1`) folds only to the line before it. Runs of
+plain `//` comments fold at the top level as openseek finds them, and inside
+bodies too. Its scan agrees with openseek's on every `.mbt` file in this
+repository, the core library and openseek; it leaves out openseek's
+`/* */` handling, since MoonBit has no block comments.
 
 Each language's markers follow its editors' convention: `// #region` in
 JavaScript, `#region` in C# and PowerShell, `#pragma region` in C and C++,
@@ -70,7 +85,7 @@ interpolation delimiters or embedded languages.
 let tokenizer = @languages.tokenizer("go").unwrap()
 let folds = @fold.collect(tokenizer, text) // at most 5000 ranges
 for range in folds.ranges {
-  // range.kind: Brackets or BlockComment; range.from, range.to: @fold.Pos
+  // range.kind: Brackets, BlockComment, …; range.from, range.to: @fold.Pos
 }
 let source = @syntax.lines(text)
 let lines = folds.lines(n => source[n]) // for a line-folding gutter

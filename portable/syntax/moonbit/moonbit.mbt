@@ -1,9 +1,12 @@
 ///|
-/// What MoonBit folds: brackets, and runs of plain `//` comments (it has
-/// only line comments; `///` doc comments document what follows them).
+/// What MoonBit folds: brackets, runs of plain `//` comments (it has only
+/// line comments; `///` doc comments document what follows them), and its
+/// outline: top-level declarations fold their bodies and keep their headers
+/// visible (`outline`).
 let folding : ReadOnlyArray[@syntax.FoldRule] = [
   Brackets("{}[]"),
   LineComments("//", docs=Some("///")),
+  Outline(outline),
 ]
 
 ///|

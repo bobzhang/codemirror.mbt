@@ -28,6 +28,51 @@ pub(all) enum FoldRule {
   /// `Heading` from the line's start; `#` headings take their level from
   /// the `#`s, and a line underlined with `=` or `-` is level 1 or 2.
   Headings
+  /// The language's own pass over its whole text, for what the rules above
+  /// can't describe: MoonBit's declarations (`@moonbit`).
+  Outline(Outline)
+}
+
+///|
+/// A language's own fold pass: `find` reads all of a block of the
+/// language's lines and gives its folds, in line numbers from 0 and columns
+/// in those lines. The fold pass keeps them, and drops any other range that
+/// reaches into an outline fold's `header` lines without lying inside the
+/// fold or containing it whole.
+pub struct Outline {
+  /// A name for the pass, which makes two outlines equal.
+  name : String
+  find : (ArrayView[StringView]) -> Array[OutlineFold]
+}
+
+///|
+/// The outline pass `name`, which finds its folds with `find`.
+pub fn Outline::new(
+  name : String,
+  find : (ArrayView[StringView]) -> Array[OutlineFold],
+) -> Outline {
+  { name, find, }
+}
+
+///|
+pub impl Eq for Outline with fn equal(self, other) {
+  self.name == other.name
+}
+
+///|
+pub impl Debug for Outline with fn to_repr(self) {
+  Repr(self.name)
+}
+
+///|
+/// A fold an outline found.
+#derive(Eq, Debug)
+pub(all) enum OutlineFold {
+  /// A declaration's body, from `from` to `to` (each a line and a column),
+  /// which keeps the declaration's lines from `header` on visible.
+  Body(header~ : Int32, from~ : (Int32, Int32), to~ : (Int32, Int32))
+  /// A run of line comments, folding after line `first` through `last`.
+  Comments(first~ : Int32, last~ : Int32)
 }
 
 ///|
