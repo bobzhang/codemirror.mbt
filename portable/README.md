@@ -69,8 +69,9 @@ attributes or comments it has. A body whose closing line goes on with the
 next declaration (`}; let x = 1`) folds only to the line before it. Runs of
 plain `//` comments fold at the top level as openseek finds them, and inside
 bodies too. Its scan agrees with openseek's on every `.mbt` file in this
-repository, the core library and openseek; it leaves out openseek's
-`/* */` handling, since MoonBit has no block comments.
+repository, the core library and openseek, except that it also folds a trait
+object's methods (`fn &Logger::log`), which openseek misses. It leaves out
+openseek's `/* */` handling, since MoonBit has no block comments.
 
 Each language's markers follow its editors' convention: `// #region` in
 JavaScript, `#region` in C# and PowerShell, `#pragma region` in C and C++,
