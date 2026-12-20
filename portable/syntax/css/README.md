@@ -81,24 +81,42 @@ missing from its list, which goes stale as CSS grows.
 
 ## Indentation
 
-The mode carries CodeMirror 5's CSS indentation (`indent.mbt`). Each open
-context (a block, a property's value, an at-rule's prelude, parentheses, an
-interpolation) indents one unit past the line that opened it. A line
-starting with `}` resumes its block's parent; one starting with `)`, or an
-at-rule's `{`, dedents one unit. Typing `}` re-indents the line.
+CSS, SCSS and Less indent by rules (`rules.mbt`, `@syntax.IndentRules`),
+close to VS Code's: a line's indentation is worked out when it is asked
+for, from the lines above it, and highlighting does no indentation work.
+The rules read tokens, so brackets in strings and comments never
+count.
 
-To know which contexts a line opened, the lexical state counts them
-(`opened`). An attribute selector's brackets, which CodeMirror does not
-track, are skipped.
+- **Brackets:** a line after one that leaves `{`, `(` or `[` open goes one
+  unit in from it. A line starting with `}`, `)` or `]` goes back to the
+  line holding the outermost one's opener, and so does the line after one
+  that closes brackets opened above it.
+- **Values and preludes:** a line starting inside a property's value or an
+  at-rule's prelude (the lexical state says so) goes one unit in from
+  where the declaration or at-rule started; a `{` starting such a line
+  stays at the at-rule's level, and so do the block the prelude opens and
+  its `}`.
+- **Left alone (`Pass`):** a line inside a block comment, or a string
+  continued with `\`.
+- **Electric input:** typing `{`, `}`, `)` or `]` alone on a line re-indents
+  it, so a `{` on its own line after an at-rule goes back to its level.
 
-The answers agree with CodeMirror 5 on every line of the golden samples
-(`golden/__snapshot__/indent-compare-{css,scss,less}.txt`). They also agree
-on harder samples recorded from upstream (`indent_test.mbt`), except where
-upstream goes wrong:
+Rules are a good guess, not a parse. On the golden samples they agree with
+CodeMirror 5 on 320 of 322 CSS answers, 34 of 36 SCSS ones and every Less
+one (`golden/__snapshot__/indent-rules-{css,scss,less}.txt`); the others are
+lines inside block comments, which CodeMirror 5 indents as code.
 
-| Case | CodeMirror 5 | Native |
+On harder samples recorded from upstream (`indent_test.mbt`), the rules
+differ where the sample is indented oddly: they build on the lines above as
+written, where upstream counts contexts. Elsewhere:
+
+| Case | CodeMirror 5 | Rules |
 | --- | --- | --- |
+| A block after a prelude or parameters continued over lines, `@media a and` / `  (b) {`, `@mixin foo($a,` / `$b) {` | Indents the block from the last line's column | Indents it from where the at-rule started |
+| An attribute selector's `[` left open | Not tracked | Indents the next line |
 | `)` closing `@include mix(` over several lines | Keeps the argument indent, since it opens no context for the parentheses of an at-rule | Dedents to the `@include` |
 | SCSS after an interpolated property name, `#{$p}-left: 1px;` | Loses the enclosing block, so every later line drops to column 0 | Keeps the block |
 | SCSS value continued after a property CodeMirror does not know | Gives the block's indent, since a value context opens only after a known property | Indents the value one unit, as for known properties |
 | `}` of a Less detached ruleset, `@r: { … }` | Does not dedent | Dedents |
+| Typing `{`, `)` or `]` alone on a line | Does not re-indent | Re-indents |
+| Typing `}` after other text | Re-indents | Does not; the line's indentation does not depend on it |
