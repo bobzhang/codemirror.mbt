@@ -67,38 +67,88 @@ Every difference is intended:
 
 ## Indentation
 
-The mode carries CodeMirror 5's Rust indentation (`indent.mbt`), which is
-what upstream's simple mode gives every language that marks brackets:
+Rust indents by rules (`rules.mbt`, `@syntax.IndentRules`), in rustfmt's
+layout: a line's indentation is worked out when it is asked for, from the
+lines above it, and highlighting does no indentation work. The rules read
+tokens, so brackets in strings, comments and character literals never
+count.
 
-- every `(`, `[` or `{` pushes the column one unit past the line it is on,
-  and every `)`, `]` or `}` pops the latest column, whatever bracket
-  opened it;
-- a line goes to the latest column, one further down the stack for each
-  closer that starts it, as long as the closers touch (`})` dedents twice,
-  `} )` once);
-- inside a block comment the answer is CodeMirror's `Pass`, and inside a
-  string no closer dedents.
+- **Brackets:** a line after one that leaves `(`, `[` or `{` open goes one
+  unit in from it, so arguments are indented one level, not aligned. A
+  line starting with `)`, `]` or `}` goes back to the line holding the
+  outermost one's opener, and so does the line after one that closes
+  brackets opened above it. An attribute's `#[`, which the mode tags meta
+  (and its `]` on the same line), counts as a bracket.
+- **Continued statements:** a line ending with a binary operator, `=`, a
+  closure's `|x|` or a match arm's `=>` carries its statement on: the next
+  line goes one unit in from where the statement started, and so do the
+  statement's later lines. So does a line starting with `.` (a method
+  chain) or with a binary operator and a space (`&& b`, `+ c`). A
+  pattern's leading `|`, a struct update's `..`, a `>` (which may close
+  type parameters), prefix operators (`&x`, `*x`, `-1`) and a closure `||`
+  passed as an argument (`|| {`, or a line ending with `,`) do not; nor
+  does a macro repetition's `)*` or `)+` at a line's end.
+- **`where` clauses:** after `where` alone on its line, the bounds go one
+  unit in; a line starting with a bound (`T: Clone`, `I::Item: Debug`,
+  `Vec<T>: Send`, `for<'a> &'a T: Trait`, `'a: 'b`) carries the clause on,
+  so the `{` or `;` after the clause goes back to its level. A field named
+  by a primitive type (`str: &str`) or a loop label (`'outer: loop`) is not
+  a bound. A `{` on its own line after a condition continued
+  over lines goes back to the `if` the same way.
+- **Left alone (`Pass`):** a line inside a block comment, or a string that
+  spans lines; a block comment's line starting with `*` lines up one
+  column in from the line the comment started on.
+- **Electric input:** typing `{`, `}`, `)` or `]` alone on a line
+  re-indents it, and so does typing `.` at the start of a line (a method
+  chain), then `..` (a struct update, which takes back what the `.` added).
 
-Only `}` alone on its line re-indents it as it is typed (upstream's
-`electricInput`). `BracketRules` does not reproduce this: it pairs each
-closer with an opener of its kind and puts a line of closers at the line
-that opened them.
+Rules are a good guess, not a parse. On the golden sample they agree with
+CodeMirror 5 on 24 of 50 answers
+(`golden/__snapshot__/indent-rules-rust.txt`): the sample is indented by 4
+columns, the comparison uses an indent unit of 2, and the rules build on
+the lines above as written, where upstream counts a stack of bracket
+columns. Every one of the 26 other answers is that difference.
 
-Brackets count where the mode tags them punctuation, plus an attribute's
-own `#[` and `]`, which it tags meta: upstream counts `#[` when the
-attribute does not close on its line.
+On a harder sample recorded from upstream (`indent_test.mbt`), the rules
+also differ where the sample is indented oddly (a tab-indented function, an
+argument aligned by hand). Elsewhere:
 
-The answers agree with CodeMirror 5 on every line of the golden sample
-(`golden/__snapshot__/indent-compare-rust.txt`) and of a harder sample
-recorded from upstream (`indent_test.mbt`). They differ only where
-upstream's tokenizer goes wrong:
-
-| Case | CodeMirror 5 | Native |
+| Case | CodeMirror 5 | Rules |
 | --- | --- | --- |
-| A nested block comment spanning lines, `/* a /* b */` | Ends the comment at the first `*/` and indents the next line as code | Passes, since the comment is still open |
-| A comment right after an operator, `1 +// {` or `=/* ( */` | Reads `+//` and `=/*` as one operator, so the comment's brackets count | Skips the comment |
+| A `where` clause's bounds | At the `where`'s level | One unit in, as rustfmt does |
+| A method chain's `.iter()` lines | At the statement's level | One unit in |
+| A line ending with an operator, `let a = 1 +` | Not continued (upstream counts brackets only) | The next line goes one unit in |
+| `}` closing a block opened after other brackets, `call(x, {` / `  y` / `}` | Pops the stack's latest column, one unit in from `call` | Goes back to `call`'s line |
+| `} )`, closers apart | Dedents once, for `}` | Goes back to the line that opened `(` |
+| A line inside a string that spans lines | The stack's column | Kept (`Pass`) |
+| A block comment's line starting with `*` | Kept (`Pass`) | One column in from the comment's first line |
+| A nested block comment spanning lines, `/* a /* b */` | Ends the comment at the first `*/` and indents the next line as code | Kept, since the comment is still open |
+| A comment right after an operator, `=/* ( */` | Reads `=/*` as one operator, so the comment's brackets count | Skips the comment |
 | Code after an attribute on its line, `#[inline] fn f(a: [u8; 2],` | Takes the line up to its last `]` as the attribute, so the `(` does not count | Counts the `(` |
 | A raw string with fewer `#` inside, `r##"a "# b"##` | Ends the string at `"#` and opens a new one at `"##`, which runs on | Ends the string at `"##` |
+| Typing `{`, `)`, `]`, `.` or `..` alone on a line | Does not re-indent (only `}` does) | Re-indents |
+
+Not covered:
+
+- Enter after a bound goes back to the `where`'s level, ready for the `{`;
+  a further bound on the next line has to be indented by hand. (Re-indenting
+  a whole clause places every line.)
+- A bound wrapped onto a `+ Other` line goes one unit in from the `where`,
+  not from the bound.
+- Type parameters split over lines (`impl<` / `T,` / `> Foo`) are not
+  indented, since `<` and `>` are not brackets.
+- A bound on a primitive type (`u8: From<T>`) is not read as one, and a
+  field with a capitalized name (`Foo: u32`, in FFI bindings) is.
+- A binary `|`, `>` or `>>` starting a line (`| Flags::WRITE`) does not
+  carry the statement on; `|` there is read as a pattern's.
+- Continuations do not nest: in `let v =` / `values.iter()` / `.map(f)`,
+  the `.map` line goes one unit in from `let`, like `values.iter()`.
+- A condition continued over lines with its `{` on the last one
+  (`if a` / `    && b {`) indents its block from that line, one unit too
+  far; rustfmt puts that `{` on a line of its own, which works.
+- In the editor, a whitespace-only line inside a string loses its
+  whitespace on re-indent: the editor clears blank lines before it reads a
+  `Pass`.
 
 ## Not covered
 

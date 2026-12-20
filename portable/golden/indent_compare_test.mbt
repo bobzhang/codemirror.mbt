@@ -249,11 +249,6 @@ test "indent-rules/go" (it : @test.Test) {
 }
 
 ///|
-test "indent-compare/rust" (it : @test.Test) {
-  check_indentation(it, "rust")
-}
-
-///|
 test "indent-compare/moonbit" (it : @test.Test) {
   check_indentation(it, "moonbit")
 }
@@ -337,4 +332,9 @@ test "indent-rules/json" (it : @test.Test) {
 ///|
 test "indent-rules/jsonld" (it : @test.Test) {
   check_indentation(it, "jsonld")
+}
+
+///|
+test "indent-rules/rust" (it : @test.Test) {
+  check_indentation(it, "rust")
 }

@@ -1,49 +1,54 @@
 // CodeMirror 5's Rust indentation on samples harder than the golden one,
 // recorded from upstream's rust.js and addon/mode/simple.js (pinned in
-// .repos/codemirror5) with an indent unit of 2 and a tab size of 4. Rows
-// are `empty/actual`, as in golden/indent_cm5_data_test.mbt. Where native
-// answers differently, the difference is listed with its reason; see the
-// README.
+// .repos/codemirror5) with an indent unit of 2 and a tab size of 4, against
+// the rules (rules.mbt). Rows are `empty/actual`, as in
+// golden/indent_cm5_data_test.mbt. Where the rules answer differently, the
+// difference is listed with its reason; see the README. Rules build on the
+// lines above as written, where upstream keeps a stack of bracket columns.
 
 ///|
 /// `empty/actual` rows for `text`, as the golden comparison writes them.
 fn rows(text : String) -> Array[String] {
   let tokenizer = mode().tokenizer()
-  guard tokenizer.indentation() is Some(indentation) else { abort("none") }
   let config = @syntax.IndentConfig::new(unit=2, tab_size=4)
   let sink = @syntax.TokenSink::new(Abort)
+  let done : Array[@syntax.Above] = []
   let mut lexical = tokenizer.initial
-  let mut state = indentation.initial(config)
   let rows = []
-  let answer = (indent : @syntax.Indent) => {
-    match indent {
-      Column(n) => n.to_string()
-      Pass => "P"
-      Default => "D"
-      Keep => "K"
+  let answer = (target : StringView) => {
+    let mut k = done.length()
+    let above = Iter(() => {
+      guard k > 0 else { return None }
+      k -= 1
+      Some(done[k])
+    })
+    match tokenizer.indent(target, lexical, above, config) {
+      Some(Column(n)) => n.to_string()
+      Some(Pass) => "P"
+      Some(Default) => "D"
+      Some(Keep) => "K"
+      None => abort("no rules")
     }
   }
   for line in @syntax.lines(text) {
-    let empty = answer(state.suggest(lexical, @syntax.Target::new(""), config))
+    let empty = answer("")
     let target = @syntax.Target::new(line)
     let actual = if target.after.length() == 0 {
       "-"
     } else {
-      answer(state.suggest(lexical, target, config))
+      answer(target.after)
     }
     rows.push("\{empty}/\{actual}")
-    let after = tokenizer.tokenize_line(line, lexical, sink)
-    let facts = @syntax.LineFacts::new(line, sink.tokens(), tab_size=4)
-    state = state.advance(lexical, facts, after, config)
+    done.push({ text: line, from: 0, before: lexical, })
+    lexical = tokenizer.tokenize_line(line, lexical, sink)
     sink.clear()
-    lexical = after
   }
   rows
 }
 
 ///|
-/// Native rows against upstream's, with the intended differences: line
-/// number, native row and reason.
+/// The rules' rows against upstream's, with the intended differences: line
+/// number, the rules' row and reason.
 fn check_against_cm5(
   text : String,
   cm5 : Array[String],
@@ -57,8 +62,17 @@ fn check_against_cm5(
     assert_true(expected[line - 1] != row, msg="line \{line} agrees")
     expected[line - 1] = row
   }
+  let lines = @syntax.lines(text)
+  let wrong = StringBuilder()
   for i, row in native {
-    assert_eq(row, expected[i], msg="line \{i + 1}")
+    if row != expected[i] {
+      wrong.write_string(
+        "\{i + 1}: expected \{expected[i]}, rules \{row} | \{lines[i]}\n",
+      )
+    }
+  }
+  if wrong.to_string() != "" {
+    fail(wrong.to_string())
   }
 }
 
@@ -187,7 +201,25 @@ test "Rust indentation against CodeMirror 5" {
       "0/-", "0/0", "6/6", "6/6", "6/6", "6/0", "0/-", "0/0", "2/2", "2/2", "2/2",
       "2/2", "2/2", "2/0", "0/0", "0/0", "0/0", "2/2", "2/0", "0/-",
     ],
-    [],
+    [
+      (17, "2/2", "rustfmt puts a where clause's bounds one level in"),
+      (32, "8/8", "a closer's line builds on the line above as written"),
+      (54, "P/P", "inside a string the line is kept"),
+      (55, "P/P", "inside a string the line is kept"),
+      (62, "P/3", "a comment's * line lines up under the comment's first line"),
+      (74, "4/2", "} ) goes back to the line that opened the ("),
+      (
+        80, "4/2", "a } goes back to the line that opened it, not the stack's column",
+      ),
+      (81, "2/2", "as the line before"),
+      (93, "8/4", "builds on the tab-indented lines as written"),
+      (94, "4/4", "as the line before"),
+      (95, "4/-", "as the line before"),
+      (96, "4/4", "as the line before"),
+      (98, "2/4", "a line starting with . carries on a method chain"),
+      (99, "2/4", "as the line before"),
+      (100, "2/4", "as the line before"),
+    ],
   )
 }
 
@@ -209,11 +241,8 @@ test "a nested block comment that spans lines" {
 
 ///|
 test "a comment right after an operator" {
-  let differences = [
-    (3, "2/2", "upstream reads +// or =/* as one operator"),
-    (4, "2/0", "and so counts the bracket in the comment"),
-    (5, "0/-", "as the line before"),
-  ]
+  // The rules read `1 +` as unfinished, so `c();` goes one level in, as
+  // upstream's does for another reason.
   check_against_cm5(
     (
       #|fn operators() {
@@ -223,7 +252,10 @@ test "a comment right after an operator" {
       #|
     ),
     ["0/0", "2/2", "4/4", "4/2", "2/-"],
-    differences,
+    [
+      (4, "2/0", "upstream reads +// as one operator and counts the {"),
+      (5, "0/-", "as the line before"),
+    ],
   )
   check_against_cm5(
     (
@@ -234,7 +266,11 @@ test "a comment right after an operator" {
       #|
     ),
     ["0/0", "2/2", "4/4", "4/2", "2/-"],
-    differences,
+    [
+      (3, "2/2", "upstream reads =/* as one operator"),
+      (4, "2/0", "and so counts the ( in the comment"),
+      (5, "0/-", "as the line before"),
+    ],
   )
 }
 
@@ -253,7 +289,8 @@ test "code after an attribute on its line" {
     ["0/0", "2/2", "2/2", "6/6", "6/0", "0/0", "0/-"],
     [
       (3, "4/4", "upstream's attribute runs to the line's last ], over the ("),
-      (5, "6/2", "and so its ) closes impl's {"),
+      (4, "4/4", "a body goes one level in from the line that opened it"),
+      (5, "4/2", "and its } goes back there"),
       (6, "2/0", "as the line before"),
     ],
   )
