@@ -160,12 +160,13 @@ expressions never count.
   such a header stays at the header's level.
 - **Continued statements:** a line ending with an operator, or a `:` other
   than a label's, indents the statement's later lines one unit; so does a
-  line starting with `.` (not `...`), `?`, `:` or a binary operator, as
-  method chains and ternaries are written.
+  line starting with `.` (not `...`), `?.`, `?`, `:` or a binary operator
+  (`+`, `-` and `*` only with a space after them, so not `-1` or a
+  generator's `*gen()`), as method chains and ternaries are written.
 - **Left alone (`Pass`):** a line inside a template string or a string
   continued with `\`, and inside a block comment, except that a comment's
   line starting with `*` lines up under the comment's first line, as JSDoc
-  does.
+  does. On Enter, such a line takes the previous line's indentation.
 - **Electric input:** typing `{`, `}`, `]`, `)`, `default:` or a whole
   `case …:` label re-indents the line, and so does typing `.`, `...`, `?`
   or `:` at its start.

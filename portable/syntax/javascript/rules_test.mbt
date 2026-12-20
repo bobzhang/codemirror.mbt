@@ -375,3 +375,42 @@ test "JSON nests by brackets" {
     ),
   )
 }
+
+///|
+test "review cases" {
+  // A comment does not end a brace-less body.
+  inspect(
+    reindent(JavaScript, "if (ready)\n// why\nrun();\nnext();"),
+    content="if (ready)\n  // why\n  run();\nnext();",
+  )
+  // Code after a template string closes counts.
+  inspect(
+    reindent(JavaScript, "db.query(`\n  SELECT 1\n`);\nnext();"),
+    content="db.query(`\n  SELECT 1\n`);\nnext();",
+  )
+  // Re-indenting keeps a template string's blank lines.
+  inspect(
+    reindent(JavaScript, "const s = `a\n   \nb`;"),
+    content="const s = `a\n   \nb`;",
+  )
+  // Optional chaining continues a statement.
+  inspect(
+    reindent(JavaScript, "const x = obj\n?.a\n?.b;"),
+    content="const x = obj\n  ?.a\n  ?.b;",
+  )
+  // A nested generic ends a member, not a statement.
+  inspect(
+    reindent(
+      TypeScript,
+      "interface I {\ndata: Promise<Array<T>>\nnext: number\n}",
+    ),
+    content="interface I {\n  data: Promise<Array<T>>\n  next: number\n}",
+  )
+  // While a call is unfinished, a block's closer still finds the block.
+  inspect(answer("function f() {\n  foo(", "}"), content="0")
+  // `}, {` lines are their own anchors.
+  inspect(
+    reindent(JavaScript, "f({\na: 1,\n}, {\nb: 2,\n}, {\nc: 3,\n});\nnext();"),
+    content="f({\n  a: 1,\n}, {\n  b: 2,\n}, {\n  c: 3,\n});\nnext();",
+  )
+}

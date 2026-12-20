@@ -14,6 +14,7 @@ fn rules() -> @syntax.IndentRules[State] {
     continues=ends_with_operator,
     continued=starts_with_operator,
     inside=facts => if starts_with_label(facts) { Some(1) } else { None },
+    // On Enter a line inside one takes the previous line's indentation.
     literal=state => {
       let template = state.stack is More(Template, ..)
       if state.comment != NoComment || state.string != 0 || template {
@@ -137,15 +138,16 @@ fn indent_next(facts : @syntax.LineFacts) -> Bool {
 
 ///|
 /// Whether the line ends with an operator that wants an operand on the
-/// next line, as `x =`, `a &&` or a ternary's `b :` does. (`<` and `>` are
-/// left out: they end TypeScript's type arguments.)
+/// next line, as `x =`, `a &&` or a ternary's `b :` does. (`<`, `>`, `>>`
+/// and `>>>` are left out: they end TypeScript's type arguments.)
 fn ends_with_operator(facts : @syntax.LineFacts) -> Bool {
   match facts.pieces() {
     [.., last] =>
       facts.piece_text(last) == ":" ||
       (
         last.kind is Some(Operator) &&
-        !(facts.piece_text(last) is ("++" | "--" | "=>" | "!" | "<" | ">"))
+        !(facts.piece_text(last)
+        is ("++" | "--" | "=>" | "!" | "<" | ">" | ">>" | ">>>"))
       )
     [] => false
   }
@@ -161,7 +163,8 @@ fn starts_with_operator(facts : @syntax.LineFacts) -> Bool {
     [first, ..] =>
       match facts.piece_text(first) {
         "." => facts.text.get(first.start + 1) != Some('.')
-        ":" => true
+        // `?` also starts `?.`, which is punctuation.
+        ":" | "?" => true
         "!" | "~" | "++" | "--" | "..." => false
         // `-1` and `*gen()` are not continuations; `- b` and `+ tax` are.
         "+" | "-" | "*" =>
