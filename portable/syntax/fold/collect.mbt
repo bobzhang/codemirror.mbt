@@ -18,6 +18,9 @@ pub(all) enum Kind {
   Indentation
   /// A Markdown section, after its heading.
   Heading
+  /// A declaration's body, as the language's outline
+  /// (`@syntax.FoldRule::Outline`) finds it.
+  Declaration
 }
 
 ///|
@@ -72,6 +75,11 @@ pub struct Builder {
   /// Where each line's text ends, from line `first` on.
   priv ends : Array[Int32]
   priv lines : LineRules
+  /// The language's outline pass, and the lines it reads: each line's text
+  /// and where it starts in the document's line.
+  priv outline : @syntax.Outline?
+  priv texts : Array[StringView]
+  priv shifts : Array[Int32]
 }
 
 ///|
@@ -108,8 +116,10 @@ fn Builder::start(
   let pairs = []
   let comments = []
   let lines = LineRules::new()
+  let mut outline = None
   for rule in rules {
     match rule {
+      Outline(pass) => outline = Some(pass)
       LineComments(prefix, docs~) => {
         guard prefix != "" else { abort("empty line comment prefix") }
         lines.comments.push((prefix, docs))
@@ -150,6 +160,9 @@ fn Builder::start(
     found: [],
     ends: [],
     lines,
+    outline,
+    texts: [],
+    shifts: [],
   }
 }
 
@@ -206,6 +219,10 @@ fn Builder::feed(
     clipped[:]
   }
   self.shift = start
+  if self.outline is Some(_) {
+    self.texts.push(text[start:end])
+    self.shifts.push(start)
+  }
   self.push_facts(
     @syntax.LineFacts::new(
       text[start:end],
@@ -271,7 +288,88 @@ fn Builder::close(self : Builder) -> Array[Range] {
     self.found.append(c.builder.close())
     self.child = None
   }
+  if self.outline is Some(outline) {
+    self.apply(outline)
+  }
   self.found
+}
+
+///|
+/// Add the folds `outline` finds, and drop each other range that reaches
+/// into one's header lines without lying inside it or containing it whole.
+fn Builder::apply(self : Builder, outline : @syntax.Outline) -> Unit {
+  let first = self.first
+  let at = (line : Int32, ch : Int32) => {
+    Pos::new(line + first, ch + self.shifts[line])
+  }
+  // What each fold keeps visible and hides: its header line, and its range.
+  let spans : Array[(Int32, Range)] = []
+  for fold in (outline.find)(self.texts[:]) {
+    match fold {
+      Body(header~, from=(from, from_ch), to=(to, to_ch)) =>
+        spans.push(
+          (
+            header + first,
+            { kind: Declaration, from: at(from, from_ch), to: at(to, to_ch), },
+          ),
+        )
+      Comments(first=from, last~) =>
+        spans.push(
+          (
+            from + first,
+            {
+              kind: LineComments,
+              from: Pos::new(from + first, self.end_of(from + first)),
+              to: Pos::new(last + first, self.end_of(last + first)),
+            },
+          ),
+        )
+    }
+  }
+  // Sorted by header, with the furthest end so far, to find the spans a
+  // range overlaps without reading them all.
+  spans.sort_by((a, b) => Compare::compare(a.0, b.0))
+  let reach : Array[Pos] = []
+  for span in spans {
+    let end = span.1.to
+    reach.push(
+      match reach.last() {
+        Some(far) if far > end => far
+        _ => end
+      },
+    )
+  }
+  // A range overlaps a span when it reaches the header's line and starts
+  // before the fold ends. It stays if, for each span it overlaps, it lies
+  // inside the fold (past a comment run's first line, or within a body,
+  // though not the body itself) or holds it whole, header and all.
+  let keeps = (r : Range) => {
+    let mut i = match
+      reach.binary_search_by(far => if far > r.from { 1 } else { -1 }) {
+      Ok(i) | Err(i) => i
+    }
+    while i < spans.length() && spans[i].0 <= r.to.line {
+      let (header, fold) = spans[i]
+      i += 1
+      guard r.from < fold.to else { continue }
+      let inside = if fold.kind is LineComments {
+        r.from.line > fold.from.line && r.to.line <= fold.to.line
+      } else {
+        fold.from <= r.from && r.to <= fold.to && r != { ..fold, kind: r.kind, }
+      }
+      let around = r.from.line < header && r.to >= fold.to
+      if !(inside || around) {
+        return false
+      }
+    }
+    true
+  }
+  self.found.retain(keeps)
+  for span in spans {
+    if span.1.to.line > span.1.from.line {
+      self.found.push(span.1)
+    }
+  }
 }
 
 ///|

@@ -33,6 +33,7 @@ pub(all) enum Kind {
   Region
   Indentation
   Heading
+  Declaration
 }
 
 #derive(Eq, @debug.Debug)

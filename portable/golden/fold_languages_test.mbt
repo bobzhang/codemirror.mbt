@@ -13,6 +13,7 @@ fn ranges(language : String, text : String) -> String {
       Region => "Region"
       Indentation => "Indentation"
       Heading => "Heading"
+      Declaration => "Declaration"
     }
     "\{kind} \{key(r.from)}-\{key(r.to)}"
   })
@@ -52,7 +53,9 @@ test "brackets in an embedded language do not count" {
         #|}
       ),
     ),
-    content="Brackets 0:8-4:0",
+    content=(
+      #|Declaration 0:8-4:0
+    ),
   )
 }
 
@@ -133,7 +136,7 @@ test "MoonBit: runs of plain comments, not doc comments" {
     ),
     content=(
       #|LineComments 0:12-1:10
-      #|Brackets 6:16-9:0
+      #|Declaration 6:16-9:0
       #|LineComments 7:6-8:6
     ),
   )

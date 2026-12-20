@@ -23,6 +23,16 @@ fn embedded_folds(language : String, text : String) -> String raise {
         }
         "Brackets"
       }
+      // A body: after its opening brace, to its closing brace or to the end
+      // of the line before it.
+      Declaration => {
+        let last = lines[r.to.line]
+        guard lines[r.from.line][r.from.ch - 1] == '{' &&
+          (r.to.ch == last.length() || last[r.to.ch] == '}') else {
+          fail("\{language}: \{key(r.from)}-\{key(r.to)} is not a body")
+        }
+        "Declaration"
+      }
       BlockComment => "BlockComment"
       LineComments => "LineComments"
       Region => "Region"
@@ -52,7 +62,7 @@ test "MoonBit: a #| block in another language, past its prefix" {
       ),
     ),
     content=(
-      #|Brackets 0:18-8:0
+      #|Declaration 0:18-8:0
       #|Brackets 2:28-6:6
       #|Brackets 3:16-5:8
     ),

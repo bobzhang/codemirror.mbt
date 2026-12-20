@@ -248,6 +248,7 @@ fn kind(k : @fold.Kind) -> String {
     Region => "Region"
     Indentation => "Indentation"
     Heading => "Heading"
+    Declaration => "Declaration"
   }
 }
 
@@ -349,6 +350,87 @@ test "indentation: deeper and blank lines, through the last that is not blank" {
     found.ranges.map(r => "\{r.from.line}-\{r.to.line}"),
     content=(
       #|[0-3, 2-3]
+    ),
+  )
+}
+
+///|
+test "an outline's folds replace ranges that reach into their headers" {
+  // A stand-in for a language's outline pass, with folds fixed by hand.
+  let outline = @syntax.Outline::new("fixed", _ => {
+    [
+      Body(header=1, from=(3, 3), to=(6, 0)),
+      Comments(first=8, last=9),
+      Body(header=12, from=(12, 3), to=(12, 3)),
+    ]
+  })
+  let rules : ReadOnlyArray[@syntax.FoldRule] = [
+    Brackets("{}[]()"),
+    LineComments("//", docs=None),
+    Regions(prefix="//", start="#region", end="#endregion"),
+    Outline(outline),
+  ]
+  let text =
+    #|// #region
+    #|head(
+    #|  a,
+    #|) {
+    #|  [
+    #|  ]
+    #|}
+    #|// #endregion
+    #|// c
+    #|// d
+    #|// e
+    #|(
+    #|) {}
+  // Kept: the region around a declaration, header and all, and the
+  // brackets inside its body. Dropped: the parentheses of its header, the
+  // braces of its body (the outline's fold replaces them), the comment run
+  // starting where the outline's starts, and the parentheses reaching into
+  // the last header, though that body folds nothing.
+  inspect(
+    folds(text, tokenizer=toy(rules~)),
+    content=(
+      #|Region 0:10-7:13
+      #|Declaration 3:3-6:0
+      #|Brackets 4:3-5:2
+      #|LineComments 8:4-9:4
+    ),
+  )
+}
+
+///|
+test "an outline's folds count in any order, nested too" {
+  // A comment run inside an outer body but in an inner declaration's header
+  // is dropped, whichever fold the outline gives first.
+  let text = "a {\nb(\n// c\n// d\n) {\n}\n\n}"
+  let found = [false, true].map(reverse => {
+    let outline = @syntax.Outline::new("fixed", _ => {
+      let folds : Array[@syntax.OutlineFold] = [
+        Body(header=0, from=(0, 3), to=(7, 0)),
+        Body(header=1, from=(4, 3), to=(5, 0)),
+      ]
+      if reverse {
+        folds.rev_in_place()
+      }
+      folds
+    })
+    folds(
+      text,
+      tokenizer=toy(rules=[
+        Brackets("{}()"),
+        LineComments("//", docs=None),
+        Outline(outline),
+      ]),
+    )
+  })
+  assert_eq(found[0], found[1])
+  inspect(
+    found[0],
+    content=(
+      #|Declaration 0:3-7:0
+      #|Declaration 4:3-5:0
     ),
   )
 }

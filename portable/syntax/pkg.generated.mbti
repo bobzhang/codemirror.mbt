@@ -66,6 +66,7 @@ pub(all) enum FoldRule {
   Regions(prefix~ : String, start~ : String, end~ : String)
   Indentation
   Headings
+  Outline(Outline)
 }
 
 #derive(Eq, Hash, @debug.Debug)
@@ -175,6 +176,20 @@ pub fn Modifier::name(Self) -> String
 pub(all) enum OnMistake {
   Abort
   Repair
+}
+
+pub struct Outline {
+  name : String
+  find : (ArrayView[StringView]) -> Array[OutlineFold]
+}
+pub fn Outline::new(String, (ArrayView[StringView]) -> Array[OutlineFold]) -> Self
+pub impl Eq for Outline
+pub impl @debug.Debug for Outline
+
+#derive(Eq, @debug.Debug)
+pub(all) enum OutlineFold {
+  Body(header~ : Int32, from~ : (Int32, Int32), to~ : (Int32, Int32))
+  Comments(first~ : Int32, last~ : Int32)
 }
 
 #derive(Eq, @debug.Debug)
