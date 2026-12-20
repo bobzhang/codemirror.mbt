@@ -139,6 +139,56 @@ CodeMirror also marked local variables (`variable-2`) apart from globals.
 Both map to `variable`, so scope tracking has no visible effect and the
 native mode does not track scopes.
 
+## Indentation
+
+Every language here (`javascript`, `typescript`, `json`, `jsonc`,
+`jsonld`) indents by rules (`rules.mbt`, `@syntax.IndentRules`), close to
+VS Code's: a line's indentation is worked out when it is asked for, from
+the lines above it, and highlighting does no indentation work. The rules
+read tokens, so brackets and keywords in strings, comments and regular
+expressions never count.
+
+- **Brackets:** a line after one that leaves a bracket open goes one unit
+  in from it. A line starting with `}`, `)` or `]` goes back to the line
+  holding the outermost one's opener, and so does the line after one that
+  closes brackets opened above it.
+- **`switch`:** `case` and `default` labels go one unit inside the
+  `switch`, and the lines after a label one more.
+- **Brace-less bodies:** the line after `if (…)`, `for (…)`, `while (…)`,
+  `else`, `do` or a trailing `=>` goes one unit in, and the line after that
+  back where the header's statement started. A `{` starting a line after
+  such a header stays at the header's level.
+- **Continued statements:** a line ending with an operator, or a `:` other
+  than a label's, indents the statement's later lines one unit; so does a
+  line starting with `.` (not `...`), `?.`, `?`, `:` or a binary operator
+  (`+`, `-` and `*` only with a space after them, so not `-1` or a
+  generator's `*gen()`), as method chains and ternaries are written.
+- **Left alone (`Pass`):** a line inside a template string or a string
+  continued with `\`, and inside a block comment, except that a comment's
+  line starting with `*` lines up under the comment's first line, as JSDoc
+  does. On Enter, such a line takes the previous line's indentation.
+- **Electric input:** typing `{`, `}`, `]`, `)`, `default:` or a whole
+  `case …:` label re-indents the line, and so does typing `.`, `...`, `?`
+  or `:` at its start.
+- **JSON** indents by brackets alone.
+
+Rules are a good guess, not a parse. On the golden samples they agree with
+CodeMirror 5's javascript.js on 414 of 418 JavaScript answers and on every
+TypeScript, JSON and JSON-LD one
+(`golden/__snapshot__/indent-rules-{javascript,typescript,json,jsonld}.txt`).
+Where they differ, or where CodeMirror 5's parser goes further:
+
+| Case | CodeMirror 5 | Rules |
+| --- | --- | --- |
+| A line starting with `.` inside an object literal or a `const` declaration | Stays at the entry's or declaration's level | One unit in from the statement's first line, as Prettier writes chains |
+| Arguments after `foo(a,` | Line up one column past the `(` | One unit in from the line |
+| `const x = 1,` then `y = 2` | Lines up after `const ` | Stays at the statement's level |
+| A statement continued after a `,` outside brackets | One unit in | Stays at the statement's level |
+| A brace-less `if (a &&` whose condition closes on a later line | The body one unit in | The body at the header's level |
+
+`rules_test.mbt` re-indents flattened JavaScript and TypeScript and checks
+that re-indenting again changes nothing.
+
 ## openseek's lexer cases
 
 `openseek_cases_test.mbt` holds every case of openseek's JavaScript lexer
