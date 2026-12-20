@@ -79,8 +79,8 @@ test "find_fold: scanning up, a least size, forcing" {
     range(@cm5.find_fold(d, d, p(0, 0), brace, min_fold_size=4)),
     content="none",
   )
-  // Folded already: forcing a fold keeps it, and scanning up stops there;
-  // toggling unfolds it (nothing to fold).
+  // Folded already: forcing a fold keeps it, and scanning up passes over
+  // it; toggling unfolds it (nothing to fold).
   d.folded.push(p(0, 10))
   inspect(
     range(@cm5.find_fold(d, d, p(0, 0), brace, force=Fold)),
@@ -92,6 +92,14 @@ test "find_fold: scanning up, a least size, forcing" {
   )
   inspect(range(@cm5.find_fold(d, d, p(0, 0), brace)), content="none")
   inspect(d.folded.length(), content="0")
+  // Scanning up passes over a folded range to the one above it.
+  let nested = doc("func f() {\n\tif x {\n\t\ta()\n\t}\n}")
+  nested.folded.push(p(1, 7))
+  inspect(
+    range(@cm5.find_fold(nested, nested, p(2, 2), brace, scan_up=true)),
+    content="0:10-4:0",
+  )
+  inspect(nested.folded.length(), content="1")
   // Unfolding never folds.
   inspect(
     range(@cm5.find_fold(d, d, p(0, 0), brace, force=Unfold)),

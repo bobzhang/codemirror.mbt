@@ -7,13 +7,13 @@ priv struct CoreFold {
 }
 
 ///|
-fn sel_pos(pos : @fold.Pos) -> Pos {
+fn sel_pos(pos : @syntax_fold.Pos) -> Pos {
   Pos::new(pos.line, pos.ch)
 }
 
 ///|
-fn fold_pos(pos : Pos) -> @fold.Pos {
-  @fold.Pos::new(pos.line, pos.ch)
+fn fold_pos(pos : Pos) -> @syntax_fold.Pos {
+  @syntax_fold.Pos::new(pos.line, pos.ch)
 }
 
 ///|

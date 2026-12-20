@@ -108,8 +108,10 @@ fn has_word(s : String, word : String) -> Bool {
 
 ///|
 /// The column of the end of `s`'s leading whitespace, with tabs `tab_size`
-/// columns apart (upstream's `countColumn(s, null, tabSize)`).
+/// columns apart (upstream's `countColumn(s, null, tabSize)`). A tab size
+/// below 1 counts as 1.
 fn count_column(s : String, tab_size : Int32) -> Int32 {
+  let tab_size = tab_size.max(1)
   let end = match first_non_space(s) {
     -1 => s.length()
     e => e

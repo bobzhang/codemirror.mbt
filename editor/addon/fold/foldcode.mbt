@@ -180,24 +180,26 @@ pub fn fold_code(
 ) -> Unit {
   let finder = get_range_finder(cm, options)
   let host : CoreFold = { cm, }
+  let start = fold_pos(pos)
+  // The finder gets the editor's own position (with its stickiness) where
+  // it was asked, and the range it last found is the one folded.
+  let mut last : FoldRange? = None
   guard @cm5.find_fold(
       host,
       host,
-      fold_pos(pos),
+      start,
       (_, p) => {
-        finder(cm, sel_pos(p)).map(r => {
-          from: fold_pos(r.from),
-          to: fold_pos(r.to),
-        })
+        last = finder(cm, if p == start { pos } else { sel_pos(p) })
+        last.map(r => { from: fold_pos(r.from), to: fold_pos(r.to), })
       },
       min_fold_size=get_min_fold_size(cm, options),
       scan_up=opt(cm, options, o => o.scan_up, false),
       force~,
     )
-    is Some(found) else {
+    is Some(_) &&
+    last is Some(range) else {
     return
   }
-  let range : FoldRange = { from: sel_pos(found.from), to: sel_pos(found.to), }
   let widget = make_widget(get_widget(cm, options), range)
   let my_range = cm.mark_text(
     range.from,

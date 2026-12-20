@@ -52,11 +52,14 @@ pub(open) trait Source {
   fn last_line(Self) -> Int32
   /// The text of a line, `None` outside the document.
   fn line(Self, Int32) -> String?
-  /// The tab size.
+  /// The tab size (below 1, it counts as 1).
   fn tab_size(Self) -> Int32
-  /// The style of the token at a position (upstream's getTokenTypeAt).
+  /// The style of the text just before a position, or of the line's first
+  /// span at its start (upstream's getTokenTypeAt, which reads the line's
+  /// styled spans: neighbouring tokens of one style make one span).
   fn token_style(Self, Pos) -> String?
-  /// The token at a position (upstream's getTokenAt).
+  /// The token the mode read that starts before a position and ends at or
+  /// after it; at a line's start, an empty token (upstream's getTokenAt).
   fn token(Self, Pos) -> Token
   /// The (inner) mode at a position.
   fn mode(Self, Pos) -> ModeInfo

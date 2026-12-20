@@ -19,9 +19,10 @@ pub(all) enum FoldForce {
 ///
 /// Unless `force` is `Fold`, a fold at the range's start is cleared
 /// (unfolded) through `folds`: pass `force=Fold` for a query that unfolds
-/// nothing. With `scan_up`, lines above are tried in turn while nothing is
-/// found, and a range folded already stops the search. Returns `None` when
-/// nothing is to be folded (including when an existing fold was cleared).
+/// nothing. With `scan_up`, lines above are tried in turn, from their
+/// start, while nothing is found; a range folded already is passed over
+/// there. Returns `None` when nothing is to be folded (including when an
+/// existing fold was cleared).
 pub fn find_fold(
   source : &Source,
   folds : &Folds,
