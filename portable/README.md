@@ -87,13 +87,15 @@ Embedded languages fold by their own rules: script and style in HTML,
 fenced code in Markdown, and MoonBit's `#|` blocks in another language.
 Their ranges are in the document's own offsets, past whatever the host
 strips before tokenizing them (a `#|` prefix, a fence's indentation). The
-sink tells the pass where each embedded block lies (`TokenSink::embeddings`):
-consecutive lines embedding the same language are one block, and blocks fold
-apart.
+sink tells the pass where each piece of embedded text lies
+(`TokenSink::embeddings`). A block that runs to the end of its line goes on
+in the next line's first piece in the same language (across a blank line a
+host skips, too); every other piece starts a block, and blocks fold apart.
 
 A host that tokenizes line by line already can feed a `Builder` instead:
 `builder.push(line, sink)` after each line, before the sink is cleared, then
-`builder.finish()`.
+`builder.finish()`. For folds in embedded languages, make the sink with
+`TokenSink::new(.., embeddings=true)`.
 
 `golden/__snapshot__/fold-compare.txt` compares the ranges with CodeMirror
 5's fold gutter on the golden samples. The differences are deliberate:

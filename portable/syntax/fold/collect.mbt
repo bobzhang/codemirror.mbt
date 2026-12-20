@@ -60,8 +60,9 @@ pub struct Builder {
   priv mut line : Int32
   /// Where the current line's text starts in the document's line.
   priv mut shift : Int32
-  /// The open blocks of embedded languages.
-  priv children : Array[Child]
+  /// The block of an embedded language that ran to the end of the last
+  /// line, which the next line may continue.
+  priv mut child : Child?
   /// The open brackets: which pair, and where.
   priv open : Array[(Int32, Pos)]
   /// The open block comment: which, how deeply nested, and where its text
@@ -74,12 +75,10 @@ pub struct Builder {
 }
 
 ///|
-/// A block of an embedded language: its tokenizer's name, its builder, and
-/// the last line fed to it.
+/// A block of an embedded language: its tokenizer's name and its builder.
 priv struct Child {
   name : String
   builder : Builder
-  mut last : Int32
 }
 
 ///|
@@ -145,7 +144,7 @@ fn Builder::start(
     first,
     line: first,
     shift: 0,
-    children: [],
+    child: None,
     open: [],
     comment: None,
     found: [],
@@ -156,7 +155,8 @@ fn Builder::start(
 
 ///|
 /// Feed the next line, `text`, with the sink that tokenized it (before it
-/// is cleared).
+/// is cleared). For folds in embedded languages, the sink must record its
+/// `embed` calls: make it with `TokenSink::new(.., embeddings=true)`.
 pub fn Builder::push(
   self : Builder,
   text : StringView,
@@ -190,16 +190,20 @@ fn Builder::feed(
       embedded.push((e.start - start, e.end - start))
     }
   }
+  // The tokens over this builder's slice, in its offsets, clipped where the
+  // sink merged a token across the slice's edge.
   let own = if start == 0 && self.depth == 0 {
     tokens
   } else {
-    let shifted = []
+    let clipped = []
     for t in tokens {
-      if start <= t.start && t.end <= end {
-        shifted.push({ ..t, start: t.start - start, end: t.end - start, })
+      let from = t.start.max(start)
+      let to = t.end.min(end)
+      if from < to {
+        clipped.push({ ..t, start: from - start, end: to - start, })
       }
     }
-    shifted[:]
+    clipped[:]
   }
   self.shift = start
   self.push_facts(
@@ -210,14 +214,33 @@ fn Builder::feed(
       embedded=embedded[:],
     ),
   )
-  // Continue each embedded block from the line before, or start one.
-  for e in inner {
+  // A block that ran to the end of the line before continues into this
+  // line's first embedded slice, if in the same language. A host that skips
+  // blank lines inside a block keeps it open across them. Every other slice
+  // starts a block, and only one that runs to the end of the line can go on.
+  let carried = self.child
+  self.child = None
+  if inner.is_empty() {
+    if carried is Some(c) {
+      if first_text(text[start:end]) == end - start {
+        c.builder.feed(text, end, end, [], [])
+        self.child = Some(c)
+      } else {
+        self.found.append(c.builder.close())
+      }
+    }
+    return
+  }
+  let mut carried = carried
+  for i, e in inner {
     let name = e.tokenizer.name
-    let child = match
-      self.children.search_by(c => c.name == name && c.last == line - 1) {
-      Some(i) => self.children[i]
-      None => {
-        let child = {
+    let child = match carried {
+      Some(c) if i == 0 && c.name == name => {
+        carried = None
+        c
+      }
+      _ =>
+        {
           name,
           builder: Builder::start(
             e.tokenizer.folding(),
@@ -225,24 +248,17 @@ fn Builder::feed(
             self.depth + 1,
             line,
           ),
-          last: line,
         }
-        self.children.push(child)
-        child
-      }
     }
     child.builder.feed(text, e.start, e.end, tokens, embeddings)
-    child.last = line
-  }
-  // Blocks not continued on this line have ended.
-  if self.children.length() > 0 {
-    let ended = self.children.filter(c => c.last < line)
-    if ended.length() > 0 {
-      self.children.retain(c => c.last == line)
-      for c in ended {
-        self.found.append(c.builder.close())
-      }
+    if i == inner.length() - 1 && e.end == end {
+      self.child = Some(child)
+    } else {
+      self.found.append(child.builder.close())
     }
+  }
+  if carried is Some(c) {
+    self.found.append(c.builder.close())
   }
 }
 
@@ -251,10 +267,10 @@ fn Builder::feed(
 /// are all fed.
 fn Builder::close(self : Builder) -> Array[Range] {
   self.finish_lines()
-  for c in self.children {
+  if self.child is Some(c) {
     self.found.append(c.builder.close())
+    self.child = None
   }
-  self.children.clear()
   self.found
 }
 
@@ -488,7 +504,7 @@ pub fn collect(
   let lines = @syntax.lines(text)
   let builder = Builder::new(tokenizer.folding(), tab_size~)
   let mut current = 0
-  let sink = @syntax.TokenSink::new(Repair, next_line=n => {
+  let sink = @syntax.TokenSink::new(Repair, embeddings=true, next_line=n => {
     lines.get(current + n)
   })
   let mut state = tokenizer.initial

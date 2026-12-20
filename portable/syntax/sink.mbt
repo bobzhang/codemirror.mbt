@@ -41,6 +41,8 @@ struct TokenSink {
   mut embedded : Array[(Int32, Int32)]?
   /// Every `embed` call, in call order; allocated on the first.
   mut embeddings : Array[Embedding]?
+  /// Whether to record `embeddings`.
+  record : Bool
   /// How many `embed` calls are running.
   mut embedding : Int32
 }
@@ -60,10 +62,12 @@ pub(all) enum OnMistake {
 ///|
 /// An empty sink that handles a mode's mistakes as `on_mistake` says.
 /// `next_line(n)` answers lookahead requests; without it the current line
-/// is treated as the last one.
+/// is treated as the last one. With `embeddings`, it records every `embed`
+/// call (`TokenSink::embeddings`), as the fold pass needs.
 pub fn TokenSink::new(
   on_mistake : OnMistake,
   next_line? : (Int32) -> StringView?,
+  embeddings~ : Bool = false,
 ) -> TokenSink {
   {
     tokens: [],
@@ -76,6 +80,7 @@ pub fn TokenSink::new(
     mistakes: 0,
     embedded: None,
     embeddings: None,
+    record: embeddings,
     embedding: 0,
   }
 }
@@ -187,9 +192,10 @@ pub fn TokenSink::embedded(self : TokenSink) -> ArrayView[(Int32, Int32)] {
 ///|
 /// One `embed` call on the current line: the slice of the line it gave the
 /// embedded tokenizer, in line offsets (empty for an empty slice), how many
-/// `embed` calls it ran inside, and the tokenizer. A host calls `embed` on
-/// each line of an embedded block, blank ones too, so consecutive lines'
-/// calls with the same tokenizer at the same depth read as one block.
+/// `embed` calls it ran inside, and the tokenizer. A block of embedded text
+/// continues onto the next line when its slice runs to the end of its line:
+/// the next line's first call with the same tokenizer at the same depth
+/// continues it.
 pub struct Embedding {
   start : Int32
   end : Int32
@@ -199,8 +205,8 @@ pub struct Embedding {
 
 ///|
 /// The `embed` calls of the current line, nested ones too, in call order
-/// (an outer call before those inside it). Read them before `take` or
-/// `clear`, which forget them.
+/// (an outer call before those inside it), if the sink records them (see
+/// `TokenSink::new`). Read them before `take` or `clear`, which forget them.
 pub fn TokenSink::embeddings(self : TokenSink) -> ArrayView[Embedding] {
   match self.embeddings {
     Some(calls) => calls[:]
@@ -250,10 +256,12 @@ pub fn TokenSink::embed(
   self.base = base + at
   let start = base + at
   let end = (start + line.length()).min(self.line_end).max(start)
-  let call = { start, end, depth: self.embedding, tokenizer, }
-  match self.embeddings {
-    Some(calls) => calls.push(call)
-    None => self.embeddings = Some([call])
+  if self.record {
+    let call = { start, end, depth: self.embedding, tokenizer, }
+    match self.embeddings {
+      Some(calls) => calls.push(call)
+      None => self.embeddings = Some([call])
+    }
   }
   if following is Some(map) {
     self.next_line = n => {

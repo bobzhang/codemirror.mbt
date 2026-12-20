@@ -803,7 +803,7 @@ test "the sink records every embed call: nested, empty, in line offsets" {
     let half = line.length() / 2
     let _ = sink.embed(half, leaf, line[half:], leaf.initial)
   }).tokenizer()
-  let sink = @syntax.TokenSink::new(Abort)
+  let sink = @syntax.TokenSink::new(Abort, embeddings=true)
   let line = "abcdefghij"
   let _ = sink.embed(2, middle, line[2:8], middle.initial)
   let _ = sink.embed(10, leaf, line[10:], leaf.initial)

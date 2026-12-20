@@ -155,3 +155,58 @@ test "two blocks of one language apart fold apart" {
     content="",
   )
 }
+
+///|
+test "a closing bracket the sink merged with the host's text still counts" {
+  inspect(
+    embedded_folds(
+      "htmlmixed", "<script>function f() {\n  return 1\n}</script>",
+    ),
+    content="Brackets 0:22-2:0",
+  )
+}
+
+///|
+test "blocks: one line's script ends there; two on a line stay apart" {
+  inspect(
+    embedded_folds("htmlmixed", "<script>// a</script>\n<script>// b</script>"),
+    content="",
+  )
+  inspect(
+    embedded_folds(
+      "htmlmixed", "<script>x()</script><script>function g() {\n  x()\n}\n</script>",
+    ),
+    content="Brackets 0:42-2:0",
+  )
+}
+
+///|
+test "a host that skips blank lines inside a block keeps it open" {
+  inspect(
+    embedded_folds("haml", "<script>function f() {\n\n  return 1\n}\n</script>"),
+    content="Brackets 0:22-3:0",
+  )
+}
+
+///|
+test "comments and regions in an indented fence, in the document's offsets" {
+  inspect(
+    embedded_folds(
+      "markdown",
+      (
+        #|- item
+        #|  ```js
+        #|  /* a
+        #|   b */
+        #|  // #region
+        #|  x
+        #|  // #endregion
+        #|  ```
+      ),
+    ),
+    content=(
+      #|BlockComment 2:4-3:5
+      #|Region 4:12-6:15
+    ),
+  )
+}
