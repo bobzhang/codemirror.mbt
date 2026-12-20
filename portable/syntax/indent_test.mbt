@@ -793,6 +793,36 @@ test "the sink records embedded ranges, outermost only" {
 }
 
 ///|
+test "the sink records every embed call: nested, empty, in line offsets" {
+  let leaf = @syntax.Mode::new("leaf", initial=(), tokenize_line=(_, _, _) => ()).tokenizer()
+  let middle = @syntax.Mode::new("middle", initial=(), tokenize_line=(
+    line,
+    _,
+    sink,
+  ) => {
+    let half = line.length() / 2
+    let _ = sink.embed(half, leaf, line[half:], leaf.initial)
+  }).tokenizer()
+  let sink = @syntax.TokenSink::new(Abort)
+  let line = "abcdefghij"
+  let _ = sink.embed(2, middle, line[2:8], middle.initial)
+  let _ = sink.embed(10, leaf, line[10:], leaf.initial)
+  let calls = sink
+    .embeddings()
+    .map(e => "\{e.tokenizer.name} \{e.start}-\{e.end} depth \{e.depth}")
+  inspect(
+    calls,
+    content=(
+      #|[middle 2-8 depth 0, leaf 5-8 depth 1, leaf 10-10 depth 0]
+    ),
+  )
+  // The empty call is no embedded range.
+  inspect(sink.embedded(), content="[(2, 8)]")
+  sink.clear()
+  inspect(sink.embeddings().length(), content="0")
+}
+
+///|
 test "electric: characters anywhere, words and patterns before the cursor" {
   let chars = @syntax.Electric::new(chars="{}):")
   inspect(

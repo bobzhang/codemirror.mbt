@@ -16,8 +16,8 @@ pub struct Builder {
   // private fields
 }
 pub fn Builder::finish(Self, limit? : Int32) -> Folds
-pub fn Builder::new(ReadOnlyArray[@syntax.FoldRule]) -> Self
-pub fn Builder::push(Self, @syntax.LineFacts) -> Unit
+pub fn Builder::new(ReadOnlyArray[@syntax.FoldRule], tab_size? : Int32) -> Self
+pub fn Builder::push(Self, StringView, @syntax.TokenSink) -> Unit
 
 pub struct Folds {
   ranges : Array[Range]

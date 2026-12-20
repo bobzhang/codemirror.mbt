@@ -39,6 +39,8 @@ struct TokenSink {
   /// The ranges `embed` filled, outermost only, in line offsets; allocated
   /// on the first embed.
   mut embedded : Array[(Int32, Int32)]?
+  /// Every `embed` call, in call order; allocated on the first.
+  mut embeddings : Array[Embedding]?
   /// How many `embed` calls are running.
   mut embedding : Int32
 }
@@ -73,6 +75,7 @@ pub fn TokenSink::new(
     on_mistake,
     mistakes: 0,
     embedded: None,
+    embeddings: None,
     embedding: 0,
   }
 }
@@ -163,6 +166,7 @@ pub fn TokenSink::take(self : TokenSink) -> Array[Token] {
   let out = self.tokens
   self.tokens = []
   self.embedded = None
+  self.embeddings = None
   out
 }
 
@@ -181,10 +185,35 @@ pub fn TokenSink::embedded(self : TokenSink) -> ArrayView[(Int32, Int32)] {
 }
 
 ///|
+/// One `embed` call on the current line: the slice of the line it gave the
+/// embedded tokenizer, in line offsets (empty for an empty slice), how many
+/// `embed` calls it ran inside, and the tokenizer. A host calls `embed` on
+/// each line of an embedded block, blank ones too, so consecutive lines'
+/// calls with the same tokenizer at the same depth read as one block.
+pub struct Embedding {
+  start : Int32
+  end : Int32
+  depth : Int32
+  tokenizer : Tokenizer
+}
+
+///|
+/// The `embed` calls of the current line, nested ones too, in call order
+/// (an outer call before those inside it). Read them before `take` or
+/// `clear`, which forget them.
+pub fn TokenSink::embeddings(self : TokenSink) -> ArrayView[Embedding] {
+  match self.embeddings {
+    Some(calls) => calls[:]
+    None => []
+  }
+}
+
+///|
 /// Forget the tokens written so far.
 pub fn TokenSink::clear(self : TokenSink) -> Unit {
   self.tokens.clear()
   self.embedded = None
+  self.embeddings = None
 }
 
 ///|
@@ -219,6 +248,13 @@ pub fn TokenSink::embed(
     at
   }
   self.base = base + at
+  let start = base + at
+  let end = (start + line.length()).min(self.line_end).max(start)
+  let call = { start, end, depth: self.embedding, tokenizer, }
+  match self.embeddings {
+    Some(calls) => calls.push(call)
+    None => self.embeddings = Some([call])
+  }
   if following is Some(map) {
     self.next_line = n => {
       let mut seen = None
@@ -230,9 +266,6 @@ pub fn TokenSink::embed(
     }
   }
   if self.embedding == 0 {
-    let start = base + at
-    let end = start + line.length()
-    let end = if end < self.line_end { end } else { self.line_end }
     if end > start {
       match self.embedded {
         Some(ranges) => ranges.push((start, end))

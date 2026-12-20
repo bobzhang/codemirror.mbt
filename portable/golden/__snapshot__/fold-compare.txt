@@ -47,7 +47,8 @@ d: 16 of 16 lines agree; CodeMirror 5's folds within a line, left out: 1
 
 fcl: 11 of 11 lines agree; CodeMirror 5's folds within a line, left out: 1
 
-gfm: 164 of 164 lines agree
+gfm: 163 of 164 lines agree
+7: cm5 -, native 6:8-8:0 | import {
 
 go: 13 of 14 lines agree; CodeMirror 5's folds within a line, left out: 1
 10: cm5 -, native 9:14-10:19 | 		fmt.Println(`raw
@@ -79,7 +80,8 @@ livescript: 25 of 36 lines agree
 32: cm5 -, native 31:7-32:19 | catch e
 34: cm5 -, native 33:3-34:7 | let
 
-markdown: 164 of 164 lines agree
+markdown: 163 of 164 lines agree
+7: cm5 -, native 6:8-8:0 | import {
 
 moonbit: 201 of 201 lines agree
 

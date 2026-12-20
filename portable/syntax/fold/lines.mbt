@@ -157,8 +157,8 @@ fn Builder::line_rules(
             rules.open_regions.truncate(k)
             self.found.push({
               kind: Region,
-              from: Pos::new(from, self.lengths[from]),
-              to: Pos::new(line, text.length()),
+              from: Pos::new(from, self.end_of(from)),
+              to: Pos::new(line, self.shift + text.length()),
             })
             break
           }
@@ -231,8 +231,8 @@ fn Builder::comment_run(self : Builder, from : Int32, last : Int32) -> Unit {
   if last > from {
     self.found.push({
       kind: LineComments,
-      from: Pos::new(from, self.lengths[from]),
-      to: Pos::new(last, self.lengths[last]),
+      from: Pos::new(from, self.end_of(from)),
+      to: Pos::new(last, self.end_of(last)),
     })
   }
 }
@@ -242,8 +242,8 @@ fn Builder::indented(self : Builder, from : Int32, last : Int32) -> Unit {
   if last > from {
     self.found.push({
       kind: Indentation,
-      from: Pos::new(from, self.lengths[from]),
-      to: Pos::new(last, self.lengths[last]),
+      from: Pos::new(from, self.end_of(from)),
+      to: Pos::new(last, self.end_of(last)),
     })
   }
 }
@@ -270,12 +270,14 @@ fn Builder::finish_lines(self : Builder) -> Unit {
 /// or a higher one, or to the end.
 fn Builder::sections(self : Builder) -> Unit {
   let rules = self.lines
-  let lines = self.lengths.length()
+  let first = self.first
+  let lines = first + self.ends.length()
   let level = (line : Int32) => {
-    if rules.hashes[line] > 0 {
-      rules.hashes[line]
-    } else if line + 1 < lines && rules.underlines[line + 1] > 0 {
-      rules.underlines[line + 1]
+    let i = line - first
+    if rules.hashes[i] > 0 {
+      rules.hashes[i]
+    } else if line + 1 < lines && rules.underlines[i + 1] > 0 {
+      rules.underlines[i + 1]
     } else {
       0
     }
@@ -285,12 +287,12 @@ fn Builder::sections(self : Builder) -> Unit {
     if last > from {
       self.found.push({
         kind: Heading,
-        from: Pos::new(from, self.lengths[from]),
-        to: Pos::new(last, self.lengths[last]),
+        from: Pos::new(from, self.end_of(from)),
+        to: Pos::new(last, self.end_of(last)),
       })
     }
   }
-  for line in 0..<lines {
+  for line in first..<lines {
     let l = level(line)
     if l == 0 {
       continue

@@ -44,25 +44,68 @@ pub struct Folds {
 
 ///|
 /// Builds the fold ranges of a document fed to it line by line, as a
-/// highlighter tokenizes it: `push` each line's facts, then `finish`.
+/// highlighter tokenizes it: `push` each line with the sink that tokenized
+/// it, then `finish`. Embedded languages fold by their own rules, each
+/// block of them (consecutive lines embedding the same language) apart,
+/// and their ranges are in the document's offsets too.
 pub struct Builder {
   priv pairs : Array[(UInt16, UInt16)]
   priv comments : Array[Comment]
+  priv tab_size : Int32
+  /// How many embeddings deep this builder's language is: 0 for the
+  /// document's own.
+  priv depth : Int32
+  /// The first line this builder was fed.
+  priv first : Int32
   priv mut line : Int32
+  /// Where the current line's text starts in the document's line.
+  priv mut shift : Int32
+  /// The open blocks of embedded languages.
+  priv children : Array[Child]
   /// The open brackets: which pair, and where.
   priv open : Array[(Int32, Pos)]
   /// The open block comment: which, how deeply nested, and where its text
   /// starts.
   priv mut comment : (Comment, Int32, Pos)?
   priv found : Array[Range]
-  /// Each line's length.
-  priv lengths : Array[Int32]
+  /// Where each line's text ends, from line `first` on.
+  priv ends : Array[Int32]
   priv lines : LineRules
 }
 
 ///|
-/// A builder for a language with `rules` (`@syntax.Tokenizer::folding`).
-pub fn Builder::new(rules : ReadOnlyArray[@syntax.FoldRule]) -> Builder {
+/// A block of an embedded language: its tokenizer's name, its builder, and
+/// the last line fed to it.
+priv struct Child {
+  name : String
+  builder : Builder
+  mut last : Int32
+}
+
+///|
+/// Where line `line`'s text ends.
+fn Builder::end_of(self : Builder, line : Int32) -> Int32 {
+  self.ends[line - self.first]
+}
+
+///|
+/// A builder for a document in a language with `rules`
+/// (`@syntax.Tokenizer::folding`), with tabs `tab_size` columns wide.
+pub fn Builder::new(
+  rules : ReadOnlyArray[@syntax.FoldRule],
+  tab_size~ : Int32 = 4,
+) -> Builder {
+  Builder::start(rules, tab_size, 0, 0)
+}
+
+///|
+fn Builder::start(
+  rules : ReadOnlyArray[@syntax.FoldRule],
+  tab_size : Int32,
+  depth : Int32,
+  first : Int32,
+) -> Builder {
+  guard tab_size > 0 else { abort("tab size must be positive") }
   let pairs = []
   let comments = []
   let lines = LineRules::new()
@@ -97,23 +140,133 @@ pub fn Builder::new(rules : ReadOnlyArray[@syntax.FoldRule]) -> Builder {
   {
     pairs,
     comments,
-    line: 0,
+    tab_size,
+    depth,
+    first,
+    line: first,
+    shift: 0,
+    children: [],
     open: [],
     comment: None,
     found: [],
-    lengths: [],
+    ends: [],
     lines,
   }
 }
 
 ///|
-/// Feed the next line.
-pub fn Builder::push(self : Builder, facts : @syntax.LineFacts) -> Unit {
+/// Feed the next line, `text`, with the sink that tokenized it (before it
+/// is cleared).
+pub fn Builder::push(
+  self : Builder,
+  text : StringView,
+  sink : @syntax.TokenSink,
+) -> Unit {
+  self.feed(text, 0, text.length(), sink.tokens(), sink.embeddings())
+}
+
+///|
+/// Feed the slice `start..end` of the document's line `text` as this
+/// builder's next line: `tokens` and `embeddings` are the whole line's.
+fn Builder::feed(
+  self : Builder,
+  text : StringView,
+  start : Int32,
+  end : Int32,
+  tokens : ArrayView[@syntax.Token],
+  embeddings : ArrayView[@syntax.Embedding],
+) -> Unit {
+  let line = self.line
+  // The blocks this builder's language embeds on this line.
+  let inner = []
+  for e in embeddings {
+    if e.depth == self.depth && start <= e.start && e.end <= end {
+      inner.push(e)
+    }
+  }
+  let embedded = []
+  for e in inner {
+    if e.end > e.start {
+      embedded.push((e.start - start, e.end - start))
+    }
+  }
+  let own = if start == 0 && self.depth == 0 {
+    tokens
+  } else {
+    let shifted = []
+    for t in tokens {
+      if start <= t.start && t.end <= end {
+        shifted.push({ ..t, start: t.start - start, end: t.end - start, })
+      }
+    }
+    shifted[:]
+  }
+  self.shift = start
+  self.push_facts(
+    @syntax.LineFacts::new(
+      text[start:end],
+      own,
+      tab_size=self.tab_size,
+      embedded=embedded[:],
+    ),
+  )
+  // Continue each embedded block from the line before, or start one.
+  for e in inner {
+    let name = e.tokenizer.name
+    let child = match
+      self.children.search_by(c => c.name == name && c.last == line - 1) {
+      Some(i) => self.children[i]
+      None => {
+        let child = {
+          name,
+          builder: Builder::start(
+            e.tokenizer.folding(),
+            self.tab_size,
+            self.depth + 1,
+            line,
+          ),
+          last: line,
+        }
+        self.children.push(child)
+        child
+      }
+    }
+    child.builder.feed(text, e.start, e.end, tokens, embeddings)
+    child.last = line
+  }
+  // Blocks not continued on this line have ended.
+  if self.children.length() > 0 {
+    let ended = self.children.filter(c => c.last < line)
+    if ended.length() > 0 {
+      self.children.retain(c => c.last == line)
+      for c in ended {
+        self.found.append(c.builder.close())
+      }
+    }
+  }
+}
+
+///|
+/// What this builder found, its embedded blocks included, once its lines
+/// are all fed.
+fn Builder::close(self : Builder) -> Array[Range] {
+  self.finish_lines()
+  for c in self.children {
+    self.found.append(c.builder.close())
+  }
+  self.children.clear()
+  self.found
+}
+
+///|
+/// Read this builder's next line.
+fn Builder::push_facts(self : Builder, facts : @syntax.LineFacts) -> Unit {
   let line = self.line
   self.line += 1
   let text = facts.text
   let tokens = facts.tokens
-  self.lengths.push(text.length())
+  let shift = self.shift
+  self.ends.push(shift + text.length())
   self.line_rules(line, facts, in_comment=self.comment is Some(_))
   // Brackets in punctuation tokens: not in comments, strings, quoted names,
   // interpolation delimiters or embedded languages (whose tokens `facts`
@@ -121,7 +274,7 @@ pub fn Builder::push(self : Builder, facts : @syntax.LineFacts) -> Unit {
   if self.pairs.length() > 0 {
     for bracket in facts.structural() {
       let (at, c) = bracket
-      self.bracket(c, Pos::new(line, at))
+      self.bracket(c, Pos::new(line, shift + at))
     }
   }
   // Block comments: one starts where a comment token starts with its
@@ -142,7 +295,7 @@ pub fn Builder::push(self : Builder, facts : @syntax.LineFacts) -> Unit {
           None => {
             guard may_open && self.opening(text, i) is Some(c) else { break }
             i += c.start.length()
-            self.comment = Some((c, 1, Pos::new(line, i)))
+            self.comment = Some((c, 1, Pos::new(line, shift + i)))
           }
           Some((c, depth, from)) =>
             if c.nested && starts_with(text, i, c.start) {
@@ -156,7 +309,7 @@ pub fn Builder::push(self : Builder, facts : @syntax.LineFacts) -> Unit {
                   self.found.push({
                     kind: BlockComment,
                     from,
-                    to: Pos::new(line, i),
+                    to: Pos::new(line, shift + i),
                   })
                 }
                 self.comment = None
@@ -242,8 +395,7 @@ fn Builder::bracket(self : Builder, c : UInt16, at : Pos) -> Unit {
 /// shallowest are kept (then the first), so a kept range's ancestors are
 /// kept too. Brackets and comments still open at the end fold nothing.
 pub fn Builder::finish(self : Builder, limit~ : Int32 = 5000) -> Folds {
-  self.finish_lines()
-  let ranges = nest(self.found)
+  let ranges = nest(self.close())
   let total = ranges.length()
   guard total > limit else { return { ranges, total, } }
   let depth = depths(ranges)
@@ -334,7 +486,7 @@ pub fn collect(
   limit~ : Int32 = 5000,
 ) -> Folds {
   let lines = @syntax.lines(text)
-  let builder = Builder::new(tokenizer.folding())
+  let builder = Builder::new(tokenizer.folding(), tab_size~)
   let mut current = 0
   let sink = @syntax.TokenSink::new(Repair, next_line=n => {
     lines.get(current + n)
@@ -343,14 +495,7 @@ pub fn collect(
   for i, line in lines {
     current = i
     state = tokenizer.tokenize_line(line, state, sink)
-    builder.push(
-      @syntax.LineFacts::new(
-        line,
-        sink.tokens(),
-        tab_size~,
-        embedded=sink.embedded(),
-      ),
-    )
+    builder.push(line, sink)
     sink.clear()
   }
   builder.finish(limit~)
