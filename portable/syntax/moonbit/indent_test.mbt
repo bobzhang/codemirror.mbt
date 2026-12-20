@@ -185,8 +185,9 @@ test "MoonBit indentation against the port" {
       (57, "4/4", "a `$|` block after `=` continues the binding"),
       (58, "4/4", "the port passes after `$|`; a `$|` line lines up"),
       (59, "4/2", "the port passes after `$|`; Enter continues the block"),
-      (60, "4/4", "after `#|` that follows code, the block goes one unit in"),
-      (61, "4/2", "Enter after a `#|` line continues the block"),
+      (
+        61, "4/4", "the `#|` line above is written at 4, and the rules build on it",
+      ),
       (65, "4/4", "a `let` expression after a trailing `+` goes one unit in"),
       (78, "6/6", "a `=>` arm's body on the next line continues the arm"),
       (79, "6/6", "a bare expression after a trailing `+` stays under itself"),

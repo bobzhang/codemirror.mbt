@@ -38,8 +38,9 @@
 ///
 /// Two refinements come before step 4: a line that `lines_up` says, right
 /// after another, lines up with it (as does an empty line after one), and
-/// a line that leaves a `{` open after a line that `joins` belongs, with
-/// its block, to where its statement started.
+/// a line ending a header continued over lines with a `{` (after a line
+/// that `joins`, or `continued`) belongs, with its block, to where its
+/// statement started.
 ///
 /// No answer is less than the config's `base`.
 ///
@@ -59,7 +60,7 @@ struct IndentRules[S] {
   continuing : (S) -> Bool
   literal : (S) -> Indent?
   stars : (S) -> Bool
-  joins : (LineFacts) -> Bool
+  joins : ((LineFacts) -> Bool)?
   lines_up : (LineFacts) -> Bool
   hang : (LineFacts, Int32) -> Int32
   assigns : (LineFacts) -> Bool
@@ -94,12 +95,14 @@ struct IndentRules[S] {
 ///   starting with `*` lines up one column in from the line the comment
 ///   started on, as JSDoc's do.
 /// - `joins`: the line ends a statement's line where the next one goes on
-///   with the same header, as a condition does after `&&`: a `{` that a
-///   later line of the statement leaves open (`b {`, or `) {` after a call
-///   spanning lines) belongs to where the statement started, so its block
-///   goes one level in from there and its `}` there, as `moon fmt` and
-///   gofmt lay out `if a &&` then `b {`. A line that is `continued` keeps
-///   its own block.
+///   with the same header, as a condition does after `&&`. With it, a
+///   line that leaves a `{` open, and no other bracket, after such a line
+///   (`b {`, or `) {` after a call spanning lines), or on a `continued`
+///   line (`.any(f) {`), ends the header: its block goes one level in from
+///   where the statement started and its `}` there, as `moon fmt` lays out
+///   `if a &&` then `b {`. On a `continued` line a `{` right after an
+///   operator (`|> x => {`) opens a function's body instead, and keeps its
+///   own line. Without `joins`, a block builds on its line.
 /// - `lines_up`: the line lines up with the line right above it when that
 ///   one says so too, and belongs to its statement: a MoonBit `#|` string's
 ///   lines. An empty line after one lines up with it as well, since Enter
@@ -111,9 +114,10 @@ struct IndentRules[S] {
 ///   and a `while` condition's up after the keyword.
 /// - `assigns`: the line ends with an assignment's `=` (or a `match` arm's
 ///   `=>`), so the next line starts a value. The value's continued lines
-///   hang from its own first line, and a `{` that `joins` hands to its
-///   statement goes to the value's, though the line after the value goes
-///   back to where the statement started.
+///   go one unit in from the statement's first line (whatever `hang` says
+///   of it) and hang from the value's own first line, and a header's `{`
+///   that `joins` hands to its statement goes to the value's, though the
+///   line after the value goes back to where the statement started.
 /// - `electric`: what typed text re-indents the line: by default, typing a
 ///   closer.
 ///
@@ -130,7 +134,7 @@ pub fn[S] IndentRules::new(
   continuing~ : (S) -> Bool = _ => false,
   literal~ : (S) -> Indent? = _ => None,
   stars~ : (S) -> Bool = _ => false,
-  joins~ : (LineFacts) -> Bool = _ => false,
+  joins? : (LineFacts) -> Bool,
   lines_up~ : (LineFacts) -> Bool = _ => false,
   hang~ : (LineFacts, Int32) -> Int32 = (_, unit) => unit,
   assigns~ : (LineFacts) -> Bool = _ => false,
@@ -288,6 +292,8 @@ priv struct RuleLine {
   ends_header : Bool
   // Whether the line leaves a `{` open, and no other bracket.
   opens_brace : Bool
+  // Whether that `{` comes right after an operator (`x => {`).
+  brace_after_operator : Bool
   // Whether `lines_up` says so of the line.
   lines_up : Bool
 }
@@ -379,6 +385,10 @@ fn Walk::summarize(
   let mut brace_first = false
   // Whether code has come before: closers after it are not leading.
   let mut code = false
+  // Whether the last code was an operator, and for each opener in
+  // `opened`, whether it came right after one.
+  let mut operator = false
+  let after_operator = []
   let mut pos = 0
   for token in facts.tokens {
     if !code && facts.own_code(pos, token.start) {
@@ -393,11 +403,22 @@ fn Walk::summarize(
     }
     if !rules.structural.contains(kind) {
       code = true
+      operator = kind == Operator
       continue
     }
     for k in token.start..<token.end {
       let unit = text[k]
       let bracket = rules.kind(unit)
+      if bracket != 0 || !is_js_space(unit) {
+        // An operator ends at the next piece of code.
+        let was = operator
+        operator = false
+        if bracket > 0 {
+          after_operator.push(was)
+        } else if bracket < 0 {
+          ignore(after_operator.pop())
+        }
+      }
       if bracket > 0 {
         marks.push(bracket)
         opened.push(bracket)
@@ -431,6 +452,7 @@ fn Walk::summarize(
     (continuing && !brace_first && leading == 0),
     ends_header: continuing && leading == 0 && opened.contains(rules.kind('{')),
     opens_brace: opened.length() == 1 && opened[0] == rules.kind('{'),
+    brace_after_operator: after_operator is [true],
     lines_up: (rules.lines_up)(facts),
   }
 }
@@ -602,7 +624,7 @@ fn Walk::opener_column(self : Walk, closing : ArrayView[Int32]) -> Int32 {
 /// statement started.
 fn Walk::home(self : Walk, i : Int32) -> Int32 {
   let anchor = self.anchor(i)
-  if self.lines[anchor].ends_header || self.joined(anchor) {
+  if self.lines[anchor].ends_header || self.joined(i) {
     self.statement(anchor, values=true)
   } else {
     anchor
@@ -610,23 +632,26 @@ fn Walk::home(self : Walk, i : Int32) -> Int32 {
 }
 
 ///|
-/// Whether line `i` leaves a `{` open after a line that `joins` (`if a &&`
-/// then `b {`): for a line that starts by closing brackets (`) > 0 {`),
-/// after the line holding their opener, and for one whose outermost closer
-/// ends a block (`} else {`), when that block's line was joined.
+/// Whether line `i` ends a header continued over lines with its block's
+/// `{` (see `joins`): it is `continued`, or follows a line that `joins`
+/// (`if a &&` then `b {`). A line that closes brackets opened above it
+/// (`) > 0 {`, `a)) {`) counts from the line holding their opener, and one
+/// whose outermost closer ends a block (`} else {`) when that block's line
+/// was joined.
 fn Walk::joined(self : Walk, i : Int32) -> Bool {
+  guard self.rules.joins is Some(joins) else { return false }
   let line = self.lines[i]
-  guard line.opens_brace && !line.continued else { return false }
+  guard line.opens_brace else { return false }
   let mut j = i
-  if line.reopens() {
+  if line.closing.length() > 0 {
     guard self.opener(i + 1, line.closing[:]) is Some(k) else { return false }
     j = self.anchor(k)
     if line.closing.last() == Some(self.rules.kind('{')) {
       return j != i && self.joined(j)
     }
-    guard !self.lines[j].continued else { return false }
   }
-  self.reference(j + 1) is Some(up) && (self.rules.joins)(self.lines[up].facts)
+  (self.lines[j].continued && !line.brace_after_operator) ||
+  (self.reference(j + 1) is Some(up) && joins(self.lines[up].facts))
 }
 
 ///|
@@ -658,7 +683,10 @@ fn Walk::suggest(self : Walk, target : RuleLine) -> Indent {
     }
     return column(self.indent_of(self.home(r)) + unit)
   }
-  if (rules.continues)(line.facts) || target.continued {
+  if (rules.assigns)(line.facts) {
+    // A value on its own line.
+    column(self.indent_of(self.statement(anchor, values=true)) + unit)
+  } else if (rules.continues)(line.facts) || target.continued {
     let value = self.statement(anchor, values=true)
     column(self.indent_of(value) + (rules.hang)(self.lines[value].facts, unit))
   } else {

@@ -535,8 +535,9 @@ test "MoonBit: re-indenting, Enter and an electric brace" {
     ),
   )
   // Values and arm bodies on their own lines go one unit in, a `#|` block
-  // moves as a whole with the text after its markers untouched, and a
-  // condition's `{` belongs to the `if`.
+  // moves as a whole with the text after its markers untouched, a
+  // condition's `{` belongs to the `if`, and a `$|` line after a string
+  // that starts after code goes at the statement's level.
   inspect(
     indent_all(doc),
     content=(
@@ -554,7 +555,7 @@ test "MoonBit: re-indenting, Enter and an electric brace" {
       #|    println(doc)
       #|  }
       #|  let t = $|a \{x} {
-      #|    $|b
+      #|  $|b
       #|  t
       #|}
     ),

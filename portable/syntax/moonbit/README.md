@@ -19,23 +19,25 @@ embedded language's `#|` block never count.
   line holding the outermost one's opener, and so does the line after one
   that closes brackets opened above it.
 - **Continued statements:** a line after one ending with a binary operator,
-  `=`, `=>`, `->` or `match`, and a line starting with `|>`, `.` or `..`
-  (not a spread, `..xs,`), continue the statement. As `moon fmt` does, they
+  `=`, `=>`, `->` or `match`, and a line starting with `|>`, `.`, a
+  cascade's `..name(` (not a spread, `..xs,`) or `is`, continue the
+  statement. As `moon fmt` does, they
   hang one unit in from its first line when that line has a keyword such as
   `let`, `if`, `return` or an arm's guard `if`, or an assignment (`x =`,
   `+=`, an arm's `=>`), outside brackets; a bare expression's lines stay
   under it (`a &&` / `b`, `xs` / `.iter()`), and a `while` condition's line
-  up after `while`. A value on the line after `=` or `=>` hangs its own
-  lines from its first line.
-- **Blocks after conditions:** a `{` ending a line after one that ends with
-  `&&`, `||`, a comparison or `match` (`if a &&` / `b {`, `) > 0 {` after a
-  call spanning lines) belongs to the statement's first line, so the block
-  and its `}` sit by the `if`, as do a following `} else {`.
+  up after `while`. A value on the line after `=` or `=>` goes one unit in,
+  and hangs its own lines from its first line.
+- **Blocks after conditions:** a `{` (and no other bracket) left open by a
+  line after one that ends with `&&`, `||`, a comparison or `match` (`if a
+  &&` / `b {`, `) > 0 {` after a call spanning lines), or by a chain or
+  `is` line (`.any(f) {`, `is Some(x) else {`), belongs to the statement's
+  first line, so the block and its `}` sit by the `if`, as do a following
+  `} else {`. A chain line's `|> x => {` keeps its body on its own line.
 - **Multi-line strings:** a `#|` or `$|` line right after another lines up
   with it, so a string moves as a whole and its text after the markers is
   never touched; an empty line after one lines up too, since Enter there
-  most often continues the string. After a string that starts after code,
-  `let s = #|a`, its next lines go one unit in. MoonBit has no block
+  most often continues the string. MoonBit has no block
   comments and its strings end at the line end, so no line is left alone
   (`Pass`).
 - **Electric input:** typing `}`, `)`, `]`, `|>`, `.`, `#|` or `$|` alone on
@@ -44,7 +46,8 @@ embedded language's `#|` block never count.
 Upstream CodeMirror 5 has no MoonBit mode, so the golden reference is this
 project's CodeMirror 5-style MoonBit mode (`modes/moonbit`), whose answers
 are recorded in `golden/indent_cm5_data_test.mbt` with `source: Port`. The
-rules agree with it on all 402 answers of the golden sample
+rules agree with it on every answer of the golden sample: 388 on its 201
+lines, plus 14 blank lines with nothing to indent, reported as 402 of 402
 (`golden/__snapshot__/indent-rules-moonbit.txt`). Harder samples, with the
 port's answers, are in `indent_test.mbt`; there the rules differ where the
 sample is indented oddly, since they build on the lines above as written,
@@ -54,21 +57,20 @@ and on purpose where `moon fmt` lays code out differently:
 | --- | --- | --- |
 | A line after one that ends with `=`, `=>` or a compound assignment such as `+=` (`let x =`, `0 =>`) | At the bracket level | One unit past that line, as a value or an arm's body on its own line; comment lines in between keep it |
 | A `#\|` or `$\|` line after another | At the bracket level; after a `$\|` line it passes | Lines up with the line before. An empty line after one lines up too |
-| A `#\|` line after a string that starts after code, `let s = #\|a` | At the bracket level | One unit past that line |
 | A closer whose bracket was opened on a line indented differently from the stack | At the column the stack keeps below it | At the line that opened the bracket |
 | A condition that spans lines, `if a &&` then `b {` | The body one unit past `b {`, the `}` back by the stack | The `{` belongs to the `if` line: the body one unit past it and the `}` under it, also after a call that spans lines (`) {`) |
 | A line after a trailing binary operator such as `&&`, `+` or `\|\|` | At the bracket level | One unit past the statement's first line when it has a keyword or an assignment; under it for a bare expression; after `while`, lined up with the condition |
-| A line starting with `\|>`, `.` or `..` | At the bracket level | Continues the statement, as above |
+| A line starting with `\|>`, `.`, `..name(` or `is` | At the bracket level | Continues the statement, as above |
 | The line after an unclosed `"` string | Passes, as if the string went on | Indents as code: MoonBit strings end at the line end |
 
 Re-indenting fourteen of this repository's largest MoonBit files, all as
-`moon fmt` leaves them (16,617 lines), moves 230 lines (1.4%). 182 of them
-are four long or-pattern lists, `word` / `is ("and"` / `| "as"`, which
+`moon fmt` leaves them (16,708 lines), moves 226 lines (1.4%). 179 of them
+are five long or-pattern lists, `word` / `is ("and"` / `| "as"`, which
 `moon fmt` keeps at the `is` line's level where the rules indent inside the
-`(`. The other 48 are brackets that `moon fmt` indents two units in because
-the expression goes on after the closer (`let top = f(` … `).top`, `if f(`
-… `) {`), which the rules cannot see when the bracket opens. A `for` header
-spread over lines, lined up after `for`, is not followed either.
+`(`. Most of the other 47 are brackets that `moon fmt` indents two units in
+because the expression goes on around them (`let top = f(` … `).top`, `if
+f(` … `) {`), which the rules cannot see when the bracket opens. A `for`
+header spread over lines, lined up after `for`, is not followed either.
 
 ## openseek's lexer cases
 

@@ -361,12 +361,10 @@ test "Enter and typed text" {
   assert_eq(after("fn f() {\n  let s =\n    #|a", ""), Some(Column(4)))
   assert_eq(after("fn f() {\n  let s =\n    #|a", "#|b"), Some(Column(4)))
   assert_eq(after("fn f() {\n  let s =\n    #|a", "g()"), Some(Column(2)))
-  assert_eq(after("fn f() {\n  let s = #|a", "#|b"), Some(Column(4)))
-  // Typing `|>` or `.` re-indents a pipeline's or a chain's line; in a
-  // list, a spread is not a chain.
+  assert_eq(after("fn f() {\n  let s = #|a", "g()"), Some(Column(2)))
+  // Typing `|>` or `.` re-indents a pipeline's or a chain's line.
   assert_eq(after("fn f() {\n  let n = xs", "|>"), Some(Column(4)))
   assert_eq(after("fn f() {\n  let n = xs", "."), Some(Column(4)))
-  assert_eq(after("fn f() {\n  let n = [\n    1,", "..xs,"), Some(Column(4)))
   let electric = tokenizer.indent_rules().unwrap().electric()
   assert_eq(
     ["  }", "  )", "  ]", "  |>", "  .", "  #|", "  $|", "x }", "  |", "  .x"].map(s => {
@@ -375,4 +373,62 @@ test "Enter and typed text" {
     ),
     [true, true, true, true, true, true, true, false, false, false],
   )
+}
+
+///|
+test "review cases" {
+  // A value after `) -> T =`, a header ended by a chain or an `is`, a
+  // condition's `{` after a closer that follows code, a cascade passed as
+  // an argument (but a spread is not one), and statements after a string
+  // starting after code or holding `#|` in an ordinary string.
+  let moonbit =
+    #|extern "js" fn make_panel(
+    #|  node : Node,
+    #|  options : JsVal,
+    #|) -> JsVal =
+    #|  #|node => node
+    #|  #|  .x
+    #|
+    #|fn f(xs : Array[Int32]) -> Unit {
+    #|  if xs
+    #|    .iter()
+    #|    .map(x => x + 1)
+    #|    .any(x => x > 3 && x < 999999999999999) {
+    #|    g()
+    #|  }
+    #|  guard list_re.match_str(cm.get_line(start_line).unwrap_or("undefined"))
+    #|    is Some(start_item) else {
+    #|    return
+    #|  }
+    #|  while end < line.length() &&
+    #|        !(line[end] == quote || (double && line[end] == '$')) {
+    #|    end += 1
+    #|  }
+    #|  while end < line.length() &&
+    #|        !(
+    #|          line[end] == quote || (double && line[end] == '$')) {
+    #|    end += 1
+    #|  }
+    #|  let x = foo(
+    #|    arg=sb
+    #|      ..write_string("some long string some long string some long")
+    #|      ..write_string("another some long string"),
+    #|    n=2,
+    #|  )
+    #|  let tokens = sink
+    #|    .tokens()
+    #|    .map(token => {
+    #|      ..token,
+    #|      start: token.start + from,
+    #|    })
+    #|  let r = xs
+    #|    |> n => {
+    #|      n + 1
+    #|    }
+    #|  let s = #|hello
+    #|  println(s)
+    #|  let msg = "one\n#|two"
+    #|  print(msg)
+    #|}
+  assert_eq(reindent(flatten(moonbit)), moonbit)
 }

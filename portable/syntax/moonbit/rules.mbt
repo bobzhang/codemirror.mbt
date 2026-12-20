@@ -43,24 +43,14 @@ fn starts_block_string(facts : @syntax.LineFacts) -> Bool {
 ///|
 /// Whether the line leaves its statement unfinished: it ends with a binary
 /// operator, `=`, `=>` or `->` (not a postfix `?` or `!`), or with `match`
-/// before its subject, or with a `#|` string after code (`let s = #|a`),
-/// whose later lines go one level in.
+/// before its subject.
 fn ends_unfinished(facts : @syntax.LineFacts) -> Bool {
   let pieces = facts.pieces()
   guard pieces.last() is Some(last) else { return false }
   if last.kind is Some(Operator) {
     return !(facts.piece_text(last) is ("?" | "!" | "~"))
   }
-  if ends_with_match(facts) {
-    return true
-  }
-  // A `#|` string runs to the end of the line, in pieces with `$|`.
-  for k in 1..<pieces.length() {
-    if is_block_string(facts, pieces[k]) {
-      return true
-    }
-  }
-  false
+  ends_with_match(facts)
 }
 
 ///|
@@ -147,17 +137,20 @@ fn is_assignment(op : StringView) -> Bool {
 
 ///|
 /// Whether the line carries on the statement above: it starts with a
-/// pipeline's `|>`, or a chain's `.` or `..` (but a line starting with
-/// `..` and ending with `,` is a spread, `..xs,`, in a list).
+/// pipeline's `|>`, a chain's `.`, a cascade's `..name(`, or a condition's
+/// `is` (`guard x` then `is Some(y) else {`). Any other `..` starts a
+/// spread, `..xs,`, an element of its list or record.
 fn starts_continuation(facts : @syntax.LineFacts) -> Bool {
   let pieces = facts.pieces()
-  guard pieces is [first, ..] else { return false }
+  guard pieces is [first, .. rest] else { return false }
   match facts.piece_text(first) {
     "|>" | "." => true
     ".." =>
-      !(pieces is [.., last] &&
-      last.kind is Some(Punctuation) &&
-      facts.piece_text(last) == ",")
+      rest is [name, paren, ..] &&
+      name.start == first.end &&
+      paren.start == name.end &&
+      facts.piece_text(paren) == "("
+    "is" => first.kind is Some(Keyword)
     _ => false
   }
 }
