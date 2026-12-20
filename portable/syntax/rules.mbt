@@ -938,3 +938,16 @@ pub fn Tokenizer::reindent(
   }
   out.to_string()
 }
+
+///|
+fn bmp_units(text : String) -> Array[UInt16] {
+  let units = []
+  for i in 0..<text.length() {
+    let unit = text[i]
+    guard !(unit.is_leading_surrogate() || unit.is_trailing_surrogate()) else {
+      abort("brackets must be characters of the Basic Multilingual Plane")
+    }
+    units.push(unit)
+  }
+  units
+}

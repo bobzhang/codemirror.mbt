@@ -36,13 +36,6 @@ pub(all) struct Above {
   before : TokenizerState
 }
 
-type BracketRules
-pub fn[S] BracketRules::indenter(Self) -> Indenter[S, BracketState]
-pub fn BracketRules::new(pairs? : String, align? : String, outdent? : Array[String], continues? : (LineFacts) -> Bool, structural? : Array[TokenType]) -> Self
-
-#derive(Eq, Hash, @debug.Debug)
-type BracketState
-
 type Electric
 pub fn Electric::chars(Self) -> String
 pub fn Electric::matches(Self, StringView) -> Bool
@@ -70,27 +63,6 @@ pub(all) enum FoldRule {
 }
 
 #derive(Eq, Hash, @debug.Debug)
-pub struct Frame[K] {
-  kind : K
-  base : Int32
-  column : Int32
-  aligned : Bool
-}
-pub fn[K] Frame::new(K, base~ : Int32, column~ : Int32, aligned~ : Bool) -> Self[K]
-
-type Frames[K]
-pub fn[K] Frames::depth(Self[K]) -> Int32
-pub fn[K] Frames::empty() -> Self[K]
-pub fn[K] Frames::iter(Self[K]) -> Iter[Frame[K]]
-pub fn[K] Frames::pop(Self[K]) -> Self[K]
-pub fn[K] Frames::pop_to(Self[K], (K) -> Bool) -> Self[K]
-pub fn[K] Frames::push(Self[K], Frame[K]) -> Self[K]
-pub fn[K] Frames::top(Self[K]) -> Frame[K]?
-pub impl[K : Eq] Eq for Frames[K]
-pub impl[K : Hash] Hash for Frames[K]
-pub impl[K : @debug.Debug] @debug.Debug for Frames[K]
-
-#derive(Eq, Hash, @debug.Debug)
 pub(all) enum Indent {
   Column(Int32)
   Default
@@ -109,22 +81,6 @@ pub fn IndentConfig::new(unit? : Int32, tab_size? : Int32, base? : Int32) -> Sel
 type IndentRules[S]
 pub fn[S] IndentRules::electric(Self[S]) -> Electric
 pub fn[S] IndentRules::new(brackets? : String, structural? : Array[TokenType], indent_after? : (LineFacts) -> Bool, indent_next? : (LineFacts) -> Bool, continues? : (LineFacts) -> Bool, continued? : (LineFacts) -> Bool, inside? : (LineFacts) -> Int32?, statement_blocks? : Bool, continuing? : (S) -> Bool, literal? : (S) -> Indent?, stars? : (S) -> Bool, joins? : (LineFacts) -> Bool, lines_up? : (LineFacts) -> Bool, hang? : (LineFacts, Int32) -> Int32, assigns? : (LineFacts) -> Bool, aside? : (LineFacts) -> Bool, header? : (LineFacts) -> Bool, flat? : (LineFacts) -> Bool, electric? : Electric) -> Self[S]
-
-type IndentState
-pub fn IndentState::advance(Self, TokenizerState, LineFacts, TokenizerState, IndentConfig) -> Self
-pub fn IndentState::suggest(Self, TokenizerState, Target, IndentConfig) -> Indent
-
-type Indentation
-pub fn Indentation::electric(Self) -> Electric
-pub fn Indentation::initial(Self, IndentConfig) -> IndentState
-
-pub struct Indenter[S, I] {
-  initial : (IndentConfig) -> I
-  advance : (I, S, LineFacts, S, IndentConfig) -> I
-  suggest : (I, S, Target, IndentConfig) -> Indent
-  electric : Electric
-}
-pub fn[S, I] Indenter::new(initial~ : (IndentConfig) -> I, advance~ : (I, S, LineFacts, S, IndentConfig) -> I, suggest~ : (I, S, Target, IndentConfig) -> Indent, electric? : Electric) -> Self[S, I]
 
 pub struct Language {
   name : String
@@ -161,7 +117,6 @@ pub fn[S] Mode::new(String, initial~ : S, lookahead? : Int32, tokenize_line~ : (
 pub fn[S : Eq + Hash] Mode::tokenizer(Self[S]) -> Tokenizer
 pub fn[S] Mode::with_folding(Self[S], ReadOnlyArray[FoldRule]) -> Self[S]
 pub fn[S] Mode::with_indent_rules(Self[S], IndentRules[S]) -> Self[S]
-pub fn[S, I] Mode::with_indenter(Self[S], Indenter[S, I]) -> Self[S]
 
 #derive(Compare, Eq, Hash, @debug.Debug)
 pub(all) enum Modifier {
@@ -279,7 +234,6 @@ pub struct Tokenizer {
 pub fn Tokenizer::folding(Self) -> ReadOnlyArray[FoldRule]
 pub fn Tokenizer::indent(Self, StringView, TokenizerState, Iter[Above], IndentConfig) -> Indent?
 pub fn Tokenizer::indent_rules(Self) -> IndentRules[TokenizerState]?
-pub fn Tokenizer::indentation(Self) -> Indentation?
 pub fn Tokenizer::reindent(Self, String, IndentConfig) -> String
 pub fn Tokenizer::state_count(Self) -> Int32
 pub fn Tokenizer::tokenize(Self, String) -> Array[Array[Token]]

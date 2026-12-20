@@ -122,42 +122,44 @@ Names match ASCII case-insensitively, and `Registry::new` raises a
 once made. `@languages.all()` lists every native language, for a host that
 wants them all.
 
-## Indentation (engine only)
+## Indentation
 
-The indentation engine is in place; no language uses it yet. The design and its rollout are in [the plan](../../docs/native-indentation-plan.md).
+A language indents by rules: `Mode::with_indent_rules` attaches an
+`IndentRules[S]`, and `Tokenizer::indent` works a line's answer out when it
+is asked for, from the lines above it, as Monaco does. Highlighting does no
+indentation work. The design is in [the plan](../../docs/native-indentation-plan.md)
+(revision 4), and each language's README lists where its rules differ from
+CodeMirror 5's.
 
 **The model:**
-- A language indents with an `Indenter[S, I]` over its own immutable state `I`, beside its lexical state `S`. `I` holds no line numbers, so equal states at a line start give equal answers afterwards.
-- `advance` reads each finished line as `LineFacts`: its tokens, its indentation and its tab size. Any part of a token that an embedded language wrote is clipped out, using the ranges `TokenSink::embedded` records.
-- `suggest` answers with an `Indent`:
+- `IndentRules::new` takes the brackets and the token types they count in,
+  and predicates over a line's tokens (`LineFacts`) and over the lexical
+  state at its start: a line that indents the next ones (`indent_after`,
+  `indent_next`), carries its statement on (`continues`, `continued`), sits
+  at a fixed level inside its bracket (`inside`), or starts inside a
+  comment or string (`literal`, `stars`). Each language's `rules.mbt`
+  documents the rest it uses.
+- `LineFacts` is a line's tokens, its indentation and its tab size. Any
+  part of a token that an embedded language wrote is clipped out, using the
+  ranges `TokenSink::embedded` records.
+- The answer is an `Indent`:
   - `Column(n)`;
   - `Default`, the previous line's indentation;
   - `Keep`, leave the line as it is;
   - `Pass`, CodeMirror's `Pass`.
+- `Tokenizer::reindent` re-indents a whole text, as the editor's
+  `indentAuto` does.
 
-**Building blocks:**
-- **`Frames[K]`:** an immutable stack of open constructs, each with a language-defined `kind`, the opening line's indentation, the opener's column, and whether code followed the opener.
-  - `push` allocates one cell; `pop` and `pop_to` allocate nothing.
-  - Equality and hashing walk the stack without recursion, so deep stacks are safe.
-- **`BracketRules`:** indentation by brackets alone, for simple languages. It handles:
-  - aligned openers;
-  - several closers at the start of a line;
-  - unmatched closers;
-  - outdent words;
-  - a continuation predicate.
-- **`Electric`:** CodeMirror's two triggers:
-  - `chars`, typed anywhere in the line;
-  - `words` and `patterns`, tested on the text before the cursor.
+**`Electric`:** CodeMirror's two triggers:
+- `chars`, typed anywhere in the line;
+- `words` and `patterns`, tested on the text before the cursor.
 
-  `matches` and `regexp_source` come from one table, and a JavaScript test checks that they agree.
+`matches` and `regexp_source` come from one table, and a JavaScript test
+checks that they agree.
 
-`indent_test.mbt` builds a small language and runs indenters over it. Its cases are the ones each ported indenter will need:
-- C's continuation;
-- `foo(  x,` alignment;
-- Go's and C's `case`;
-- JavaScript's `vardef`;
-- `Pass` inside a comment;
-- Lua's depth.
+`indent_test.mbt` builds a small language to test `LineFacts`, the sink's
+embedded ranges, `Electric` and the rules' bracket counting. The rules are
+tested in depth through the languages that use them.
 
 ## Comparison with the CodeMirror modes
 

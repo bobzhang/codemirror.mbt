@@ -1,4 +1,4 @@
-// The native mode indents with its tokenizer's indentation.
+// The native mode indents with its tokenizer's indentation rules.
 
 ///|
 /// Brackets, words and `//` comments, with no state of its own.
@@ -63,15 +63,16 @@ fn indent_all(doc : @model.Doc, tab_size~ : Int32 = 4) -> String {
 }
 
 ///|
-fn[I] native_doc(
+fn native_doc(
   text : String,
-  indenter : @syntax.Indenter[Unit, I],
+  rules? : @syntax.IndentRules[Unit],
   indent_unit~ : Int32 = 2,
 ) -> @model.Doc {
+  let rules = rules.unwrap_or_else(() => @syntax.IndentRules::new())
   let doc = @model.Doc::new(text)
   doc.set_mode(
     @native_mode.mode(
-      braces().with_indenter(indenter).tokenizer(),
+      braces().with_indent_rules(rules).tokenizer(),
       indent_unit~,
     ),
   )
@@ -90,7 +91,6 @@ test "indenting with brackets, from exact states" {
       #|}
       #|g
     ),
-    @syntax.BracketRules::new().indenter(),
   )
   inspect(
     indent_all(doc),
@@ -107,17 +107,13 @@ test "indenting with brackets, from exact states" {
   let mode = doc.get_mode()
   assert_true(mode.has_indent && mode.exact_indent && mode.independent_copies)
   // The indent unit is the mode config's.
-  let wide = native_doc(
-    "f {\nx\n}",
-    @syntax.BracketRules::new().indenter(),
-    indent_unit=4,
-  )
+  let wide = native_doc("f {\nx\n}", indent_unit=4)
   inspect(indent_all(wide), content="f {\n    x\n}")
 }
 
 ///|
 test "Enter between brackets" {
-  let doc = native_doc("f {}", @syntax.BracketRules::new().indenter())
+  let doc = native_doc("f {}")
   doc.replace_range("\n\n", @selection.Pos::new(0, 3))
   for n in [1, 2] {
     ignore(
@@ -136,7 +132,7 @@ test "Enter between brackets" {
 
 ///|
 test "electric closers re-indent as typed" {
-  let doc = native_doc("f {\n  x\n  }", @syntax.BracketRules::new().indenter())
+  let doc = native_doc("f {\n  x\n  }")
   assert_eq(doc.get_mode().electric_chars, Some(")]}"))
   doc.set_cursor(@selection.Pos::new(2, 3))
   let changed = []
@@ -144,10 +140,12 @@ test "electric closers re-indent as typed" {
     changed.push(line)
   })
   assert_eq((changed, doc.get_line(2)), ([2], Some("}")))
-  // Outdent words make words of the closers too: electric input.
+  // Electric words: electric input.
   let words = native_doc(
     "x",
-    @syntax.BracketRules::new(outdent=["else"]).indenter(),
+    rules=@syntax.IndentRules::new(
+      electric=@syntax.Electric::new(words=["else", "}"]),
+    ),
   ).get_mode()
   assert_true(words.electric_chars is None)
   let input = words.electric_input.unwrap()
@@ -157,7 +155,7 @@ test "electric closers re-indent as typed" {
 }
 
 ///|
-test "without an indenter, nothing changes" {
+test "without rules, nothing changes" {
   let mode = @native_mode.mode(braces().tokenizer())
   assert_false(mode.has_indent || mode.exact_indent)
   assert_true(mode.electric_chars is None && mode.electric_input is None)
@@ -165,22 +163,6 @@ test "without an indenter, nothing changes" {
   let state = @mode.start_state(mode)
   assert_eq(state.indent_decision("x", "x", 4), None)
   assert_eq(state.indent("x", "x"), None)
-}
-
-///|
-/// Counts the lines it advanced over, and remembers the tab size and base
-/// it last saw: its answer shows them.
-fn counting() -> @syntax.Indenter[Unit, (Int32, Int32, Int32)] {
-  @syntax.Indenter::new(
-    initial=config => (0, config.tab_size, config.base),
-    advance=(state, _, facts, _, config) => {
-      assert_eq(facts.tab_size, config.tab_size) catch {
-        _ => abort("facts and config disagree on the tab size")
-      }
-      (state.0 + 1, config.tab_size, state.2)
-    },
-    suggest=(state, _, _, _) => Column(state.0 * 100 + state.1 * 10 + state.2),
-  )
 }
 
 ///|
@@ -193,13 +175,15 @@ fn answer(doc : @model.Doc, n : Int32, tab_size~ : Int32 = 4) -> Int32? {
 }
 
 ///|
-test "blank lines advance once, alone or in an overlay" {
-  let text = "a\n\n\nb\n\nc"
-  let doc = native_doc(text, counting())
-  // Five lines read before the last; tab size 4 from the streams.
-  assert_eq(answer(doc, 5), Some(540))
+test "the rules read the lines above, past blank lines, alone or in an overlay" {
+  let text = "a {\n\n\n  b (\n\nc"
+  let doc = native_doc(text)
+  assert_eq(answer(doc, 1), Some(2))
+  assert_eq(answer(doc, 5), Some(4))
   let overlaid = @model.Doc::new(text)
-  let native = @native_mode.mode(braces().with_indenter(counting()).tokenizer())
+  let native = @native_mode.mode(
+    braces().with_indent_rules(@syntax.IndentRules::new()).tokenizer(),
+  )
   overlaid.set_mode(
     @mode.overlay_mode(
       native,
@@ -209,22 +193,23 @@ test "blank lines advance once, alone or in an overlay" {
       }),
     ),
   )
-  assert_eq(answer(overlaid, 5), Some(540))
+  assert_eq(answer(overlaid, 5), Some(4))
 }
 
 ///|
-test "the tab size is the stream's, for blank lines too, and the base the start state's" {
-  // A blank first line: the stream's tab size, not the mode config's 4.
-  let doc = native_doc("\nb", counting())
-  assert_eq(answer(doc, 1, tab_size=8), Some(180))
-  assert_eq(answer(doc, 2, tab_size=2), Some(220))
-  // Before any line, the question's tab size starts the state.
-  assert_eq(answer(doc, 0, tab_size=3), Some(30))
-  let mode = @native_mode.mode(braces().with_indenter(counting()).tokenizer())
+test "the tab size is the stream's, and the base the start state's" {
+  // A tab-indented opener: its line's indentation counts with the stream's
+  // tab size, not the mode config's 4.
+  let doc = native_doc("\tf {\nx")
+  assert_eq(answer(doc, 1, tab_size=8), Some(10))
+  assert_eq(answer(doc, 1, tab_size=2), Some(4))
+  let mode = @native_mode.mode(
+    braces().with_indent_rules(@syntax.IndentRules::new()).tokenizer(),
+  )
   let state = @mode.start_state(mode, base=5)
-  assert_eq(state.indent_decision("", "", 4), Some(Column(45)))
-  // The plain answer projects a column, with the remembered tab size.
-  assert_eq(state.indent("", ""), Some(45))
+  assert_eq(state.indent_decision("", "", 4), Some(Column(5)))
+  // The plain answer projects a column.
+  assert_eq(state.indent("", ""), Some(5))
 }
 
 ///|
@@ -241,13 +226,11 @@ test "answers project to the plain interface" {
       (Pass, Some(Pass), None),
     ] {
     let (answer, decision, plain) = case
-    let indenter = @syntax.Indenter::new(
-      initial=_ => (),
-      advance=(_, _, _, _, _) => (),
-      suggest=(_, _, _, _) => answer,
-    )
+    let rules : @syntax.IndentRules[Unit] = @syntax.IndentRules::new(literal=_ => {
+      Some(answer)
+    })
     let state = @mode.start_state(
-      @native_mode.mode(braces().with_indenter(indenter).tokenizer()),
+      @native_mode.mode(braces().with_indent_rules(rules).tokenizer()),
     )
     assert_eq(state.indent_decision("x", "  x", 4), decision)
     assert_eq(state.indent("x", "  x"), plain)
@@ -257,37 +240,26 @@ test "answers project to the plain interface" {
 ///|
 test "the target line is the whole line when it ends with the text after" {
   let seen = []
-  let indenter = @syntax.Indenter::new(
-    initial=_ => (),
-    advance=(_, _, _, _, _) => (),
-    suggest=(_, _, target, _) => {
-      seen.push(target.text.to_string() + "|" + target.after.to_string())
-      Default
-    },
-  )
+  let rules : @syntax.IndentRules[Unit] = @syntax.IndentRules::new(inside=facts => {
+    seen.push(facts.text.to_string())
+    None
+  })
   let state = @mode.start_state(
-    @native_mode.mode(braces().with_indenter(indenter).tokenizer()),
+    @native_mode.mode(braces().with_indent_rules(rules).tokenizer()),
   )
-  ignore(state.indent_decision("}", "  }", 4))
-  ignore(state.indent_decision("}", "", 4))
-  assert_eq(seen, ["  }|}", "}|}"])
+  ignore(state.indent_decision("x", "  x", 4))
+  ignore(state.indent_decision("x", "", 4))
+  assert_eq(seen, ["  x", "x"])
 }
 
 ///|
-test "columns are measured over the whole line, tab stops included" {
-  let seen = []
-  let indenter = @syntax.Indenter::new(
-    initial=_ => (),
-    advance=(_, _, facts, _, _) => {
-      let parts = facts.structural().map(p => "\{p.0}@\{facts.column(p.0)}")
-      seen.push("indent \{facts.indent}: \{parts.collect()}")
-    },
-    suggest=(_, _, _, _) => Default,
+test "a line's indentation is measured over the whole line, tab stops included" {
+  let mode = @native_mode.mode(
+    braces().with_indent_rules(@syntax.IndentRules::new()).tokenizer(),
   )
-  let state = @mode.start_state(
-    @native_mode.mode(braces().with_indenter(indenter).tokenizer()),
-  )
-  // A host hides the first character: the tab still stops at column 4.
+  let state = @mode.start_state(mode)
+  // A host hides the first character: the tab still stops at column 4, so
+  // the line after the `{` goes to 6.
   let stream = @mode.StringStream::new(" \t{", tab_size=4)
   stream.line_start = 1
   stream.start = 1
@@ -296,7 +268,7 @@ test "columns are measured over the whole line, tab stops included" {
     ignore(state.token(stream))
     stream.start = stream.pos
   }
-  assert_eq(seen, ["indent 4: [2@4]"])
+  assert_eq(state.indent_decision("", "", 4), Some(Column(6)))
 }
 
 ///|

@@ -120,157 +120,55 @@ fn answer(indent : @syntax.Indent) -> String {
 }
 
 ///|
-/// Run `indenter` over `text` as an editor would, line by line, and show
-/// each line's answer before it.
-fn[I] run_indenter(
-  indenter : @syntax.Indenter[Bool, I],
+/// Ask `rules` about each line of `text` as an editor would, with the lines
+/// above it, and show each line's answer before it.
+fn run_rules(
+  rules : @syntax.IndentRules[Bool],
   text : String,
   config~ : @syntax.IndentConfig = @syntax.IndentConfig::new(),
 ) -> String {
-  let mode = toy()
+  let tokenizer = toy().with_indent_rules(rules).tokenizer()
   let sink = @syntax.TokenSink::new(Abort)
   let out = StringBuilder()
-  let mut state = (indenter.initial)(config)
-  let mut lexical = mode.initial
+  let above : Array[@syntax.Above] = []
+  let mut lexical = tokenizer.initial
   for line in text.split("\n") {
-    let indent = (indenter.suggest)(
-      state,
-      lexical,
-      @syntax.Target::new(line),
-      config,
-    )
+    let mut k = above.length()
+    let nearest_first = Iter(() => {
+      guard k > 0 else { return None }
+      k -= 1
+      Some(above[k])
+    })
+    let indent = tokenizer.indent(line, lexical, nearest_first, config).unwrap()
     out.write_string("\{answer(indent)}|\{line}\n")
-    let after = (mode.tokenize_line)(line, lexical, sink)
-    let facts = @syntax.LineFacts::new(
-      line,
-      sink.tokens(),
-      tab_size=config.tab_size,
-      embedded=sink.embedded(),
-    )
-    state = (indenter.advance)(state, lexical, facts, after, config)
-    lexical = after
+    above.push({ text: line.to_owned(), from: 0, before: lexical, })
+    lexical = tokenizer.tokenize_line(line, lexical, sink)
     sink.clear()
   }
   out.to_string()
 }
 
 ///|
-test "brackets: one unit inside, closers back at the opener's line" {
-  let rules = @syntax.BracketRules::new(align="([")
+test "rules: one unit inside brackets, closers back at the opener's line" {
   inspect(
-    run_indenter(
-      rules.indenter(),
-      (
-        #|foo(
-        #|a,
-        #|b
-        #|)
-        #|x = [1,
-        #|2]
-        #|if (a) {
-        #|b
-        #|} else {
-        #|c
-        #|}
-      ),
-    ),
+    run_rules(@syntax.IndentRules::new(), "f(a, {\nb\n}, [\nc\n])\nd"),
     content=(
-      #|0|foo(
-      #|2|a,
+      #|0|f(a, {
       #|2|b
-      #|0|)
-      #|0|x = [1,
-      #|5|2]
-      #|0|if (a) {
-      #|2|b
-      #|0|} else {
+      #|0|}, [
       #|2|c
-      #|0|}
+      #|0|])
+      #|0|d
       #|
     ),
   )
 }
 
 ///|
-test "brackets: aligned contents and closer, as CodeMirror's foo(  x," {
-  // Continuation at 4, after the opener; `)` at 3, under it.
-  let rules = @syntax.BracketRules::new(align="(")
+test "rules: strings, comments and embedded text do not count" {
   inspect(
-    run_indenter(
-      rules.indenter(),
-      (
-        #|foo(  x,
-        #|y
-        #|)
-        #|z
-      ),
-    ),
-    content=(
-      #|0|foo(  x,
-      #|4|y
-      #|3|)
-      #|0|z
-      #|
-    ),
-  )
-}
-
-///|
-test "brackets: a comment after an opener does not align" {
-  let rules = @syntax.BracketRules::new(align="(")
-  inspect(
-    run_indenter(
-      rules.indenter(),
-      (
-        #|foo( // why
-        #|a
-        #|)
-      ),
-    ),
-    content=(
-      #|0|foo( // why
-      #|2|a
-      #|0|)
-      #|
-    ),
-  )
-}
-
-///|
-test "brackets: several leading closers, unmatched closers" {
-  let rules = @syntax.BracketRules::new()
-  inspect(
-    run_indenter(
-      rules.indenter(),
-      (
-        #|f({
-        #|  a
-        #|  [b,
-        #|    c
-        #|})
-        #|) ]
-        #|done
-      ),
-    ),
-    content=(
-      #|0|f({
-      #|2|  a
-      #|2|  [b,
-      #|4|    c
-      #|0|})
-      #|0|) ]
-      #|0|done
-      #|
-    ),
-  )
-}
-
-///|
-test "brackets: strings, comments and embedded text do not count" {
-  let rules = @syntax.BracketRules::new()
-  inspect(
-    run_indenter(
-      rules.indenter(),
+    run_rules(
+      @syntax.IndentRules::new(),
       (
         #|s = "(" // [
         #|/* {
@@ -291,381 +189,40 @@ test "brackets: strings, comments and embedded text do not count" {
 }
 
 ///|
-test "continuation: C's unterminated declaration indents the next line" {
-  // CodeMirror's C sample ends `2/-` after `int b` without `;`.
-  let continues = (facts : @syntax.LineFacts) => {
-    let text = facts.text
-    let mut i = text.length() - 1
-    while i >= 0 && text[i] is (' ' | '\t') {
-      i -= 1
-    }
-    i >= 0 && !(text[i] is (';' | '{' | '}'))
-  }
-  let rules = @syntax.BracketRules::new(continues~)
+test "rules: leading whitespace is JavaScript's, as CodeMirror's /^\\s*/" {
   inspect(
-    run_indenter(
-      rules.indenter(),
-      (
-        #|int a = 1;
-        #|int b
-        #|= 2;
-        #|{
-        #|c
-        #|}
-      ),
-    ),
+    @syntax.Target::new("\u{A0}\u{3000}} x").after,
     content=(
-      #|0|int a = 1;
-      #|0|int b
-      #|2|= 2;
+      #|} x
+    ),
+  )
+  let facts = @syntax.LineFacts::new("\u{A0} x", [])
+  inspect(
+    (facts.indent, facts.blank),
+    content=(
+      #|(2, false)
+    ),
+  )
+  inspect(
+    @syntax.LineFacts::new("\u{2003}", []).blank,
+    content=(
+      #|true
+    ),
+  )
+  inspect(
+    run_rules(@syntax.IndentRules::new(), "{\nx\n\u{A0}}"),
+    content=(
       #|0|{
-      #|2|c
-      #|0|}
+      #|2|x
+      #|0| }
       #|
     ),
   )
 }
 
 ///|
-test "outdent words: Go's case at the body's column, or one unit less" {
-  // Go's frozen case rows are 6/6: no outdent. C-like takes a unit off.
-  let source =
-    #|switch x {
-    #|case 1:
-    #|y
-    #|}
-  inspect(
-    run_indenter(@syntax.BracketRules::new().indenter(), source),
-    content=(
-      #|0|switch x {
-      #|2|case 1:
-      #|2|y
-      #|0|}
-      #|
-    ),
-  )
-  inspect(
-    run_indenter(
-      @syntax.BracketRules::new(outdent=["case"]).indenter(),
-      source,
-      config=@syntax.IndentConfig::new(unit=4),
-    ),
-    content=(
-      #|0|switch x {
-      #|0|case 1:
-      #|4|y
-      #|0|}
-      #|
-    ),
-  )
-}
-
-///|
-/// A custom indenter's frames: braces, and a declaration whose value
-/// continues on the next line, aligned with the declared name, as
-/// JavaScript's `vardef`: `const x =` continues at 6, `let x =` at 4.
-#derive(Eq, Hash, Debug)
-priv enum Kind {
-  Brace
-  VarDef
-}
-
-///|
-fn vardef() -> @syntax.Indenter[Bool, @syntax.Frames[Kind]] {
-  @syntax.Indenter::new(
-    initial=_ => @syntax.Frames::empty(),
-    advance=(frames, _, facts, _, _) => {
-      if facts.blank {
-        return frames
-      }
-      let mut frames = match frames.top() {
-        Some({ kind: VarDef, .. }) => frames.pop()
-        _ => frames
-      }
-      for unit in facts.structural() {
-        match unit.1 {
-          '{' =>
-            frames = frames.push(
-              @syntax.Frame::new(
-                Brace,
-                base=facts.indent,
-                column=facts.column(unit.0),
-                aligned=false,
-              ),
-            )
-          '}' => frames = frames.pop_to(kind => kind == Brace)
-          _ => ()
-        }
-      }
-      let words = facts.tokens.filter(t => t.tag.token_type() == Keyword)
-      let ends_with_equals = facts.text.trim_end().has_suffix("=")
-      if words.length() > 0 &&
-        facts.text[words[0].start:words[0].end] is ("const" | "let") &&
-        ends_with_equals {
-        // The name is the token after the keyword.
-        let name = facts.tokens.iter().find_first(t => t.start > words[0].end)
-        let column = facts.column(name.map(t => t.start).unwrap_or(0))
-        frames = frames.push(
-          @syntax.Frame::new(VarDef, base=facts.indent, column~, aligned=true),
-        )
-      }
-      frames
-    },
-    suggest=(frames, _, target, config) => {
-      match frames.top() {
-        None => Column(config.base)
-        Some({ kind: VarDef, column, .. }) => Column(column)
-        Some(frame) =>
-          if target.after.has_prefix("}") {
-            Column(frame.base)
-          } else {
-            Column(frame.base + config.unit)
-          }
-      }
-    },
-  )
-}
-
-///|
-test "a custom indenter: JavaScript's vardef alignment" {
-  inspect(
-    run_indenter(
-      vardef(),
-      (
-        #|const x =
-        #|1
-        #|let y =
-        #|2
-        #|{
-        #|const z =
-        #|3
-        #|}
-      ),
-    ),
-    content=(
-      #|0|const x =
-      #|6|1
-      #|0|let y =
-      #|4|2
-      #|0|{
-      #|2|const z =
-      #|6|3
-      #|0|}
-      #|
-    ),
-  )
-}
-
-///|
-test "the lexical state decides inside comments: Pass or a column" {
-  // C answers CodeMirror's Pass inside a block comment; SCSS answers the
-  // enclosing block's column (its frozen row 12 is `2/2`).
-  let rules = @syntax.BracketRules::new()
-  let inner = rules.indenter()
-  fn with_comment(in_comment : Bool) -> @syntax.Indenter[Bool, _] {
-    @syntax.Indenter::new(initial=inner.initial, advance=inner.advance, suggest=(
-      state,
-      comment,
-      target,
-      config,
-    ) => {
-      if comment && in_comment {
-        Pass
-      } else {
-        (inner.suggest)(state, comment, target, config)
-      }
-    })
-  }
-  let source =
-    #|a {
-    #|/* note
-    #|more */
-    #|}
-  inspect(
-    run_indenter(with_comment(true), source),
-    content=(
-      #|0|a {
-      #|2|/* note
-      #|P|more */
-      #|0|}
-      #|
-    ),
-  )
-  inspect(
-    run_indenter(with_comment(false), source),
-    content=(
-      #|0|a {
-      #|2|/* note
-      #|2|more */
-      #|0|}
-      #|
-    ),
-  )
-}
-
-///|
-/// Lua counts depth: a `function` or `then` opens a level, `end` closes
-/// one, and a line's column is its depth in units.
-fn depth() -> @syntax.Indenter[Bool, @syntax.Frames[Unit]] {
-  @syntax.Indenter::new(
-    initial=_ => @syntax.Frames::empty(),
-    advance=(frames, _, facts, _, _) => {
-      let mut frames = frames
-      for token in facts.tokens {
-        guard token.tag.token_type() == Keyword else { continue }
-        match facts.text[token.start:token.end] {
-          "function" | "then" =>
-            frames = frames.push(
-              @syntax.Frame::new(
-                (),
-                base=facts.indent,
-                column=facts.column(token.start),
-                aligned=false,
-              ),
-            )
-          "end" => frames = frames.pop()
-          _ => ()
-        }
-      }
-      frames
-    },
-    suggest=(frames, _, target, config) => {
-      let depth = frames.depth() -
-        (if target.after.has_prefix("end") { 1 } else { 0 })
-      Column(config.base + depth * config.unit)
-    },
-  )
-}
-
-///|
-test "a custom indenter: Lua's depth" {
-  // Lua's frozen rows 9 and 10 are 4/2 and 6/4: depth, not brackets.
-  inspect(
-    run_indenter(
-      depth(),
-      (
-        #|function f()
-        #|if a then
-        #|if b then
-        #|c()
-        #|end
-        #|end
-        #|end
-      ),
-    ),
-    content=(
-      #|0|function f()
-      #|2|if a then
-      #|4|if b then
-      #|6|c()
-      #|4|end
-      #|2|end
-      #|0|end
-      #|
-    ),
-  )
-}
-
-///|
-test "frames: rebuilt equal stacks are equal, hash equally, and find each other" {
-  fn build(n : Int32) -> @syntax.Frames[Char] {
-    let mut frames = @syntax.Frames::empty()
-    for i in 0..<n {
-      frames = frames.push(
-        @syntax.Frame::new(
-          if i % 2 == 0 {
-            ')'
-          } else {
-            '}'
-          },
-          base=i,
-          column=i * 2,
-          aligned=i % 3 == 0,
-        ),
-      )
-    }
-    frames
-  }
-
-  for n in [0, 1, 2, 10, 10000] {
-    let a = build(n)
-    let b = build(n)
-    assert_false(physical_equal(a, b) && n > 0)
-    assert_eq(a, b)
-    assert_eq(Hash::hash(a), Hash::hash(b))
-    let map : Map[@syntax.Frames[Char], Int32] = {}
-    map[a] = n
-    assert_eq(map.get(b), Some(n))
-    assert_eq(b.depth(), n)
-  }
-  // Equal depth, different at the bottom only.
-  let a = build(10000)
-  let mut b = @syntax.Frames::empty().push(
-    @syntax.Frame::new(')', base=-1, column=0, aligned=false),
-  )
-  for i in 1..<10000 {
-    b = b.push(
-      @syntax.Frame::new(
-        if i % 2 == 0 {
-          ')'
-        } else {
-          '}'
-        },
-        base=i,
-        column=i * 2,
-        aligned=i % 3 == 0,
-      ),
-    )
-  }
-  assert_eq(a.depth(), b.depth())
-  assert_not_eq(a, b)
-  // A frame differs in one field.
-  let c = build(2).push(@syntax.Frame::new('}', base=0, column=0, aligned=true))
-  let d = build(2).push(
-    @syntax.Frame::new('}', base=0, column=0, aligned=false),
-  )
-  assert_not_eq(c, d)
-}
-
-///|
-test "frames: pops share, unmatched closers change nothing" {
-  let base = @syntax.Frames::empty().push(
-    @syntax.Frame::new('}', base=0, column=0, aligned=false),
-  )
-  let above = base.push(@syntax.Frame::new(')', base=2, column=5, aligned=true))
-  assert_true(physical_equal(above.pop(), base))
-  assert_true(physical_equal(above.pop_to(k => k == '}'), base.pop()))
-  assert_true(physical_equal(above.pop_to(k => k == ']'), above))
-  assert_true(
-    physical_equal(@syntax.Frames::empty().pop(), @syntax.Frames::empty()),
-  )
-  inspect(
-    above.iter().map(f => f.kind).collect(),
-    content=(
-      #|[), }]
-    ),
-  )
-}
-
-///|
-test "brackets: a line that changes nothing keeps its state physically" {
-  let rules = @syntax.BracketRules::new()
-  let indenter = rules.indenter()
-  let config = @syntax.IndentConfig::new()
-  let mode = toy()
-  let sink = @syntax.TokenSink::new(Abort)
-  fn step(state, line : String) {
-    let after = (mode.tokenize_line)(line, false, sink)
-    let facts = @syntax.LineFacts::new(line, sink.tokens())
-    sink.clear()
-    (indenter.advance)(state, false, facts, after, config)
-  }
-
-  let open = step((indenter.initial)(config), "a {")
-  assert_true(physical_equal(step(open, "b = c"), open))
-  assert_true(physical_equal(step(open, ""), open))
-  assert_true(physical_equal(step(open, "d // }"), open))
-  assert_false(physical_equal(step(open, "}"), open))
+test "panic: brackets outside the Basic Multilingual Plane" {
+  let _ : @syntax.IndentRules[Bool] = @syntax.IndentRules::new(brackets="🌟)")
 }
 
 ///|
@@ -880,139 +437,8 @@ test "electric: characters anywhere, words and patterns before the cursor" {
 }
 
 ///|
-test "brackets: comments and embedded text after an opener" {
-  // A comment then code aligns, as CodeMirror's `foo( /* why */ x,` (4, `)`
-  // at 3). `<<` and `>>` are the host's own tokens, so `bar( <<x>>` aligns
-  // too; text that only an embedded language wrote does not count (below).
-  let rules = @syntax.BracketRules::new(align="(")
-  inspect(
-    run_indenter(
-      rules.indenter(),
-      (
-        #|foo( /* why */ x,
-        #|y
-        #|)
-        #|bar( <<x>>
-        #|z
-        #|)
-      ),
-    ),
-    content=(
-      #|0|foo( /* why */ x,
-      #|4|y
-      #|3|)
-      #|0|bar( <<x>>
-      #|4|z
-      #|3|)
-      #|
-    ),
-  )
-}
-
-///|
-test "brackets: unmatched leading closers are passed over" {
-  let rules = @syntax.BracketRules::new()
-  inspect(
-    run_indenter(rules.indenter(), "{\n] }\nx"),
-    content=(
-      #|0|{
-      #|0|] }
-      #|0|x
-      #|
-    ),
-  )
-}
-
-///|
-test "columns count UTF-16 units, as CodeMirror's countColumn" {
-  // `🌟ab` is four units, so the tab reaches 8 and `(` is at 8.
-  let rules = @syntax.BracketRules::new(align="(")
-  inspect(
-    run_indenter(rules.indenter(), "🌟ab\t(x,\ny\n)"),
-    content=(
-      #|0|🌟ab	(x,
-      #|9|y
-      #|8|)
-      #|
-    ),
-  )
-}
-
-///|
-test "leading whitespace is JavaScript's, as CodeMirror's /^\\s*/" {
-  inspect(
-    @syntax.Target::new("\u{A0}\u{3000}} x").after,
-    content=(
-      #|} x
-    ),
-  )
-  let facts = @syntax.LineFacts::new("\u{A0} x", [])
-  inspect(
-    (facts.indent, facts.blank),
-    content=(
-      #|(2, false)
-    ),
-  )
-  inspect(
-    @syntax.LineFacts::new("\u{2003}", []).blank,
-    content=(
-      #|true
-    ),
-  )
-  let rules = @syntax.BracketRules::new()
-  inspect(
-    run_indenter(rules.indenter(), "{\nx\n\u{A0}}"),
-    content=(
-      #|0|{
-      #|2|x
-      #|0| }
-      #|
-    ),
-  )
-}
-
-///|
-test "brackets: a long line of openers" {
-  let rules = @syntax.BracketRules::new()
-  let line = "(".repeat(20000)
-  let indenter : @syntax.Indenter[Bool, _] = rules.indenter()
-  let config = @syntax.IndentConfig::new()
-  let state = (indenter.advance)(
-    (indenter.initial)(config),
-    false,
-    @syntax.LineFacts::new(line, [
-      { start: 0, end: 20000, tag: @syntax.Tag::new(Punctuation), },
-    ]),
-    false,
-    config,
-  )
-  inspect(
-    answer((indenter.suggest)(state, false, @syntax.Target::new(")"), config)),
-    content=(
-      #|0
-    ),
-  )
-}
-
-///|
-test "panic: brackets outside the Basic Multilingual Plane" {
-  let _ = @syntax.BracketRules::new(pairs="🌟)")
-}
-
-///|
 test "panic: electric characters with electric words" {
   ignore(@syntax.Electric::new(chars="}", words=["else"]))
-}
-
-///|
-test "brackets: closers alone, or with outdent words as words" {
-  let plain = @syntax.BracketRules::new().indenter().electric
-  assert_eq((plain.chars(), plain.regexp_source()), (")]}", None))
-  let words = @syntax.BracketRules::new(outdent=["else"]).indenter().electric
-  assert_eq(words.chars(), "")
-  assert_eq(["  }", "else", "a}", "elsewhere"].map(s => words.matches(s)), [
-    true, true, false, false,
-  ])
 }
 
 ///|
@@ -1087,31 +513,6 @@ fn case_label(before : StringView) -> Bool {
 }
 
 ///|
-test "brackets: runs of unmatched closers stay linear" {
-  let rules = @syntax.BracketRules::new()
-  let indenter : @syntax.Indenter[Bool, _] = rules.indenter()
-  let config = @syntax.IndentConfig::new()
-  let n = 8000
-  let line = "(".repeat(n) + "]".repeat(n)
-  let punctuation = @syntax.Tag::new(Punctuation)
-  let state = (indenter.advance)(
-    (indenter.initial)(config),
-    false,
-    @syntax.LineFacts::new(line, [{ start: 0, end: 2 * n, tag: punctuation, }]),
-    false,
-    config,
-  )
-  // Every `(` is still open; the `]` run closed nothing.
-  let after = "]".repeat(n) + ")"
-  inspect(
-    answer((indenter.suggest)(state, false, @syntax.Target::new(after), config)),
-    content=(
-      #|0
-    ),
-  )
-}
-
-///|
 test "electric: escaped backslashes and classes are not backreferences" {
   let _ = @syntax.Electric::new(patterns=[("^\\\\1$", _ => false)])
   let _ = @syntax.Electric::new(patterns=[("^[\\1]$", _ => false)])
@@ -1121,177 +522,4 @@ test "electric: escaped backslashes and classes are not backreferences" {
 ///|
 test "panic: a named backreference" {
   let _ = @syntax.Electric::new(patterns=[("^(?<a>x)\\k<a>$", _ => false)])
-}
-
-///|
-test "brackets: unmatched closers between openers stay linear" {
-  // `[]]` over a deep stack of `(`: each second `]` closes nothing.
-  let rules = @syntax.BracketRules::new()
-  let indenter : @syntax.Indenter[Bool, _] = rules.indenter()
-  let config = @syntax.IndentConfig::new()
-  let n = 8000
-  let line = "(".repeat(n) + "[]]".repeat(n) + ")"
-  let state = (indenter.advance)(
-    (indenter.initial)(config),
-    false,
-    @syntax.LineFacts::new(line, [
-      { start: 0, end: line.length(), tag: @syntax.Tag::new(Punctuation), },
-    ]),
-    false,
-    config,
-  )
-  let after = "[]]".repeat(n) + ")"
-  inspect(
-    answer((indenter.suggest)(state, false, @syntax.Target::new(after), config)),
-    content=(
-      #|2
-    ),
-  )
-}
-
-///|
-/// Run `indenter` as `run_indenter` does, but through a tokenizer built
-/// from the toy mode with the indenter attached: the erased form.
-fn[I] run_erased(
-  indenter : @syntax.Indenter[Bool, I],
-  text : String,
-  config~ : @syntax.IndentConfig = @syntax.IndentConfig::new(),
-) -> String {
-  let tokenizer = toy().with_indenter(indenter).tokenizer()
-  let indentation = tokenizer.indentation().unwrap()
-  let sink = @syntax.TokenSink::new(Abort)
-  let out = StringBuilder()
-  let mut state = indentation.initial(config)
-  let mut lexical = tokenizer.initial
-  for line in text.split("\n") {
-    let indent = state.suggest(lexical, @syntax.Target::new(line), config)
-    out.write_string("\{answer(indent)}|\{line}\n")
-    let after = tokenizer.tokenize_line(line, lexical, sink)
-    let facts = @syntax.LineFacts::new(
-      line,
-      sink.tokens(),
-      tab_size=config.tab_size,
-      embedded=sink.embedded(),
-    )
-    state = state.advance(lexical, facts, after, config)
-    lexical = after
-    sink.clear()
-  }
-  out.to_string()
-}
-
-///|
-test "erased: a tokenizer's indentation answers as the typed indenter" {
-  let source =
-    #|function f() {
-    #|  const x =
-    #|1 // }
-    #|/* {
-    #|more */ let y = foo(a,
-    #|  "{", <<{{>>
-    #|b)
-    #|if a then
-    #|	c()
-    #|end
-    #|}
-    #|
-    #|  end
-  let rules = @syntax.BracketRules::new(align="(")
-  let inner = rules.indenter()
-  let in_comment = @syntax.Indenter::new(
-    initial=inner.initial,
-    advance=inner.advance,
-    suggest=(state, comment, target, config) => {
-      if comment {
-        Pass
-      } else {
-        (inner.suggest)(state, comment, target, config)
-      }
-    },
-  )
-  for
-    config in [
-      @syntax.IndentConfig::new(),
-      @syntax.IndentConfig::new(unit=4, tab_size=8, base=3),
-    ] {
-    assert_eq(
-      run_erased(rules.indenter(), source, config~),
-      run_indenter(rules.indenter(), source, config~),
-    )
-    assert_eq(
-      run_erased(in_comment, source, config~),
-      run_indenter(in_comment, source, config~),
-    )
-    assert_eq(
-      run_erased(vardef(), source, config~),
-      run_indenter(vardef(), source, config~),
-    )
-    assert_eq(
-      run_erased(depth(), source, config~),
-      run_indenter(depth(), source, config~),
-    )
-  }
-  // The comment case is answered from the lexical state, through the
-  // tokenizer's own ids.
-  assert_true(run_erased(in_comment, source).contains("P|more */"))
-}
-
-///|
-test "erased: an unchanged line keeps its state physically" {
-  let tokenizer = toy()
-    .with_indenter(@syntax.BracketRules::new().indenter())
-    .tokenizer()
-  let indentation = tokenizer.indentation().unwrap()
-  let config = @syntax.IndentConfig::new()
-  let sink = @syntax.TokenSink::new(Abort)
-  fn step(state : @syntax.IndentState, line : String) {
-    let after = tokenizer.tokenize_line(line, tokenizer.initial, sink)
-    let facts = @syntax.LineFacts::new(line, sink.tokens())
-    sink.clear()
-    state.advance(tokenizer.initial, facts, after, config)
-  }
-
-  let open = step(indentation.initial(config), "a {")
-  assert_true(physical_equal(step(open, "b = c"), open))
-  assert_true(physical_equal(step(open, ""), open))
-  assert_false(physical_equal(step(open, "}"), open))
-}
-
-///|
-test "erased: electric input, and no indentation without an indenter" {
-  assert_true(toy().tokenizer().indentation() is None)
-  let electric = @syntax.Electric::new(chars="}")
-  let indenter = @syntax.Indenter::new(
-    initial=_ => 0,
-    advance=(i, _, _, _, _) => i,
-    suggest=(_, _, _, _) => Default,
-    electric~,
-  )
-  let indentation = toy().with_indenter(indenter).tokenizer().indentation()
-  assert_eq(indentation.map(i => i.electric().chars()), Some("}"))
-  // Attaching again replaces the indenter.
-  let replaced = toy()
-    .with_indenter(indenter)
-    .with_indenter(
-      @syntax.Indenter::new(initial=_ => 0, advance=(i, _, _, _, _) => i, suggest=(
-        _,
-        _,
-        _,
-        _,
-      ) => Keep),
-    )
-    .tokenizer()
-  let state = replaced
-    .indentation()
-    .unwrap()
-    .initial(@syntax.IndentConfig::new())
-  assert_eq(
-    state.suggest(
-      replaced.initial,
-      @syntax.Target::new(""),
-      @syntax.IndentConfig::new(),
-    ),
-    Keep,
-  )
-  assert_eq(replaced.indentation().unwrap().electric().chars(), "")
 }
