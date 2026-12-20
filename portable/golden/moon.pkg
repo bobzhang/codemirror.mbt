@@ -4,6 +4,8 @@ import {
   "bobzhang/codemirror-lang" @highlight,
   "bobzhang/codemirror-lang/tokenizer",
   "bobzhang/codemirror-lang/syntax",
+  "bobzhang/codemirror-lang/syntax/fold",
+  "bobzhang/codemirror-lang/syntax/fold/cm5",
   "bobzhang/codemirror-lang/syntax/languages",
   "bobzhang/codemirror-lang/golden/corpus",
   "moonbitlang/core/string",

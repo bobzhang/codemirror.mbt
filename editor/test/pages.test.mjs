@@ -1,5 +1,51 @@
 import assert from "node:assert/strict"
 
+// Fold and unfold `mode`'s sample with `highlighter` checked: with the mouse
+// on the fold gutter and on a fold's widget, and with Ctrl-Q at the cursor.
+// `range` is the sample's first fold, `from-to` as `line:ch`.
+async function checkFolding(page, mode, highlighter, range) {
+  await page.locator("#mode").selectOption(mode)
+  await page.locator(`input[value="${highlighter}"]`).check()
+  const editor = page.locator(".CodeMirror")
+  const state = () => editor.evaluate(w => {
+    const cm = w.CodeMirror
+    return {
+      folds: cm.getAllMarks().filter(m => m.__isFold).map(m => {
+        const {from, to} = m.find()
+        return `${from.line}:${from.ch}-${to.line}:${to.ch}`
+      }),
+      language: cm.getOption("mode").language || null,
+    }
+  })
+  assert.equal((await state()).language, highlighter === "native" ? mode : null)
+  const opener = page.locator(".CodeMirror-foldgutter-open").first()
+  await opener.waitFor()
+  // The line of the first fold marker, from the gutter's own line number.
+  const line = await editor.evaluate((w, marker) => {
+    const cm = w.CodeMirror
+    for (let l = 0; l < cm.lineCount(); l++) {
+      const g = cm.lineInfo(l).gutterMarkers
+      if (g && g["CodeMirror-foldgutter"] === marker) return l
+    }
+    return -1
+  }, await opener.elementHandle())
+  assert.equal(line, Number(range.split(":")[0]), `${highlighter}: the first fold marker's line`)
+  const widgets = page.locator(".CodeMirror-foldmarker")
+  await opener.click()
+  assert.deepEqual((await state()).folds, [range], `${highlighter}: gutter click folds`)
+  assert.equal(await widgets.count(), 1)
+  await page.locator(".CodeMirror-foldgutter-folded").first().click()
+  assert.deepEqual((await state()).folds, [], `${highlighter}: gutter click unfolds`)
+  await opener.click()
+  await widgets.first().click()
+  assert.deepEqual((await state()).folds, [], `${highlighter}: widget click unfolds`)
+  await editor.evaluate((w, line) => { w.CodeMirror.focus(); w.CodeMirror.setCursor(line, 0) }, line)
+  await page.keyboard.press("Control+q")
+  assert.deepEqual((await state()).folds, [range], `${highlighter}: Ctrl-Q folds`)
+  await page.keyboard.press("Control+q")
+  assert.deepEqual((await state()).folds, [], `${highlighter}: Ctrl-Q unfolds`)
+}
+
 // Exercise the actual release page, including its mode selector and saved URLs.
 export async function checkPagesDemo(browser, url) {
   const expected = {
@@ -91,9 +137,11 @@ export async function checkPagesDemo(browser, url) {
         assert.ok(tokens.some(([w, s]) => w === word && s === style), `${highlighter} ${mode}: ${word} (${style})`)
     }
     for (const mode of options) await visit(mode, "native")
+    await checkFolding(page, "javascript", "native", "1:17-5:0")
     await selector.selectOption("text/x-moonbit")
     await page.locator('input[value="cm"]').check()
     for (const mode of options) await visit(mode, "cm")
+    await checkFolding(page, "javascript", "cm", "1:17-5:0")
     await selector.selectOption("text/x-pug")
     await page.selectOption("#theme", "dracula")
     await page.reload()
