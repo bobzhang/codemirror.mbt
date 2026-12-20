@@ -33,7 +33,23 @@ pub fn mode(dialect~ : Dialect = Css) -> @syntax.Mode[State] {
     },
   )
   .with_indent_rules(rules())
-  .with_folding([Brackets("{}[]"), BlockComments("/*", "*/", nested=false)])
+  .with_folding(
+    match dialect {
+      Css =>
+        [
+          Brackets("{}[]"),
+          BlockComments("/*", "*/", nested=false),
+          Regions(prefix="/*", start="#region", end="#endregion"),
+        ]
+      Scss | Less =>
+        [
+          Brackets("{}[]"),
+          BlockComments("/*", "*/", nested=false),
+          Regions(prefix="/*", start="#region", end="#endregion"),
+          LineComments("//", docs=None),
+        ]
+    },
+  )
 }
 
 ///|

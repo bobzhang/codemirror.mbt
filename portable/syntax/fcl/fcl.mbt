@@ -13,6 +13,7 @@ pub fn mode() -> @syntax.Mode[State] {
     Brackets("{}[]"),
     BlockComments("(*", "*)", nested=false),
     BlockComments("/*", "*/", nested=false),
+    LineComments("//", docs=None),
   ])
 }
 

@@ -147,8 +147,9 @@ test "CSS indentation against CodeMirror 5" {
       (16, "P/P", "a block comment's lines are left as they are"),
       (21, "2/0", "rules count an attribute selector's `[`"),
       (
-        26, "2/2", "rules build on `] {` as written, at 2 (re-indented, it goes to 0)",
+        22, "2/2", "the block opened by `] {` builds on where its selector started, `a[href^=\"x\"` at 0",
       ),
+      (26, "2/0", "the same"),
       (29, "4/4", "rules go back to `b {` as written, at 4"),
       (30, "4/4", "the same `b {` at 4"),
       (

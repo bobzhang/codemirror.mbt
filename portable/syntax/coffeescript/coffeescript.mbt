@@ -38,7 +38,24 @@ pub fn mode(dialect~ : Dialect = CoffeeScript) -> @syntax.Mode[State] {
       expect: Nothing,
     }
     lexer.run(state)
-  })
+  }).with_folding(
+    match dialect {
+      CoffeeScript =>
+        [
+          Indentation,
+          BlockComments("###", "###", nested=false),
+          LineComments("#", docs=None),
+          Regions(prefix="#", start="region", end="endregion"),
+        ]
+      LiveScript =>
+        [
+          Indentation,
+          BlockComments("/*", "*/", nested=false),
+          LineComments("#", docs=None),
+          Regions(prefix="#", start="region", end="endregion"),
+        ]
+    },
+  )
 }
 
 ///|

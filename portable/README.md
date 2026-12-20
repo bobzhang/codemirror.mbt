@@ -41,9 +41,44 @@ token types and how each language compares with its CodeMirror 5 mode.
 
 `syntax/fold` finds every range a document can fold in one pass of its
 tokenizer. A language describes what it folds as data on its mode
-(`Mode::with_folding`): bracket pairs (`Brackets("{}[]")`) and block
-comments (`BlockComments("/*", "*/", nested=false)`). The tokenizer built from
-the mode carries them (`Tokenizer::folding`). Only brackets the tokenizer
+(`Mode::with_folding`), and the tokenizer built from the mode carries it
+(`Tokenizer::folding`):
+
+- `Brackets("{}[]")`: bracket pairs.
+- `BlockComments("/*", "*/", nested=false)`: block comments.
+- `LineComments("//", docs=Some("///"))`: runs of two or more lines holding
+  only a line comment; doc comments never join a run.
+- `Regions(prefix="//", start="#region", end="#endregion")`: regions
+  between marker comments. Where a region crosses another range, the
+  region wins.
+- `Indentation`: a line folds the deeper lines after it, as CodeMirror
+  5's indent fold does (Python, YAML, CoffeeScript, Ruby); blank lines and
+  lines that start with a comment do not count.
+- `Headings`: Markdown sections, as CodeMirror 5's Markdown fold finds
+  them.
+- `Outline(outline)`: the language's own pass over a block's lines, for
+  folds the rules can't describe. Its folds replace each other range that
+  reaches into their headers, unless the range lies inside one or holds
+  one whole, header and all.
+
+MoonBit's outline (`syntax/moonbit/outline.mbt`) is openseek's editor's: the
+body of a top-level `fn`, `struct`, `enum`, `extenum`, `trait` or
+`suberror` folds from its opening brace (a `Declaration` range) and its
+header stays visible, however many lines it spans and whatever prefixes,
+attributes or comments it has. A body whose closing line goes on with the
+next declaration (`}; let x = 1`) folds only to the line before it. Runs of
+plain `//` comments fold at the top level as openseek finds them, and inside
+bodies too. Its scan agrees with openseek's on every `.mbt` file in this
+repository, the core library and openseek, except that it also folds a trait
+object's methods (`fn &Logger::log`), which openseek misses. It leaves out
+openseek's `/* */` handling, since MoonBit has no block comments.
+
+Each language's markers follow its editors' convention: `// #region` in
+JavaScript, `#region` in C# and PowerShell, `#pragma region` in C and C++,
+`// region` (or `// #region`) in Java, Kotlin, Scala, Dart and Groovy,
+`# region` in Python, YAML, CoffeeScript and Ruby, `// region:` in Rust,
+`/* #region */` in CSS, `-- #region` in SQL and `<!-- #region -->` in
+Markdown. Only brackets the tokenizer
 marks as punctuation count: not those in comments, strings, quoted names,
 interpolation delimiters or embedded languages.
 
@@ -51,7 +86,7 @@ interpolation delimiters or embedded languages.
 let tokenizer = @languages.tokenizer("go").unwrap()
 let folds = @fold.collect(tokenizer, text) // at most 5000 ranges
 for range in folds.ranges {
-  // range.kind: Brackets or BlockComment; range.from, range.to: @fold.Pos
+  // range.kind: Brackets, BlockComment, …; range.from, range.to: @fold.Pos
 }
 let source = @syntax.lines(text)
 let lines = folds.lines(n => source[n]) // for a line-folding gutter
@@ -62,8 +97,21 @@ holds the other. A range lies between its delimiters and spans lines. Past
 `limit` ranges, the shallowest are kept (`total` counts them all), so a
 kept range's enclosing ranges are kept too. `Folds::lines` gives the ranges
 in whole lines, one per start line, with a closing bracket that starts its
-line left visible. A host that tokenizes line by line already can feed a
-`Builder` instead.
+line left visible.
+
+Embedded languages fold by their own rules: script and style in HTML,
+fenced code in Markdown, and MoonBit's `#|` blocks in another language.
+Their ranges are in the document's own offsets, past whatever the host
+strips before tokenizing them (a `#|` prefix, a fence's indentation). The
+sink tells the pass where each piece of embedded text lies
+(`TokenSink::embeddings`). A block that runs to the end of its line goes on
+in the next line's first piece in the same language (across a blank line a
+host skips, too); every other piece starts a block, and blocks fold apart.
+
+A host that tokenizes line by line already can feed a `Builder` instead:
+`builder.push(line, sink)` after each line, before the sink is cleared, then
+`builder.finish()`. For folds in embedded languages, make the sink with
+`TokenSink::new(.., embeddings=true)`.
 
 `golden/__snapshot__/fold-compare.txt` compares the ranges with CodeMirror
 5's fold gutter on the golden samples. The differences are deliberate:
@@ -73,8 +121,15 @@ line left visible. A host that tokenizes line by line already can feed a
 - Parentheses fold in the Lisps (Clojure's CodeMirror 5 mode folds only `{}`
   and `[]`), in SQL (CodeMirror 5 folds only its comments) and in Go, for
   `import (`, `const (`, `var (` and `type (` groups.
+- Runs of line comments and regions fold; CodeMirror 5 has neither, so
+  the comparison leaves them out.
+- LiveScript, which shares CoffeeScript's mode, folds by indentation;
+  CodeMirror 5 does not fold it.
+- Code in a Markdown fence folds by its language's rules; CodeMirror 5's
+  Markdown fold only folds sections.
 - Block comments fold where the language has them, though CodeMirror 5's
-  mode names none (Scheme's `#| |#`; `/* */` in ASN.1 and TTCN
+  mode names none (Scheme's `#| |#`; Ruby's `=begin` and `=end`;
+  CoffeeScript's `###` and LiveScript's `/* */`; `/* */` in ASN.1 and TTCN
   configuration files; FCL's `(* *)` alongside `/* */`). They nest where the language nests
   them (Rust, Swift, Kotlin, Scala, Dart, D's `/+ +/`, the Lisps, SQL).
   MoonBit has only line comments.

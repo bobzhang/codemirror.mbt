@@ -20,7 +20,12 @@ pub fn mode() -> @syntax.Mode[State] {
       body: @list.List([]),
     },
     tokenize_line~,
-  )
+  ).with_folding([
+    Indentation,
+    BlockComments("=begin", "=end", nested=false),
+    LineComments("#", docs=None),
+    Regions(prefix="#", start="region", end="endregion"),
+  ])
 }
 
 ///|

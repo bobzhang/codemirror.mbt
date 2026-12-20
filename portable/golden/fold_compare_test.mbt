@@ -5,7 +5,8 @@
 //
 // On each line, CodeMirror 5's gutter folds what `auto` finds at the line's
 // start (`fold_cm5_data_test.mbt`); the fold pass may find several ranges
-// starting there. The two agree on a line when both find nothing, or when
+// starting there, of which runs of line comments and regions, which
+// CodeMirror 5 does not fold, are left out. The two agree on a line when both find nothing, or when
 // the gutter's range is one of the pass's.
 
 ///|
@@ -52,7 +53,7 @@ fn compare_folds(
   let mut inline = 0
   for line, text in lines {
     let native = folds.ranges
-      .filter(r => r.from.line == line)
+      .filter(r => r.from.line == line && !(r.kind is (LineComments | Region)))
       .map(r => "\{key(r.from)}-\{key(r.to)}")
     let cm5 = match gutter[line] {
       Some(None) => continue
@@ -107,12 +108,12 @@ fn split_at(text : String, sep : Char) -> (String, String) {
 /// The golden languages with fold rules, all compared.
 let folded_languages : Array[String] = [
   "objective-c++", "asn1", "clike", "cpp", "csharp", "java", "kotlin", "scala", "dart",
-  "glsl", "nesc", "objective-c", "squirrel", "ceylon", "clojure", "commonlisp", "css",
-  "scss", "less", "d", "fcl", "go", "groovy", "javascript", "typescript", "json",
-  "jsonld", "jsx", "tsx", "moonbit", "powershell", "protobuf", "rust", "scheme",
-  "shell", "sql", "mysql", "mariadb", "sqlite", "postgres", "mssql", "plsql", "hive",
-  "cassandra", "gql", "greenplum", "sparksql", "esper", "trino", "swift", "ttcn-cfg",
-  "ttcn",
+  "glsl", "nesc", "objective-c", "squirrel", "ceylon", "clojure", "coffeescript",
+  "commonlisp", "css", "scss", "less", "d", "fcl", "gfm", "go", "groovy", "javascript",
+  "typescript", "json", "jsonld", "jsx", "tsx", "livescript", "markdown", "moonbit",
+  "powershell", "protobuf", "python", "ruby", "rust", "scheme", "shell", "sql", "mysql",
+  "mariadb", "sqlite", "postgres", "mssql", "plsql", "hive", "cassandra", "gql",
+  "greenplum", "sparksql", "esper", "trino", "swift", "ttcn-cfg", "ttcn", "yaml",
 ]
 
 ///|

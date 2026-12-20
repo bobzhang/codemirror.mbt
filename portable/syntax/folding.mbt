@@ -11,6 +11,70 @@ pub(all) enum FoldRule {
   /// Block comments between these delimiters; `nested` when a comment can
   /// hold another, so a comment ends where its delimiters balance.
   BlockComments(String, String, nested~ : Bool)
+  /// Runs of two or more lines holding only a line comment that starts with
+  /// this prefix. Lines starting with `docs`, doc comments that document
+  /// what follows them, never join a run.
+  LineComments(String, docs~ : String?)
+  /// Regions between marker comments: a line starting (after whitespace)
+  /// with `prefix`, then optional spaces, then the word `start` opens one;
+  /// such a line with `end` closes the innermost. `Regions(prefix="//",
+  /// start="#region", end="#endregion")` reads `// #region Setup`.
+  Regions(prefix~ : String, start~ : String, end~ : String)
+  /// By indentation: a line folds the lines after it that are blank or
+  /// indented deeper, through the last that is not blank.
+  Indentation
+  /// Markdown sections: a heading folds the lines up to the next heading
+  /// of its level or a higher one. The tokenizer marks headings as
+  /// `Heading` from the line's start; `#` headings take their level from
+  /// the `#`s, and a line underlined with `=` or `-` is level 1 or 2.
+  Headings
+  /// The language's own pass over its whole text, for what the rules above
+  /// can't describe: MoonBit's declarations (`@moonbit`).
+  Outline(Outline)
+}
+
+///|
+/// A language's own fold pass: `find` reads all of a block of the
+/// language's lines and gives its folds, in line numbers from 0 and columns
+/// in those lines. The fold pass keeps them, and drops any other range that
+/// reaches into an outline fold, from its `header` line to its end, without
+/// lying inside the fold or containing it whole. A language has one outline:
+/// with more than one `Outline` rule, the last counts.
+pub struct Outline {
+  /// A name for the pass, unique among outlines: two outlines with the
+  /// same name are equal.
+  name : String
+  find : (ArrayView[StringView]) -> Array[OutlineFold]
+}
+
+///|
+/// The outline pass `name`, which finds its folds with `find`.
+pub fn Outline::new(
+  name : String,
+  find : (ArrayView[StringView]) -> Array[OutlineFold],
+) -> Outline {
+  { name, find, }
+}
+
+///|
+pub impl Eq for Outline with fn equal(self, other) {
+  self.name == other.name
+}
+
+///|
+pub impl Debug for Outline with fn to_repr(self) {
+  Repr(self.name)
+}
+
+///|
+/// A fold an outline found.
+#derive(Eq, Debug)
+pub(all) enum OutlineFold {
+  /// A declaration's body, from `from` to `to` (each a line and a column),
+  /// which keeps the declaration's lines from `header` on visible.
+  Body(header~ : Int32, from~ : (Int32, Int32), to~ : (Int32, Int32))
+  /// A run of line comments, folding after line `first` through `last`.
+  Comments(first~ : Int32, last~ : Int32)
 }
 
 ///|
