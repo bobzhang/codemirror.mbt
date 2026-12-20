@@ -10,12 +10,21 @@ pub(all) enum Kind {
   Brackets
   /// The text of a block comment, between its delimiters.
   BlockComment
+  /// A run of line comments, after its first line.
+  LineComments
+  /// A region between marker comments, after its opening line.
+  Region
+  /// The lines indented deeper than a line, after it.
+  Indentation
+  /// A Markdown section, after its heading.
+  Heading
 }
 
 ///|
 /// A foldable range: folding it hides the text from `from` to `to`, which
 /// are on different lines. For brackets and block comments, the range lies
-/// between the delimiters, as CodeMirror 5's finders give it.
+/// between the delimiters, as CodeMirror 5's finders give it; the other
+/// kinds run from the end of their first line to the end of their last.
 #derive(Eq, Debug)
 pub(all) struct Range {
   kind : Kind
@@ -46,6 +55,9 @@ pub struct Builder {
   /// starts.
   priv mut comment : (Comment, Int32, Pos)?
   priv found : Array[Range]
+  /// Each line's length.
+  priv lengths : Array[Int32]
+  priv lines : LineRules
 }
 
 ///|
@@ -53,8 +65,19 @@ pub struct Builder {
 pub fn Builder::new(rules : ReadOnlyArray[@syntax.FoldRule]) -> Builder {
   let pairs = []
   let comments = []
+  let lines = LineRules::new()
   for rule in rules {
     match rule {
+      LineComments(prefix, docs~) => {
+        guard prefix != "" else { abort("empty line comment prefix") }
+        lines.comments.push((prefix, docs))
+      }
+      Regions(prefix~, start~, end~) => {
+        guard start != "" && end != "" else { abort("empty region marker") }
+        lines.regions.push({ prefix, start, end, })
+      }
+      Indentation => lines.indentation = true
+      Headings => lines.headings = true
       Brackets(chars) => {
         guard chars.length() % 2 == 0 else {
           abort("bracket pairs need an even number of characters: \{chars}")
@@ -71,7 +94,16 @@ pub fn Builder::new(rules : ReadOnlyArray[@syntax.FoldRule]) -> Builder {
       }
     }
   }
-  { pairs, comments, line: 0, open: [], comment: None, found: [], }
+  {
+    pairs,
+    comments,
+    line: 0,
+    open: [],
+    comment: None,
+    found: [],
+    lengths: [],
+    lines,
+  }
 }
 
 ///|
@@ -81,6 +113,8 @@ pub fn Builder::push(self : Builder, facts : @syntax.LineFacts) -> Unit {
   self.line += 1
   let text = facts.text
   let tokens = facts.tokens
+  self.lengths.push(text.length())
+  self.line_rules(line, facts, in_comment=self.comment is Some(_))
   // Brackets in punctuation tokens: not in comments, strings, quoted names,
   // interpolation delimiters or embedded languages (whose tokens `facts`
   // leaves out).
@@ -208,6 +242,7 @@ fn Builder::bracket(self : Builder, c : UInt16, at : Pos) -> Unit {
 /// shallowest are kept (then the first), so a kept range's ancestors are
 /// kept too. Brackets and comments still open at the end fold nothing.
 pub fn Builder::finish(self : Builder, limit~ : Int32 = 5000) -> Folds {
+  self.finish_lines()
   let ranges = nest(self.found)
   let total = ranges.length()
   guard total > limit else { return { ranges, total, } }
@@ -226,9 +261,27 @@ pub fn Builder::finish(self : Builder, limit~ : Int32 = 5000) -> Folds {
 
 ///|
 /// `ranges` sorted by start (the longer first when two start together),
-/// without duplicates, and without any that crosses one that starts before
-/// it.
+/// without duplicates, and properly nested: of two that cross, a region
+/// wins, else the one that starts first.
 fn nest(ranges : Array[Range]) -> Array[Range] {
+  // Regions are written by hand, so they win: first nest them, then drop
+  // what crosses one.
+  let regions = nest_sorted(ranges.filter(r => r.kind is Region))
+  let crosses = (r : Range) => {
+    regions.any(g => {
+      (g.from < r.from && r.from < g.to && g.to < r.to) ||
+      (r.from < g.from && g.from < r.to && r.to < g.to)
+    })
+  }
+  nest_sorted(
+    [..regions, ..ranges.filter(r => !(r.kind is Region) && !crosses(r))],
+  )
+}
+
+///|
+/// `ranges` sorted, without duplicates, and without any that crosses one
+/// that starts before it.
+fn nest_sorted(ranges : Array[Range]) -> Array[Range] {
   let sorted = ranges.copy()
   sorted.sort_by((a, b) => {
     match Compare::compare(a.from, b.from) {
@@ -272,10 +325,12 @@ fn depths(ranges : Array[Range]) -> Array[Int32] {
 
 ///|
 /// The fold ranges of a document, `text`, tokenized with `tokenizer` (and
-/// its fold rules). At most `limit` ranges are kept: see `Builder::finish`.
+/// its fold rules), with tabs `tab_size` columns wide for `Indentation`.
+/// At most `limit` ranges are kept: see `Builder::finish`.
 pub fn collect(
   tokenizer : @syntax.Tokenizer,
   text : String,
+  tab_size~ : Int32 = 4,
   limit~ : Int32 = 5000,
 ) -> Folds {
   let lines = @syntax.lines(text)
@@ -292,7 +347,7 @@ pub fn collect(
       @syntax.LineFacts::new(
         line,
         sink.tokens(),
-        tab_size=4, // indentation is not read
+        tab_size~,
         embedded=sink.embedded(),
       ),
     )

@@ -11,6 +11,23 @@ pub(all) enum FoldRule {
   /// Block comments between these delimiters; `nested` when a comment can
   /// hold another, so a comment ends where its delimiters balance.
   BlockComments(String, String, nested~ : Bool)
+  /// Runs of two or more lines holding only a line comment that starts with
+  /// this prefix. Lines starting with `docs`, doc comments that document
+  /// what follows them, never join a run.
+  LineComments(String, docs~ : String?)
+  /// Regions between marker comments: a line starting (after whitespace)
+  /// with `prefix`, then optional spaces, then the word `start` opens one;
+  /// such a line with `end` closes the innermost. `Regions(prefix="//",
+  /// start="#region", end="#endregion")` reads `// #region Setup`.
+  Regions(prefix~ : String, start~ : String, end~ : String)
+  /// By indentation: a line folds the lines after it that are blank or
+  /// indented deeper, through the last that is not blank.
+  Indentation
+  /// Markdown sections: a heading folds the lines up to the next heading
+  /// of its level or a higher one. The tokenizer marks headings as
+  /// `Heading` from the line's start; `#` headings take their level from
+  /// the `#`s, and a line underlined with `=` or `-` is level 1 or 2.
+  Headings
 }
 
 ///|

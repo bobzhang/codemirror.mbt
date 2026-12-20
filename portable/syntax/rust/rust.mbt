@@ -11,7 +11,13 @@
 pub fn mode() -> @syntax.Mode[State] {
   @syntax.Mode::new("rust", initial=Code, tokenize_line~)
   .with_indenter(indenter())
-  .with_folding([Brackets("{}[]"), BlockComments("/*", "*/", nested=true)])
+  .with_folding([
+    Brackets("{}[]"),
+    BlockComments("/*", "*/", nested=true),
+    LineComments("//", docs=None),
+    // rust-analyzer's markers.
+    Regions(prefix="//", start="region:", end="endregion"),
+  ])
 }
 
 ///|

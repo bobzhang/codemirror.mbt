@@ -14,7 +14,11 @@ pub fn mode() -> @syntax.Mode[State] {
   @syntax.Mode::new("go", initial=Code, tokenize_line~)
   .with_indenter(indenter())
   // Parentheses too, for `import (`, `const (`, `var (` and `type (` groups.
-  .with_folding([Brackets("{}[]()"), BlockComments("/*", "*/", nested=false)])
+  .with_folding([
+    Brackets("{}[]()"),
+    BlockComments("/*", "*/", nested=false),
+    LineComments("//", docs=None),
+  ])
 }
 
 ///|

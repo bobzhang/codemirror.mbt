@@ -38,7 +38,11 @@ pub fn mode(dialect~ : Dialect = CoffeeScript) -> @syntax.Mode[State] {
       expect: Nothing,
     }
     lexer.run(state)
-  })
+  }).with_folding([
+    Indentation,
+    LineComments("#", docs=None),
+    Regions(prefix="#", start="region", end="endregion"),
+  ])
 }
 
 ///|

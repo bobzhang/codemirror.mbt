@@ -16,6 +16,8 @@ pub fn mode() -> @syntax.Mode[State] {
   @syntax.Mode::new("groovy", initial=Code, tokenize_line~).with_folding([
     Brackets("{}[]"),
     BlockComments("/*", "*/", nested=false),
+    LineComments("//", docs=None),
+    Regions(prefix="//", start="region", end="endregion"),
   ])
 }
 

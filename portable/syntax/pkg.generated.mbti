@@ -49,6 +49,10 @@ pub fn Electric::triggered_by(Self, StringView) -> Bool
 pub(all) enum FoldRule {
   Brackets(String)
   BlockComments(String, String, nested~ : Bool)
+  LineComments(String, docs~ : String?)
+  Regions(prefix~ : String, start~ : String, end~ : String)
+  Indentation
+  Headings
 }
 
 #derive(Eq, Hash, @debug.Debug)
