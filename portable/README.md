@@ -7,6 +7,9 @@ This module highlights source on JavaScript, Native and Wasm-GC, in two ways:
   tokens. Built for editors: states compare in O(1), so re-highlighting after
   an edit stops as soon as a line ends in the same state, and languages embed
   each other (Markdown fences, HTML `<script>`, MoonBit `#|` blocks).
+  New in 0.3.0: **code folding** for a whole document in one pass (below),
+  and **indentation** by rules, worked out from the tokens
+  ([syntax/README.md](syntax/README.md#indentation)).
 - **The CodeMirror 5 modes** (`modes`, and the root package below): the 121
   original modes, ported line for line, producing CodeMirror style strings.
 
