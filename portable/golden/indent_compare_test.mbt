@@ -200,6 +200,9 @@ test "indent-compare/squirrel" (it : @test.Test) {
 ///|
 test "indent-compare/ceylon" (it : @test.Test) {
   check_indentation(it, "ceylon")
+}
+
+///|
 test "indent-compare/rust" (it : @test.Test) {
   check_indentation(it, "rust")
 }
