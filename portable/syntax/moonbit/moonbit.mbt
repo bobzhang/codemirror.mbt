@@ -4,7 +4,7 @@
 /// outline: top-level declarations fold their bodies and keep their headers
 /// visible (`outline`).
 let folding : ReadOnlyArray[@syntax.FoldRule] = [
-  Brackets("{}[]"),
+  Brackets("{}[]()"),
   LineComments("//", docs=Some("///")),
   Outline(outline),
 ]

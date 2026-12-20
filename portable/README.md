@@ -73,6 +73,14 @@ repository, the core library and openseek, except that it also folds a trait
 object's methods (`fn &Logger::log`), which openseek misses. It leaves out
 openseek's `/* */` handling, since MoonBit has no block comments.
 
+openseek collapses a MoonBit file's top-level ranges when it opens the
+file, so those must stay what its own folds collapse:
+`golden/fold_moonbit_autofold_test.mbt` pins them. On every `.mbt` file
+above, the top-level declarations and comment runs are openseek's outline
+folds (but for trait objects' methods); the other top-level ranges are long
+top-level constructs (tests, tables, calls, bodyless signatures), each one
+range, as openseek's indentation folds collapse them.
+
 Each language's markers follow its editors' convention: `// #region` in
 JavaScript, `#region` in C# and PowerShell, `#pragma region` in C and C++,
 `// region` (or `// #region`) in Java, Kotlin, Scala, Dart and Groovy,
@@ -119,8 +127,9 @@ A host that tokenizes line by line already can feed a `Builder` instead:
 - CodeMirror 5 also folds within a line (a one-line `/* */` comment, a
   single `#include` or `import`). The pass only gives ranges that span lines.
 - Parentheses fold in the Lisps (Clojure's CodeMirror 5 mode folds only `{}`
-  and `[]`), in SQL (CodeMirror 5 folds only its comments) and in Go, for
-  `import (`, `const (`, `var (` and `type (` groups.
+  and `[]`), in SQL (CodeMirror 5 folds only its comments), in Go, for
+  `import (`, `const (`, `var (` and `type (` groups, and in MoonBit, so a
+  long top-level call (`let policy = Policy(`) folds as one range.
 - Runs of line comments and regions fold; CodeMirror 5 has neither, so
   the comparison leaves them out.
 - LiveScript, which shares CoffeeScript's mode, folds by indentation;

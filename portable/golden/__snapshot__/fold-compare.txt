@@ -83,7 +83,8 @@ livescript: 25 of 36 lines agree
 markdown: 163 of 164 lines agree
 7: cm5 -, native 6:8-8:0 | import {
 
-moonbit: 201 of 201 lines agree
+moonbit: 200 of 201 lines agree
+171: cm5 -, native 170:32-173:2 |   self.columns.text.unsafe_view(
 
 powershell: 20 of 20 lines agree
 
