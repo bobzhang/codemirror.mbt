@@ -1,6 +1,6 @@
 # Native indentation: plan
 
-Status: revision 3, after Codex's reviews of revisions 1 and 2. Phases 1–3 are merged and phase 4 is in review; the later phases follow the contracts below. Smart indentation moves off the CodeMirror 5 modes onto the native engine (`portable/syntax`), so those modes can be retired.
+Status: revision 3, after Codex's reviews of revisions 1 and 2. Phases 1–4 are merged; phase 5 is under way, starting with CSS, SCSS and Less. The later phases follow the contracts below. Smart indentation moves off the CodeMirror 5 modes onto the native engine (`portable/syntax`), so those modes can be retired.
 
 ## Where we are
 
@@ -510,7 +510,9 @@ Native languages can now carry an indenter, and the editor asks it. No language 
      - For each line, `indent(state, "", "")` (Enter on an empty line) and, unless the line is blank, `indent(state, after, line)` (re-indent).
      - Copies are not safe to probe: upstream Go writes into its context when asked about `case`, and the default `copyState` shares it. So each question gets a fresh mode and state, replayed from the first line.
    - **Rows** are `empty/actual`: a column, `P` for Pass, `N` for any other non-number, `-` when not asked.
-2. **Comparison:** `indent-compare-<lang>.txt` lists every line where native and CodeMirror 5 differ. A language lands only when each difference is fixed or explained in its README.
+2. **Comparison:** `golden/__snapshot__/indent-compare-<lang>.txt` lists every line where native and CodeMirror 5 differ (`golden/indent_compare_test.mbt`, which also checks that every language with an indenter has one). A language lands only when each difference is fixed or explained in its README.
+   - Golden samples are small, so each language also records upstream's answers on harder samples of its own, in its package's tests, with every difference listed and explained. Upstream modes run in node with `src/util/StringStream.js` and a stub `CodeMirror` object, replaying from the first line for each question as the fixture recorder does.
+   - **Idempotence** is checked for every language with an indenter in the same harness (item 5).
 3. **Editing tests:**
    - Enter between brackets.
    - Electric `}`, `else` and `case …:`.

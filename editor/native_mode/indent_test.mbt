@@ -298,3 +298,60 @@ test "columns are measured over the whole line, tab stops included" {
   }
   assert_eq(seen, ["indent 4: [2@4]"])
 }
+
+///|
+test "CSS: re-indenting, Enter and an electric brace" {
+  let css = text => {
+    let doc = @model.Doc::new(text)
+    doc.set_mode(@native_mode.mode(@css.mode().tokenizer(), name="css"))
+    doc
+  }
+  let doc = css(
+    (
+      #|@media screen {
+      #|a {
+      #|color: red;
+      #|background:
+      #|url(x.png);
+      #|}
+      #|}
+    ),
+  )
+  inspect(
+    indent_all(doc),
+    content=(
+      #|@media screen {
+      #|  a {
+      #|    color: red;
+      #|    background:
+      #|      url(x.png);
+      #|  }
+      #|}
+    ),
+  )
+  let mode = doc.get_mode()
+  assert_eq(mode.electric_chars, Some("}"))
+  // Enter between braces opens an indented line and dedents the brace.
+  let doc = css("a {}")
+  doc.replace_range("\n\n", @selection.Pos::new(0, 3))
+  for n in [1, 2] {
+    ignore(
+      @model.indent_line(
+        doc,
+        n,
+        Smart,
+        indent_options,
+        highlight_config(),
+        aggressive=true,
+      ),
+    )
+  }
+  inspect(doc.get_value(), content="a {\n  \n}")
+  // A `}` typed on an indented line dedents it.
+  let doc = css("a {\n  b: c;\n  }")
+  doc.set_cursor(@selection.Pos::new(2, 3))
+  @model.reindent_electric(doc, "}", indent_options, () => highlight_config(), _ => {
+    ()
+  })
+  assert_eq(doc.get_line(2), Some("}"))
+}

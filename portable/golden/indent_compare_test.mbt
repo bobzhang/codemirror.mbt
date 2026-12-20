@@ -1,0 +1,191 @@
+// Native indentation against CodeMirror 5's, on the golden samples. Each
+// language with a native indenter has `__snapshot__/indent-compare-<name>.txt`
+// listing the lines where the two differ; its README explains each one.
+
+///|
+/// One native answer, written as the fixture writes CodeMirror 5's.
+fn indent_answer(indent : @syntax.Indent) -> String {
+  match indent {
+    Column(n) => n.to_string()
+    Pass => "P"
+    Default => "D"
+    Keep => "K"
+  }
+}
+
+///|
+/// The native rows for `sample`: `empty/actual` per line, as the fixture
+/// records them, with an indent unit of 2 and a tab size of 4.
+fn native_rows(
+  tokenizer : @syntax.Tokenizer,
+  indentation : @syntax.Indentation,
+  sample : String,
+) -> Array[String] {
+  let lines = @syntax.lines(sample)
+  let config = @syntax.IndentConfig::new(unit=2, tab_size=4)
+  let mut current = 0
+  let sink = @syntax.TokenSink::new(Abort, next_line=n => lines.get(current + n))
+  let mut lexical = tokenizer.initial
+  let mut state = indentation.initial(config)
+  let rows = []
+  for i, line in lines {
+    current = i
+    let empty = state.suggest(lexical, @syntax.Target::new(""), config)
+    let actual = if is_blank(line) {
+      "-"
+    } else {
+      indent_answer(state.suggest(lexical, @syntax.Target::new(line), config))
+    }
+    rows.push("\{indent_answer(empty)}/\{actual}")
+    let after = tokenizer.tokenize_line(line, lexical, sink)
+    let facts = @syntax.LineFacts::new(
+      line,
+      sink.tokens(),
+      tab_size=config.tab_size,
+      embedded=sink.embedded(),
+    )
+    state = state.advance(lexical, facts, after, config)
+    sink.clear()
+    lexical = after
+  }
+  rows
+}
+
+///|
+/// The lines where native and CodeMirror 5 answers differ.
+fn compare_indentation(
+  fixture : Cm5Indentation,
+  rows : Array[String],
+  sample : String,
+) -> String {
+  let lines = @syntax.lines(sample)
+  let out = StringBuilder()
+  let mut agree = 0
+  let mut total = 0
+  for i, row in fixture.rows {
+    let (cm5_empty, cm5_actual) = row.split("/").collect() |> pair
+    let (empty, actual) = rows[i].split("/").collect() |> pair
+    total += 2
+    if cm5_empty == empty {
+      agree += 1
+    }
+    if cm5_actual == actual {
+      agree += 1
+    }
+    if row != rows[i] {
+      out.write_string(
+        "\{i + 1}: cm5 \{row}, native \{rows[i]} | \{lines[i]}\n",
+      )
+    }
+  }
+  "\{fixture.language}: \{agree} of \{total} answers agree\n\{out}"
+}
+
+///|
+fn pair(parts : Array[StringView]) -> (StringView, StringView) {
+  (parts[0], parts[1])
+}
+
+///|
+/// Compare `language` and write `__snapshot__/indent-compare-<name>.txt`.
+fn check_indentation(it : @test.Test, language : String) -> Unit raise {
+  guard cm5_indentation.search_by(f => f.language == language) is Some(i) else {
+    fail("no fixture for \{language}")
+  }
+  guard @languages.tokenizer(language) is Some(tokenizer) &&
+    tokenizer.indentation() is Some(indentation) else {
+    fail("no native indentation for \{language}")
+  }
+  let (_, sample) = @corpus.all_cases[i]
+  it.write(
+    compare_indentation(
+      cm5_indentation[i],
+      native_rows(tokenizer, indentation, sample),
+      sample,
+    ),
+  )
+  it.snapshot(filename="indent-compare-\{snapshot_name(language)}.txt")
+}
+
+///|
+test "every native indenter is compared" {
+  let compared = []
+  for fixture in cm5_indentation {
+    if @languages.tokenizer(fixture.language) is Some(tokenizer) &&
+      tokenizer.indentation() is Some(_) {
+      compared.push(fixture.language)
+    }
+  }
+  assert_eq(compared, ["css", "scss", "less"])
+}
+
+///|
+test "indent-compare/css" (it : @test.Test) {
+  check_indentation(it, "css")
+}
+
+///|
+test "indent-compare/scss" (it : @test.Test) {
+  check_indentation(it, "scss")
+}
+
+///|
+test "indent-compare/less" (it : @test.Test) {
+  check_indentation(it, "less")
+}
+
+///|
+/// `sample` with every line re-indented by the native answer, in order, as
+/// `indentAuto` over the whole document does: each line is indented
+/// before the next one is asked about. A line answered with anything but a
+/// column keeps its whitespace.
+fn reindent(
+  tokenizer : @syntax.Tokenizer,
+  indentation : @syntax.Indentation,
+  sample : String,
+) -> String {
+  let config = @syntax.IndentConfig::new(unit=2, tab_size=4)
+  let sink = @syntax.TokenSink::new(Abort)
+  let mut lexical = tokenizer.initial
+  let mut state = indentation.initial(config)
+  let out = []
+  for line in @syntax.lines(sample) {
+    let target = @syntax.Target::new(line)
+    let text = if target.after.length() == 0 {
+      ""
+    } else if state.suggest(lexical, target, config) is Column(n) {
+      " ".repeat(n) + target.after.to_string()
+    } else {
+      line.to_string()
+    }
+    let after = tokenizer.tokenize_line(text, lexical, sink)
+    let facts = @syntax.LineFacts::new(
+      text,
+      sink.tokens(),
+      tab_size=config.tab_size,
+      embedded=sink.embedded(),
+    )
+    state = state.advance(lexical, facts, after, config)
+    sink.clear()
+    lexical = after
+    out.push(text)
+  }
+  out.join("\n")
+}
+
+///|
+test "re-indenting a sample twice changes nothing the second time" {
+  for i, fixture in cm5_indentation {
+    guard @languages.tokenizer(fixture.language) is Some(tokenizer) &&
+      tokenizer.indentation() is Some(indentation) else {
+      continue
+    }
+    let (_, sample) = @corpus.all_cases[i]
+    let once = reindent(tokenizer, indentation, sample)
+    assert_eq(
+      reindent(tokenizer, indentation, once),
+      once,
+      msg=fixture.language,
+    )
+  }
+}

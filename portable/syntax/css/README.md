@@ -78,3 +78,27 @@ Every difference below is intended.
 
 Unknown property names are properties, not errors: CodeMirror flagged names
 missing from its list, which goes stale as CSS grows.
+
+## Indentation
+
+The mode carries CodeMirror 5's CSS indentation (`indent.mbt`). Each open
+context (a block, a property's value, an at-rule's prelude, parentheses, an
+interpolation) indents one unit past the line that opened it. A line
+starting with `}` resumes its block's parent; one starting with `)`, or an
+at-rule's `{`, dedents one unit. Typing `}` re-indents the line.
+
+To know which contexts a line opened, the lexical state counts them
+(`opened`). An attribute selector's brackets, which CodeMirror does not
+track, are skipped.
+
+The answers agree with CodeMirror 5 on every line of the golden samples
+(`golden/__snapshot__/indent-compare-{css,scss,less}.txt`). They also agree
+on harder samples recorded from upstream (`indent_test.mbt`), except where
+upstream goes wrong:
+
+| Case | CodeMirror 5 | Native |
+| --- | --- | --- |
+| `)` closing `@include mix(` over several lines | Keeps the argument indent, since it opens no context for the parentheses of an at-rule | Dedents to the `@include` |
+| SCSS after an interpolated property name, `#{$p}-left: 1px;` | Loses the enclosing block, so every later line drops to column 0 | Keeps the block |
+| SCSS value continued after a property CodeMirror does not know | Gives the block's indent, since a value context opens only after a known property | Indents the value one unit, as for known properties |
+| `}` of a Less detached ruleset, `@r: { … }` | Does not dedent | Dedents |

@@ -26,12 +26,21 @@ pub fn mode(dialect~ : Dialect = Css) -> @syntax.Mode[State] {
   }
   @syntax.Mode::new(
     name,
-    initial={ comment: false, string: 0, stack: @list.List([]), },
+    initial={ comment: false, string: 0, stack: @list.List([]), opened: 0, },
     tokenize_line=(line, state, sink) => {
-      let lexer = Lexer::{ dialect, line, sink, stack: state.stack, pos: 0, }
+      let depth = state.stack.length()
+      let lexer = Lexer::{
+        dialect,
+        line,
+        sink,
+        stack: state.stack,
+        pos: 0,
+        depth,
+        low: depth,
+      }
       lexer.run(state)
     },
-  )
+  ).with_indenter(indenter())
 }
 
 ///|
@@ -44,6 +53,10 @@ struct State {
   string : UInt16
   /// The open contexts, innermost first. Empty is the top level.
   stack : @list.List[Ctx]
+  /// How many of the innermost contexts the line before opened: the rest
+  /// were open before it. Indentation counts a context from the line that
+  /// opened it.
+  opened : Int32
 }
 
 ///|
@@ -119,6 +132,10 @@ priv struct Lexer {
   sink : @syntax.TokenSink
   mut stack : @list.List[Ctx]
   mut pos : Int32
+  /// The depth of `stack`.
+  mut depth : Int32
+  /// The least depth the line has reached.
+  mut low : Int32
 }
 
 ///|
@@ -239,13 +256,24 @@ fn Lexer::top(self : Lexer) -> Ctx? {
 ///|
 fn Lexer::push(self : Lexer, ctx : Ctx) -> Unit {
   self.stack = self.stack.prepend(ctx)
+  self.depth += 1
 }
 
 ///|
 fn Lexer::pop(self : Lexer) -> Unit {
   if self.stack is More(_, tail~) {
     self.stack = tail
+    self.depth -= 1
+    if self.depth < self.low {
+      self.low = self.depth
+    }
   }
+}
+
+///|
+/// The state at the end of the line.
+fn Lexer::finish(self : Lexer, comment~ : Bool, string~ : UInt16) -> State {
+  { comment, string, stack: self.stack, opened: self.depth - self.low, }
 }
 
 ///|
@@ -365,12 +393,12 @@ fn Lexer::run(self : Lexer, state : State) -> State {
   let line = self.line
   let n = line.length()
   if state.comment && self.comment(0) {
-    return { ..state, stack: self.stack, }
+    return self.finish(comment=true, string=0)
   }
   if state.string != 0 {
     let open = self.string(0, state.string)
     if open != 0 {
-      return { comment: false, string: open, stack: self.stack, }
+      return self.finish(comment=false, string=open)
     }
   }
   // The name just emitted takes a value after its `:`.
@@ -390,13 +418,13 @@ fn Lexer::run(self : Lexer, state : State) -> State {
     match c {
       '/' if next == '*' =>
         if self.comment(at + 2) {
-          return { comment: true, string: 0, stack: self.stack, }
+          return self.finish(comment=true, string=0)
         }
       '/' if next == '/' && self.dialect != Css => self.emit(n, comment)
       '"' | '\'' => {
         let open = self.string(at + 1, c)
         if open != 0 {
-          return { comment: false, string: open, stack: self.stack, }
+          return self.finish(comment=false, string=open)
         }
       }
       '{' => {
@@ -532,7 +560,7 @@ fn Lexer::run(self : Lexer, state : State) -> State {
       _ => self.pos += 1
     }
   }
-  { comment: false, string: 0, stack: self.stack, }
+  self.finish(comment=false, string=0)
 }
 
 ///|
