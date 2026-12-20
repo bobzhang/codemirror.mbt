@@ -103,18 +103,41 @@ test "find_fold: scanning up, a least size, forcing" {
 test "the finders a mode names, the comment finder once" {
   let d = doc("func f() {\n}\n/* a\nb */", fold=["brace"])
   // A mode naming "brace", with block comments: two finders.
-  inspect(@cm5.mode_finders(d, p(0, 0)).length(), content="2")
+  debug_inspect(
+    @cm5.mode_helpers(d, p(0, 0)),
+    content=(
+      #|["brace", "comment"]
+    ),
+  )
   inspect(range(@cm5.auto_finder(d, p(0, 0))), content="0:10-1:0")
   inspect(range(@cm5.auto_finder(d, p(2, 0))), content="2:2-3:2")
   // Naming the comment finder itself: it is not added again.
   let d = doc("/* a\nb */", fold=["comment"])
-  inspect(@cm5.mode_finders(d, p(0, 0)).length(), content="1")
+  debug_inspect(
+    @cm5.mode_helpers(d, p(0, 0)),
+    content=(
+      #|["comment"]
+    ),
+  )
   // Without a fold property, the finder named like the mode, if any.
   let d = doc("# A\nb", markdown=true)
-  inspect(@cm5.mode_finders(d, p(0, 0)).length(), content="2")
+  debug_inspect(
+    @cm5.mode_helpers(d, p(0, 0)),
+    content=(
+      #|["markdown", "comment"]
+    ),
+  )
   inspect(range(@cm5.auto_finder(d, p(0, 0))), content="0:3-1:1")
   let d = doc("{\n}", block_comment=("", ""))
-  inspect(@cm5.mode_finders(d, p(0, 0)).length(), content="0")
+  debug_inspect(@cm5.mode_helpers(d, p(0, 0)), content="[]")
+  // Names it does not know are skipped.
+  let d = doc("{\n}", fold=["xml", "brace"])
+  debug_inspect(
+    @cm5.mode_helpers(d, p(0, 0)),
+    content=(
+      #|["brace", "comment"]
+    ),
+  )
   inspect(
     range(@cm5.combine([@cm5.indent_finder, @cm5.brace_finder])(d, p(0, 0))),
     content="0:1-1:0",

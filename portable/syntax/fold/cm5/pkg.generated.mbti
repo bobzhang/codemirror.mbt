@@ -30,7 +30,7 @@ pub fn indent_finder(&Source, Pos) -> Range?
 
 pub fn markdown_finder(&Source, Pos) -> Range?
 
-pub fn mode_finders(&Source, Pos) -> Array[(&Source, Pos) -> Range?]
+pub fn mode_helpers(&Source, Pos) -> Array[String]
 
 // Errors
 

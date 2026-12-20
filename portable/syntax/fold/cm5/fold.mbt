@@ -76,21 +76,17 @@ pub fn finder_named(name : String) -> Finder? {
 }
 
 ///|
-/// The finders for the mode at `pos`, as upstream's getHelpers(pos, "fold")
-/// finds them: those its `fold` property names (one or a list), else its
-/// helper type's or its name's; then the comment finder, for a mode with
-/// block comments (upstream's global "comment" helper).
-pub fn mode_finders(source : &Source, pos : Pos) -> Array[Finder] {
+/// The fold helpers for the mode at `pos`, by name, as upstream's
+/// getHelpers(pos, "fold") finds them: those its `fold` property names
+/// (one or a list), else its helper type's or its name's; then "comment",
+/// for a mode with block comments (upstream's global helper). Only names
+/// `finder_named` knows are kept, as upstream keeps registered ones.
+pub fn mode_helpers(source : &Source, pos : Pos) -> Array[String] {
   let mode = source.mode(pos)
-  let found = []
   let named : Array[String] = []
   let add = (name : String) => {
-    match finder_named(name) {
-      Some(f) => {
-        found.push(f)
-        named.push(name)
-      }
-      None => ()
+    if finder_named(name) is Some(_) {
+      named.push(name)
     }
   }
   match mode.fold {
@@ -106,18 +102,22 @@ pub fn mode_finders(source : &Source, pos : Pos) -> Array[Finder] {
     s != "" &&
     e != "" &&
     !named.contains("comment") {
-    found.push(comment_finder)
+    named.push("comment")
   }
-  found
+  named
 }
 
 ///|
-/// The default finder: the finders of the mode at the position, in turn
-/// (upstream's "auto").
+/// The default finder: the fold helpers of the mode at the position, in
+/// turn (upstream's "auto").
 pub fn auto_finder(source : &Source, start : Pos) -> Range? {
-  for f in mode_finders(source, start) {
-    match f(source, start) {
-      Some(r) => return Some(r)
+  for name in mode_helpers(source, start) {
+    match finder_named(name) {
+      Some(f) =>
+        match f(source, start) {
+          Some(r) => return Some(r)
+          None => ()
+        }
       None => ()
     }
   }

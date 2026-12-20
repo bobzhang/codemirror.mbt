@@ -145,8 +145,13 @@ test "find_fold: scanning up, a least size, forcing" {
 ///|
 test "the finders a mode names, the comment finder once" {
   let ed = go_editor("func f() {\n}\n/* a\nb */")
-  // Go names "brace" and has block comments: two finders.
-  inspect(@cm5.mode_finders(ed, p(0, 0)).length(), content="2")
+  // Go names "brace" and has block comments.
+  debug_inspect(
+    @cm5.mode_helpers(ed, p(0, 0)),
+    content=(
+      #|["brace", "comment"]
+    ),
+  )
   inspect(
     range(@cm5.auto_finder(ed, p(0, 0))),
     content=(
