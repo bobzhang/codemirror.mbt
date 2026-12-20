@@ -408,7 +408,7 @@ fn line_pieces(
   let mut wide_open = false
   let mut col = start_col
   for i in start..<end {
-    let unit = text.code_unit_at(i)
+    let unit = text[i]
     let cells = @headless.cell_width(text, i, col, tab)
     if col >= to_col && cells > 0 {
       break
@@ -422,7 +422,7 @@ fn line_pieces(
     }
     let paired = unit.is_leading_surrogate() &&
       i + 1 < end &&
-      text.code_unit_at(i + 1).is_trailing_surrogate()
+      text[i + 1].is_trailing_surrogate()
     // What the unit adds: a tab its spaces (up to the view's edge), a
     // surrogate pair four bytes on its first half.
     let spaces = if unit == '\t' {
@@ -436,7 +436,7 @@ fn line_pieces(
       4
     } else if unit.is_trailing_surrogate() &&
       i > start &&
-      text.code_unit_at(i - 1).is_leading_surrogate() {
+      text[i - 1].is_leading_surrogate() {
       0
     } else if unit.to_int() < 0x80 {
       1

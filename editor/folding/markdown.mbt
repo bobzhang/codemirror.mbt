@@ -14,7 +14,7 @@ pub fn markdown_finder(host : &FoldHost, start : Pos) -> FoldRange? {
   // /^#+/: the number of leading hashes.
   let hashes = (s : String) => {
     let mut n = 0
-    while n < s.length() && s.code_unit_at(n) == '#' {
+    while n < s.length() && s[n] == '#' {
       n += 1
     }
     n
@@ -22,15 +22,14 @@ pub fn markdown_finder(host : &FoldHost, start : Pos) -> FoldRange? {
   // /^[=\-]+\s*$/
   let underline = (s : String) => {
     let mut i = 0
-    while i < s.length() &&
-          (s.code_unit_at(i) == '=' || s.code_unit_at(i) == '-') {
+    while i < s.length() && (s[i] == '=' || s[i] == '-') {
       i += 1
     }
     if i == 0 {
       return false
     }
     for j in i..<s.length() {
-      if !is_js_space(s.code_unit_at(j)) {
+      if !is_js_space(s[j]) {
         return false
       }
     }
@@ -43,7 +42,7 @@ pub fn markdown_finder(host : &FoldHost, start : Pos) -> FoldRange? {
     }
     match next_line {
       Some(n) if underline(n) && is_header(line_no + 1) =>
-        if n.code_unit_at(0) == '=' {
+        if n[0] == '=' {
           1
         } else {
           2

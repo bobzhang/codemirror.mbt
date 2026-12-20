@@ -2,10 +2,10 @@
 test "ElectricInput::of matches on every target" {
   let ei = @mode.ElectricInput::of("^\\s*\\}$", s => {
     let mut i = 0
-    while i < s.length() && s.code_unit_at(i) == ' ' {
+    while i < s.length() && s[i] == ' ' {
       i += 1
     }
-    i + 1 == s.length() && s.code_unit_at(i) == '}'
+    i + 1 == s.length() && s[i] == '}'
   })
   assert_true(ei.matches("}"))
   assert_true(ei.matches("   }"))

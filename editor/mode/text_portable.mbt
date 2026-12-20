@@ -45,7 +45,7 @@ fn slice_portable(s : String, start : Int32, end : Int32) -> String {
 /// Whether the code unit at `i` is in JavaScript's `\s` class.
 #warnings("-unused_value")
 fn space_at_portable(s : String, i : Int32) -> Bool {
-  i >= 0 && i < s.length() && @tokenizer.is_space(s.code_unit_at(i))
+  i >= 0 && i < s.length() && @tokenizer.is_space(s[i])
 }
 
 ///|
@@ -58,7 +58,7 @@ fn is_suffix_mime_portable(s : String, suffix : String) -> Bool {
   let end = s.length() - suffix.length()
   let mut slash = -1
   for i in 0..<end {
-    let c = s.code_unit_at(i)
+    let c = s[i]
     if c == '/' {
       guard slash < 0 else { return false }
       slash = i

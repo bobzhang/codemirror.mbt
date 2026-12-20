@@ -312,8 +312,8 @@ fn EditorView::commit(self : EditorView, text : String) -> Unit {
   let one_char = text.length() == 1 ||
     (
       text.length() == 2 &&
-      text.code_unit_at(0).is_leading_surrogate() &&
-      text.code_unit_at(1).is_trailing_surrogate()
+      text[0].is_leading_surrogate() &&
+      text[1].is_trailing_surrogate()
     )
   if one_char {
     ignore(self.ed.type_char(text))

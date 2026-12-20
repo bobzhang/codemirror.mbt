@@ -19,7 +19,7 @@ test "peek and next read one UTF-16 code unit, including surrogate halves" {
   }
   debug_inspect(seen, content="[1, 1, 1, 1]")
   let st = stream("\u{1F600}", pos=1)
-  assert_eq(st.peek().map(c => c.code_unit_at(0).to_int()), Some(0xde00))
+  assert_eq(st.peek().map(c => c[0].to_int()), Some(0xde00))
   assert_eq(st.peek_str(), "\u{1F600}".unsafe_substring(start=1, end=2))
   st.pos = 2
   assert_eq(st.peek(), None)
@@ -57,12 +57,12 @@ test "eat_space uses the JavaScript whitespace class" {
   ]
   for s in spaces {
     let st = stream(s + "x")
-    assert_eq(st.eat_space(), true, msg="space \{s.code_unit_at(0)}")
+    assert_eq(st.eat_space(), true, msg="space \{s[0]}")
     assert_eq(st.pos, 1)
   }
   for s in ["\u{85}", "\u{180E}", "\u{200B}", "x"] {
     let st = stream(s)
-    assert_eq(st.eat_space(), false, msg="not space \{s.code_unit_at(0)}")
+    assert_eq(st.eat_space(), false, msg="not space \{s[0]}")
     assert_eq(st.pos, 0)
   }
   let st = stream("  ", pos=-1)
@@ -101,7 +101,7 @@ test "current and match_str slice by code units" {
   let st = stream("a\u{1F600}b")
   st.start = 1
   st.pos = 2
-  assert_eq(st.current().code_unit_at(0).to_int(), 0xd83d)
+  assert_eq(st.current()[0].to_int(), 0xd83d)
   assert_eq(st.current().length(), 1)
   st.start = 3
   st.pos = 1

@@ -13,36 +13,36 @@ fn parse_version_portable(s : String) -> Double {
   let start = @tokenizer.whitespace_end(s, 0)
   let mut i = start
   let mut neg = false
-  if i < len && s.code_unit_at(i) is ('+' | '-') {
-    neg = s.code_unit_at(i) == '-'
+  if i < len && s[i] is ('+' | '-') {
+    neg = s[i] == '-'
     i += 1
   }
   if s.unsafe_view(start=i, end=len).has_prefix("Infinity") {
     return if neg { @double.neg_infinity } else { @double.infinity }
   }
   let mut has_digit = false
-  while i < len && is_ascii_digit(s.code_unit_at(i)) {
+  while i < len && is_ascii_digit(s[i]) {
     has_digit = true
     i += 1
   }
-  if i < len && s.code_unit_at(i) == '.' {
+  if i < len && s[i] == '.' {
     i += 1
-    while i < len && is_ascii_digit(s.code_unit_at(i)) {
+    while i < len && is_ascii_digit(s[i]) {
       has_digit = true
       i += 1
     }
   }
   guard has_digit else { return @double.not_a_number }
   let mut exp_neg = false
-  if i < len && s.code_unit_at(i) is ('e' | 'E') {
+  if i < len && s[i] is ('e' | 'E') {
     let exp_start = i
     i += 1
-    if i < len && s.code_unit_at(i) is ('+' | '-') {
-      exp_neg = s.code_unit_at(i) == '-'
+    if i < len && s[i] is ('+' | '-') {
+      exp_neg = s[i] == '-'
       i += 1
     }
     let digits_start = i
-    while i < len && is_ascii_digit(s.code_unit_at(i)) {
+    while i < len && is_ascii_digit(s[i]) {
       i += 1
     }
     if i == digits_start {
@@ -73,7 +73,7 @@ fn is_ascii_word(c : UInt16) -> Bool {
 
 ///|
 fn is_ascii_word_at(s : String, i : Int32) -> Bool {
-  i >= 0 && i < s.length() && is_ascii_word(s.code_unit_at(i))
+  i >= 0 && i < s.length() && is_ascii_word(s[i])
 }
 
 ///|

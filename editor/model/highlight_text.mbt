@@ -10,7 +10,7 @@ fn next_line_class_portable(ty : String) -> (Int32, Int32, Bool, String)? {
   let n = ty.length()
   let prefix = "line-"
   let bg = "background-"
-  let is_space = (i : Int32) => @tokenizer.is_space(ty.code_unit_at(i))
+  let is_space = (i : Int32) => @tokenizer.is_space(ty[i])
   // The end of the non-space run starting at `i`.
   let word_end = (i : Int32) => {
     let mut j = i
@@ -76,7 +76,7 @@ fn strip_overlay_suffix_portable(ty : String) -> String {
   let line_end = (from : Int32) => {
     let mut j = from
     while j < n {
-      let c = ty.code_unit_at(j)
+      let c = ty[j]
       if c == '\n' || c == '\r' || c == 0x2028 || c == 0x2029 {
         break
       }
@@ -89,8 +89,7 @@ fn strip_overlay_suffix_portable(ty : String) -> String {
       let end = line_end(key.length())
       return js_slice(ty, end, n)
     }
-    if ty.code_unit_at(p) == ' ' &&
-      js_slice(ty, p + 1, p + 1 + key.length()) == key {
+    if ty[p] == ' ' && js_slice(ty, p + 1, p + 1 + key.length()) == key {
       let end = line_end(p + 1 + key.length())
       return js_slice(ty, 0, p) + js_slice(ty, end, n)
     }

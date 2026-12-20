@@ -50,7 +50,7 @@ pub fn first_non_space(s : String) -> Int32 {
 #warnings("-unused_value")
 fn non_space_index_portable(s : String) -> Int32 {
   for i in 0..<s.length() {
-    if !@tokenizer.is_space(s.code_unit_at(i)) {
+    if !@tokenizer.is_space(s[i]) {
       return i
     }
   }
@@ -61,7 +61,7 @@ fn non_space_index_portable(s : String) -> Int32 {
 /// Whether the code unit at `pos` is an extending character, as
 /// `isExtendingChar(str.charAt(pos))` is.
 fn extending_unit_at(s : String, pos : Int32) -> Bool {
-  pos >= 0 && pos < s.length() && is_extending_unit(s.code_unit_at(pos))
+  pos >= 0 && pos < s.length() && is_extending_unit(s[pos])
 }
 
 ///|
@@ -89,11 +89,9 @@ fn is_extending_unit(c : UInt16) -> Bool {
 /// Portable `isExtendingChar`.
 #warnings("-unused_value")
 fn extending_char_portable(ch : String) -> Bool {
-  guard ch.length() > 0 && ch.code_unit_at(0).to_int() >= 768 else {
-    return false
-  }
+  guard ch.length() > 0 && ch[0].to_int() >= 768 else { return false }
   for i in 0..<ch.length() {
-    if is_extending_unit(ch.code_unit_at(i)) {
+    if is_extending_unit(ch[i]) {
       return true
     }
   }
@@ -105,7 +103,7 @@ fn extending_char_portable(ch : String) -> Bool {
 #warnings("-unused_value")
 fn space_char_portable(ch : String) -> Bool {
   for i in 0..<ch.length() {
-    if @tokenizer.is_space(ch.code_unit_at(i)) {
+    if @tokenizer.is_space(ch[i]) {
       return true
     }
   }
@@ -117,7 +115,7 @@ fn space_char_portable(ch : String) -> Bool {
 #warnings("-unused_value")
 fn word_char_basic_portable(ch : String) -> Bool {
   for i in 0..<ch.length() {
-    if ch.code_unit_at(i) is ('a'..<='z' | 'A'..<='Z' | '0'..<='9' | '_') {
+    if ch[i] is ('a'..<='z' | 'A'..<='Z' | '0'..<='9' | '_') {
       return true
     }
   }
@@ -133,7 +131,7 @@ fn word_char_basic_portable(ch : String) -> Bool {
 /// length first).
 fn sorts_after_u80(ch : String) -> Bool {
   guard ch.length() > 0 else { return false }
-  let c = ch.code_unit_at(0).to_int()
+  let c = ch[0].to_int()
   c > 0x80 || (c == 0x80 && ch.length() > 1)
 }
 
@@ -141,7 +139,7 @@ fn sorts_after_u80(ch : String) -> Bool {
 /// Whether `ch` has a code unit of upstream's `nonASCIISingleCaseWordChar`.
 fn has_single_case_word_unit(ch : String) -> Bool {
   for i in 0..<ch.length() {
-    let c = ch.code_unit_at(i).to_int()
+    let c = ch[i].to_int()
     if c == 0x00DF ||
       c == 0x0587 ||
       (c >= 0x0590 && c <= 0x05F4) ||

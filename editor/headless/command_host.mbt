@@ -26,19 +26,19 @@ pub fn cell_width(
   col : Int32,
   tab_size : Int32,
 ) -> Int32 {
-  let c = text.code_unit_at(i)
+  let c = text[i]
   if c == '\t' {
     let t = if tab_size > 0 { tab_size } else { 8 }
     t - col % t
   } else if c.is_trailing_surrogate() &&
     i > 0 &&
-    text.code_unit_at(i - 1).is_leading_surrogate() {
+    text[i - 1].is_leading_surrogate() {
     0
   } else if c.is_leading_surrogate() &&
     i + 1 < text.length() &&
-    text.code_unit_at(i + 1).is_trailing_surrogate() {
+    text[i + 1].is_trailing_surrogate() {
     let hi = c.to_int() - 0xD800
-    let lo = text.code_unit_at(i + 1).to_int() - 0xDC00
+    let lo = text[i + 1].to_int() - 0xDC00
     if is_wide(0x10000 + (hi << 10) + lo) {
       2
     } else {
@@ -274,8 +274,8 @@ pub impl @commands.CommandHost for Editor with fn hit_test(self, x, y) {
 fn next_boundary(text : String, i : Int32) -> Int32 {
   let mut j = i + 1
   if j < text.length() &&
-    text.code_unit_at(i).is_leading_surrogate() &&
-    text.code_unit_at(j).is_trailing_surrogate() {
+    text[i].is_leading_surrogate() &&
+    text[j].is_trailing_surrogate() {
     j += 1
   }
   @commands.skip_extending_chars(text, j, 1)

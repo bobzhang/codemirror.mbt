@@ -38,10 +38,10 @@ impl @mode.ModeState for EditorState with fn set(self, key, v) {
 ///|
 fn is_electric_input(text : String) -> Bool {
   let len = text.length()
-  guard len >= 4 && text.code_unit_at(len - 1) == '>' else { return false }
+  guard len >= 4 && text[len - 1] == '>' else { return false }
   let mut i = len - 1
   while i > 0 {
-    let c = text.code_unit_at(i - 1)
+    let c = text[i - 1]
     if @tokenizer.is_space(c) ||
       c is ('a'..<='z' | 'A'..<='Z' | '0'..<='9' | '_' | ':') {
       i -= 1
@@ -49,10 +49,7 @@ fn is_electric_input(text : String) -> Bool {
       break
     }
   }
-  i < len - 1 &&
-  i >= 2 &&
-  text.code_unit_at(i - 2) == '<' &&
-  text.code_unit_at(i - 1) == '/'
+  i < len - 1 && i >= 2 && text[i - 2] == '<' && text[i - 1] == '/'
 }
 
 ///|

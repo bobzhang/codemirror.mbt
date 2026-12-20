@@ -50,7 +50,7 @@ fn is_electric_switch(text : String) -> Bool {
   }
   if rest.has_prefix("case ") && rest.has_suffix(":") {
     for j in 5..<(rest.length() - 1) {
-      if is_line_terminator(rest.code_unit_at(j)) {
+      if is_line_terminator(rest[j]) {
         return false
       }
     }
@@ -62,7 +62,7 @@ fn is_electric_switch(text : String) -> Bool {
 ///|
 fn is_electric_brace(text : String) -> Bool {
   let i = @tokenizer.whitespace_end(text, 0)
-  i + 1 == text.length() && text.code_unit_at(i) is ('{' | '}')
+  i + 1 == text.length() && text[i] is ('{' | '}')
 }
 
 ///|
