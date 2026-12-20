@@ -29,12 +29,14 @@ pub fn mode(dialect~ : Dialect = JavaScript) -> @syntax.Mode[State] {
   }
   @syntax.Mode::new(name, initial~, tokenize_line=(line, state, sink) => {
     run(dialect, line, 0, state, sink).0
-  }).with_folding([
+  })
+  .with_folding([
     Brackets("{}[]"),
     BlockComments("/*", "*/", nested=false),
     LineComments("//", docs=None),
     Regions(prefix="//", start="#region", end="#endregion"),
   ])
+  .with_indent_rules(rules())
 }
 
 ///|

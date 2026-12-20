@@ -16,7 +16,9 @@ pub fn json() -> @syntax.Mode[Bool] {
   @syntax.Mode::new("json", initial=true, tokenize_line=(line, first, sink) => {
     json_line(line, first, sink)
     false
-  }).with_folding([Brackets("{}[]")])
+  })
+  .with_folding([Brackets("{}[]")])
+  .with_indent_rules(json_rules())
 }
 
 ///|
