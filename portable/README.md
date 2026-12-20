@@ -41,9 +41,28 @@ token types and how each language compares with its CodeMirror 5 mode.
 
 `syntax/fold` finds every range a document can fold in one pass of its
 tokenizer. A language describes what it folds as data on its mode
-(`Mode::with_folding`): bracket pairs (`Brackets("{}[]")`) and block
-comments (`BlockComments("/*", "*/", nested=false)`). The tokenizer built from
-the mode carries them (`Tokenizer::folding`). Only brackets the tokenizer
+(`Mode::with_folding`), and the tokenizer built from the mode carries it
+(`Tokenizer::folding`):
+
+- `Brackets("{}[]")`: bracket pairs.
+- `BlockComments("/*", "*/", nested=false)`: block comments.
+- `LineComments("//", docs=Some("///"))`: runs of two or more lines holding
+  only a line comment; doc comments never join a run.
+- `Regions(prefix="//", start="#region", end="#endregion")`: regions
+  between marker comments. Where a region crosses another range, the
+  region wins.
+- `Indentation`: a line folds the deeper lines after it, as CodeMirror
+  5's indent fold does (Python, YAML, CoffeeScript, Ruby); blank lines and
+  lines that start with a comment do not count.
+- `Headings`: Markdown sections, as CodeMirror 5's Markdown fold finds
+  them.
+
+Each language's markers follow its editors' convention: `// #region` in
+JavaScript, `#region` in C# and PowerShell, `#pragma region` in C and C++,
+`// region` (or `// #region`) in Java, Kotlin, Scala, Dart and Groovy,
+`# region` in Python, YAML, CoffeeScript and Ruby, `// region:` in Rust,
+`/* #region */` in CSS, `-- #region` in SQL and `<!-- #region -->` in
+Markdown. Only brackets the tokenizer
 marks as punctuation count: not those in comments, strings, quoted names,
 interpolation delimiters or embedded languages.
 
@@ -73,8 +92,13 @@ line left visible. A host that tokenizes line by line already can feed a
 - Parentheses fold in the Lisps (Clojure's CodeMirror 5 mode folds only `{}`
   and `[]`), in SQL (CodeMirror 5 folds only its comments) and in Go, for
   `import (`, `const (`, `var (` and `type (` groups.
+- Runs of line comments and regions fold; CodeMirror 5 has neither, so
+  the comparison leaves them out.
+- LiveScript, which shares CoffeeScript's mode, folds by indentation;
+  CodeMirror 5 does not fold it.
 - Block comments fold where the language has them, though CodeMirror 5's
-  mode names none (Scheme's `#| |#`; `/* */` in ASN.1 and TTCN
+  mode names none (Scheme's `#| |#`; Ruby's `=begin` and `=end`;
+  CoffeeScript's `###` and LiveScript's `/* */`; `/* */` in ASN.1 and TTCN
   configuration files; FCL's `(* *)` alongside `/* */`). They nest where the language nests
   them (Rust, Swift, Kotlin, Scala, Dart, D's `/+ +/`, the Lisps, SQL).
   MoonBit has only line comments.

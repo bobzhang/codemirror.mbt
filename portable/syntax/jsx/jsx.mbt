@@ -29,7 +29,12 @@ pub fn mode(typescript~ : Bool = false) -> @syntax.Mode[State] {
       let lexer = Lexer::{ dialect, line, sink, layers: state.layers, pos: 0, }
       lexer.run()
     },
-  ).with_folding([Brackets("{}[]"), BlockComments("/*", "*/", nested=false)])
+  ).with_folding([
+    Brackets("{}[]"),
+    BlockComments("/*", "*/", nested=false),
+    LineComments("//", docs=None),
+    Regions(prefix="//", start="#region", end="#endregion"),
+  ])
 }
 
 ///|

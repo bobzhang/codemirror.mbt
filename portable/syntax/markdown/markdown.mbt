@@ -31,7 +31,10 @@ pub fn mode(
     tokenize_line=(line, state, sink) => {
       Line::{ text: line, sink, gfm, languages, }.tokenize(state)
     },
-  )
+  ).with_folding([
+    Headings,
+    Regions(prefix="<!--", start="#region", end="#endregion"),
+  ])
 }
 
 ///|

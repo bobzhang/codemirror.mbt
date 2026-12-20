@@ -12,6 +12,7 @@ pub fn mode() -> @syntax.Mode[State] {
   @syntax.Mode::new("ttcn", initial=Code, tokenize_line~).with_folding([
     Brackets("{}[]"),
     BlockComments("/*", "*/", nested=false),
+    LineComments("//", docs=None),
   ])
 }
 

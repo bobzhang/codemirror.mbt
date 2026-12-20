@@ -244,5 +244,111 @@ fn kind(k : @fold.Kind) -> String {
   match k {
     Brackets => "Brackets"
     BlockComment => "BlockComment"
+    LineComments => "LineComments"
+    Region => "Region"
+    Indentation => "Indentation"
+    Heading => "Heading"
   }
+}
+
+///|
+test "runs of line comments, two lines or more" {
+  let rules : ReadOnlyArray[@syntax.FoldRule] = [LineComments("//", docs=None)]
+  let text = "// a\n// b\nx\n// c\n\n// d\n// e\n/// f\nx // g\n// h"
+  inspect(
+    folds(text, tokenizer=toy(rules~)),
+    content=(
+      #|LineComments 0:4-1:4
+      #|LineComments 5:4-7:5
+    ),
+  )
+  // Doc comments never join a run.
+  let rules : ReadOnlyArray[@syntax.FoldRule] = [
+    LineComments("//", docs=Some("///")),
+  ]
+  inspect(
+    folds(text, tokenizer=toy(rules~)),
+    content=(
+      #|LineComments 0:4-1:4
+      #|LineComments 5:4-6:4
+    ),
+  )
+  // Lines inside a block comment are not line comments.
+  let rules : ReadOnlyArray[@syntax.FoldRule] = [
+    LineComments("//", docs=None),
+    BlockComments("/*", "*/", nested=false),
+  ]
+  inspect(
+    folds("/*\n// a\n// b\n*/", tokenizer=toy(rules~)),
+    content=(
+      #|BlockComment 0:2-3:0
+    ),
+  )
+}
+
+///|
+test "regions: markers nest, an unmatched end is ignored" {
+  let rules : ReadOnlyArray[@syntax.FoldRule] = [
+    Regions(prefix="//", start="#region", end="#endregion"),
+  ]
+  inspect(
+    folds(
+      "// #region A\nx\n  //#region B\ny\n// #endregion\n// #endregion\n// #endregion",
+      tokenizer=toy(rules~),
+    ),
+    content=(
+      #|Region 0:12-5:13
+      #|Region 2:13-4:13
+    ),
+  )
+  // Not a marker: in a string, after code, or a longer word.
+  inspect(
+    folds(
+      "\"// #region\"\nx // #region\n// #regional\nx\n// #endregion",
+      tokenizer=toy(rules~),
+    ),
+    content="",
+  )
+}
+
+///|
+test "regions win over ranges they cross; marker lines join no run" {
+  let rules : ReadOnlyArray[@syntax.FoldRule] = [
+    Brackets("{}"),
+    LineComments("//", docs=None),
+    Regions(prefix="//", start="#region", end="#endregion"),
+  ]
+  inspect(
+    folds("{\n// #region\n}\n// #endregion\n{\n}", tokenizer=toy(rules~)),
+    content=(
+      #|Region 1:10-3:13
+      #|Brackets 4:1-5:0
+    ),
+  )
+  inspect(
+    folds("// a\n// #region\n// b\n// #endregion", tokenizer=toy(rules~)),
+    content=(
+      #|Region 1:10-3:13
+    ),
+  )
+}
+
+///|
+test "indentation: deeper and blank lines, through the last that is not blank" {
+  let rules : ReadOnlyArray[@syntax.FoldRule] = [Indentation]
+  inspect(
+    folds("a\n  b\n\n  c\n d\ne\n\tf\n\n", tokenizer=toy(rules~)),
+    content=(
+      #|Indentation 0:1-4:2
+      #|Indentation 5:1-6:2
+    ),
+  )
+  // A tab is as wide as the tab size: here, as two spaces.
+  let found = @fold.collect(toy(rules~), "a\n\tb\n  c\n   d", tab_size=2)
+  inspect(
+    found.ranges.map(r => "\{r.from.line}-\{r.to.line}"),
+    content=(
+      #|[0-3, 2-3]
+    ),
+  )
 }

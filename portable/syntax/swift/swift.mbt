@@ -12,6 +12,7 @@ pub fn mode() -> @syntax.Mode[State] {
   @syntax.Mode::new("swift", initial=State::Code, tokenize_line~).with_folding([
     Brackets("{}[]"),
     BlockComments("/*", "*/", nested=true),
+    LineComments("//", docs=None),
   ])
 }
 

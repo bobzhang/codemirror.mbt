@@ -12,7 +12,12 @@
 /// f-string fields, `match`/`case`/`type` as soft keywords, and the naming
 /// conventions for classes (`CapWords`) and constants (`ALL_CAPS`).
 pub fn mode() -> @syntax.Mode[State] {
-  @syntax.Mode::new("python", initial=State(@list.List([])), tokenize_line~)
+  @syntax.Mode::new("python", initial=State(@list.List([])), tokenize_line~).with_folding([
+      Indentation,
+      LineComments("#", docs=None),
+      Regions(prefix="#", start="region", end="endregion"),
+    ],
+  )
 }
 
 ///|

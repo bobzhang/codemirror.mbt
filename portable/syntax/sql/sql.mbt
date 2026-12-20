@@ -36,7 +36,12 @@ pub fn mode(dialect~ : Dialect = standard) -> @syntax.Mode[State] {
     sink,
   ) => Line::{ text: line, sink, config, pos: 0, }.run(state))
   // Parentheses: subqueries, column lists and `CREATE TABLE` bodies.
-  .with_folding([Brackets("()"), BlockComments("/*", "*/", nested=true)])
+  .with_folding([
+    Brackets("()"),
+    BlockComments("/*", "*/", nested=true),
+    LineComments("--", docs=None),
+    Regions(prefix="--", start="#region", end="#endregion"),
+  ])
 }
 
 ///|
