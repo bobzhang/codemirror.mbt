@@ -31,10 +31,15 @@
 ///      bracket open, or `indent_after` or `indent_next` says so (but a line
 ///      starting with `{` after an `indent_next` header stays at the
 ///      header's level, for braces on their own line);
-///    - one level in from where the anchor's statement started when the
-///      reference line `continues` its statement, or the line itself is
-///      `continued` or starts in a `continuing` state;
+///    - one level (or `hang`) in from where the anchor's statement started
+///      when the reference line `continues` its statement, or the line
+///      itself is `continued` or starts in a `continuing` state;
 ///    - else where the anchor's statement started.
+///
+/// Two refinements come before step 4: a line that `lines_up` says, right
+/// after another, lines up with it (as does an empty line after one), and
+/// a line that leaves a `{` open after a line that `joins` belongs, with
+/// its block, to where its statement started.
 ///
 /// No answer is less than the config's `base`.
 ///
@@ -54,6 +59,10 @@ struct IndentRules[S] {
   continuing : (S) -> Bool
   literal : (S) -> Indent?
   stars : (S) -> Bool
+  joins : (LineFacts) -> Bool
+  lines_up : (LineFacts) -> Bool
+  hang : (LineFacts, Int32) -> Int32
+  assigns : (LineFacts) -> Bool
   electric : Electric
 }
 
@@ -84,6 +93,27 @@ struct IndentRules[S] {
 /// - `stars`: the lexical states inside a block comment where a line
 ///   starting with `*` lines up one column in from the line the comment
 ///   started on, as JSDoc's do.
+/// - `joins`: the line ends a statement's line where the next one goes on
+///   with the same header, as a condition does after `&&`: a `{` that a
+///   later line of the statement leaves open (`b {`, or `) {` after a call
+///   spanning lines) belongs to where the statement started, so its block
+///   goes one level in from there and its `}` there, as `moon fmt` and
+///   gofmt lay out `if a &&` then `b {`. A line that is `continued` keeps
+///   its own block.
+/// - `lines_up`: the line lines up with the line right above it when that
+///   one says so too, and belongs to its statement: a MoonBit `#|` string's
+///   lines. An empty line after one lines up with it as well, since Enter
+///   there most often continues the string.
+/// - `hang`: how many columns past a statement's first line, given that
+///   line and the indentation unit, the lines that continue the statement
+///   go (the lines after one that `continues`, and the `continued` ones):
+///   one unit by default. `moon fmt` hangs a bare expression's lines none,
+///   and a `while` condition's up after the keyword.
+/// - `assigns`: the line ends with an assignment's `=` (or a `match` arm's
+///   `=>`), so the next line starts a value. The value's continued lines
+///   hang from its own first line, and a `{` that `joins` hands to its
+///   statement goes to the value's, though the line after the value goes
+///   back to where the statement started.
 /// - `electric`: what typed text re-indents the line: by default, typing a
 ///   closer.
 ///
@@ -100,6 +130,10 @@ pub fn[S] IndentRules::new(
   continuing~ : (S) -> Bool = _ => false,
   literal~ : (S) -> Indent? = _ => None,
   stars~ : (S) -> Bool = _ => false,
+  joins~ : (LineFacts) -> Bool = _ => false,
+  lines_up~ : (LineFacts) -> Bool = _ => false,
+  hang~ : (LineFacts, Int32) -> Int32 = (_, unit) => unit,
+  assigns~ : (LineFacts) -> Bool = _ => false,
   electric? : Electric,
 ) -> IndentRules[S] {
   let units = bmp_units(brackets)
@@ -137,6 +171,10 @@ pub fn[S] IndentRules::new(
     continuing,
     literal,
     stars,
+    joins,
+    lines_up,
+    hang,
+    assigns,
     electric,
   }
 }
@@ -168,6 +206,10 @@ fn[S, T] IndentRules::map_state(
     continuing: state => continuing(lookup(state)),
     literal: state => literal(lookup(state)),
     stars: state => stars(lookup(state)),
+    joins: self.joins,
+    lines_up: self.lines_up,
+    hang: self.hang,
+    assigns: self.assigns,
     electric: self.electric,
   }
 }
@@ -244,6 +286,10 @@ priv struct RuleLine {
   // it ends a header continued over lines (an at-rule's prelude), and the
   // block belongs to the header's statement.
   ends_header : Bool
+  // Whether the line leaves a `{` open, and no other bracket.
+  opens_brace : Bool
+  // Whether `lines_up` says so of the line.
+  lines_up : Bool
 }
 
 ///|
@@ -384,6 +430,8 @@ fn Walk::summarize(
     continued: (rules.continued)(facts) ||
     (continuing && !brace_first && leading == 0),
     ends_header: continuing && leading == 0 && opened.contains(rules.kind('{')),
+    opens_brace: opened.length() == 1 && opened[0] == rules.kind('{'),
+    lines_up: (rules.lines_up)(facts),
   }
 }
 
@@ -506,8 +554,9 @@ fn Walk::carries(self : Walk, line : RuleLine) -> Bool {
 
 ///|
 /// The line where line `i`'s statement starts: going up while a line is
-/// `continued`, or follows a line that carries it.
-fn Walk::statement(self : Walk, i : Int32) -> Int32 {
+/// `continued`, or follows a line that carries it. With `values`, a value
+/// after a line that `assigns` is a statement of its own.
+fn Walk::statement(self : Walk, i : Int32, values~ : Bool = false) -> Int32 {
   let mut i = i
   while self.line(i) is Some(line) {
     // A line that only closes brackets before reopening (`} else {`,
@@ -517,7 +566,14 @@ fn Walk::statement(self : Walk, i : Int32) -> Int32 {
       continue
     }
     guard self.reference(i + 1) is Some(up) &&
-      (line.continued || self.carries(self.lines[up])) else {
+      (
+        line.continued ||
+        self.carries(self.lines[up]) ||
+        (line.lines_up && up == i + 1 && self.lines[up].lines_up)
+      ) else {
+      break
+    }
+    if values && !line.continued && (self.rules.assigns)(self.lines[up].facts) {
       break
     }
     i = self.anchor(up)
@@ -546,11 +602,31 @@ fn Walk::opener_column(self : Walk, closing : ArrayView[Int32]) -> Int32 {
 /// statement started.
 fn Walk::home(self : Walk, i : Int32) -> Int32 {
   let anchor = self.anchor(i)
-  if self.lines[anchor].ends_header {
-    self.statement(anchor)
+  if self.lines[anchor].ends_header || self.joined(anchor) {
+    self.statement(anchor, values=true)
   } else {
     anchor
   }
+}
+
+///|
+/// Whether line `i` leaves a `{` open after a line that `joins` (`if a &&`
+/// then `b {`): for a line that starts by closing brackets (`) > 0 {`),
+/// after the line holding their opener, and for one whose outermost closer
+/// ends a block (`} else {`), when that block's line was joined.
+fn Walk::joined(self : Walk, i : Int32) -> Bool {
+  let line = self.lines[i]
+  guard line.opens_brace && !line.continued else { return false }
+  let mut j = i
+  if line.reopens() {
+    guard self.opener(i + 1, line.closing[:]) is Some(k) else { return false }
+    j = self.anchor(k)
+    if line.closing.last() == Some(self.rules.kind('{')) {
+      return j != i && self.joined(j)
+    }
+    guard !self.lines[j].continued else { return false }
+  }
+  self.reference(j + 1) is Some(up) && (self.rules.joins)(self.lines[up].facts)
 }
 
 ///|
@@ -565,6 +641,12 @@ fn Walk::suggest(self : Walk, target : RuleLine) -> Indent {
   if (rules.inside)(target.facts) is Some(levels) {
     return column(self.opener_column([0]) + levels * unit)
   }
+  // A line after one it lines up with, or an empty one after it.
+  if (target.lines_up || target.facts.blank) &&
+    self.line(0) is Some(above) &&
+    above.lines_up {
+    return column(above.facts.indent)
+  }
   guard self.reference(0) is Some(r) else { return Column(base) }
   let line = self.lines[r]
   let anchor = self.anchor(r)
@@ -576,11 +658,11 @@ fn Walk::suggest(self : Walk, target : RuleLine) -> Indent {
     }
     return column(self.indent_of(self.home(r)) + unit)
   }
-  let start = self.indent_of(self.statement(anchor))
   if (rules.continues)(line.facts) || target.continued {
-    column(start + unit)
+    let value = self.statement(anchor, values=true)
+    column(self.indent_of(value) + (rules.hang)(self.lines[value].facts, unit))
   } else {
-    column(start)
+    column(self.indent_of(self.statement(anchor)))
   }
 }
 
