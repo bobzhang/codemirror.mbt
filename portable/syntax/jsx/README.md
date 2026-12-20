@@ -59,3 +59,13 @@ are explained in `../javascript/README.md`.
 | variable+declaration → type+declaration | 5 | Interface names are types |
 | meta → operator | 3 | Spread `...` |
 | keyword → operator | 1 | The `*` of `import * as` |
+
+## Indentation
+
+Not yet. Upstream's jsx mode indents its JavaScript parts with
+javascript.js's indentation, which `../javascript` now ports, and its
+elements with xml.js's, which has no native port yet. JSX and TSX get
+indentation once XML's indenter is ported (phase 7 of
+`docs/native-indentation-plan.md`); until then the editor keeps the
+previous line's indentation.
+

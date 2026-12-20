@@ -1,6 +1,9 @@
 // Native indentation against CodeMirror 5's, on the golden samples. Each
 // language with a native indenter has `__snapshot__/indent-compare-<name>.txt`
-// listing the lines where the two differ; its README explains each one.
+// listing the lines where the two differ; its README explains each one. A
+// language indented by rules (`@syntax.IndentRules`) has
+// `__snapshot__/indent-rules-<name>.txt` instead: rules are a good guess,
+// not CodeMirror 5's parse, so it reports how far they agree, for review.
 
 ///|
 /// One native answer, written as the fixture writes CodeMirror 5's.
@@ -52,6 +55,41 @@ fn native_rows(
 }
 
 ///|
+/// The rows for `sample` by `tokenizer`'s indentation rules, each line asked
+/// about with the sample's own lines above it.
+fn rule_rows(tokenizer : @syntax.Tokenizer, sample : String) -> Array[String] {
+  let lines = @syntax.lines(sample)
+  let config = @syntax.IndentConfig::new(unit=2, tab_size=4)
+  let mut current = 0
+  let sink = @syntax.TokenSink::new(Abort, next_line=n => lines.get(current + n))
+  let above : Array[@syntax.Above] = []
+  let mut lexical = tokenizer.initial
+  let rows = []
+  let ask = (target : StringView) => {
+    let mut k = above.length()
+    let nearest_first = Iter(() => {
+      guard k > 0 else { return None }
+      k -= 1
+      Some(above[k])
+    })
+    guard tokenizer.indent(target, lexical, nearest_first, config)
+      is Some(answer) else {
+      abort("no rules")
+    }
+    indent_answer(answer)
+  }
+  for i, line in lines {
+    current = i
+    let actual = if is_blank(line) { "-" } else { ask(line) }
+    rows.push("\{ask("")}/\{actual}")
+    above.push({ text: line, from: 0, before: lexical, })
+    lexical = tokenizer.tokenize_line(line, lexical, sink)
+    sink.clear()
+  }
+  rows
+}
+
+///|
 /// The lines where native and CodeMirror 5 answers differ.
 fn compare_indentation(
   fixture : Cm5Indentation,
@@ -92,19 +130,18 @@ fn check_indentation(it : @test.Test, language : String) -> Unit raise {
   guard cm5_indentation.search_by(f => f.language == language) is Some(i) else {
     fail("no fixture for \{language}")
   }
-  guard @languages.tokenizer(language) is Some(tokenizer) &&
-    tokenizer.indentation() is Some(indentation) else {
-    fail("no native indentation for \{language}")
+  guard @languages.tokenizer(language) is Some(tokenizer) else {
+    fail("no tokenizer for \{language}")
   }
   let (_, sample) = @corpus.all_cases[i]
-  it.write(
-    compare_indentation(
-      cm5_indentation[i],
-      native_rows(tokenizer, indentation, sample),
-      sample,
-    ),
-  )
-  it.snapshot(filename="indent-compare-\{snapshot_name(language)}.txt")
+  let (rows, kind) = match (tokenizer.indentation(), tokenizer.indent_rules()) {
+    (Some(indentation), _) =>
+      (native_rows(tokenizer, indentation, sample), "compare")
+    (None, Some(_)) => (rule_rows(tokenizer, sample), "rules")
+    (None, None) => fail("no native indentation for \{language}")
+  }
+  it.write(compare_indentation(cm5_indentation[i], rows, sample))
+  it.snapshot(filename="indent-\{kind}-\{snapshot_name(language)}.txt")
 }
 
 ///|
@@ -112,14 +149,17 @@ test "every native indenter is compared" {
   let compared = []
   for fixture in cm5_indentation {
     if @languages.tokenizer(fixture.language) is Some(tokenizer) &&
-      tokenizer.indentation() is Some(_) {
+      (
+        tokenizer.indentation() is Some(_) ||
+        tokenizer.indent_rules() is Some(_)
+      ) {
       compared.push(fixture.language)
     }
   }
   assert_eq(compared, [
     "objective-c++", "clike", "cpp", "csharp", "java", "kotlin", "scala", "dart",
     "glsl", "nesc", "objective-c", "squirrel", "ceylon", "css", "scss", "less", "go",
-    "moonbit", "rust",
+    "javascript", "typescript", "json", "jsonld", "moonbit", "rust",
   ])
 }
 
@@ -259,17 +299,42 @@ fn reindent(
 
 ///|
 test "re-indenting a sample twice changes nothing the second time" {
+  let config = @syntax.IndentConfig::new(unit=2, tab_size=4)
   for i, fixture in cm5_indentation {
-    guard @languages.tokenizer(fixture.language) is Some(tokenizer) &&
-      tokenizer.indentation() is Some(indentation) else {
+    guard @languages.tokenizer(fixture.language) is Some(tokenizer) else {
       continue
     }
     let (_, sample) = @corpus.all_cases[i]
-    let once = reindent(tokenizer, indentation, sample)
-    assert_eq(
-      reindent(tokenizer, indentation, once),
-      once,
-      msg=fixture.language,
-    )
+    if tokenizer.indentation() is Some(indentation) {
+      let once = reindent(tokenizer, indentation, sample)
+      assert_eq(
+        reindent(tokenizer, indentation, once),
+        once,
+        msg=fixture.language,
+      )
+    } else if tokenizer.indent_rules() is Some(_) {
+      let once = tokenizer.reindent(sample, config)
+      assert_eq(tokenizer.reindent(once, config), once, msg=fixture.language)
+    }
   }
+}
+
+///|
+test "indent-rules/javascript" (it : @test.Test) {
+  check_indentation(it, "javascript")
+}
+
+///|
+test "indent-rules/typescript" (it : @test.Test) {
+  check_indentation(it, "typescript")
+}
+
+///|
+test "indent-rules/json" (it : @test.Test) {
+  check_indentation(it, "json")
+}
+
+///|
+test "indent-rules/jsonld" (it : @test.Test) {
+  check_indentation(it, "jsonld")
 }

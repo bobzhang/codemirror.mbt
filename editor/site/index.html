@@ -19,6 +19,7 @@
   .bar { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin-bottom: 10px; font-size: 14px; }
   .bar label { display: inline-flex; gap: 6px; align-items: center; }
   select { font: inherit; padding: 2px 4px; }
+  button { font: inherit; padding: 2px 10px; }
   .panel { border: 1px solid #d0d7de; border-radius: 6px; overflow: hidden; background: #fff; }
   .CodeMirror { height: 460px; font-size: 14px; }
   .CodeMirror-matchhighlight { background: rgba(255, 200, 0, .25); }
@@ -37,7 +38,9 @@
   <p class="lede">The editor core, all language modes and all addons on this page are MoonBit, compiled to
     JavaScript, behind the same <code>CodeMirror</code> API as the original. The <b>native</b> highlighter
     tokenizes each line with the new portable engine, which also runs on Wasm and native backends and
-    highlights blocks in other languages, such as Markdown in a MoonBit string.
+    highlights blocks in other languages, such as Markdown in a MoonBit string. It also indents
+    MoonBit, JavaScript, TypeScript, CSS, Go, Rust, C and Dart as you type: press Enter, type a <code>}</code>, or flatten a
+    sample and re-indent it. The status line says how the current language indents.
     <a href="https://github.com/bobzhang/codemirror.mbt">Source on GitHub</a> &middot;
     <a href="https://mooncakes.io/docs/bobzhang/codemirror">mooncakes.io</a></p>
   <div class="bar">
@@ -116,6 +119,10 @@
     </select></label>
     <label><input type="checkbox" id="wrap"> Wrap lines</label>
     <label><input type="checkbox" id="ce"> contenteditable input</label>
+    <span class="seg" aria-label="Indentation">Indentation
+      <button id="flatten" title="Remove every line's indentation">Flatten</button>
+      <button id="reindent" title="Indent every line as the mode says">Re-indent</button>
+    </span>
   </div>
   <div class="panel"><div id="editor"></div></div>
   <div id="status"></div>
@@ -204,7 +211,7 @@ class Circle:
 
 print([Circle(r).area for r in range(1, 4)])
 ` },
-  "text/x-rustsrc": { label: "Rust", native: "rust", source: `use std::collections::HashMap;
+  "text/x-rustsrc": { label: "Rust", native: "rust", indentUnit: 4, source: `use std::collections::HashMap;
 
 fn word_counts(text: &str) -> HashMap<&str, usize> {
     let mut counts = HashMap::new();
@@ -214,7 +221,7 @@ fn word_counts(text: &str) -> HashMap<&str, usize> {
     counts
 }
 ` },
-  "text/x-go": { label: "Go", native: "go", source: `package main
+  "text/x-go": { label: "Go", native: "go", indentUnit: 4, indentWithTabs: true, source: `package main
 
 import "fmt"
 
@@ -238,7 +245,7 @@ main = print (quicksort [3, 1, 4, 1, 5, 9, 2, 6])
 
 let () = Printf.printf "%d\\n" (fold_left ( + ) 0 [1; 2; 3])
 ` },
-  "text/x-csrc": { label: "C", native: "c", source: `#include <stdio.h>
+  "text/x-csrc": { label: "C", native: "c", indentUnit: 4, source: `#include <stdio.h>
 
 /* Print the first few squares. */
 int main(void) {
@@ -459,9 +466,16 @@ function updateUrl() {
   if (highlighter == "cm") p.set("highlighter", "cm")
   history.replaceState(null, "", p.toString() ? "?" + p : location.pathname)
 }
+// Each sample is indented as its language usually is.
+function syncIndentUnit() {
+  const sample = samples[modeSel.value]
+  cm.setOption("indentUnit", sample.indentUnit || 2)
+  cm.setOption("indentWithTabs", !!sample.indentWithTabs)
+}
 modeSel.onchange = () => {
   cm.setOption("mode", modeOption(modeSel.value))
   syncHighlighter()
+  syncIndentUnit()
   cm.setValue(samples[modeSel.value].source)
   cm.clearHistory()
   updateUrl()
@@ -475,16 +489,38 @@ for (const input of hlInputs) input.onchange = () => {
   showStatus()
 }
 syncHighlighter()
+syncIndentUnit()
 document.getElementById("theme").onchange = e => { loadTheme(e.target.value); updateUrl() }
 document.getElementById("wrap").onchange = e => cm.setOption("lineWrapping", e.target.checked)
 document.getElementById("ce").onchange = e => cm.setOption("inputStyle", e.target.checked ? "contenteditable" : "textarea")
 
+// Flatten removes the indentation a sample came with; Re-indent asks the
+// mode for every line, top to bottom, as Shift-Tab does on a selection.
+function eachLine(f) {
+  cm.operation(() => { for (let i = 0; i < cm.lineCount(); i++) f(i) })
+  cm.focus()
+}
+document.getElementById("flatten").onclick = () => eachLine(i => {
+  const text = cm.getLine(i), lead = /^\s*/.exec(text)[0].length
+  if (lead) cm.replaceRange("", {line: i, ch: 0}, {line: i, ch: lead})
+})
+const reindent = document.getElementById("reindent")
+reindent.onclick = () => eachLine(i => cm.indentLine(i, "smart"))
+
 const status = document.getElementById("status")
 function showStatus() {
   const pos = cm.getCursor(), tok = cm.getTokenAt(pos, true)
+  const mode = cm.getModeAt(pos), native = mode.name == "native"
+  // A native mode indents when its language has an indenter; otherwise a
+  // new line keeps the previous line's indentation.
+  const indents = typeof cm.getMode().indent == "function"
+  // Re-indenting a language without indentation would flatten it.
+  reindent.disabled = !indents
+  reindent.title = indents ? "Indent every line as the mode says" : "This mode does not indent"
   status.textContent = "Line " + (pos.line + 1) + ", column " + (pos.ch + 1) +
-    (tok.type ? " · token: " + tok.type : "") + " · mode: " + cm.getModeAt(pos).name +
-    (cm.getModeAt(pos).name == "native" ? " (" + samples[modeSel.value].native + ")" : "")
+    (tok.type ? " · token: " + tok.type : "") + " · mode: " + mode.name +
+    (native ? " (" + samples[modeSel.value].native + ")" : "") +
+    " · indentation: " + (indents ? (cm.getMode().name == "native" ? "native" : "CodeMirror 5") : "keeps the previous line")
 }
 cm.on("cursorActivity", showStatus)
 showStatus()
