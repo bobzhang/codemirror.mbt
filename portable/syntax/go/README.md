@@ -48,6 +48,42 @@ Every difference is intended:
 | variable → variable+declaration | 2 | `x :=` and `y :=` declare |
 | number → punctuation | 1 | The `.` of `fmt.Println`; CodeMirror took `.P` for a number |
 
+## Indentation
+
+The mode carries CodeMirror 5's Go indentation (`indent.mbt`), built on
+CodeMirror's own context stack rather than `BracketRules`, whose
+bracket matching and `case` handling differ from upstream's.
+
+- Each `{`, `[` and `(` opens a context one unit past the line that opened
+  it, or, when code follows the opener on its line, one column after the
+  opener (`f(a,` lines the next argument up under `a`). A line starting
+  with the context's closer goes back to that line, or to the opener's
+  column.
+- A closer pops the innermost context only, and only when it is of its own
+  kind. Closing a context resets the rest of its line to the indentation
+  of the line that opened it, so `foo(a,` / `b).bar(func() {` indents the
+  function body from `foo`'s line.
+- In a switch, `case` and `default` and their bodies all sit one unit past
+  the `switch` line, except that a `case` or `default` right after a line
+  that had one goes back to the `switch` line itself.
+- Inside a block comment or a raw string the answer is `Pass`.
+- Typing `{`, `}`, `)` or `:` re-indents the line.
+
+The answers agree with CodeMirror 5 on every line of the golden sample
+(`golden/__snapshot__/indent-compare-go.txt`). They also agree on harder
+samples recorded from upstream (`indent_test.mbt`), down to upstream's
+quirks: `p.case` marks a `case` too, since upstream reads `.` as a number,
+and a `case` at the top level answers `-2`. A random differential over
+800 generated samples found no other difference. Native differs only
+here:
+
+| Case | CodeMirror 5 | Native |
+| --- | --- | --- |
+| `}` right after `default:` or `case x:` (an empty or one-line case) | Stays at the case body's indentation, since a context marked by `case` ignores `}` | Closes the switch |
+| `switch x { default: }` on one line | Never closes the switch, so every later line indents from its `{` | Closes it |
+| A `"` string ending in `\` | Continues the string on the next line (`Pass`) | Ends the string with its line, as Go does |
+| A comment glued to an operator, `i++// c {` | Reads `++//` as one operator and the comment as code | Reads the comment |
+
 ## Not covered
 
 - Names inside a `var (...)`, `const (...)` or `type (...)` group are not

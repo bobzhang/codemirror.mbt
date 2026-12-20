@@ -8,6 +8,7 @@ import {
   "bobzhang/codemirror/model",
   "bobzhang/codemirror/selection",
   "bobzhang/codemirror-lang/syntax/css",
+  "bobzhang/codemirror-lang/syntax/go",
   "bobzhang/codemirror-lang/syntax/javascript",
   "bobzhang/codemirror-lang/syntax/markdown",
   "bobzhang/codemirror-lang/syntax/moonbit",
