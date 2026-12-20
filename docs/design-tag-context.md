@@ -1,6 +1,6 @@
 # Design: the XML and HTML tag context
 
-Status: revision 3, for step 5 of [retire-cm5-plan.md](retire-cm5-plan.md). Revisions 1 and 2 were reviewed by Codex (gpt-6.3-astra, xhigh then high), and this one takes in their findings.
+Status: revision 4, for step 5 of [retire-cm5-plan.md](retire-cm5-plan.md). Revisions 1 and 2 were reviewed by Codex (gpt-6.3-astra, xhigh then high), and revision 3 took in their findings. Revision 4 stands alone: the editor-wide language-at-cursor query it leaned on was dropped (2026-12-20), so the XML-family mode answers by itself.
 
 ## Problem
 
@@ -101,13 +101,12 @@ The query is `tag_context(start_line, lines, before, ch, pending?)`.
 pub fn tag_context(doc, cfg, pos, pending? : Char) -> TagContext?
 ```
 
-1. **Find the language:** `inner_at` (see the [language design](design-language-at-cursor.md)) gives the language chain at `pos`.
-2. **Pick the XML language:** the query uses the **nearest XML-family language on that chain**, not just the innermost one. So inside `<script>`, closing an element still asks the HTML around it. This keeps typing `</` inside a script and `closeTag`, which a browser case covers.
-3. **Vue:** Vue's template (`vue-template` → `htmlmixed`) is in scope.
-   - **Lines above:** the lines above are restricted to the template block, by following the HTML embedding records upward.
-   - **Interpolated lines:** Vue's interpolated lines record their HTML as an `Embed` with its state (`TokenSink::adopt`), so they belong to the block too, and the scan can replay them.
-   - **Hooks:** htmlmixed and Vue pass the tag-context hook through when they build their modes. Today both build a fresh `Mode::new` and would drop it.
-   - **Other hosts:** XML inside other hosts (Markdown fences) waits.
+The query is asked of the **document's** mode; there is no editor-wide question of which language is at the cursor.
+
+1. **XML and HTML documents:** the xml and htmlmixed modes answer directly. Inside `<script>` the HTML still answers, which is what closetag wants: typing `</` inside a script, and `closeTag`, close the enclosing element (a browser case covers this).
+2. **Vue:** Vue's template (`vue-template` → `htmlmixed`) is in scope. Vue's mode answers by replaying with its own tokenizer and handing the observer through to its template's HTML, on both of its paths: `sink.embed` on plain lines, and the private sink on interpolated `{{ }}` lines. Its template state wraps the HTML's state, so a safe start is a Vue line-start state whose HTML is in `Text`. Outside the template, Vue answers `None`.
+3. **Hooks:** htmlmixed and Vue pass the tag-context hook through when they build their modes. Today both build a fresh `Mode::new` and would drop it.
+4. **Other hosts:** XML inside other hosts (Markdown fences, HTML in PHP) answers `None`.
 
 The mode hook is a default `ModeState` method that `LineReader` implements, since it holds the tokenizer and state.
 
@@ -126,14 +125,9 @@ Completion and closetag use the same cache.
 
 ### 5. Delimiters for the scanners
 
-After the reader splits a line's tokens at language boundaries ([language design](design-language-at-cursor.md), section 2), it styles a Punctuation piece in an XML-owned span `tag bracket` when its text is one of:
-- `<`;
-- `</`;
-- `>`;
-- `/>`;
-- a merged run of these.
+The XML lexer records the exact span of each delimiter it emits (`<`, `</`, `>`, `/>`) with a new sink call, `TokenSink::delimiter(start, end)`. The spans are kept per line beside the tokens, a few per line and only from XML, and survive `embed` (Vue's private sink forwards them). The token output itself is unchanged, so the frozen comparison snapshots are too.
 
-Because the split comes first, `}</` becomes `}` (CSS) and `</` (HTML). Then xml_fold, matchtags and `scan_for_closing_tag` accept native tags.
+The native reader splits a Punctuation token at those spans and styles the delimiter pieces `tag bracket`. So the CSS-and-HTML token `}</` becomes `}` (bracket) and `</` (tag bracket), and TypeScript's `Array<T>` in a Vue script stays a plain bracket, because only the XML lexer records spans. Then xml_fold, matchtags and `scan_for_closing_tag` accept native tags.
 
 Two details for step 7:
 - **Names:** the scanners compare names case-sensitively, so HTML needs case-insensitive matching.

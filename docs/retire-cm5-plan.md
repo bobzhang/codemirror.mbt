@@ -1,12 +1,13 @@
 # Retiring the CodeMirror 5 mode ports: plan
 
-Status: revision 4, approved to proceed 2026-12-20.
+Status: revision 5, approved to proceed 2026-12-20.
 
 **History**
 - Decided 2026-12-19: the native engine (`portable/syntax`) is the one side to keep.
 - Revision 1 was reviewed by Codex (gpt-6.3-astra, xhigh).
 - Revision 3 dropped backward compatibility: openseek, the one user, uses only `codemirror-lang/syntax`'s tokenization registry and token types.
-- Revision 3 was reviewed by Codex (high) and agy (Gemini Neon, high). This revision takes in their findings.
+- Revision 3 was reviewed by Codex (high) and agy (Gemini Neon, high). Revision 4 took in their findings.
+- Revision 5 drops step 4, the editor-wide language-at-cursor query (decision 4).
 
 ## Goal
 
@@ -29,13 +30,15 @@ Our editor and its demo run on the native engine alone. Then the MoonBit ports o
    | Keep existing whitespace | everything else: YAML, Haskell, OCaml, Pug, Slim, Shell, TOML, SQL, Ruby, Lua and the long tail |
 
 3. **The consolidation of the indentation engine leaves the critical path.** Both reviews found that the `flow`/`owner`/`offset`/`exclude` redesign would expose or duplicate the walk's internals to move MoonBit's `joined` out. It would make none of the next languages easier: Python, YAML and XML need their own mechanisms. The engine is refactored once, when the first keyword-block language needs structural marks.
+4. **No editor-wide language-at-cursor query.** Its only real use is editing commands inside embedded code in mixed-language files (HTML, Vue, Markdown fences, MoonBit `#|`), and the demo is its only user. Accepted limitation: inside embedded code, comment toggling, completion helpers and electric characters follow the document's language, so Ctrl-/ inside `<script>` inserts `<!-- -->`. Highlighting, indentation delegation and tag features are unaffected; they work inside the syntax engine. Revisit if someone asks.
 
 ## Steps
 
 Each step is one or more PRs that leave `main` green.
 - **Independent:** steps 1, 2, 3 and 8.
-- **Design first:** steps 4 and 5 each get a written design and a Codex review before code.
-- **Dependent:** steps 6 and 7 need steps 4 and 5.
+- **Design first:** step 5 gets a written design ([design-tag-context.md](design-tag-context.md)) and a Codex review before code.
+- **Dependent:** steps 6 and 7 need step 5.
+- **Dropped:** step 4 (decision 4).
 - **Last:** steps 9–11, in order.
 
 ### 1. Safe whitespace for languages without rules
@@ -77,21 +80,9 @@ Editor-only data stays out of `codemirror-lang`:
 
 A registration helper is unit-tested, but the bundle does not call it until step 9, because `define_mode` overwrites.
 
-### 4. Position-aware language query (design first)
+### 4. Dropped: the language at the cursor
 
-The native adapter tokenizes a whole line when asked for its first token, and merges adjacent equal tokens across a language boundary (`()</`). So a query must take the line's exact starting state, its text and the cursor offset, and return the innermost language and the context addons need.
-
-It covers:
-- `mode_at` and electric input;
-- commenting and `addModeClass`;
-- the addons that call `inner_mode` directly: closetag, continuelist and the hints.
-
-Repeated calls return a stable mode per language, because continuecomment compares modes by identity. Embedding records must exist where they are missing today:
-- JSX;
-- Vue's interpolated lines;
-- Pug.
-
-PHP leaves the HTML around its tags as gaps and is out of scope.
+Dropped by decision 4. `mode_at` and `inner_mode` answer with the document's native mode everywhere. The addons that read an inner mode's state get their own queries instead: tags from step 5, and CSS completion and `continuelist` in step 7. `addModeClass` names the document's language.
 
 ### 5. XML context query (design first)
 
@@ -107,7 +98,7 @@ Matching and folding (`matchtags`, `xml_fold`) need `<` and `>` classified as ta
 
 - **Python:** an optional per-language query hook, with lazy access to the lines above and the target's original whitespace. `reindent` stops stripping that whitespace first.
 - **XML and HTML:** from step 5's query.
-- **Delegation:** from step 4's records. HTML scripts and styles, Markdown fences, JSX/TSX and Vue indent embedded lines by their own language's rules. Each specifies its block boundaries, base column and host-owned prefixes: Markdown strips fence indentation, and MoonBit injects text after `#|`.
+- **Delegation:** inside the syntax engine, from the sink's embedding records, which gain the child's starting state. HTML scripts and styles, Markdown fences, JSX/TSX and Vue indent embedded lines by their own language's rules. Each specifies its block boundaries, base column and host-owned prefixes: Markdown strips fence indentation, and MoonBit injects text after `#|`.
 - **Gates:**
   - comparison with the recorded CodeMirror 5 fixtures, with differences explained;
   - a well-indented document comes back unchanged.
@@ -174,5 +165,5 @@ Each publish needs the user's OK.
 
 ## Risks
 
-- **The two queries in steps 4 and 5** are the hard design work. Their designs decide the size of steps 6 and 7.
-- **Size:** about 15–20 PRs.
+- **The tag query in step 5** is the hard design work. Its design decides the size of steps 6 and 7.
+- **Size:** about 14–18 PRs.
