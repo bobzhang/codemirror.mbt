@@ -119,7 +119,7 @@ test "every native indenter is compared" {
   assert_eq(compared, [
     "objective-c++", "clike", "cpp", "csharp", "java", "kotlin", "scala", "dart",
     "glsl", "nesc", "objective-c", "squirrel", "ceylon", "css", "scss", "less", "go",
-    "rust",
+    "javascript", "typescript", "json", "jsonld", "rust",
   ])
 }
 
@@ -267,4 +267,24 @@ test "re-indenting a sample twice changes nothing the second time" {
       msg=fixture.language,
     )
   }
+}
+
+///|
+test "indent-compare/javascript" (it : @test.Test) {
+  check_indentation(it, "javascript")
+}
+
+///|
+test "indent-compare/typescript" (it : @test.Test) {
+  check_indentation(it, "typescript")
+}
+
+///|
+test "indent-compare/json" (it : @test.Test) {
+  check_indentation(it, "json")
+}
+
+///|
+test "indent-compare/jsonld" (it : @test.Test) {
+  check_indentation(it, "jsonld")
 }

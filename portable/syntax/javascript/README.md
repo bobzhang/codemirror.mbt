@@ -139,6 +139,52 @@ CodeMirror also marked local variables (`variable-2`) apart from globals.
 Both map to `variable`, so scope tracking has no visible effect and the
 native mode does not track scopes.
 
+## Indentation
+
+Every language here (`javascript`, `typescript`, `json`, `jsonc`,
+`jsonld`) carries CodeMirror 5's indentation from javascript.js, ported in
+`indent.mbt`. Upstream's `indent` reads its parser's state: a stack of
+lexical contexts that its recursive-descent parser pushes and pops as the
+grammar goes (`pushlex`, `poplex`), and the stack of combinators still
+pending (`cc`). The native lexer's grammar is its own, so the indenter runs
+upstream's: it cuts each line into upstream's tokens with upstream's
+tokenizer, feeds them to a port of its combinators, and keeps the parser's
+state between lines. Upstream's scope tracking, which only styles
+variables, is left out. JSON and JSON-LD use upstream's JSON mode, which
+reads one expression instead of statements.
+
+- **Brackets:** a bracket with code after it on its line aligns its contents
+  one column past itself; otherwise they indent one unit past the line that
+  opened it. A closing `}`, `)` or `]` lines up with its opener in the
+  first case and goes back to that line in the second.
+- **Statements:** a statement continued after an operator or a `,`, or by a
+  line starting with an operator, `.` or `,`, indents one unit. Bodies of
+  `if`, `else`, `for`, `while`, `do`, `try` and the like indent one unit,
+  but not a `{` there.
+- **Declarations:** a `var`, `let` or `const` continued after `,` or an
+  operator lines up after the keyword: `const x = 1,` / `      y = 2`.
+- **`switch`:** `case` and `default` labels indent one unit inside the
+  `switch`, and their bodies one more (upstream's `doubleIndentSwitch`).
+- **Left alone (`Pass`):** a line inside a block comment or a template
+  string. A line inside a string continued with `\` goes to column 0.
+- **Electric input:** typing `{`, `}`, `default:` or a whole `case …:` label
+  re-indents the line.
+
+The answers agree with CodeMirror 5 on every line of the golden samples
+(`golden/__snapshot__/indent-compare-{javascript,typescript,json,jsonld}.txt`)
+and on harder samples recorded from upstream (`indent_test.mbt`), down to
+upstream's quirks: `-->` after code is an operator, and the `/ 2 /` of
+`v = {} / 2 /` is read as a regular expression, then backed up to a
+division. Upstream's other quirks are kept too, such as remembering an
+arrow's parameters found at the start of a line on the lines after it.
+They also agree on every snippet of upstream's own `test.js`, and a random
+differential over 1,400 generated documents (shuffled lines, and fragments
+cut at random characters) found no difference but this one:
+
+| Case | CodeMirror 5 | Native |
+| --- | --- | --- |
+| A line whose code starts with a character no token starts with (`\`, a lone `#`, a control character) | Reads it as the last token it read, wherever that was, even a comment on the previous line | Reads it as the previous line's last token that was not a comment, without its text |
+
 ## openseek's lexer cases
 
 `openseek_cases_test.mbt` holds every case of openseek's JavaScript lexer
