@@ -116,7 +116,7 @@ test "every native indenter is compared" {
       compared.push(fixture.language)
     }
   }
-  assert_eq(compared, ["css", "scss", "less"])
+  assert_eq(compared, ["css", "scss", "less", "go"])
 }
 
 ///|
@@ -132,6 +132,11 @@ test "indent-compare/scss" (it : @test.Test) {
 ///|
 test "indent-compare/less" (it : @test.Test) {
   check_indentation(it, "less")
+}
+
+///|
+test "indent-compare/go" (it : @test.Test) {
+  check_indentation(it, "go")
 }
 
 ///|
