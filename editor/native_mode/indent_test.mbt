@@ -384,6 +384,9 @@ test "Rust: re-indenting, Enter and an electric brace" {
       #|});
       #|}
       #|}
+      #|let n = v
+      #|.iter()
+      #|.count();
       #|}
     ),
   )
@@ -404,6 +407,9 @@ test "Rust: re-indenting, Enter and an electric brace" {
       #|      });
       #|    }
       #|  }
+      #|  let n = v
+      #|    .iter()
+      #|    .count();
       #|}
     ),
   )
@@ -423,12 +429,12 @@ test "Rust: re-indenting, Enter and an electric brace" {
     )
   }
   inspect(doc.get_value(), content="fn f() {\n  \n}")
-  // Only a `}` alone on its line is electric.
+  // A closer, `{`, or a chain's `.` alone on its line is electric.
   let mode = doc.get_mode()
   assert_true(mode.electric_chars is None)
   let input = mode.electric_input.unwrap()
-  assert_eq(["  }", "x }", "  )"].map(s => input.matches(s)), [
-    true, false, false,
+  assert_eq(["  }", "x }", "  )", "  .", "x."].map(s => input.matches(s)), [
+    true, false, true, true, false,
   ])
   let doc = rust("fn f() {\n  x\n  }")
   doc.set_cursor(@selection.Pos::new(2, 3))

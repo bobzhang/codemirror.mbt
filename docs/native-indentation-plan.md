@@ -1,6 +1,6 @@
 # Native indentation: plan
 
-Status: revision 4. Phases 1–5 are merged with per-line indenters (CSS, SCSS and Less; Go; Rust; the C-like family; MoonBit; JavaScript, TypeScript and JSON). Revision 4 moves indentation to rules worked out on demand, Monaco style: JavaScript, TypeScript and JSON, then CSS, SCSS and Less, have moved; see the next section. Revisions 1–3 follow it as history and for the parts that still hold (fixtures, exact states, the editor's answer).
+Status: revision 4. Phases 1–5 are merged with per-line indenters (CSS, SCSS and Less; Go; Rust; the C-like family; MoonBit; JavaScript, TypeScript and JSON). Revision 4 moves indentation to rules worked out on demand, Monaco style: JavaScript, TypeScript and JSON, then CSS, SCSS and Less, and Rust, have moved; see the next section. Revisions 1–3 follow it as history and for the parts that still hold (fixtures, exact states, the editor's answer).
 
 ## Revision 4: rules, on demand
 
