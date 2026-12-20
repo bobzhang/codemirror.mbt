@@ -73,6 +73,16 @@ repository, the core library and openseek, except that it also folds a trait
 object's methods (`fn &Logger::log`), which openseek misses. It leaves out
 openseek's `/* */` handling, since MoonBit has no block comments.
 
+openseek collapses a MoonBit file's top-level ranges when it opens the
+file, so what is at the top level matters: `golden/fold_moonbit_autofold_test.mbt`
+pins it. On every `.mbt` file above, the top-level declarations and comment
+runs are openseek's outline folds (but for trait objects' methods). The
+other top-level ranges are the brackets of long top-level constructs:
+tests, tables, calls and bodyless signatures. openseek's indentation folds
+collapse much the same, though not always the same lines: a test with its
+parameters on several lines folds them and its body apart, and a closing
+`])` folds with the call it ends.
+
 Each language's markers follow its editors' convention: `// #region` in
 JavaScript, `#region` in C# and PowerShell, `#pragma region` in C and C++,
 `// region` (or `// #region`) in Java, Kotlin, Scala, Dart and Groovy,
@@ -97,7 +107,8 @@ holds the other. A range lies between its delimiters and spans lines. Past
 `limit` ranges, the shallowest are kept (`total` counts them all), so a
 kept range's enclosing ranges are kept too. `Folds::lines` gives the ranges
 in whole lines, one per start line, with a closing bracket that starts its
-line left visible.
+line left visible, and a line such as `}).filter(x => {` too, where the
+next fold starts.
 
 Embedded languages fold by their own rules: script and style in HTML,
 fenced code in Markdown, and MoonBit's `#|` blocks in another language.
@@ -119,8 +130,9 @@ A host that tokenizes line by line already can feed a `Builder` instead:
 - CodeMirror 5 also folds within a line (a one-line `/* */` comment, a
   single `#include` or `import`). The pass only gives ranges that span lines.
 - Parentheses fold in the Lisps (Clojure's CodeMirror 5 mode folds only `{}`
-  and `[]`), in SQL (CodeMirror 5 folds only its comments) and in Go, for
-  `import (`, `const (`, `var (` and `type (` groups.
+  and `[]`), in SQL (CodeMirror 5 folds only its comments), in Go, for
+  `import (`, `const (`, `var (` and `type (` groups, and in MoonBit, so a
+  long top-level call (`let policy = Policy(`) folds as one range.
 - Runs of line comments and regions fold; CodeMirror 5 has neither, so
   the comparison leaves them out.
 - LiveScript, which shares CoffeeScript's mode, folds by indentation;
