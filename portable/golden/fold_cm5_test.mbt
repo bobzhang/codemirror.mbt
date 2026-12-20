@@ -13,9 +13,9 @@
 // finders (`@cm5`) can be replayed on exactly what upstream's read, whatever
 // tokenizer this project has: `styles` (getTokenTypeAt, `line:ch style`, no
 // style for an unstyled token), `tokens` (getTokenAt, `line:ch start end
-// style`) and the modes getModeAt answered, at the positions the finders
-// asked and were asked at: `modes[common_mode]`, except at the positions
-// `mode_at` lists (`line:ch index`).
+// style`) and the modes getModeAt answered: `mode_at` lists (`line:ch
+// index`) every answer at a position other than each line's start, middle
+// and end, and those at them that are not `modes[common_mode]`.
 
 ///|
 /// What getModeAt answered: the facts `@cm5.ModeInfo` has, and the fold
@@ -138,7 +138,17 @@ fn Replay::new(fixture : Cm5Folds, sample : String) -> Replay raise {
 
 ///|
 fn Replay::mode_at(self : Replay, pos : @fold.Pos) -> Cm5Mode {
-  self.modes[self.mode_at.get(key(pos)).unwrap_or(self.common_mode)]
+  match self.mode_at.get(key(pos)) {
+    Some(index) => self.modes[index]
+    None => {
+      let sampled = self.lines.get(pos.line) is Some(text) &&
+        columns(text).contains(pos.ch)
+      if !sampled {
+        self.unasked.push("getModeAt \{key(pos)}")
+      }
+      self.modes[self.common_mode]
+    }
+  }
 }
 
 ///|

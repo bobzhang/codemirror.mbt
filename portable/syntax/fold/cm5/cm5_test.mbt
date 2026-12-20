@@ -119,6 +119,10 @@ test "the finders a mode names, the comment finder once" {
   )
   inspect(range(@cm5.auto_finder(d, p(0, 0))), content="0:10-1:0")
   inspect(range(@cm5.auto_finder(d, p(2, 0))), content="2:2-3:2")
+  // Where both find a range, the first finder's wins.
+  let d = doc("func f() { /* a\nb */\n}", fold=["brace"])
+  inspect(range(@cm5.comment_finder(d, p(0, 0))), content="0:13-1:2")
+  inspect(range(@cm5.auto_finder(d, p(0, 0))), content="0:10-2:0")
   // Naming the comment finder itself: it is not added again.
   let d = doc("/* a\nb */", fold=["comment"])
   debug_inspect(

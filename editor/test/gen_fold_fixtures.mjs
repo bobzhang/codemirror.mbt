@@ -90,9 +90,11 @@ function record([spec, expect, text, portable, facts]) {
   // A finder's ranges on a line: one row when it found the same range at
   // every position asked, else one row per position where it found one.
   const folds = []
+  const sampled = new Set()
   for (let line = 0; line < cm.lineCount(); line++) {
     const len = cm.getLine(line).length
     const columns = [...new Set([0, len >> 1, len])]
+    for (const ch of columns) sampled.add(key(CM.Pos(line, ch)))
     // The mode at each position asked, for `auto`'s helpers there.
     if (facts) for (const ch of columns) cm.getModeAt(CM.Pos(line, ch))
     for (const finder of finders) {
@@ -114,7 +116,9 @@ function record([spec, expect, text, portable, facts]) {
     folds,
     modes: modes.map(JSON.parse),
     common,
-    modeAt: [...modeAt].filter(([, m]) => m != common).map(([k, m]) => `${k} ${m}`),
+    // Every answer off the sampled columns is listed, so that replaying can
+    // tell a position upstream was asked at from one it never was.
+    modeAt: [...modeAt].filter(([k, m]) => m != common || !sampled.has(k)).map(([k, m]) => `${k} ${m}`),
     styles: [...styles].map(([k, s]) => s === null ? k : `${k} ${s}`),
     tokens: [...tokens].map(([k, [start, end, type]]) => `${k} ${start} ${end}` + (type === null ? "" : ` ${type}`)),
   }

@@ -249,12 +249,14 @@ ADDON_CASES.fold_gutter = async place => {
 // Folding with the mouse and commands: clicks on the fold gutter's markers
 // and on a fold's widget, the cursor entering a fold, foldAll and
 // unfoldAll. `native` highlights with the native JavaScript tokenizer where
-// the page has it (native.html), and with the JavaScript mode elsewhere, so
-// both highlighters are compared with upstream.
+// the page has it (native.html, where it must), and with the JavaScript mode
+// elsewhere, so both highlighters are compared with upstream.
 function foldClicksCase(native) {
   return async place => {
     const nativeMode = {name: "native", language: "javascript", like: "javascript"}
-    const mode = native && CodeMirror.getMode({}, nativeMode).name == "native" ? nativeMode : "javascript"
+    const hasNative = CodeMirror.getMode({}, nativeMode).name == "native"
+    if (native && !hasNative && location.pathname.endsWith("/native.html")) throw new Error("no native mode on native.html")
+    const mode = native && hasNative ? nativeMode : "javascript"
     const cm = CodeMirror(place, {value: jsSample, mode, gutters: ["CodeMirror-foldgutter"]})
     cm.setOption("foldGutter", true)
     const marker = l => {
