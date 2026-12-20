@@ -19,6 +19,9 @@
 /// mode then reads one line ahead, for embedded languages such as Markdown
 /// whose underlined headings need it. Without `resolve`, `#|` blocks are
 /// plain strings.
+///
+/// It indents as `moon fmt` lays code out, by brackets, continuations
+/// and `#|` blocks (`indent.mbt`).
 pub fn mode(resolve? : (String) -> @syntax.Tokenizer?) -> @syntax.Mode[State] {
   match resolve {
     None =>
@@ -29,14 +32,14 @@ pub fn mode(resolve? : (String) -> @syntax.Tokenizer?) -> @syntax.Mode[State] {
       ) => {
         ignore(lex_line(line, sink))
         state
-      })
+      }).with_indenter(indenter())
     Some(resolve) => {
       let languages = Languages::{ resolve, names: Map([]), tokenizers: [], }
       @syntax.Mode::new("moonbit", initial=plain, lookahead=1, tokenize_line=(
         line,
         state,
         sink,
-      ) => languages.tokenize_line(line, state, sink))
+      ) => languages.tokenize_line(line, state, sink)).with_indenter(indenter())
     }
   }
 }

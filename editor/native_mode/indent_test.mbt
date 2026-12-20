@@ -501,6 +501,88 @@ test "Go: re-indenting, Enter and electric input" {
 }
 
 ///|
+test "MoonBit: re-indenting, Enter and an electric brace" {
+  let moonbit = text => {
+    let doc = @model.Doc::new(text)
+    doc.set_mode(@native_mode.mode(@moonbit.mode().tokenizer(), name="moonbit"))
+    doc
+  }
+  let doc = moonbit(
+    (
+      #|fn f(x : Int) -> String {
+      #|let doc =
+      #|#|first {
+      #|        #|  second (
+      #|let v = match x {
+      #|0 => 1
+      #|n =>
+      #|n * 2
+      #|}
+      #|if x > 0 &&
+      #|x < 10 {
+      #|println(doc)
+      #|}
+      #|let t = $|a \{x} {
+      #|$|b
+      #|t
+      #|}
+    ),
+  )
+  // Values and arm bodies on their own lines go one unit in, a `#|` block
+  // moves as a whole with the text after its markers untouched, and a
+  // condition's `{` belongs to the `if`.
+  inspect(
+    indent_all(doc),
+    content=(
+      #|fn f(x : Int) -> String {
+      #|  let doc =
+      #|    #|first {
+      #|    #|  second (
+      #|  let v = match x {
+      #|    0 => 1
+      #|    n =>
+      #|      n * 2
+      #|  }
+      #|  if x > 0 &&
+      #|    x < 10 {
+      #|    println(doc)
+      #|  }
+      #|  let t = $|a \{x} {
+      #|    $|b
+      #|  t
+      #|}
+    ),
+  )
+  // Enter after a `#|` line continues the block.
+  let doc = moonbit("fn f() {\n  let s =\n    #|a\n}")
+  doc.replace_range("\n", @selection.Pos::new(2, 7))
+  ignore(
+    @model.indent_line(
+      doc,
+      3,
+      Smart,
+      indent_options,
+      highlight_config(),
+      aggressive=true,
+    ),
+  )
+  assert_eq(doc.get_line(3), Some("    "))
+  // Only a closer alone on its line is electric.
+  let mode = doc.get_mode()
+  assert_true(mode.electric_chars is None)
+  let input = mode.electric_input.unwrap()
+  assert_eq(["  }", "  )", "  ]", "x }", "  })"].map(s => input.matches(s)), [
+    true, true, true, false, false,
+  ])
+  let doc = moonbit("fn f() {\n  x\n  }")
+  doc.set_cursor(@selection.Pos::new(2, 3))
+  @model.reindent_electric(doc, "}", indent_options, () => highlight_config(), _ => {
+    ()
+  })
+  assert_eq(doc.get_line(2), Some("}"))
+}
+
+///|
 test "C: re-indenting, Enter and an electric case label" {
   let c = text => {
     let doc = @model.Doc::new(text)
