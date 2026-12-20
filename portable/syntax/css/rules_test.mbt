@@ -1,7 +1,7 @@
 ///|
 /// `text` re-indented, checking that re-indenting again changes nothing.
 fn reindent(dialect : Dialect, text : String) -> String raise {
-  let tokenizer = mode(dialect~).tokenizer()
+  let tokenizer = @css.mode(dialect~).tokenizer()
   let config = @syntax.IndentConfig::new(unit=2, tab_size=4)
   let once = tokenizer.reindent(text, config)
   assert_eq(tokenizer.reindent(once, config), once)
@@ -124,7 +124,7 @@ test "review cases" {
     #|}
   assert_eq(reindent(Css, flatten(css)), css)
   // Typing `{` or a closer alone re-indents the line.
-  let electric = mode().tokenizer().indent_rules().unwrap().electric()
+  let electric = @css.mode().tokenizer().indent_rules().unwrap().electric()
   assert_true(electric.matches("  {"))
   assert_true(electric.matches("  }"))
   assert_false(electric.matches("  a {"))
