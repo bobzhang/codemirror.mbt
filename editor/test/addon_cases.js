@@ -246,6 +246,45 @@ ADDON_CASES.fold_gutter = async place => {
   cm.setOption("foldGutter", false); out.push(markers())
   return out.join(" | ")
 }
+// Folding with the mouse and commands: clicks on the fold gutter's markers
+// and on a fold's widget, the cursor entering a fold, foldAll and
+// unfoldAll. `native` highlights with the native JavaScript tokenizer where
+// the page has it (native.html), and with the JavaScript mode elsewhere, so
+// both highlighters are compared with upstream.
+function foldClicksCase(native) {
+  return async place => {
+    const nativeMode = {name: "native", language: "javascript", like: "javascript"}
+    const mode = native && CodeMirror.getMode({}, nativeMode).name == "native" ? nativeMode : "javascript"
+    const cm = CodeMirror(place, {value: jsSample, mode, gutters: ["CodeMirror-foldgutter"]})
+    cm.setOption("foldGutter", true)
+    const marker = l => {
+      const g = cm.lineInfo(l).gutterMarkers
+      return g && g["CodeMirror-foldgutter"]
+    }
+    const markers = () => { const r = []; for (let l = 0; l < cm.lineCount(); l++) { const m = marker(l); r.push(m ? m.className.replace(/ CodeMirror-guttermarker-subtle/, "").replace("CodeMirror-foldgutter-", "") : "-") } return r.join(",") }
+    const folds = () => cm.getAllMarks().filter(m => m.__isFold).map(m => rangeStr(m.find())).sort().join(";") || "none"
+    // A mouse press on `el`, at the middle of line `line` (the markers have
+    // no height without the addon's style sheet).
+    const mousedown = (el, line) => {
+      if (!el) throw new Error("nothing to click: " + out.join(" | "))
+      const r = el.getBoundingClientRect(), c = cm.charCoords(CodeMirror.Pos(line, 0), "window")
+      el.dispatchEvent(new MouseEvent("mousedown", {bubbles: true, cancelable: true, button: 0, clientX: r.left + r.width / 2, clientY: (c.top + c.bottom) / 2}))
+    }
+    const out = [markers()]
+    const click = l => { mousedown(marker(l), l); out.push(`click ${l}: ${folds()} ${markers()}`) }
+    click(0); click(0)
+    click(1); click(0)
+    // A click on a fold's widget unfolds it.
+    mousedown(place.querySelector(".CodeMirror-foldmarker"), 0); out.push(`widget: ${folds()}`)
+    // The cursor entering a fold unfolds it.
+    cm.setCursor(2, 4); out.push(`cursor: ${folds()}`)
+    cm.execCommand("foldAll"); out.push(`foldAll: ${folds()} ${markers()}`)
+    cm.execCommand("unfoldAll"); out.push(`unfoldAll: ${folds()} ${markers()}`)
+    return out.join(" | ")
+  }
+}
+ADDON_CASES.fold_clicks = foldClicksCase(false)
+ADDON_CASES.fold_clicks_native = foldClicksCase(true)
 ADDON_CASES.fold_tags = place => {
   const cm = CodeMirror(place, {value: "<a>\n  <b x=\"1\"><c/></b>\n  <d>\n    text\n  </d>\n</a>", mode: "xml"})
   const t = r => r ? (r.tag + "@" + rangeStr(r)) : String(r)
