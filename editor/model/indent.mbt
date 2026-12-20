@@ -89,16 +89,32 @@ fn indent_line_in_op(
 ) -> Bool {
   let mut how = how
   let mut state : &@mode.ModeState? = None
+  // When the mode's state was read. A callback (tokenizing, the mode's
+  // answer, the options) that changes the document meanwhile makes the
+  // answer stale, and the line is left alone.
+  let mut stamp : ExactStamp? = None
   if how is Smart {
     if !doc.mode.has_indent {
       how = Prev
+    } else if doc.mode.exact_indent {
+      let (exact, taken) = exact_state_stamped(doc, highlight, n)
+      guard taken.current(doc) else { return false }
+      state = Some(exact)
+      stamp = Some(taken)
     } else {
+      let taken = { generation: doc.exact.generation, }
       state = Some(state_before(doc, highlight, n))
+      guard taken.current(doc) else { return false }
+      stamp = Some(taken)
     }
   }
+  let stale = () => stamp is Some(stamp) && !stamp.current(doc)
   let tab_size = match options().tab_size {
     0 => 8
     t => t
+  }
+  if stale() {
+    return false
   }
   let line = get_line(doc, n)
   let text = line.text
@@ -107,21 +123,48 @@ fn indent_line_in_op(
   let space_end = @tokenizer.whitespace_end(text, 0)
   let cur_space_string = text[:space_end].to_owned()
   let mut indentation = 0
+  let text_after = text[space_end:].to_owned()
+  // The mode's richer answer, asked even about a whitespace-only line, so
+  // that `Keep` can keep it.
+  let decision = match state {
+    Some(state) => state.indent_decision(text_after, text, tab_size)
+    None => None
+  }
+  if stale() || decision is Some(Keep) {
+    return false
+  }
   if !aggressive && space_end == text.length() {
     // A blank line: indent to nothing.
     how = Clear
   } else if state is Some(state) {
-    match state.indent(text[space_end:].to_owned(), text) {
-      Some(i) if i <= 150 => indentation = i
-      _ => {
-        if !aggressive {
-          return false
+    // CodeMirror's Pass, or a column past 150: keep the line, or on Enter
+    // take the previous line's indentation.
+    let mut passed = false
+    match decision {
+      Some(Column(i)) => if i <= 150 { indentation = i } else { passed = true }
+      Some(Default) => how = Prev
+      Some(Pass | Keep) => passed = true
+      None =>
+        match state.indent(text_after, text) {
+          Some(i) if i <= 150 => indentation = i
+          _ => passed = true
         }
-        how = Prev
+    }
+    if stale() {
+      return false
+    }
+    if passed {
+      if !aggressive {
+        return false
       }
+      how = Prev
     }
   }
   let options = options()
+  // Reading the options may have changed the document too.
+  if stale() {
+    return false
+  }
   match how {
     Prev =>
       indentation = if n > doc.first {
@@ -238,10 +281,12 @@ pub fn indent_selection(
         if from.ch == 0 &&
           ranges.length() == new_ranges.length() &&
           new_ranges[i].from().ch > 0 {
+          // A callback may have changed the document: where the range
+          // started may be gone.
           replace_one_selection(
             doc,
             i,
-            Range::new(from, new_ranges[i].to()),
+            Range::new(clip_pos(doc, from), new_ranges[i].to()),
             scroll=false,
           )
         }

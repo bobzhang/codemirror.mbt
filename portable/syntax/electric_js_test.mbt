@@ -8,7 +8,7 @@ test "electric: matches agrees with its regular expression in JavaScript" {
     @syntax.Electric::new(patterns=[("^\\\\1$", s => s == "\\1")]),
     @syntax.Electric::new(words=["}", "else", "end"]),
     @syntax.Electric::new(words=["(.)", "a|b", "$x"]),
-    @syntax.Electric::new(chars="{}):", words=["}"], patterns=[
+    @syntax.Electric::new(words=["}"], patterns=[
       ("^\\s*case [0-9]+:$", case_label),
     ]),
   ]

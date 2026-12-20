@@ -112,9 +112,39 @@ pub fn exact_state_before(
   cfg : HighlightConfig,
   n : Int32,
 ) -> &@mode.ModeState {
+  exact_state_stamped(doc, cfg, n).0
+}
+
+///|
+/// When an exact answer was computed: it still describes the document
+/// while `ExactStamp::current` says so.
+struct ExactStamp {
+  generation : Int32
+}
+
+///|
+/// Whether nothing has changed the document, its numbering, its mode or
+/// the exact cache's key since the stamp was taken, and no change is under
+/// way: an answer computed then still applies. During `update_doc` (from
+/// one of its callbacks) lines may be half moved, so nothing is current.
+pub fn ExactStamp::current(self : ExactStamp, doc : Doc) -> Bool {
+  doc.exact.generation == self.generation && doc.exact.updating == 0
+}
+
+///|
+/// `exact_state_before`, with a stamp taken before any mode callback ran.
+/// A callback (tokenizing, copying, looking ahead) can change the document
+/// during the replay; the state then reflects the text as it was read, and
+/// the stamp is no longer current. So is it after any later change.
+pub fn exact_state_stamped(
+  doc : Doc,
+  cfg : HighlightConfig,
+  n : Int32,
+) -> (&@mode.ModeState, ExactStamp) {
   let mode = doc.mode
   if !mode.has_state {
-    return (mode.start_state)(0)
+    let stamp = { generation: doc.exact.generation, }
+    return ((mode.start_state)(0), stamp)
   }
   // Counted from the first line: the line after the last one can lie past
   // the largest `Int32`.
@@ -132,6 +162,7 @@ pub fn exact_state_before(
   // Before any mode callback (`copy`, the start state, tokenizing) can
   // edit, renumber or re-key.
   let generation = cache.generation
+  let stamp = { generation, }
   // The nearest valid checkpoint: none lies at or past `lines`.
   let mut start = 0
   let mut from : ExactCheckpoint? = None
@@ -192,5 +223,5 @@ pub fn exact_state_before(
     // Every line from a valid start up to `n` was just replayed.
     cache.lines = imax(cache.lines, count)
   }
-  context.state
+  (context.state, stamp)
 }

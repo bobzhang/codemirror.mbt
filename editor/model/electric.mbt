@@ -48,7 +48,20 @@ fn reindent_electric_in_op(
     if head.ch > 100 || (i != 0 && sel.ranges[i - 1].head.line == head.line) {
       continue
     }
-    let mode = mode_at(doc, highlight(), head)
+    // Re-indenting a later cursor's line may have run a callback that
+    // changed the document: this cursor's line may be gone.
+    if !is_line(doc, head.line) {
+      continue
+    }
+    let cfg = highlight()
+    // Reading the host's config, or the mode there, may also change it.
+    if !is_line(doc, head.line) {
+      continue
+    }
+    let mode = mode_at(doc, cfg, head)
+    if !is_line(doc, head.line) {
+      continue
+    }
     let electric = match mode.electric_chars {
       // Nonempty electric characters decide, even when none was typed.
       Some(chars) if chars != "" => has_code_unit_of(inserted, chars)

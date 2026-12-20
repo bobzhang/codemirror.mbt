@@ -794,23 +794,24 @@ test "the sink records embedded ranges, outermost only" {
 
 ///|
 test "electric: characters anywhere, words and patterns before the cursor" {
-  let electric = @syntax.Electric::new(
-    chars="{}):",
-    words=["}", "else", "end"],
-    patterns=[("^\\s*case [0-9]+:$", case_label)],
-  )
+  let chars = @syntax.Electric::new(chars="{}):")
   inspect(
-    electric.chars(),
+    chars.chars(),
     content=(
       #|{}):
     ),
   )
   inspect(
-    ["x", "a)", "ab", "{}"].map(s => electric.triggered_by(s)),
+    ["x", "a)", "ab", "{}"].map(s => chars.triggered_by(s)),
     content=(
       #|[false, true, false, true]
     ),
   )
+  inspect(chars.regexp_source(), content="None")
+  let electric = @syntax.Electric::new(words=["}", "else", "end"], patterns=[
+    ("^\\s*case [0-9]+:$", case_label),
+  ])
+  inspect(electric.chars(), content="")
   inspect(
     [
       "}", "  }", "\t else", "else ", "elsewhere", "  case 1:", "case 1", " end",
@@ -969,6 +970,22 @@ test "panic: brackets outside the Basic Multilingual Plane" {
 }
 
 ///|
+test "panic: electric characters with electric words" {
+  ignore(@syntax.Electric::new(chars="}", words=["else"]))
+}
+
+///|
+test "brackets: closers alone, or with outdent words as words" {
+  let plain = @syntax.BracketRules::new().indenter().electric
+  assert_eq((plain.chars(), plain.regexp_source()), (")]}", None))
+  let words = @syntax.BracketRules::new(outdent=["else"]).indenter().electric
+  assert_eq(words.chars(), "")
+  assert_eq(["  }", "else", "a}", "elsewhere"].map(s => words.matches(s)), [
+    true, true, false, false,
+  ])
+}
+
+///|
 test "panic: an electric word starting with whitespace" {
   let _ = @syntax.Electric::new(words=[" else"])
 }
@@ -1100,4 +1117,151 @@ test "brackets: unmatched closers between openers stay linear" {
       #|2
     ),
   )
+}
+
+///|
+/// Run `indenter` as `run_indenter` does, but through a tokenizer built
+/// from the toy mode with the indenter attached: the erased form.
+fn[I] run_erased(
+  indenter : @syntax.Indenter[Bool, I],
+  text : String,
+  config~ : @syntax.IndentConfig = @syntax.IndentConfig::new(),
+) -> String {
+  let tokenizer = toy().with_indenter(indenter).tokenizer()
+  let indentation = tokenizer.indentation().unwrap()
+  let sink = @syntax.TokenSink::new(Abort)
+  let out = StringBuilder()
+  let mut state = indentation.initial(config)
+  let mut lexical = tokenizer.initial
+  for line in text.split("\n") {
+    let indent = state.suggest(lexical, @syntax.Target::new(line), config)
+    out.write_string("\{answer(indent)}|\{line}\n")
+    let after = tokenizer.tokenize_line(line, lexical, sink)
+    let facts = @syntax.LineFacts::new(
+      line,
+      sink.tokens(),
+      tab_size=config.tab_size,
+      embedded=sink.embedded(),
+    )
+    state = state.advance(lexical, facts, after, config)
+    lexical = after
+    sink.clear()
+  }
+  out.to_string()
+}
+
+///|
+test "erased: a tokenizer's indentation answers as the typed indenter" {
+  let source =
+    #|function f() {
+    #|  const x =
+    #|1 // }
+    #|/* {
+    #|more */ let y = foo(a,
+    #|  "{", <<{{>>
+    #|b)
+    #|if a then
+    #|	c()
+    #|end
+    #|}
+    #|
+    #|  end
+  let rules = @syntax.BracketRules::new(align="(")
+  let inner = rules.indenter()
+  let in_comment = @syntax.Indenter::new(
+    initial=inner.initial,
+    advance=inner.advance,
+    suggest=(state, comment, target, config) => {
+      if comment {
+        Pass
+      } else {
+        (inner.suggest)(state, comment, target, config)
+      }
+    },
+  )
+  for
+    config in [
+      @syntax.IndentConfig::new(),
+      @syntax.IndentConfig::new(unit=4, tab_size=8, base=3),
+    ] {
+    assert_eq(
+      run_erased(rules.indenter(), source, config~),
+      run_indenter(rules.indenter(), source, config~),
+    )
+    assert_eq(
+      run_erased(in_comment, source, config~),
+      run_indenter(in_comment, source, config~),
+    )
+    assert_eq(
+      run_erased(vardef(), source, config~),
+      run_indenter(vardef(), source, config~),
+    )
+    assert_eq(
+      run_erased(depth(), source, config~),
+      run_indenter(depth(), source, config~),
+    )
+  }
+  // The comment case is answered from the lexical state, through the
+  // tokenizer's own ids.
+  assert_true(run_erased(in_comment, source).contains("P|more */"))
+}
+
+///|
+test "erased: an unchanged line keeps its state physically" {
+  let tokenizer = toy()
+    .with_indenter(@syntax.BracketRules::new().indenter())
+    .tokenizer()
+  let indentation = tokenizer.indentation().unwrap()
+  let config = @syntax.IndentConfig::new()
+  let sink = @syntax.TokenSink::new(Abort)
+  fn step(state : @syntax.IndentState, line : String) {
+    let after = tokenizer.tokenize_line(line, tokenizer.initial, sink)
+    let facts = @syntax.LineFacts::new(line, sink.tokens())
+    sink.clear()
+    state.advance(tokenizer.initial, facts, after, config)
+  }
+
+  let open = step(indentation.initial(config), "a {")
+  assert_true(physical_equal(step(open, "b = c"), open))
+  assert_true(physical_equal(step(open, ""), open))
+  assert_false(physical_equal(step(open, "}"), open))
+}
+
+///|
+test "erased: electric input, and no indentation without an indenter" {
+  assert_true(toy().tokenizer().indentation() is None)
+  let electric = @syntax.Electric::new(chars="}")
+  let indenter = @syntax.Indenter::new(
+    initial=_ => 0,
+    advance=(i, _, _, _, _) => i,
+    suggest=(_, _, _, _) => Default,
+    electric~,
+  )
+  let indentation = toy().with_indenter(indenter).tokenizer().indentation()
+  assert_eq(indentation.map(i => i.electric().chars()), Some("}"))
+  // Attaching again replaces the indenter.
+  let replaced = toy()
+    .with_indenter(indenter)
+    .with_indenter(
+      @syntax.Indenter::new(initial=_ => 0, advance=(i, _, _, _, _) => i, suggest=(
+        _,
+        _,
+        _,
+        _,
+      ) => Keep),
+    )
+    .tokenizer()
+  let state = replaced
+    .indentation()
+    .unwrap()
+    .initial(@syntax.IndentConfig::new())
+  assert_eq(
+    state.suggest(
+      replaced.initial,
+      @syntax.Target::new(""),
+      @syntax.IndentConfig::new(),
+    ),
+    Keep,
+  )
+  assert_eq(replaced.indentation().unwrap().electric().chars(), "")
 }

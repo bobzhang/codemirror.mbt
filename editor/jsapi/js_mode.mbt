@@ -119,6 +119,51 @@ impl @mode.ModeState for JsModeState with fn blank_line(self) {
 }
 
 ///|
+/// A mode object's `blankLine` decides on its own, as upstream's
+/// `callBlankLine` does when the mode has one.
+impl @mode.ModeState for JsModeState with fn blank_line_in(self, stream) {
+  // A MoonBit mode's facade, with its own `blankLine`: the MoonBit state
+  // decides, with the stream (its handler may not handle the line).
+  if own_method(self.js_mode, "blankLine", "__mbblank") &&
+    mbstate_of(self.state) is Some(state) {
+    return state.blank_line_in(stream)
+  }
+  if has_method(self.js_mode, "blankLine") {
+    Handled(@mode.ModeState::blank_line(self))
+  } else {
+    Unhandled
+  }
+}
+
+///|
+/// A MoonBit mode handed back from JavaScript (its facade, as
+/// `mode_to_js` made it) keeps its richer answer, unless JavaScript has
+/// replaced the facade's `indent`.
+impl @mode.ModeState for JsModeState with fn indent_decision(
+  self,
+  text_after,
+  line,
+  tab_size,
+) {
+  guard own_method(self.js_mode, "indent", "__mbindent") &&
+    mbstate_of(self.state) is Some(state) else {
+    return None
+  }
+  state.indent_decision(text_after, line, tab_size)
+}
+
+///|
+/// Whether `js_mode` is a MoonBit mode's facade whose method `name` is
+/// still the facade's own (kept under `marker`).
+fn own_method(js_mode : JsVal, name : String, marker : String) -> Bool {
+  let own = js_mode.get(marker)
+  !own.is_nullish() && same_value(own, js_mode.get(name))
+}
+
+///|
+extern "js" fn same_value(a : JsVal, b : JsVal) -> Bool = "(a, b) => a === b"
+
+///|
 impl @mode.ModeState for JsModeState with fn indent(self, text_after, line) {
   if !has_method(self.js_mode, "indent") {
     return None
@@ -226,6 +271,13 @@ fn mode_of_js(js_mode : JsVal, fresh~ : Bool = false) -> @mode.Mode {
   }
   let ei = js_mode.get("electricInput")
   let fs = js_mode.get("flattenSpans")
+  // A MoonBit mode's facade: smart indentation still needs exact states.
+  // (`__mbmode` is replaced by each fresh wrapping; `__mbnative` is not.)
+  let exact_indent = own_method(js_mode, "indent", "__mbindent") &&
+    ({
+      let original : @mode.Mode = js_mode.get("__mbnative").unsafe_cast()
+      original.exact_indent
+    })
   let m = @mode.Mode::new(
     js_prop_str(js_mode, "name").unwrap_or(""),
     base => {
@@ -243,6 +295,7 @@ fn mode_of_js(js_mode : JsVal, fresh~ : Bool = false) -> @mode.Mode {
     has_state=has_start,
     has_inner_mode=has_method(js_mode, "innerMode"),
     has_indent=has_method(js_mode, "indent"),
+    exact_indent~,
     electric_chars?=js_prop_str(js_mode, "electricChars"),
     electric_input?=if ei.is_regexp() {
       Some(@mode.ElectricInput::from_regexp(@js.RegExp::from_jsval(ei)))
@@ -326,6 +379,7 @@ fn mode_to_js(m : @mode.Mode) -> JsVal {
   let facade = JsVal::object()
   facade.set("name", js_str(m.name))
   facade.set_hidden("__mbmode", holder)
+  facade.set_hidden("__mbnative", holder)
   if m.has_state {
     facade.set(
       "startState",
@@ -364,33 +418,35 @@ fn mode_to_js(m : @mode.Mode) -> JsVal {
       js_opt_str(r)
     }),
   )
-  facade.set(
-    "blankLine",
-    JsVal::wrap(fn(st : JsVal) -> JsVal {
-      match mbstate_of(st) {
-        Some(s) => js_opt_str(s.blank_line())
-        None => JsVal::null()
-      }
-    }),
-  )
+  let blank_line = JsVal::wrap(fn(st : JsVal) -> JsVal {
+    match mbstate_of(st) {
+      Some(s) => js_opt_str(s.blank_line())
+      None => JsVal::null()
+    }
+  })
+  facade.set("blankLine", blank_line)
+  facade.set_hidden("__mbblank", blank_line)
   if m.has_indent {
-    facade.set(
-      "indent",
-      JsVal::wrap(fn(st : JsVal, text_after : JsVal, line : JsVal) -> JsVal {
-        match mbstate_of(st) {
-          Some(s) =>
-            match
-              s.indent(
-                opt_str_of(text_after).unwrap_or(""),
-                opt_str_of(line).unwrap_or(""),
-              ) {
-              Some(i) => js_int(i)
-              None => j("Pass")
-            }
-          None => j("Pass")
-        }
-      }),
-    )
+    let indent = JsVal::wrap(fn(
+      st : JsVal,
+      text_after : JsVal,
+      line : JsVal,
+    ) -> JsVal {
+      match mbstate_of(st) {
+        Some(s) =>
+          match
+            s.indent(
+              opt_str_of(text_after).unwrap_or(""),
+              opt_str_of(line).unwrap_or(""),
+            ) {
+            Some(i) => js_int(i)
+            None => j("Pass")
+          }
+        None => j("Pass")
+      }
+    })
+    facade.set("indent", indent)
+    facade.set_hidden("__mbindent", indent)
   }
   if m.has_inner_mode {
     facade.set(

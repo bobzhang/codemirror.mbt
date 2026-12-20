@@ -1,6 +1,6 @@
 # Native indentation: plan
 
-Status: revision 3, after Codex's reviews of revisions 1 and 2. Phase 1 is cleared to start; phases 2–4 follow the contracts below. Smart indentation moves off the CodeMirror 5 modes onto the native engine (`portable/syntax`), so those modes can be retired.
+Status: revision 3, after Codex's reviews of revisions 1 and 2. Phases 1–3 are merged and phase 4 is in review; the later phases follow the contracts below. Smart indentation moves off the CodeMirror 5 modes onto the native engine (`portable/syntax`), so those modes can be retired.
 
 ## Where we are
 
@@ -84,10 +84,9 @@ pub struct Electric {
 }
 ```
 
-- **Where it's attached:** not as an optional generic argument of `Mode::new`, which would leave `I` uninferred at every existing call. A generic `Mode::with_indentation(self, make : (lookup) -> Indentation[S, I])` captures `I` in a factory that receives the lexical lookup.
-- **Start concrete:** phase 2 first ships one concrete immutable `IndentState` (frames plus continuation data). The generic, erased form comes only after equality of independently built equal states is proven on all three backends.
-- **Erasure:** `Mode::tokenizer()` erases it beside the tokenizer, sharing the lookup from interned ids to `S`, and exposes it as `Tokenizer::indenter : Indenter?`.
-- **Erased state:** an `IndentState` that derives `Eq` and `Hash`. Equality uses physical sharing first and falls back to structural equality.
+- **Where it's attached:** not as an optional generic argument of `Mode::new`, which would leave `I` uninferred at every existing call. As built in phase 4, the generic `Mode::with_indenter(self, Indenter[S, I])` captures `I` in a closure that receives the lexical lookup.
+- **Erasure:** `Mode::tokenizer()` erases it beside the tokenizer, sharing the lookup from interned ids to `S`, and exposes it as `Tokenizer::indentation() -> Indentation?`.
+- **Erased state:** an opaque, immutable `IndentState` object over the typed `I`, with no equality, since nothing compares erased states (see "Phase 4 in detail"). The typed `I` stays `Eq + Hash`.
 - **No interning:** indentation states are never interned.
 - **Where the rule set fits:** the declarative rules (`IndentRules`: bracket and keyword pairs, per-pair alignment, outdent words, continuation predicate, case-folding) are one way to build an `Indentation`, via `rules(...) -> Indentation[S, Frames]`, not a second interface.
 - **Frames:** `Frames` is an immutable list of `{ closer, base, align : Int?, word : Bool }` with a `root` base and a `last_closed` indentation. It holds no line numbers.
@@ -219,7 +218,7 @@ As built, the API differs from the sketches above in these ways:
 
 ### Not in phase 2
 
-- **Attaching an indenter to a `Mode`, and erasing `I`:** phase 4 wires the editor. It does so first with a concrete state per language, by attaching through `Mode::with_indentation`. Erasure into the `Tokenizer` comes only after equality of independently built states is proven on all backends.
+- **Attaching an indenter to a `Mode`, and erasing `I`:** phase 4 wires the editor. It attaches through `Mode::with_indenter` and erases the state into the `Tokenizer`; the erased state needs no equality.
 - **Embedded delegation.**
 - **Any language.**
 
@@ -367,6 +366,136 @@ The tests are white-box, in `model`, over toy modes.
   - counting from `first`.
 - The existing editor and model suites pass unchanged on every backend.
 
+## Phase 4 in detail: editor wiring
+
+Native languages can now carry an indenter, and the editor asks it. No language gets one in this phase: every registered language behaves as today, and tests use a toy brace language.
+
+### Attaching and erasing (`portable/syntax`)
+
+- `Mode::with_indenter(self, indenter : Indenter[S, I]) -> Mode[S]` stores the indenter in a private field, as a closure that captures `I`.
+- `Mode::tokenizer` erases it beside the tokenizer, with the same lookup from interned ids to `S`. `Tokenizer::indentation() -> Indentation?` returns it.
+- **`Indentation`** (opaque):
+  - `initial(config) -> IndentState`;
+  - `electric() -> Electric`.
+- **`IndentState`** (opaque, immutable) is an object over one typed `I`:
+  - `advance(before : TokenizerState, facts, after : TokenizerState, config) -> IndentState`;
+  - `suggest(lexical : TokenizerState, target, config) -> Indent`.
+  - `advance` returns the same object when the typed state comes back physically equal, so an unchanged line allocates nothing.
+  - A changed state costs one object and its two closures.
+- **No equality on `IndentState`:** the plan deferred erasure until erased states could be compared. Nothing compares them:
+  - CodeMirror saves states and never compares them, and neither does the exact query;
+  - tests compare suggestions.
+  
+  So erasure needs no `Eq`, and none is offered. The typed `I` still has to be `Eq + Hash` for the engine's own tests and for a later convergence check.
+- **Ids from another tokenizer:** `TokenizerState` ids only mean something to the tokenizer that made them. Passing one tokenizer's ids to another's `IndentState` is a caller error, as it already is for `tokenize_line`.
+
+### The editor's answer (`editor/mode`, `editor/model`)
+
+- **The decision type:** `pub(all) enum IndentDecision { Column(Int32); Default; Keep; Pass }` in `editor/mode`. It mirrors `@syntax.Indent`; the mode package does not depend on the engine.
+- **`ModeState::indent_decision(text_after, line, tab_size) -> IndentDecision?`:**
+  - It defaults to `None`, meaning "ask the legacy `indent`".
+  - It is asked once, before whitespace is cleared, and only `Keep` counts on a whitespace-only line that is not being indented aggressively.
+  - It takes the tab size because a mode state has no stream: `suggest` needs it to measure the target line.
+- **`Mode.exact_indent : Bool`** (`Mode::new(exact_indent~ = false)`): smart indent reads the state from `exact_state_before` instead of `state_before`.
+- **In `indent_line_in_op`:**
+  - The state is asked once, even for a whitespace-only line, so that `Keep` can return false before the line is cleared.
+  - CodeMirror never asked the mode about such a line when the indent is not aggressive. The answer is ignored there except for `Keep`, so whitespace-only lines are still cleared.
+
+  | Answer | Ordinary line | Whitespace-only, not aggressive | Aggressive (Enter) |
+  | --- | --- | --- | --- |
+  | `Column(n)`, `n ≤ 150` | `n` | cleared | `n` |
+  | `Column(n)`, `n > 150` | kept (return false) | cleared | `Prev` |
+  | `Default` | `Prev` | cleared | `Prev` |
+  | `Keep` | kept | kept | kept |
+  | `Pass` | kept | cleared | `Prev` |
+  | `None` | legacy `indent`, unchanged | cleared | legacy |
+
+  - `Pass` and an oversized `Column` follow CodeMirror's `Pass` exactly.
+  - A negative column becomes 0, as today.
+- **Wrappers:**
+  - `overlay_mode` forwards `indent_decision` to the base and copies `exact_indent`.
+  - `multiplexing_mode` (JS only) routes `indent_decision` as it routes `indent`. It asks the active inner mode, answering `Pass` if that mode does not indent, and otherwise the outer mode, also with `Pass` if it does not indent. Its `exact_indent` is true when the outer mode or any inner mode has it.
+- **Blank lines, once (fixing an older bug):**
+  - **The bug:** the highlighter called a wrapper's `blank_line` and then, when it gave no style, the inner mode's too. Upstream's `callBlankLine` calls the inner mode only when the outer mode has no `blankLine`. So an overlay over a mode with a blank-line handler ran that handler twice.
+  - **The fix:** `ModeState::blank_line_in(stream) -> BlankLine` (`Unhandled`, or `Handled(style)`) defaults to `Unhandled`. `@mode.call_blank_line` falls back to the old rule only for `Unhandled`.
+  - **Who implements it:** overlay, multiplex, JS modes (when the object has `blankLine`) and the native mode implement it. The highlighter and `runMode` call it with the line's stream, which gives a native blank line its tab size and lookahead.
+  - **The ports:** the CodeMirror 5 ports that wrap modes and have a blank-line handler (htmlembedded, markdown, yaml-frontmatter, slim) implement the hook too, as upstream calls their handler alone. Markdown's handler resets its own state and does not call a fenced block's mode, as upstream's does not.
+- **Edits made while indenting:**
+  - `exact_state_stamped` returns the state with an `ExactStamp` taken before any mode callback. `ExactStamp::current(doc)` is false once anything has edited, renumbered, re-keyed or begun updating the document since.
+  - Smart indent checks it after the state is read, after the decision (and the legacy `indent`), and after each read of the options. If anything changed, it leaves the line alone and returns false. Exact modes use the stamp from `exact_state_stamped`; other modes take one before `state_before`, since their decision is now asked about whitespace-only lines too. A stamp taken during `update_doc` (from one of its callbacks) is never current, so indentation asked for there leaves the line alone.
+  - **Not covered:** a tokenizer that deletes lines during `state_before`'s replay still crashes the older highlighter's iteration before any check runs. It does the same when rendering today, for any mode, and the exact path reads on safely.
+  - `indent_selection` clips the range start it restores, and `reindent_electric` skips a cursor whose line is gone. Either can follow a refused line in the same loop.
+- **The JS API:**
+  - A MoonBit mode's facade marks its own `indent` with a hidden `__mbindent`.
+  - When a JS factory returns the facade and it is wrapped afresh, the wrapper keeps `exact_indent`, read from a hidden `__mbnative` that wrapping never overwrites. It also forwards `indent_decision` to the MoonBit state, as long as JS has not replaced `indent`.
+  - The facade's own `blankLine` (marked `__mbblank`) forwards `blank_line_in` with the stream, so the MoonBit state decides whether it handled the line. A JS mode's own `blankLine` handles its blank lines, as upstream.
+  - Neither wrapper claims `independent_copies`, so their exact queries replay from the first line every time. That is correct but slow, and caching them waits for an audit of their copies.
+
+### The adapter (`editor/native_mode`)
+
+- **What `LineReader` gains:**
+  - the tokenizer's `Indentation`, `None` without an indenter;
+  - the current `IndentState`, `None` until the first line is read. That line starts it with its own stream's tab size, so a `tabSize` change, which resets states without rebuilding the mode, never leaves a stale `initial`. A question asked before any line starts a fresh state with the question's tab size;
+  - `unit`, the mode config's `indent_unit`; `indentUnit` rebuilds the mode, so it is never stale;
+  - `base`, the start state's argument;
+  - `tab_size`: the last stream's, used only by the stream-less `blank_line` and the plain `indent`.
+- **`mode(tokenizer, name~, like?, indent_unit~ = 2, tab_size~ = 4)`;** `define_mode` passes the editor's config.
+- **Advancing:**
+  - **Once per line:**
+    - in `read`, from the lexical states before and after the line and the line's facts;
+    - in `blank_line_in` (or, from a wrapper without a stream, `blank_line`), with blank facts, after tokenizing the blank line with the stream's lookahead.
+  - **Facts:**
+    - Facts are measured over the stream's whole string. When a host hands over the rest of a line, the tokens and embedded ranges shift by the offset, and the host's part counts as embedded. Columns are then true columns and the indentation is the whole line's, as CodeMirror's `stream.column()` and `stream.indentation()` see them.
+    - The tab size is the stream's.
+- **Columns** are measured over the stream's whole string, so tab stops fall where CodeMirror's do.
+  - A host that hides a prefix (`hide_first_chars`) makes CodeMirror subtract that prefix's width from every column. These columns keep it, a constant shift that affects only native modes nested in such hosts (Soy, Pug). No host nests one today.
+- **Hand-overs:** a multiplexing host can hand the native mode several pieces of one line, and each advances the state as a line of its own, as the lexical state already does. Indenting inside a host waits for delegation (phase 8).
+- **Answering:** `indent_decision` calls `suggest` with the state's lexical state, the target line, and the editor's tab size.
+  - The target is `line` when it ends with `text_after`. Otherwise it is `text_after`, because callers of the JS API may pass only that.
+  - The legacy `indent` projects `Column(n)` to `Some(n)` and anything else to `None`, with the remembered tab size.
+- **Capabilities:**
+  - `has_indent` and `exact_indent` are true exactly when the tokenizer has an indentation.
+  - `independent_copies` is always true: a `LineReader` copy shares only immutable values and append-only intern tables.
+- **Electric:**
+  - nonempty `chars()` → `electric_chars`;
+  - a `regexp_source()` → `electric_input = ElectricInput::of(source, matches)`.
+
+  CodeMirror ignores electric input when there are electric characters, so `Electric::new` now refuses both. `BracketRules` uses its closers as characters, or, when it has outdent words, as words beside them.
+- **Config:** `IndentConfig` now accepts a unit of 0, as `indentUnit` may be. A tab size of 0 counts as 8, and a negative base as 0.
+
+### Not in phase 4
+
+- Any language's indenter (phase 5).
+- Delegating to an embedded language's indenter (phase 8).
+- Caching exact states for overlay and multiplex.
+
+### Tests
+
+- **Engine:**
+  - the erased answers equal the typed indenter's over a toy brace language, for four indenters and two configs;
+  - `Electric` refuses characters with words, and `BracketRules` picks one kind;
+  - an unchanged line returns the same `IndentState`;
+  - a tokenizer without an indenter has no `Indentation`.
+- **The decision table:** a test mode answering each decision, on ordinary, whitespace-only and aggressive lines, including `Keep` on a whitespace-only line, `Column(150)` and `Column(151)`, a negative column, and `None` falling back to `indent`. The exact and approximate reads give the same results.
+- **Edits made while indenting:** an edit during the replay (the target line deleted), during the decision (a deletion, an insertion above, a mode change), or during either read of the options, and a linked document renumbered during the replay. Each leaves the line alone. With the checks removed, all four tests fail.
+  - The same for a mode without exact states, and for `indent_selection` and `reindent_electric` (with an electric pattern), whose loops then skip what is gone. Each test fails without its guard.
+- **Exact state:** after a long run of lines, approximate state guesses wrong and exact state answers right. A mode without `exact_indent` still uses `state_before`.
+- **Native adapter with the toy indenter:**
+  - Enter between braces;
+  - electric `}`;
+  - re-indenting a block;
+  - blank lines advance exactly once, alone and under an overlay (without the hook, the overlay case advances 8 times over 5 lines);
+  - base indentation from the start state;
+  - tab size from the stream;
+  - a host handing over the rest of a line, which gives true columns (JS, with `multiplexing_mode`).
+- **Electric mapping:**
+  - characters;
+  - a pattern, through `ElectricInput` on every backend.
+- **Wrappers:** overlay forwards decisions and the exact flag; multiplex routes them, with `Pass` outside an indenting mode (JS).
+- **The JS API:** a facade wrapped afresh keeps decisions and exactness until JS replaces `indent`, and regains exactness when `indent` is restored. The facade's own `blankLine` lets the MoonBit state decide, with the stream; a JS `blankLine` handles the line.
+- **Ports:** a blank line reaches yaml-frontmatter's base mode once.
+- **Unchanged:** the full suites, including every CodeMirror 5 indentation test and native mode tests, pass untouched.
+
 ## Verification
 
 1. **Frozen CodeMirror 5 fixtures** (phase 1):
@@ -402,7 +531,7 @@ The tests are white-box, in `model`, over toy modes.
 1. **Fixtures:** recorder and frozen CodeMirror 5 indentation data. No behaviour change.
 2. **Engine:** `Indent`, `IndentConfig`, `Target`, `LineFacts`, `Indenter`, `Electric`, the frame library, `BracketRules`, and embedded ranges in `TokenSink`. Unit tests only; attaching to modes and erasure wait for phase 4.
 3. **Checkpoint provenance:** an exact query with its own checkpoints, invalidated where text changes. Behaviour is unchanged for CodeMirror 5 modes, and tests prove it.
-4. **Editor wiring:** `indent_decision`, the adapter's state, config and blank lines, electric mapping, and wrapper forwarding. Native languages without an indenter behave as today.
+4. **Editor wiring:** `indent_decision`, the adapter's state, config and blank lines, electric mapping, and wrapper forwarding. This includes the blank-line fix for wrappers, the stale-edit checks and the JS facade. Native languages without an indenter behave as today.
 5. **First languages, chosen by fixture fit:** CSS, SCSS and Less; Go; Rust; then the C-like family as a custom indenter from frames; then JavaScript, TypeScript and JSX (custom); MoonBit (custom).
 6. **Keyword-block languages:** Ruby (custom), Lua, Julia, Crystal, VB, Verilog, VHDL.
 7. **Other custom indenters:** Python, YAML, the Lisps (Clojure, Scheme, Common Lisp), XML and HTML, CoffeeScript and LiveScript.

@@ -3,10 +3,15 @@ package "bobzhang/codemirror/mode"
 
 import {
   "bobzhang/codemirror/js",
+  "moonbitlang/core/debug",
   "moonbitlang/core/json",
 }
 
 // Values
+pub fn blank_line_of(&ModeState, StringStream) -> String?
+
+pub fn call_blank_line(Mode, &ModeState, StringStream) -> String?
+
 pub fn call_foreign(@js.JsVal, StringStream, &ModeState, Array[@js.JsVal]) -> @js.JsVal
 
 pub fn copy_state(&ModeState) -> &ModeState
@@ -68,6 +73,12 @@ pub fn visible_prefix_cache() -> (StringStream, String, Int32) -> String
 // Errors
 
 // Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum BlankLine {
+  Unhandled
+  Handled(String?)
+}
+
 pub(all) enum Delim {
   Lit(String)
   Re(@js.RegExp)
@@ -91,6 +102,14 @@ pub(all) struct ForeignBridge {
   call : (@js.JsVal, StringStream, &ModeState, Array[@js.JsVal]) -> @js.JsVal
 }
 
+#derive(Eq, @debug.Debug)
+pub(all) enum IndentDecision {
+  Column(Int32)
+  Default
+  Keep
+  Pass
+}
+
 pub(all) struct InnerMode {
   open : Delim
   close : Delim?
@@ -107,6 +126,7 @@ pub(all) struct Mode {
   has_state : Bool
   has_inner_mode : Bool
   has_indent : Bool
+  exact_indent : Bool
   independent_copies : Bool
   mut electric_chars : String?
   mut electric_input : ElectricInput?
@@ -122,7 +142,7 @@ pub(all) struct Mode {
   stream_funcs : Map[String, (StringStream, &ModeState) -> @json.Json]
 }
 pub fn Mode::get_prop(Self, String) -> @json.Json?
-pub fn Mode::new(String, (Int32) -> &ModeState, has_state? : Bool, has_inner_mode? : Bool, has_indent? : Bool, independent_copies? : Bool, electric_chars? : String, electric_input? : ElectricInput, line_comment? : String, block_comment_start? : String, block_comment_end? : String, block_comment_lead? : String, block_comment_continue? : String, flatten_spans? : Bool, helper_type? : String, props? : Map[String, @json.Json]) -> Self
+pub fn Mode::new(String, (Int32) -> &ModeState, has_state? : Bool, has_inner_mode? : Bool, has_indent? : Bool, exact_indent? : Bool, independent_copies? : Bool, electric_chars? : String, electric_input? : ElectricInput, line_comment? : String, block_comment_start? : String, block_comment_end? : String, block_comment_lead? : String, block_comment_continue? : String, flatten_spans? : Bool, helper_type? : String, props? : Map[String, @json.Json]) -> Self
 pub fn Mode::stateless(String, (StringStream) -> String?) -> Self
 
 pub(all) struct ModeConfig {
@@ -194,7 +214,9 @@ pub(open) trait ModeState {
   fn copy(Self) -> &ModeState
   fn token(Self, StringStream) -> String?
   fn blank_line(Self) -> String? = _
+  fn blank_line_in(Self, StringStream) -> BlankLine = _
   fn indent(Self, String, String) -> Int32? = _
+  fn indent_decision(Self, String, String, Int32) -> IndentDecision? = _
   fn inner_mode(Self) -> (Mode, &ModeState)? = _
   fn get(Self, String) -> @json.Json = _
   fn set(Self, String, @json.Json) -> Unit = _

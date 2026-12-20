@@ -31,8 +31,8 @@ pub fn IndentConfig::new(
   tab_size~ : Int32 = 4,
   base~ : Int32 = 0,
 ) -> IndentConfig {
-  guard unit > 0 && tab_size > 0 && base >= 0 else {
-    abort("indent unit and tab size must be positive, base not negative")
+  guard unit >= 0 && tab_size > 0 && base >= 0 else {
+    abort("indent unit and base must not be negative, tab size positive")
   }
   { unit, tab_size, base, }
 }
@@ -319,4 +319,110 @@ pub fn[S, I] Indenter::new(
   electric~ : Electric = Electric::none(),
 ) -> Indenter[S, I] {
   { initial, advance, suggest, electric, }
+}
+
+///|
+/// A language's indentation with its state type erased, as a `Tokenizer`
+/// carries it (`Tokenizer::indentation`). Its states take the lexical
+/// states as that tokenizer's `TokenizerState`s: another tokenizer's are
+/// meaningless to it, as they are to `Tokenizer::tokenize_line`.
+struct Indentation {
+  initial : (IndentConfig) -> IndentState
+  electric : Electric
+}
+
+///|
+fn[S, I] Indentation::erase(
+  indenter : Indenter[S, I],
+  lookup : (TokenizerState) -> S,
+) -> Indentation {
+  {
+    initial: config => {
+      IndentState::erase(indenter, lookup, (indenter.initial)(config))
+    },
+    electric: indenter.electric,
+  }
+}
+
+///|
+/// The state at the start of a document.
+pub fn Indentation::initial(
+  self : Indentation,
+  config : IndentConfig,
+) -> IndentState {
+  (self.initial)(config)
+}
+
+///|
+/// What typed text re-indents a line.
+pub fn Indentation::electric(self : Indentation) -> Electric {
+  self.electric
+}
+
+///|
+/// An indenter's state with its type erased: immutable, so copies of an
+/// editor's mode state can share it. It has no equality: nothing compares
+/// indentation states (an editor saves them and replays from them), and
+/// the typed state compares by value for any check that needs to.
+struct IndentState {
+  // The next state, or `None` when the indenter returned its state
+  // physically unchanged.
+  advance : (TokenizerState, LineFacts, TokenizerState, IndentConfig) -> IndentState?
+  suggest : (TokenizerState, Target, IndentConfig) -> Indent
+}
+
+///|
+fn[S, I] IndentState::erase(
+  indenter : Indenter[S, I],
+  lookup : (TokenizerState) -> S,
+  state : I,
+) -> IndentState {
+  {
+    advance: (before, facts, after, config) => {
+      let next = (indenter.advance)(
+        state,
+        lookup(before),
+        facts,
+        lookup(after),
+        config,
+      )
+      if physical_equal(next, state) {
+        None
+      } else {
+        Some(IndentState::erase(indenter, lookup, next))
+      }
+    },
+    suggest: (lexical, target, config) => {
+      (indenter.suggest)(state, lookup(lexical), target, config)
+    },
+  }
+}
+
+///|
+/// The state after a line, from the lexical states before and after it and
+/// its facts. A line that leaves the typed state physically unchanged
+/// returns `self`, allocating nothing.
+pub fn IndentState::advance(
+  self : IndentState,
+  before : TokenizerState,
+  facts : LineFacts,
+  after : TokenizerState,
+  config : IndentConfig,
+) -> IndentState {
+  match (self.advance)(before, facts, after, config) {
+    Some(next) => next
+    None => self
+  }
+}
+
+///|
+/// The indentation of `target`, a line starting with this state and the
+/// lexical state `lexical`.
+pub fn IndentState::suggest(
+  self : IndentState,
+  lexical : TokenizerState,
+  target : Target,
+  config : IndentConfig,
+) -> Indent {
+  (self.suggest)(lexical, target, config)
 }
