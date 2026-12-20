@@ -14,9 +14,11 @@
 /// the mode indents with them, from exact states, with `indent_unit`
 /// columns a level, and their electric input re-indents as typed. The rules
 /// read the lines above a line only when it is indented: highlighting just
-/// notes each line it reads. Otherwise smart indentation keeps the
-/// previous line's. `tab_size` is the tab size the plain `indent` interface,
-/// which is given none, uses before the mode has read a line.
+/// notes each line it reads. Without rules the mode answers `Pass`: a
+/// re-indent leaves each line as it is, and a new line keeps the previous
+/// line's indentation. Its `indentRules` property says which of the two it
+/// is. `tab_size` is the tab size the plain `indent` interface, which is
+/// given none, uses before the mode has read a line.
 ///
 /// The mode has no comment syntax of its own: pass `like` to take the
 /// comment syntax and properties (such as `fold` and `closeBrackets`) of a
@@ -59,12 +61,20 @@ pub fn mode(
       .map(source => @mode.ElectricInput::of(source, text => e.matches(text[:])))
     None => None
   }
-  let has_indent = rules is Some(_)
+  let has_rules = rules is Some(_)
+  let props = match like {
+    Some(like) => like.props.copy()
+    None => Map([])
+  }
+  props["indentRules"] = Json::boolean(has_rules)
   @mode.Mode::new(
     name,
     start_state,
-    has_indent~,
-    exact_indent=has_indent,
+    // Without rules the mode still answers, with `Pass`, so that smart
+    // indentation keeps each line's whitespace instead of copying the
+    // previous line's.
+    has_indent=true,
+    exact_indent=has_rules,
     independent_copies=true,
     electric_chars?,
     electric_input?,
@@ -73,10 +83,7 @@ pub fn mode(
     block_comment_end?=like.bind(like => like.block_comment_end),
     block_comment_lead?=like.bind(like => like.block_comment_lead),
     block_comment_continue?=like.bind(like => like.block_comment_continue),
-    props=match like {
-      Some(like) => like.props.copy()
-      None => Map([])
-    },
+    props~,
   )
 }
 
@@ -321,16 +328,16 @@ impl @mode.ModeState for LineReader with fn blank_line_in(self, stream) {
 }
 
 ///|
-/// The rules' answer. The target line is `line` when it ends
-/// with `text_after`, else `text_after` (JavaScript callers may pass only
-/// that).
+/// The rules' answer, or `Pass` without rules. The target line is `line`
+/// when it ends with `text_after`, else `text_after` (JavaScript callers may
+/// pass only that).
 impl @mode.ModeState for LineReader with fn indent_decision(
   self,
   text_after,
   line,
   tab_size,
 ) {
-  guard self.rules else { return None }
+  guard self.rules else { return Some(Pass) }
   let config = self.config(tab_size)
   let target = if line.has_suffix(text_after) { line } else { text_after }
   let mut next = self.read

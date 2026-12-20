@@ -157,12 +157,51 @@ test "electric closers re-indent as typed" {
 ///|
 test "without rules, nothing changes" {
   let mode = @native_mode.mode(braces().tokenizer())
-  assert_false(mode.has_indent || mode.exact_indent)
+  // The mode answers, with `Pass`, from any state: no exact states needed.
+  assert_true(mode.has_indent && !mode.exact_indent)
   assert_true(mode.electric_chars is None && mode.electric_input is None)
   assert_true(mode.independent_copies)
+  assert_eq(mode.props.get("indentRules"), Some(Json::boolean(false)))
   let state = @mode.start_state(mode)
-  assert_eq(state.indent_decision("x", "x", 4), None)
+  assert_eq(state.indent_decision("x", "x", 4), Some(Pass))
   assert_eq(state.indent("x", "x"), None)
+  let ruled = @native_mode.mode(
+    braces().with_indent_rules(@syntax.IndentRules::new()).tokenizer(),
+  )
+  assert_eq(ruled.props.get("indentRules"), Some(Json::boolean(true)))
+}
+
+///|
+test "without rules, a re-indent keeps each line and Enter the line above" {
+  let text =
+    #|- item
+    #|  - nested {
+    #|      deeper
+    #|
+    #|    back
+  let doc = @model.Doc::new(text)
+  doc.set_mode(@native_mode.mode(braces().tokenizer()))
+  // Re-indenting changes no line that has text: copying each line's
+  // predecessor would flatten the list.
+  inspect(indent_all(doc), content=text)
+  // A new line, as Enter makes it, takes the previous line's indentation.
+  doc.replace_range("\n", @selection.Pos::new(2, 12))
+  assert_true(
+    @model.indent_line(
+      doc,
+      3,
+      Smart,
+      indent_options,
+      highlight_config(),
+      aggressive=true,
+    ),
+  )
+  assert_eq(doc.get_line(3), Some("      "))
+  // Indenting by hand still works.
+  assert_true(
+    @model.indent_line(doc, 0, Add, indent_options, highlight_config()),
+  )
+  assert_eq(doc.get_line(0), Some("  - item"))
 }
 
 ///|
