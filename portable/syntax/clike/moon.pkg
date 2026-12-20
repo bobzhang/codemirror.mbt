@@ -7,3 +7,7 @@ import {
 } for "test"
 
 supported_targets = "js+native+wasm+wasm-gc"
+
+options(
+  targets: { "indent_js_test.mbt": [ "js" ] },
+)

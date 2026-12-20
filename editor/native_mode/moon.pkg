@@ -7,6 +7,7 @@ import {
   "bobzhang/codemirror/headless",
   "bobzhang/codemirror/model",
   "bobzhang/codemirror/selection",
+  "bobzhang/codemirror-lang/syntax/clike",
   "bobzhang/codemirror-lang/syntax/css",
   "bobzhang/codemirror-lang/syntax/go",
   "bobzhang/codemirror-lang/syntax/javascript",
