@@ -26,22 +26,13 @@ pub fn mode(dialect~ : Dialect = Css) -> @syntax.Mode[State] {
   }
   @syntax.Mode::new(
     name,
-    initial={ comment: false, string: 0, stack: @list.List([]), opened: 0, },
+    initial={ comment: false, string: 0, stack: @list.List([]), },
     tokenize_line=(line, state, sink) => {
-      let depth = state.stack.length()
-      let lexer = Lexer::{
-        dialect,
-        line,
-        sink,
-        stack: state.stack,
-        pos: 0,
-        depth,
-        low: depth,
-      }
+      let lexer = Lexer::{ dialect, line, sink, stack: state.stack, pos: 0, }
       lexer.run(state)
     },
   )
-  .with_indenter(indenter())
+  .with_indent_rules(rules())
   .with_folding(
     match dialect {
       Css =>
@@ -71,10 +62,6 @@ struct State {
   string : UInt16
   /// The open contexts, innermost first. Empty is the top level.
   stack : @list.List[Ctx]
-  /// How many of the innermost contexts the line before opened: the rest
-  /// were open before it. Indentation counts a context from the line that
-  /// opened it.
-  opened : Int32
 }
 
 ///|
@@ -150,10 +137,6 @@ priv struct Lexer {
   sink : @syntax.TokenSink
   mut stack : @list.List[Ctx]
   mut pos : Int32
-  /// The depth of `stack`.
-  mut depth : Int32
-  /// The least depth the line has reached.
-  mut low : Int32
 }
 
 ///|
@@ -274,24 +257,19 @@ fn Lexer::top(self : Lexer) -> Ctx? {
 ///|
 fn Lexer::push(self : Lexer, ctx : Ctx) -> Unit {
   self.stack = self.stack.prepend(ctx)
-  self.depth += 1
 }
 
 ///|
 fn Lexer::pop(self : Lexer) -> Unit {
   if self.stack is More(_, tail~) {
     self.stack = tail
-    self.depth -= 1
-    if self.depth < self.low {
-      self.low = self.depth
-    }
   }
 }
 
 ///|
 /// The state at the end of the line.
 fn Lexer::finish(self : Lexer, comment~ : Bool, string~ : UInt16) -> State {
-  { comment, string, stack: self.stack, opened: self.depth - self.low, }
+  { comment, string, stack: self.stack, }
 }
 
 ///|
