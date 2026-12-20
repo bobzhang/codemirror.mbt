@@ -5,8 +5,8 @@
 #derive(Eq, Debug)
 pub(all) enum FoldRule {
   /// Bracket pairs, written as their characters in pairs: `"{}[]"` folds
-  /// braces and brackets. Brackets inside comments, strings, regular
-  /// expressions and escapes do not count.
+  /// braces and brackets. Only brackets in punctuation tokens count: not
+  /// those in comments, strings, quoted names or interpolation delimiters.
   Brackets(String)
   /// Block comments between these delimiters; `nested` when a comment can
   /// hold another, so a comment ends where its delimiters balance.

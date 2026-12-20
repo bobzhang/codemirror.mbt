@@ -43,8 +43,9 @@ token types and how each language compares with its CodeMirror 5 mode.
 tokenizer. A language describes what it folds as data on its mode
 (`Mode::with_folding`): bracket pairs (`Brackets("{}[]")`) and block
 comments (`BlockComments("/*", "*/", nested=false)`). The tokenizer built from
-the mode carries them (`Tokenizer::folding`). Brackets inside comments,
-strings, regular expressions and escapes do not count.
+the mode carries them (`Tokenizer::folding`). Only brackets the tokenizer
+marks as punctuation count: not those in comments, strings, quoted names,
+interpolation delimiters or embedded languages.
 
 ```moonbit
 let tokenizer = @languages.tokenizer("go").unwrap()
@@ -73,7 +74,8 @@ line left visible. A host that tokenizes line by line already can feed a
   and `[]`), in SQL (CodeMirror 5 folds only its comments) and in Go, for
   `import (`, `const (`, `var (` and `type (` groups.
 - Block comments fold where the language has them, though CodeMirror 5's
-  mode names none (Scheme's `#| |#`). They nest where the language nests
+  mode names none (Scheme's `#| |#`; `/* */` in ASN.1 and TTCN
+  configuration files; FCL's `(* *)` alongside `/* */`). They nest where the language nests
   them (Rust, Swift, Kotlin, Scala, Dart, D's `/+ +/`, the Lisps, SQL).
   MoonBit has only line comments.
 

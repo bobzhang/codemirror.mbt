@@ -1,4 +1,8 @@
 ///|
+/// What MoonBit folds: brackets (it has only line comments).
+let folding : ReadOnlyArray[@syntax.FoldRule] = [Brackets("{}[]")]
+
+///|
 /// MoonBit as a `Mode[State]`. No MoonBit token survives a line end
 /// (strings, `#|` and `$|` all stop there), so without `resolve` every line
 /// starts in plain code and the state never changes.
@@ -32,7 +36,9 @@ pub fn mode(resolve? : (String) -> @syntax.Tokenizer?) -> @syntax.Mode[State] {
       ) => {
         ignore(lex_line(line, sink))
         state
-      }).with_indenter(indenter())
+      })
+      .with_indenter(indenter())
+      .with_folding(folding)
     Some(resolve) => {
       let languages = Languages::{ resolve, names: Map([]), tokenizers: [], }
       @syntax.Mode::new("moonbit", initial=plain, lookahead=1, tokenize_line=(
@@ -41,8 +47,7 @@ pub fn mode(resolve? : (String) -> @syntax.Tokenizer?) -> @syntax.Mode[State] {
         sink,
       ) => languages.tokenize_line(line, state, sink))
       .with_indenter(indenter())
-      // MoonBit has only line comments.
-      .with_folding([Brackets("{}[]")])
+      .with_folding(folding)
     }
   }
 }

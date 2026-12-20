@@ -15,6 +15,7 @@
 pub fn mode() -> @syntax.Mode[State] {
   @syntax.Mode::new("asn1", initial=Code, tokenize_line~).with_folding([
     Brackets("{}[]"),
+    BlockComments("/*", "*/", nested=false),
   ])
 }
 

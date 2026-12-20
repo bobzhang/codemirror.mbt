@@ -75,39 +75,32 @@ pub fn Builder::new(rules : ReadOnlyArray[@syntax.FoldRule]) -> Builder {
 }
 
 ///|
-/// Whether brackets in a token of type `t` do not count.
-fn quiet(t : @syntax.TokenType) -> Bool {
-  t is (Comment | String | Regexp | Escape)
-}
-
-///|
 /// Feed the next line.
 pub fn Builder::push(self : Builder, facts : @syntax.LineFacts) -> Unit {
   let line = self.line
   self.line += 1
   let text = facts.text
   let tokens = facts.tokens
-  // Brackets outside comments, strings, regular expressions and escapes.
+  // Brackets in punctuation tokens: not in comments, strings, quoted names,
+  // interpolation delimiters or embedded languages (whose tokens `facts`
+  // leaves out).
   if self.pairs.length() > 0 {
-    let mut k = 0
-    for i in 0..<text.length() {
-      while k < tokens.length() && tokens[k].end <= i {
-        k += 1
-      }
-      if k < tokens.length() &&
-        tokens[k].start <= i &&
-        quiet(tokens[k].tag.token_type()) {
-        continue
-      }
-      self.bracket(text[i], Pos::new(line, i))
+    for bracket in facts.structural() {
+      let (at, c) = bracket
+      self.bracket(c, Pos::new(line, at))
     }
   }
   // Block comments: one starts where a comment token starts with its
   // opening delimiter (or where one ends inside a comment token), and ends
-  // at its closing delimiter, or the one that balances it when nested.
+  // at its closing delimiter, or the one that balances it when nested. A
+  // token of another kind ends it unclosed (the tokenizer left it), so it
+  // folds nothing.
   if self.comments.length() > 0 {
     for token in tokens {
-      guard token.tag.token_type() is Comment else { continue }
+      guard token.tag.token_type() is Comment else {
+        self.comment = None
+        continue
+      }
       let mut i = token.start
       let mut may_open = true
       while i < token.end {
@@ -360,6 +353,9 @@ pub fn Folds::lines(
 }
 
 ///|
+/// JavaScript's `\s`, less line terminators.
 fn is_space(c : UInt16) -> Bool {
-  c is (' ' | '\t' | '\u{0B}' | '\u{0C}' | '\u{A0}' | '\u{FEFF}')
+  c is ('\t' | '\u{0B}' | '\u{0C}' | ' ' | '\u{A0}' | '\u{1680}') ||
+  c is ('\u{2000}'..<='\u{200A}') ||
+  c is ('\u{202F}' | '\u{205F}' | '\u{3000}' | '\u{FEFF}')
 }
