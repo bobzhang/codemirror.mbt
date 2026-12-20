@@ -219,6 +219,19 @@ test "the cap keeps the shallowest ranges, then the first" {
 }
 
 ///|
+test "in whole lines: closing brackets before a range's end keep its line" {
+  // `}).c({` closes one call and opens the next: the line stays visible, so
+  // the second call folds too.
+  inspect(
+    lines("a({\n  b\n}).c({\n  d\n})"),
+    content=(
+      #|Brackets 0-1
+      #|Brackets 2-3
+    ),
+  )
+}
+
+///|
 test "in whole lines: a closing bracket starting its line stays visible" {
   inspect(
     lines("{\n  x\n}\n[\n  y]\n/*\n a\n */"),

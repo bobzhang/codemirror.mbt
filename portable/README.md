@@ -74,12 +74,14 @@ object's methods (`fn &Logger::log`), which openseek misses. It leaves out
 openseek's `/* */` handling, since MoonBit has no block comments.
 
 openseek collapses a MoonBit file's top-level ranges when it opens the
-file, so those must stay what its own folds collapse:
-`golden/fold_moonbit_autofold_test.mbt` pins them. On every `.mbt` file
-above, the top-level declarations and comment runs are openseek's outline
-folds (but for trait objects' methods); the other top-level ranges are long
-top-level constructs (tests, tables, calls, bodyless signatures), each one
-range, as openseek's indentation folds collapse them.
+file, so what is at the top level matters: `golden/fold_moonbit_autofold_test.mbt`
+pins it. On every `.mbt` file above, the top-level declarations and comment
+runs are openseek's outline folds (but for trait objects' methods). The
+other top-level ranges are the brackets of long top-level constructs:
+tests, tables, calls and bodyless signatures. openseek's indentation folds
+collapse much the same, though not always the same lines: a test with its
+parameters on several lines folds them and its body apart, and a closing
+`])` folds with the call it ends.
 
 Each language's markers follow its editors' convention: `// #region` in
 JavaScript, `#region` in C# and PowerShell, `#pragma region` in C and C++,
@@ -105,7 +107,8 @@ holds the other. A range lies between its delimiters and spans lines. Past
 `limit` ranges, the shallowest are kept (`total` counts them all), so a
 kept range's enclosing ranges are kept too. `Folds::lines` gives the ranges
 in whole lines, one per start line, with a closing bracket that starts its
-line left visible.
+line left visible, and a line such as `}).filter(x => {` too, where the
+next fold starts.
 
 Embedded languages fold by their own rules: script and style in HTML,
 fenced code in Markdown, and MoonBit's `#|` blocks in another language.

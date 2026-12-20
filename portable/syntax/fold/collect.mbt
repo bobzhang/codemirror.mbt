@@ -628,8 +628,10 @@ pub(all) struct LineRange {
 
 ///|
 /// The ranges in whole lines (`text` gives a line's text). A range ends on
-/// the line before its end when only whitespace precedes its end there (a
-/// closing bracket starting a line stays visible), else on that line.
+/// the line before its end when only whitespace precedes its end there, or,
+/// for brackets and bodies, whitespace and closing brackets: a closing
+/// bracket starting a line stays visible, and so does `}).next(x => {`,
+/// where the next fold starts. Else it ends on that line.
 /// Ranges that would hide nothing, start on a line where an earlier one
 /// starts, or cross an earlier one are left out.
 pub fn Folds::lines(
@@ -640,9 +642,11 @@ pub fn Folds::lines(
   let ends : Array[Int32] = []
   for r in self.ranges {
     let line = text(r.to.line)
+    let closers = r.kind is (Brackets | Declaration)
     let mut code = false
     for i in 0..<r.to.ch.min(line.length()) {
-      if !is_space(line[i]) {
+      let c = line[i]
+      if !(is_space(c) || (closers && c is (')' | ']' | '}'))) {
         code = true
         break
       }

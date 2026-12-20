@@ -107,3 +107,29 @@ test "openseek's auto-fold: what a MoonBit file collapses to on opening" {
     ),
   )
 }
+
+///|
+test "openseek's auto-fold: chained calls fold apart in whole lines" {
+  // openseek folds whole lines: `}).filter(i => {` must stay visible, or
+  // the second call's fold would be lost under the first.
+  let text =
+    #|let opts : Array[Int] = Array::makei(3, i => {
+    #|  let j = i + 1
+    #|  j
+    #|}).filter(i => {
+    #|  let k = i > 1
+    #|  k
+    #|})
+  let lines = @syntax.lines(text)
+  let tokenizer = @languages.tokenizer("moonbit").unwrap()
+  inspect(
+    @fold.collect(tokenizer, text)
+    .lines(n => lines[n])
+    .map(r => "\{r.start}-\{r.end} | \{lines[r.start]}")
+    .join("\n"),
+    content=(
+      #|0-2 | let opts : Array[Int] = Array::makei(3, i => {
+      #|3-5 | }).filter(i => {
+    ),
+  )
+}
