@@ -1,48 +1,54 @@
 // CodeMirror 5's CSS indentation on samples harder than the golden ones,
 // recorded from upstream's css.js (pinned in .repos/codemirror5) with an
-// indent unit of 2 and a tab size of 4. Rows are `empty/actual`, as in
-// golden/indent_cm5_data_test.mbt. Where native answers differently, the
-// difference is listed with its reason; see the README.
+// indent unit of 2 and a tab size of 4, against the rules (rules.mbt).
+// Rows are `empty/actual`, as in golden/indent_cm5_data_test.mbt. Where the
+// rules answer differently, the difference is listed with its reason; see
+// the README. The samples are indented oddly on purpose: rules build on
+// the lines above as written, where upstream counts contexts.
 
 ///|
 /// `empty/actual` rows for `text`, as the golden comparison writes them.
 fn rows(dialect : Dialect, text : String) -> Array[String] {
   let tokenizer = mode(dialect~).tokenizer()
-  guard tokenizer.indentation() is Some(indentation) else { abort("none") }
   let config = @syntax.IndentConfig::new(unit=2, tab_size=4)
   let sink = @syntax.TokenSink::new(Abort)
+  let done : Array[@syntax.Above] = []
   let mut lexical = tokenizer.initial
-  let mut state = indentation.initial(config)
   let rows = []
-  let answer = (indent : @syntax.Indent) => {
-    match indent {
-      Column(n) => n.to_string()
-      Pass => "P"
-      Default => "D"
-      Keep => "K"
+  let answer = (target : StringView) => {
+    let mut k = done.length()
+    let above = Iter(() => {
+      guard k > 0 else { return None }
+      k -= 1
+      Some(done[k])
+    })
+    match tokenizer.indent(target, lexical, above, config) {
+      Some(Column(n)) => n.to_string()
+      Some(Pass) => "P"
+      Some(Default) => "D"
+      Some(Keep) => "K"
+      None => abort("no rules")
     }
   }
   for line in @syntax.lines(text) {
-    let empty = answer(state.suggest(lexical, @syntax.Target::new(""), config))
+    let empty = answer("")
     let target = @syntax.Target::new(line)
     let actual = if target.after.length() == 0 {
       "-"
     } else {
-      answer(state.suggest(lexical, target, config))
+      answer(target.after)
     }
     rows.push("\{empty}/\{actual}")
-    let after = tokenizer.tokenize_line(line, lexical, sink)
-    let facts = @syntax.LineFacts::new(line, sink.tokens(), tab_size=4)
-    state = state.advance(lexical, facts, after, config)
+    done.push({ text: line, from: 0, before: lexical, })
+    lexical = tokenizer.tokenize_line(line, lexical, sink)
     sink.clear()
-    lexical = after
   }
   rows
 }
 
 ///|
-/// Native rows against upstream's, with the intended differences: line
-/// number, native row and reason.
+/// The rules' rows against upstream's, with the intended differences: line
+/// number, the rules' row and reason.
 fn check_against_cm5(
   dialect : Dialect,
   text : String,
@@ -57,8 +63,17 @@ fn check_against_cm5(
     assert_true(expected[line - 1] != row, msg="line \{line} agrees")
     expected[line - 1] = row
   }
+  let lines = @syntax.lines(text)
+  let wrong = StringBuilder()
   for i, row in native {
-    assert_eq(row, expected[i], msg="line \{i + 1}")
+    if row != expected[i] {
+      wrong.write_string(
+        "\{i + 1}: expected \{expected[i]}, rules \{row} | \{lines[i]}\n",
+      )
+    }
+  }
+  if wrong.to_string() != "" {
+    fail(wrong.to_string())
   }
 }
 
@@ -124,7 +139,24 @@ test "CSS indentation against CodeMirror 5" {
       "2/2", "2/2", "4/4", "4/2", "2/0", "0/0", "2/2", "4/4", "4/0", "0/0", "2/2",
       "2/0", "0/0", "0/0", "0/0", "0/-",
     ],
-    [],
+    [
+      (
+        3, "2/2", "a block opened after a prelude continued over lines goes one unit in from where the at-rule started",
+      ),
+      (7, "2/0", "the same block"),
+      (16, "P/P", "a block comment's lines are left as they are"),
+      (21, "2/0", "rules count an attribute selector's `[`"),
+      (
+        26, "2/2", "rules build on `] {` as written, at 2 (re-indented, it goes to 0)",
+      ),
+      (29, "4/4", "rules go back to `b {` as written, at 4"),
+      (30, "4/4", "the same `b {` at 4"),
+      (
+        41, "2/2", "rules build on where `@supports (display:` started, as Prettier does",
+      ),
+      (42, "2/0", "the same"),
+      (47, "2/0", "rules keep a stray `}` where it is"),
+    ],
   )
 }
 
@@ -198,6 +230,10 @@ test "SCSS indentation against CodeMirror 5" {
         34, "4/4", "the same lost block; without it, upstream gives 2, as a value continues only after a property it knows",
       ),
       (35, "2/0", "the same lost block"),
+      (
+        38, "2/2", "rules build on where `@mixin foo($a,` started, not on `$b) {`'s column",
+      ),
+      (39, "2/0", "the same"),
     ],
   )
 }
