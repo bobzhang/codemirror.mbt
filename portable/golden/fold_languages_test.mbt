@@ -177,3 +177,68 @@ test "Python by indentation, as CodeMirror 5 folds it" {
     content="Indentation 0:8-3:12",
   )
 }
+
+///|
+test "indentation skips comment lines, as CodeMirror 5 does" {
+  inspect(
+    ranges("python", "def f():\n    a()\n# disabled\n    b()\n# after"),
+    content="Indentation 0:8-3:7",
+  )
+}
+
+///|
+test "no markers in strings, embedded languages or block comments" {
+  inspect(
+    ranges(
+      "javascript",
+      (
+        #|// #region
+        #|function f() {
+        #|  const s = `
+        #|    // #endregion
+        #|  `;
+        #|}
+        #|// #endregion
+      ),
+    ),
+    content=(
+      #|Region 0:10-6:13
+      #|Brackets 1:14-5:0
+    ),
+  )
+  inspect(
+    ranges(
+      "markdown",
+      (
+        #|## A
+        #|~~~html
+        #|<!-- #region -->
+        #|~~~
+        #|# B
+        #|<!-- #endregion -->
+        #|end
+      ),
+    ),
+    content=(
+      #|Heading 0:4-3:3
+      #|Heading 4:3-6:3
+    ),
+  )
+  inspect(
+    ranges("coffeescript", "###\n# region\n###\nx = 1\n# endregion"),
+    content="BlockComment 0:3-2:0",
+  )
+  inspect(
+    ranges("ruby", "=begin\n# a\n# b\n=end"),
+    content="BlockComment 0:6-3:0",
+  )
+}
+
+///|
+test "a comment run holds only comments" {
+  inspect(ranges("asn1", "-- fields\n-- value -- foo INTEGER"), content="")
+  inspect(
+    ranges("asn1", "-- fields\n-- value -- -- more"),
+    content="LineComments 0:9-1:19",
+  )
+}

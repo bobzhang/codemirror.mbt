@@ -61,10 +61,10 @@ fn first_text(text : StringView) -> Int32 {
 }
 
 ///|
-/// The token that starts at `at`, if any.
-fn token_from(tokens : ArrayView[@syntax.Token], at : Int32) -> @syntax.Token? {
+/// The token that holds offset `at`, if any.
+fn token_at(tokens : ArrayView[@syntax.Token], at : Int32) -> @syntax.Token? {
   for token in tokens {
-    if token.start == at {
+    if token.start <= at && at < token.end {
       return Some(token)
     }
     if token.start > at {
@@ -72,6 +72,31 @@ fn token_from(tokens : ArrayView[@syntax.Token], at : Int32) -> @syntax.Token? {
     }
   }
   None
+}
+
+///|
+/// Whether the line from `at` on holds only comments and spaces.
+fn only_comments(facts : @syntax.LineFacts, at : Int32) -> Bool {
+  let text = facts.text
+  let mut i = at
+  for token in facts.tokens {
+    if token.end <= at {
+      continue
+    }
+    for j in i..<token.start {
+      if !is_space(text[j]) {
+        return false
+      }
+    }
+    guard token.tag.token_type() is Comment else { return false }
+    i = token.end
+  }
+  for j in i..<text.length() {
+    if !is_space(text[j]) {
+      return false
+    }
+  }
+  true
 }
 
 ///|
@@ -110,11 +135,14 @@ fn Builder::line_rules(
   let rules = self.lines
   let text = facts.text
   let at = first_text(text)
-  let first = token_from(facts.tokens, at)
-  let quoted = first is Some(t) && t.tag.token_type() is String
-  // Region markers, on a line of their own that is not in a string.
+  // What the line's text starts in: none for a blank line, or one whose text
+  // an embedded language tokenized.
+  let first = token_at(facts.tokens, at).map(t => t.tag.token_type())
+  let commented = first is Some(Comment)
+  // Region markers: a line of its own, in a comment (or a directive, as
+  // C#'s `#region` is).
   let mut is_marker = false
-  if !in_comment && !quoted {
+  if !in_comment && first is Some(Comment | Meta) {
     for m, markers in rules.regions {
       if marker(text, at, markers.prefix, markers.start) {
         rules.open_regions.push((m, line))
@@ -141,10 +169,7 @@ fn Builder::line_rules(
   }
   // Runs of line comments.
   let mut prefix = None
-  if !in_comment &&
-    !is_marker &&
-    first is Some(t) &&
-    t.tag.token_type() is Comment {
+  if !in_comment && !is_marker && commented && only_comments(facts, at) {
     for comment in rules.comments {
       let (p, docs) = comment
       if starts_with(text, at, p) &&
@@ -164,8 +189,10 @@ fn Builder::line_rules(
       rules.run = next.map(p => (p, line, line))
     }
   }
-  // Indentation.
-  if rules.indentation && !facts.blank {
+  // Indentation, as CodeMirror 5 measures it: blank lines and lines that
+  // start with a comment do not count.
+  let counts = !facts.blank && !commented && !in_comment
+  if rules.indentation && counts {
     while rules.indented.last() is Some((from, indent)) &&
           indent >= facts.indent {
       rules.indented.unsafe_pop() |> ignore
@@ -173,12 +200,12 @@ fn Builder::line_rules(
     }
     rules.indented.push((line, facts.indent))
   }
-  if !facts.blank {
+  if counts {
     rules.last_text = line
   }
   // Headings.
   if rules.headings {
-    let heading = first is Some(t) && at == 0 && t.tag.token_type() is Heading
+    let heading = at == 0 && first is Some(Heading)
     let mut hashes = 0
     while heading && hashes < text.length() && text[hashes] == '#' {
       hashes += 1

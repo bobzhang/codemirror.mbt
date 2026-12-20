@@ -18,6 +18,7 @@ pub fn mode() -> @syntax.Mode[State] {
     BlockComments("/*", "*/", nested=false),
     LineComments("//", docs=None),
     Regions(prefix="//", start="region", end="endregion"),
+    Regions(prefix="//", start="#region", end="#endregion"),
   ])
 }
 

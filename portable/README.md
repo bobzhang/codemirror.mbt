@@ -51,8 +51,9 @@ tokenizer. A language describes what it folds as data on its mode
 - `Regions(prefix="//", start="#region", end="#endregion")`: regions
   between marker comments. Where a region crosses another range, the
   region wins.
-- `Indentation`: a line folds the deeper and blank lines after it, as
-  CodeMirror 5's indent fold does (Python, YAML, CoffeeScript, Ruby).
+- `Indentation`: a line folds the deeper lines after it, as CodeMirror
+  5's indent fold does (Python, YAML, CoffeeScript, Ruby); blank lines and
+  lines that start with a comment do not count.
 - `Headings`: Markdown sections, as CodeMirror 5's Markdown fold finds
   them.
 
@@ -96,7 +97,8 @@ line left visible. A host that tokenizes line by line already can feed a
 - LiveScript, which shares CoffeeScript's mode, folds by indentation;
   CodeMirror 5 does not fold it.
 - Block comments fold where the language has them, though CodeMirror 5's
-  mode names none (Scheme's `#| |#`; `/* */` in ASN.1 and TTCN
+  mode names none (Scheme's `#| |#`; Ruby's `=begin` and `=end`;
+  CoffeeScript's `###` and LiveScript's `/* */`; `/* */` in ASN.1 and TTCN
   configuration files; FCL's `(* *)` alongside `/* */`). They nest where the language nests
   them (Rust, Swift, Kotlin, Scala, Dart, D's `/+ +/`, the Lisps, SQL).
   MoonBit has only line comments.
