@@ -6,6 +6,8 @@
 fn rules() -> @syntax.IndentRules[State] {
   @syntax.IndentRules::new(
     continuing=state => state.stack is More(Value | Prelude, ..),
+    // `@media a and` / `(b) {`: the block is the at-rule's.
+    statement_blocks=true,
     literal=state => {
       if state.comment || state.string != 0 {
         Some(Pass)

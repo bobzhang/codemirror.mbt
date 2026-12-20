@@ -244,7 +244,7 @@ test "indent-compare/ceylon" (it : @test.Test) {
 }
 
 ///|
-test "indent-compare/go" (it : @test.Test) {
+test "indent-rules/go" (it : @test.Test) {
   check_indentation(it, "go")
 }
 
