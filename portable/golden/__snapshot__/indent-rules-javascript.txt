@@ -1,0 +1,4 @@
+javascript: 414 of 418 answers agree
+45: cm5 4/4, native 4/6 |       .filter(dt => /fail|error/.test(dt.className)).map(dt => dt.textContent)
+62: cm5 0/0, native 0/2 |   .filter(file => file.endsWith(".js")).sort().map(file => "portable_modes/" + file)
+128: cm5 38/38, native 4/4 |     CodeMirror.getMode({}, "brainfuck"))
