@@ -3,13 +3,17 @@ extern "js" fn regexp_test(source : String, text : String) -> Bool =
   #|(source, text) => new RegExp(source).test(text)
 
 ///|
-test "electric input agrees with upstream's regular expressions" {
+test "electric input agrees with its regular expression" {
   let samples = [
-    "", "{", "}", "{}", "  }", "\t{}", "{ }", "}}", "x}", "case 1:", "  case x: y:",
+    "", "{", "}", "{}", "  }", "\t{", "{ }", "}}", "x}", "case 1:", "  case x: y:",
     "case :", "case:", "case 1", "  case \"a\":", "casex 1:", "default:", "  default:",
     "default :", "defaults:", "\u{A0}case 1:", "case 1\u{2028}:", "\u{2028}}", "case 1:\n",
-    "\ncase 1:",
+    "\ncase 1:", "\u{3000}{", "]", "  )", "x)", ".", "  ..", "  ...", "?", "  ?.",
+    ":", "a:", ".x", "case 0 ->", "  case x =>", "case ->", "case =>", "case 1 >",
+    "default ->", "default->", "  public:", "private:", "protected :", "public",
   ]
+  // The closers, `{`, labels and the starts of continued lines.
+  let upstream = "^\\s*(?:case .*?(?::|->|=>)|default:|default ->|public:|protected:|private:|\\{|\\}|\\]|\\)|\\.|\\.\\.|\\.\\.\\.|\\?|:)$"
   for
     dialect in [
       @clike.C,
@@ -28,16 +32,11 @@ test "electric input agrees with upstream's regular expressions" {
     ] {
     let electric = @clike.mode(dialect)
       .tokenizer()
-      .indentation()
+      .indent_rules()
       .unwrap()
       .electric()
     assert_eq(electric.chars(), "")
     let source = electric.regexp_source().unwrap()
-    // clike.js's `electricInput`, which depends on `indentSwitch`.
-    let upstream = match dialect {
-      Kotlin | Scala | Glsl | Ceylon => "^\\s*[{}]$"
-      _ => "^\\s*(?:case .*?:|default:|\\{\\}?|\\})$"
-    }
     for sample in samples {
       let expected = regexp_test(upstream, sample)
       assert_eq(electric.matches(sample), expected, msg=sample.escape())

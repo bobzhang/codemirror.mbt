@@ -1,0 +1,2 @@
+objective-c: 44 of 46 answers agree
+4: cm5 P/P, native 0/0 | @property (nonatomic, copy) NSString *name;
