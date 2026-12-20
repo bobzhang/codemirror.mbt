@@ -7,7 +7,7 @@ struct Doc {
   lines : Array[String]
   tokens : Array[Array[@cm5.Token]]
   mode : @cm5.ModeInfo
-  folded : Array[@cm5.Pos]
+  folded : Array[@fold.Pos]
 }
 
 ///|
@@ -190,6 +190,6 @@ fn range(r : @cm5.Range?) -> String {
 }
 
 ///|
-fn p(line : Int32, ch : Int32) -> @cm5.Pos {
-  @cm5.Pos::new(line, ch)
+fn p(line : Int32, ch : Int32) -> @fold.Pos {
+  @fold.Pos::new(line, ch)
 }

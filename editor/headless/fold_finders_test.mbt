@@ -16,8 +16,8 @@ fn range(r : @cm5.Range?) -> String {
 }
 
 ///|
-fn p(line : Int32, ch : Int32) -> @cm5.Pos {
-  @cm5.Pos::new(line, ch)
+fn p(line : Int32, ch : Int32) -> @fold.Pos {
+  @fold.Pos::new(line, ch)
 }
 
 ///|

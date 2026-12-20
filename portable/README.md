@@ -44,7 +44,8 @@ finders (`brace_finder`, `brace_paren_finder`, `import_finder`,
 `include_finder`, `comment_finder`, `indent_finder`, `markdown_finder`,
 `auto_finder`) and how `foldCode` picks a range (`find_fold`). An editor
 gives its lines, token styles and mode through the `Source` trait and its
-folds through `Folds`; marking the fold is the editor's.
+folds through `Folds`; marking the fold is the editor's. Positions
+(`syntax/fold`'s `Pos`) are 0-based lines and UTF-16 offsets.
 
 ## The CodeMirror 5 modes
 

@@ -4,17 +4,7 @@
 // a fold's mark and widget is the editor's.
 
 ///|
-/// A position: a line and a UTF-16 offset in it.
-#derive(Eq, Compare, Hash, Debug)
-pub(all) struct Pos {
-  line : Int32
-  ch : Int32
-}
-
-///|
-pub fn Pos::new(line : Int32, ch : Int32) -> Pos {
-  { line, ch, }
-}
+using @fold {type Pos}
 
 ///|
 /// A foldable range: the text from `from` to `to` is what a fold hides.

@@ -3,13 +3,13 @@
 // text.
 
 ///|
-fn sel_pos(pos : @cm5.Pos) -> @selection.Pos {
+fn sel_pos(pos : @fold.Pos) -> @selection.Pos {
   @selection.Pos::new(pos.line, pos.ch)
 }
 
 ///|
-fn fold_pos(pos : @selection.Pos) -> @cm5.Pos {
-  @cm5.Pos::new(pos.line, pos.ch)
+fn fold_pos(pos : @selection.Pos) -> @fold.Pos {
+  @fold.Pos::new(pos.line, pos.ch)
 }
 
 ///|
@@ -184,7 +184,7 @@ pub fn Editor::fold_mark(self : Editor, line : Int32) -> FoldMark {
   let can = match self.foldable.get(line) {
     Some(b) => b
     None => {
-      let b = @cm5.auto_finder(self, @cm5.Pos::new(line, 0)) is Some(_)
+      let b = @cm5.auto_finder(self, @fold.Pos::new(line, 0)) is Some(_)
       self.foldable[line] = b
       b
     }

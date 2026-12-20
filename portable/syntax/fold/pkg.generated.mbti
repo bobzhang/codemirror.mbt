@@ -1,0 +1,22 @@
+// Generated file, DON'T EDIT IT
+package "bobzhang/codemirror-lang/syntax/fold"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+#derive(Compare, Eq, Hash, @debug.Debug)
+pub(all) struct Pos {
+  line : Int32
+  ch : Int32
+}
+pub fn Pos::new(Int32, Int32) -> Self
+
+// Type aliases
+
+// Traits

@@ -2,35 +2,36 @@
 package "bobzhang/codemirror-lang/syntax/fold/cm5"
 
 import {
+  "bobzhang/codemirror-lang/syntax/fold",
   "moonbitlang/core/debug",
 }
 
 // Values
-pub fn auto_finder(&Source, Pos) -> Range?
+pub fn auto_finder(&Source, @fold.Pos) -> Range?
 
-pub fn brace_finder(&Source, Pos) -> Range?
+pub fn brace_finder(&Source, @fold.Pos) -> Range?
 
-pub fn brace_paren_finder(&Source, Pos) -> Range?
+pub fn brace_paren_finder(&Source, @fold.Pos) -> Range?
 
-pub fn bracket_folding(Array[(String, String)]) -> (&Source, Pos) -> Range?
+pub fn bracket_folding(Array[(String, String)]) -> (&Source, @fold.Pos) -> Range?
 
-pub fn combine(Array[(&Source, Pos) -> Range?]) -> (&Source, Pos) -> Range?
+pub fn combine(Array[(&Source, @fold.Pos) -> Range?]) -> (&Source, @fold.Pos) -> Range?
 
-pub fn comment_finder(&Source, Pos) -> Range?
+pub fn comment_finder(&Source, @fold.Pos) -> Range?
 
-pub fn find_fold(&Source, &Folds, Pos, (&Source, Pos) -> Range?, min_fold_size? : Int32, scan_up? : Bool, force? : FoldForce) -> Range?
+pub fn find_fold(&Source, &Folds, @fold.Pos, (&Source, @fold.Pos) -> Range?, min_fold_size? : Int32, scan_up? : Bool, force? : FoldForce) -> Range?
 
-pub fn finder_named(String) -> ((&Source, Pos) -> Range?)?
+pub fn finder_named(String) -> ((&Source, @fold.Pos) -> Range?)?
 
-pub fn import_finder(&Source, Pos) -> Range?
+pub fn import_finder(&Source, @fold.Pos) -> Range?
 
-pub fn include_finder(&Source, Pos) -> Range?
+pub fn include_finder(&Source, @fold.Pos) -> Range?
 
-pub fn indent_finder(&Source, Pos) -> Range?
+pub fn indent_finder(&Source, @fold.Pos) -> Range?
 
-pub fn markdown_finder(&Source, Pos) -> Range?
+pub fn markdown_finder(&Source, @fold.Pos) -> Range?
 
-pub fn mode_helpers(&Source, Pos) -> Array[String]
+pub fn mode_helpers(&Source, @fold.Pos) -> Array[String]
 
 // Errors
 
@@ -49,17 +50,10 @@ pub(all) struct ModeInfo {
   block_comment : (String, String)?
 }
 
-#derive(Compare, Eq, Hash, @debug.Debug)
-pub(all) struct Pos {
-  line : Int32
-  ch : Int32
-}
-pub fn Pos::new(Int32, Int32) -> Self
-
 #derive(Eq, @debug.Debug)
 pub(all) struct Range {
-  from : Pos
-  to : Pos
+  from : @fold.Pos
+  to : @fold.Pos
 }
 
 #derive(Eq, @debug.Debug)
@@ -71,12 +65,12 @@ pub(all) struct Token {
 }
 
 // Type aliases
-pub type Finder = (&Source, Pos) -> Range?
+pub type Finder = (&Source, @fold.Pos) -> Range?
 
 // Traits
 pub(open) trait Folds {
-  fn folded(Self, Pos) -> Bool
-  fn unfold(Self, Pos) -> Unit
+  fn folded(Self, @fold.Pos) -> Bool
+  fn unfold(Self, @fold.Pos) -> Unit
 }
 
 pub(open) trait Source {
@@ -84,7 +78,7 @@ pub(open) trait Source {
   fn last_line(Self) -> Int32
   fn line(Self, Int32) -> String?
   fn tab_size(Self) -> Int32
-  fn token_style(Self, Pos) -> String?
-  fn token(Self, Pos) -> Token
-  fn mode(Self, Pos) -> ModeInfo
+  fn token_style(Self, @fold.Pos) -> String?
+  fn token(Self, @fold.Pos) -> Token
+  fn mode(Self, @fold.Pos) -> ModeInfo
 }

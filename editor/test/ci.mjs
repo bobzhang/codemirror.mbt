@@ -19,7 +19,8 @@ import { checkPagesDemo } from "./pages.test.mjs"
 // The test pages load the debug bundle; build it, so they never run a stale one.
 execFileSync("moon", ["build", "--target", "js"], { stdio: "inherit" })
 execFileSync("./site/build.sh", { stdio: "inherit" })
-const port = 8765
+// PORT picks another port when 8765 is taken.
+const port = Number(process.env.PORT || 8765)
 const base = `http://localhost:${port}/test/`
 const server = spawn("python3", ["-m", "http.server", String(port)], { stdio: "ignore" })
 const sleep = ms => new Promise(r => setTimeout(r, ms))
