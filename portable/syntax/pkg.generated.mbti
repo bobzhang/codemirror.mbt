@@ -51,6 +51,12 @@ pub fn Electric::none() -> Self
 pub fn Electric::regexp_source(Self) -> String?
 pub fn Electric::triggered_by(Self, StringView) -> Bool
 
+#derive(Eq, @debug.Debug)
+pub(all) enum FoldRule {
+  Brackets(String)
+  BlockComments(String, String, nested~ : Bool)
+}
+
 #derive(Eq, Hash, @debug.Debug)
 pub struct Frame[K] {
   kind : K
@@ -138,8 +144,10 @@ pub struct Mode[S] {
   tokenize_line : (StringView, S, TokenSink) -> S
   // private fields
 }
+pub fn[S] Mode::folding(Self[S]) -> ReadOnlyArray[FoldRule]
 pub fn[S] Mode::new(String, initial~ : S, lookahead? : Int32, tokenize_line~ : (StringView, S, TokenSink) -> S) -> Self[S]
 pub fn[S : Eq + Hash] Mode::tokenizer(Self[S]) -> Tokenizer
+pub fn[S] Mode::with_folding(Self[S], ReadOnlyArray[FoldRule]) -> Self[S]
 pub fn[S] Mode::with_indent_rules(Self[S], IndentRules[S]) -> Self[S]
 pub fn[S, I] Mode::with_indenter(Self[S], Indenter[S, I]) -> Self[S]
 
@@ -241,6 +249,7 @@ pub struct Tokenizer {
   initial : TokenizerState
   // private fields
 }
+pub fn Tokenizer::folding(Self) -> ReadOnlyArray[FoldRule]
 pub fn Tokenizer::indent(Self, StringView, TokenizerState, Iter[Above], IndentConfig) -> Indent?
 pub fn Tokenizer::indent_rules(Self) -> IndentRules[TokenizerState]?
 pub fn Tokenizer::indentation(Self) -> Indentation?

@@ -13,7 +13,7 @@ pub fn mode() -> @syntax.Mode[State] {
     "clojure",
     initial={ context: Code, parameters: false, },
     tokenize_line~,
-  )
+  ).with_folding([Brackets("(){}[]")])
 }
 
 ///|

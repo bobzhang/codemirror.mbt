@@ -1,0 +1,361 @@
+// The whole-document fold pass: every range a document can fold, from one
+// pass of its tokenizer, as the language's fold rules
+// (`@syntax.Tokenizer::folding`) describe them.
+
+///|
+/// What a range folds.
+#derive(Eq, Compare, Hash, Debug)
+pub(all) enum Kind {
+  /// The text between a pair of brackets.
+  Brackets
+  /// The text of a block comment, between its delimiters.
+  BlockComment
+}
+
+///|
+/// A foldable range: folding it hides the text from `from` to `to`, which
+/// are on different lines. For brackets and block comments, the range lies
+/// between the delimiters, as CodeMirror 5's finders give it.
+#derive(Eq, Debug)
+pub(all) struct Range {
+  kind : Kind
+  from : Pos
+  to : Pos
+}
+
+///|
+/// The fold ranges of a document, sorted by where they start (the outer
+/// one first when two start together) and properly nested: two ranges are
+/// disjoint, or one contains the other.
+pub struct Folds {
+  ranges : Array[Range]
+  /// How many ranges were found before the cap (`collect`'s `limit`).
+  total : Int32
+}
+
+///|
+/// Builds the fold ranges of a document fed to it line by line, as a
+/// highlighter tokenizes it: `push` each line's facts, then `finish`.
+pub struct Builder {
+  priv pairs : Array[(UInt16, UInt16)]
+  priv comments : Array[Comment]
+  priv mut line : Int32
+  /// The open brackets: which pair, and where.
+  priv open : Array[(Int32, Pos)]
+  /// The open block comment: which, how deeply nested, and where its text
+  /// starts.
+  priv mut comment : (Comment, Int32, Pos)?
+  priv found : Array[Range]
+}
+
+///|
+/// A builder for a language with `rules` (`@syntax.Tokenizer::folding`).
+pub fn Builder::new(rules : ReadOnlyArray[@syntax.FoldRule]) -> Builder {
+  let pairs = []
+  let comments = []
+  for rule in rules {
+    match rule {
+      Brackets(chars) => {
+        guard chars.length() % 2 == 0 else {
+          abort("bracket pairs need an even number of characters: \{chars}")
+        }
+        for i = 0; i < chars.length(); i = i + 2 {
+          pairs.push((chars[i], chars[i + 1]))
+        }
+      }
+      BlockComments(start, end, nested~) => {
+        guard start != "" && end != "" else {
+          abort("empty block comment delimiter")
+        }
+        comments.push({ start, end, nested, })
+      }
+    }
+  }
+  { pairs, comments, line: 0, open: [], comment: None, found: [], }
+}
+
+///|
+/// Feed the next line.
+pub fn Builder::push(self : Builder, facts : @syntax.LineFacts) -> Unit {
+  let line = self.line
+  self.line += 1
+  let text = facts.text
+  let tokens = facts.tokens
+  // Brackets in punctuation tokens: not in comments, strings, quoted names,
+  // interpolation delimiters or embedded languages (whose tokens `facts`
+  // leaves out).
+  if self.pairs.length() > 0 {
+    for bracket in facts.structural() {
+      let (at, c) = bracket
+      self.bracket(c, Pos::new(line, at))
+    }
+  }
+  // Block comments: one starts where a comment token starts with its
+  // opening delimiter (or where one ends inside a comment token), and ends
+  // at its closing delimiter, or the one that balances it when nested. A
+  // token of another kind ends it unclosed (the tokenizer left it), so it
+  // folds nothing.
+  if self.comments.length() > 0 {
+    for token in tokens {
+      guard token.tag.token_type() is Comment else {
+        self.comment = None
+        continue
+      }
+      let mut i = token.start
+      let mut may_open = true
+      while i < token.end {
+        match self.comment {
+          None => {
+            guard may_open && self.opening(text, i) is Some(c) else { break }
+            i += c.start.length()
+            self.comment = Some((c, 1, Pos::new(line, i)))
+          }
+          Some((c, depth, from)) =>
+            if c.nested && starts_with(text, i, c.start) {
+              self.comment = Some((c, depth + 1, from))
+              i += c.start.length()
+            } else if starts_with(text, i, c.end) {
+              if depth > 1 {
+                self.comment = Some((c, depth - 1, from))
+              } else {
+                if line > from.line {
+                  self.found.push({
+                    kind: BlockComment,
+                    from,
+                    to: Pos::new(line, i),
+                  })
+                }
+                self.comment = None
+                may_open = true
+              }
+              i += c.end.length()
+              continue
+            } else {
+              i += 1
+            }
+        }
+        may_open = false
+      }
+    }
+  }
+}
+
+///|
+/// A block comment's delimiters.
+priv struct Comment {
+  start : String
+  end : String
+  nested : Bool
+}
+
+///|
+/// The block comment whose opening delimiter is at `at`, if any.
+fn Builder::opening(self : Builder, text : StringView, at : Int32) -> Comment? {
+  for c in self.comments {
+    if starts_with(text, at, c.start) {
+      return Some(c)
+    }
+  }
+  None
+}
+
+///|
+/// Whether `text` has `prefix` at offset `at`.
+fn starts_with(text : StringView, at : Int32, prefix : String) -> Bool {
+  if at < 0 || at + prefix.length() > text.length() {
+    return false
+  }
+  for j in 0..<prefix.length() {
+    if text[at + j] != prefix[j] {
+      return false
+    }
+  }
+  true
+}
+
+///|
+/// A character outside comments and strings at `at`: an opening bracket
+/// opens; a closing one closes the innermost open bracket of its pair,
+/// dropping any opened after it, or is ignored when none is open.
+fn Builder::bracket(self : Builder, c : UInt16, at : Pos) -> Unit {
+  for p, pair in self.pairs {
+    if c == pair.0 {
+      self.open.push((p, at))
+      return
+    }
+    if c == pair.1 {
+      for k = self.open.length() - 1; k >= 0; k = k - 1 {
+        let (q, from) = self.open[k]
+        if q == p {
+          self.open.truncate(k)
+          if at.line > from.line {
+            self.found.push({
+              kind: Brackets,
+              from: Pos::new(from.line, from.ch + 1),
+              to: at,
+            })
+          }
+          return
+        }
+      }
+      return
+    }
+  }
+}
+
+///|
+/// The document's fold ranges, at most `limit` of them: past it, the
+/// shallowest are kept (then the first), so a kept range's ancestors are
+/// kept too. Brackets and comments still open at the end fold nothing.
+pub fn Builder::finish(self : Builder, limit~ : Int32 = 5000) -> Folds {
+  let ranges = nest(self.found)
+  let total = ranges.length()
+  guard total > limit else { return { ranges, total, } }
+  let depth = depths(ranges)
+  let order = Array::makei(total, i => i)
+  order.sort_by((a, b) => {
+    match depth[a].compare(depth[b]) {
+      0 => a.compare(b)
+      c => c
+    }
+  })
+  let keep = order[:limit.max(0)].to_owned()
+  keep.sort()
+  { ranges: keep.map(i => ranges[i]), total, }
+}
+
+///|
+/// `ranges` sorted by start (the longer first when two start together),
+/// without duplicates, and without any that crosses one that starts before
+/// it.
+fn nest(ranges : Array[Range]) -> Array[Range] {
+  let sorted = ranges.copy()
+  sorted.sort_by((a, b) => {
+    match Compare::compare(a.from, b.from) {
+      0 => Compare::compare(b.to, a.to)
+      c => c
+    }
+  })
+  let out : Array[Range] = []
+  // The ends of the open ranges, outermost first.
+  let ends : Array[Pos] = []
+  for r in sorted {
+    while ends.last() is Some(end) && end <= r.from {
+      ends.unsafe_pop() |> ignore
+    }
+    if out.last() is Some(last) && last.from == r.from && last.to == r.to {
+      continue
+    }
+    match ends.last() {
+      Some(end) if r.to > end => continue
+      _ => ()
+    }
+    out.push(r)
+    ends.push(r.to)
+  }
+  out
+}
+
+///|
+/// How many ranges contain each of `ranges` (sorted and nested).
+fn depths(ranges : Array[Range]) -> Array[Int32] {
+  let ends : Array[Pos] = []
+  ranges.map(r => {
+    while ends.last() is Some(end) && end <= r.from {
+      ends.unsafe_pop() |> ignore
+    }
+    let depth = ends.length()
+    ends.push(r.to)
+    depth
+  })
+}
+
+///|
+/// The fold ranges of a document, `text`, tokenized with `tokenizer` (and
+/// its fold rules). At most `limit` ranges are kept: see `Builder::finish`.
+pub fn collect(
+  tokenizer : @syntax.Tokenizer,
+  text : String,
+  limit~ : Int32 = 5000,
+) -> Folds {
+  let lines = @syntax.lines(text)
+  let builder = Builder::new(tokenizer.folding())
+  let mut current = 0
+  let sink = @syntax.TokenSink::new(Repair, next_line=n => {
+    lines.get(current + n)
+  })
+  let mut state = tokenizer.initial
+  for i, line in lines {
+    current = i
+    state = tokenizer.tokenize_line(line, state, sink)
+    builder.push(
+      @syntax.LineFacts::new(
+        line,
+        sink.tokens(),
+        tab_size=4, // indentation is not read
+        embedded=sink.embedded(),
+      ),
+    )
+    sink.clear()
+  }
+  builder.finish(limit~)
+}
+
+///|
+/// A fold in whole lines, as an editor that folds lines shows it: line
+/// `start` stays visible, and the lines after it, through `end`, are
+/// hidden.
+#derive(Eq, Debug)
+pub(all) struct LineRange {
+  kind : Kind
+  start : Int32
+  end : Int32
+}
+
+///|
+/// The ranges in whole lines (`text` gives a line's text). A range ends on
+/// the line before its end when only whitespace precedes its end there (a
+/// closing bracket starting a line stays visible), else on that line.
+/// Ranges that would hide nothing, start on a line where an earlier one
+/// starts, or cross an earlier one are left out.
+pub fn Folds::lines(
+  self : Folds,
+  text : (Int32) -> StringView,
+) -> Array[LineRange] {
+  let out : Array[LineRange] = []
+  let ends : Array[Int32] = []
+  for r in self.ranges {
+    let line = text(r.to.line)
+    let mut code = false
+    for i in 0..<r.to.ch.min(line.length()) {
+      if !is_space(line[i]) {
+        code = true
+        break
+      }
+    }
+    let end = if code { r.to.line } else { r.to.line - 1 }
+    let start = r.from.line
+    guard end > start else { continue }
+    while ends.last() is Some(e) && e < start {
+      ends.unsafe_pop() |> ignore
+    }
+    if out.last() is Some(last) && last.start == start {
+      continue
+    }
+    match ends.last() {
+      Some(e) if end > e => continue
+      _ => ()
+    }
+    out.push({ kind: r.kind, start, end, })
+    ends.push(end)
+  }
+  out
+}
+
+///|
+/// JavaScript's `\s`, less line terminators.
+fn is_space(c : UInt16) -> Bool {
+  c is ('\t' | '\u{0B}' | '\u{0C}' | ' ' | '\u{A0}' | '\u{1680}') ||
+  c is ('\u{2000}'..<='\u{200A}') ||
+  c is ('\u{202F}' | '\u{205F}' | '\u{3000}' | '\u{FEFF}')
+}

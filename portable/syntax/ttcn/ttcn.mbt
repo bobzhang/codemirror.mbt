@@ -9,7 +9,10 @@
 /// or altstep, a type after `type` and its kind, a variable, constant,
 /// template or timer after its type, and a module.
 pub fn mode() -> @syntax.Mode[State] {
-  @syntax.Mode::new("ttcn", initial=Code, tokenize_line~)
+  @syntax.Mode::new("ttcn", initial=Code, tokenize_line~).with_folding([
+    Brackets("{}[]"),
+    BlockComments("/*", "*/", nested=false),
+  ])
 }
 
 ///|

@@ -11,7 +11,10 @@
 /// `&rest` and its kin are keywords, `#'f` names a function, `#\c` is a
 /// character and `#+feature` is meta.
 pub fn mode() -> @syntax.Mode[State] {
-  @syntax.Mode::new("commonlisp", initial=Code, tokenize_line~)
+  @syntax.Mode::new("commonlisp", initial=Code, tokenize_line~).with_folding([
+    Brackets("(){}[]"),
+    BlockComments("#|", "|#", nested=true),
+  ])
 }
 
 ///|

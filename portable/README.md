@@ -39,6 +39,46 @@ token types and how each language compares with its CodeMirror 5 mode.
 
 ## Code folding
 
+`syntax/fold` finds every range a document can fold in one pass of its
+tokenizer. A language describes what it folds as data on its mode
+(`Mode::with_folding`): bracket pairs (`Brackets("{}[]")`) and block
+comments (`BlockComments("/*", "*/", nested=false)`). The tokenizer built from
+the mode carries them (`Tokenizer::folding`). Only brackets the tokenizer
+marks as punctuation count: not those in comments, strings, quoted names,
+interpolation delimiters or embedded languages.
+
+```moonbit
+let tokenizer = @languages.tokenizer("go").unwrap()
+let folds = @fold.collect(tokenizer, text) // at most 5000 ranges
+for range in folds.ranges {
+  // range.kind: Brackets or BlockComment; range.from, range.to: @fold.Pos
+}
+let source = @syntax.lines(text)
+let lines = folds.lines(n => source[n]) // for a line-folding gutter
+```
+
+`ranges` are sorted by start and nested: two ranges are disjoint, or one
+holds the other. A range lies between its delimiters and spans lines. Past
+`limit` ranges, the shallowest are kept (`total` counts them all), so a
+kept range's enclosing ranges are kept too. `Folds::lines` gives the ranges
+in whole lines, one per start line, with a closing bracket that starts its
+line left visible. A host that tokenizes line by line already can feed a
+`Builder` instead.
+
+`golden/__snapshot__/fold-compare.txt` compares the ranges with CodeMirror
+5's fold gutter on the golden samples. The differences are deliberate:
+
+- CodeMirror 5 also folds within a line (a one-line `/* */` comment, a
+  single `#include` or `import`). The pass only gives ranges that span lines.
+- Parentheses fold in the Lisps (Clojure's CodeMirror 5 mode folds only `{}`
+  and `[]`), in SQL (CodeMirror 5 folds only its comments) and in Go, for
+  `import (`, `const (`, `var (` and `type (` groups.
+- Block comments fold where the language has them, though CodeMirror 5's
+  mode names none (Scheme's `#| |#`; `/* */` in ASN.1 and TTCN
+  configuration files; FCL's `(* *)` alongside `/* */`). They nest where the language nests
+  them (Rust, Swift, Kotlin, Scala, Dart, D's `/+ +/`, the Lisps, SQL).
+  MoonBit has only line comments.
+
 `syntax/fold/cm5` is CodeMirror 5's fold addon without the editor: its range
 finders (`brace_finder`, `brace_paren_finder`, `import_finder`,
 `include_finder`, `comment_finder`, `indent_finder`, `markdown_finder`,

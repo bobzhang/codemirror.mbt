@@ -10,7 +10,10 @@
 /// capitalized names, a name followed by a field name, and the names in an
 /// `rpc`'s parentheses or a `map<...>`.
 pub fn mode() -> @syntax.Mode[State] {
-  @syntax.Mode::new("protobuf", initial=Code, tokenize_line~)
+  @syntax.Mode::new("protobuf", initial=Code, tokenize_line~).with_folding([
+    Brackets("{}[]"),
+    BlockComments("/*", "*/", nested=false),
+  ])
 }
 
 ///|

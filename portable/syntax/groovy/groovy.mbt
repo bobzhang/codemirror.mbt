@@ -13,7 +13,10 @@
 /// after `def`, `var`, a type or `class`-like keywords is a declaration.
 /// `/` starts a slashy string only where an operand is expected.
 pub fn mode() -> @syntax.Mode[State] {
-  @syntax.Mode::new("groovy", initial=Code, tokenize_line~)
+  @syntax.Mode::new("groovy", initial=Code, tokenize_line~).with_folding([
+    Brackets("{}[]"),
+    BlockComments("/*", "*/", nested=false),
+  ])
 }
 
 ///|
