@@ -81,8 +81,21 @@ holds the other. A range lies between its delimiters and spans lines. Past
 `limit` ranges, the shallowest are kept (`total` counts them all), so a
 kept range's enclosing ranges are kept too. `Folds::lines` gives the ranges
 in whole lines, one per start line, with a closing bracket that starts its
-line left visible. A host that tokenizes line by line already can feed a
-`Builder` instead.
+line left visible.
+
+Embedded languages fold by their own rules: script and style in HTML,
+fenced code in Markdown, and MoonBit's `#|` blocks in another language.
+Their ranges are in the document's own offsets, past whatever the host
+strips before tokenizing them (a `#|` prefix, a fence's indentation). The
+sink tells the pass where each piece of embedded text lies
+(`TokenSink::embeddings`). A block that runs to the end of its line goes on
+in the next line's first piece in the same language (across a blank line a
+host skips, too); every other piece starts a block, and blocks fold apart.
+
+A host that tokenizes line by line already can feed a `Builder` instead:
+`builder.push(line, sink)` after each line, before the sink is cleared, then
+`builder.finish()`. For folds in embedded languages, make the sink with
+`TokenSink::new(.., embeddings=true)`.
 
 `golden/__snapshot__/fold-compare.txt` compares the ranges with CodeMirror
 5's fold gutter on the golden samples. The differences are deliberate:
@@ -96,6 +109,8 @@ line left visible. A host that tokenizes line by line already can feed a
   the comparison leaves them out.
 - LiveScript, which shares CoffeeScript's mode, folds by indentation;
   CodeMirror 5 does not fold it.
+- Code in a Markdown fence folds by its language's rules; CodeMirror 5's
+  Markdown fold only folds sections.
 - Block comments fold where the language has them, though CodeMirror 5's
   mode names none (Scheme's `#| |#`; Ruby's `=begin` and `=end`;
   CoffeeScript's `###` and LiveScript's `/* */`; `/* */` in ASN.1 and TTCN
