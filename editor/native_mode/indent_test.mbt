@@ -330,7 +330,13 @@ test "CSS: re-indenting, Enter and an electric brace" {
     ),
   )
   let mode = doc.get_mode()
-  assert_eq(mode.electric_chars, Some("}"))
+  // `{` and every closer, alone on a line, where CodeMirror 5 re-indents
+  // on any `}`.
+  assert_true(mode.electric_chars is None)
+  let input = mode.electric_input.unwrap()
+  assert_eq(["  {", "  }", "  )", "a {", "a }"].map(s => input.matches(s)), [
+    true, true, true, false, false,
+  ])
   // Enter between braces opens an indented line and dedents the brace.
   let doc = css("a {}")
   doc.replace_range("\n\n", @selection.Pos::new(0, 3))
