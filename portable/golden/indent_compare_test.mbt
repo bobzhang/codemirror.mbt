@@ -249,7 +249,7 @@ test "indent-rules/go" (it : @test.Test) {
 }
 
 ///|
-test "indent-compare/moonbit" (it : @test.Test) {
+test "indent-rules/moonbit" (it : @test.Test) {
   check_indentation(it, "moonbit")
 }
 

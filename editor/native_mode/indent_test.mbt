@@ -560,8 +560,9 @@ test "MoonBit: re-indenting, Enter and an electric brace" {
     ),
   )
   // Values and arm bodies on their own lines go one unit in, a `#|` block
-  // moves as a whole with the text after its markers untouched, and a
-  // condition's `{` belongs to the `if`.
+  // moves as a whole with the text after its markers untouched, a
+  // condition's `{` belongs to the `if`, and a `$|` line after a string
+  // that starts after code goes at the statement's level.
   inspect(
     indent_all(doc),
     content=(
@@ -579,7 +580,7 @@ test "MoonBit: re-indenting, Enter and an electric brace" {
       #|    println(doc)
       #|  }
       #|  let t = $|a \{x} {
-      #|    $|b
+      #|  $|b
       #|  t
       #|}
     ),
@@ -598,13 +599,17 @@ test "MoonBit: re-indenting, Enter and an electric brace" {
     ),
   )
   assert_eq(doc.get_line(3), Some("    "))
-  // Only a closer alone on its line is electric.
+  // A closer, `|>`, `.` or a multi-line string's marker alone on its line
+  // is electric.
   let mode = doc.get_mode()
   assert_true(mode.electric_chars is None)
   let input = mode.electric_input.unwrap()
-  assert_eq(["  }", "  )", "  ]", "x }", "  })"].map(s => input.matches(s)), [
-    true, true, true, false, false,
-  ])
+  assert_eq(
+    ["  }", "  )", "  ]", "  |>", "  .", "  #|", "x }", "  })"].map(s => {
+      input.matches(s)
+    }),
+    [true, true, true, true, true, true, false, false],
+  )
   let doc = moonbit("fn f() {\n  x\n  }")
   doc.set_cursor(@selection.Pos::new(2, 3))
   @model.reindent_electric(doc, "}", indent_options, () => highlight_config(), _ => {

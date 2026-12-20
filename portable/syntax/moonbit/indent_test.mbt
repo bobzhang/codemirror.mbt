@@ -6,48 +6,52 @@
 // text after its whitespace) and then `State::tokenize_line` with a tab
 // size of 4, as the editor does. Rows are `empty/actual`, as in
 // golden/indent_cm5_data_test.mbt, with `P` for no answer (CodeMirror's
-// `Pass`). Where native answers differently, the difference is listed with
-// its reason; see the README.
+// `Pass`). The rules (rules.mbt) answer; where they differ from the port,
+// the difference is listed with its reason; see the README.
 
 ///|
 /// `empty/actual` rows for `text`, as the golden comparison writes them.
 fn rows(text : String) -> Array[String] {
   let tokenizer = @moonbit.mode().tokenizer()
-  guard tokenizer.indentation() is Some(indentation) else { abort("none") }
   let config = @syntax.IndentConfig::new(unit=2, tab_size=4)
   let sink = @syntax.TokenSink::new(Abort)
+  let done : Array[@syntax.Above] = []
   let mut lexical = tokenizer.initial
-  let mut state = indentation.initial(config)
   let rows = []
-  let answer = (indent : @syntax.Indent) => {
-    match indent {
-      Column(n) => n.to_string()
-      Pass => "P"
-      Default => "D"
-      Keep => "K"
+  let answer = (target : StringView) => {
+    let mut k = done.length()
+    let above = Iter(() => {
+      guard k > 0 else { return None }
+      k -= 1
+      Some(done[k])
+    })
+    match tokenizer.indent(target, lexical, above, config) {
+      Some(Column(n)) => n.to_string()
+      Some(Pass) => "P"
+      Some(Default) => "D"
+      Some(Keep) => "K"
+      None => abort("no rules")
     }
   }
   for line in @syntax.lines(text) {
-    let empty = answer(state.suggest(lexical, @syntax.Target::new(""), config))
+    let empty = answer("")
     let target = @syntax.Target::new(line)
     let actual = if target.after.length() == 0 {
       "-"
     } else {
-      answer(state.suggest(lexical, target, config))
+      answer(target.after)
     }
     rows.push("\{empty}/\{actual}")
-    let after = tokenizer.tokenize_line(line, lexical, sink)
-    let facts = @syntax.LineFacts::new(line, sink.tokens(), tab_size=4)
-    state = state.advance(lexical, facts, after, config)
+    done.push({ text: line, from: 0, before: lexical, })
+    lexical = tokenizer.tokenize_line(line, lexical, sink)
     sink.clear()
-    lexical = after
   }
   rows
 }
 
 ///|
-/// Native rows against the port's, with the intended differences: line
-/// number, native row and reason.
+/// The rules' rows against the port's, with the intended differences: line
+/// number, the rules' row and reason.
 fn check_against_port(
   text : String,
   port : Array[String],
@@ -61,8 +65,17 @@ fn check_against_port(
     assert_true(expected[line - 1] != row, msg="line \{line} agrees")
     expected[line - 1] = row
   }
+  let lines = @syntax.lines(text)
+  let wrong = StringBuilder()
   for i, row in native {
-    assert_eq(row, expected[i], msg="line \{i + 1}")
+    if row != expected[i] {
+      wrong.write_string(
+        "\{i + 1}: expected \{expected[i]}, rules \{row} | \{lines[i]}\n",
+      )
+    }
+  }
+  if wrong.to_string() != "" {
+    fail(wrong.to_string())
   }
 }
 
@@ -172,8 +185,9 @@ test "MoonBit indentation against the port" {
       (57, "4/4", "a `$|` block after `=` continues the binding"),
       (58, "4/4", "the port passes after `$|`; a `$|` line lines up"),
       (59, "4/2", "the port passes after `$|`; Enter continues the block"),
-      (60, "4/4", "after `#|` that follows code, the block goes one unit in"),
-      (61, "4/2", "Enter after a `#|` line continues the block"),
+      (
+        61, "4/4", "the `#|` line above is written at 4, and the rules build on it",
+      ),
       (65, "4/4", "a `let` expression after a trailing `+` goes one unit in"),
       (78, "6/6", "a `=>` arm's body on the next line continues the arm"),
       (79, "6/6", "a bare expression after a trailing `+` stays under itself"),
@@ -220,15 +234,29 @@ test "Odd layouts against the port" {
       "0/0", "0/0", "0/0", "0/0", "0/0", "0/0",
     ],
     [
-      (4, "6/4", "a closer goes to the line that opened its bracket"),
+      (
+        4, "8/4", "the rules build on the line above as written: `\\t\\t` is 8 columns",
+      ),
+      (5, "4/4", "after `\\t}`, back at its `{`'s line, `\\tlet` (4 columns)"),
       (6, "8/6", "a closer goes to the line that opened its bracket"),
+      (7, "6/6", "after `)`, back at its opener's line, written at 6"),
       (9, "4/2", "a lone `}` goes to the line that opened its `{`"),
-      (16, "0/0", "the port carries an unclosed `\"` into the next line"),
+      (
+        10, "2/2", "an empty line after `}` goes to `foo({`'s line, not inside its `(`",
+      ),
+      (14, "2/2", "`} } )` closes more than is open, so it is its own anchor"),
+      (16, "2/2", "the rules build on the line above as written, at 2"),
       (17, "4/2", "a closer goes to the line that opened its bracket"),
+      (18, "2/2", "the rules build on the line above as written, at 2"),
+      (19, "2/2", "the rules build on the line above as written, at 2"),
+      (21, "2/2", "the rules build on the line above as written, at 2"),
       (22, "4/4", "a `=>` body on the next line continues"),
+      (23, "2/2", "the rules build on the line above as written, at 2"),
       (24, "2/2", "a bare expression after a trailing `==` stays under itself"),
+      (25, "2/2", "the rules build on the line above as written, at 2"),
       (26, "4/4", "a comment line after `=` continues"),
       (27, "4/4", "a value after `=` and a comment line continues"),
+      (28, "2/0", "the rules build on the line above as written, at 2"),
     ],
   )
 }
@@ -314,7 +342,6 @@ test "a block in an embedded language indents as a plain one" {
       None
     }
   }).tokenizer()
-  guard tokenizer.indentation() is Some(indentation) else { abort("none") }
   let text =
     #|fn f() {
     #|  // language = moonbit
@@ -327,35 +354,36 @@ test "a block in an embedded language indents as a plain one" {
   let config = @syntax.IndentConfig::new(unit=2, tab_size=4)
   let mut current = 0
   let sink = @syntax.TokenSink::new(Abort, next_line=n => lines.get(current + n))
+  let done : Array[@syntax.Above] = []
   let mut lexical = tokenizer.initial
-  let mut state = indentation.initial(config)
   let answers = []
   let mut embedded = 0
   for i, line in lines {
     current = i
-    answers.push(state.suggest(lexical, @syntax.Target::new(line), config))
-    let after = tokenizer.tokenize_line(line, lexical, sink)
-    let facts = @syntax.LineFacts::new(
-      line,
-      sink.tokens(),
-      tab_size=4,
-      embedded=sink.embedded(),
+    let mut k = done.length()
+    let above = Iter(() => {
+      guard k > 0 else { return None }
+      k -= 1
+      Some(done[k])
+    })
+    answers.push(
+      tokenizer.indent(@syntax.Target::new(line).after, lexical, above, config),
     )
+    done.push({ text: line, from: 0, before: lexical, })
+    lexical = tokenizer.tokenize_line(line, lexical, sink)
     if sink.embedded().length() > 0 {
       embedded += 1
     }
-    state = state.advance(lexical, facts, after, config)
     sink.clear()
-    lexical = after
   }
   assert_eq(embedded, 2)
   assert_eq(answers, [
-    Column(0),
-    Column(2),
-    Column(2),
-    Column(4),
-    Column(4),
-    Column(2),
-    Column(0),
+    Some(Column(0)),
+    Some(Column(2)),
+    Some(Column(2)),
+    Some(Column(4)),
+    Some(Column(4)),
+    Some(Column(2)),
+    Some(Column(0)),
   ])
 }

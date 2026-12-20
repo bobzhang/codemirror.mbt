@@ -32,7 +32,7 @@ let folding : ReadOnlyArray[@syntax.FoldRule] = [
 /// plain strings.
 ///
 /// It indents as `moon fmt` lays code out, by brackets, continuations
-/// and `#|` blocks (`indent.mbt`).
+/// and `#|` blocks (`rules.mbt`).
 pub fn mode(resolve? : (String) -> @syntax.Tokenizer?) -> @syntax.Mode[State] {
   match resolve {
     None =>
@@ -44,7 +44,7 @@ pub fn mode(resolve? : (String) -> @syntax.Tokenizer?) -> @syntax.Mode[State] {
         ignore(lex_line(line, sink))
         state
       })
-      .with_indenter(indenter())
+      .with_indent_rules(rules())
       .with_folding(folding)
     Some(resolve) => {
       let languages = Languages::{ resolve, names: Map([]), tokenizers: [], }
@@ -53,7 +53,7 @@ pub fn mode(resolve? : (String) -> @syntax.Tokenizer?) -> @syntax.Mode[State] {
         state,
         sink,
       ) => languages.tokenize_line(line, state, sink))
-      .with_indenter(indenter())
+      .with_indent_rules(rules())
       .with_folding(folding)
     }
   }
