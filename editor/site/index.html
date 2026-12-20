@@ -524,7 +524,8 @@ function showStatus() {
   status.textContent = "Line " + (pos.line + 1) + ", column " + (pos.ch + 1) +
     (tok.type ? " · token: " + tok.type : "") + " · mode: " + mode.name +
     (native ? " (" + samples[modeSel.value].native + ")" : "") +
-    " · indentation: " + (indents ? (top.name == "native" ? "native" : "CodeMirror 5") : "keeps each line's")
+    " · indentation: " + (indents ? (top.name == "native" ? "native" : "CodeMirror 5") :
+      top.name == "native" ? "keeps each line's" : "keeps the previous line")
 }
 cm.on("cursorActivity", showStatus)
 showStatus()
