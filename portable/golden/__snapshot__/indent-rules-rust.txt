@@ -1,0 +1,15 @@
+rust: 24 of 50 answers agree
+8: cm5 2/2, native 4/4 |     fn sum(&self) -> T { self.x + self.y }
+9: cm5 2/0, native 4/0 | }
+13: cm5 2/2, native 4/4 |     let n = 0x1F_u32 + 0b1010 + 1_000;
+14: cm5 2/2, native 4/4 |     let f = 1.5e3_f64;
+15: cm5 2/2, native 4/4 |     let s = "escaped \"quote\"\n";
+16: cm5 2/2, native 4/4 |     let raw = r#"raw "string""#;
+17: cm5 2/2, native 4/4 |     let c = 'c'; let b = b'x';
+18: cm5 2/2, native 4/4 |     /* block /* nested */ comment */
+19: cm5 2/2, native 4/4 |     for (i, v) in [1, 2, 3].iter().enumerate() { map.insert("k", i as i32 * v); }
+20: cm5 2/2, native 4/4 |     match Shape::Circle(1.0) { Shape::Circle(r) if r > 0.0 => println!("{r}"), _ => {} }
+21: cm5 2/2, native 4/4 |     let lifetime: &'static str = "static";
+22: cm5 2/2, native 4/4 |     unsafe { std::ptr::null::<u8>(); }
+23: cm5 2/2, native 4/4 |     Ok(())
+24: cm5 2/0, native 4/0 | }

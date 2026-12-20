@@ -1,0 +1,6 @@
+csharp: 33 of 42 answers agree
+6: cm5 P/P, native 2/2 |   public sealed class Person : IComparable<Person> {
+17: cm5 6/6, native 4/4 |     public static implicit operator string(Person p) => p.Name;
+19: cm5 6/4, native 4/2 |   }
+20: cm5 P/P, native 2/0 | }
+21: cm5 P/-, native 0/- | 

@@ -330,50 +330,118 @@ it had no pointer rule, so `*` agrees as an operator.
 
 ## Indentation
 
-Every dialect carries CodeMirror 5's indentation from clike.js (and dart.js
-for Dart), ported in `indent.mbt`. Upstream's tokenizer keeps a stack of
-contexts: `{`, `(` and `[` brackets, unfinished statements, and the top
-level. The native lexer keeps none, so the indenter rebuilds that stack line
-by line: it cuts each line into upstream's tokens, taking comment and string
-ranges from the native tokens and cutting code by upstream's own rules and
-word lists (`indent_words.mbt`).
+Every dialect indents by rules (`rules.mbt`, `@syntax.IndentRules`), close
+to the common formatters (clang-format, Google Java style, dotnet, ktfmt,
+dart format, scalafmt): a line's indentation is worked out when it is
+asked for, from the lines above it, and highlighting does no indentation
+work. The rules read tokens, so brackets and keywords in strings and
+comments never count.
 
-- **Brackets:** a bracket with code after it on its line aligns its contents
-  one column past itself; otherwise they indent one unit past the line that
-  opened it. A closing `}`, `)` or `]` lines up with its opener in the
-  first case and goes back to that line in the second.
-- **Statements:** an unfinished statement indents its next line one unit,
-  but not a `{` there. `;`, `:` and a line-ending `,` end statements. Kotlin
-  and Scala have no statements.
-- **`switch`:** `case` and `default` labels indent one unit inside the
-  `switch`, and their bodies one more.
-- **Left alone (`Pass`):** a line inside a comment, a string, or a `#`
-  directive continued with `\`; and, in the dialects that declare a type
-  first, a top-level line after one ending in what may be a type (`int`,
-  `Map<K, V>`, `char *`), which may continue a declaration.
-- **Per dialect:** C++ does not indent after `template <...>`, nor
-  Objective-C after `@interface` and its other `@` keywords; a C++
-  `namespace` block is still the top level; Scala's `x =>` at the end of a
-  line unaligns its block; Kotlin indents a continued expression (after an
-  operator, or a line starting with `.`) by two units.
-- **Electric input:** typing `{`, `}`, `{}`, `default:` or a whole
-  `case …:` label re-indents the line; in Kotlin, Scala, GLSL and Ceylon only
-  `{` and `}` do, as upstream's `indentSwitch` says.
+- **Brackets:** a line after one that leaves a bracket open goes one unit
+  in from it; arguments are indented, not aligned. A line starting with
+  `}`, `)` or `]` goes back to the line holding the outermost one's opener,
+  and so does the line after one that closes brackets opened above it.
+- **`switch`:** `case` and `default` labels go one unit inside the
+  `switch`, and the lines after a label one more (Java's `case 0 ->` and
+  Scala's `case x =>` too). Java's `default void m()` is not a label.
+- **Brace-less bodies:** the line after `if (…)`, `for (…)`, `foreach (…)`,
+  `while (…)`, `else` or `do` goes one unit in, and the line after that
+  back where the header's statement started; a `{` starting a line after
+  such a header stays at the header's level (Allman braces). A `do` loop's
+  `} while (…)` is not a header.
+- **Continued statements:** a line ending with an operator (a ternary's
+  `a ?` and `b :`, Kotlin's `1 ->`, Scala's and Dart's `=` and `=>`
+  included) indents the statement's
+  later lines one unit; so does a line starting with `.`, Dart's `..`, `?`
+  (Kotlin's `?.` and `?:`), `:` (not `::`) or a binary operator (`+`, `-`,
+  `*`, `&` and `^` only with a space after them, so not `-1`, `*p`,
+  Objective-C's `^(…)` blocks or its `- (void)run` methods), and C#'s query
+  clauses (`select`, `orderby`, …). Not continuing: a line ending with `*`
+  or `&` after a type, `const` or `auto` (`char *`), a `.*` import,
+  Kotlin's nullable `String?`, type arguments' `>`, a label's `:`.
+- **Continued headers:** a line starting with `extends`, `implements`,
+  `throws`, `permits`, `where`, `with`, `satisfies`, `of`, `requires`, or a
+  constructor's initializers' `:`, goes one unit in, and the block it opens
+  belongs to the declaration: its body one unit in from the declaration's
+  first line, its `}` back there.
+- **Left alone (`Pass`):** a line inside a block comment or a string
+  spanning lines (text blocks, raw and verbatim strings, a C string
+  continued with `\`), except that a comment's line starting with `*`
+  lines up under the comment's first line. On Enter, such a line takes the
+  previous line's indentation.
+- **Preprocessor directives** (C, C++, Objective-C, C#, GLSL, nesC) go to
+  column 0, as clang-format writes them, and the lines below look past
+  them; so do `goto` labels alone on a line (`end:`). A macro continued with
+  `\` keeps its lines as they are. C#'s `#region` and `#endregion` go with
+  the code.
+- **C++:** access labels (`public:`) sit at their class's level and the
+  members one unit in; a `namespace` or `extern "C"` block is not indented.
+- **Kotlin** `when` branches and **Ceylon** `case` blocks are ordinary
+  lines: Ceylon's `case` lines up with its `switch`.
+- **Electric input:** typing `{`, `}`, `]`, `)`, `default:`, `default ->`,
+  `public:`, `protected:`, `private:` or a whole `case …:` (`case … ->`,
+  `case … =>`) label re-indents the line, and so does typing `.`, `..`,
+  `...`, `?` or `:` at its start.
 
-The answers agree with CodeMirror 5 on every line of the golden samples
-(`golden/__snapshot__/indent-compare-*.txt`) and on harder samples recorded
-from upstream for every dialect (`indent_test.mbt`). Where they differ, the
-lexer and upstream read a string or number differently, and upstream is
-wrong or the code is invalid:
+Rules are a good guess, not a parse. On the golden samples they agree with
+CodeMirror 5's clike.js (and dart.js) on 525 of 560 answers
+(`golden/__snapshot__/indent-rules-<name>.txt`):
 
-| Case | CodeMirror 5 | Native |
+| Language | Agree |
+| --- | --- |
+| C (`clike`) | 36 of 38 |
+| C++ | 31 of 38 |
+| C# | 33 of 42 |
+| Java | 46 of 46 |
+| Kotlin | 40 of 40 |
+| Scala | 42 of 42 |
+| Dart | 24 of 24 |
+| GLSL | 36 of 38 |
+| nesC | 36 of 38 |
+| Objective-C | 44 of 46 |
+| Objective-C++ | 75 of 84 |
+| Squirrel | 36 of 38 |
+| Ceylon | 46 of 46 |
+
+`indent_test.mbt` asks the rules about harder samples recorded from
+upstream and lists every difference with its reason; several samples are
+indented by 4 columns or oddly on purpose, and rules follow the lines
+above as written where upstream counts its contexts. The differences that
+remain on conventionally indented code:
+
+| Case | CodeMirror 5 | Rules |
 | --- | --- | --- |
-| C23 digit separators in C, `1'000` | Reads `'000;` as an unterminated character, so the statement never ends | A number |
+| Arguments after `foo(a,`, entries after `{ 1,` | Line up one column past the bracket | One unit in from the line |
+| A top-level line after one ending in a type (`static int`, `char *`, `@interface X`, C#'s `[Serializable]`) | Left alone, as it may continue a declaration | Indented as a statement |
+| An empty line after a statement that may not have ended (`return total`, an unterminated string) | One unit in | At the statement's level, unless the line ends with an operator |
+| An empty line after `switch (…) {` | Where a label's body goes | Where a label goes |
+| A C++ `namespace` block | Indented | Not indented, as clang-format writes it |
+| C++'s `public:` and `private:` | At the members' level | At the class's level |
+| The lines after C#'s `#region …` | One unit in, as if it were an unfinished statement | At the region's level |
+| A `goto` label alone on a line | At the statement's level | At column 0 |
+| A line continuing a macro after `\` | Left alone (`Pass`) | Kept as it is (`Keep`) |
+| `implements …`, `throws …`, `satisfies …` on their own line | Left alone, or two units in | One unit in, the block back at the declaration's level |
+| Scala's `def f =` and `case x =>` with the body on the next line | At the definition's level | One unit in, as scalafmt writes it |
 | Dart: an interpolation in a single-quoted string that continues on the next line, `'a ${b +` | Keeps the string open | The lexer ends the string at the line end, so the interpolation's `}` closes the enclosing block |
-| A string ending in `\` in Java, C#, GLSL or Squirrel; an unterminated string in Scala or Dart | Continues the string, leaving the next lines alone | Ends the string at the line end |
-| C#'s raw strings, `"""` (C# 11) | Reads `""` and a string that ends at the line end | A string spanning lines, which leaves them alone |
-| Java's `"""` followed by more code on its line | Reads `""` and a string that ends at the line end | Opens a text block |
-| A C string continued with `\` and then an empty line | Keeps the string open past the empty line, which it never reads | Ends the string |
+
+Beyond what a few lines can tell, rules guess, and these come out wrong:
+
+- **Scala 3's significant indentation** (`def run(): Unit =` followed by
+  several statements, `object A:`): only the first line after the header
+  goes in. Re-indenting such code can change its meaning.
+- A brace-less `if (a &&` whose condition closes on a later line: the body
+  stays at the header's level (as in JavaScript).
+- Nested brace-less `if`s with an `else`: the `else` goes to the outer
+  `if`'s level.
+- `implements A,` continued with `B {` on the next line, and C++
+  initializer lists over several lines: the later lines lose the header's
+  indentation.
+- A C++ `namespace` whose `{` is on its own line is indented.
+- Kotlin's `do { … }` with `while (…)` on a line of its own reads the
+  `while` as a loop header.
+
+`rules_test.mbt` re-indents flattened C, C++, Java, C#, Kotlin, Dart and
+Scala and checks that re-indenting again changes nothing.
 
 ## Not covered
 

@@ -1,0 +1,6 @@
+cpp: 31 of 38 answers agree
+4: cm5 2/2, native 0/0 | template <typename T, std::size_t N = 4>
+5: cm5 2/2, native 0/0 | class Box final : public Base<T> {
+6: cm5 2/2, native 2/0 | public:
+11: cm5 2/2, native 2/0 | private:
+15: cm5 2/0, native 0/0 | }  // namespace demo

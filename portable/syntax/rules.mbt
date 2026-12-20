@@ -30,7 +30,8 @@
 ///    - one level in from the anchor when the reference line leaves a
 ///      bracket open, or `indent_after` or `indent_next` says so (but a line
 ///      starting with `{` after an `indent_next` header stays at the
-///      header's level, for braces on their own line);
+///      header's level, for braces on their own line, and a line after one
+///      `flat` leaves open stays at its level);
 ///    - one level (or `hang`) in from where the anchor's statement started
 ///      when the reference line `continues` its statement, or the line
 ///      itself is `continued` or starts in a `continuing` state;
@@ -41,6 +42,11 @@
 /// a line ending a header continued over lines with a `{` (after a line
 /// that `joins`, or `continued`) belongs, with its block, to where its
 /// statement started.
+///
+/// A line `aside` sets aside (a preprocessor directive) goes to the
+/// config's `base`, and the lines below look past it: it is never a
+/// reference line, and its brackets never count. So are the lines that
+/// continue it after a `\` ending a line, which keep their indentation.
 ///
 /// No answer is less than the config's `base`.
 ///
@@ -65,6 +71,9 @@ struct IndentRules[S] {
   lines_up : (LineFacts) -> Bool
   hang : (LineFacts, Int32) -> Int32
   assigns : (LineFacts) -> Bool
+  aside : ((LineFacts) -> Bool)?
+  header : (LineFacts) -> Bool
+  flat : (LineFacts) -> Bool
   electric : Electric
 }
 
@@ -126,6 +135,14 @@ struct IndentRules[S] {
 ///   of it) and hang from the value's own first line, and a header's `{`
 ///   that `joins` hands to its statement goes to the value's, though the
 ///   line after the value goes back to where the statement started.
+/// - `aside`: a line the lines below look past, set at the top level's
+///   column: a preprocessor directive. Lines continuing it after a final
+///   `\` are set aside too, and kept as they are.
+/// - `header`: the line carries on a declaration's header, as `continued`
+///   does, and a `{` it leaves open belongs to the header's statement:
+///   Java's `implements Runnable {` under its `class` line.
+/// - `flat`: the brackets the line leaves open do not indent the lines
+///   inside them: C++'s `namespace demo {`.
 /// - `electric`: what typed text re-indents the line: by default, typing a
 ///   closer.
 ///
@@ -147,6 +164,9 @@ pub fn[S] IndentRules::new(
   lines_up~ : (LineFacts) -> Bool = _ => false,
   hang~ : (LineFacts, Int32) -> Int32 = (_, unit) => unit,
   assigns~ : (LineFacts) -> Bool = _ => false,
+  aside? : (LineFacts) -> Bool,
+  header~ : (LineFacts) -> Bool = _ => false,
+  flat~ : (LineFacts) -> Bool = _ => false,
   electric? : Electric,
 ) -> IndentRules[S] {
   let units = bmp_units(brackets)
@@ -189,6 +209,9 @@ pub fn[S] IndentRules::new(
     lines_up,
     hang,
     assigns,
+    aside,
+    header,
+    flat,
     electric,
   }
 }
@@ -225,6 +248,9 @@ fn[S, T] IndentRules::map_state(
     lines_up: self.lines_up,
     hang: self.hang,
     assigns: self.assigns,
+    aside: self.aside,
+    header: self.header,
+    flat: self.flat,
     electric: self.electric,
   }
 }
@@ -271,7 +297,16 @@ pub fn Tokenizer::indent(
     }
     return Some(answer)
   }
-  Some(walk.suggest(walk.read(target, 0, before)))
+  let line = walk.read(target, 0, before)
+  // A line continuing a directive after its final `\`, even one that
+  // looks like a directive itself (a macro's `#x`).
+  if walk.continues_aside(0) {
+    return Some(Keep)
+  }
+  if line.aside {
+    return Some(Column(config.base))
+  }
+  Some(walk.suggest(line))
 }
 
 ///|
@@ -305,6 +340,8 @@ priv struct RuleLine {
   brace_after_operator : Bool
   // Whether `lines_up` says so of the line.
   lines_up : Bool
+  // Whether `aside` sets the line aside.
+  aside : Bool
 }
 
 ///|
@@ -448,6 +485,7 @@ fn Walk::summarize(
       }
     }
   }
+  let header = (rules.header)(facts)
   {
     facts,
     marks,
@@ -458,11 +496,13 @@ fn Walk::summarize(
     literal,
     // A closer or a `{` starting the line ends a value or a prelude.
     continued: (rules.continued)(facts) ||
+    header ||
     (continuing && !brace_first && leading == 0),
     opens_brace: opened.contains(rules.kind('{')),
     only_brace: opened.length() == 1 && opened[0] == rules.kind('{'),
     brace_after_operator: after_operator is [true],
     lines_up: (rules.lines_up)(facts),
+    aside: rules.aside is Some(aside) && aside(facts),
   }
 }
 
@@ -496,6 +536,10 @@ fn Walk::opener(
   let inner = []
   let mut i = start
   while self.line(i) is Some(line) {
+    if self.set_aside(i) {
+      i += 1
+      continue
+    }
     for k = line.marks.length() - 1; k >= 0; k = k - 1 {
       let mark = line.marks[k]
       if mark < 0 {
@@ -562,7 +606,9 @@ fn Walk::outside(self : Walk, i : Int32) -> Int32? {
 fn Walk::reference(self : Walk, i : Int32) -> Int32? {
   let mut i = i
   while self.line(i) is Some(line) {
-    if line.literal {
+    if self.set_aside(i) {
+      ()
+    } else if line.literal {
       if line.marks.length() > 0 {
         return Some(i)
       }
@@ -572,6 +618,31 @@ fn Walk::reference(self : Walk, i : Int32) -> Int32? {
     i += 1
   }
   None
+}
+
+///|
+/// Whether line `i` is set aside: `aside` holds for it, or it continues a
+/// line set aside.
+fn Walk::set_aside(self : Walk, i : Int32) -> Bool {
+  guard self.rules.aside is Some(_) && self.line(i) is Some(line) else {
+    return false
+  }
+  line.aside || self.continues_aside(i + 1)
+}
+
+///|
+/// Whether line `i` is set aside and ends with `\`, so that the line below
+/// it continues it.
+fn Walk::continues_aside(self : Walk, i : Int32) -> Bool {
+  guard self.rules.aside is Some(_) && self.line(i) is Some(line) else {
+    return false
+  }
+  let text = line.facts.text
+  let mut end = text.length()
+  while end > 0 && is_js_space(text[end - 1]) {
+    end -= 1
+  }
+  end > 0 && text[end - 1] == '\\' && self.set_aside(i)
 }
 
 ///|
@@ -630,14 +701,18 @@ fn Walk::opener_column(self : Walk, closing : ArrayView[Int32]) -> Int32 {
 ///|
 /// The line that the lines after line `i` build on: its anchor, or where
 /// the anchor's statement started when the anchor ends a header (it says
-/// `indent_after`, or leaves a `{` open under `statement_blocks`, or line
-/// `i` ends one with its block's `{` under `joins`), so that a header
-/// continued over lines gives its body one level, not two.
+/// `indent_after`, or leaves a `{` open under `statement_blocks` or as a
+/// `header` line, or line `i` ends one with its block's `{` under `joins`),
+/// so that a header continued over lines gives its body one level, not
+/// two.
 fn Walk::home(self : Walk, i : Int32) -> Int32 {
   let anchor = self.anchor(i)
   let line = self.lines[anchor]
   if (self.rules.indent_after)(line.facts) ||
-    (self.rules.statement_blocks && line.opens_brace) {
+    (
+      line.opens_brace &&
+      (self.rules.statement_blocks || (self.rules.header)(line.facts))
+    ) {
     self.statement(anchor)
   } else if self.joined(i) {
     self.statement(anchor, values=true)
@@ -695,6 +770,13 @@ fn Walk::suggest(self : Walk, target : RuleLine) -> Indent {
     // A brace starting a line after a header goes at the header's level.
     if header && line.open == 0 && target.brace_first {
       return column(self.indent_of(anchor))
+    }
+    // A line inside a block that does not indent (C++'s `namespace`).
+    if line.open > 0 &&
+      !header &&
+      !(rules.indent_after)(line.facts) &&
+      (rules.flat)(line.facts) {
+      return column(self.indent_of(self.home(r)))
     }
     return column(self.indent_of(self.home(r)) + unit)
   }

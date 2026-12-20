@@ -1,0 +1,7 @@
+objective-c++: 75 of 84 answers agree
+4: cm5 P/P, native 0/0 | @property (nonatomic, copy) NSString *name;
+27: cm5 2/2, native 0/0 | template <typename T, std::size_t N = 4>
+28: cm5 2/2, native 0/0 | class Box final : public Base<T> {
+29: cm5 2/2, native 2/0 | public:
+34: cm5 2/2, native 2/0 | private:
+38: cm5 2/0, native 0/0 | }  // namespace demo
