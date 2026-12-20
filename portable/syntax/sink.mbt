@@ -223,6 +223,12 @@ pub fn TokenSink::clear(self : TokenSink) -> Unit {
 }
 
 ///|
+/// How deep `TokenSink::embed` calls may nest. Real documents nest a few
+/// levels (Markdown in a MoonBit `#|` block, with code fences inside it);
+/// the bound only stops pathological text from exhausting the stack.
+const MaxEmbeddingDepth : Int32 = 16
+
+///|
 /// Run an embedded tokenizer over `line`, a slice of the current line that
 /// starts at offset `at`. Its tokens are shifted by `at`, and it may read
 /// no further ahead than both it and its host declared.
@@ -231,6 +237,11 @@ pub fn TokenSink::clear(self : TokenSink) -> Unit {
 /// would see of it, such as the text after a `#|` prefix, or `None` where
 /// the embedded text ends; every line after that reads as `None` too.
 /// Without it the embedded tokenizer reads the host's lines unchanged.
+///
+/// Embeds nest at most `MaxEmbeddingDepth` deep. A deeper call leaves its
+/// slice untokenized and returns `state` unchanged, so text such as a
+/// Markdown fence inside a fence inside a fence, thousands of times over,
+/// cannot exhaust the stack: each level of nesting is a call on every line.
 pub fn TokenSink::embed(
   self : TokenSink,
   at : Int32,
@@ -239,6 +250,9 @@ pub fn TokenSink::embed(
   state : TokenizerState,
   following? : (StringView) -> StringView?,
 ) -> TokenizerState {
+  if self.embedding >= MaxEmbeddingDepth {
+    return state
+  }
   let base = self.base
   let outer = self.next_line
   // The slice starts within the host's line.

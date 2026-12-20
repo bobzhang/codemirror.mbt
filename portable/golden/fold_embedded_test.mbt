@@ -223,3 +223,14 @@ test "comments and regions in an indented fence, in the document's offsets" {
     ),
   )
 }
+
+///|
+test "folding deeply nested fences does not exhaust the stack" {
+  // Each `~~~md` line opens a Markdown block inside the one before; the fold
+  // pass records the embeds of every line, and embeds nest at most 16 deep.
+  let depth = 20_000
+  let text = "~~~md\n".repeat(depth) + "test"
+  let folds = @fold.collect(@languages.tokenizer("markdown").unwrap(), text)
+  // What matters is that it returns; the unclosed fences fold nothing.
+  assert_eq(folds.total, 0)
+}
