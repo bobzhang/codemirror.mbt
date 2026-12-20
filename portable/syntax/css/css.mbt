@@ -40,7 +40,9 @@ pub fn mode(dialect~ : Dialect = Css) -> @syntax.Mode[State] {
       }
       lexer.run(state)
     },
-  ).with_indenter(indenter())
+  )
+  .with_indenter(indenter())
+  .with_folding([Brackets("{}[]"), BlockComments("/*", "*/", nested=false)])
 }
 
 ///|

@@ -12,7 +12,7 @@
 pub fn mode() -> @syntax.Mode[Unit] {
   @syntax.Mode::new("moon_config", initial=(), tokenize_line=(line, _, sink) => {
     tokenize_line(line, sink)
-  })
+  }).with_folding([Brackets("{}[]")])
 }
 
 ///|

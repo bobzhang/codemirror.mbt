@@ -7,7 +7,9 @@
 /// values (`TTCN_ERROR`, `LOG_ALL`) are built-in constants. Comments are
 /// `#`, `//` and `/* */`; block comments and strings may span lines.
 pub fn mode() -> @syntax.Mode[State] {
-  @syntax.Mode::new("ttcn-cfg", initial=Code, tokenize_line~)
+  @syntax.Mode::new("ttcn-cfg", initial=Code, tokenize_line~).with_folding([
+    Brackets("{}[]"),
+  ])
 }
 
 ///|

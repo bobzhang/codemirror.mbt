@@ -40,7 +40,12 @@ pub fn mode(dialect : Dialect) -> @syntax.Mode[State] {
     initial=Code,
     tokenize_line=(line, state, sink) => config.tokenize_line(line, state, sink),
   )
-  mode.with_indenter(indenter(dialect))
+  mode
+  .with_indenter(indenter(dialect))
+  .with_folding([
+    Brackets("{}[]"),
+    BlockComments("/*", "*/", nested=config.nested_comments),
+  ])
 }
 
 ///|

@@ -21,7 +21,9 @@ pub fn languages() -> Array[@syntax.Language] {
         initial=json.initial,
         lookahead=json.lookahead,
         tokenize_line=json.tokenize_line,
-      ).tokenizer()
+      )
+      .with_folding(json.folding())
+      .tokenizer()
     }),
     @syntax.Language::new("jsonld", aliases=["json-ld"], build=_ => {
       mode(dialect=JsonLd).tokenizer()

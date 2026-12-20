@@ -15,7 +15,10 @@
 /// and a name after `.` or `::` a property or method. Keywords, operators
 /// and cmdlet names are case-insensitive.
 pub fn mode() -> @syntax.Mode[State] {
-  @syntax.Mode::new("powershell", initial=Code, tokenize_line~)
+  @syntax.Mode::new("powershell", initial=Code, tokenize_line~).with_folding([
+    Brackets("{}[]"),
+    BlockComments("<#", "#>", nested=false),
+  ])
 }
 
 ///|

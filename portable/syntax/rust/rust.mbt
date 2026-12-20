@@ -9,9 +9,9 @@
 /// `'a` is a lifetime and `#[...]` is an attribute. It indents as
 /// CodeMirror 5's Rust mode does, by a stack of bracket columns.
 pub fn mode() -> @syntax.Mode[State] {
-  @syntax.Mode::new("rust", initial=Code, tokenize_line~).with_indenter(
-    indenter(),
-  )
+  @syntax.Mode::new("rust", initial=Code, tokenize_line~)
+  .with_indenter(indenter())
+  .with_folding([Brackets("{}[]"), BlockComments("/*", "*/", nested=true)])
 }
 
 ///|

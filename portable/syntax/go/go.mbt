@@ -11,9 +11,10 @@
 ///
 /// It indents as CodeMirror 5's Go mode does (`indent.mbt`).
 pub fn mode() -> @syntax.Mode[State] {
-  @syntax.Mode::new("go", initial=Code, tokenize_line~).with_indenter(
-    indenter(),
-  )
+  @syntax.Mode::new("go", initial=Code, tokenize_line~)
+  .with_indenter(indenter())
+  // Parentheses too, for `import (`, `const (`, `var (` and `type (` groups.
+  .with_folding([Brackets("{}[]()"), BlockComments("/*", "*/", nested=false)])
 }
 
 ///|

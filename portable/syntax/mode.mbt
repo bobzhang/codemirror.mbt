@@ -19,6 +19,7 @@ pub struct Mode[S] {
   // The indenter, waiting for the lookup from interned ids to states that
   // only `Mode::tokenizer` has.
   priv indentation : (((TokenizerState) -> S) -> Indentation)?
+  priv folding : ReadOnlyArray[FoldRule]
 }
 
 ///|
@@ -29,7 +30,7 @@ pub fn[S] Mode::new(
   tokenize_line~ : (StringView, S, TokenSink) -> S,
 ) -> Mode[S] {
   guard lookahead >= 0 else { abort("negative lookahead") }
-  { name, initial, lookahead, tokenize_line, indentation: None, }
+  { name, initial, lookahead, tokenize_line, indentation: None, folding: [], }
 }
 
 ///|
@@ -64,6 +65,7 @@ pub struct Tokenizer {
   priv run : (StringView, TokenizerState, TokenSink) -> TokenizerState
   priv count : () -> Int32
   priv indentation : Indentation?
+  priv folding : ReadOnlyArray[FoldRule]
 }
 
 ///|
@@ -106,6 +108,7 @@ pub fn[S : Eq + Hash] Mode::tokenizer(self : Mode[S]) -> Tokenizer {
     },
     count: () => states.length(),
     indentation,
+    folding: self.folding,
   }
 }
 

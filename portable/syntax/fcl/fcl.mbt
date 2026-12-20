@@ -9,7 +9,10 @@
 /// the names after `TERM` and `RULEBLOCK` and a name before `:` in a `VAR`
 /// block are variable declarations.
 pub fn mode() -> @syntax.Mode[State] {
-  @syntax.Mode::new("fcl", initial=Code, tokenize_line~)
+  @syntax.Mode::new("fcl", initial=Code, tokenize_line~).with_folding([
+    Brackets("{}[]"),
+    BlockComments("(*", "*)", nested=false),
+  ])
 }
 
 ///|

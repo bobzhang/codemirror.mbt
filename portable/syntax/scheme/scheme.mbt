@@ -9,7 +9,10 @@
 /// are built in. A quoted symbol is a read-only variable; `#t` and `#f`
 /// are keywords and `#\c` is a character.
 pub fn mode() -> @syntax.Mode[State] {
-  @syntax.Mode::new("scheme", initial=Code, tokenize_line~)
+  @syntax.Mode::new("scheme", initial=Code, tokenize_line~).with_folding([
+    Brackets("(){}[]"),
+    BlockComments("#|", "|#", nested=true),
+  ])
 }
 
 ///|

@@ -39,7 +39,10 @@ pub fn mode(resolve? : (String) -> @syntax.Tokenizer?) -> @syntax.Mode[State] {
         line,
         state,
         sink,
-      ) => languages.tokenize_line(line, state, sink)).with_indenter(indenter())
+      ) => languages.tokenize_line(line, state, sink))
+      .with_indenter(indenter())
+      // MoonBit has only line comments.
+      .with_folding([Brackets("{}[]")])
     }
   }
 }
