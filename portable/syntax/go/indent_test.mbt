@@ -1,72 +1,67 @@
-// CodeMirror 5's Go indentation on samples harder than the golden one,
-// recorded from upstream's go.js (pinned in .repos/codemirror5) with an
-// indent unit of 2 and a tab size of 4:
-//
-//   node editor/test/cm5_indent_rows.mjs text/x-go <sample> .repos/codemirror5/mode/go/go.js
-//
-// Rows are `empty/actual`, as in golden/indent_cm5_data_test.mbt. Where
-// native answers differently, the difference is listed with its reason;
-// see the README.
+// Go's indentation rules on samples harder than the golden one. The samples
+// were recorded against CodeMirror 5's go.js (pinned in .repos/codemirror5);
+// the rules lay code out as gofmt does instead, so these record the rules'
+// own answers, with a tab of 4 columns and an indent unit of one tab. Rows
+// are `empty/actual`, as in golden/indent_cm5_data_test.mbt: the answer for
+// an empty line and for the line as written. The README lists how they
+// differ from upstream.
 
 ///|
-/// `empty/actual` rows for `text`, as the golden comparison writes them.
+/// `empty/actual` rows for `text` by the rules, as the golden comparison
+/// writes them.
 fn rows(text : String) -> Array[String] {
   let tokenizer = @go.mode().tokenizer()
-  guard tokenizer.indentation() is Some(indentation) else { abort("none") }
-  let config = @syntax.IndentConfig::new(unit=2, tab_size=4)
+  let config = @syntax.IndentConfig::new(unit=4, tab_size=4)
   let sink = @syntax.TokenSink::new(Abort)
+  let done : Array[@syntax.Above] = []
   let mut lexical = tokenizer.initial
-  let mut state = indentation.initial(config)
   let rows = []
-  let answer = (indent : @syntax.Indent) => {
-    match indent {
-      Column(n) => n.to_string()
-      Pass => "P"
-      Default => "D"
-      Keep => "K"
+  let answer = (target : StringView) => {
+    let mut k = done.length()
+    let above = Iter(() => {
+      guard k > 0 else { return None }
+      k -= 1
+      Some(done[k])
+    })
+    match tokenizer.indent(target, lexical, above, config) {
+      Some(Column(n)) => n.to_string()
+      Some(Pass) => "P"
+      Some(Default) => "D"
+      Some(Keep) => "K"
+      None => abort("no rules")
     }
   }
   for line in @syntax.lines(text) {
-    let empty = answer(state.suggest(lexical, @syntax.Target::new(""), config))
+    let empty = answer("")
     let target = @syntax.Target::new(line)
     let actual = if target.after.length() == 0 {
       "-"
     } else {
-      answer(state.suggest(lexical, target, config))
+      answer(target.after)
     }
     rows.push("\{empty}/\{actual}")
-    let after = tokenizer.tokenize_line(line, lexical, sink)
-    let facts = @syntax.LineFacts::new(line, sink.tokens(), tab_size=4)
-    state = state.advance(lexical, facts, after, config)
+    done.push({ text: line, from: 0, before: lexical, })
+    lexical = tokenizer.tokenize_line(line, lexical, sink)
     sink.clear()
-    lexical = after
   }
   rows
 }
 
 ///|
-/// Native rows against upstream's, with the intended differences: line
-/// number, native row and reason.
-fn check_against_cm5(
-  text : String,
-  cm5 : Array[String],
-  differences : Array[(Int32, String, String)],
-) -> Unit raise {
-  let native = rows(text)
-  assert_eq(native.length(), cm5.length())
-  let expected = cm5.copy()
-  for difference in differences {
-    let (line, row, _) = difference
-    assert_true(expected[line - 1] != row, msg="line \{line} agrees")
-    expected[line - 1] = row
+/// Each line of `text` after its row, with tabs shown as `→`.
+fn table(text : String) -> String {
+  let out = StringBuilder()
+  for i, row in rows(text) {
+    let line = @syntax.lines(text)[i]
+      .to_owned()
+      .replace_all(old="\t", new="→")
+    out.write_string("\{row}\t| \{line}\n")
   }
-  for i, row in native {
-    assert_eq(row, expected[i], msg="line \{i + 1}")
-  }
+  out.to_string()
 }
 
 ///|
-test "Go indentation against CodeMirror 5: brackets, alignment and the line a closer resets" {
+test "Go rules: brackets, alignment and the line a closer resets" {
   let text =
     #|package main
     #|
@@ -123,22 +118,71 @@ test "Go indentation against CodeMirror 5: brackets, alignment and the line a cl
     #|	   comment ( */
     #|	return len(s) + len(t) + int(u), nil
     #|}
-  check_against_cm5(
-    text,
-    [
-      "0/0", "0/-", "0/0", "2/2", "2/2", "2/0", "0/-", "0/0", "2/2", "2/2", "2/0",
-      "0/-", "0/0", "2/2", "10/10", "2/2", "6/6", "6/4", "2/0", "0/-", "0/0", "9/9",
-      "20/20", "2/2", "22/22", "2/2", "6/6", "2/2", "13/13", "6/6", "6/4", "2/2",
-      "18/18", "2/2", "6/6", "29/29", "6/4", "2/2", "6/6", "6/4", "2/2", "6/6", "6/4",
-      "2/2", "6/6", "6/4", "2/2", "P/P", "P/P", "2/2", "2/2", "2/2", "P/P", "2/2",
-      "2/0",
-    ],
-    [],
+  inspect(
+    table(text),
+    content=(
+      #|0/0	| package main
+      #|0/-	| 
+      #|0/0	| import (
+      #|4/4	| →"fmt"
+      #|4/4	| →"os"
+      #|4/0	| )
+      #|0/-	| 
+      #|0/0	| type Point[T any] struct {
+      #|4/4	| →X, Y T `json:"x"`
+      #|4/4	| →Tags []string
+      #|4/0	| }
+      #|0/-	| 
+      #|0/0	| var table = map[string][]int{
+      #|4/4	| →"a": {1, 2,
+      #|8/8	| →→3},
+      #|4/4	| →"b": []int{
+      #|8/8	| →→4,
+      #|8/4	| →},
+      #|4/0	| }
+      #|0/-	| 
+      #|0/0	| func run(a int,
+      #|4/4	|          b string) (int,
+      #|4/4	| →error) {
+      #|4/4	| →result := compute(a, // first
+      #|8/8	| →→b)
+      #|4/4	| →other := compute(
+      #|8/8	| →→a, b)
+      #|4/4	| →x := foo(a,
+      #|8/8	| →         b).bar(func() {
+      #|8/8	| →→y()
+      #|8/4	| →})
+      #|4/4	| →z := [][]int{{1,
+      #|8/8	| →              2}, {3}}
+      #|4/4	| →if err := check(); err != nil {
+      #|8/8	| →→return 0, fmt.Errorf("bad: %w",
+      #|12/12	| →→→err)
+      #|8/4	| →}
+      #|4/4	| →f := func(
+      #|8/8	| →→p int,
+      #|8/4	| →) int { return p }
+      #|4/4	| →go func() {
+      #|8/8	| →→defer wg.Done()
+      #|8/4	| →}()
+      #|4/4	| →for i := range xs {
+      #|8/8	| →→/* skip */ continue
+      #|8/4	| →}
+      #|4/4	| →s := `multi
+      #|P/P	|   line {
+      #|P/P	| raw`
+      #|4/4	| →t := "brace } in string"
+      #|4/4	| →u := '{'
+      #|4/4	| →/* a block
+      #|P/P	| →   comment ( */
+      #|4/4	| →return len(s) + len(t) + int(u), nil
+      #|4/0	| }
+      #|
+    ),
   )
 }
 
 ///|
-test "Go indentation against CodeMirror 5: case and default" {
+test "Go rules: case and default" {
   let text =
     #|func pick(x int, ch chan int) {
     #|	switch x {
@@ -174,27 +218,50 @@ test "Go indentation against CodeMirror 5: case and default" {
     #|		break L
     #|	}
     #|}
-  check_against_cm5(
-    text,
-    [
-      "0/0", "2/2", "6/6", "6/4", "6/6", "6/6", "6/-", "6/6", "6/-", "6/4", "6/6",
-      "2/2", "6/6", "6/6", "6/4", "6/4", "6/6", "10/10", "6/6", "6/6", "2/2", "6/6",
-      "6/6", "6/6", "6/4", "6/6", "6/4", "2/2", "26/26", "26/26", "26/26", "6/6",
-      "6/4", "26/25",
-    ],
-    [
-      (11, "6/4", "`}` after an empty `default:` closes the switch"),
-      (20, "6/4", "`}` after `default: w()` closes the switch"),
-      (29, "2/2", "`{ default: }` closes on its line"),
-      (30, "2/2", "the same"),
-      (31, "2/2", "the same"),
-      (34, "2/0", "the same"),
-    ],
+  inspect(
+    table(text),
+    content=(
+      #|0/0	| func pick(x int, ch chan int) {
+      #|4/4	| →switch x {
+      #|8/4	| →case 1:
+      #|8/4	| →case 2:
+      #|8/8	| →→fmt.Println("two")
+      #|8/4	| →case 3, 4:
+      #|8/-	| →→
+      #|8/4	| →case 5:
+      #|8/-	| 
+      #|8/4	| →default:
+      #|8/4	| →}
+      #|4/4	| →switch {
+      #|8/4	| →case x > 0: {
+      #|8/8	| →→y()
+      #|8/4	| →}
+      #|4/4	| →case x < 0:
+      #|8/8	| →→z(1,
+      #|12/12	| →→→2)
+      #|8/4	| →default: w()
+      #|8/4	| →}
+      #|4/4	| →select {
+      #|8/4	| →case v := <-ch:
+      #|8/8	| →→use(v)
+      #|8/4	| →case ch <- 1:
+      #|8/4	| →default:
+      #|8/8	| →→// nothing
+      #|8/4	| →}
+      #|4/4	| →switch y := x.(type) { default: }
+      #|4/4	| →after()
+      #|4/0	| →L:
+      #|8/8	| →for {
+      #|8/8	| →→break L
+      #|8/4	| →}
+      #|4/0	| }
+      #|
+    ),
   )
 }
 
 ///|
-test "Go indentation against CodeMirror 5: mismatched closers and case outside a switch" {
+test "Go rules: mismatched closers and case outside a switch" {
   let text =
     #|func odd() {
     #|	a := (1 +
@@ -213,31 +280,46 @@ test "Go indentation against CodeMirror 5: mismatched closers and case outside a
     #|)
     #|g(p.case
     #|)
-  check_against_cm5(
-    text,
-    [
-      "0/0", "2/2", "10/10", "10/10", "10/9", "2/0", "0/0", "0/0", "0/0", "0/-2",
-      "0/0", "P/P", "0/0", "0/0", "2/2", "2/2", "2/2",
-    ],
-    [
-      (
-        12, "0/0", "a string ends at its line's end: Go strings cannot continue past a `\\`",
-      ),
-    ],
+  inspect(
+    table(text),
+    content=(
+      #|0/0	| func odd() {
+      #|4/4	| →a := (1 +
+      #|8/0	| →}
+      #|0/0	| →b := 2
+      #|4/0	| →)
+      #|4/0	| }
+      #|0/0	| case 1:
+      #|4/0	| }
+      #|0/0	| default:
+      #|4/0	| case 2:
+      #|4/4	| x := "unterminated \
+      #|0/0	| still string
+      #|0/0	| y := 1
+      #|0/0	| f(case
+      #|4/0	| )
+      #|0/0	| g(p.case
+      #|4/0	| )
+      #|
+    ),
   )
 }
 
 ///|
-test "Go indentation against CodeMirror 5: a comment glued to an operator" {
+test "Go rules: a comment glued to an operator" {
   let text =
     #|func glued() {
     #|	i++// count {
     #|	j := 1
     #|}
-  check_against_cm5(text, ["0/0", "2/2", "6/6", "6/4"], [
-    (
-      3, "2/2", "upstream reads `++//` as one operator, so the comment's `{` opens a block",
+  inspect(
+    table(text),
+    content=(
+      #|0/0	| func glued() {
+      #|4/4	| →i++// count {
+      #|4/4	| →j := 1
+      #|4/0	| }
+      #|
     ),
-    (4, "2/0", "the same"),
-  ])
+  )
 }

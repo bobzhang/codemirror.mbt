@@ -1,0 +1,6 @@
+go: 23 of 30 answers agree
+8: cm5 2/2, native 4/4 | 	switch y := x[0]; y {
+9: cm5 6/6, native 6/4 | 	case 1:
+12: cm5 6/6, native 8/4 | 	default:
+14: cm5 6/4, native 8/4 | 	}
+15: cm5 2/0, native 4/0 | }

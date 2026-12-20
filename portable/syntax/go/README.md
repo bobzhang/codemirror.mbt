@@ -50,39 +50,47 @@ Every difference is intended:
 
 ## Indentation
 
-The mode carries CodeMirror 5's Go indentation (`indent.mbt`), built on
-CodeMirror's own context stack rather than `BracketRules`, whose
-bracket matching and `case` handling differ from upstream's.
+Go indents by rules (`rules.mbt`, `@syntax.IndentRules`), laid out as gofmt
+does: a line's indentation is worked out when it is asked for, from the
+lines above it, and highlighting does no indentation work. The rules read
+tokens, so brackets in strings, runes and comments never count.
 
-- Each `{`, `[` and `(` opens a context one unit past the line that opened
-  it, or, when code follows the opener on its line, one column after the
-  opener (`f(a,` lines the next argument up under `a`). A line starting
-  with the context's closer goes back to that line, or to the opener's
-  column.
-- A closer pops the innermost context only, and only when it is of its own
-  kind. Closing a context resets the rest of its line to the indentation
-  of the line that opened it, so `foo(a,` / `b).bar(func() {` indents the
-  function body from `foo`'s line.
-- In a switch, `case` and `default` and their bodies all sit one unit past
-  the `switch` line, except that a `case` or `default` right after a line
-  that had one goes back to the `switch` line itself.
-- Inside a block comment or a raw string the answer is `Pass`.
-- Typing `{`, `}`, `)` or `:` re-indents the line.
+- **Brackets:** a line after one that leaves `{`, `(` or `[` open goes one
+  unit in from it; arguments are not aligned. A line starting with `}`, `)`
+  or `]` goes back to the line holding its opener, and so does the line
+  after one that closes brackets opened above it.
+- **`switch` and `select`:** `case` and `default` labels go at their
+  statement's level, and their bodies one unit in, also after a label
+  split over lines or a one-line `case 1: work()`.
+- **Labels:** `Outer:` goes one unit out from the statements around it.
+- **Continued statements:** a line ending with a binary operator, or with
+  a `.`, indents the statement's next line one unit. The block of a
+  wrapped `if` or `for` goes one unit in from the statement, not from its
+  last line.
+- **Left alone (`Pass`):** a line inside a block comment or a raw string,
+  except that a comment's line starting with `*` lines up under the
+  comment's first line.
+- **Electric input:** typing `}`, `)`, `]` or `default:` alone on a line,
+  or a whole `case …:` label, re-indents the line.
 
-The answers agree with CodeMirror 5 on every line of the golden sample
-(`golden/__snapshot__/indent-compare-go.txt`). They also agree on harder
-samples recorded from upstream (`indent_test.mbt`), down to upstream's
-quirks: `p.case` marks a `case` too, since upstream reads `.` as a number,
-and a `case` at the top level answers `-2`. A random differential over
-800 generated samples found no other difference. Native differs only
-here:
+Rules are a good guess, not a parse. CodeMirror 5's Go mode lays code out
+differently, so the golden comparison
+(`golden/__snapshot__/indent-rules-go.txt`, 23 of 30 answers agree) differs
+on purpose:
 
-| Case | CodeMirror 5 | Native |
+| Case | CodeMirror 5 | Rules |
 | --- | --- | --- |
-| `}` right after `default:` or `case x:` (an empty or one-line case) | Stays at the case body's indentation, since a context marked by `case` ignores `}` | Closes the switch |
-| `switch x { default: }` on one line | Never closes the switch, so every later line indents from its `{` | Closes it |
-| A `"` string ending in `\` | Continues the string on the next line (`Pass`) | Ends the string with its line, as Go does |
-| A comment glued to an operator, `i++// c {` | Reads `++//` as one operator and the comment as code | Reads the comment |
+| `case` and `default` | One unit inside the `switch`, with their bodies at the same column | At the `switch`'s level, with bodies one unit in, as gofmt does |
+| An argument on the next line, `f(a,` / `b)` | Aligned after the `(` | One unit in from the line |
+| A tab-indented line, with a unit narrower than a tab | Counts contexts, one unit each | Builds on the line as written, a tab wide |
+| A closer of the wrong kind, `(1 +` / `}` | Closes the innermost context anyway | Goes back to its own kind's opener |
+| A `case` at the top level | Answers `-2` | Answers 0 |
+| `p.case` | Reads the `case` as a label | Reads it as a field |
+| A label, `Outer:` | At the statements' level | One unit out, as gofmt does |
+| Typing a label | Re-indents on `:` | Does not: struct keys typed the same way would jump |
+
+`indent_test.mbt` records the rules' answers on harder samples first
+recorded against CodeMirror 5, with a unit of one tab.
 
 ## Not covered
 
