@@ -2,6 +2,7 @@
 package "bobzhang/codemirror/mode"
 
 import {
+  "bobzhang/codemirror-lang/syntax/fold/cm5",
   "bobzhang/codemirror/js",
   "moonbitlang/core/debug",
   "moonbitlang/core/json",
@@ -141,6 +142,7 @@ pub(all) struct Mode {
   funcs : Map[String, (&ModeState) -> @json.Json]
   stream_funcs : Map[String, (StringStream, &ModeState) -> @json.Json]
 }
+pub fn Mode::fold_info(Self) -> @cm5.ModeInfo
 pub fn Mode::get_prop(Self, String) -> @json.Json?
 pub fn Mode::new(String, (Int32) -> &ModeState, has_state? : Bool, has_inner_mode? : Bool, has_indent? : Bool, exact_indent? : Bool, independent_copies? : Bool, electric_chars? : String, electric_input? : ElectricInput, line_comment? : String, block_comment_start? : String, block_comment_end? : String, block_comment_lead? : String, block_comment_continue? : String, flatten_spans? : Bool, helper_type? : String, props? : Map[String, @json.Json]) -> Self
 pub fn Mode::stateless(String, (StringStream) -> String?) -> Self

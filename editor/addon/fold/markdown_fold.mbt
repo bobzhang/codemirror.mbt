@@ -1,6 +1,6 @@
-// Markdown header folding (the finder is @folding's).
+// Markdown header folding (the finder is @cm5's).
 
 ///|
 fn init {
-  register_finder("markdown", portable(@folding.markdown_finder))
+  register_finder("markdown", portable(@cm5.markdown_finder))
 }

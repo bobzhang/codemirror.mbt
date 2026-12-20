@@ -9,10 +9,10 @@ priv struct Opening {
 
 ///|
 /// A finder for the given bracket pairs (upstream's bracketFolding).
-pub fn bracket_folding(pairs : Array[(String, String)]) -> RangeFinder {
-  (host, start) => {
+pub fn bracket_folding(pairs : Array[(String, String)]) -> Finder {
+  (source, start) => {
     let line = start.line
-    let lt = line_text(host, line)
+    let lt = line_text(source, line)
     let find_opening = (pair : (String, String)) => {
       let mut at = start.ch
       let mut pass = 0
@@ -29,7 +29,7 @@ pub fn bracket_folding(pairs : Array[(String, String)]) -> RangeFinder {
         if pass == 1 && found < start.ch {
           break
         }
-        let token_type = host.token_type_at(Pos::new(line, found + 1))
+        let token_type = source.token_style(Pos::new(line, found + 1))
         let t = token_type.unwrap_or("null")
         if !(t.has_prefix("comment") || t.has_prefix("string")) {
           return Some(({ ch: found + 1, token_type, pair, } : Opening))
@@ -40,12 +40,12 @@ pub fn bracket_folding(pairs : Array[(String, String)]) -> RangeFinder {
     }
     let find_range = (found : Opening) => {
       let mut count = 1
-      let last_line = host.doc().last_line()
+      let last_line = source.last_line()
       let mut end : Int32? = None
       let mut end_ch = 0
       let start_ch = found.ch
       for i = line; i <= last_line && end is None; i = i + 1 {
-        let text = line_text(host, i)
+        let text = line_text(source, i)
         let mut pos = if i == line { start_ch } else { 0 }
         while true {
           let mut next_open = index_of(text, found.pair.0, pos)
@@ -60,7 +60,7 @@ pub fn bracket_folding(pairs : Array[(String, String)]) -> RangeFinder {
           if pos == text.length() {
             break
           }
-          if host.token_type_at(Pos::new(i, pos + 1)) == found.token_type {
+          if source.token_style(Pos::new(i, pos + 1)) == found.token_type {
             if pos == next_open {
               count += 1
             } else {
@@ -101,21 +101,21 @@ pub fn bracket_folding(pairs : Array[(String, String)]) -> RangeFinder {
 
 ///|
 /// Braces and brackets (upstream's "brace" helper).
-pub let brace_finder : RangeFinder = bracket_folding([("{", "}"), ("[", "]")])
+pub let brace_finder : Finder = bracket_folding([("{", "}"), ("[", "]")])
 
 ///|
 /// Braces, brackets and parentheses (upstream's "brace-paren" helper).
-pub let brace_paren_finder : RangeFinder = bracket_folding([
+pub let brace_paren_finder : Finder = bracket_folding([
   ("{", "}"),
   ("[", "]"),
   ("(", ")"),
 ])
 
 ///|
-fn first_token(host : &FoldHost, line : Int32) -> @model.Token {
-  let start = host.token_at(Pos::new(line, 1))
+fn first_token(source : &Source, line : Int32) -> Token {
+  let start = source.token(Pos::new(line, 1))
   if first_non_space(start.string) < 0 {
-    host.token_at(Pos::new(line, start.end + 1))
+    source.token(Pos::new(line, start.end + 1))
   } else {
     start
   }
@@ -123,20 +123,19 @@ fn first_token(host : &FoldHost, line : Int32) -> @model.Token {
 
 ///|
 /// Folds blocks of import statements.
-pub fn import_finder(host : &FoldHost, start : Pos) -> FoldRange? {
-  let doc = host.doc()
+pub fn import_finder(source : &Source, start : Pos) -> Range? {
   let has_import = (line : Int32) => {
-    if line < doc.first_line() || line > doc.last_line() {
+    if line < source.first_line() || line > source.last_line() {
       return None
     }
-    let tok = first_token(host, line)
-    if tok.type_ != Some("keyword") || tok.string != "import" {
+    let tok = first_token(source, line)
+    if tok.style != Some("keyword") || tok.string != "import" {
       return None
     }
     // Now find closing semicolon, return its position
-    let e = doc.last_line().min(line + 10)
+    let e = source.last_line().min(line + 10)
     for i = line; i <= e; i = i + 1 {
-      let semi = index_of(line_text(host, i), ";", 0)
+      let semi = index_of(line_text(source, i), ";", 0)
       if semi != -1 {
         return Some((tok.end, Pos::new(i, semi)))
       }
@@ -158,19 +157,18 @@ pub fn import_finder(host : &FoldHost, start : Pos) -> FoldRange? {
   while has_import(end.line + 1) is Some((_, next_end)) {
     end = next_end
   }
-  Some({ from: doc.clip_pos(Pos::new(start_line, start_ch + 1)), to: end, })
+  Some({ from: clip_ch(source, start_line, start_ch + 1), to: end, })
 }
 
 ///|
 /// Folds blocks of `#include` lines.
-pub fn include_finder(host : &FoldHost, start : Pos) -> FoldRange? {
-  let doc = host.doc()
+pub fn include_finder(source : &Source, start : Pos) -> Range? {
   let has_include = (line : Int32) => {
-    if line < doc.first_line() || line > doc.last_line() {
+    if line < source.first_line() || line > source.last_line() {
       return None
     }
-    let tok = first_token(host, line)
-    if tok.type_ == Some("meta") && js_slice(tok.string, 0, 8) == "#include" {
+    let tok = first_token(source, line)
+    if tok.style == Some("meta") && js_slice(tok.string, 0, 8) == "#include" {
       Some(tok.start + 8)
     } else {
       None
@@ -187,6 +185,6 @@ pub fn include_finder(host : &FoldHost, start : Pos) -> FoldRange? {
   }
   Some({
     from: Pos::new(start_line, has + 1),
-    to: doc.clip_pos(Pos::new(end, 1 << 30)),
+    to: clip_ch(source, end, 1 << 30),
   })
 }

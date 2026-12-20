@@ -2,7 +2,7 @@ import {
   "bobzhang/codemirror/commands",
   "bobzhang/codemirror/selection",
   "bobzhang/codemirror/model",
-  "bobzhang/codemirror/folding",
+  "bobzhang/codemirror-lang/syntax/fold/cm5",
   "bobzhang/codemirror/mode",
   "bobzhang/codemirror-lang/tokenizer",
 }

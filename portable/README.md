@@ -37,6 +37,15 @@ ends in the state it had before. `syntax/languages` has every language at
 once. [syntax/README.md](syntax/README.md) describes the contract, the
 token types and how each language compares with its CodeMirror 5 mode.
 
+## Code folding
+
+`syntax/fold/cm5` is CodeMirror 5's fold addon without the editor: its range
+finders (`brace_finder`, `brace_paren_finder`, `import_finder`,
+`include_finder`, `comment_finder`, `indent_finder`, `markdown_finder`,
+`auto_finder`) and how `foldCode` picks a range (`find_fold`). An editor
+gives its lines, token styles and mode through the `Source` trait and its
+folds through `Folds`; marking the fold is the editor's.
+
 ## The CodeMirror 5 modes
 
 To select a mode by name, import the root package in `moon.pkg`.

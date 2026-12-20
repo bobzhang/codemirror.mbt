@@ -1,0 +1,90 @@
+// Generated file, DON'T EDIT IT
+package "bobzhang/codemirror-lang/syntax/fold/cm5"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn auto_finder(&Source, Pos) -> Range?
+
+pub fn brace_finder(&Source, Pos) -> Range?
+
+pub fn brace_paren_finder(&Source, Pos) -> Range?
+
+pub fn bracket_folding(Array[(String, String)]) -> (&Source, Pos) -> Range?
+
+pub fn combine(Array[(&Source, Pos) -> Range?]) -> (&Source, Pos) -> Range?
+
+pub fn comment_finder(&Source, Pos) -> Range?
+
+pub fn find_fold(&Source, &Folds, Pos, (&Source, Pos) -> Range?, min_fold_size? : Int32, scan_up? : Bool, force? : FoldForce) -> Range?
+
+pub fn finder_named(String) -> ((&Source, Pos) -> Range?)?
+
+pub fn import_finder(&Source, Pos) -> Range?
+
+pub fn include_finder(&Source, Pos) -> Range?
+
+pub fn indent_finder(&Source, Pos) -> Range?
+
+pub fn markdown_finder(&Source, Pos) -> Range?
+
+pub fn mode_finders(&Source, Pos) -> Array[(&Source, Pos) -> Range?]
+
+// Errors
+
+// Types and methods
+pub(all) enum FoldForce {
+  Toggle
+  Fold
+  Unfold
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ModeInfo {
+  name : String
+  helper_type : String?
+  fold : Array[String]?
+  block_comment : (String, String)?
+}
+
+#derive(Compare, Eq, Hash, @debug.Debug)
+pub(all) struct Pos {
+  line : Int32
+  ch : Int32
+}
+pub fn Pos::new(Int32, Int32) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Range {
+  from : Pos
+  to : Pos
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Token {
+  start : Int32
+  end : Int32
+  string : String
+  style : String?
+}
+
+// Type aliases
+pub type Finder = (&Source, Pos) -> Range?
+
+// Traits
+pub(open) trait Folds {
+  fn folded(Self, Pos) -> Bool
+  fn unfold(Self, Pos) -> Unit
+}
+
+pub(open) trait Source {
+  fn first_line(Self) -> Int32
+  fn last_line(Self) -> Int32
+  fn line(Self, Int32) -> String?
+  fn tab_size(Self) -> Int32
+  fn token_style(Self, Pos) -> String?
+  fn token(Self, Pos) -> Token
+  fn mode(Self, Pos) -> ModeInfo
+}

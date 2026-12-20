@@ -221,7 +221,7 @@ test "folding and unfolding everything" {
 ///|
 test "indentation folds" {
   let ed = @headless.Editor::new("def f():\n    a = 1\n    return a\nprint(1)")
-  ed.fold_code(@selection.Pos::new(0, 0), finder=@folding.indent_finder)
+  ed.fold_code(@selection.Pos::new(0, 0), finder=@cm5.indent_finder)
   inspect(
     shown_lines(ed),
     content=(
