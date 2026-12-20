@@ -29,18 +29,7 @@ pub fn mode(dialect~ : Dialect = JavaScript) -> @syntax.Mode[State] {
   }
   @syntax.Mode::new(name, initial~, tokenize_line=(line, state, sink) => {
     run(dialect, line, 0, state, sink).0
-  }).with_indenter(indenter(flavor(dialect)))
-}
-
-///|
-/// Upstream's parser settings for `dialect`: JSON and JSON-LD are its
-/// `json` and `jsonld` modes.
-fn flavor(dialect : Dialect) -> Flavor {
-  {
-    typescript: dialect is TypeScript,
-    json: dialect is (Json | JsonLd),
-    jsonld: dialect is JsonLd,
-  }
+  }).with_indent_rules(rules())
 }
 
 ///|

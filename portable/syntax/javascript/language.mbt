@@ -22,7 +22,7 @@ pub fn languages() -> Array[@syntax.Language] {
         lookahead=json.lookahead,
         tokenize_line=json.tokenize_line,
       )
-      .with_indenter(indenter(flavor(Json)))
+      .with_indent_rules(rules())
       .tokenizer()
     }),
     @syntax.Language::new("jsonld", aliases=["json-ld"], build=_ => {

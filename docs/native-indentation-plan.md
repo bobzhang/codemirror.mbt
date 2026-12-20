@@ -1,6 +1,16 @@
 # Native indentation: plan
 
-Status: revision 3, after Codex's reviews of revisions 1 and 2. Phases 1–4 are merged; phase 5 is under way, starting with CSS, SCSS and Less. The later phases follow the contracts below. Smart indentation moves off the CodeMirror 5 modes onto the native engine (`portable/syntax`), so those modes can be retired.
+Status: revision 4. Phases 1–5 are merged with per-line indenters (CSS, SCSS and Less; Go; Rust; the C-like family; MoonBit; JavaScript, TypeScript and JSON). Revision 4 moves indentation to rules worked out on demand, Monaco style, starting with JavaScript; see the next section. Revisions 1–3 follow it as history and for the parts that still hold (fixtures, exact states, the editor's answer).
+
+## Revision 4: rules, on demand
+
+Indentation is a guess, and matching CodeMirror 5 exactly costs too much: JavaScript needed a port of upstream's whole parser (2,465 lines), and every highlighted line paid for advancing it, about 0.46 µs on top of 0.27 µs of tokenizing. Like Monaco (VS Code), a language now declares rules, and a line's answer is worked out when the editor asks for it, from the lines above it. Highlighting does no indentation work.
+
+- **Rules** (`portable/syntax/rules.mbt`, `IndentRules`, attached with `Mode::with_indent_rules`): brackets, and per-language predicates over a line's tokens, `indent_after`, `indent_next`, `continues`, `continued` and `inside`, plus `literal` and `stars` over the lexical state at a line's start. `Tokenizer::indent(target, before, above, config)` answers, reading `above` (the lines above, nearest first) only as far as it needs, usually a few lines; finding a closer's opener scans up to it. The doc comment of `IndentRules` gives the algorithm.
+- **Token-aware, unlike Monaco:** brackets and keywords in strings, comments and embedded languages never count. A closer goes back to its opener's line (Monaco's electric brackets), and the line after one that closes brackets opened above goes back there too, so `foo(a,` / `b);` / `next()` comes out right.
+- **The editor** (`editor/native_mode`): the mode's state keeps a persistent list of the lines it read (text, start offset, lexical state before), one small allocation per line, and `indent_decision` hands the list to `Tokenizer::indent`. States stay exact (`exact_indent`), so the list is the document's. Nesting needs nothing more: a mode nested in a multiplexing mode keeps the parts it read, which are the lines of its language. The JS facade's `mode.indent(state, textAfter, line)` works from a state alone, as before.
+- **Measured against CodeMirror 5, not held to it:** the golden comparison reports how far the rules agree (`golden/__snapshot__/indent-rules-<name>.txt`), and each language's README explains the differences. Re-indenting twice must change nothing.
+- **Rollout:** JavaScript, TypeScript and JSON first (the parser port is deleted). Then CSS, SCSS and Less, Go, Rust, the C-like family and MoonBit move to rules one at a time, each compared with its current answers; then `Indenter`, `IndentState`, the frame library and the per-line advancing in the adapter go. Phases 6–9 are written as rules from the start, with keyword brackets (`do` … `end`) for the keyword-block languages.
 
 ## Where we are
 

@@ -689,9 +689,9 @@ test "JavaScript: re-indenting, Enter and electric input" {
     indent_all(doc),
     content=(
       #|function f(a,
-      #|           b) {
+      #|  b) {
       #|  const x = 1,
-      #|        y = 2;
+      #|  y = 2;
       #|  switch (a) {
       #|    case 1:
       #|      g(x,
