@@ -40,7 +40,40 @@ pub fn mode(dialect : Dialect) -> @syntax.Mode[State] {
     initial=Code,
     tokenize_line=(line, state, sink) => config.tokenize_line(line, state, sink),
   )
-  mode.with_indenter(indenter(dialect))
+  mode
+  .with_indenter(indenter(dialect))
+  .with_folding(
+    match dialect {
+      C | Cpp | ObjectiveC | ObjectiveCpp =>
+        [
+          Brackets("{}[]"),
+          BlockComments("/*", "*/", nested=config.nested_comments),
+          LineComments("//", docs=None),
+          Regions(prefix="#pragma", start="region", end="endregion"),
+        ]
+      CSharp =>
+        [
+          Brackets("{}[]"),
+          BlockComments("/*", "*/", nested=config.nested_comments),
+          LineComments("//", docs=None),
+          Regions(prefix="", start="#region", end="#endregion"),
+        ]
+      Java | Kotlin | Scala | Dart | Ceylon =>
+        [
+          Brackets("{}[]"),
+          BlockComments("/*", "*/", nested=config.nested_comments),
+          LineComments("//", docs=None),
+          Regions(prefix="//", start="region", end="endregion"),
+          Regions(prefix="//", start="#region", end="#endregion"),
+        ]
+      Glsl | NesC | Squirrel =>
+        [
+          Brackets("{}[]"),
+          BlockComments("/*", "*/", nested=config.nested_comments),
+          LineComments("//", docs=None),
+        ]
+    },
+  )
 }
 
 ///|

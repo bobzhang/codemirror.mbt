@@ -9,9 +9,15 @@
 /// `'a` is a lifetime and `#[...]` is an attribute. It indents by rules,
 /// in rustfmt's layout (`rules.mbt`).
 pub fn mode() -> @syntax.Mode[State] {
-  @syntax.Mode::new("rust", initial=Code, tokenize_line~).with_indent_rules(
-    rules(),
-  )
+  @syntax.Mode::new("rust", initial=Code, tokenize_line~)
+  .with_indent_rules(rules())
+  .with_folding([
+    Brackets("{}[]"),
+    BlockComments("/*", "*/", nested=true),
+    LineComments("//", docs=None),
+    // rust-analyzer's markers.
+    Regions(prefix="//", start="region:", end="endregion"),
+  ])
 }
 
 ///|

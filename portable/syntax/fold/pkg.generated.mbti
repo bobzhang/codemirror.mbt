@@ -2,20 +2,60 @@
 package "bobzhang/codemirror-lang/syntax/fold"
 
 import {
+  "bobzhang/codemirror-lang/syntax",
   "moonbitlang/core/debug",
 }
 
 // Values
+pub fn collect(@syntax.Tokenizer, String, tab_size? : Int32, limit? : Int32) -> Folds
 
 // Errors
 
 // Types and methods
+pub struct Builder {
+  // private fields
+}
+pub fn Builder::finish(Self, limit? : Int32) -> Folds
+pub fn Builder::new(ReadOnlyArray[@syntax.FoldRule], tab_size? : Int32) -> Self
+pub fn Builder::push(Self, StringView, @syntax.TokenSink) -> Unit
+
+pub struct Folds {
+  ranges : Array[Range]
+  total : Int32
+}
+pub fn Folds::lines(Self, (Int32) -> StringView) -> Array[LineRange]
+
+#derive(Compare, Eq, Hash, @debug.Debug)
+pub(all) enum Kind {
+  Brackets
+  BlockComment
+  LineComments
+  Region
+  Indentation
+  Heading
+  Declaration
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct LineRange {
+  kind : Kind
+  start : Int32
+  end : Int32
+}
+
 #derive(Compare, Eq, Hash, @debug.Debug)
 pub(all) struct Pos {
   line : Int32
   ch : Int32
 }
 pub fn Pos::new(Int32, Int32) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Range {
+  kind : Kind
+  from : Pos
+  to : Pos
+}
 
 // Type aliases
 

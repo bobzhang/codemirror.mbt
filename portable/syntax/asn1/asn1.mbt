@@ -13,7 +13,11 @@
 /// reference and a lowercase one a value or field. The name before `::=` is
 /// a declaration, and the name before `DEFINITIONS` is the module.
 pub fn mode() -> @syntax.Mode[State] {
-  @syntax.Mode::new("asn1", initial=Code, tokenize_line~)
+  @syntax.Mode::new("asn1", initial=Code, tokenize_line~).with_folding([
+    Brackets("{}[]"),
+    BlockComments("/*", "*/", nested=false),
+    LineComments("--", docs=None),
+  ])
 }
 
 ///|
