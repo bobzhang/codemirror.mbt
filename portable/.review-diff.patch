@@ -1,0 +1,547 @@
+diff --git a/portable/README.md b/portable/README.md
+index 58cfa851..6e93cbf3 100644
+--- a/portable/README.md
++++ b/portable/README.md
+@@ -74,14 +74,19 @@ plain `//` comments fold at the top level as openseek finds them, and inside
+ bodies too. Its scan agrees with openseek's on every `.mbt` file in this
+ repository, the core library and openseek, except that it also folds a trait
+ object's methods (`fn &Logger::log`), which openseek misses. It leaves out
+-openseek's `/* */` handling, since MoonBit has no block comments.
++openseek's `/* */` handling, since MoonBit has no block comments. A
++multi-line `#|` or `$|` string folds as a `String` range, at the top level
++or in a body: its lines fold after the line before them (the `let x =`
++that holds them, or the `let x = #|…` line where the string starts), which
++stays visible. Ranges in code embedded in the string fold inside it.
+ 
+ openseek collapses a MoonBit file's top-level ranges when it opens the
+ file, so what is at the top level matters: `golden/fold_moonbit_autofold_test.mbt`
+ pins it. On every `.mbt` file above, the top-level declarations and comment
+ runs are openseek's outline folds (but for trait objects' methods). The
+-other top-level ranges are the brackets of long top-level constructs:
+-tests, tables, calls and bodyless signatures. openseek's indentation folds
++other top-level ranges are multi-line strings, with the line before each
++visible as openseek's indentation fold leaves it, and the brackets of long
++top-level constructs: tests, tables, calls and bodyless signatures. openseek's indentation folds
+ collapse much the same, though not always the same lines: a test with its
+ parameters on several lines folds them and its body apart, and a closing
+ `])` folds with the call it ends.
+diff --git a/portable/golden/fold_embedded_test.mbt b/portable/golden/fold_embedded_test.mbt
+index a164eff6..5684cf32 100644
+--- a/portable/golden/fold_embedded_test.mbt
++++ b/portable/golden/fold_embedded_test.mbt
+@@ -38,6 +38,7 @@ fn embedded_folds(language : String, text : String) -> String raise {
+       Region => "Region"
+       Indentation => "Indentation"
+       Heading => "Heading"
++      String => "String"
+     }
+     out.push("\{kind} \{key(r.from)}-\{key(r.to)}")
+   }
+@@ -63,6 +64,7 @@ test "MoonBit: a #| block in another language, past its prefix" {
+     ),
+     content=(
+       #|Declaration 0:18-8:0
++      #|String 2:28-6:7
+       #|Brackets 2:28-6:6
+       #|Brackets 3:16-5:8
+     ),
+@@ -142,6 +144,7 @@ test "nested: a fence in Markdown in a MoonBit #| block" {
+       ),
+     ),
+     content=(
++      #|String 1:9-7:8
+       #|Heading 2:11-7:8
+       #|Brackets 4:7-5:4
+     ),
+diff --git a/portable/golden/fold_languages_test.mbt b/portable/golden/fold_languages_test.mbt
+index c9b2ecb2..ca2ffc92 100644
+--- a/portable/golden/fold_languages_test.mbt
++++ b/portable/golden/fold_languages_test.mbt
+@@ -14,6 +14,7 @@ fn ranges(language : String, text : String) -> String {
+       Indentation => "Indentation"
+       Heading => "Heading"
+       Declaration => "Declaration"
++      String => "String"
+     }
+     "\{kind} \{key(r.from)}-\{key(r.to)}"
+   })
+diff --git a/portable/golden/fold_moonbit_autofold_test.mbt b/portable/golden/fold_moonbit_autofold_test.mbt
+index fc5ce515..3d189db4 100644
+--- a/portable/golden/fold_moonbit_autofold_test.mbt
++++ b/portable/golden/fold_moonbit_autofold_test.mbt
+@@ -3,8 +3,20 @@
+ // engine, those are the depth-0 ranges here, so any change to them changes
+ // what every MoonBit file looks like on opening. They must stay what
+ // openseek's outline and indentation folds collapse: each declaration's
+-// body with its header visible, top-level comment runs, and each long
+-// top-level construct (a test, a table, a call) as one range.
++// body with its header visible, top-level comment runs, each long
++// top-level construct (a test, a table, a call) as one range, and each
++// multi-line `#|` string with the line before it visible.
++
++///|
++fn kind_name(kind : @fold.Kind) -> String {
++  match kind {
++    Declaration => "Declaration"
++    LineComments => "LineComments"
++    Brackets => "Brackets"
++    String => "String"
++    _ => "other"
++  }
++}
+ 
+ ///|
+ /// The ranges of MoonBit `text` that no other range holds, one per line,
+@@ -19,13 +31,9 @@ fn top_level(text : String) -> String {
+       continue
+     }
+     end = Some(r.to)
+-    let kind = match r.kind {
+-      Declaration => "Declaration"
+-      LineComments => "LineComments"
+-      Brackets => "Brackets"
+-      _ => "other"
+-    }
+-    out.push("\{kind} \{key(r.from)}-\{key(r.to)} | \{lines[r.from.line]}")
++    out.push(
++      "\{kind_name(r.kind)} \{key(r.from)}-\{key(r.to)} | \{lines[r.from.line]}",
++    )
+   }
+   out.join("\n")
+ }
+@@ -133,3 +141,119 @@ test "openseek's auto-fold: chained calls fold apart in whole lines" {
+     ),
+   )
+ }
++
++///|
++/// `text`'s folds in whole lines, as openseek shows them: the kind, the
++/// lines hidden after the visible one, and that line.
++fn line_folds(text : String) -> String {
++  let lines = @syntax.lines(text)
++  let tokenizer = @languages.tokenizer("moonbit").unwrap()
++  @fold.collect(tokenizer, text)
++  .lines(n => lines[n])
++  .map(r => "\{kind_name(r.kind)} \{r.start}-\{r.end} | \{lines[r.start]}")
++  .join("\n")
++}
++
++///|
++test "openseek's auto-fold: a #| string collapses under the line before it" {
++  // The header line stays visible and the whole block folds, its last line
++  // included; the doc comment after a block stays out of it.
++  let text =
++    #|///|
++    #|let prompt : String =
++    #|  #|line 1
++    #|  #|line 2
++    #|
++    #|///|
++    #|let inline : String = #|first
++    #|  #|second
++    #|  #|third
++    #|///|
++    #|let one : String =
++    #|  #|only
++    #|
++    #|///|
++    #|let alone : String = #|alone
++    #|
++    #|///|
++    #|extern "js" fn now() -> Double =
++    #|  #|() => {
++    #|  #|  return Date.now()
++    #|  #|}
++    #|
++    #|///|
++    #|fn greet(name : String) -> String {
++    #|  let s =
++    #|    $|hello \{name}
++    #|    #|and more
++    #|  s
++    #|}
++  inspect(
++    top_level(text),
++    content=(
++      #|String 1:21-3:10 | let prompt : String =
++      #|String 6:29-8:9 | let inline : String = #|first
++      #|String 10:18-11:8 | let one : String =
++      #|String 17:32-20:5 | extern "js" fn now() -> Double =
++      #|Declaration 23:35-28:0 | fn greet(name : String) -> String {
++    ),
++  )
++  inspect(
++    line_folds(text),
++    content=(
++      #|String 1-3 | let prompt : String =
++      #|String 6-8 | let inline : String = #|first
++      #|String 10-11 | let one : String =
++      #|String 17-20 | extern "js" fn now() -> Double =
++      #|Declaration 23-27 | fn greet(name : String) -> String {
++      #|String 24-26 |   let s =
++    ),
++  )
++}
++
++///|
++test "openseek's auto-fold: brackets of JavaScript in a #| string nest inside it" {
++  let text =
++    #|///|
++    #|// language = javascript
++    #|let script : String =
++    #|  #|function f(a) {
++    #|  #|  return [
++    #|  #|    a,
++    #|  #|  ]
++    #|  #|}
++    #|
++    #|///|
++    #|let call : Unit = run(
++    #|  #|a
++    #|  #|b
++    #|)
++    #|
++    #|///|
++    #|extern "js" fn listen(
++    #|  target : Int,
++    #|  name : String,
++    #|) -> Unit =
++    #|  #|(target, name) =>
++    #|  #|  target.on(name)
++  inspect(
++    top_level(text),
++    content=(
++      #|String 2:21-7:5 | let script : String =
++      #|Brackets 10:22-13:0 | let call : Unit = run(
++      #|Brackets 16:22-19:0 | extern "js" fn listen(
++      #|String 19:11-21:21 | ) -> Unit =
++    ),
++  )
++  inspect(
++    line_folds(text),
++    content=(
++      #|String 2-7 | let script : String =
++      #|Brackets 3-7 |   #|function f(a) {
++      #|Brackets 4-6 |   #|  return [
++      #|Brackets 10-12 | let call : Unit = run(
++      #|Brackets 16-18 | extern "js" fn listen(
++      #|String 19-21 | ) -> Unit =
++    ),
++  )
++}
+diff --git a/portable/syntax/fold/collect.mbt b/portable/syntax/fold/collect.mbt
+index 6aa21866..857fa6ea 100644
+--- a/portable/syntax/fold/collect.mbt
++++ b/portable/syntax/fold/collect.mbt
+@@ -21,6 +21,9 @@ pub(all) enum Kind {
+   /// A declaration's body, as the language's outline
+   /// (`@syntax.FoldRule::Outline`) finds it.
+   Declaration
++  /// A multi-line string, after the line it follows or starts on, as the
++  /// language's outline finds it: MoonBit's `#|` and `$|` blocks.
++  String
+ }
+ 
+ ///|
+@@ -314,16 +317,9 @@ fn Builder::apply(self : Builder, outline : @syntax.Outline) -> Unit {
+           ),
+         )
+       Comments(first=from, last~) =>
+-        spans.push(
+-          (
+-            from + first,
+-            {
+-              kind: LineComments,
+-              from: Pos::new(from + first, self.end_of(from + first)),
+-              to: Pos::new(last + first, self.end_of(last + first)),
+-            },
+-          ),
+-        )
++        spans.push((from + first, self.whole_lines(LineComments, from, last)))
++      Strings(first=from, last~) =>
++        spans.push((from + first, self.whole_lines(String, from, last)))
+     }
+   }
+   // Sorted by header, with the furthest end so far, to find the spans a
+@@ -352,6 +348,15 @@ fn Builder::apply(self : Builder, outline : @syntax.Outline) -> Unit {
+       let (header, fold) = spans[i]
+       i += 1
+       guard r.from < fold.to else { continue }
++      // A string keeps no header of its own: only a range that crosses it
++      // goes.
++      if fold.kind is String {
++        if (r.from < fold.from && fold.from < r.to && r.to < fold.to) ||
++          (fold.from < r.from && fold.to < r.to) {
++          return false
++        }
++        continue
++      }
+       let inside = if fold.kind is LineComments {
+         r.from.line > fold.from.line && r.to.line <= fold.to.line
+       } else {
+@@ -372,6 +377,23 @@ fn Builder::apply(self : Builder, outline : @syntax.Outline) -> Unit {
+   }
+ }
+ 
++///|
++/// A fold of whole lines, relative to this builder's first line: from the
++/// end of line `from` to the end of line `last`.
++fn Builder::whole_lines(
++  self : Builder,
++  kind : Kind,
++  from : Int32,
++  last : Int32,
++) -> Range {
++  let first = self.first
++  {
++    kind,
++    from: Pos::new(from + first, self.end_of(from + first)),
++    to: Pos::new(last + first, self.end_of(last + first)),
++  }
++}
++
+ ///|
+ /// Read this builder's next line.
+ fn Builder::push_facts(self : Builder, facts : @syntax.LineFacts) -> Unit {
+@@ -631,7 +653,9 @@ pub(all) struct LineRange {
+ /// the line before its end when only whitespace precedes its end there, or,
+ /// for brackets and bodies, whitespace and closing brackets: a closing
+ /// bracket starting a line stays visible, and so does `}).next(x => {`,
+-/// where the next fold starts. Else it ends on that line.
++/// where the next fold starts. Else it ends on that line: a comment run or
++/// a string keeps its first line visible and hides the rest, its last line
++/// included.
+ /// Ranges that would hide nothing, start on a line where an earlier one
+ /// starts, or cross an earlier one are left out.
+ pub fn Folds::lines(
+diff --git a/portable/syntax/fold/collect_test.mbt b/portable/syntax/fold/collect_test.mbt
+index b1365b3d..4074733b 100644
+--- a/portable/syntax/fold/collect_test.mbt
++++ b/portable/syntax/fold/collect_test.mbt
+@@ -262,6 +262,7 @@ fn kind(k : @fold.Kind) -> String {
+     Indentation => "Indentation"
+     Heading => "Heading"
+     Declaration => "Declaration"
++    String => "String"
+   }
+ }
+ 
+diff --git a/portable/syntax/fold/pkg.generated.mbti b/portable/syntax/fold/pkg.generated.mbti
+index c370f359..bcbad362 100644
+--- a/portable/syntax/fold/pkg.generated.mbti
++++ b/portable/syntax/fold/pkg.generated.mbti
+@@ -34,6 +34,7 @@ pub(all) enum Kind {
+   Indentation
+   Heading
+   Declaration
++  String
+ }
+ 
+ #derive(Eq, @debug.Debug)
+diff --git a/portable/syntax/folding.mbt b/portable/syntax/folding.mbt
+index b26dba03..d35f9530 100644
+--- a/portable/syntax/folding.mbt
++++ b/portable/syntax/folding.mbt
+@@ -37,8 +37,9 @@ pub(all) enum FoldRule {
+ /// A language's own fold pass: `find` reads all of a block of the
+ /// language's lines and gives its folds, in line numbers from 0 and columns
+ /// in those lines. The fold pass keeps them, and drops any other range that
+-/// reaches into an outline fold, from its `header` line to its end, without
+-/// lying inside the fold or containing it whole. A language has one outline:
++/// reaches into an outline fold, from its `header` line (a string's: from
++/// the end of its `first` line) to its end, without lying inside the fold
++/// or containing it whole. A language has one outline:
+ /// with more than one `Outline` rule, the last counts.
+ pub struct Outline {
+   /// A name for the pass, unique among outlines: two outlines with the
+@@ -75,6 +76,9 @@ pub(all) enum OutlineFold {
+   Body(header~ : Int32, from~ : (Int32, Int32), to~ : (Int32, Int32))
+   /// A run of line comments, folding after line `first` through `last`.
+   Comments(first~ : Int32, last~ : Int32)
++  /// A multi-line string, folding after line `first`, which stays visible,
++  /// through `last`: `first` is the line the string follows or starts on.
++  Strings(first~ : Int32, last~ : Int32)
+ }
+ 
+ ///|
+diff --git a/portable/syntax/moonbit/outline.mbt b/portable/syntax/moonbit/outline.mbt
+index 420d5e2b..ff7d0986 100644
+--- a/portable/syntax/moonbit/outline.mbt
++++ b/portable/syntax/moonbit/outline.mbt
+@@ -2,7 +2,8 @@
+ // (`moonbit_outline_folding.mbt`): the bodies of top-level declarations,
+ // which fold from their opening brace and keep the whole header visible, and
+ // runs of plain `//` comments at the top level. MoonBit has no block
+-// comments, so the scan has none.
++// comments, so the scan has none. Multi-line `#|` and `$|` strings fold too,
++// anywhere, keeping the line before them visible.
+ 
+ ///|
+ /// MoonBit's outline pass (`@syntax.FoldRule::Outline`).
+@@ -666,9 +667,46 @@ fn moonbit_source_folds(
+   for run in comment_runs {
+     folds.push(Comments(first=run.0 - 1, last=run.1 - 1))
+   }
++  moonbit_string_folds(lines, folds)
+   folds
+ }
+ 
+ ///|
+-/// Whether the regions already carry host-computed MoonBit outline folds —
+-/// function bodies or comment runs — meaning the outline transform has been
++/// Whether a line is part of a multi-line string: its first token is `#|`
++/// or `$|`. No other MoonBit token spans lines, so such a line is never
++/// inside a comment or another string.
++fn is_moonbit_string_line(line : StringView) -> Bool {
++  moonbit_outline_trim_start(line) is ['#' | '$', '|', ..]
++}
++
++///|
++/// The multi-line strings, anywhere in the file: each run of consecutive
++/// `#|`/`$|` lines folds after the line before it, the `let x =` that holds
++/// it or the `let x = #|…` line it starts on, through its last line. With
++/// no line before it, or a blank one, the run keeps its own first line
++/// visible instead, so a one-line run there folds nothing.
++fn moonbit_string_folds(
++  lines : ArrayView[StringView],
++  folds : Array[@syntax.OutlineFold],
++) -> Unit {
++  let mut n = 0
++  while n < lines.length() {
++    guard is_moonbit_string_line(lines[n]) else {
++      n += 1
++      continue
++    }
++    let start = n
++    while n < lines.length() && is_moonbit_string_line(lines[n]) {
++      n += 1
++    }
++    let first = if start > 0 &&
++      moonbit_outline_trim_start(lines[start - 1]) is [_, ..] {
++      start - 1
++    } else {
++      start
++    }
++    if n - 1 > first {
++      folds.push(Strings(first~, last=n - 1))
++    }
++  }
++}
+diff --git a/portable/syntax/moonbit/outline_wbtest.mbt b/portable/syntax/moonbit/outline_wbtest.mbt
+index a65a26b1..a200dd10 100644
+--- a/portable/syntax/moonbit/outline_wbtest.mbt
++++ b/portable/syntax/moonbit/outline_wbtest.mbt
+@@ -1,20 +1,96 @@
+ // openseek's outline tests (`folding_host_wbtest.mbt`), on the scan alone:
+ // each text's folds as openseek's scanner gives them, in its terms (lines
+-// from 0: `body header first last`, `comments first last`).
++// from 0: `body header first last`, `comments first last`). openseek's
++// scanner has no string folds, so these leave them out; `strings` shows them.
+ 
+ ///|
+ fn openseek(text : String) -> String {
+   let lines = text.split("\n").collect()
+-  let out = moonbit_source_folds(lines[:]).map(fold => {
++  let out = []
++  for fold in moonbit_source_folds(lines[:]) {
+     match fold {
+-      Body(header~, from~, to~) => "body \{header} \{from.0} \{to.0}"
+-      Comments(first~, last~) => "comments \{first} \{last}"
++      Body(header~, from~, to~) => out.push("body \{header} \{from.0} \{to.0}")
++      Comments(first~, last~) => out.push("comments \{first} \{last}")
++      Strings(..) => ()
+     }
+-  })
++  }
+   out.sort()
+   out.join("\n")
+ }
+ 
++///|
++/// The string folds of `text`: `first last` for each, lines from 0.
++fn strings(text : String) -> String {
++  let lines = text.split("\n").collect()
++  let out = []
++  for fold in moonbit_source_folds(lines[:]) {
++    if fold is Strings(first~, last~) {
++      out.push("\{first} \{last}")
++    }
++  }
++  out.join("\n")
++}
++
++///|
++test "MoonBit strings: a run of #| or $| lines folds after the line before it" {
++  inspect(
++    strings(
++      (
++        #|let prompt : String =
++        #|  #|line 1
++        #|  #|line 2
++        #|
++        #|let inline = #|first
++        #|  #|second
++        #|  #|third
++        #|
++        #|let one =
++        #|  #|only
++        #|
++        #|let alone = #|alone
++        #|
++        #|fn f() -> String {
++        #|  let name = "x"
++        #|  let s =
++        #|    $|hello \{name}
++        #|    #|and more
++        #|  s
++        #|}
++        #|///|
++        #|let y = 1
++      ),
++    ),
++    content=(
++      #|0 2
++      #|4 6
++      #|8 9
++      #|15 17
++    ),
++  )
++}
++
++///|
++test "MoonBit strings: a run at the start or after a blank line keeps its own first line" {
++  inspect(
++    strings(
++      (
++        #|  #|a
++        #|  #|b
++        #|
++        #|  #|c
++        #|
++        #|  #|d
++        #|  #|e
++        #|  #|f
++      ),
++    ),
++    content=(
++      #|0 1
++      #|5 7
++    ),
++  )
++}
++
+ ///|
+ test "MoonBit outline keeps the complete signature and opening brace" {
+   inspect(
+diff --git a/portable/syntax/pkg.generated.mbti b/portable/syntax/pkg.generated.mbti
+index 33a021c3..09fae151 100644
+--- a/portable/syntax/pkg.generated.mbti
++++ b/portable/syntax/pkg.generated.mbti
+@@ -145,6 +145,7 @@ pub impl @debug.Debug for Outline
+ pub(all) enum OutlineFold {
+   Body(header~ : Int32, from~ : (Int32, Int32), to~ : (Int32, Int32))
+   Comments(first~ : Int32, last~ : Int32)
++  Strings(first~ : Int32, last~ : Int32)
+ }
+ 
+ #derive(Eq, @debug.Debug)

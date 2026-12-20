@@ -322,9 +322,40 @@ fn Builder::apply(self : Builder, outline : @syntax.Outline) -> Unit {
         spans.push((from + first, self.whole_lines(String, from, last)))
     }
   }
+  // A string in a declaration's header, such as a default argument, stays
+  // open: folding it would hide part of the header.
+  let bodies = spans.filter(s => s.1.kind is Declaration)
+  spans.retain(s => {
+    !(s.1.kind is String) ||
+    !bodies.any(b => b.0 <= s.1.from.line && s.1.from < b.1.from)
+  })
   // Sorted by header, with the furthest end so far, to find the spans a
   // range overlaps without reading them all.
   spans.sort_by((a, b) => Compare::compare(a.0, b.0))
+  // A block of code embedded in a string is carried across the blank lines
+  // after it, so its ranges can run on past the string over them: they end
+  // with the string instead.
+  let strings = spans.filter(s => s.1.kind is String).map(s => s.1)
+  let blank_after = (string : Range, last : Int32) => {
+    for line in (string.to.line + 1)..<=last {
+      let text = self.texts[line - first]
+      if first_text(text) != text.length() {
+        return false
+      }
+    }
+    true
+  }
+  for k, r in self.found {
+    let j = match
+      strings.binary_search_by(s => if s.from <= r.from { -1 } else { 1 }) {
+      Ok(i) | Err(i) => i - 1
+    }
+    guard j >= 0 else { continue }
+    let string = strings[j]
+    if r.from < string.to && string.to < r.to && blank_after(string, r.to.line) {
+      self.found[k] = { ..r, to: string.to, }
+    }
+  }
   let reach : Array[Pos] = []
   for span in spans {
     let end = span.1.to

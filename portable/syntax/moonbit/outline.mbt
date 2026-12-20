@@ -683,8 +683,9 @@ fn is_moonbit_string_line(line : StringView) -> Bool {
 /// The multi-line strings, anywhere in the file: each run of consecutive
 /// `#|`/`$|` lines folds after the line before it, the `let x =` that holds
 /// it or the `let x = #|…` line it starts on, through its last line. With
-/// no line before it, or a blank one, the run keeps its own first line
-/// visible instead, so a one-line run there folds nothing.
+/// no line before it, a blank one, or the end of a comment run, the run
+/// keeps its own first line visible instead, so a one-line run there folds
+/// nothing.
 fn moonbit_string_folds(
   lines : ArrayView[StringView],
   folds : Array[@syntax.OutlineFold],
@@ -699,8 +700,13 @@ fn moonbit_string_folds(
     while n < lines.length() && is_moonbit_string_line(lines[n]) {
       n += 1
     }
+    // A comment run before the block folds through the line before it,
+    // which would hide the block's header.
     let first = if start > 0 &&
-      moonbit_outline_trim_start(lines[start - 1]) is [_, ..] {
+      moonbit_outline_trim_start(lines[start - 1]) is [_, ..] &&
+      !(start > 1 &&
+      is_moonbit_plain_comment_line(lines[start - 1]) &&
+      is_moonbit_plain_comment_line(lines[start - 2])) {
       start - 1
     } else {
       start

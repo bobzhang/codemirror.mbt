@@ -257,3 +257,54 @@ test "openseek's auto-fold: brackets of JavaScript in a #| string nest inside it
     ),
   )
 }
+
+///|
+test "openseek's auto-fold: strings stay open in a header, and fold apart from comments" {
+  // A default argument is part of the signature, which stays visible. A
+  // comment run before a block keeps the block's first line visible, so
+  // both fold.
+  let text =
+    #|///|
+    #|fn greet(
+    #|  message~ : String = (
+    #|    #|Hello
+    #|    #|World
+    #|  ),
+    #|) -> String {
+    #|  message
+    #|}
+    #|
+    #|///|
+    #|let prompt : String =
+    #|  // Keep these lines
+    #|  // in this order.
+    #|  #|first
+    #|  #|second
+  inspect(
+    line_folds(text),
+    content=(
+      #|Declaration 6-7 | ) -> String {
+      #|LineComments 12-13 |   // Keep these lines
+      #|String 14-15 |   #|first
+    ),
+  )
+}
+
+///|
+test "openseek's auto-fold: embedded ranges end with the string over blank lines" {
+  let text =
+    #|// language = markdown
+    #|let doc : String =
+    #|  #|# Title
+    #|  #|Body
+    #|
+    #|let n : Int = 1
+    #|
+  inspect(
+    line_folds(text),
+    content=(
+      #|String 1-3 | let doc : String =
+      #|other 2-3 |   #|# Title
+    ),
+  )
+}
