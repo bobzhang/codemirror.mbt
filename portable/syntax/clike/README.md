@@ -328,6 +328,53 @@ it had no pointer rule, so `*` agrees as an operator.
 | variable → property+readonly | 2 | `Math.PI` |
 | variable+builtin+readonly → string | 2 | The quotes of `'\u0041'` |
 
+## Indentation
+
+Every dialect carries CodeMirror 5's indentation from clike.js (and dart.js
+for Dart), ported in `indent.mbt`. Upstream's tokenizer keeps a stack of
+contexts: `{`, `(` and `[` brackets, unfinished statements, and the top
+level. The native lexer keeps none, so the indenter rebuilds that stack line
+by line: it cuts each line into upstream's tokens, taking comment and string
+ranges from the native tokens and cutting code by upstream's own rules and
+word lists (`indent_words.mbt`).
+
+- **Brackets:** a bracket with code after it on its line aligns its contents
+  one column past itself; otherwise they indent one unit past the line that
+  opened it. A closing `}`, `)` or `]` lines up with its opener in the
+  first case and goes back to that line in the second.
+- **Statements:** an unfinished statement indents its next line one unit,
+  but not a `{` there. `;`, `:` and a line-ending `,` end statements. Kotlin
+  and Scala have no statements.
+- **`switch`:** `case` and `default` labels indent one unit inside the
+  `switch`, and their bodies one more.
+- **Left alone (`Pass`):** a line inside a comment, a string, or a `#`
+  directive continued with `\`; and, in the dialects that declare a type
+  first, a top-level line after one ending in what may be a type (`int`,
+  `Map<K, V>`, `char *`), which may continue a declaration.
+- **Per dialect:** C++ does not indent after `template <...>`, nor
+  Objective-C after `@interface` and its other `@` keywords; a C++
+  `namespace` block is still the top level; Scala's `x =>` at the end of a
+  line unaligns its block; Kotlin indents a continued expression (after an
+  operator, or a line starting with `.`) by two units.
+- **Electric input:** typing `{`, `}`, `{}`, `default:` or a whole
+  `case …:` label re-indents the line; in Kotlin, Scala, GLSL and Ceylon only
+  `{` and `}` do, as upstream's `indentSwitch` says.
+
+The answers agree with CodeMirror 5 on every line of the golden samples
+(`golden/__snapshot__/indent-compare-*.txt`) and on harder samples recorded
+from upstream for every dialect (`indent_test.mbt`). Where they differ, the
+lexer and upstream read a string or number differently, and upstream is
+wrong or the code is invalid:
+
+| Case | CodeMirror 5 | Native |
+| --- | --- | --- |
+| C23 digit separators in C, `1'000` | Reads `'000;` as an unterminated character, so the statement never ends | A number |
+| Dart: an interpolation in a single-quoted string that continues on the next line, `'a ${b +` | Keeps the string open | The lexer ends the string at the line end, so the interpolation's `}` closes the enclosing block |
+| A string ending in `\` in Java, C#, GLSL or Squirrel; an unterminated string in Scala or Dart | Continues the string, leaving the next lines alone | Ends the string at the line end |
+| C#'s raw strings, `"""` (C# 11) | Reads `""` and a string that ends at the line end | A string spanning lines, which leaves them alone |
+| Java's `"""` followed by more code on its line | Reads `""` and a string that ends at the line end | Opens a text block |
+| A C string continued with `\` and then an empty line | Keeps the string open past the empty line, which it never reads | Ends the string |
+
 ## Not covered
 
 - C# raw strings with more than three quotes, and `$$"""` interpolation.

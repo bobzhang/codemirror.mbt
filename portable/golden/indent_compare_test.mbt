@@ -116,7 +116,10 @@ test "every native indenter is compared" {
       compared.push(fixture.language)
     }
   }
-  assert_eq(compared, ["css", "scss", "less"])
+  assert_eq(compared, [
+    "objective-c++", "clike", "cpp", "csharp", "java", "kotlin", "scala", "dart",
+    "glsl", "nesc", "objective-c", "squirrel", "ceylon", "css", "scss", "less",
+  ])
 }
 
 ///|
@@ -132,6 +135,71 @@ test "indent-compare/scss" (it : @test.Test) {
 ///|
 test "indent-compare/less" (it : @test.Test) {
   check_indentation(it, "less")
+}
+
+///|
+test "indent-compare/clike" (it : @test.Test) {
+  check_indentation(it, "clike")
+}
+
+///|
+test "indent-compare/cpp" (it : @test.Test) {
+  check_indentation(it, "cpp")
+}
+
+///|
+test "indent-compare/java" (it : @test.Test) {
+  check_indentation(it, "java")
+}
+
+///|
+test "indent-compare/csharp" (it : @test.Test) {
+  check_indentation(it, "csharp")
+}
+
+///|
+test "indent-compare/kotlin" (it : @test.Test) {
+  check_indentation(it, "kotlin")
+}
+
+///|
+test "indent-compare/scala" (it : @test.Test) {
+  check_indentation(it, "scala")
+}
+
+///|
+test "indent-compare/objective-c" (it : @test.Test) {
+  check_indentation(it, "objective-c")
+}
+
+///|
+test "indent-compare/objective-c++" (it : @test.Test) {
+  check_indentation(it, "objective-c++")
+}
+
+///|
+test "indent-compare/dart" (it : @test.Test) {
+  check_indentation(it, "dart")
+}
+
+///|
+test "indent-compare/glsl" (it : @test.Test) {
+  check_indentation(it, "glsl")
+}
+
+///|
+test "indent-compare/nesc" (it : @test.Test) {
+  check_indentation(it, "nesc")
+}
+
+///|
+test "indent-compare/squirrel" (it : @test.Test) {
+  check_indentation(it, "squirrel")
+}
+
+///|
+test "indent-compare/ceylon" (it : @test.Test) {
+  check_indentation(it, "ceylon")
 }
 
 ///|

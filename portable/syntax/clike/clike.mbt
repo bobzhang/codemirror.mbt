@@ -30,11 +30,17 @@ pub(all) enum Dialect {
 /// member, `<...>` after a type holds type arguments, and `::` qualifiers,
 /// imports and preprocessor directives are meta. Every dialect is fixed when
 /// the mode is built.
+///
+/// The mode indents as CodeMirror 5's clike mode does, by its brackets,
+/// unfinished statements and `switch` labels (see the README).
 pub fn mode(dialect : Dialect) -> @syntax.Mode[State] {
   let config = config(dialect)
-  @syntax.Mode::new(config.name, initial=Code, tokenize_line=(line, state, sink) => {
-    config.tokenize_line(line, state, sink)
-  })
+  let mode : @syntax.Mode[State] = @syntax.Mode::new(
+    config.name,
+    initial=Code,
+    tokenize_line=(line, state, sink) => config.tokenize_line(line, state, sink),
+  )
+  mode.with_indenter(indenter(dialect))
 }
 
 ///|

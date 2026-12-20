@@ -355,3 +355,76 @@ test "CSS: re-indenting, Enter and an electric brace" {
   })
   assert_eq(doc.get_line(2), Some("}"))
 }
+
+///|
+test "C: re-indenting, Enter and an electric case label" {
+  let c = text => {
+    let doc = @model.Doc::new(text)
+    doc.set_mode(@native_mode.mode(@clike.mode(C).tokenizer(), name="c"))
+    doc
+  }
+  let doc = c(
+    (
+      #|int main(void) {
+      #|switch (x) {
+      #|case 1:
+      #|f(a,
+      #|b);
+      #|break;
+      #|default:
+      #|g();
+      #|}
+      #|/* kept
+      #|      as is */
+      #|return x
+      #|+ 1;
+      #|}
+    ),
+  )
+  inspect(
+    indent_all(doc),
+    content=(
+      #|int main(void) {
+      #|  switch (x) {
+      #|    case 1:
+      #|      f(a,
+      #|        b);
+      #|      break;
+      #|    default:
+      #|      g();
+      #|  }
+      #|  /* kept
+      #|      as is */
+      #|  return x
+      #|    + 1;
+      #|}
+    ),
+  )
+  let mode = doc.get_mode()
+  assert_true(mode.electric_chars is None)
+  // Enter between braces opens an indented line and dedents the brace.
+  let doc = c("int f() {}")
+  doc.replace_range("\n\n", @selection.Pos::new(0, 9))
+  for n in [1, 2] {
+    ignore(
+      @model.indent_line(
+        doc,
+        n,
+        Smart,
+        indent_options,
+        highlight_config(),
+        aggressive=true,
+      ),
+    )
+  }
+  inspect(doc.get_value(), content="int f() {\n  \n}")
+  // Typing the `:` of a `case` label dedents it from the case body.
+  let doc = c(
+    "void f() {\n  switch (x) {\n    case 1:\n      g();\n      case 2:",
+  )
+  doc.set_cursor(@selection.Pos::new(4, 13))
+  @model.reindent_electric(doc, ":", indent_options, () => highlight_config(), _ => {
+    ()
+  })
+  assert_eq(doc.get_line(4), Some("    case 2:"))
+}
