@@ -6,9 +6,12 @@
 /// `struct`, `enum`, `trait`, `type`, `let`, `const` and `static` is a
 /// declaration, `name(` and `name!` are calls, a name after `.` is a field
 /// or method, `path::` qualifiers are meta, `PascalCase` names are types,
-/// `'a` is a lifetime and `#[...]` is an attribute.
+/// `'a` is a lifetime and `#[...]` is an attribute. It indents as
+/// CodeMirror 5's Rust mode does, by a stack of bracket columns.
 pub fn mode() -> @syntax.Mode[State] {
-  @syntax.Mode::new("rust", initial=Code, tokenize_line~)
+  @syntax.Mode::new("rust", initial=Code, tokenize_line~).with_indenter(
+    indenter(),
+  )
 }
 
 ///|

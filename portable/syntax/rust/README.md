@@ -65,6 +65,41 @@ Every difference is intended:
 | gap → type | 1 | The `'` of `'static` |
 | variable → keyword | 1 | `_` |
 
+## Indentation
+
+The mode carries CodeMirror 5's Rust indentation (`indent.mbt`), which is
+what upstream's simple mode gives every language that marks brackets:
+
+- every `(`, `[` or `{` pushes the column one unit past the line it is on,
+  and every `)`, `]` or `}` pops the latest column, whatever bracket
+  opened it;
+- a line goes to the latest column, one further down the stack for each
+  closer that starts it, as long as the closers touch (`})` dedents twice,
+  `} )` once);
+- inside a block comment the answer is CodeMirror's `Pass`, and inside a
+  string no closer dedents.
+
+Only `}` alone on its line re-indents it as it is typed (upstream's
+`electricInput`). `BracketRules` does not reproduce this: it pairs each
+closer with an opener of its kind and puts a line of closers at the line
+that opened them.
+
+Brackets count where the mode tags them punctuation, plus an attribute's
+own `#[` and `]`, which it tags meta: upstream counts `#[` when the
+attribute does not close on its line.
+
+The answers agree with CodeMirror 5 on every line of the golden sample
+(`golden/__snapshot__/indent-compare-rust.txt`) and of a harder sample
+recorded from upstream (`indent_test.mbt`). They differ only where
+upstream's tokenizer goes wrong:
+
+| Case | CodeMirror 5 | Native |
+| --- | --- | --- |
+| A nested block comment spanning lines, `/* a /* b */` | Ends the comment at the first `*/` and indents the next line as code | Passes, since the comment is still open |
+| A comment right after an operator, `1 +// {` or `=/* ( */` | Reads `+//` and `=/*` as one operator, so the comment's brackets count | Skips the comment |
+| Code after an attribute on its line, `#[inline] fn f(a: [u8; 2],` | Takes the line up to its last `]` as the attribute, so the `(` does not count | Counts the `(` |
+| A raw string with fewer `#` inside, `r##"a "# b"##` | Ends the string at `"#` and opens a new one at `"##`, which runs on | Ends the string at `"##` |
+
 ## Not covered
 
 - Strings inside macro calls are not checked as format strings: `"{r}"` is
