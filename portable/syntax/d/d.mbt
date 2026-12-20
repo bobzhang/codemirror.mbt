@@ -12,7 +12,11 @@
 /// (`int n`, `T x`, `void main(`) or after `class`, `struct` and the like
 /// is a declaration. `/**`, `/++` and `///` comments are doc comments.
 pub fn mode() -> @syntax.Mode[State] {
-  @syntax.Mode::new("d", initial=Code, tokenize_line~)
+  @syntax.Mode::new("d", initial=Code, tokenize_line~).with_folding([
+    Brackets("{}[]"),
+    BlockComments("/*", "*/", nested=false),
+    BlockComments("/+", "+/", nested=true),
+  ])
 }
 
 ///|

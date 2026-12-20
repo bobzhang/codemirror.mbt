@@ -1,0 +1,155 @@
+objective-c++: 41 of 41 lines agree; CodeMirror 5's folds within a line, left out: 1
+
+asn1: 16 of 16 lines agree
+
+clike: 18 of 18 lines agree; CodeMirror 5's folds within a line, left out: 1
+
+cpp: 18 of 18 lines agree; CodeMirror 5's folds within a line, left out: 1
+
+csharp: 21 of 21 lines agree
+
+java: 20 of 20 lines agree; CodeMirror 5's folds within a line, left out: 3
+
+kotlin: 19 of 19 lines agree; CodeMirror 5's folds within a line, left out: 1
+
+scala: 20 of 20 lines agree; CodeMirror 5's folds within a line, left out: 1
+
+dart: 11 of 11 lines agree; CodeMirror 5's folds within a line, left out: 1
+
+glsl: 18 of 18 lines agree; CodeMirror 5's folds within a line, left out: 1
+
+nesc: 18 of 18 lines agree; CodeMirror 5's folds within a line, left out: 1
+
+objective-c: 23 of 23 lines agree
+
+squirrel: 18 of 18 lines agree; CodeMirror 5's folds within a line, left out: 1
+
+ceylon: 20 of 20 lines agree; CodeMirror 5's folds within a line, left out: 3
+
+clojure: 12 of 15 lines agree
+2: cm5 -, native 1:1-2:37 | (ns demo.core
+5: cm5 -, native 4:1-8:40 | (defn greet
+8: cm5 -, native 7:3-8:39 |   (let [msg (str "Hello, " name "!")]
+
+coffeescript: 15 of 15 lines agree
+
+commonlisp: 4 of 6 lines agree
+2: cm5 -, native 1:1-5:59 | (defun square (x)
+4: cm5 -, native 3:3-5:58 |   (let ((y (* x x)))
+
+css: 146 of 146 lines agree; CodeMirror 5's folds within a line, left out: 15
+
+scss: 18 of 18 lines agree
+
+less: 15 of 15 lines agree; CodeMirror 5's folds within a line, left out: 1
+
+d: 16 of 16 lines agree; CodeMirror 5's folds within a line, left out: 1
+
+fcl: 11 of 11 lines agree; CodeMirror 5's folds within a line, left out: 1
+
+gfm: 163 of 164 lines agree
+7: cm5 -, native 6:8-8:0 | import {
+
+go: 13 of 14 lines agree; CodeMirror 5's folds within a line, left out: 1
+10: cm5 -, native 9:14-10:19 | 		fmt.Println(`raw
+
+groovy: 15 of 15 lines agree; CodeMirror 5's folds within a line, left out: 1
+
+javascript: 209 of 209 lines agree
+
+typescript: 22 of 22 lines agree
+
+json: 12 of 12 lines agree
+
+jsonld: 13 of 13 lines agree
+
+jsx: 9 of 9 lines agree
+
+tsx: 13 of 13 lines agree
+
+livescript: 25 of 36 lines agree
+2: cm5 -, native 1:2-2:9 | /* doc
+6: cm5 -, native 5:21-9:20 | class Foo extends Bar
+7: cm5 -, native 6:25-7:13 |   constructor: (@name) ->
+9: cm5 -, native 8:11-9:20 |   greet: ->
+14: cm5 -, native 13:19-14:18 | for own k, v of obj
+18: cm5 -, native 17:9-19:7 | here = //
+21: cm5 -, native 20:7-21:12 | s = '''
+24: cm5 -, native 23:12-24:9 | t = """multi
+30: cm5 -, native 29:3-30:17 | try
+32: cm5 -, native 31:7-32:19 | catch e
+34: cm5 -, native 33:3-34:7 | let
+
+markdown: 163 of 164 lines agree
+7: cm5 -, native 6:8-8:0 | import {
+
+moonbit: 201 of 201 lines agree
+
+powershell: 20 of 20 lines agree
+
+protobuf: 9 of 9 lines agree
+
+python: 73 of 73 lines agree
+
+ruby: 26 of 27 lines agree
+23: cm5 -, native 22:6-24:0 | =begin
+
+rust: 24 of 24 lines agree; CodeMirror 5's folds within a line, left out: 1
+
+scheme: 7 of 10 lines agree
+2: cm5 -, native 1:2-2:9 | #| block
+4: cm5 -, native 3:1-4:9 | (define (square x)
+6: cm5 -, native 5:1-9:22 | (let ((a 1.5e3) (b #x1F) (c #t))
+
+shell: 47 of 47 lines agree
+
+sql: 18 of 19 lines agree
+4: cm5 -, native 3:34-8:0 | CREATE TABLE IF NOT EXISTS users (
+
+mysql: 18 of 19 lines agree
+4: cm5 -, native 3:34-8:0 | CREATE TABLE IF NOT EXISTS users (
+
+mariadb: 18 of 19 lines agree
+4: cm5 -, native 3:34-8:0 | CREATE TABLE IF NOT EXISTS users (
+
+sqlite: 18 of 19 lines agree
+4: cm5 -, native 3:34-8:0 | CREATE TABLE IF NOT EXISTS users (
+
+postgres: 18 of 19 lines agree
+4: cm5 -, native 3:34-8:0 | CREATE TABLE IF NOT EXISTS users (
+
+mssql: 18 of 19 lines agree
+4: cm5 -, native 3:34-8:0 | CREATE TABLE IF NOT EXISTS users (
+
+plsql: 18 of 19 lines agree
+4: cm5 -, native 3:34-8:0 | CREATE TABLE IF NOT EXISTS users (
+
+hive: 18 of 19 lines agree
+4: cm5 -, native 3:34-8:0 | CREATE TABLE IF NOT EXISTS users (
+
+cassandra: 18 of 19 lines agree
+4: cm5 -, native 3:34-8:0 | CREATE TABLE IF NOT EXISTS users (
+
+gql: 18 of 19 lines agree
+4: cm5 -, native 3:34-8:0 | CREATE TABLE IF NOT EXISTS users (
+
+greenplum: 18 of 19 lines agree
+4: cm5 -, native 3:34-8:0 | CREATE TABLE IF NOT EXISTS users (
+
+sparksql: 18 of 19 lines agree
+4: cm5 -, native 3:34-8:0 | CREATE TABLE IF NOT EXISTS users (
+
+esper: 18 of 19 lines agree
+4: cm5 -, native 3:34-8:0 | CREATE TABLE IF NOT EXISTS users (
+
+trino: 18 of 19 lines agree
+4: cm5 -, native 3:34-8:0 | CREATE TABLE IF NOT EXISTS users (
+
+swift: 26 of 26 lines agree; CodeMirror 5's folds within a line, left out: 1
+
+ttcn-cfg: 6 of 6 lines agree
+
+ttcn: 12 of 12 lines agree; CodeMirror 5's folds within a line, left out: 1
+
+yaml: 14 of 14 lines agree
+

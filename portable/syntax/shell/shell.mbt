@@ -20,7 +20,7 @@ pub fn mode() -> @syntax.Mode[State] {
       body: @list.List([]),
     },
     tokenize_line~,
-  )
+  ).with_folding([Brackets("{}[]"), LineComments("#", docs=None)])
 }
 
 ///|

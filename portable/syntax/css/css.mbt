@@ -31,7 +31,25 @@ pub fn mode(dialect~ : Dialect = Css) -> @syntax.Mode[State] {
       let lexer = Lexer::{ dialect, line, sink, stack: state.stack, pos: 0, }
       lexer.run(state)
     },
-  ).with_indent_rules(rules())
+  )
+  .with_indent_rules(rules())
+  .with_folding(
+    match dialect {
+      Css =>
+        [
+          Brackets("{}[]"),
+          BlockComments("/*", "*/", nested=false),
+          Regions(prefix="/*", start="#region", end="#endregion"),
+        ]
+      Scss | Less =>
+        [
+          Brackets("{}[]"),
+          BlockComments("/*", "*/", nested=false),
+          Regions(prefix="/*", start="#region", end="#endregion"),
+          LineComments("//", docs=None),
+        ]
+    },
+  )
 }
 
 ///|

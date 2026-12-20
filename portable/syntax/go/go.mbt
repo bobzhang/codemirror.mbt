@@ -11,9 +11,14 @@
 ///
 /// It indents by rules, as gofmt lays code out (`rules.mbt`).
 pub fn mode() -> @syntax.Mode[State] {
-  @syntax.Mode::new("go", initial=Code, tokenize_line~).with_indent_rules(
-    rules(),
-  )
+  @syntax.Mode::new("go", initial=Code, tokenize_line~)
+  .with_indent_rules(rules())
+  // Parentheses too, for `import (`, `const (`, `var (` and `type (` groups.
+  .with_folding([
+    Brackets("{}[]()"),
+    BlockComments("/*", "*/", nested=false),
+    LineComments("//", docs=None),
+  ])
 }
 
 ///|

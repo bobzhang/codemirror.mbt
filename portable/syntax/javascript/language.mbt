@@ -22,6 +22,7 @@ pub fn languages() -> Array[@syntax.Language] {
         lookahead=json.lookahead,
         tokenize_line=json.tokenize_line,
       )
+      .with_folding(json.folding())
       .with_indent_rules(rules())
       .tokenizer()
     }),
