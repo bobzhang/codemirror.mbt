@@ -13,7 +13,14 @@ using @selection {type Pos}
 using @js {type JsVal, type Node}
 
 ///|
-using @folding {type FoldRange, type FoldForce}
+using @cm5 {type FoldForce}
+
+///|
+/// A foldable range.
+pub(all) struct FoldRange {
+  from : Pos
+  to : Pos
+}
 
 ///|
 /// Finds the foldable range starting at a position.
@@ -172,15 +179,25 @@ pub fn fold_code(
   force~ : FoldForce = Toggle,
 ) -> Unit {
   let finder = get_range_finder(cm, options)
-  guard @folding.find_fold(
-      ({ cm, } : CoreFold),
-      pos,
-      (_, p) => finder(cm, p),
+  let host : CoreFold = { cm, }
+  let start = fold_pos(pos)
+  // The finder gets the editor's own position (with its stickiness) where
+  // it was asked, and the range it last found is the one folded.
+  let mut last : FoldRange? = None
+  guard @cm5.find_fold(
+      host,
+      host,
+      start,
+      (_, p) => {
+        last = finder(cm, if p == start { pos } else { sel_pos(p) })
+        last.map(r => { from: fold_pos(r.from), to: fold_pos(r.to), })
+      },
       min_fold_size=get_min_fold_size(cm, options),
       scan_up=opt(cm, options, o => o.scan_up, false),
       force~,
     )
-    is Some(range) else {
+    is Some(_) &&
+    last is Some(range) else {
     return
   }
   let widget = make_widget(get_widget(cm, options), range)
@@ -215,7 +232,7 @@ pub fn fold_code(
 ///|
 /// Whether there is a fold at `pos`.
 pub fn is_folded(cm : Editor, pos : Pos) -> Bool {
-  @folding.is_folded(({ cm, } : CoreFold), pos)
+  cm.get_doc().find_marks_at(pos).iter().any(is_fold_marker)
 }
 
 ///|

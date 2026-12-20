@@ -1,6 +1,6 @@
-// Indentation-based folding (the finder is @folding's).
+// Indentation-based folding (the finder is @cm5's).
 
 ///|
 fn init {
-  register_finder("indent", portable(@folding.indent_finder))
+  register_finder("indent", portable(@cm5.indent_finder))
 }

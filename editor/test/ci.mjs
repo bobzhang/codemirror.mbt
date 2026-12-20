@@ -19,11 +19,21 @@ import { checkPagesDemo } from "./pages.test.mjs"
 // The test pages load the debug bundle; build it, so they never run a stale one.
 execFileSync("moon", ["build", "--target", "js"], { stdio: "inherit" })
 execFileSync("./site/build.sh", { stdio: "inherit" })
-const port = 8765
-const base = `http://localhost:${port}/test/`
-const server = spawn("python3", ["-m", "http.server", String(port)], { stdio: "ignore" })
-const sleep = ms => new Promise(r => setTimeout(r, ms))
-await sleep(1500)
+// Serve this checkout on loopback only, on a port the OS picks (so a server
+// already on some port is never tested instead).
+const server = spawn("python3", ["-u", "-m", "http.server", "0", "--bind", "127.0.0.1"],
+  { stdio: ["ignore", "pipe", "ignore"] })
+const port = await new Promise((resolve, reject) => {
+  let out = ""
+  server.stdout.on("data", d => {
+    out += d
+    const m = out.match(/port (\d+)/)
+    if (m) resolve(Number(m[1]))
+  })
+  server.on("exit", code => reject(new Error(`http.server exited (${code})`)))
+  setTimeout(() => reject(new Error("http.server did not start")), 10000)
+})
+const base = `http://127.0.0.1:${port}/test/`
 // PW_CHANNEL=chrome uses an installed Chrome instead of Playwright's Chromium.
 const browser = await chromium.launch(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {})
 let ok = true

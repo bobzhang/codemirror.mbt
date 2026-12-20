@@ -2,18 +2,17 @@
 
 ///|
 /// Folds block comments (for modes that define them).
-pub fn comment_finder(host : &FoldHost, start : Pos) -> FoldRange? {
-  let mode = host.mode_at(start)
-  guard (mode.block_comment_start, mode.block_comment_end)
-    is (Some(start_token), Some(end_token)) &&
+pub fn comment_finder(source : &Source, start : Pos) -> Range? {
+  let mode = source.mode(start)
+  guard mode.block_comment is Some((start_token, end_token)) &&
     start_token != "" &&
     end_token != "" else {
     return None
   }
   let line = start.line
-  let lt = line_text(host, line)
+  let lt = line_text(source, line)
   let type_at = (ch : Int32) => {
-    host.token_type_at(Pos::new(line, ch)).unwrap_or("null")
+    source.token_style(Pos::new(line, ch)).unwrap_or("null")
   }
   let mut start_ch = 0
   let mut at = start.ch
@@ -49,8 +48,8 @@ pub fn comment_finder(host : &FoldHost, start : Pos) -> FoldRange? {
   let mut depth = 1
   let mut end : Int32? = None
   let mut end_ch = 0
-  for i = line; i <= host.doc().last_line() && end is None; i = i + 1 {
-    let text = line_text(host, i)
+  for i = line; i <= source.last_line() && end is None; i = i + 1 {
+    let text = line_text(source, i)
     let mut pos = if i == line { start_ch } else { 0 }
     while true {
       let mut next_open = index_of(text, start_token, pos)

@@ -41,7 +41,7 @@ viewport:
   range, its replacement (`replaced_text`, "↔" for folds) on a light box,
   and the text after it, laid out by the headless editor so the cursor,
   clicks, motion and scrolling step over folds. The fold finders are
-  portable (`editor/folding`: brace, import, include, indent, comment,
+  portable (`portable/syntax/fold/cm5`: brace, import, include, indent, comment,
   markdown; the mode's `fold` property picks them), with upstream's fold
   commands (`toggleFold`, `foldAll`, ...). An optional fold gutter shows ▾
   where a fold can start and ▸ where one does; a click toggles it, and a

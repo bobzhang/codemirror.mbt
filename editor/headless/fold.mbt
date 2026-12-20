@@ -1,35 +1,70 @@
 // Code folding in a headless editor (upstream's fold addon, with
-// @folding's finders): a fold is a collapsed mark shown as its replacement
+// @cm5's finders): a fold is a collapsed mark shown as its replacement
 // text.
 
 ///|
-pub impl @folding.FoldHost for Editor with fn doc(self) {
-  self.session.doc
+fn sel_pos(pos : @fold.Pos) -> @selection.Pos {
+  @selection.Pos::new(pos.line, pos.ch)
 }
 
 ///|
-pub impl @folding.FoldHost for Editor with fn token_type_at(self, pos) {
-  @model.token_type_at(self.session.doc, self.highlight_config(), pos)
+fn fold_pos(pos : @selection.Pos) -> @fold.Pos {
+  @fold.Pos::new(pos.line, pos.ch)
 }
 
 ///|
-pub impl @folding.FoldHost for Editor with fn token_at(self, pos) {
-  @model.take_token(self.session.doc, self.highlight_config(), pos, false)
+pub impl @cm5.Source for Editor with fn first_line(self) {
+  self.session.doc.first_line()
 }
 
 ///|
-pub impl @folding.FoldHost for Editor with fn mode_at(self, pos) {
-  @model.mode_at(self.session.doc, self.highlight_config(), pos)
+pub impl @cm5.Source for Editor with fn last_line(self) {
+  self.session.doc.last_line()
 }
 
 ///|
-pub impl @folding.FoldHost for Editor with fn tab_size(self) {
+pub impl @cm5.Source for Editor with fn line(self, n) {
+  self.session.doc.get_line(n)
+}
+
+///|
+pub impl @cm5.Source for Editor with fn tab_size(self) {
   self.tab_width()
 }
 
 ///|
-pub impl @folding.FoldHost for Editor with fn is_fold(_, m) {
-  m.opts.is_fold
+pub impl @cm5.Source for Editor with fn token_style(self, pos) {
+  @model.token_type_at(self.session.doc, self.highlight_config(), sel_pos(pos))
+}
+
+///|
+pub impl @cm5.Source for Editor with fn token(self, pos) {
+  let t = @model.take_token(
+    self.session.doc,
+    self.highlight_config(),
+    sel_pos(pos),
+    false,
+  )
+  { start: t.start, end: t.end, string: t.string, style: t.type_, }
+}
+
+///|
+pub impl @cm5.Source for Editor with fn mode(self, pos) {
+  @model.mode_at(self.session.doc, self.highlight_config(), sel_pos(pos)).fold_info()
+}
+
+///|
+pub impl @cm5.Folds for Editor with fn folded(self, pos) {
+  self.is_folded(sel_pos(pos))
+}
+
+///|
+pub impl @cm5.Folds for Editor with fn unfold(self, pos) {
+  for m in self.session.doc.find_marks_at(sel_pos(pos)) {
+    if m.opts.is_fold {
+      m.clear()
+    }
+  }
 }
 
 ///|
@@ -40,15 +75,23 @@ pub impl @folding.FoldHost for Editor with fn is_fold(_, m) {
 pub fn Editor::fold_code(
   self : Editor,
   pos : @selection.Pos,
-  finder? : @folding.RangeFinder,
+  finder? : @cm5.Finder,
   widget~ : String = "\u{2194}",
   min_fold_size~ : Int32 = 0,
   scan_up~ : Bool = false,
   clear_on_enter~ : Bool = true,
-  force~ : @folding.FoldForce = Toggle,
+  force~ : @cm5.FoldForce = Toggle,
 ) -> Unit {
-  let finder = finder.unwrap_or(@folding.auto_finder)
-  guard @folding.find_fold(self, pos, finder, min_fold_size~, scan_up~, force~)
+  let finder = finder.unwrap_or(@cm5.auto_finder)
+  guard @cm5.find_fold(
+      self,
+      self,
+      fold_pos(pos),
+      finder,
+      min_fold_size~,
+      scan_up~,
+      force~,
+    )
     is Some(range) else {
     return
   }
@@ -56,8 +99,8 @@ pub fn Editor::fold_code(
     self
     .doc()
     .mark_text(
-      range.from,
-      range.to,
+      sel_pos(range.from),
+      sel_pos(range.to),
       options=@model.MarkOptions::new(
         replaced_text=widget,
         clear_on_enter~,
@@ -70,12 +113,12 @@ pub fn Editor::fold_code(
 ///|
 /// Whether there is a fold at `pos`.
 pub fn Editor::is_folded(self : Editor, pos : @selection.Pos) -> Bool {
-  @folding.is_folded(self, pos)
+  self.session.doc.find_marks_at(pos).iter().any(m => m.opts.is_fold)
 }
 
 ///|
 /// Fold or unfold every line, as upstream's foldAll and unfoldAll.
-fn Editor::each_line_fold(self : Editor, force : @folding.FoldForce) -> Unit {
+fn Editor::each_line_fold(self : Editor, force : @cm5.FoldForce) -> Unit {
   self.operation(() => {
     let doc = self.doc()
     for i = doc.first_line(); i <= doc.last_line(); i = i + 1 {
@@ -141,8 +184,7 @@ pub fn Editor::fold_mark(self : Editor, line : Int32) -> FoldMark {
   let can = match self.foldable.get(line) {
     Some(b) => b
     None => {
-      let b = @folding.auto_finder(self, @selection.Pos::new(line, 0))
-        is Some(_)
+      let b = @cm5.auto_finder(self, @fold.Pos::new(line, 0)) is Some(_)
       self.foldable[line] = b
       b
     }

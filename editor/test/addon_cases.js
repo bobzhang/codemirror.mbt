@@ -218,6 +218,23 @@ ADDON_CASES.fold_code = place => {
   out.push(typeof cm.foldOption(null, "rangeFinder"), cm.foldOption({minFoldSize: 3}, "minFoldSize"), cm.foldOption(null, "scanUp"))
   return out.join(" | ") + " || " + events.join(", ")
 }
+// A custom finder gets the position it was asked at, and its range is
+// folded as it gave it (with the positions' stickiness).
+ADDON_CASES.fold_custom_finder = place => {
+  const cm = CodeMirror(place, {value: "abc\ndef\nghi\njkl", mode: "text/plain"})
+  const out = []
+  cm.on("fold", (c, f, t) => out.push(`fold ${rangeStr({from: f, to: t})} ${f.sticky} ${t.sticky}`))
+  const rangeFinder = (cm, pos) => {
+    out.push(`asked ${pos.line}:${pos.ch} ${pos.sticky}`)
+    return pos.line == 1 ? null : {from: CodeMirror.Pos(pos.line, 1, "before"), to: CodeMirror.Pos(pos.line + 2, 1, "after")}
+  }
+  cm.foldCode(CodeMirror.Pos(0, 2, "after"), {rangeFinder})
+  cm.foldCode(CodeMirror.Pos(1, 2, "before"), {rangeFinder, scanUp: true})
+  cm.getAllMarks().forEach(m => m.clear())
+  cm.foldCode(CodeMirror.Pos(1, 2, "before"), {rangeFinder, scanUp: true})
+  out.push(cm.getAllMarks().map(m => rangeStr(m.find())).join(";"))
+  return out.join(" | ")
+}
 ADDON_CASES.fold_gutter = async place => {
   const cm = CodeMirror(place, {value: jsSample, mode: "javascript", gutters: ["CodeMirror-foldgutter"], foldGutter: true})
   const markers = () => { const r = []; cm.eachLine(l => { const g = l.gutterMarkers && l.gutterMarkers["CodeMirror-foldgutter"]; r.push(g ? g.className : "-") }); return r.join(",") }

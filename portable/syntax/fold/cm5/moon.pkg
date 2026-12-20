@@ -1,0 +1,5 @@
+import {
+  "bobzhang/codemirror-lang/syntax/fold",
+}
+
+supported_targets = "js+native+wasm+wasm-gc"

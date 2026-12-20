@@ -1,4 +1,4 @@
-// Block comment folding (the finder is @folding's).
+// Block comment folding (the finder is @cm5's).
 
 ///|
 fn init {
@@ -17,7 +17,7 @@ fn init {
               mode.get("blockCommentEnd").truthy(),
             )
           }),
-          finder_to_js(portable(@folding.comment_finder)),
+          finder_to_js(portable(@cm5.comment_finder)),
         ]),
       ),
     )

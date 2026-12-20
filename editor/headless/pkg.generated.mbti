@@ -2,9 +2,10 @@
 package "bobzhang/codemirror/headless"
 
 import {
+  "bobzhang/codemirror-lang/syntax/fold",
+  "bobzhang/codemirror-lang/syntax/fold/cm5",
   "bobzhang/codemirror-lang/tokenizer",
   "bobzhang/codemirror/commands",
-  "bobzhang/codemirror/folding",
   "bobzhang/codemirror/mode",
   "bobzhang/codemirror/model",
   "bobzhang/codemirror/selection",
@@ -58,7 +59,7 @@ pub fn Editor::content_width(Self) -> Double
 pub fn Editor::dispose(Self) -> Unit
 pub fn Editor::doc(Self) -> @model.Doc
 pub fn Editor::exec_command(Self, String) -> Unit raise
-pub fn Editor::fold_code(Self, @selection.Pos, finder? : (&@folding.FoldHost, @selection.Pos) -> @folding.FoldRange?, widget? : String, min_fold_size? : Int32, scan_up? : Bool, clear_on_enter? : Bool, force? : @folding.FoldForce) -> Unit
+pub fn Editor::fold_code(Self, @selection.Pos, finder? : (&@cm5.Source, @fold.Pos) -> @cm5.Range?, widget? : String, min_fold_size? : Int32, scan_up? : Bool, clear_on_enter? : Bool, force? : @cm5.FoldForce) -> Unit
 pub fn Editor::fold_mark(Self, Int32) -> FoldMark
 pub fn Editor::insert_text(Self, String) -> Unit
 pub fn Editor::is_composing(Self) -> Bool
@@ -88,8 +89,9 @@ pub fn Editor::type_char(Self, String) -> Bool
 pub fn Editor::viewport_height(Self) -> Double
 pub fn Editor::viewport_width(Self) -> Double
 pub fn Editor::visual_layout(Self, Int32) -> Array[Placed]
+pub impl @cm5.Folds for Editor
+pub impl @cm5.Source for Editor
 pub impl @commands.CommandHost for Editor
-pub impl @folding.FoldHost for Editor
 
 pub(all) enum FoldMark {
   NoFold
