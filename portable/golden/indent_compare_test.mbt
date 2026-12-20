@@ -119,7 +119,7 @@ test "every native indenter is compared" {
   assert_eq(compared, [
     "objective-c++", "clike", "cpp", "csharp", "java", "kotlin", "scala", "dart",
     "glsl", "nesc", "objective-c", "squirrel", "ceylon", "css", "scss", "less", "go",
-    "rust",
+    "moonbit", "rust",
   ])
 }
 
@@ -211,6 +211,11 @@ test "indent-compare/go" (it : @test.Test) {
 ///|
 test "indent-compare/rust" (it : @test.Test) {
   check_indentation(it, "rust")
+}
+
+///|
+test "indent-compare/moonbit" (it : @test.Test) {
+  check_indentation(it, "moonbit")
 }
 
 ///|
