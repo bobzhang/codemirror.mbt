@@ -9,10 +9,10 @@
 /// `)` (a result type), `[]`, `map[K]` or a pointer `*` is a type; the
 /// package after `package` or `import` is meta.
 ///
-/// It indents as CodeMirror 5's Go mode does (`indent.mbt`).
+/// It indents by rules, as gofmt lays code out (`rules.mbt`).
 pub fn mode() -> @syntax.Mode[State] {
   @syntax.Mode::new("go", initial=Code, tokenize_line~)
-  .with_indenter(indenter())
+  .with_indent_rules(rules())
   // Parentheses too, for `import (`, `const (`, `var (` and `type (` groups.
   .with_folding([
     Brackets("{}[]()"),

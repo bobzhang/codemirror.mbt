@@ -108,7 +108,7 @@ pub fn IndentConfig::new(unit? : Int32, tab_size? : Int32, base? : Int32) -> Sel
 
 type IndentRules[S]
 pub fn[S] IndentRules::electric(Self[S]) -> Electric
-pub fn[S] IndentRules::new(brackets? : String, structural? : Array[TokenType], indent_after? : (LineFacts) -> Bool, indent_next? : (LineFacts) -> Bool, continues? : (LineFacts) -> Bool, continued? : (LineFacts) -> Bool, inside? : (LineFacts) -> Int32?, continuing? : (S) -> Bool, literal? : (S) -> Indent?, stars? : (S) -> Bool, joins? : (LineFacts) -> Bool, lines_up? : (LineFacts) -> Bool, hang? : (LineFacts, Int32) -> Int32, assigns? : (LineFacts) -> Bool, electric? : Electric) -> Self[S]
+pub fn[S] IndentRules::new(brackets? : String, structural? : Array[TokenType], indent_after? : (LineFacts) -> Bool, indent_next? : (LineFacts) -> Bool, continues? : (LineFacts) -> Bool, continued? : (LineFacts) -> Bool, inside? : (LineFacts) -> Int32?, statement_blocks? : Bool, continuing? : (S) -> Bool, literal? : (S) -> Indent?, stars? : (S) -> Bool, joins? : (LineFacts) -> Bool, lines_up? : (LineFacts) -> Bool, hang? : (LineFacts, Int32) -> Int32, assigns? : (LineFacts) -> Bool, electric? : Electric) -> Self[S]
 
 type IndentState
 pub fn IndentState::advance(Self, TokenizerState, LineFacts, TokenizerState, IndentConfig) -> Self

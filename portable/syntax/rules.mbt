@@ -57,6 +57,7 @@ struct IndentRules[S] {
   continues : (LineFacts) -> Bool
   continued : (LineFacts) -> Bool
   inside : (LineFacts) -> Int32?
+  statement_blocks : Bool
   continuing : (S) -> Bool
   literal : (S) -> Indent?
   stars : (S) -> Bool
@@ -80,6 +81,11 @@ struct IndentRules[S] {
 ///   started, and so do the statement's later lines.
 /// - `continued`: the line carries on the statement above it (it starts with
 ///   `.` or an operator): one level in from where the statement started.
+/// - `statement_blocks`: a `{` left open on a line that carries on a
+///   statement opens the statement's block, whose lines and `}` build on
+///   where the statement started, not on the line: Go's `if a &&` / `b {`,
+///   or CSS's `@media a and` / `(b) {`. Without it a block builds on its
+///   line, as JavaScript's `.map(x => {` does in a chain.
 /// - `continuing`: a line starting in this lexical state carries on the
 ///   statement above it, as `continued` says from its text: inside a CSS
 ///   property's value, say. A line starting with `{` or a closer does not,
@@ -102,7 +108,9 @@ struct IndentRules[S] {
 ///   where the statement started and its `}` there, as `moon fmt` lays out
 ///   `if a &&` then `b {`. On a `continued` line a `{` right after an
 ///   operator (`|> x => {`) opens a function's body instead, and keeps its
-///   own line. Without `joins`, a block builds on its line.
+///   own line. Unlike `statement_blocks`, a line that leaves another
+///   bracket open too (`.map(x => {`) keeps its block. Without either, a
+///   block builds on its line.
 /// - `lines_up`: the line lines up with the line right above it when that
 ///   one says so too, and belongs to its statement: a MoonBit `#|` string's
 ///   lines. An empty line after one lines up with it as well, since Enter
@@ -131,6 +139,7 @@ pub fn[S] IndentRules::new(
   continues~ : (LineFacts) -> Bool = _ => false,
   continued~ : (LineFacts) -> Bool = _ => false,
   inside~ : (LineFacts) -> Int32? = _ => None,
+  statement_blocks~ : Bool = false,
   continuing~ : (S) -> Bool = _ => false,
   literal~ : (S) -> Indent? = _ => None,
   stars~ : (S) -> Bool = _ => false,
@@ -172,6 +181,7 @@ pub fn[S] IndentRules::new(
     continues,
     continued,
     inside,
+    statement_blocks,
     continuing,
     literal,
     stars,
@@ -207,6 +217,7 @@ fn[S, T] IndentRules::map_state(
     continues: self.continues,
     continued: self.continued,
     inside: self.inside,
+    statement_blocks: self.statement_blocks,
     continuing: state => continuing(lookup(state)),
     literal: state => literal(lookup(state)),
     stars: state => stars(lookup(state)),
@@ -286,12 +297,10 @@ priv struct RuleLine {
   // Whether the line carries on the statement above it: `continued`, or
   // `continuing` and not starting with `{` or a closer.
   continued : Bool
-  // Whether the line starts in a `continuing` state and leaves a `{` open:
-  // it ends a header continued over lines (an at-rule's prelude), and the
-  // block belongs to the header's statement.
-  ends_header : Bool
-  // Whether the line leaves a `{` open, and no other bracket.
+  // Whether the line leaves a `{` open.
   opens_brace : Bool
+  // Whether the line leaves a `{` open, and no other bracket.
+  only_brace : Bool
   // Whether that `{` comes right after an operator (`x => {`).
   brace_after_operator : Bool
   // Whether `lines_up` says so of the line.
@@ -450,8 +459,8 @@ fn Walk::summarize(
     // A closer or a `{` starting the line ends a value or a prelude.
     continued: (rules.continued)(facts) ||
     (continuing && !brace_first && leading == 0),
-    ends_header: continuing && leading == 0 && opened.contains(rules.kind('{')),
-    opens_brace: opened.length() == 1 && opened[0] == rules.kind('{'),
+    opens_brace: opened.contains(rules.kind('{')),
+    only_brace: opened.length() == 1 && opened[0] == rules.kind('{'),
     brace_after_operator: after_operator is [true],
     lines_up: (rules.lines_up)(facts),
   }
@@ -619,12 +628,18 @@ fn Walk::opener_column(self : Walk, closing : ArrayView[Int32]) -> Int32 {
 }
 
 ///|
-/// The line that brackets opened on line `i` build on: its anchor, or, when
-/// that line ends a header continued over lines, where the header's
-/// statement started.
+/// The line that the lines after line `i` build on: its anchor, or where
+/// the anchor's statement started when the anchor ends a header (it says
+/// `indent_after`, or leaves a `{` open under `statement_blocks`, or line
+/// `i` ends one with its block's `{` under `joins`), so that a header
+/// continued over lines gives its body one level, not two.
 fn Walk::home(self : Walk, i : Int32) -> Int32 {
   let anchor = self.anchor(i)
-  if self.lines[anchor].ends_header || self.joined(i) {
+  let line = self.lines[anchor]
+  if (self.rules.indent_after)(line.facts) ||
+    (self.rules.statement_blocks && line.opens_brace) {
+    self.statement(anchor)
+  } else if self.joined(i) {
     self.statement(anchor, values=true)
   } else {
     anchor
@@ -641,7 +656,7 @@ fn Walk::home(self : Walk, i : Int32) -> Int32 {
 fn Walk::joined(self : Walk, i : Int32) -> Bool {
   guard self.rules.joins is Some(joins) else { return false }
   let line = self.lines[i]
-  guard line.opens_brace else { return false }
+  guard line.only_brace else { return false }
   let mut j = i
   if line.closing.length() > 0 {
     guard self.opener(i + 1, line.closing[:]) is Some(k) else { return false }

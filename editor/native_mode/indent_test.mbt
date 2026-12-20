@@ -459,25 +459,30 @@ test "Go: re-indenting, Enter and electric input" {
       #|}
     ),
   )
-  // As CodeMirror 5: arguments align after `(`, a case's body sits at its
-  // `case`, and a `case` right after an empty one dedents to the switch.
+  // As gofmt: arguments one level in, `case` at its `switch`'s level and
+  // its body one level in.
   inspect(
     indent_all(doc),
     content=(
       #|func f(a int,
-      #|       b int) {
+      #|  b int) {
       #|  switch a {
-      #|    case 1:
+      #|  case 1:
       #|  case 2:
       #|    g(a,
       #|      b)
-      #|    default:
+      #|  default:
       #|  }
       #|}
     ),
   )
   let mode = doc.get_mode()
-  assert_eq(mode.electric_chars, Some("{}):"))
+  assert_true(mode.electric_chars is None)
+  let input = mode.electric_input.unwrap()
+  assert_eq(
+    ["  }", "  default:", "  case 1:", "  a)"].map(s => input.matches(s)),
+    [true, true, true, false],
+  )
   // Enter between braces opens an indented line and dedents the brace.
   let doc = go("func f() {}")
   doc.replace_range("\n\n", @selection.Pos::new(0, 10))
