@@ -3,8 +3,20 @@
 // engine, those are the depth-0 ranges here, so any change to them changes
 // what every MoonBit file looks like on opening. They must stay what
 // openseek's outline and indentation folds collapse: each declaration's
-// body with its header visible, top-level comment runs, and each long
-// top-level construct (a test, a table, a call) as one range.
+// body with its header visible, top-level comment runs, each long
+// top-level construct (a test, a table, a call) as one range, and each
+// multi-line `#|` string with the line before it visible.
+
+///|
+fn kind_name(kind : @fold.Kind) -> String {
+  match kind {
+    Declaration => "Declaration"
+    LineComments => "LineComments"
+    Brackets => "Brackets"
+    String => "String"
+    _ => "other"
+  }
+}
 
 ///|
 /// The ranges of MoonBit `text` that no other range holds, one per line,
@@ -19,13 +31,9 @@ fn top_level(text : String) -> String {
       continue
     }
     end = Some(r.to)
-    let kind = match r.kind {
-      Declaration => "Declaration"
-      LineComments => "LineComments"
-      Brackets => "Brackets"
-      _ => "other"
-    }
-    out.push("\{kind} \{key(r.from)}-\{key(r.to)} | \{lines[r.from.line]}")
+    out.push(
+      "\{kind_name(r.kind)} \{key(r.from)}-\{key(r.to)} | \{lines[r.from.line]}",
+    )
   }
   out.join("\n")
 }
@@ -130,6 +138,122 @@ test "openseek's auto-fold: chained calls fold apart in whole lines" {
     content=(
       #|0-2 | let opts : Array[Int] = Array::makei(3, i => {
       #|3-5 | }).filter(i => {
+    ),
+  )
+}
+
+///|
+/// `text`'s folds in whole lines, as openseek shows them: the kind, the
+/// lines hidden after the visible one, and that line.
+fn line_folds(text : String) -> String {
+  let lines = @syntax.lines(text)
+  let tokenizer = @languages.tokenizer("moonbit").unwrap()
+  @fold.collect(tokenizer, text)
+  .lines(n => lines[n])
+  .map(r => "\{kind_name(r.kind)} \{r.start}-\{r.end} | \{lines[r.start]}")
+  .join("\n")
+}
+
+///|
+test "openseek's auto-fold: a #| string collapses under the line before it" {
+  // The header line stays visible and the whole block folds, its last line
+  // included; the doc comment after a block stays out of it.
+  let text =
+    #|///|
+    #|let prompt : String =
+    #|  #|line 1
+    #|  #|line 2
+    #|
+    #|///|
+    #|let inline : String = #|first
+    #|  #|second
+    #|  #|third
+    #|///|
+    #|let one : String =
+    #|  #|only
+    #|
+    #|///|
+    #|let alone : String = #|alone
+    #|
+    #|///|
+    #|extern "js" fn now() -> Double =
+    #|  #|() => {
+    #|  #|  return Date.now()
+    #|  #|}
+    #|
+    #|///|
+    #|fn greet(name : String) -> String {
+    #|  let s =
+    #|    $|hello \{name}
+    #|    #|and more
+    #|  s
+    #|}
+  inspect(
+    top_level(text),
+    content=(
+      #|String 1:21-3:10 | let prompt : String =
+      #|String 6:29-8:9 | let inline : String = #|first
+      #|String 10:18-11:8 | let one : String =
+      #|String 17:32-20:5 | extern "js" fn now() -> Double =
+      #|Declaration 23:35-28:0 | fn greet(name : String) -> String {
+    ),
+  )
+  inspect(
+    line_folds(text),
+    content=(
+      #|String 1-3 | let prompt : String =
+      #|String 6-8 | let inline : String = #|first
+      #|String 10-11 | let one : String =
+      #|String 17-20 | extern "js" fn now() -> Double =
+      #|Declaration 23-27 | fn greet(name : String) -> String {
+      #|String 24-26 |   let s =
+    ),
+  )
+}
+
+///|
+test "openseek's auto-fold: brackets of JavaScript in a #| string nest inside it" {
+  let text =
+    #|///|
+    #|// language = javascript
+    #|let script : String =
+    #|  #|function f(a) {
+    #|  #|  return [
+    #|  #|    a,
+    #|  #|  ]
+    #|  #|}
+    #|
+    #|///|
+    #|let call : Unit = run(
+    #|  #|a
+    #|  #|b
+    #|)
+    #|
+    #|///|
+    #|extern "js" fn listen(
+    #|  target : Int,
+    #|  name : String,
+    #|) -> Unit =
+    #|  #|(target, name) =>
+    #|  #|  target.on(name)
+  inspect(
+    top_level(text),
+    content=(
+      #|String 2:21-7:5 | let script : String =
+      #|Brackets 10:22-13:0 | let call : Unit = run(
+      #|Brackets 16:22-19:0 | extern "js" fn listen(
+      #|String 19:11-21:21 | ) -> Unit =
+    ),
+  )
+  inspect(
+    line_folds(text),
+    content=(
+      #|String 2-7 | let script : String =
+      #|Brackets 3-7 |   #|function f(a) {
+      #|Brackets 4-6 |   #|  return [
+      #|Brackets 10-12 | let call : Unit = run(
+      #|Brackets 16-18 | extern "js" fn listen(
+      #|String 19-21 | ) -> Unit =
     ),
   )
 }

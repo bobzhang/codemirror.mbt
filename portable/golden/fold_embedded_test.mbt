@@ -38,6 +38,7 @@ fn embedded_folds(language : String, text : String) -> String raise {
       Region => "Region"
       Indentation => "Indentation"
       Heading => "Heading"
+      String => "String"
     }
     out.push("\{kind} \{key(r.from)}-\{key(r.to)}")
   }
@@ -63,6 +64,7 @@ test "MoonBit: a #| block in another language, past its prefix" {
     ),
     content=(
       #|Declaration 0:18-8:0
+      #|String 2:28-6:7
       #|Brackets 2:28-6:6
       #|Brackets 3:16-5:8
     ),
@@ -142,6 +144,7 @@ test "nested: a fence in Markdown in a MoonBit #| block" {
       ),
     ),
     content=(
+      #|String 1:9-7:8
       #|Heading 2:11-7:8
       #|Brackets 4:7-5:4
     ),

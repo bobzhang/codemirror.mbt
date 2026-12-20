@@ -2,7 +2,8 @@
 // (`moonbit_outline_folding.mbt`): the bodies of top-level declarations,
 // which fold from their opening brace and keep the whole header visible, and
 // runs of plain `//` comments at the top level. MoonBit has no block
-// comments, so the scan has none.
+// comments, so the scan has none. Multi-line `#|` and `$|` strings fold too,
+// anywhere, keeping the line before them visible.
 
 ///|
 /// MoonBit's outline pass (`@syntax.FoldRule::Outline`).
@@ -666,9 +667,46 @@ fn moonbit_source_folds(
   for run in comment_runs {
     folds.push(Comments(first=run.0 - 1, last=run.1 - 1))
   }
+  moonbit_string_folds(lines, folds)
   folds
 }
 
 ///|
-/// Whether the regions already carry host-computed MoonBit outline folds —
-/// function bodies or comment runs — meaning the outline transform has been
+/// Whether a line is part of a multi-line string: its first token is `#|`
+/// or `$|`. No other MoonBit token spans lines, so such a line is never
+/// inside a comment or another string.
+fn is_moonbit_string_line(line : StringView) -> Bool {
+  moonbit_outline_trim_start(line) is ['#' | '$', '|', ..]
+}
+
+///|
+/// The multi-line strings, anywhere in the file: each run of consecutive
+/// `#|`/`$|` lines folds after the line before it, the `let x =` that holds
+/// it or the `let x = #|…` line it starts on, through its last line. With
+/// no line before it, or a blank one, the run keeps its own first line
+/// visible instead, so a one-line run there folds nothing.
+fn moonbit_string_folds(
+  lines : ArrayView[StringView],
+  folds : Array[@syntax.OutlineFold],
+) -> Unit {
+  let mut n = 0
+  while n < lines.length() {
+    guard is_moonbit_string_line(lines[n]) else {
+      n += 1
+      continue
+    }
+    let start = n
+    while n < lines.length() && is_moonbit_string_line(lines[n]) {
+      n += 1
+    }
+    let first = if start > 0 &&
+      moonbit_outline_trim_start(lines[start - 1]) is [_, ..] {
+      start - 1
+    } else {
+      start
+    }
+    if n - 1 > first {
+      folds.push(Strings(first~, last=n - 1))
+    }
+  }
+}

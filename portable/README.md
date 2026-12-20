@@ -74,14 +74,19 @@ plain `//` comments fold at the top level as openseek finds them, and inside
 bodies too. Its scan agrees with openseek's on every `.mbt` file in this
 repository, the core library and openseek, except that it also folds a trait
 object's methods (`fn &Logger::log`), which openseek misses. It leaves out
-openseek's `/* */` handling, since MoonBit has no block comments.
+openseek's `/* */` handling, since MoonBit has no block comments. A
+multi-line `#|` or `$|` string folds as a `String` range, at the top level
+or in a body: its lines fold after the line before them (the `let x =`
+that holds them, or the `let x = #|…` line where the string starts), which
+stays visible. Ranges in code embedded in the string fold inside it.
 
 openseek collapses a MoonBit file's top-level ranges when it opens the
 file, so what is at the top level matters: `golden/fold_moonbit_autofold_test.mbt`
 pins it. On every `.mbt` file above, the top-level declarations and comment
 runs are openseek's outline folds (but for trait objects' methods). The
-other top-level ranges are the brackets of long top-level constructs:
-tests, tables, calls and bodyless signatures. openseek's indentation folds
+other top-level ranges are multi-line strings, with the line before each
+visible as openseek's indentation fold leaves it, and the brackets of long
+top-level constructs: tests, tables, calls and bodyless signatures. openseek's indentation folds
 collapse much the same, though not always the same lines: a test with its
 parameters on several lines folds them and its body apart, and a closing
 `])` folds with the call it ends.

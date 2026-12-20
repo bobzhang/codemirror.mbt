@@ -145,6 +145,7 @@ pub impl @debug.Debug for Outline
 pub(all) enum OutlineFold {
   Body(header~ : Int32, from~ : (Int32, Int32), to~ : (Int32, Int32))
   Comments(first~ : Int32, last~ : Int32)
+  Strings(first~ : Int32, last~ : Int32)
 }
 
 #derive(Eq, @debug.Debug)
