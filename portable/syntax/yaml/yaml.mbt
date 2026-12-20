@@ -12,7 +12,12 @@
 /// quoted scalar continues to its closing quote, and flow collections
 /// (`[...]`, `{...}`) continue to their closing brackets.
 pub fn mode() -> @syntax.Mode[State] {
-  @syntax.Mode::new("yaml", initial={ block: Plain, flow: 0, }, tokenize_line~)
+  @syntax.Mode::new("yaml", initial={ block: Plain, flow: 0, }, tokenize_line~).with_folding([
+      Indentation,
+      LineComments("#", docs=None),
+      Regions(prefix="#", start="region", end="endregion"),
+    ],
+  )
 }
 
 ///|

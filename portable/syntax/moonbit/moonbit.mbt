@@ -1,6 +1,13 @@
 ///|
-/// What MoonBit folds: brackets (it has only line comments).
-let folding : ReadOnlyArray[@syntax.FoldRule] = [Brackets("{}[]")]
+/// What MoonBit folds: brackets, runs of plain `//` comments (it has only
+/// line comments; `///` doc comments document what follows them), and its
+/// outline: top-level declarations fold their bodies and keep their headers
+/// visible (`outline`).
+let folding : ReadOnlyArray[@syntax.FoldRule] = [
+  Brackets("{}[]"),
+  LineComments("//", docs=Some("///")),
+  Outline(outline),
+]
 
 ///|
 /// MoonBit as a `Mode[State]`. No MoonBit token survives a line end
