@@ -6,7 +6,7 @@
 
 | Area | Current state | Where to start |
 | --- | --- | --- |
-| Language modes | The browser and standalone callers share MoonBit tokenizers. The language module exposes 121 modes by name on JS, Wasm-GC and Native. | [Language library](portable/README.md) · [Mode lookup](portable/highlight.mbt) |
+| Language modes | The browser and standalone callers share MoonBit tokenizers. The language module exposes 123 modes by name on JS, Wasm-GC and Native. | [Language library](portable/README.md) · [Mode lookup](portable/highlight.mbt) |
 | Positions and selections | Both document implementations use the cross-platform selection package. It exposes UTF-16 positions, directed ranges, replacement mapping, clipping and offset conversion. | [Selection guide](editor/selection/README.mbt.md) · [Public API](editor/selection/pkg.generated.mbti) |
 | Document model | `bobzhang/codemirror/model` runs on JS, Wasm-GC and Native. It holds the bidi ordering algorithm, tested against upstream's `bidi.js`. `core` uses it as `@model.…`. On JS the RTL check stays a regexp, which V8 runs without scanning one-byte strings. | [Model package](editor/model/bidi.mbt) · [Tests](editor/model/bidi_test.mbt) |
 | Standalone document | `bobzhang/codemirror/text` owns the lines, one selection and a bounded text history on all three backends. Once the model can host a document, it should become a thin layer over it, keeping its API and tests. | [Public API](editor/text/pkg.generated.mbti) · [Document](editor/text/document.mbt) |

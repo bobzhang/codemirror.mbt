@@ -12,6 +12,8 @@ This module highlights source on JavaScript, Native and Wasm-GC, in two ways:
   ([syntax/README.md](syntax/README.md#indentation)).
 - **The CodeMirror 5 modes** (`modes`, and the root package below): the 121
   original modes, ported line for line, producing CodeMirror style strings.
+  Modes for Rocq (`modes/rocq`) and Jasmin (`modes/jasmin`) produce the same
+  style strings.
 
 ## The native engine
 

@@ -1,0 +1,43 @@
+import {
+  "bobzhang/codemirror/commands",
+  "bobzhang/codemirror/core",
+  "bobzhang/codemirror/js",
+  "bobzhang/codemirror/model",
+  "bobzhang/codemirror/modes/jasmin",
+  "bobzhang/codemirror/modes/rocq",
+  "bobzhang/codemirror/selection",
+}
+
+// The modes register themselves when the module loads.
+
+warnings = "-unused_package"
+
+supported_targets = "js"
+
+pkgtype(kind: "executable")
+
+options(
+  link: {
+    "js": {
+      "format": "esm",
+      "exports": [
+        "create",
+        "get_value",
+        "set_value",
+        "on_change",
+        "on_cursor",
+        "cursor",
+        "line_of",
+        "column_of",
+        "select",
+        "reveal",
+        "mark",
+        "clear_mark",
+        "set_line_class",
+        "operation",
+        "refresh",
+        "focus",
+      ],
+    },
+  },
+)

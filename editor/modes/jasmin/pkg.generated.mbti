@@ -1,0 +1,20 @@
+// Generated file, DON'T EDIT IT
+package "bobzhang/codemirror/modes/jasmin"
+
+import {
+  "bobzhang/codemirror-lang/tokenizer",
+}
+
+// Values
+pub fn register() -> Unit
+
+pub fn tokenize(String, tab_size? : Int32) -> Array[Array[@tokenizer.Span]]
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+pub using @bobzhang/codemirror-lang/modes/jasmin {type State}
+
+// Traits

@@ -116,6 +116,8 @@ import {
   "bobzhang/codemirror/modes/smarty",
   "bobzhang/codemirror/modes/mllike",
   "bobzhang/codemirror/modes/moonbit",
+  "bobzhang/codemirror/modes/rocq",
+  "bobzhang/codemirror/modes/jasmin",
   "bobzhang/codemirror/modes/julia",
   "bobzhang/codemirror/modes/powershell",
   "bobzhang/codemirror/modes/coffeescript",

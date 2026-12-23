@@ -3,6 +3,11 @@ test "headless editor re-indents electric input on every target" {
   let cases : Array[(String, String, String, String)] = [
     ("moonbit", "fn f() {\n  let x = 1\n    ", "}", "fn f() {\n  let x = 1\n}"),
     (
+      "rocq", "Proof.\n  split.\n  - auto.\n    ", "-", "Proof.\n  split.\n  - auto.\n  -",
+    ),
+    ("rocq", "Proof.\n  auto.\n  Qed", ".", "Proof.\n  auto.\nQed."),
+    ("jasmin", "fn f() {\n  x = 1;\n  ", "}", "fn f() {\n  x = 1;\n}"),
+    (
       "rust", "fn main() {\n  let x = 1;\n    ", "}", "fn main() {\n  let x = 1;\n}",
     ),
     (

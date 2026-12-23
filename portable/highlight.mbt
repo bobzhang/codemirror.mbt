@@ -81,6 +81,7 @@ pub fn tokenize(
       "htmlmixed" | "html" | "xhtml" => @htmlmixed.tokenize(source)
       "http" => @http.tokenize(source)
       "idl" => @idl.tokenize(source)
+      "jasmin" => @jasmin.tokenize(source)
       "javascript" | "js" | "node" | "ecmascript" =>
         @javascript.tokenize(source)
       "typescript" | "ts" => @javascript.tokenize(source, dialect=TypeScript)
@@ -126,6 +127,7 @@ pub fn tokenize(
       "cython" => @python.tokenize(source, dialect=Cython)
       "q" => @q.tokenize(source)
       "r" => @r.tokenize(source)
+      "rocq" | "coq" => @rocq.tokenize(source)
       "rpm" | "rpm-spec" => @rpm.tokenize(source)
       "rpm-changes" => @rpm.tokenize(source, format=Changes)
       "rst" => @rst.tokenize(source)

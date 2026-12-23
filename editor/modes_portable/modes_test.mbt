@@ -1127,6 +1127,44 @@ test "moonbit registers and tokenizes the same on every target" {
 }
 
 ///|
+test "jasmin registers and tokenizes the same on every target" {
+  debug_inspect(
+    tokens("jasmin"),
+    content=(
+      #|"jasmin | 0-2:variable 2-3:- 3-6:variable 6-7:- 7-8:variable 8-9:- 9-10:operator 10-11:- 11-12:number 12-13:- 13-14:builtin 14-15:- 15-16:variable 16-17:- 17-18:operator 18-19:operator 19-20:- 20-21:variable 21-22:- 22-77:comment "
+    ),
+  )
+  debug_inspect(
+    tokens("text/x-jasmin"),
+    content=(
+      #|"jasmin | 0-2:variable 2-3:- 3-6:variable 6-7:- 7-8:variable 8-9:- 9-10:operator 10-11:- 11-12:number 12-13:- 13-14:builtin 14-15:- 15-16:variable 16-17:- 17-18:operator 18-19:operator 19-20:- 20-21:variable 21-22:- 22-77:comment "
+    ),
+  )
+}
+
+///|
+test "rocq registers and tokenizes the same on every target" {
+  debug_inspect(
+    tokens("rocq"),
+    content=(
+      #|"rocq | 0-2:variable 2-3:- 3-6:variable 6-7:- 7-8:variable 8-9:- 9-10:operator 10-11:- 11-12:number 12-13:- 13-14:- 14-15:- 15-16:variable 16-17:- 17-19:operator 19-20:- 20-21:variable 21-22:- 22-24:operator 24-25:- 25-26:variable 26-27:- 27-29:operator 29-30:- 30-31:variable 31-32:- 32-34:operator 34-35:- 35-38:string 38-39:- 39-40:- 40-42:variable 42-43:- 43-44:operator 44-45:variable 45-46:operator 46-47:- 47-48:- 48-49:variable 49-50:- 50-51:- 51-52:- 52-53:variable 53-54:- 54-55:- 55-56:- 56-57:variable 57-58:- 58-59:- 59-64:number 64-65:- 65-66:operator 66-67:variable 67-68:- 68-69:operator 69-70:variable 70-71:- 71-72:operator 72-73:variable 73-74:- 74-75:- 75-77:operator "
+    ),
+  )
+  debug_inspect(
+    tokens("text/x-rocq"),
+    content=(
+      #|"rocq | 0-2:variable 2-3:- 3-6:variable 6-7:- 7-8:variable 8-9:- 9-10:operator 10-11:- 11-12:number 12-13:- 13-14:- 14-15:- 15-16:variable 16-17:- 17-19:operator 19-20:- 20-21:variable 21-22:- 22-24:operator 24-25:- 25-26:variable 26-27:- 27-29:operator 29-30:- 30-31:variable 31-32:- 32-34:operator 34-35:- 35-38:string 38-39:- 39-40:- 40-42:variable 42-43:- 43-44:operator 44-45:variable 45-46:operator 46-47:- 47-48:- 48-49:variable 49-50:- 50-51:- 51-52:- 52-53:variable 53-54:- 54-55:- 55-56:- 56-57:variable 57-58:- 58-59:- 59-64:number 64-65:- 65-66:operator 66-67:variable 67-68:- 68-69:operator 69-70:variable 70-71:- 71-72:operator 72-73:variable 73-74:- 74-75:- 75-77:operator "
+    ),
+  )
+  debug_inspect(
+    tokens("text/x-coq"),
+    content=(
+      #|"rocq | 0-2:variable 2-3:- 3-6:variable 6-7:- 7-8:variable 8-9:- 9-10:operator 10-11:- 11-12:number 12-13:- 13-14:- 14-15:- 15-16:variable 16-17:- 17-19:operator 19-20:- 20-21:variable 21-22:- 22-24:operator 24-25:- 25-26:variable 26-27:- 27-29:operator 29-30:- 30-31:variable 31-32:- 32-34:operator 34-35:- 35-38:string 38-39:- 39-40:- 40-42:variable 42-43:- 43-44:operator 44-45:variable 45-46:operator 46-47:- 47-48:- 48-49:variable 49-50:- 50-51:- 51-52:- 52-53:variable 53-54:- 54-55:- 55-56:- 56-57:variable 57-58:- 58-59:- 59-64:number 64-65:- 65-66:operator 66-67:variable 67-68:- 68-69:operator 69-70:variable 70-71:- 71-72:operator 72-73:variable 73-74:- 74-75:- 75-77:operator "
+    ),
+  )
+}
+
+///|
 test "php registers and tokenizes the same on every target" {
   debug_inspect(
     tokens("php"),

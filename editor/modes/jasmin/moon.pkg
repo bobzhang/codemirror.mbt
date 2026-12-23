@@ -1,0 +1,7 @@
+import {
+  "bobzhang/codemirror-lang/modes/jasmin" @shared,
+  "bobzhang/codemirror-lang/tokenizer",
+  "bobzhang/codemirror/mode",
+}
+
+supported_targets = "js+native+wasm-gc"

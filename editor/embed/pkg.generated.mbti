@@ -1,0 +1,49 @@
+// Generated file, DON'T EDIT IT
+package "bobzhang/codemirror/embed"
+
+import {
+  "bobzhang/codemirror/core",
+  "bobzhang/codemirror/js",
+  "bobzhang/codemirror/model",
+}
+
+// Values
+pub fn clear_mark(@model.TextMarker) -> Unit
+
+pub fn column_of(@core.Editor, Int32) -> Int32
+
+pub fn create(@js.Node, String, String, String) -> @core.Editor
+
+pub fn cursor(@core.Editor) -> Int32
+
+pub fn focus(@core.Editor) -> Unit
+
+pub fn get_value(@core.Editor) -> String
+
+pub fn line_of(@core.Editor, Int32) -> Int32
+
+pub fn mark(@core.Editor, Int32, Int32, String) -> @model.TextMarker
+
+pub fn on_change(@core.Editor, (Int32) -> Unit) -> Unit
+
+pub fn on_cursor(@core.Editor, () -> Unit) -> Unit
+
+pub fn operation(@core.Editor, () -> Unit) -> Unit
+
+pub fn refresh(@core.Editor) -> Unit
+
+pub fn reveal(@core.Editor, Int32) -> Unit
+
+pub fn select(@core.Editor, Int32, Int32) -> Unit
+
+pub fn set_line_class(@core.Editor, Int32, String, Bool) -> Unit
+
+pub fn set_value(@core.Editor, String) -> Unit
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits
