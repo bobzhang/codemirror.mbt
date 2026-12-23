@@ -135,18 +135,26 @@ pub fn clear_mark(mark : @model.TextMarker) -> Unit {
 }
 
 ///|
-/// Gives a line, from 0, a CSS class, or takes it away.
-pub fn set_line_class(
+/// Gives a line, from 0, a CSS class, until `clear_line`. The class stays on
+/// its line when lines are added or deleted above it. A line that does not
+/// exist is ignored.
+pub fn mark_line(
   editor : @core.Editor,
   line : Int32,
   class_name : String,
-  on : Bool,
+) -> @model.Line? {
+  editor.add_line_class(Num(line), "wrap", class_name)
+}
+
+///|
+/// Takes away the class that `mark_line` gave.
+pub fn clear_line(
+  editor : @core.Editor,
+  line : @model.Line?,
+  class_name : String,
 ) -> Unit {
-  let line : @model.LineRef = Num(line)
-  if on {
-    ignore(editor.add_line_class(line, "wrap", class_name))
-  } else {
-    ignore(editor.remove_line_class(line, "wrap", cls=class_name))
+  if line is Some(line) {
+    ignore(editor.remove_line_class(Handle(line), "wrap", cls=class_name))
   }
 }
 

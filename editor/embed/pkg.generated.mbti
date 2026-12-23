@@ -8,6 +8,8 @@ import {
 }
 
 // Values
+pub fn clear_line(@core.Editor, @model.Line?, String) -> Unit
+
 pub fn clear_mark(@model.TextMarker) -> Unit
 
 pub fn column_of(@core.Editor, Int32) -> Int32
@@ -24,6 +26,8 @@ pub fn line_of(@core.Editor, Int32) -> Int32
 
 pub fn mark(@core.Editor, Int32, Int32, String) -> @model.TextMarker
 
+pub fn mark_line(@core.Editor, Int32, String) -> @model.Line?
+
 pub fn on_change(@core.Editor, (Int32) -> Unit) -> Unit
 
 pub fn on_cursor(@core.Editor, () -> Unit) -> Unit
@@ -35,8 +39,6 @@ pub fn refresh(@core.Editor) -> Unit
 pub fn reveal(@core.Editor, Int32) -> Unit
 
 pub fn select(@core.Editor, Int32, Int32) -> Unit
-
-pub fn set_line_class(@core.Editor, Int32, String, Bool) -> Unit
 
 pub fn set_value(@core.Editor, String) -> Unit
 
