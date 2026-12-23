@@ -6,7 +6,7 @@
 
 | Area | Current state | Where to start |
 | --- | --- | --- |
-| Language modes | The browser and standalone callers share MoonBit tokenizers. The language module exposes 121 modes by name on JS, Wasm-GC and Native. | [Language library](portable/README.md) · [Mode lookup](portable/highlight.mbt) |
+| Language modes | The browser and standalone callers share MoonBit tokenizers. The language module exposes 123 modes by name on JS, Wasm-GC and Native. | [Language library](portable/README.md) · [Mode lookup](portable/highlight.mbt) |
 | Positions and selections | Both document implementations use the cross-platform selection package. It exposes UTF-16 positions, directed ranges, replacement mapping, clipping and offset conversion. | [Selection guide](editor/selection/README.mbt.md) · [Public API](editor/selection/pkg.generated.mbti) |
 | Document model | `bobzhang/codemirror/model` runs on JS, Wasm-GC and Native. It holds the bidi ordering algorithm, tested against upstream's `bidi.js`. `core` uses it as `@model.…`. On JS the RTL check stays a regexp, which V8 runs without scanning one-byte strings. | [Model package](editor/model/bidi.mbt) · [Tests](editor/model/bidi_test.mbt) |
 | Standalone document | `bobzhang/codemirror/text` owns the lines, one selection and a bounded text history on all three backends. Once the model can host a document, it should become a thin layer over it, keeping its API and tests. | [Public API](editor/text/pkg.generated.mbti) · [Document](editor/text/document.mbt) |
@@ -16,7 +16,7 @@
 
 Each step is one small PR, checked by the JS unit tests, the model tests on three backends, and the browser comparison with pinned upstream. Two rules apply throughout:
 
-- **No re-exports or compatibility shims.** When code moves, update every caller to use the origin package (`@model.BidiOrder`) in the same PR. There are no external users yet. Bump the module version once per release instead: the latest published editor release is 0.3.0, and `main` is 0.4.0, so further breaking changes before the next release stay in 0.4.0. Constructors need no qualification where the type is known.
+- **No re-exports or compatibility shims.** When code moves, update every caller to use the origin package (`@model.BidiOrder`) in the same PR. There are no external users yet. Bump the module version once per release instead: the latest published editor release is 0.4.0, so the next breaking change moves `main` to 0.5.0. Constructors need no qualification where the type is known.
 - **Check behaviour against upstream.** For expected values, run upstream's own source in Node. `src/util/bidi.js` runs as is; `src/model/Doc.js` runs with a tiny `navigator`/`document` shim.
 
 **Phase A: semantics-preserving refactors inside `editor/core`** (nothing changes package):

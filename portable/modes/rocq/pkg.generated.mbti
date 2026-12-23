@@ -1,0 +1,27 @@
+// Generated file, DON'T EDIT IT
+package "bobzhang/codemirror-lang/modes/rocq"
+
+import {
+  "bobzhang/codemirror-lang/tokenizer",
+}
+
+// Values
+pub fn tokenize(String, tab_size? : Int32) -> Array[Array[@tokenizer.Span]]
+
+// Errors
+
+// Types and methods
+type Layout
+pub fn Layout::new(column~ : () -> Int32, indentation~ : () -> Int32) -> Self
+
+type State
+pub fn State::blank_line(Self) -> Unit
+pub fn State::copy(Self) -> Self
+pub fn State::indent(Self, String) -> Int32?
+pub fn State::new(indent_unit? : Int32) -> Self
+pub fn State::read_token(Self, String, Int32, Bool, Layout) -> (Int32, String?)
+pub fn State::tokenize_line(Self, String, tab_size? : Int32) -> Array[@tokenizer.Span]
+
+// Type aliases
+
+// Traits

@@ -37,6 +37,20 @@ YAML front matter. [Live demo](https://bobzhang.github.io/codemirror.mbt/)
   attributes, numbers, `//` and `///|` comments, strings with nested `\{...}`
   interpolation, and `#|` / `$|` multiline strings. Indentation follows
   brackets, with folding, comment toggling and bracket closing configured.
+- **Modes for Rocq and Jasmin**, also not part of upstream, and sharing their
+  tokenizers in the same way. `editor/modes/rocq` (MIME `text/x-rocq` and
+  `text/x-coq`) reads a script by sentences, as the Rocq prover does: words
+  are commands, tactics or names depending on where they are. It knows nested
+  comments, qualified and Unicode names, bullets, attributes, notations, Ltac
+  and ssreflect, and indents proofs by their bullets. `editor/modes/jasmin`
+  (MIME `text/x-jasmin`) follows the lexer of the Jasmin compiler: nested
+  comments, annotations, storage classes, intrinsics, size casts and signed
+  operators.
+- **A small editor for web pages** (`editor/embed`): an ES module with the
+  editor core, the Rocq and Jasmin modes and a handful of functions that use
+  text offsets (`create`, `get_value`, `on_change`, `mark`, …). Minified and
+  gzipped it takes 106 kB. It leaves out the CodeMirror 5 JavaScript API and
+  the addons.
 - **The portable highlighting engine** (`portable/syntax`), which runs on
   JS, Native and Wasm GC, from inside the editor: the mode `native`
   (`editor/native_mode`) highlights a language from a `@syntax.Registry`,
@@ -180,6 +194,7 @@ language library. The packages below are relative to `editor/`. The top-level
 | `jsapi/` | JS-compatible `CodeMirror` API (`api.js` glue, generated into `api_js.mbt` by `gen.py`) |
 | `native_mode/` | The mode `native`: highlights with a tokenizer from the portable engine (`portable/syntax`) |
 | `bundle/` | Entry point producing a `codemirror.js` replacement, with the mode `native` for the demo's languages (`bundle/languages`) |
+| `embed/` | A small editor for web pages, as an ES module |
 | `demo/` | Demo page using the MoonBit API directly |
 | `css/` | `codemirror.css` and themes |
 | `test/` | Pages running the upstream test suite |
@@ -193,7 +208,7 @@ moon add bobzhang/codemirror
 The editor targets JavaScript (`--target js`). Portable tokenizers support
 JavaScript, Native, and Wasm GC. The repository's `moon.work` connects
 the editor to the standalone [language module](portable/README.md).
-All 121 language modes share their tokenizers across the three backends.
+All 123 language modes share their tokenizers across the three backends.
 Standalone clients can import `"bobzhang/codemirror-lang" @highlight` and
 call `@highlight.tokenize(language, source)`. Existing editor mode packages
 re-export the corresponding portable types and functions.
