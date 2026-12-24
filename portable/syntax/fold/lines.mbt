@@ -306,7 +306,12 @@ fn Builder::sections(self : Builder) -> Unit {
   // The open sections, innermost last: line, level, and how many brackets
   // are open around it.
   let open : Array[(Int32, Int32, Int32)] = []
-  let close = (from : Int32, last : Int32) => {
+  let close = (heading : Int32, depth : Int32, last : Int32) => {
+    // A heading goes on past its line in brackets it leaves open there.
+    let mut from = heading
+    while from < last && rules.depths[from + 1 - first].0 > depth {
+      from += 1
+    }
     if last > from {
       self.found.push({
         kind: Heading,
@@ -321,16 +326,16 @@ fn Builder::sections(self : Builder) -> Unit {
     if l > 0 {
       while open.last() is Some((from, k, d)) && d == depth && k >= l {
         open.unsafe_pop() |> ignore
-        close(from, line - 1)
+        close(from, d, line - 1)
       }
       open.push((line, l, depth))
     }
     while open.last() is Some((from, _, d)) && d > fewest {
       open.unsafe_pop() |> ignore
-      close(from, line - 1)
+      close(from, d, line - 1)
     }
   }
-  while open.pop() is Some((from, _, _)) {
-    close(from, lines - 1)
+  while open.pop() is Some((from, _, d)) {
+    close(from, d, lines - 1)
   }
 }
