@@ -170,7 +170,7 @@ test "code ends with the math around it" {
   inspect(
     [
       "$#set text(blue)$ a *b*", "$#let x = 1$ a", "$#if a$ b", "$#let s = $x$ + 1; y$ a",
-      "$#show \"a\": $b$$ c",
+      "$#show \"a\": $b$$ c", "$#import \"a.typ\": *$ a *b*", "$#let x = 1 /*\n*/$ a *b*",
     ]
     .map(show)
     .join(""),
@@ -180,6 +180,9 @@ test "code ends with the math around it" {
       #|1|[keyword $#if] [variable a][keyword $] b
       #|1|[keyword $#let] [variable+declaration s] [operator =] [keyword $][variable x][keyword $] [operator +] [number 1][punctuation ;] [variable y][keyword $] a
       #|1|[keyword $#show] [string "a"][punctuation :] [keyword $][variable b][keyword $$] c
+      #|1|[keyword $#import] [string "a.typ"][punctuation :] [operator *][keyword $] a [strong *b*]
+      #|1|[keyword $#let] [variable+declaration x] [operator =] [number 1] [comment /*]
+      #|2|[comment */][keyword $] a [strong *b*]
       #|
     ),
   )
@@ -233,6 +236,33 @@ test "a block comment over several lines does not end code" {
       #|7|[comment */] [variable cond] [punctuation {] [variable a] [punctuation }] text
       #|8|[variable #x][comment /* a]
       #|9|[comment */] text
+      #|
+    ),
+  )
+}
+
+///|
+test "comments and statements between the parts of an expression" {
+  inspect(
+    show(
+      (
+        #|#if a /* b
+        #|*/ { c } *d*
+        #|#if a { b } /* c */ else /* d */ if e { f } /* g
+        #|*/ else { h } else *i* // j
+        #|#if a { b } /* c */ *d*
+        #|#context include "a.typ"
+        #|#context /* a */ { b } *c*
+      ),
+    ),
+    content=(
+      #|1|[keyword #if] [variable a] [comment /* b]
+      #|2|[comment */] [punctuation {] [variable c] [punctuation }] [strong *d*]
+      #|3|[keyword #if] [variable a] [punctuation {] [variable b] [punctuation }] [comment /* c */] [keyword else] [comment /* d */] [keyword if] [variable e] [punctuation {] [variable f] [punctuation }] [comment /* g]
+      #|4|[comment */] [keyword else] [punctuation {] [variable h] [punctuation }] else [strong *i*] [comment // j]
+      #|5|[keyword #if] [variable a] [punctuation {] [variable b] [punctuation }] [comment /* c */] [strong *d*]
+      #|6|[keyword #context] [keyword include] [string "a.typ"]
+      #|7|[keyword #context] [comment /* a */] [punctuation {] [variable b] [punctuation }] [strong *c*]
       #|
     ),
   )

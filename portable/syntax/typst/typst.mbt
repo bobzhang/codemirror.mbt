@@ -90,7 +90,8 @@ priv enum Paren {
 #derive(Eq, Hash, Debug)
 priv enum Block {
   Text
-  Comment(Int32)
+  /// How deep, and whether an operand of code comes before it.
+  Comment(Int32, operand~ : Bool)
   Quoted
   Raw(Raw)
 }
@@ -371,7 +372,10 @@ fn Lexer::run(self : Lexer) -> Unit {
         }
         self.markers()
       }
-    Comment(_) => self.comment()
+    Comment(_, operand~) => {
+      self.operand = operand
+      self.comment()
+    }
     Quoted => self.quoted()
     Raw(raw) => self.raw(raw, raw_strip(line, raw.indent))
   }
@@ -397,7 +401,7 @@ fn Lexer::run(self : Lexer) -> Unit {
 ///|
 /// Block comments nest.
 fn Lexer::comment(self : Lexer) -> Unit {
-  guard self.block is Comment(depth) else { return }
+  guard self.block is Comment(depth, operand~) else { return }
   let line = self.line
   let mut depth = depth
   let mut at = self.pos
@@ -415,7 +419,7 @@ fn Lexer::comment(self : Lexer) -> Unit {
     }
   }
   self.take(at, comment)
-  self.block = if depth > 0 { Comment(depth) } else { Text }
+  self.block = if depth > 0 { Comment(depth, operand~) } else { Text }
 }
 
 ///|
@@ -425,7 +429,7 @@ fn Lexer::comments(self : Lexer) -> Bool {
     ['/', '/', ..] => self.take(self.line.length(), comment)
     ['/', '*', ..] => {
       self.take(self.pos + 2, comment)
-      self.block = Comment(1)
+      self.block = Comment(1, operand=self.operand)
       self.comment()
     }
     _ => return false
@@ -578,6 +582,17 @@ fn Lexer::label_end(self : Lexer, at : Int32) -> Int32? {
 }
 
 ///|
+/// The frame of the code that the keyword `word` starts after a `#`.
+fn keyword_frame(word : StringView) -> Frame? {
+  match word {
+    "let" | "set" | "show" | "import" | "include" | "return" => Some(Statement)
+    "if" => Some(Control(past_body=false, conditional=true))
+    "for" | "while" => Some(Control(past_body=false, conditional=false))
+    _ => None
+  }
+}
+
+///|
 /// Enter the code after a `#`, in markup or math, unless no expression
 /// follows it.
 fn Lexer::open_code(self : Lexer) -> Bool {
@@ -586,12 +601,9 @@ fn Lexer::open_code(self : Lexer) -> Bool {
   let next = self.peek(1)
   let frame : Frame = match next {
     Some(c) if is_name_start(c) =>
-      match self.line[start:skip(self.line, start, is_name_char)] {
-        "let" | "set" | "show" | "import" | "include" | "return" => Statement
-        "if" => Control(past_body=false, conditional=true)
-        "for" | "while" => Control(past_body=false, conditional=false)
-        _ => Atom
-      }
+      keyword_frame(self.line[start:skip(self.line, start, is_name_char)]).unwrap_or(
+        Atom,
+      )
     Some('0'..<='9' | '"' | '`' | '$' | '(' | '[' | '{') => Atom
     Some('<') if self.label_end(start) is Some(_) => Atom
     _ => return false
@@ -961,19 +973,16 @@ fn Lexer::code(self : Lexer) -> Unit {
         is_space(c) ||
         is_name_start(c) ||
         is_digit(c) ||
-        c is ('"' | '`' | '$' | '(' | '[' | '{' | '<')
+        c is ('"' | '`' | '$' | '(' | '[' | '{' | '<' | '/')
       }
       if !goes_on {
         self.pop()
         return
       }
-      if !self.operand {
-        match self.line[at:skip(self.line, at, is_name_char)] {
-          "if" => self.set_top(Control(past_body=false, conditional=true))
-          "for" | "while" =>
-            self.set_top(Control(past_body=false, conditional=false))
-          _ => ()
-        }
+      if !self.operand &&
+        keyword_frame(self.line[at:skip(self.line, at, is_name_char)])
+        is Some(frame) {
+        self.set_top(frame)
       }
     }
     Statement =>
@@ -987,13 +996,14 @@ fn Lexer::code(self : Lexer) -> Unit {
       if conditional && self.line[start:end] is "else" {
         self.pos = start
         self.take(end, keyword)
-        // `if`, or the last body, comes next.
-        let next = skip(self.line, end, is_space)
-        let conditional = self.line[next:skip(self.line, next, is_name_char)]
-          is "if"
-        self.set_top(Control(past_body=false, conditional~))
+        // The last body comes next, unless an `if` does.
+        self.set_top(Control(past_body=false, conditional=false))
         self.operand = true
         self.operand_end = -1
+      } else if conditional && self.line[start:] is ['/', '/' | '*', ..] {
+        // An `else` may follow a comment.
+        self.pos = start
+        ignore(self.comments())
       } else {
         self.pop()
       }
@@ -1006,6 +1016,8 @@ fn Lexer::code(self : Lexer) -> Unit {
       } else if self.operand &&
         (c == '{' || (c == '[' && self.operand_end != at)) {
         self.set_top(Control(past_body=true, conditional~))
+      } else if self.line[at:skip(self.line, at, is_name_char)] is "if" {
+        self.set_top(Control(past_body=false, conditional=true))
       }
     _ => ()
   }
@@ -1068,9 +1080,10 @@ fn Lexer::code_token(self : Lexer) -> Unit {
       self.operand = false
       self.declares = false
     }
-    '+' | '-' | '*' | '/' | '=' | '<' | '>' | '!' | '.' => {
+    '+' | '-' | '*' | '/' | '=' | '<' | '>' | '!' | '.' as c => {
       self.take(at + 1, operator)
-      self.operand = false
+      // The `*` of `import "a.typ": *` is an operand.
+      self.operand = c == '*' && !self.operand
       self.declares = false
     }
     c if is_name_start(c) => self.name()
