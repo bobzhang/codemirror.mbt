@@ -601,34 +601,38 @@ fn Lexer::open_code(self : Lexer) -> Unit {
 }
 
 ///|
-/// What only the start of markup's line can be: a heading, or the marker of
-/// a list item or described term.
+/// What only the start of a line of markup can be: a heading, or the marker
+/// of a list item or described term. An item may start with another marker.
 fn Lexer::markers(self : Lexer) -> Unit {
   let line = self.line
-  let start = skip(line, self.pos, is_space)
-  self.pos = start
-  guard start < line.length() else { return }
-  let end = match line[start] {
-    '=' => skip(line, start, c => c == '=')
-    '-' | '+' | '/' => start + 1
-    '0'..<='9' => {
-      let end = skip(line, start, is_digit)
-      guard end < line.length() && line[end] == '.' else { return }
-      end + 1
+  while true {
+    let start = skip(line, self.pos, is_space)
+    self.pos = start
+    guard start < line.length() else { return }
+    let end = match line[start] {
+      '=' => skip(line, start, c => c == '=')
+      '-' | '+' | '/' => start + 1
+      '0'..<='9' => {
+        let end = skip(line, start, is_digit)
+        guard end < line.length() && line[end] == '.' else { return }
+        end + 1
+      }
+      _ => return
     }
-    _ => return
-  }
-  guard end == line.length() || is_space(line[end]) else { return }
-  match line[start] {
-    '=' => {
-      self.take(end, heading)
-      self.plain = Some((heading, self.frames.length()))
+    guard end == line.length() || is_space(line[end]) else { return }
+    match line[start] {
+      '=' => {
+        self.take(end, heading)
+        self.plain = Some((heading, self.frames.length()))
+        return
+      }
+      '/' => {
+        self.take(end, punctuation)
+        self.plain = Some((strong_text, self.frames.length()))
+        return
+      }
+      _ => self.take(end, punctuation)
     }
-    '/' => {
-      self.take(end, punctuation)
-      self.plain = Some((strong_text, self.frames.length()))
-    }
-    _ => self.take(end, punctuation)
   }
 }
 
@@ -675,7 +679,15 @@ fn Lexer::markup(
       self.frames.push(Math)
     }
     ['#', ..] => self.open_code()
-    ['<', ..] if self.label_end() is Some(end) => self.take(end, link)
+    ['<', ..] if self.label_end() is Some(end) => {
+      self.take(end, link)
+      // A label ends its heading.
+      if self.plain is Some((tag, under)) &&
+        tag == heading &&
+        under == self.frames.length() {
+        self.plain = None
+      }
+    }
     ['@', ..] => self.reference()
     ['*' | '_', ..] if self.in_word() => self.text(at + 1)
     ['*', ..] => {

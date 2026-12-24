@@ -22,6 +22,7 @@ test "markup" {
         #|
         #|paragraph's end - [x] ] =
         #|=no heading
+        #|- + = Heading <label> after
       ),
     ),
     content=(
@@ -39,6 +40,7 @@ test "markup" {
       #|12|
       #|13|paragraph's end - [x] ] =
       #|14|=no heading
+      #|15|[punctuation -] [punctuation +] [heading = Heading ][link <label>] after
       #|
     ),
   )
