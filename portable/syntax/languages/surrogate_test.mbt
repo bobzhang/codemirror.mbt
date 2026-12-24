@@ -98,3 +98,33 @@ test "HTML-family modes never split a surrogate pair in random text" {
   }
   inspect(found.join("\n"), content="")
 }
+
+///|
+test "typst survives random input and splits no surrogate pair" {
+  let words = [
+    "😀", "😀", "#let ", "#set ", "#if ", " else ", "#for ", " in ", "#context ",
+    "```", "```md\n", "`", "/*", "*/", "//", "http://a", "\\u{1f600}", "<a>", "@a[",
+    "= ", "- ", "/ a: ", "...", "#f(", "#{", "#[", "$", "\"", "中文", "，", " 1.5em",
+    ".b", "a", "\\",
+  ]
+  let alphabet = "#{}()[]<>$\"`*_=-+/\\.,:;@~ \tab1x\n\n\n"
+  let mut seed = 314159
+  fn next() -> Int32 {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff
+    seed >> 8
+  }
+  for _ in 0..<2000 {
+    let buf = StringBuilder()
+    for _ in 0..<(next() % 120) {
+      if next() % 3 == 0 {
+        buf.write_string(words[next() % words.length()])
+      } else {
+        buf.write_char(
+          alphabet[next() % alphabet.length()].to_int().unsafe_to_char(),
+        )
+      }
+    }
+    // The tokenizer aborts on tokens out of order or outside the line.
+    assert_eq(split_at("typst", buf.to_string()), None)
+  }
+}

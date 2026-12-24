@@ -137,7 +137,9 @@
 </main>
 <script src="codemirror.js"></script>
 <script>
-// Each mode has one label and one editable sample.
+// Each mode has one label and one editable sample. A language with no
+// CodeMirror 5 mode has only the native highlighter, and borrows the comment
+// syntax and folding of the mode `like` names.
 const samples = {
   "text/x-moonbit": { label: "MoonBit", native: "moonbit", source: `///|
 /// A tiny expression evaluator.
@@ -291,6 +293,36 @@ Some *emphasis*, **strong** text and \`code\`.
 console.log("fenced code")
 \`\`\`
 ` },
+  "text/x-typst": { label: "Typst", native: "typst", like: "text/x-jasmin", source: `#import "@preview/cetz:0.3.2": canvas
+#set page(margin: 2cm, numbering: "1")
+#show heading: it => text(fill: blue)[#it.body]
+
+= Falling bodies <falling>
+
+After $t$ seconds a body has fallen *half of* $g t^2$, see @falling:
+
+$ s(t) = integral_0^t g tau dif tau = 1/2 g t^2 $
+
+#let row(t, g: 9.81) = {
+  // One row of the table
+  let s = calc.round(g * t * t / 2, digits: 1)
+  ([#t s], [#s m])
+}
+
+#table(
+  columns: 2,
+  [*Time*], [*Distance*],
+  ..range(1, 5).map(row).flatten(),
+)
+
+#for (name, g) in (moon: 1.62, mars: 3.72) [
+  - On the _#{name}_ it is #row(2, g: g).last()
+]
+
+\`\`\`python
+print([9.81 * t ** 2 / 2 for t in range(1, 5)])
+\`\`\`
+` },
   "text/x-sql": { label: "SQL", native: "sql", source: `-- Top customers
 SELECT c.name, SUM(o.total) AS spent
 FROM customers c
@@ -411,20 +443,20 @@ let highlighter = params.get("highlighter") == "cm" ? "cm" : "native"
 // borrows comment syntax and folding from the CodeMirror mode it replaces,
 // or the CodeMirror mode where there is no native one yet.
 function modeOption(mode) {
-  const language = samples[mode].native
-  return highlighter == "native" && language ? { name: "native", language, like: mode } : mode
+  const { native: language, like } = samples[mode]
+  return language && (highlighter == "native" || like) ? { name: "native", language, like: like || mode } : mode
 }
 function syncHighlighter() {
-  const hasNative = !!samples[modeSel.value].native
-  // Show which highlighter is in use: CodeMirror 5 when there is no native
-  // mode, though the choice of native is kept for the next sample.
-  const using = hasNative ? highlighter : "cm"
+  const { native, like } = samples[modeSel.value]
+  // Show which highlighter is in use when the language has only one, though
+  // the choice is kept for the next sample.
+  const has = { native: !!native, cm: !like }
+  const using = has[highlighter] ? highlighter : native ? "native" : "cm"
   for (const input of hlInputs) {
     input.checked = input.value == using
-    if (input.value == "native") {
-      input.disabled = !hasNative
-      input.parentElement.title = hasNative ? "" : "No native mode for this language yet"
-    }
+    input.disabled = !has[input.value]
+    input.parentElement.title = has[input.value] ? "" :
+      input.value == "native" ? "No native mode for this language yet" : "CodeMirror 5 has no mode for this language"
   }
 }
 

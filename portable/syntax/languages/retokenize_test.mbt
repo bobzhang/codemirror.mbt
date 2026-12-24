@@ -3400,3 +3400,44 @@ test "yaml-frontmatter re-tokenizes when the header opens or closes" {
     ),
   )
 }
+
+///|
+let typst_text : String =
+  #|= Title
+  #|Some *text*
+  #|and more.
+  #|
+  #|#let f(
+  #|  a: 1,
+  #|) = [
+  #|  $x$ - item
+  #|]
+  #|```md
+  #|Title
+  #|===
+  #|```
+  #|/* a
+  #|b */ end
+
+///|
+test "typst re-tokenizes nested code, raw text and comments" {
+  let counts = check("typst", typst_text, [
+    // Strong text left open runs to the end of its paragraph.
+    (1, 2, "Some *text"),
+    // Content that is closed early, and a call left open.
+    (7, 8, "  $x$ ]"),
+    (5, 6, "  a: g(1,"),
+    // The heading above depends on its underline.
+    (11, 12, "text"),
+    // Raw text that no longer closes.
+    (12, 13, ""),
+    (13, 14, "/* /* a"),
+    (0, 1, "= Title"),
+  ])
+  debug_inspect(
+    counts,
+    content=(
+      #|[4, 3, 11, 3, 3, 3, 1]
+    ),
+  )
+}

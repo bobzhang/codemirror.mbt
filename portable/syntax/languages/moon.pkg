@@ -49,6 +49,7 @@ import {
   "bobzhang/codemirror-lang/syntax/sas",
   "bobzhang/codemirror-lang/syntax/rst",
   "bobzhang/codemirror-lang/syntax/stex",
+  "bobzhang/codemirror-lang/syntax/typst",
   "bobzhang/codemirror-lang/syntax/textile",
   "bobzhang/codemirror-lang/syntax/troff",
   "bobzhang/codemirror-lang/syntax/mbox",
