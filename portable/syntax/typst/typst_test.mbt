@@ -429,6 +429,9 @@ test "sections fold by heading, inside the content they are in" {
     #|  note
     #|] h
     #|i
+    #|== J /* a
+    #|*/
+    #|j
   let folds = @fold.collect(@typst.mode().tokenizer(), source)
   inspect(
     folds.ranges
@@ -443,12 +446,14 @@ test "sections fold by heading, inside the content they are in" {
       #|brackets 4:7-9:0
       #|section 5:5-8:3
       #|section 7:6-8:3
-      #|section 11:1-24:1
+      #|section 11:1-27:1
       #|brackets 13:3-15:1
       #|brackets 15:3-18:0
       #|section 16:3-17:1
       #|brackets 21:15-23:0
       #|section 23:3-24:1
+      #|brackets 25:7-26:0
+      #|section 26:2-27:1
     ),
   )
 }

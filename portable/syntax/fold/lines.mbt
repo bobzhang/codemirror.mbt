@@ -39,8 +39,8 @@ priv struct LineRules {
   /// For each line: 1 or 2 when it is a heading underline of `=` or `-`
   /// that the tokenizer marks a heading from its start, else 0.
   underlines : Array[Int32]
-  /// For each line: how many brackets are open at its start, and the fewest
-  /// open anywhere in it.
+  /// For each line: how many brackets are open at its start, counting an
+  /// open block comment as one, and the fewest open anywhere in it.
   depths : Array[(Int32, Int32)]
 }
 
@@ -224,7 +224,8 @@ fn Builder::line_rules(
   }
   // Headings.
   if rules.headings is Some({ marker, underlined, }) {
-    rules.depths.push((self.open.length(), self.open.length()))
+    let depth = self.open.length()
+    rules.depths.push((if in_comment { depth + 1 } else { depth }, depth))
     let heading = first is Some(Heading) && (at == 0 || !underlined)
     let mut end = at
     while heading && end < text.length() && text[end] == marker {
@@ -307,7 +308,7 @@ fn Builder::sections(self : Builder) -> Unit {
   // are open around it.
   let open : Array[(Int32, Int32, Int32)] = []
   let close = (heading : Int32, depth : Int32, last : Int32) => {
-    // A heading goes on past its line in brackets it leaves open there.
+    // A heading goes on past its line in what it leaves open there.
     let mut from = heading
     while from < last && rules.depths[from + 1 - first].0 > depth {
       from += 1
