@@ -87,6 +87,7 @@ export async function checkPagesDemo(browser, url) {
     "css": ["css", [["@media", "keyword"], ["max-width", "property"]]],
     "htmlmixed": ["htmlmixed", [["h1", "tag"], ["class", "attribute"], ["color", "property"], ['"hi"', "string"]]],
     "text/x-markdown": ["markdown", [["**strong**", "strong"], ["console", "variable"]]],
+    "text/x-typst": ["typst", [["= Falling bodies ", "header"], ["#let", "keyword"], ["row", "def"], ["*half of*", "strong"], ["integral", "variable"], ["print", "builtin"]]],
     "text/x-sql": ["sql", [["SELECT", "keyword"]]],
     "text/x-yaml": ["yaml", [["name", "property"]]],
     "text/x-sh": ["shell", [["echo", "builtin"]]],
@@ -100,6 +101,9 @@ export async function checkPagesDemo(browser, url) {
     "text/x-dockerfile": ["dockerfile", [["FROM", "keyword"]]],
     "application/dart": ["dart", [["String", "builtin"]]],
   }
+  // Languages CodeMirror 5 has no mode for, which stay native, and the mode
+  // each borrows its comment syntax from.
+  const nativeOnly = { "text/x-typst": "text/x-jasmin" }
   const page = await browser.newPage()
   const errors = []
   page.on("pageerror", error => errors.push(error.message))
@@ -124,15 +128,16 @@ export async function checkPagesDemo(browser, url) {
       assert.equal(params.get("mode"), mode === "text/x-moonbit" ? null : mode)
       assert.equal(params.get("highlighter"), highlighter === "cm" ? "cm" : null)
       let want = expected[mode] || []
-      if (highlighter === "native" && native[mode]) {
+      if (native[mode] && (highlighter === "native" || nativeOnly[mode])) {
         const [language, words] = native[mode]
-        assert.deepEqual(active, { name: "native", language, like: mode })
+        assert.deepEqual(active, { name: "native", language, like: nativeOnly[mode] || mode })
         want = words
       } else {
         assert.equal(active, mode)
       }
       assert.equal(await checked(), active === mode ? "cm" : "native", mode)
       assert.equal(await page.locator('input[value="native"]').isDisabled(), !native[mode], mode)
+      assert.equal(await page.locator('input[value="cm"]').isDisabled(), mode in nativeOnly, mode)
       for (const [word, style] of want)
         assert.ok(tokens.some(([w, s]) => w === word && s === style), `${highlighter} ${mode}: ${word} (${style})`)
     }

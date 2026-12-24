@@ -7,7 +7,7 @@ A port of [CodeMirror 5](https://codemirror.net/5/) (v5.65.21) to
 backend. The editor core is a faithful, file-by-file translation of
 `src/` from the upstream repository, and runs in the browser.
 
-Try the editor in your browser with 23 editable examples, all themes and
+Try the editor in your browser with 24 editable examples, all themes and
 the main addons. The examples include MoonBit, Pug, Vue and Markdown with
 YAML front matter. [Live demo](https://bobzhang.github.io/codemirror.mbt/)
 
@@ -57,6 +57,7 @@ YAML front matter. [Live demo](https://bobzhang.github.io/codemirror.mbt/)
   as in `{ name: "native", language: "moonbit" }`, borrowing comment syntax
   and folding from the CodeMirror mode named by its `like` option. The
   browser demo uses it by default, with a switch back to CodeMirror 5.
+  It also highlights Typst, which has no CodeMirror 5 mode.
 - **Native MoonBit addons** (all of upstream's `addon/` scripts, in
   `addon/<group>/`): `comment` (comment, continuecomment), `dialog`,
   `display` (autorefresh, fullscreen, panel, placeholder, rulers), `edit`

@@ -7,6 +7,7 @@ pub fn registry() -> @syntax.Registry {
     [
       ..@moonbit.languages(),
       ..@markdown.languages(),
+      ..@typst.languages(),
       ..@javascript.languages(),
       ..@jsx.languages(),
       ..@python.languages(),

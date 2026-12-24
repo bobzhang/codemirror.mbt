@@ -1,0 +1,22 @@
+// Generated file, DON'T EDIT IT
+package "bobzhang/codemirror-lang/syntax/typst"
+
+import {
+  "bobzhang/codemirror-lang/syntax",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn languages() -> Array[@syntax.Language]
+
+pub fn mode(resolve? : (String) -> @syntax.Tokenizer?) -> @syntax.Mode[State]
+
+// Errors
+
+// Types and methods
+#derive(Eq, Hash, @debug.Debug)
+type State
+
+// Type aliases
+
+// Traits

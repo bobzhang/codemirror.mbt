@@ -55,6 +55,7 @@ pub fn all() -> Array[@syntax.Language] {
     ..@sas.languages(),
     ..@rst.languages(),
     ..@stex.languages(),
+    ..@typst.languages(),
     ..@textile.languages(),
     ..@troff.languages(),
     ..@mbox.languages(),

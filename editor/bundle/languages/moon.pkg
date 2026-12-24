@@ -2,6 +2,7 @@ import {
   "bobzhang/codemirror-lang/syntax",
   "bobzhang/codemirror-lang/syntax/moonbit",
   "bobzhang/codemirror-lang/syntax/markdown",
+  "bobzhang/codemirror-lang/syntax/typst",
   "bobzhang/codemirror-lang/syntax/javascript",
   "bobzhang/codemirror-lang/syntax/jsx",
   "bobzhang/codemirror-lang/syntax/python",
