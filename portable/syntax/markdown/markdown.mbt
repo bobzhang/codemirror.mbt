@@ -32,7 +32,7 @@ pub fn mode(
       Line::{ text: line, sink, gfm, languages, }.tokenize(state)
     },
   ).with_folding([
-    Headings,
+    Headings(marker='#', underlined=true),
     Regions(prefix="<!--", start="#region", end="#endregion"),
   ])
 }

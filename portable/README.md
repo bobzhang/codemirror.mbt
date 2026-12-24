@@ -59,8 +59,9 @@ tokenizer. A language describes what it folds as data on its mode
 - `Indentation`: a line folds the deeper lines after it, as CodeMirror
   5's indent fold does (Python, YAML, CoffeeScript, Ruby); blank lines and
   lines that start with a comment do not count.
-- `Headings`: Markdown sections, as CodeMirror 5's Markdown fold finds
-  them.
+- `Headings(marker='#', underlined=true)`: sections, as CodeMirror 5's
+  Markdown fold finds them. Typst's (`marker='='`) stay inside the brackets
+  around them.
 - `Outline(outline)`: the language's own pass over a block's lines, for
   folds the rules can't describe. Its folds replace each other range that
   reaches into their headers, unless the range lies inside one or holds

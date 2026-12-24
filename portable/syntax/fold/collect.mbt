@@ -16,7 +16,7 @@ pub(all) enum Kind {
   Region
   /// The lines indented deeper than a line, after it.
   Indentation
-  /// A Markdown section, after its heading.
+  /// A section of Markdown or Typst, after its heading.
   Heading
   /// A declaration's body, as the language's outline
   /// (`@syntax.FoldRule::Outline`) finds it.
@@ -132,7 +132,15 @@ fn Builder::start(
         lines.regions.push({ prefix, start, end, })
       }
       Indentation => lines.indentation = true
-      Headings => lines.headings = true
+      Headings(marker~, underlined~) => {
+        guard marker.to_int() < 0x80 else {
+          abort("a heading marker must be ASCII: \{marker}")
+        }
+        lines.headings = Some({
+          marker: marker.to_int().to_uint16(),
+          underlined,
+        })
+      }
       Brackets(chars) => {
         guard chars.length() % 2 == 0 else {
           abort("bracket pairs need an even number of characters: \{chars}")
@@ -543,6 +551,7 @@ fn Builder::bracket(self : Builder, c : UInt16, at : Pos) -> Unit {
         let (q, from) = self.open[k]
         if q == p {
           self.open.truncate(k)
+          self.lines.close_bracket(at, k)
           if at.line > from.line {
             self.found.push({
               kind: Brackets,
@@ -683,7 +692,8 @@ pub(all) struct LineRange {
 ///|
 /// The ranges in whole lines (`text` gives a line's text). A range ends on
 /// the line before its end when only whitespace precedes its end there, or,
-/// for brackets and bodies, whitespace and closing brackets: a closing
+/// for brackets, bodies and sections that end at a closing bracket,
+/// whitespace and closing brackets: a closing
 /// bracket starting a line stays visible, and so does `}).next(x => {`,
 /// where the next fold starts. Else it ends on that line: a comment run or
 /// a string keeps its first line visible and hides the rest, its last line
@@ -698,7 +708,14 @@ pub fn Folds::lines(
   let ends : Array[Int32] = []
   for r in self.ranges {
     let line = text(r.to.line)
-    let closers = r.kind is (Brackets | Declaration)
+    // A section inside brackets ends where they do, and so in whole lines
+    // too. Any other runs to the end of its last line.
+    let closers = r.kind is (Brackets | Declaration) ||
+      (
+        r.kind is Heading &&
+        r.to.ch < line.length() &&
+        line[r.to.ch] is (')' | ']' | '}')
+      )
     let mut code = false
     for i in 0..<r.to.ch.min(line.length()) {
       let c = line[i]

@@ -400,3 +400,147 @@ test "folding" {
     ),
   )
 }
+
+///|
+test "sections fold by heading, inside the content they are in" {
+  let source =
+    #|= A
+    #|a
+    #|== B
+    #|b
+    #|#block[
+    #|  = C
+    #|  c
+    #|  == D
+    #|  d
+    #|]
+    #|b #f[= x] = y
+    #|=
+    #|e
+    #|#g[
+    #|= F
+    #|f][
+    #|= G
+    #|g
+    #|]
+    #|/* = no */
+    #|
+    #|== H #footnote[
+    #|  note
+    #|] h
+    #|i
+    #|== J /* a
+    #|*/
+    #|j
+    #|#block[
+    #|  = K
+    #|  #table(
+    #|    k
+    #|  )]
+  let folds = @fold.collect(@typst.mode().tokenizer(), source)
+  inspect(
+    folds.ranges
+    .map(r => {
+      let kind = if r.kind is Heading { "section" } else { "brackets" }
+      "\{kind} \{r.from.line}:\{r.from.ch}-\{r.to.line}:\{r.to.ch}"
+    })
+    .join("\n"),
+    content=(
+      #|section 0:3-10:13
+      #|section 2:4-10:13
+      #|brackets 4:7-9:0
+      #|section 5:5-8:3
+      #|section 7:6-8:3
+      #|section 11:1-32:4
+      #|brackets 13:3-15:1
+      #|section 14:3-15:1
+      #|brackets 15:3-18:0
+      #|section 16:3-17:1
+      #|brackets 21:15-23:0
+      #|section 23:3-24:1
+      #|brackets 25:7-26:0
+      #|section 26:2-32:4
+      #|brackets 28:7-32:3
+      #|section 29:5-32:3
+      #|brackets 30:9-32:2
+    ),
+  )
+}
+
+///|
+test "sections push out no other fold" {
+  let words = [
+    "\n", "\n", "\n", "\n= A", "\n== B ", "\n  = C ", "#f[", "#f(", "#{", "]", "]",
+    ")", "}", "][", "/*", "*/", "\n// a\n// b", "\n```md\n# D\n", "\n```\n", " a ",
+    "😀",
+  ]
+  let mode = @typst.mode()
+  let whole = mode.tokenizer()
+  let without = mode
+    .with_folding(
+      ReadOnlyArray::from_array(
+        mode.folding().iter().filter(r => !(r is Headings(..))).collect(),
+      ),
+    )
+    .tokenizer()
+  let mut seed = 161803
+  fn next() -> Int32 {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff
+    seed >> 8
+  }
+  let mut sections = 0
+  for _ in 0..<5000 {
+    let buf = StringBuilder()
+    for _ in 0..<(next() % 40) {
+      buf.write_string(words[next() % words.length()])
+    }
+    let source = buf.to_string()
+    let texts = @syntax.lines(source)
+    let folds = @fold.collect(whole, source)
+    let found = folds.ranges
+    let shown = folds.lines(n => texts[n])
+    for r in found {
+      if r.kind is Heading {
+        sections += 1
+        // In whole lines too, unless it hides nothing or starts on the last
+        // line that another fold hides.
+        if r.to.line > r.from.line + 1 &&
+          !shown.iter().any(l => l.start == r.from.line || l.end == r.from.line) {
+          fail("section \{r.from.line}-\{r.to.line} is not shown in\n\{source}")
+        }
+      }
+    }
+    let others = @fold.collect(without, source)
+    for l in others.lines(n => texts[n]) {
+      if !shown.iter().any(s => s.start == l.start && s.end == l.end) {
+        fail("lost lines \{l.start}-\{l.end} in\n\{source}")
+      }
+    }
+    for r in others.ranges {
+      if !found.contains(r) {
+        fail(
+          "lost \{r.from.line}:\{r.from.ch}-\{r.to.line}:\{r.to.ch} in\n\{source}",
+        )
+      }
+    }
+  }
+  assert_true(sections > 1000)
+}
+
+///|
+test "in whole lines, a section ends with the content it is in" {
+  let source =
+    #|#block[
+    #|  = K
+    #|  #table(
+    #|    k
+    #|  )]
+  let texts = @syntax.lines(source)
+  inspect(
+    @fold.collect(@typst.mode().tokenizer(), source)
+    .lines(n => texts[n])
+    .map(r => "\{r.start}-\{r.end}")
+    .join(" "),
+    content="0-3 1-3 2-3",
+  )
+}
