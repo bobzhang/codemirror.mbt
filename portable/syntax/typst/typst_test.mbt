@@ -495,13 +495,28 @@ test "sections push out no other fold" {
       buf.write_string(words[next() % words.length()])
     }
     let source = buf.to_string()
-    let found = @fold.collect(whole, source).ranges
+    let texts = @syntax.lines(source)
+    let folds = @fold.collect(whole, source)
+    let found = folds.ranges
+    let shown = folds.lines(n => texts[n])
     for r in found {
       if r.kind is Heading {
         sections += 1
+        // In whole lines too, unless it hides nothing or starts on the last
+        // line that another fold hides.
+        if r.to.line > r.from.line + 1 &&
+          !shown.iter().any(l => l.start == r.from.line || l.end == r.from.line) {
+          fail("section \{r.from.line}-\{r.to.line} is not shown in\n\{source}")
+        }
       }
     }
-    for r in @fold.collect(without, source).ranges {
+    let others = @fold.collect(without, source)
+    for l in others.lines(n => texts[n]) {
+      if !shown.iter().any(s => s.start == l.start && s.end == l.end) {
+        fail("lost lines \{l.start}-\{l.end} in\n\{source}")
+      }
+    }
+    for r in others.ranges {
       if !found.contains(r) {
         fail(
           "lost \{r.from.line}:\{r.from.ch}-\{r.to.line}:\{r.to.ch} in\n\{source}",
@@ -510,4 +525,22 @@ test "sections push out no other fold" {
     }
   }
   assert_true(sections > 1000)
+}
+
+///|
+test "in whole lines, a section ends with the content it is in" {
+  let source =
+    #|#block[
+    #|  = K
+    #|  #table(
+    #|    k
+    #|  )]
+  let texts = @syntax.lines(source)
+  inspect(
+    @fold.collect(@typst.mode().tokenizer(), source)
+    .lines(n => texts[n])
+    .map(r => "\{r.start}-\{r.end}")
+    .join(" "),
+    content="0-3 1-3 2-3",
+  )
 }
