@@ -40,8 +40,10 @@ priv struct LineRules {
   /// that the tokenizer marks a heading from its start, else 0.
   underlines : Array[Int32]
   /// For each line: how many brackets are open at its start, counting an
-  /// open block comment as one, and the fewest open anywhere in it.
-  depths : Array[(Int32, Int32)]
+  /// open block comment as one, and where its text starts.
+  starts : Array[(Int32, Pos)]
+  /// Each bracket closed: where, and how many it leaves open.
+  closed : Array[(Pos, Int32)]
 }
 
 ///|
@@ -57,15 +59,16 @@ fn LineRules::new() -> LineRules {
     last_text: -1,
     levels: [],
     underlines: [],
-    depths: [],
+    starts: [],
+    closed: [],
   }
 }
 
 ///|
-/// The current line closed a bracket, leaving `depth` open.
-fn LineRules::closed_to(self : LineRules, depth : Int32) -> Unit {
-  if self.depths.last() is Some((start, fewest)) && depth < fewest {
-    self.depths[self.depths.length() - 1] = (start, depth)
+/// The bracket at `at` closed one, leaving `depth` open.
+fn LineRules::close_bracket(self : LineRules, at : Pos, depth : Int32) -> Unit {
+  if self.headings is Some(_) {
+    self.closed.push((at, depth))
   }
 }
 
@@ -225,7 +228,16 @@ fn Builder::line_rules(
   // Headings.
   if rules.headings is Some({ marker, underlined, }) {
     let depth = self.open.length()
-    rules.depths.push((if in_comment { depth + 1 } else { depth }, depth))
+    rules.starts.push(
+      (
+        if in_comment {
+          depth + 1
+        } else {
+          depth
+        },
+        Pos::new(line, self.shift + at),
+      ),
+    )
     let heading = first is Some(Heading) && (at == 0 || !underlined)
     let mut end = at
     while heading && end < text.length() && text[end] == marker {
@@ -288,8 +300,9 @@ fn Builder::finish_lines(self : Builder) -> Unit {
 ///|
 /// The sections, as CodeMirror 5's markdown fold finds them: a heading's
 /// section runs to the line before the next heading of its level or a higher
-/// one, or to the end. One inside brackets ends before the line that closes
-/// them, and its heading ends no section outside them.
+/// one, or to the end. One inside brackets ends where they close, or on the
+/// line before when the closing bracket starts its line, and its heading ends
+/// no section outside them.
 fn Builder::sections(self : Builder) -> Unit {
   let rules = self.lines
   let first = self.first
@@ -307,36 +320,51 @@ fn Builder::sections(self : Builder) -> Unit {
   // The open sections, innermost last: line, level, and how many brackets
   // are open around it.
   let open : Array[(Int32, Int32, Int32)] = []
-  let close = (heading : Int32, depth : Int32, last : Int32) => {
+  let close = (heading : Int32, depth : Int32, to : Pos) => {
     // A heading goes on past its line in what it leaves open there.
     let mut from = heading
-    while from < last && rules.depths[from + 1 - first].0 > depth {
+    while from < to.line && rules.starts[from + 1 - first].0 > depth {
       from += 1
     }
-    if last > from {
+    if to.line > from {
       self.found.push({
         kind: Heading,
         from: Pos::new(from, self.end_of(from)),
-        to: Pos::new(last, self.end_of(last)),
+        to,
       })
     }
   }
+  let end_of = (line : Int32) => Pos::new(line, self.end_of(line))
+  let mut next = 0
   for line in first..<lines {
     let l = level(line)
-    let (depth, fewest) = rules.depths[line - first]
+    let (depth, start) = rules.starts[line - first]
     if l > 0 {
       while open.last() is Some((from, k, d)) && d == depth && k >= l {
         open.unsafe_pop() |> ignore
-        close(from, d, line - 1)
+        close(from, d, end_of(line - 1))
       }
       open.push((line, l, depth))
     }
-    while open.last() is Some((from, _, d)) && d > fewest {
-      open.unsafe_pop() |> ignore
-      close(from, d, line - 1)
+    while next < rules.closed.length() && rules.closed[next].0.line == line {
+      let (at, left) = rules.closed[next]
+      next += 1
+      while open.last() is Some((from, _, d)) && d > left {
+        open.unsafe_pop() |> ignore
+        // A section may start on this line, and then folds nothing.
+        close(
+          from,
+          d,
+          if at == start && from < line {
+            end_of(line - 1)
+          } else {
+            at
+          },
+        )
+      }
     }
   }
   while open.pop() is Some((from, _, d)) {
-    close(from, d, lines - 1)
+    close(from, d, end_of(lines - 1))
   }
 }

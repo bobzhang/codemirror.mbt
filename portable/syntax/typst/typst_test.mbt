@@ -432,6 +432,11 @@ test "sections fold by heading, inside the content they are in" {
     #|== J /* a
     #|*/
     #|j
+    #|#block[
+    #|  = K
+    #|  #table(
+    #|    k
+    #|  )]
   let folds = @fold.collect(@typst.mode().tokenizer(), source)
   inspect(
     folds.ranges
@@ -446,14 +451,63 @@ test "sections fold by heading, inside the content they are in" {
       #|brackets 4:7-9:0
       #|section 5:5-8:3
       #|section 7:6-8:3
-      #|section 11:1-27:1
+      #|section 11:1-32:4
       #|brackets 13:3-15:1
+      #|section 14:3-15:1
       #|brackets 15:3-18:0
       #|section 16:3-17:1
       #|brackets 21:15-23:0
       #|section 23:3-24:1
       #|brackets 25:7-26:0
-      #|section 26:2-27:1
+      #|section 26:2-32:4
+      #|brackets 28:7-32:3
+      #|section 29:5-32:3
+      #|brackets 30:9-32:2
     ),
   )
+}
+
+///|
+test "sections push out no other fold" {
+  let words = [
+    "\n", "\n", "\n", "\n= A", "\n== B ", "\n  = C ", "#f[", "#f(", "#{", "]", "]",
+    ")", "}", "][", "/*", "*/", "\n// a\n// b", "\n```md\n# D\n", "\n```\n", " a ",
+    "😀",
+  ]
+  let mode = @typst.mode()
+  let whole = mode.tokenizer()
+  let without = mode
+    .with_folding(
+      ReadOnlyArray::from_array(
+        mode.folding().iter().filter(r => !(r is Headings(..))).collect(),
+      ),
+    )
+    .tokenizer()
+  let mut seed = 161803
+  fn next() -> Int32 {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff
+    seed >> 8
+  }
+  let mut sections = 0
+  for _ in 0..<5000 {
+    let buf = StringBuilder()
+    for _ in 0..<(next() % 40) {
+      buf.write_string(words[next() % words.length()])
+    }
+    let source = buf.to_string()
+    let found = @fold.collect(whole, source).ranges
+    for r in found {
+      if r.kind is Heading {
+        sections += 1
+      }
+    }
+    for r in @fold.collect(without, source).ranges {
+      if !found.contains(r) {
+        fail(
+          "lost \{r.from.line}:\{r.from.ch}-\{r.to.line}:\{r.to.ch} in\n\{source}",
+        )
+      }
+    }
+  }
+  assert_true(sections > 1000)
 }

@@ -551,7 +551,7 @@ fn Builder::bracket(self : Builder, c : UInt16, at : Pos) -> Unit {
         let (q, from) = self.open[k]
         if q == p {
           self.open.truncate(k)
-          self.lines.closed_to(k)
+          self.lines.close_bracket(at, k)
           if at.line > from.line {
             self.found.push({
               kind: Brackets,
