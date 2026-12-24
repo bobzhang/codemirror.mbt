@@ -40,6 +40,7 @@ pub fn mode(
       { frames: lexer.frames, block: lexer.block, }
     },
   ).with_folding([
+    Headings(marker='=', underlined=false),
     Brackets("{}[]()"),
     BlockComments("/*", "*/", nested=true),
     LineComments("//", docs=None),

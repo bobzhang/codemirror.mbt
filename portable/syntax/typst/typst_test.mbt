@@ -400,3 +400,50 @@ test "folding" {
     ),
   )
 }
+
+///|
+test "sections fold by heading, inside the content they are in" {
+  let source =
+    #|= A
+    #|a
+    #|== B
+    #|b
+    #|#block[
+    #|  = C
+    #|  c
+    #|  == D
+    #|  d
+    #|]
+    #|b #f[= x] = y
+    #|=
+    #|e
+    #|#g[
+    #|= F
+    #|f][
+    #|= G
+    #|g
+    #|]
+    #|/* = no */
+    #|
+    #|== H
+  let folds = @fold.collect(@typst.mode().tokenizer(), source)
+  inspect(
+    folds.ranges
+    .map(r => {
+      let kind = if r.kind is Heading { "section" } else { "brackets" }
+      "\{kind} \{r.from.line}:\{r.from.ch}-\{r.to.line}:\{r.to.ch}"
+    })
+    .join("\n"),
+    content=(
+      #|section 0:3-10:13
+      #|section 2:4-10:13
+      #|brackets 4:7-9:0
+      #|section 5:5-8:3
+      #|section 7:6-8:3
+      #|section 11:1-21:4
+      #|brackets 13:3-15:1
+      #|brackets 15:3-18:0
+      #|section 16:3-17:1
+    ),
+  )
+}

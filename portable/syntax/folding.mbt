@@ -23,11 +23,13 @@ pub(all) enum FoldRule {
   /// By indentation: a line folds the lines after it that are blank or
   /// indented deeper, through the last that is not blank.
   Indentation
-  /// Markdown sections: a heading folds the lines up to the next heading
-  /// of its level or a higher one. The tokenizer marks headings as
-  /// `Heading` from the line's start; `#` headings take their level from
-  /// the `#`s, and a line underlined with `=` or `-` is level 1 or 2.
-  Headings
+  /// Sections: a heading folds the lines up to the next heading of its
+  /// level or a higher one, or to the end of the brackets (`Brackets`) it
+  /// is in. A heading starts its line with one or more `marker`s, which the
+  /// tokenizer marks as `Heading` and whose number is its level. With
+  /// `underlined`, as in Markdown, a line underlined with `=` or `-` is a
+  /// heading of level 1 or 2 too, and only lines without indentation count.
+  Headings(marker~ : Char, underlined~ : Bool)
   /// The language's own pass over its whole text, for what the rules above
   /// can't describe: MoonBit's declarations (`@moonbit`).
   Outline(Outline)

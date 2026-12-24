@@ -1,5 +1,5 @@
 // The fold rules read line by line: runs of line comments, regions between
-// marker comments, indentation and Markdown headings.
+// marker comments, indentation and headings.
 
 ///|
 /// A region's markers (`@syntax.FoldRule::Regions`).
@@ -10,13 +10,20 @@ priv struct Markers {
 }
 
 ///|
+/// How a language writes headings (`@syntax.FoldRule::Headings`).
+priv struct Headings {
+  marker : UInt16
+  underlined : Bool
+}
+
+///|
 /// The line rules of a language, and what they have seen so far.
 priv struct LineRules {
   /// Line comment prefixes, with the doc comment prefix each leaves out.
   comments : Array[(String, String?)]
   regions : Array[Markers]
   mut indentation : Bool
-  mut headings : Bool
+  mut headings : Headings?
   /// The current run of line comments: its prefix, first and last line.
   mut run : (String, Int32, Int32)?
   /// The open regions, innermost last: which markers, and the line.
@@ -26,12 +33,15 @@ priv struct LineRules {
   indented : Array[(Int32, Int32)]
   /// The last line that is not blank.
   mut last_text : Int32
-  /// For each line: the number of `#`s it starts with when the tokenizer
-  /// marks it a heading from its start, else 0.
-  hashes : Array[Int32]
+  /// For each line: the number of heading markers it starts with when the
+  /// tokenizer marks them a heading, else 0.
+  levels : Array[Int32]
   /// For each line: 1 or 2 when it is a heading underline of `=` or `-`
   /// that the tokenizer marks a heading from its start, else 0.
   underlines : Array[Int32]
+  /// For each line: how many brackets are open at its start, and the fewest
+  /// open anywhere in it.
+  depths : Array[(Int32, Int32)]
 }
 
 ///|
@@ -40,13 +50,22 @@ fn LineRules::new() -> LineRules {
     comments: [],
     regions: [],
     indentation: false,
-    headings: false,
+    headings: None,
     run: None,
     open_regions: [],
     indented: [],
     last_text: -1,
-    hashes: [],
+    levels: [],
     underlines: [],
+    depths: [],
+  }
+}
+
+///|
+/// The current line closed a bracket, leaving `depth` open.
+fn LineRules::closed_to(self : LineRules, depth : Int32) -> Unit {
+  if self.depths.last() is Some((start, fewest)) && depth < fewest {
+    self.depths[self.depths.length() - 1] = (start, depth)
   }
 }
 
@@ -204,15 +223,16 @@ fn Builder::line_rules(
     rules.last_text = line
   }
   // Headings.
-  if rules.headings {
-    let heading = at == 0 && first is Some(Heading)
-    let mut hashes = 0
-    while heading && hashes < text.length() && text[hashes] == '#' {
-      hashes += 1
+  if rules.headings is Some({ marker, underlined, }) {
+    rules.depths.push((self.open.length(), self.open.length()))
+    let heading = first is Some(Heading) && (at == 0 || !underlined)
+    let mut end = at
+    while heading && end < text.length() && text[end] == marker {
+      end += 1
     }
-    rules.hashes.push(hashes)
+    rules.levels.push(end - at)
     let mut n = 0
-    while heading && n < text.length() && text[n] is ('=' | '-') {
+    while heading && underlined && n < text.length() && text[n] is ('=' | '-') {
       n += 1
     }
     let underline = n > 0 && first_text(text[n:]) == text.length() - n
@@ -259,30 +279,33 @@ fn Builder::finish_lines(self : Builder) -> Unit {
   while rules.indented.pop() is Some((from, _)) {
     self.indented(from, rules.last_text)
   }
-  if rules.headings {
+  if rules.headings is Some(_) {
     self.sections()
   }
 }
 
 ///|
-/// The Markdown sections, as CodeMirror 5's markdown fold finds them: a
-/// heading's section runs to the line before the next heading of its level
-/// or a higher one, or to the end.
+/// The sections, as CodeMirror 5's markdown fold finds them: a heading's
+/// section runs to the line before the next heading of its level or a higher
+/// one, or to the end. One inside brackets ends before the line that closes
+/// them, and its heading ends no section outside them.
 fn Builder::sections(self : Builder) -> Unit {
   let rules = self.lines
   let first = self.first
   let lines = first + self.ends.length()
   let level = (line : Int32) => {
     let i = line - first
-    if rules.hashes[i] > 0 {
-      rules.hashes[i]
+    if rules.levels[i] > 0 {
+      rules.levels[i]
     } else if line + 1 < lines && rules.underlines[i + 1] > 0 {
       rules.underlines[i + 1]
     } else {
       0
     }
   }
-  let open : Array[(Int32, Int32)] = []
+  // The open sections, innermost last: line, level, and how many brackets
+  // are open around it.
+  let open : Array[(Int32, Int32, Int32)] = []
   let close = (from : Int32, last : Int32) => {
     if last > from {
       self.found.push({
@@ -294,16 +317,20 @@ fn Builder::sections(self : Builder) -> Unit {
   }
   for line in first..<lines {
     let l = level(line)
-    if l == 0 {
-      continue
+    let (depth, fewest) = rules.depths[line - first]
+    if l > 0 {
+      while open.last() is Some((from, k, d)) && d == depth && k >= l {
+        open.unsafe_pop() |> ignore
+        close(from, line - 1)
+      }
+      open.push((line, l, depth))
     }
-    while open.last() is Some((from, k)) && k >= l {
+    while open.last() is Some((from, _, d)) && d > fewest {
       open.unsafe_pop() |> ignore
       close(from, line - 1)
     }
-    open.push((line, l))
   }
-  while open.pop() is Some((from, _)) {
+  while open.pop() is Some((from, _, _)) {
     close(from, lines - 1)
   }
 }

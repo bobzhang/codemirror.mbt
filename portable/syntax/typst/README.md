@@ -39,6 +39,7 @@ comment, string or raw text a line ends in.
 An unclosed bracket in code ends with the content or block around it: in
 `#text[a #g(b ] c`, the `]` closes the content.
 
-It folds brackets of code and content, block comments, runs of `//` comments
-and `// #region`s. Sections under headings do not fold, and there are no
-indentation rules: a line keeps the indentation it has.
+It folds sections by their headings, brackets of code and content, block
+comments, runs of `//` comments and `// #region`s. A heading inside content
+folds up to the end of that content. There are no indentation rules: a line
+keeps the indentation it has.

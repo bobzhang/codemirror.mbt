@@ -16,7 +16,7 @@ pub(all) enum Kind {
   Region
   /// The lines indented deeper than a line, after it.
   Indentation
-  /// A Markdown section, after its heading.
+  /// A section of Markdown or Typst, after its heading.
   Heading
   /// A declaration's body, as the language's outline
   /// (`@syntax.FoldRule::Outline`) finds it.
@@ -132,7 +132,15 @@ fn Builder::start(
         lines.regions.push({ prefix, start, end, })
       }
       Indentation => lines.indentation = true
-      Headings => lines.headings = true
+      Headings(marker~, underlined~) => {
+        guard marker.to_int() < 0x80 else {
+          abort("a heading marker must be ASCII: \{marker}")
+        }
+        lines.headings = Some({
+          marker: marker.to_int().to_uint16(),
+          underlined,
+        })
+      }
       Brackets(chars) => {
         guard chars.length() % 2 == 0 else {
           abort("bracket pairs need an even number of characters: \{chars}")
@@ -543,6 +551,7 @@ fn Builder::bracket(self : Builder, c : UInt16, at : Pos) -> Unit {
         let (q, from) = self.open[k]
         if q == p {
           self.open.truncate(k)
+          self.lines.closed_to(k)
           if at.line > from.line {
             self.found.push({
               kind: Brackets,
