@@ -10,9 +10,10 @@ comment, string or raw text a line ends in.
 
 **Where code after `#` ends:**
 - `#let`, `#set`, `#show`, `#import`, `#include` and `#return` run to the end
-  of the line or a `;`, past open brackets.
-- `#if`, `#for` and `#while` run through their body, and through `else` on the
-  line where the body ends.
+  of the line, a `;`, or the `$` that closes the math around them. Open
+  brackets and block comments carry them over lines.
+- `#if`, `#for` and `#while` run through their body, and an `#if` through an
+  `else` on the line where the body ends.
 - Anything else is a name or a literal with the calls, content and fields
   attached to it. `#name.first, hi` ends before the comma, and `#price，` before
   the full-width one. `#context` takes the expression after it.

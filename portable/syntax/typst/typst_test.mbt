@@ -166,6 +166,79 @@ test "math" {
 }
 
 ///|
+test "code ends with the math around it" {
+  inspect(
+    [
+      "$#set text(blue)$ a *b*", "$#let x = 1$ a", "$#if a$ b", "$#let s = $x$ + 1; y$ a",
+      "$#show \"a\": $b$$ c",
+    ]
+    .map(show)
+    .join(""),
+    content=(
+      #|1|[keyword $#set] [function text][punctuation (][variable blue][punctuation )][keyword $] a [strong *b*]
+      #|1|[keyword $#let] [variable+declaration x] [operator =] [number 1][keyword $] a
+      #|1|[keyword $#if] [variable a][keyword $] b
+      #|1|[keyword $#let] [variable+declaration s] [operator =] [keyword $][variable x][keyword $] [operator +] [number 1][punctuation ;] [variable y][keyword $] a
+      #|1|[keyword $#show] [string "a"][punctuation :] [keyword $][variable b][keyword $$] c
+      #|
+    ),
+  )
+}
+
+///|
+test "only a conditional takes an else" {
+  inspect(
+    [
+      "#for x in y [#x] else *a*", "#while x { } else a", "#if x [a] else [b] else c",
+      "#if x [a] else if y [b] else [c] else d", "#context if x [a] else [b] else c",
+      "= C# and # *#*",
+    ]
+    .map(show)
+    .join(""),
+    content=(
+      #|1|[keyword #for] [variable+declaration x] [keyword in] [variable y] [punctuation [][variable #x][punctuation ]] else [strong *a*]
+      #|1|[keyword #while] [variable x] [punctuation {] [punctuation }] else a
+      #|1|[keyword #if] [variable x] [punctuation []a[punctuation ]] [keyword else] [punctuation []b[punctuation ]] else c
+      #|1|[keyword #if] [variable x] [punctuation []a[punctuation ]] [keyword else] [keyword if] [variable y] [punctuation []b[punctuation ]] [keyword else] [punctuation []c[punctuation ]] else d
+      #|1|[keyword #context] [keyword if] [variable x] [punctuation []a[punctuation ]] [keyword else] [punctuation []b[punctuation ]] else c
+      #|1|[heading = C# and # ][strong *#*]
+      #|
+    ),
+  )
+}
+
+///|
+test "a block comment over several lines does not end code" {
+  inspect(
+    show(
+      (
+        #|#let f(x) = /* compute
+        #|
+        #|result */ {
+        #|  let y = x + 1
+        #|}
+        #|#if /* check
+        #|*/ cond { a } text
+        #|#x/* a
+        #|*/ text
+      ),
+    ),
+    content=(
+      #|1|[keyword #let] [function+declaration f][punctuation (][variable x][punctuation )] [operator =] [comment /* compute]
+      #|2|
+      #|3|[comment result */] [punctuation {]
+      #|4|  [keyword let] [variable+declaration y] [operator =] [variable x] [operator +] [number 1]
+      #|5|[punctuation }]
+      #|6|[keyword #if] [comment /* check]
+      #|7|[comment */] [variable cond] [punctuation {] [variable a] [punctuation }] text
+      #|8|[variable #x][comment /* a]
+      #|9|[comment */] text
+      #|
+    ),
+  )
+}
+
+///|
 test "raw text embeds the language it names" {
   let tokenizer = @typst.mode(resolve=name => {
     match name {

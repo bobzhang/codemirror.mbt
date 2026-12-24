@@ -68,8 +68,9 @@ priv enum Frame {
   Atom
   /// A statement after a `#`, to the end of the line.
   Statement
-  /// `if`, `for` or `while` after a `#`: before its body, or past it.
-  Control(past_body~ : Bool)
+  /// `if`, `for` or `while` after a `#`: before its body, or past it. Only
+  /// the body of an `if` or `else if` may have an `else` after it.
+  Control(past_body~ : Bool, conditional~ : Bool)
   Paren(Paren)
   Brace
 }
@@ -381,9 +382,8 @@ fn Lexer::run(self : Lexer) -> Unit {
       _ => self.code()
     }
   }
-  // Code after `#` ends with its line.
-  if self.block is (Text | Comment(_)) &&
-    self.top() is (Atom | Statement | Control(_)) {
+  // Code after `#` ends with its line, but not at a line inside a comment.
+  if self.block is Text && self.top() is (Atom | Statement | Control(_)) {
     self.pop()
   }
   // So does a heading, with the emphasis in it.
@@ -566,9 +566,9 @@ fn Lexer::raw(self : Lexer, raw : Raw, from : Int32) -> Unit {
 }
 
 ///|
-/// The end of a label `<name>` that starts here.
-fn Lexer::label_end(self : Lexer) -> Int32? {
-  let start = self.pos + 1
+/// The end of a label `<name>` that starts at `at`.
+fn Lexer::label_end(self : Lexer, at : Int32) -> Int32? {
+  let start = at + 1
   let end = skip(self.line, start, c => is_name_char(c) || c is (':' | '.'))
   if end > start && end < self.line.length() && self.line[end] == '>' {
     Some(end + 1)
@@ -578,26 +578,30 @@ fn Lexer::label_end(self : Lexer) -> Int32? {
 }
 
 ///|
-/// Code after a `#`, in markup or math. A `#` with no expression after it
-/// is left as text.
-fn Lexer::open_code(self : Lexer) -> Unit {
+/// Enter the code after a `#`, in markup or math, unless no expression
+/// follows it.
+fn Lexer::open_code(self : Lexer) -> Bool {
   let at = self.pos
-  self.pos += 1
-  let frame : Frame = match self.peek(0) {
+  let start = at + 1
+  let next = self.peek(1)
+  let frame : Frame = match next {
     Some(c) if is_name_start(c) =>
-      match self.line[self.pos:skip(self.line, self.pos, is_name_char)] {
+      match self.line[start:skip(self.line, start, is_name_char)] {
         "let" | "set" | "show" | "import" | "include" | "return" => Statement
-        "if" | "for" | "while" => Control(past_body=false)
+        "if" => Control(past_body=false, conditional=true)
+        "for" | "while" => Control(past_body=false, conditional=false)
         _ => Atom
       }
     Some('0'..<='9' | '"' | '`' | '$' | '(' | '[' | '{') => Atom
-    Some('<') if self.label_end() is Some(_) => Atom
-    _ => return
+    Some('<') if self.label_end(start) is Some(_) => Atom
+    _ => return false
   }
   self.hash = at
+  self.pos = start
   self.operand = false
   self.declares = false
   self.frames.push(frame)
+  true
 }
 
 ///|
@@ -678,8 +682,8 @@ fn Lexer::markup(
       self.take(at + 1, keyword)
       self.frames.push(Math)
     }
-    ['#', ..] => self.open_code()
-    ['<', ..] if self.label_end() is Some(end) => {
+    ['#', ..] => if !self.open_code() { self.text(at + 1) }
+    ['<', ..] if self.label_end(at) is Some(end) => {
       self.take(end, link)
       // A label ends its heading.
       if self.plain is Some((tag, under)) &&
@@ -886,7 +890,7 @@ fn Lexer::math(self : Lexer) -> Unit {
     }
     '\\' => self.escape()
     '"' => self.open_quoted()
-    '#' => self.open_code()
+    '#' => if !self.open_code() { self.pos = at + 1 }
     '0'..<='9' => {
       let mut end = skip(line, at, is_digit)
       if line[end:] is ['.', '0'..<='9', ..] {
@@ -939,6 +943,14 @@ fn Lexer::code(self : Lexer) -> Unit {
     self.pop()
     return
   }
+  if c == '$' &&
+    self.operand &&
+    frame is (Statement | Control(past_body=false, ..)) &&
+    self.frames[self.frames.length() - 2] is Math {
+    // The end of the math around it, as in `$#let x = 1$`.
+    self.pop()
+    return
+  }
   match frame {
     Atom => {
       let goes_on = if self.operand {
@@ -955,10 +967,13 @@ fn Lexer::code(self : Lexer) -> Unit {
         self.pop()
         return
       }
-      if !self.operand &&
-        self.line[at:skip(self.line, at, is_name_char)]
-        is ("if" | "for" | "while") {
-        self.set_top(Control(past_body=false))
+      if !self.operand {
+        match self.line[at:skip(self.line, at, is_name_char)] {
+          "if" => self.set_top(Control(past_body=false, conditional=true))
+          "for" | "while" =>
+            self.set_top(Control(past_body=false, conditional=false))
+          _ => ()
+        }
       }
     }
     Statement =>
@@ -966,14 +981,17 @@ fn Lexer::code(self : Lexer) -> Unit {
         self.pop()
         return
       }
-    Control(past_body=true) => {
+    Control(past_body=true, conditional~) => {
       let start = skip(self.line, at, is_space)
       let end = skip(self.line, start, is_name_char)
-      if self.line[start:end] is "else" {
+      if conditional && self.line[start:end] is "else" {
         self.pos = start
         self.take(end, keyword)
-        // `if`, or a body, comes next.
-        self.set_top(Control(past_body=false))
+        // `if`, or the last body, comes next.
+        let next = skip(self.line, end, is_space)
+        let conditional = self.line[next:skip(self.line, next, is_name_char)]
+          is "if"
+        self.set_top(Control(past_body=false, conditional~))
         self.operand = true
         self.operand_end = -1
       } else {
@@ -981,13 +999,13 @@ fn Lexer::code(self : Lexer) -> Unit {
       }
       return
     }
-    Control(past_body=false) =>
+    Control(past_body=false, conditional~) =>
       if c is (']' | ')' | '}') {
         self.pop()
         return
       } else if self.operand &&
         (c == '{' || (c == '[' && self.operand_end != at)) {
-        self.set_top(Control(past_body=true))
+        self.set_top(Control(past_body=true, conditional~))
       }
     _ => ()
   }
@@ -1029,7 +1047,7 @@ fn Lexer::code_token(self : Lexer) -> Unit {
     }
     ')' | '}' => self.close_bracket()
     ']' => self.close_content()
-    '<' if self.label_end() is Some(end) => {
+    '<' if self.label_end(at) is Some(end) => {
       self.take(end, link)
       self.ends_operand()
     }
