@@ -45,7 +45,8 @@ struct State {
 
 ///|
 /// Start an ECL document in ordinary tokenization mode.
-pub fn State::new() -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State() -> State {
   { phase: Base, line_start: true, }
 }
 

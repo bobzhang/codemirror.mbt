@@ -17,7 +17,8 @@ struct State {
 
 ///|
 /// Highlight HTML with its default embedded JavaScript, CSS and plain-text modes.
-pub fn State::new(
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(
   indent_unit~ : Int32 = 2,
   xml_options~ : Map[String, Json] = {},
 ) -> State {
@@ -292,7 +293,8 @@ pub struct EmbeddedMode {
 }
 
 ///|
-pub fn EmbeddedMode::new(
+#alias(new, pending_deprecated="Use `EmbeddedMode(...)` instead")
+pub fn EmbeddedMode::EmbeddedMode(
   read : (@tokenizer.Line) -> (Int32, Int32) -> (Int32, String?),
   indent~ : (String, String?) -> Int32? = (_, _) => None,
 ) -> EmbeddedMode {

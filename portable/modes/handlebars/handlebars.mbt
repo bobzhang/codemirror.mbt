@@ -174,7 +174,8 @@ fn tags() -> Tags {
 /// distinguish a continuation from a new line. Empty active base lines
 /// reach the factory once. For example, pass a persistent HTMLMixed
 /// state's line_reader method.
-pub fn State::new(
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(
   base? : (@tokenizer.Line) -> (Int32) -> (Int32, String?),
 ) -> State {
   { template: @lexer.Template::new(tags(), base?), }
@@ -266,7 +267,8 @@ struct RawTags {
 }
 
 ///|
-pub fn RawTags::new() -> RawTags {
+#alias(new, pending_deprecated="Use `RawTags(...)` instead")
+pub fn RawTags::RawTags() -> RawTags {
   { tags: { phase: Text, }, failed: None, }
 }
 

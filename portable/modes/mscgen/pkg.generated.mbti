@@ -19,8 +19,9 @@ pub(all) enum Dialect {
 }
 
 type State
+#alias(new, pending_deprecated)
+pub fn State::State(dialect? : Dialect) -> Self
 pub fn State::copy_for_editor(Self) -> Self
-pub fn State::new(dialect? : Dialect) -> Self
 pub fn State::read_token(Self, String, Int32) -> (Int32, String)
 pub fn State::tokenize_line(Self, String) -> Array[@tokenizer.Span]
 

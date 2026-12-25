@@ -19,7 +19,8 @@ let xml_options : Map[String, Json] = {
 ///|
 /// Start a JSX or TSX document. Embedded tags and expressions retain the
 /// enclosing parser and its indentation.
-pub fn State::new(
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(
   typescript~ : Bool = false,
   indent_unit~ : Int32 = 2,
 ) -> State {

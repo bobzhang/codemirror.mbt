@@ -27,7 +27,8 @@ pub struct WrapOptions {
   paragraph_start : @js.RegExp?
   paragraph_end : @js.RegExp?
 }
-pub fn WrapOptions::new(column? : Int32, wrap_on? : @js.RegExp, force_break? : Bool, kill_trailing_space? : Bool, paragraph_start? : @js.RegExp, paragraph_end? : @js.RegExp) -> Self
+#alias(new, pending_deprecated)
+pub fn WrapOptions::WrapOptions(column? : Int32, wrap_on? : @js.RegExp, force_break? : Bool, kill_trailing_space? : Bool, paragraph_start? : @js.RegExp, paragraph_end? : @js.RegExp) -> Self
 
 // Type aliases
 

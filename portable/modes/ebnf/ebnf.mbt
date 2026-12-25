@@ -221,7 +221,8 @@ struct State {
 
 ///|
 /// Start an EBNF grammar, optionally delegating brace actions to a child mode.
-pub fn State::new(braces_mode? : BracesMode) -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(braces_mode? : BracesMode) -> State {
   { grammar: Grammar::new(), braces_mode, }
 }
 

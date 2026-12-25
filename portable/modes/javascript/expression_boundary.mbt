@@ -20,7 +20,8 @@ priv enum BoundaryPhase {
 }
 
 ///|
-pub fn ExpressionBoundary::new() -> ExpressionBoundary {
+#alias(new, pending_deprecated="Use `ExpressionBoundary(...)` instead")
+pub fn ExpressionBoundary::ExpressionBoundary() -> ExpressionBoundary {
   let parser = State::new(track_scope=false)
   // The end marker keeps the tolerant editor parser inside this expression.
   // Without it a stray token would start a new top-level statement.

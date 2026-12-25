@@ -22,7 +22,8 @@ struct Base {
 ///|
 /// A base language: the first of `names` that `resolve` knows, or plain
 /// text when it knows none.
-pub fn Base::new(
+#alias(new, pending_deprecated="Use `Base(...)` instead")
+pub fn Base::Base(
   resolve : (String) -> @syntax.Tokenizer?,
   names : ReadOnlyArray[String],
 ) -> Base {

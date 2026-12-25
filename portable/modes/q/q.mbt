@@ -34,7 +34,8 @@ struct State {
 
 ///|
 /// Start a q/kdb+ source document.
-pub fn State::new() -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State() -> State {
   { phase: Base, }
 }
 

@@ -13,9 +13,10 @@ pub fn curly(String, Dialect, resolve? : (String) -> @syntax.Tokenizer?) -> @syn
 
 // Types and methods
 type Base
+#alias(new, pending_deprecated)
+pub fn Base::Base((String) -> @syntax.Tokenizer?, ReadOnlyArray[String]) -> Self
 pub fn Base::embed(Self, @syntax.TokenSink, StringView, Int32, Int32, @syntax.TokenizerState?) -> @syntax.TokenizerState?
 pub fn Base::html((String) -> @syntax.Tokenizer?) -> Self
-pub fn Base::new((String) -> @syntax.Tokenizer?, ReadOnlyArray[String]) -> Self
 
 pub(all) struct Block {
   open : String

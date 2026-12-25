@@ -221,7 +221,8 @@ struct State {
 ///|
 /// Configure an additional embedded reader, such as a Pug template.
 /// Unrecognized Pug content is plain text until a reader is supplied.
-pub fn State::new(
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(
   indent_unit~ : Int32 = 2,
   resolve_mode? : (String, Int32) -> @htmlmixed.EmbeddedMode?,
 ) -> State {

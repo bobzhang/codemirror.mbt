@@ -384,7 +384,8 @@ fn token_perl(stream : Cursor, state : State) -> String? {
 }
 
 ///|
-pub fn State::new() -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State() -> State {
   { tokenize: Perl, operator_barrier: -1, }
 }
 

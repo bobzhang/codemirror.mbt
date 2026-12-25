@@ -88,7 +88,8 @@ pub fn[P] Routing::read(
 }
 
 ///|
-pub fn[P] Routing::new(
+#alias(new, pending_deprecated="Use `Routing(...)` instead")
+pub fn[P] Routing::Routing(
   php : P?,
   in_token~ : (P) -> Bool,
   at_top~ : (P) -> Bool,

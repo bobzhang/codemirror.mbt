@@ -314,7 +314,8 @@ fn State::from_config(conf : Config, base : Int32) -> State {
 ///|
 /// Start a Python 2, Python 3, or Cython document. Python 3 is the default.
 /// The hanging indentation defaults to the indentation unit.
-pub fn State::new(
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(
   dialect~ : Dialect = Python3,
   indent_unit~ : Int32 = 2,
   base~ : Int32 = 0,

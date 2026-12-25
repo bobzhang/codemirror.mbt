@@ -21,7 +21,8 @@ pub struct Session {
 ///|
 /// A session over `text`, highlighted with the mode `mode` names (a mode name
 /// or MIME type; unknown names give plain text).
-pub fn Session::new(
+#alias(new, pending_deprecated="Use `Session(...)` instead")
+pub fn Session::Session(
   text : String,
   mode~ : @mode.ModeSpec = @mode.ModeSpec::new("null"),
   config~ : @mode.ModeConfig = @mode.ModeConfig::new(),

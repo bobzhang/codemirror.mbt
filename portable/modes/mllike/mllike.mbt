@@ -76,7 +76,8 @@ struct State {
 ///|
 /// Start an OCaml, F#, Standard ML or generic ML-like document. Additional
 /// word styles override the dialect's vocabulary for this document.
-pub fn State::new(
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(
   dialect~ : Dialect = OCaml,
   extra_words? : Map[String, String],
 ) -> State {

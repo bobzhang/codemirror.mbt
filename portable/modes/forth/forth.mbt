@@ -34,7 +34,8 @@ struct State {
 ///|
 /// Begin interpreting a Forth document with an empty user dictionary.
 /// Word names use Unicode 18 full uppercase mapping on every backend.
-pub fn State::new() -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State() -> State {
   { compiling: false, words: Set([]), }
 }
 

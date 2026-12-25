@@ -272,7 +272,8 @@ pub fn State::indent_hint(state : State, text_after : String) -> Int32? {
 
 ///|
 /// Start an Erlang document with an indentation unit in columns.
-pub fn State::new(indent_unit~ : Int32 = 2) -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(indent_unit~ : Int32 = 2) -> State {
   { indent_unit, token_stack: [], in_string: false, in_atom: false, }
 }
 

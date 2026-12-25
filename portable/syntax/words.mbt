@@ -13,7 +13,8 @@ struct WordSet {
 
 ///|
 /// The set of `words`.
-pub fn WordSet::new(words : ReadOnlyArray[String]) -> WordSet {
+#alias(new, pending_deprecated="Use `WordSet(...)` instead")
+pub fn WordSet::WordSet(words : ReadOnlyArray[String]) -> WordSet {
   { words: WordMap::new([(words, ())]), }
 }
 
@@ -48,7 +49,8 @@ struct WordMap[V] {
 /// The table that gives each group's words the group's value. A word in
 /// more than one group takes the value of the first, as with the arms of a
 /// `match`.
-pub fn[V] WordMap::new(
+#alias(new, pending_deprecated="Use `WordMap(...)` instead")
+pub fn[V] WordMap::WordMap(
   groups : ReadOnlyArray[(ReadOnlyArray[String], V)],
 ) -> WordMap[V] {
   let mut count = 0

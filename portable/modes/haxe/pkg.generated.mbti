@@ -16,16 +16,18 @@ pub fn tokenize_hxml(String) -> Array[Array[@tokenizer.Span]]
 
 // Types and methods
 type HxmlState
+#alias(new, pending_deprecated)
+pub fn HxmlState::HxmlState() -> Self
 pub fn HxmlState::copy(Self) -> Self
-pub fn HxmlState::new() -> Self
 pub fn HxmlState::read_token(Self, String, Int32, Int32, sol~ : Bool) -> (Int32, String?)
 pub fn HxmlState::tokenize_line(Self, String) -> Array[@tokenizer.Span]
 
 type State
+#alias(new, pending_deprecated)
+pub fn State::State(base_column? : Int32, indent_unit? : Int32) -> Self
 pub fn State::copy(Self) -> Self
 pub fn State::copy_for_editor(Self) -> Self
 pub fn State::indent(Self, String) -> Int32
-pub fn State::new(base_column? : Int32, indent_unit? : Int32) -> Self
 pub fn State::read_token(Self, String, Int32, Int32, sol~ : Bool, indentation~ : () -> Int32, column~ : () -> Int32) -> (Int32, String?)
 pub fn State::tokenize_line(Self, String, tab_size? : Int32) -> Array[@tokenizer.Span]
 

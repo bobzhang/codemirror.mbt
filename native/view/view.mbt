@@ -88,7 +88,8 @@ pub struct EditorView {
 /// shares. Only one `EditorView` may be attached to an `Editor` at a time
 /// (it installs `ed.on_before_scroll`). On native, call `EditorView::dispose()`
 /// when done to break the view <-> editor reference cycle.
-pub fn EditorView::new(
+#alias(new, pending_deprecated="Use `EditorView(...)` instead")
+pub fn EditorView::EditorView(
   ed : @headless.Editor,
   font_family~ : String,
   font_size~ : Double,

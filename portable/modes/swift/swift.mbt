@@ -13,7 +13,8 @@ struct State {
 
 ///|
 /// Start a Swift document outside a string or block comment.
-pub fn State::new() -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State() -> State {
   { prev: None, stack: [], }
 }
 

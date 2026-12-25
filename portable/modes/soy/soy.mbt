@@ -142,7 +142,8 @@ struct Model[T] {
 }
 
 ///|
-pub fn[T] Model::new(conf : Config[T]) -> Model[T] {
+#alias(new, pending_deprecated="Use `Model(...)` instead")
+pub fn[T] Model::Model(conf : Config[T]) -> Model[T] {
   {
     conf,
     tag: None,

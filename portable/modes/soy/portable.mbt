@@ -13,7 +13,8 @@ struct State {
 }
 
 ///|
-pub fn State::new(indent_unit~ : Int32 = 2) -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(indent_unit~ : Int32 = 2) -> State {
   let css = @css.State::new(indent_unit~)
   let js = @javascript.State::new(
     indent_unit~,

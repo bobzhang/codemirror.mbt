@@ -276,7 +276,8 @@ pub fn ensure_core_initialized() -> Unit {
 /// Create an editor. `place` receives the wrapper element to insert into
 /// the document. `config` is a JSON object of options (as in CodeMirror),
 /// and `setup` can adjust the typed options before the editor is built.
-pub fn Editor::new(
+#alias(new, pending_deprecated="Use `Editor(...)` instead")
+pub fn Editor::Editor(
   place : ((@js.Node) -> Unit)?,
   config~ : Json = Json::object(Map([])),
   doc? : Doc,

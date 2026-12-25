@@ -414,7 +414,8 @@ pub fn State::blank(self : State) -> Unit {
 }
 
 ///|
-pub fn State::new() -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State() -> State {
   {
     mode: NewLayout,
     layout_type: None,

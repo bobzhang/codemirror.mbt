@@ -22,7 +22,8 @@ struct State {
 
 ///|
 /// Start highlighting an Eiffel document outside a literal.
-pub fn State::new() -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State() -> State {
   { quote: None, }
 }
 

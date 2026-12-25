@@ -30,7 +30,8 @@ pub struct PanelOptions {
   height : Double?
   stable : Bool
 }
-pub fn PanelOptions::new(position? : String, after? : Panel, before? : Panel, replace? : Panel, height? : Double, stable? : Bool) -> Self
+#alias(new, pending_deprecated)
+pub fn PanelOptions::PanelOptions(position? : String, after? : Panel, before? : Panel, replace? : Panel, height? : Double, stable? : Bool) -> Self
 
 // Type aliases
 

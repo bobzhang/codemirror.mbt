@@ -24,7 +24,8 @@ struct Electric {
 }
 
 ///|
-pub fn Electric::new(
+#alias(new, pending_deprecated="Use `Electric(...)` instead")
+pub fn Electric::Electric(
   chars~ : String = "",
   words~ : Array[String] = [],
   patterns~ : Array[(String, (StringView) -> Bool)] = [],

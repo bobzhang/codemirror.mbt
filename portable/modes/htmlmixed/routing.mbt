@@ -336,7 +336,8 @@ pub fn closing_indent(text : String) -> Bool {
 }
 
 ///|
-pub fn Routing::new() -> Routing {
+#alias(new, pending_deprecated="Use `Routing(...)` instead")
+pub fn Routing::Routing() -> Routing {
   { in_tag: None, }
 }
 
@@ -353,7 +354,8 @@ pub fn Routing::pending_tag(self : Routing) -> String? {
 
 ///|
 /// Use host-supplied matching rules for custom tag names.
-pub fn Closing::new(
+#alias(new, pending_deprecated="Use `Closing(...)` instead")
+pub fn Closing::Closing(
   at~ : (String, Int32, Int32) -> Bool,
   find~ : (String, Int32, Int32) -> Int32?,
 ) -> Closing {

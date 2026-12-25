@@ -51,7 +51,8 @@ fn Columns::at(self : Columns, offset : Int32) -> Int32 {
 ///|
 /// The optional virtual start is a signed UTF-16 offset. Embedding modes
 /// can place it outside a short line. Each unit beyond either end has width one.
-pub fn Line::new(
+#alias(new, pending_deprecated="Use `Line(...)` instead")
+pub fn Line::Line(
   text : String,
   tab_size~ : Int32 = 8,
   start~ : Int32 = 0,

@@ -47,7 +47,8 @@ fn State::start(cur_punc : Ref[String?], base : Int32) -> State {
 ///|
 /// Start an R document. Each document tracks its own quoted strings, argument
 /// lists, and braceless blocks.
-pub fn State::new() -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State() -> State {
   State::start({ val: None, }, 0)
 }
 

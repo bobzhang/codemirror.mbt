@@ -13,7 +13,8 @@ struct State {
 
 ///|
 /// Start an Elm source document outside literals and comments.
-pub fn State::new() -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State() -> State {
   { phase: None, }
 }
 

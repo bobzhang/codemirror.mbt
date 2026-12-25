@@ -6,7 +6,8 @@ pub struct Range {
 }
 
 ///|
-pub fn Range::new(anchor : Pos, head : Pos) -> Range {
+#alias(new, pending_deprecated="Use `Range(...)` instead")
+pub fn Range::Range(anchor : Pos, head : Pos) -> Range {
   { anchor, head, goal_column: None, }
 }
 

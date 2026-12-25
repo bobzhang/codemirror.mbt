@@ -35,7 +35,8 @@ struct State {
 
 ///|
 /// Start a Puppet manifest.
-pub fn State::new() -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State() -> State {
   {
     in_definition: false,
     in_include: false,

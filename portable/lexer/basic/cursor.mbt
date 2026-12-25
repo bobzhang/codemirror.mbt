@@ -12,7 +12,8 @@ pub(all) struct Cursor {
 ///|
 /// Start a scan of an immutable physical line. An editor callback may supply
 /// signed positions and an independent token start.
-pub fn Cursor::new(
+#alias(new, pending_deprecated="Use `Cursor(...)` instead")
+pub fn Cursor::Cursor(
   line : String,
   pos~ : Int32 = 0,
   start~ : Int32 = 0,

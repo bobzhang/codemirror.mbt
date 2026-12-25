@@ -12,12 +12,14 @@ pub fn tokenize(String, base? : (@tokenizer.Line) -> (Int32) -> (Int32, String?)
 
 // Types and methods
 type Grammar
+#alias(new, pending_deprecated)
+pub fn Grammar::Grammar() -> Self
 pub fn Grammar::copy(Self) -> Self
-pub fn Grammar::new() -> Self
 pub fn Grammar::read_token(Self, StringView, Int32, Int32) -> (Int32, String?)
 
 type State
-pub fn State::new(base? : (@tokenizer.Line) -> (Int32) -> (Int32, String?)) -> Self
+#alias(new, pending_deprecated)
+pub fn State::State(base? : (@tokenizer.Line) -> (Int32) -> (Int32, String?)) -> Self
 pub fn State::tokenize_line(Self, String, tab_size? : Int32) -> Array[@tokenizer.Span]
 
 // Type aliases

@@ -16,7 +16,8 @@ struct State {
 }
 
 ///|
-pub fn State::new(indent_unit~ : Int32 = 2) -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(indent_unit~ : Int32 = 2) -> State {
   { phase: Code, pending: [], indents: [], indent_unit, }
 }
 

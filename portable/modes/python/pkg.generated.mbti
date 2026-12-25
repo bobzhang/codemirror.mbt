@@ -29,8 +29,9 @@ pub fn EditorState::indentation(Self, String) -> Int32?
 pub fn EditorState::read_raw(Self, String, Int32, Int32, line_start~ : Int32, indentation~ : () -> Int32, column~ : () -> Int32) -> (Int32, String?)
 
 type State
+#alias(new, pending_deprecated)
+pub fn State::State(dialect? : Dialect, indent_unit? : Int32, base? : Int32, hanging_indent? : Int32, single_line_string_errors? : Bool) -> Self
 pub fn State::line_reader(Self, @tokenizer.Line) -> (Int32) -> (Int32, String?)
-pub fn State::new(dialect? : Dialect, indent_unit? : Int32, base? : Int32, hanging_indent? : Int32, single_line_string_errors? : Bool) -> Self
 pub fn State::tokenize_line(Self, String, tab_size? : Int32) -> Array[@tokenizer.Span]
 
 // Type aliases

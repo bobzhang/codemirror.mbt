@@ -27,7 +27,8 @@ struct Names {
 
 ///|
 /// Create a cache for a host stream whose text can change between callbacks.
-pub fn Names::new() -> Names {
+#alias(new, pending_deprecated="Use `Names(...)` instead")
+pub fn Names::Names() -> Names {
   { immutable: false, run: None, }
 }
 

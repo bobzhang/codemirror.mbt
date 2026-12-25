@@ -19,7 +19,8 @@ pub(all) struct InnerMode {
 }
 
 ///|
-pub fn InnerMode::new(
+#alias(new, pending_deprecated="Use `InnerMode(...)` instead")
+pub fn InnerMode::InnerMode(
   open : Delim,
   close? : Delim,
   mode : Mode,

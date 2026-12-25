@@ -79,7 +79,8 @@ struct State {
 
 ///|
 /// Start a VBScript document, optionally recognizing Classic ASP objects and members.
-pub fn State::new(
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(
   indent_unit~ : Int32 = 2,
   is_asp~ : Bool = false,
   single_line_string_errors~ : Bool = false,

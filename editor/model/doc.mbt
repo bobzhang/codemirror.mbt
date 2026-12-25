@@ -5,7 +5,8 @@ let next_doc_id : Ref[Int32] = { val: 0, }
 
 ///|
 /// Create a new document.
-pub fn Doc::new(
+#alias(new, pending_deprecated="Use `Doc(...)` instead")
+pub fn Doc::Doc(
   text : String,
   mode~ : @mode.ModeSpec = @mode.ModeSpec::new("null"),
   first_line~ : Int32 = 0,

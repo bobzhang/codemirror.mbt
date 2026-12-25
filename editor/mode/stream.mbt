@@ -24,7 +24,8 @@ pub(all) struct StringStream {
 }
 
 ///|
-pub fn StringStream::new(
+#alias(new, pending_deprecated="Use `StringStream(...)` instead")
+pub fn StringStream::StringStream(
   string : String,
   tab_size~ : Int32 = 8,
   oracle? : &LineOracle,

@@ -12,12 +12,14 @@ pub fn tokenize(String) -> Array[Array[@tokenizer.Span]]
 
 // Types and methods
 type State
+#alias(new, pending_deprecated)
+pub fn State::State() -> Self
 pub fn State::copy(Self) -> Self
-pub fn State::new() -> Self
 pub fn State::tokenize_line(Self, String) -> Array[@tokenizer.Span]
 
 type TokenReader
-pub fn TokenReader::new() -> Self
+#alias(new, pending_deprecated)
+pub fn TokenReader::TokenReader() -> Self
 pub fn TokenReader::read_token(Self, State, String, Int32, Int32, whitespace~ : Bool) -> (Int32, String?)
 
 // Type aliases

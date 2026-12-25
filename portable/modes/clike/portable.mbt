@@ -64,7 +64,8 @@ fn new_state(conf : Conf, base : Int32, ceylon_resume : Ref[Tok?]) -> State {
 ///|
 /// Start a document in the selected dialect, using the editor's indentation unit
 /// and initial indentation column.
-pub fn State::new(
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(
   dialect~ : Dialect = C,
   indent_unit~ : Int32 = 2,
   base~ : Int32 = 0,

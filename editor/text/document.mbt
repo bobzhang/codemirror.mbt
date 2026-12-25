@@ -49,7 +49,8 @@ fn Document::retained_slice(
 
 ///|
 /// Keep the 200 most recent edits.
-pub fn Document::new(text : String) -> Document {
+#alias(new, pending_deprecated="Use `Document(...)` instead")
+pub fn Document::Document(text : String) -> Document {
   Document::with_undo_depth(text, 200)
 }
 

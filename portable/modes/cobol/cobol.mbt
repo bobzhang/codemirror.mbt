@@ -30,7 +30,8 @@ struct State {
 
 ///|
 /// Begin a fixed-format COBOL source file.
-pub fn State::new() -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State() -> State {
   { in_string: false, }
 }
 

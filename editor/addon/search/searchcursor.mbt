@@ -462,7 +462,12 @@ pub struct SearchCursor {
 
 ///|
 /// Create a search cursor starting at `pos` (default: the document start).
-pub fn SearchCursor::new(doc : Doc, query : Query, pos? : Pos) -> SearchCursor {
+#alias(new, pending_deprecated="Use `SearchCursor(...)` instead")
+pub fn SearchCursor::SearchCursor(
+  doc : Doc,
+  query : Query,
+  pos? : Pos,
+) -> SearchCursor {
   let pos = match pos {
     Some(p) => doc.clip_pos(p)
     None => Pos::new(0, 0)

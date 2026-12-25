@@ -10,7 +10,8 @@ pub struct FencedMode {
 
 ///|
 /// A whole-line tokenizer receives each physical content line, including blank lines.
-pub fn FencedMode::new(
+#alias(new, pending_deprecated="Use `FencedMode(...)` instead")
+pub fn FencedMode::FencedMode(
   tokenize_line : (String, Int32) -> Array[@tokenizer.Span],
   indent~ : (String, String?) -> Int32? = (_, _) => None,
 ) -> FencedMode {
@@ -208,7 +209,8 @@ fn builtin_fence(name : String, indent_unit : Int32) -> Child? {
 /// Start a Markdown document. The optional resolver can supply a fresh state
 /// for each fence. Built-in names cover JavaScript, TypeScript, JSON, CSS and
 /// HTML. An unrecognized fence gets the Markdown code style.
-pub fn State::new(
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(
   options~ : Map[String, Json] = {},
   indent_unit~ : Int32 = 2,
   resolve_fence~ : (String) -> FencedMode? = _ => None,

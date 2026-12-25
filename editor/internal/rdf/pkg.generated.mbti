@@ -18,9 +18,10 @@ pub fn slice_index(Int32, Int32) -> Int32
 
 // Types and methods
 type Layout
+#alias(new, pending_deprecated)
+pub fn Layout::Layout(Int32, close_parent_pattern~ : Bool) -> Self
 pub fn Layout::copy(Self) -> Self
 pub fn Layout::indent(Self, String) -> Int32
-pub fn Layout::new(Int32, close_parent_pattern~ : Bool) -> Self
 pub fn Layout::token(Self, @mode.StringStream, Bool, (String, Int32, Int32) -> (Int32, String?)) -> String?
 
 // Type aliases

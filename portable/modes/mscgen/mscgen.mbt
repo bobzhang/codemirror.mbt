@@ -19,7 +19,8 @@ struct State {
 
 ///|
 /// Start an independent sequence-chart document.
-pub fn State::new(dialect~ : Dialect = Mscgen) -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(dialect~ : Dialect = Mscgen) -> State {
   { dialect, attributes: { val: false, }, in_comment: false, in_string: false, }
 }
 

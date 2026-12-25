@@ -161,7 +161,8 @@ pub(all) struct ModeConfig {
 }
 
 ///|
-pub fn ModeConfig::new(
+#alias(new, pending_deprecated="Use `ModeConfig(...)` instead")
+pub fn ModeConfig::ModeConfig(
   indent_unit~ : Int32 = 2,
   tab_size~ : Int32 = 4,
   extra~ : Map[String, Json] = Map([]),
@@ -177,7 +178,8 @@ pub(all) struct ModeSpec {
 }
 
 ///|
-pub fn ModeSpec::new(
+#alias(new, pending_deprecated="Use `ModeSpec(...)` instead")
+pub fn ModeSpec::ModeSpec(
   name : String,
   options~ : Map[String, Json] = Map([]),
 ) -> ModeSpec {
@@ -296,7 +298,8 @@ pub(all) struct Mode {
 }
 
 ///|
-pub fn Mode::new(
+#alias(new, pending_deprecated="Use `Mode(...)` instead")
+pub fn Mode::Mode(
   name : String,
   start_state : (Int32) -> &ModeState,
   has_state~ : Bool = true,

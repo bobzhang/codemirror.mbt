@@ -160,7 +160,8 @@ pub struct Delayed {
   mut f : () -> Unit
   mut time : Double
 }
-pub fn Delayed::new() -> Self
+#alias(new, pending_deprecated)
+pub fn Delayed::Delayed() -> Self
 pub fn Delayed::set(Self, Int32, () -> Unit) -> Unit
 
 pub struct Dimensions {
@@ -290,6 +291,8 @@ pub struct Editor {
   mut cur_op : Operation?
   emitter : @model.Emitter[EvArg]
 }
+#alias(new, pending_deprecated)
+pub fn Editor::Editor(((@js.Node) -> Unit)?, config? : @json.Json, doc? : @model.Doc, setup? : (Options) -> Unit) -> Self
 pub fn Editor::add_key_map(Self, @commands.KeyMap[Self], bottom? : Bool) -> Unit
 pub fn Editor::add_key_map_named(Self, String, bottom? : Bool) -> Unit
 pub fn Editor::add_line_class(Self, @model.LineRef, String, String) -> @model.Line?
@@ -360,7 +363,6 @@ pub fn Editor::mark_text(Self, @selection.Pos, @selection.Pos, options? : @model
 pub fn Editor::mode_config(Self) -> @mode.ModeConfig
 pub fn Editor::move_h(Self, Int32, String) -> Unit
 pub fn Editor::move_v(Self, Int32, String) -> Unit
-pub fn Editor::new(((@js.Node) -> Unit)?, config? : @json.Json, doc? : @model.Doc, setup? : (Options) -> Unit) -> Self
 pub fn Editor::off(Self, String, (Array[EvArg]) -> Unit) -> Unit
 pub fn Editor::on(Self, String, (Array[EvArg]) -> Unit) -> (Array[EvArg]) -> Unit
 pub fn Editor::operation(Self, () -> Unit) -> Unit

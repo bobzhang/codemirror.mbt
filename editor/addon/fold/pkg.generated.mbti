@@ -58,7 +58,8 @@ pub struct FoldOptions {
   fold_on_change_time_span : Int32?
   update_viewport_time_span : Int32?
 }
-pub fn FoldOptions::new(range_finder? : (@core.Editor, @selection.Pos) -> FoldRange?, widget? : FoldWidget, min_fold_size? : Int32, scan_up? : Bool, clear_on_enter? : Bool, gutter? : String, indicator_open? : Indicator, indicator_folded? : Indicator, fold_on_change_time_span? : Int32, update_viewport_time_span? : Int32) -> Self
+#alias(new, pending_deprecated)
+pub fn FoldOptions::FoldOptions(range_finder? : (@core.Editor, @selection.Pos) -> FoldRange?, widget? : FoldWidget, min_fold_size? : Int32, scan_up? : Bool, clear_on_enter? : Bool, gutter? : String, indicator_open? : Indicator, indicator_folded? : Indicator, fold_on_change_time_span? : Int32, update_viewport_time_span? : Int32) -> Self
 
 pub(all) struct FoldRange {
   from : @selection.Pos

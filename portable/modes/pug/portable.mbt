@@ -8,7 +8,8 @@ struct Filter {
 ///|
 /// Supply a filter that also reads the following physical line, including its
 /// indentation. At the end of the document the second argument is `None`.
-pub fn Filter::new(
+#alias(new, pending_deprecated="Use `Filter(...)` instead")
+pub fn Filter::Filter(
   read : (@tokenizer.Line, String?) -> (Int32, Int32) -> (Int32, String?),
 ) -> Filter {
   { read, }
@@ -21,7 +22,8 @@ struct State {
 
 ///|
 /// Start a Pug document. The optional resolver can override embedded filters.
-pub fn State::new(
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(
   indent_unit~ : Int32 = 2,
   resolve_filter? : (String) -> Filter?,
 ) -> State {

@@ -7,7 +7,8 @@ struct State {
 
 ///|
 /// Start highlighting a TOML document.
-pub fn State::new() -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State() -> State {
   { quote: None, lhs: true, array_depth: 0, }
 }
 

@@ -19,7 +19,8 @@ pub struct Content {
   language : (String, String) -> String?
   resolve : (String) -> @syntax.Tokenizer?
 }
-pub fn Content::new(tags~ : ReadOnlyArray[String], language~ : (String, String) -> String?, resolve~ : (String) -> @syntax.Tokenizer?) -> Self
+#alias(new, pending_deprecated)
+pub fn Content::Content(tags~ : ReadOnlyArray[String], language~ : (String, String) -> String?, resolve~ : (String) -> @syntax.Tokenizer?) -> Self
 
 #derive(Eq, Hash, @debug.Debug)
 type State

@@ -12,10 +12,11 @@ pub fn tokenize(String, left_delimiter? : String, right_delimiter? : String, ver
 
 // Types and methods
 type State
+#alias(new, pending_deprecated)
+pub fn State::State(left_delimiter? : String, right_delimiter? : String, version? : Int32) -> Self
 pub fn State::comment_delimiters(Self) -> (String, String)
 pub fn State::copy_for_editor(Self) -> Self
 pub fn State::in_base(Self) -> Bool
-pub fn State::new(left_delimiter? : String, right_delimiter? : String, version? : Int32) -> Self
 pub fn State::read_token(Self, String, Int32, (Int32) -> (Int32, String?)) -> (Int32, String?)
 pub fn State::tokenize_line(Self, String) -> Array[@tokenizer.Span]
 

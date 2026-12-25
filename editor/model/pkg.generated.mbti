@@ -189,14 +189,16 @@ pub struct BidiSpan {
   mut from : Int32
   mut to : Int32
 }
-pub fn BidiSpan::new(Int32, Int32, Int32) -> Self
+#alias(new, pending_deprecated)
+pub fn BidiSpan::BidiSpan(Int32, Int32, Int32) -> Self
 
 pub struct ChangeEvent {
   changes : Array[HistChange]
   generation : Int32
 }
+#alias(new, pending_deprecated)
+pub fn ChangeEvent::ChangeEvent(Array[HistChange], generation? : Int32) -> Self
 pub fn ChangeEvent::changes(Self) -> Array[HistChange]
-pub fn ChangeEvent::new(Array[HistChange], generation? : Int32) -> Self
 
 pub struct ChangeObj {
   mut from : @selection.Pos
@@ -206,8 +208,9 @@ pub struct ChangeObj {
   mut removed : Array[String]?
   full : Bool
 }
+#alias(new, pending_deprecated)
+pub fn ChangeObj::ChangeObj(@selection.Pos, @selection.Pos, Array[String], origin? : String, removed? : Array[String], full? : Bool) -> Self
 pub fn ChangeObj::from(Self) -> @selection.Pos
-pub fn ChangeObj::new(@selection.Pos, @selection.Pos, Array[String], origin? : String, removed? : Array[String], full? : Bool) -> Self
 pub fn ChangeObj::origin(Self) -> String?
 pub fn ChangeObj::removed(Self) -> Array[String]?
 pub fn ChangeObj::text(Self) -> Array[String]
@@ -250,6 +253,8 @@ pub struct Doc {
   mut linked : Array[DocLink]
   emitter : Emitter[DocEvArg]
 }
+#alias(new, pending_deprecated)
+pub fn Doc::Doc(String, mode? : @mode.ModeSpec, first_line? : Int32, line_sep? : String, direction? : String) -> Self
 pub fn Doc::add_line_class(Self, LineRef, String, String) -> Line?
 pub fn Doc::add_line_widget(Self, LineRef, ViewNode, cover_gutter? : Bool, no_h_scroll? : Bool, above? : Bool, handle_mouse_events? : Bool, insert_at? : Int32, class_name? : String, height? : Double) -> LineWidget
 pub fn Doc::add_selection(Self, @selection.Pos, head? : @selection.Pos, scroll? : Bool, origin? : String) -> Unit
@@ -304,7 +309,6 @@ pub fn Doc::list_selections(Self) -> Array[@selection.Range]
 pub fn Doc::mark_clean(Self) -> Unit
 pub fn Doc::mark_text(Self, @selection.Pos, @selection.Pos, options? : MarkOptions) -> TextMarker
 pub fn Doc::mode_option(Self) -> @mode.ModeSpec
-pub fn Doc::new(String, mode? : @mode.ModeSpec, first_line? : Int32, line_sep? : String, direction? : String) -> Self
 pub fn Doc::off(Self, String, (Array[DocEvArg]) -> Unit) -> Unit
 pub fn Doc::on(Self, String, (Array[DocEvArg]) -> Unit) -> (Array[DocEvArg]) -> Unit
 pub fn Doc::pos_from_index(Self, Int32) -> @selection.Pos
@@ -360,9 +364,10 @@ pub struct DocLink {
 pub struct Emitter[A] {
   handlers : Map[String, Array[(Array[A]) -> Unit]]
 }
+#alias(new, pending_deprecated)
+pub fn[A] Emitter::Emitter() -> Self[A]
 pub fn[A] Emitter::get_handlers(Self[A], String) -> Array[(Array[A]) -> Unit]
 pub fn[A] Emitter::has_handler(Self[A], String) -> Bool
-pub fn[A] Emitter::new() -> Self[A]
 pub fn[A] Emitter::off(Self[A], String, (Array[A]) -> Unit) -> Unit
 pub fn[A] Emitter::on(Self[A], String, (Array[A]) -> Unit) -> Unit
 pub fn[A] Emitter::signal(Self[A], String, Array[A]) -> Unit
@@ -392,8 +397,9 @@ pub struct HistChange {
   mut origin : String?
   spans : Map[Int32, Map[Int32, Array[MarkedSpan]]]
 }
+#alias(new, pending_deprecated)
+pub fn HistChange::HistChange(@selection.Pos, @selection.Pos, Array[String]) -> Self
 pub fn HistChange::from(Self) -> @selection.Pos
-pub fn HistChange::new(@selection.Pos, @selection.Pos, Array[String]) -> Self
 pub fn HistChange::text(Self) -> Array[String]
 pub fn HistChange::to(Self) -> @selection.Pos
 
@@ -554,8 +560,9 @@ pub struct MarkOptions {
   mut shared : Bool
   mut insert_left : Bool
 }
+#alias(new, pending_deprecated)
+pub fn MarkOptions::MarkOptions(class_name? : String, css? : String, start_style? : String, end_style? : String, title? : String, attributes? : Map[String, String], inclusive_left? : Bool, inclusive_right? : Bool, select_left? : Bool, select_right? : Bool, is_atomic? : Bool, collapsed? : Bool, clear_on_enter? : Bool, clear_when_empty? : Bool, replaced_with? : ViewNode, replaced_text? : String, is_fold? : Bool, handle_mouse_events? : Bool, read_only? : Bool, add_to_history? : Bool, shared? : Bool, insert_left? : Bool) -> Self
 pub fn MarkOptions::copy(Self) -> Self
-pub fn MarkOptions::new(class_name? : String, css? : String, start_style? : String, end_style? : String, title? : String, attributes? : Map[String, String], inclusive_left? : Bool, inclusive_right? : Bool, select_left? : Bool, select_right? : Bool, is_atomic? : Bool, collapsed? : Bool, clear_on_enter? : Bool, clear_when_empty? : Bool, replaced_with? : ViewNode, replaced_text? : String, is_fold? : Bool, handle_mouse_events? : Bool, read_only? : Bool, add_to_history? : Bool, shared? : Bool, insert_left? : Bool) -> Self
 
 pub struct MarkedSpan {
   marker : TextMarker
@@ -584,11 +591,12 @@ pub struct Selection {
   prim_index : Int32
   copied : Bool
 }
+#alias(new, pending_deprecated)
+pub fn Selection::Selection(Array[@selection.Range], Int32) -> Self
 pub fn Selection::contains(Self, @selection.Pos, end? : @selection.Pos) -> Int32
 pub fn Selection::deep_copy(Self) -> Self
 pub fn Selection::equals(Self, Self) -> Bool
 pub fn Selection::from_ranges(Array[@selection.Range], Int32) -> Self
-pub fn Selection::new(Array[@selection.Range], Int32) -> Self
 pub fn Selection::prim_index(Self) -> Int32
 pub fn Selection::primary(Self) -> @selection.Range
 pub fn Selection::ranges(Self) -> Array[@selection.Range]

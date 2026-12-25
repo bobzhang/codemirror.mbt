@@ -63,7 +63,8 @@ struct State {
 
 ///|
 /// Start a Visual Basic document with the editor's string error option.
-pub fn State::new(
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(
   indent_unit~ : Int32 = 2,
   single_line_string_errors~ : Bool = false,
 ) -> State {

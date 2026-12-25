@@ -8,7 +8,8 @@ struct State {
 ///|
 /// Start a literate Haskell document. Haskell's lexical state persists across
 /// intervening prose lines.
-pub fn State::new() -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State() -> State {
   { haskell: @haskell.State::new(), }
 }
 

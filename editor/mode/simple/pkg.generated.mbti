@@ -36,7 +36,8 @@ pub(all) struct Meta {
   block_comment_lead : String?
   props : Map[String, @json.Json]
 }
-pub fn Meta::new(dont_indent_states? : Array[String], electric_input? : @js.RegExp, electric_chars? : String, line_comment? : String, block_comment_start? : String, block_comment_end? : String, block_comment_lead? : String, props? : Map[String, @json.Json]) -> Self
+#alias(new, pending_deprecated)
+pub fn Meta::Meta(dont_indent_states? : Array[String], electric_input? : @js.RegExp, electric_chars? : String, line_comment? : String, block_comment_start? : String, block_comment_end? : String, block_comment_lead? : String, props? : Map[String, @json.Json]) -> Self
 
 pub(all) struct Rule {
   regex : @js.RegExp

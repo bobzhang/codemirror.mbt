@@ -12,7 +12,8 @@ struct State {
 ///|
 /// Start a reStructuredText document with its inline overlay and default
 /// Python and TeX modes for examples, directives and math roles.
-pub fn State::new() -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State() -> State {
   {
     base: Base::new(lang => {
       match lang {

@@ -459,7 +459,8 @@ fn start_state(conf : XmlConfig, base : Int32) -> State {
 
 ///|
 /// Start an XML document. Pass the CodeMirror XML options, e.g. `{ "htmlMode": true }` for HTML.
-pub fn State::new(
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(
   options~ : Map[String, Json] = {},
   indent_unit~ : Int32 = 2,
   base_indent~ : Int32 = 0,

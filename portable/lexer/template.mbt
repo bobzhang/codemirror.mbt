@@ -9,7 +9,8 @@ struct Template[T] {
 }
 
 ///|
-pub fn[T] Template::new(
+#alias(new, pending_deprecated="Use `Template(...)` instead")
+pub fn[T] Template::Template(
   inner : T,
   base? : (@tokenizer.Line) -> (Int32) -> (Int32, String?),
 ) -> Template[T] {

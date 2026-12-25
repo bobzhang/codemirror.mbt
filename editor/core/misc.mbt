@@ -4,7 +4,8 @@
 pub let scroller_gap : Double = 50.0
 
 ///|
-pub fn Delayed::new() -> Delayed {
+#alias(new, pending_deprecated="Use `Delayed(...)` instead")
+pub fn Delayed::Delayed() -> Delayed {
   { id: 0, f: () => (), time: 0.0, }
 }
 

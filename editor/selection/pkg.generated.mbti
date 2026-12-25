@@ -33,6 +33,8 @@ pub struct Pos {
   outside : Int32
   hit_side : Bool
 }
+#alias(new, pending_deprecated)
+pub fn Pos::Pos(Int32, Int32, sticky? : Sticky) -> Self
 pub fn Pos::after_insert(Self, ArrayView[String]) -> Self
 pub fn Pos::ch(Self) -> Int32
 pub fn Pos::clip(Self, ArrayView[String], first_line? : Int32) -> Self
@@ -40,7 +42,6 @@ pub fn Pos::clip_to_line(Self, Int32, Int32) -> Self
 pub fn Pos::hit_side(Self) -> Bool
 pub fn Pos::line(Self) -> Int32
 pub fn Pos::measured(Int32, Int32, Sticky?, Int32, Double) -> Self
-pub fn Pos::new(Int32, Int32, sticky? : Sticky) -> Self
 pub fn Pos::outside(Self) -> Int32
 pub fn Pos::sticky(Self) -> Sticky?
 pub fn Pos::to_string(Self) -> String
@@ -54,11 +55,12 @@ pub struct Range {
   head : Pos
   mut goal_column : Double?
 }
+#alias(new, pending_deprecated)
+pub fn Range::Range(Pos, Pos) -> Self
 pub fn Range::anchor(Self) -> Pos
 pub fn Range::empty(Self) -> Bool
 pub fn Range::from(Self) -> Pos
 pub fn Range::head(Self) -> Pos
-pub fn Range::new(Pos, Pos) -> Self
 pub fn Range::set_goal_column(Self, Double) -> Unit
 pub fn Range::to(Self) -> Pos
 
@@ -67,9 +69,10 @@ pub struct Replacement {
   to : Pos
   end : Pos
 }
+#alias(new, pending_deprecated)
+pub fn Replacement::Replacement(Pos, Pos, ArrayView[String]) -> Self
 pub fn Replacement::map_pos(Self, Pos) -> Pos
 pub fn Replacement::map_range(Self, Range) -> Range
-pub fn Replacement::new(Pos, Pos, ArrayView[String]) -> Self
 
 #derive(Eq, @debug.Debug)
 pub(all) enum Sticky {

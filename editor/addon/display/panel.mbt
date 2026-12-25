@@ -22,7 +22,8 @@ pub struct PanelOptions {
 }
 
 ///|
-pub fn PanelOptions::new(
+#alias(new, pending_deprecated="Use `PanelOptions(...)` instead")
+pub fn PanelOptions::PanelOptions(
   position? : String,
   after? : Panel,
   before? : Panel,

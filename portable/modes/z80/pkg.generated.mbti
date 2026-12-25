@@ -14,8 +14,9 @@ pub fn tokenize_line(String, ez80? : Bool) -> Array[@tokenizer.Span]
 
 // Types and methods
 type State
+#alias(new, pending_deprecated)
+pub fn State::State(ez80? : Bool) -> Self
 pub fn State::copy(Self) -> Self
-pub fn State::new(ez80? : Bool) -> Self
 pub fn State::read_raw(Self, String, Int32, Int32, sol~ : Bool, first_column~ : Bool, indented~ : () -> Bool) -> (Int32, String?)
 
 // Type aliases

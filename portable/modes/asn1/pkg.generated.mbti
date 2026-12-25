@@ -15,9 +15,10 @@ pub fn tokenize(String) -> Array[Array[@tokenizer.Span]]
 
 // Types and methods
 type State
+#alias(new, pending_deprecated)
+pub fn State::State(word_styles? : Map[String, String], multi_line_strings? : Bool) -> Self
 pub fn State::copy(Self) -> Self
 pub fn State::from_options(Map[String, @json.Json], multi_line_strings~ : Bool) -> Self
-pub fn State::new(word_styles? : Map[String, String], multi_line_strings? : Bool) -> Self
 pub fn State::read_token(Self, String, Int32, (Int32) -> String) -> (Int32, String?)
 pub fn State::tokenize_line(Self, String) -> Array[@tokenizer.Span]
 

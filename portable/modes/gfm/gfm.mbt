@@ -201,7 +201,8 @@ struct State {
 }
 
 ///|
-pub fn State::new(
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(
   options~ : Map[String, Json] = {},
   indent_unit~ : Int32 = 2,
   resolve_fence~ : (String) -> @markdown.FencedMode? = _ => None,

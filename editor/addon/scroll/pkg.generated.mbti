@@ -36,7 +36,8 @@ pub struct AnnotationOptions {
   scroll_button_height : Int32?
   listen_for_changes : Bool
 }
-pub fn AnnotationOptions::new(class_name? : String, scroll_button_height? : Int32, listen_for_changes? : Bool) -> Self
+#alias(new, pending_deprecated)
+pub fn AnnotationOptions::AnnotationOptions(class_name? : String, scroll_button_height? : Int32, listen_for_changes? : Bool) -> Self
 
 pub(all) struct ScrollAnnotation {
   from : @selection.Pos

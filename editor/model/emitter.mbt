@@ -8,7 +8,8 @@ pub struct Emitter[A] {
 }
 
 ///|
-pub fn[A] Emitter::new() -> Emitter[A] {
+#alias(new, pending_deprecated="Use `Emitter(...)` instead")
+pub fn[A] Emitter::Emitter() -> Emitter[A] {
   { handlers: Map([]), }
 }
 

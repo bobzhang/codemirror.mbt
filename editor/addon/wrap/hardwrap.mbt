@@ -23,7 +23,8 @@ pub struct WrapOptions {
 }
 
 ///|
-pub fn WrapOptions::new(
+#alias(new, pending_deprecated="Use `WrapOptions(...)` instead")
+pub fn WrapOptions::WrapOptions(
   column? : Int32,
   wrap_on? : RegExp,
   force_break~ : Bool = true,

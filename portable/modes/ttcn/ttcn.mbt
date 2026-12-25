@@ -38,7 +38,8 @@ struct State {
 
 ///|
 /// Start a TTCN-3 source document using the standard text/x-ttcn word classes.
-pub fn State::new() -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State() -> State {
   { conf: standard, phase: Base, }
 }
 

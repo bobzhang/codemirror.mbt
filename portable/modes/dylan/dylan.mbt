@@ -12,7 +12,8 @@ struct State {
 
 ///|
 /// Start a Dylan document outside a comment or quoted literal.
-pub fn State::new() -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State() -> State {
   { phase: Base, }
 }
 
@@ -94,7 +95,8 @@ struct TokenReader {
 }
 
 ///|
-pub fn TokenReader::new() -> TokenReader {
+#alias(new, pending_deprecated="Use `TokenReader(...)` instead")
+pub fn TokenReader::TokenReader() -> TokenReader {
   { run: None, }
 }
 

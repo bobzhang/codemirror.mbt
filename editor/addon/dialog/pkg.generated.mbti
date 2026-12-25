@@ -27,7 +27,8 @@ pub struct DialogOptions {
   close_on_blur : Bool
   on_close : ((@js.Node) -> Unit)?
 }
-pub fn DialogOptions::new(bottom? : Bool, value? : String, select_value_on_open? : Bool, on_input? : (@js.Event, String, (String?) -> Unit) -> Unit, on_key_up? : (@js.Event, String, (String?) -> Unit) -> Unit, on_key_down? : (@js.Event, String, (String?) -> Unit) -> Bool, close_on_enter? : Bool, close_on_blur? : Bool, on_close? : (@js.Node) -> Unit) -> Self
+#alias(new, pending_deprecated)
+pub fn DialogOptions::DialogOptions(bottom? : Bool, value? : String, select_value_on_open? : Bool, on_input? : (@js.Event, String, (String?) -> Unit) -> Unit, on_key_up? : (@js.Event, String, (String?) -> Unit) -> Unit, on_key_down? : (@js.Event, String, (String?) -> Unit) -> Bool, close_on_enter? : Bool, close_on_blur? : Bool, on_close? : (@js.Node) -> Unit) -> Self
 
 pub(all) enum Template {
   Html(String)

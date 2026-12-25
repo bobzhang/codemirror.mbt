@@ -87,9 +87,10 @@ pub(all) enum Delim {
 
 #external
 pub type ElectricInput
+#alias(new, pending_deprecated)
+pub fn ElectricInput::ElectricInput(String, flags? : String) -> Self
 pub fn ElectricInput::from_regexp(@js.RegExp) -> Self
 pub fn ElectricInput::matches(Self, String) -> Bool
-pub fn ElectricInput::new(String, flags? : String) -> Self
 pub fn ElectricInput::of(String, (String) -> Bool, flags? : String) -> Self
 pub fn ElectricInput::to_regexp(Self) -> @js.RegExp
 
@@ -119,7 +120,8 @@ pub(all) struct InnerMode {
   inner_style : String?
   parse_delimiters : Bool
 }
-pub fn InnerMode::new(Delim, close? : Delim, Mode, delim_style? : String, inner_style? : String, parse_delimiters? : Bool) -> Self
+#alias(new, pending_deprecated)
+pub fn InnerMode::InnerMode(Delim, close? : Delim, Mode, delim_style? : String, inner_style? : String, parse_delimiters? : Bool) -> Self
 
 pub(all) struct Mode {
   mut name : String
@@ -142,9 +144,10 @@ pub(all) struct Mode {
   funcs : Map[String, (&ModeState) -> @json.Json]
   stream_funcs : Map[String, (StringStream, &ModeState) -> @json.Json]
 }
+#alias(new, pending_deprecated)
+pub fn Mode::Mode(String, (Int32) -> &ModeState, has_state? : Bool, has_inner_mode? : Bool, has_indent? : Bool, exact_indent? : Bool, independent_copies? : Bool, electric_chars? : String, electric_input? : ElectricInput, line_comment? : String, block_comment_start? : String, block_comment_end? : String, block_comment_lead? : String, block_comment_continue? : String, flatten_spans? : Bool, helper_type? : String, props? : Map[String, @json.Json]) -> Self
 pub fn Mode::fold_info(Self) -> @cm5.ModeInfo
 pub fn Mode::get_prop(Self, String) -> @json.Json?
-pub fn Mode::new(String, (Int32) -> &ModeState, has_state? : Bool, has_inner_mode? : Bool, has_indent? : Bool, exact_indent? : Bool, independent_copies? : Bool, electric_chars? : String, electric_input? : ElectricInput, line_comment? : String, block_comment_start? : String, block_comment_end? : String, block_comment_lead? : String, block_comment_continue? : String, flatten_spans? : Bool, helper_type? : String, props? : Map[String, @json.Json]) -> Self
 pub fn Mode::stateless(String, (StringStream) -> String?) -> Self
 
 pub(all) struct ModeConfig {
@@ -152,18 +155,20 @@ pub(all) struct ModeConfig {
   tab_size : Int32
   extra : Map[String, @json.Json]
 }
-pub fn ModeConfig::new(indent_unit? : Int32, tab_size? : Int32, extra? : Map[String, @json.Json]) -> Self
+#alias(new, pending_deprecated)
+pub fn ModeConfig::ModeConfig(indent_unit? : Int32, tab_size? : Int32, extra? : Map[String, @json.Json]) -> Self
 
 pub(all) struct ModeSpec {
   name : String
   options : Map[String, @json.Json]
 }
+#alias(new, pending_deprecated)
+pub fn ModeSpec::ModeSpec(String, options? : Map[String, @json.Json]) -> Self
 pub fn ModeSpec::from_json(@json.Json) -> Self
 pub fn ModeSpec::get(Self, String) -> @json.Json?
 pub fn ModeSpec::get_bool(Self, String, default? : Bool) -> Bool
 pub fn ModeSpec::get_int(Self, String) -> Int32?
 pub fn ModeSpec::get_string(Self, String) -> String?
-pub fn ModeSpec::new(String, options? : Map[String, @json.Json]) -> Self
 pub fn ModeSpec::to_json(Self) -> @json.Json
 
 pub(all) struct StringStream {
@@ -176,6 +181,8 @@ pub(all) struct StringStream {
   mut line_start : Int32
   mut line_oracle : &LineOracle?
 }
+#alias(new, pending_deprecated)
+pub fn StringStream::StringStream(String, tab_size? : Int32, oracle? : &LineOracle) -> Self
 pub fn StringStream::back_up(Self, Int32) -> Unit
 pub fn StringStream::base_token(Self) -> (String?, Int32)?
 pub fn StringStream::column(Self) -> Int32
@@ -195,7 +202,6 @@ pub fn StringStream::look_ahead(Self, Int32) -> String?
 pub fn StringStream::match_re(Self, @js.RegExp, consume? : Bool) -> @js.Match?
 pub fn StringStream::match_str(Self, String, consume? : Bool, case_insensitive? : Bool) -> Bool
 pub fn StringStream::matches(Self, @js.RegExp, consume? : Bool) -> Bool
-pub fn StringStream::new(String, tab_size? : Int32, oracle? : &LineOracle) -> Self
 pub fn StringStream::next(Self) -> String?
 pub fn StringStream::peek(Self) -> String?
 pub fn StringStream::peek_str(Self) -> String

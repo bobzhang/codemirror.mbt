@@ -14,7 +14,8 @@ pub fn tokenize(String) -> Array[Array[@tokenizer.Span]]
 
 // Types and methods
 type State
-pub fn State::new() -> Self
+#alias(new, pending_deprecated)
+pub fn State::State() -> Self
 pub fn State::tokenize_line(Self, String) -> Array[@tokenizer.Span]
 
 // Type aliases

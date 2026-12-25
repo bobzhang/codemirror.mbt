@@ -76,7 +76,8 @@ struct BodyMode {
 }
 
 ///|
-pub fn BodyMode::new(
+#alias(new, pending_deprecated="Use `BodyMode(...)` instead")
+pub fn BodyMode::BodyMode(
   read : (@tokenizer.Line, String?) -> (Int32, Int32) -> (Int32, String?),
   blank~ : (Int32) -> Unit = _ => (),
   indent~ : (String, String?) -> Int32? = (_, _) => None,
@@ -92,7 +93,8 @@ struct State {
 
 ///|
 /// A document starts in GFM unless its first token opens a YAML header.
-pub fn State::new(body? : BodyMode, indent_unit~ : Int32 = 2) -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(body? : BodyMode, indent_unit~ : Int32 = 2) -> State {
   let body = body.unwrap_or_else(() => {
     let gfm = @gfm.State::new(indent_unit~)
     BodyMode::new(
@@ -172,7 +174,8 @@ pub fn tokenize(
 }
 
 ///|
-pub fn[Y] Routing::new() -> Routing[Y] {
+#alias(new, pending_deprecated="Use `Routing(...)` instead")
+pub fn[Y] Routing::Routing() -> Routing[Y] {
   { section: Start, yaml: None, }
 }
 

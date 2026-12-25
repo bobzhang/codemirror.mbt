@@ -6,7 +6,8 @@ struct Config {
 }
 
 ///|
-pub fn Config::new(
+#alias(new, pending_deprecated="Use `Config(...)` instead")
+pub fn Config::Config(
   classes : Array[(String, String)],
   get : (String) -> Json?,
   multiline : Bool,

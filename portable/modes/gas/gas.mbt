@@ -41,7 +41,8 @@ struct State {
 
 ///|
 /// Start a GNU assembler document in the given dialect (x86 by default).
-pub fn State::new(architecture~ : String = "x86") -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(architecture~ : String = "x86") -> State {
   { config: Config::for_architecture(architecture), in_comment: false, }
 }
 

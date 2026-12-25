@@ -10,7 +10,11 @@ pub struct Selection {
 }
 
 ///|
-pub fn Selection::new(ranges : Array[Range], prim_index : Int32) -> Selection {
+#alias(new, pending_deprecated="Use `Selection(...)` instead")
+pub fn Selection::Selection(
+  ranges : Array[Range],
+  prim_index : Int32,
+) -> Selection {
   { ranges, prim_index, copied: false, }
 }
 

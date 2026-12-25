@@ -41,7 +41,8 @@ pub struct BracketConfig {
 }
 
 ///|
-pub fn BracketConfig::new(
+#alias(new, pending_deprecated="Use `BracketConfig(...)` instead")
+pub fn BracketConfig::BracketConfig(
   bracket_regex? : RegExp,
   after_cursor? : Bool,
   strict~ : Bool = false,

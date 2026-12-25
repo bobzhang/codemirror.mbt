@@ -17,7 +17,8 @@ struct State {
 ///|
 /// Start a Lua document. A matching special name is styled as `variable-2`
 /// after checking the standard Lua keywords and builtins.
-pub fn State::new(
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(
   indent_unit~ : Int32 = 2,
   base~ : Int32 = 0,
   is_special~ : (String) -> Bool = _ => false,

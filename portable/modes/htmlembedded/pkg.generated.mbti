@@ -44,8 +44,9 @@ pub(all) enum Script {
 }
 
 type State
+#alias(new, pending_deprecated)
+pub fn State::State(script? : Script, indent_unit? : Int32, open? : String, close? : String, open_comment? : String, close_comment? : String) -> Self
 pub fn State::indent(Self, String, full_line? : String) -> Int32?
-pub fn State::new(script? : Script, indent_unit? : Int32, open? : String, close? : String, open_comment? : String, close_comment? : String) -> Self
 pub fn State::raw_line_reader(Self, @tokenizer.Line) -> (Int32, Int32) -> (Int32, String?)
 pub fn State::tokenize_line(Self, String, tab_size? : Int32) -> Array[@tokenizer.Span]
 

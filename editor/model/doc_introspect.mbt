@@ -173,7 +173,8 @@ pub fn HistChange::text(self : HistChange) -> Array[String] {
 }
 
 ///|
-pub fn HistChange::new(
+#alias(new, pending_deprecated="Use `HistChange(...)` instead")
+pub fn HistChange::HistChange(
   from : Pos,
   to : Pos,
   text : Array[String],
@@ -187,7 +188,8 @@ pub fn ChangeEvent::changes(self : ChangeEvent) -> Array[HistChange] {
 }
 
 ///|
-pub fn ChangeEvent::new(
+#alias(new, pending_deprecated="Use `ChangeEvent(...)` instead")
+pub fn ChangeEvent::ChangeEvent(
   changes : Array[HistChange],
   generation~ : Int32 = 0,
 ) -> ChangeEvent {
