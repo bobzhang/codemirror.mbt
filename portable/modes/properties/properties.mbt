@@ -31,7 +31,8 @@ struct State {
 }
 
 ///|
-pub fn State::new() -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State() -> State {
   { position: "def", next_multiline: false, after_section: false, }
 }
 

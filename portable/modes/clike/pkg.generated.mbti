@@ -40,13 +40,14 @@ pub(all) enum HookCall {
 }
 
 type State
+#alias(new, pending_deprecated)
+pub fn State::State(dialect? : Dialect, indent_unit? : Int32, base? : Int32) -> Self
 pub fn State::at_top(Self) -> Bool
 pub fn State::copy_for_editor(Self) -> Self
 pub fn State::has_continuation(Self) -> Bool
 pub fn State::in_token(Self) -> Bool
 pub fn State::indent_hint(Self, String) -> Int32?
 pub fn State::line_reader(Self, @tokenizer.Line) -> (Int32) -> (Int32, String?)
-pub fn State::new(dialect? : Dialect, indent_unit? : Int32, base? : Int32) -> Self
 pub fn State::property(Self, String) -> @json.Json
 pub fn State::raw_line_reader(Self, @tokenizer.Line) -> (Int32, Int32) -> (Int32, String?)
 pub fn State::read_code_unit(Self, String, Int32, Int32, line_start~ : Int32, slice~ : (Int32, Int32) -> String, column~ : () -> Int32, indentation~ : () -> Int32, whitespace_start~ : (Int32) -> Int32, hook? : (HookCall, Int32, Int32) -> (Int32, Int32, String??)) -> (Int32, Int32, String?)

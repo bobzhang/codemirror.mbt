@@ -18,11 +18,13 @@ pub fn[L] Base::read_token(Self[L], String, Int32, Int32, Int32, Names, (L, Int3
 pub fn[L] Base::with_modes(() -> L, () -> L) -> Self[L]
 
 type Names
-pub fn Names::new() -> Self
+#alias(new, pending_deprecated)
+pub fn Names::Names() -> Self
 pub fn Names::read_overlay(Self, String, Int32, Int32, Int32) -> (Int32, String?)
 
 type State
-pub fn State::new() -> Self
+#alias(new, pending_deprecated)
+pub fn State::State() -> Self
 pub fn State::tokenize_line(Self, String, tab_size? : Int32) -> Array[@tokenizer.Span]
 
 // Type aliases

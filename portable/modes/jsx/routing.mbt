@@ -305,7 +305,8 @@ fn[T] Routing::backup_after(
 }
 
 ///|
-pub fn[T] Routing::new(
+#alias(new, pending_deprecated="Use `Routing(...)` instead")
+pub fn[T] Routing::Routing(
   root : T,
   enter_xml~ : (T, Bool) -> T,
   skip_expression~ : (T) -> Unit,

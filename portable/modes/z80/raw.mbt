@@ -6,7 +6,8 @@ pub fn State::copy(self : State) -> State {
 
 ///|
 /// Start a Z80 or eZ80 assembly line in opcode context.
-pub fn State::new(ez80~ : Bool = false) -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(ez80~ : Bool = false) -> State {
   { ez80, context: Initial, }
 }
 

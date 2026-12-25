@@ -64,7 +64,11 @@ fn dialect_config(dialect : Dialect) -> Conf {
 
 ///|
 /// Start a tokenizer for a built-in SQL dialect.
-pub fn State::new(dialect~ : Dialect = Sql, indent_unit~ : Int32 = 2) -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(
+  dialect~ : Dialect = Sql,
+  indent_unit~ : Int32 = 2,
+) -> State {
   let conf = dialect_config(dialect)
   {
     conf: if indent_unit == conf.indent_unit {

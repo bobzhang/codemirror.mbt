@@ -7,7 +7,8 @@ struct State {
 
 ///|
 /// Start an NSIS document outside a block comment.
-pub fn State::new(indent_unit~ : Int32 = 2) -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(indent_unit~ : Int32 = 2) -> State {
   { comment: false, indent_stack: [], indent_unit, }
 }
 

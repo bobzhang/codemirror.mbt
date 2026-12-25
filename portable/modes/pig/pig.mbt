@@ -23,7 +23,8 @@ struct State {
 /// Start a Pig Latin document using the built-in Pig word lists. Custom lists
 /// replace the corresponding defaults; use uppercase spellings as dictionary
 /// keys. Word comparisons use Unicode 18 full uppercase mapping.
-pub fn State::new(
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(
   keywords? : Array[String],
   builtins? : Array[String],
   types? : Array[String],

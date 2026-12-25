@@ -49,7 +49,11 @@ struct Layout {
 }
 
 ///|
-pub fn Layout::new(column~ : () -> Int32, indentation~ : () -> Int32) -> Layout {
+#alias(new, pending_deprecated="Use `Layout(...)` instead")
+pub fn Layout::Layout(
+  column~ : () -> Int32,
+  indentation~ : () -> Int32,
+) -> Layout {
   { column, indentation, }
 }
 
@@ -88,7 +92,8 @@ struct State {
 
 ///|
 /// The state at the start of a document.
-pub fn State::new(indent_unit~ : Int32 = 2) -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(indent_unit~ : Int32 = 2) -> State {
   {
     indent_unit,
     comment: 0,

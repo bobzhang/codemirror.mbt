@@ -82,7 +82,8 @@ pub struct Content {
 ///|
 /// The content of `tags` in the languages that `language` names, found
 /// with `resolve`.
-pub fn Content::new(
+#alias(new, pending_deprecated="Use `Content(...)` instead")
+pub fn Content::Content(
   tags~ : ReadOnlyArray[String],
   language~ : (String, String) -> String?,
   resolve~ : (String) -> @syntax.Tokenizer?,

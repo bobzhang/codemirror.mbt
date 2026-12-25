@@ -30,7 +30,8 @@ struct State {
 
 ///|
 /// Start a DTD document with its own token and indentation state.
-pub fn State::new(indent_unit~ : Int32 = 2, base~ : Int32 = 0) -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(indent_unit~ : Int32 = 2, base~ : Int32 = 0) -> State {
   { indent_unit, base, last: Ref(Unspecified), context: Base, depth: 0, }
 }
 

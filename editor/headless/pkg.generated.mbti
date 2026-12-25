@@ -47,6 +47,8 @@ pub struct Editor {
   mut last_error : Error?
   // private fields
 }
+#alias(new, pending_deprecated)
+pub fn Editor::Editor(String, mode? : @mode.ModeSpec, config? : @mode.ModeConfig, metrics? : Metrics) -> Self
 pub fn Editor::add_key_map(Self, @commands.KeyMap[Self], bottom? : Bool) -> Unit
 pub fn Editor::ch_at_column(Self, Int32, Int32) -> Int32
 pub fn Editor::column_at(Self, @selection.Pos) -> Int32
@@ -65,7 +67,6 @@ pub fn Editor::insert_text(Self, String) -> Unit
 pub fn Editor::is_composing(Self) -> Bool
 pub fn Editor::is_folded(Self, @selection.Pos) -> Bool
 pub fn Editor::is_read_only(Self) -> Bool
-pub fn Editor::new(String, mode? : @mode.ModeSpec, config? : @mode.ModeConfig, metrics? : Metrics) -> Self
 pub fn Editor::on_before_scroll(Self, () -> Unit) -> Unit
 pub fn Editor::operation(Self, () -> Unit) -> Unit
 pub fn Editor::options(Self) -> EditOptions
@@ -118,12 +119,13 @@ pub struct Session {
   mut config : @mode.ModeConfig
   mut mode_gen : Int32
 }
+#alias(new, pending_deprecated)
+pub fn Session::Session(String, mode? : @mode.ModeSpec, config? : @mode.ModeConfig) -> Self
 pub fn Session::dispose(Self) -> Unit
 pub fn Session::doc(Self) -> @model.Doc
 pub fn Session::highlight_to(Self, Int32, max_lines? : Int32) -> Array[Int32]
 pub fn Session::highlighted_to(Self) -> Int32
 pub fn Session::line_spans(Self, Int32) -> Array[@tokenizer.Span]?
-pub fn Session::new(String, mode? : @mode.ModeSpec, config? : @mode.ModeConfig) -> Self
 pub fn Session::set_mode(Self, @mode.ModeSpec, config? : @mode.ModeConfig) -> Unit
 
 // Type aliases

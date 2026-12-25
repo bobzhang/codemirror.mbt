@@ -77,7 +77,8 @@ pub struct MarkOptions {
 }
 
 ///|
-pub fn MarkOptions::new(
+#alias(new, pending_deprecated="Use `MarkOptions(...)` instead")
+pub fn MarkOptions::MarkOptions(
   class_name? : String,
   css? : String,
   start_style? : String,
@@ -178,7 +179,8 @@ pub struct ChangeObj {
 }
 
 ///|
-pub fn ChangeObj::new(
+#alias(new, pending_deprecated="Use `ChangeObj(...)` instead")
+pub fn ChangeObj::ChangeObj(
   from : Pos,
   to : Pos,
   text : Array[String],

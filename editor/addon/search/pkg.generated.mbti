@@ -55,13 +55,14 @@ pub struct SearchCursor {
   mut pos_to : @selection.Pos
   mut matched : @js.JsVal?
 }
+#alias(new, pending_deprecated)
+pub fn SearchCursor::SearchCursor(@model.Doc, Query, pos? : @selection.Pos) -> Self
 pub fn SearchCursor::find(Self, Bool) -> Bool
 pub fn SearchCursor::find_next(Self) -> Bool
 pub fn SearchCursor::find_previous(Self) -> Bool
 pub fn SearchCursor::from(Self) -> @selection.Pos?
 pub fn SearchCursor::match_array(Self) -> @js.JsVal?
 pub fn SearchCursor::match_group(Self, Int32) -> String?
-pub fn SearchCursor::new(@model.Doc, Query, pos? : @selection.Pos) -> Self
 pub fn SearchCursor::replace(Self, String, origin? : String) -> Unit
 pub fn SearchCursor::to(Self) -> @selection.Pos?
 

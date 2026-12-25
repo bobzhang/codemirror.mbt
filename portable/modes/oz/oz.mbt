@@ -48,7 +48,8 @@ struct State {
 
 ///|
 /// Start an Oz source document.
-pub fn State::new(indent_unit~ : Int32 = 2) -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(indent_unit~ : Int32 = 2) -> State {
   { indent_unit, depth: 0, phase: Base, }
 }
 

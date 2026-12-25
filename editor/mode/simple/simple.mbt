@@ -123,7 +123,8 @@ pub(all) struct Meta {
 }
 
 ///|
-pub fn Meta::new(
+#alias(new, pending_deprecated="Use `Meta(...)` instead")
+pub fn Meta::Meta(
   dont_indent_states~ : Array[String] = [],
   electric_input? : RegExp,
   electric_chars? : String,

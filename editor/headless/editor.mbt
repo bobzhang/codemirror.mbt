@@ -127,7 +127,8 @@ pub fn define_key_map(name : String, map : @commands.KeyMap[Editor]) -> Unit {
 ///|
 /// An editor over `text`, highlighted with `mode`, laid out with `metrics`.
 /// The document starts with its cursor at the start.
-pub fn Editor::new(
+#alias(new, pending_deprecated="Use `Editor(...)` instead")
+pub fn Editor::Editor(
   text : String,
   mode~ : @mode.ModeSpec = @mode.ModeSpec::new("null"),
   config~ : @mode.ModeConfig = @mode.ModeConfig::new(),

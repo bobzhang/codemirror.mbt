@@ -61,7 +61,8 @@ pub struct FoldOptions {
 }
 
 ///|
-pub fn FoldOptions::new(
+#alias(new, pending_deprecated="Use `FoldOptions(...)` instead")
+pub fn FoldOptions::FoldOptions(
   range_finder? : RangeFinder,
   widget? : FoldWidget,
   min_fold_size? : Int32,

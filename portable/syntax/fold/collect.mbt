@@ -101,7 +101,8 @@ fn Builder::end_of(self : Builder, line : Int32) -> Int32 {
 ///|
 /// A builder for a document in a language with `rules`
 /// (`@syntax.Tokenizer::folding`), with tabs `tab_size` columns wide.
-pub fn Builder::new(
+#alias(new, pending_deprecated="Use `Builder(...)` instead")
+pub fn Builder::Builder(
   rules : ReadOnlyArray[@syntax.FoldRule],
   tab_size~ : Int32 = 4,
 ) -> Builder {

@@ -22,7 +22,8 @@ struct State {
 
 ///|
 /// Start outside a Crystal string, macro or declaration.
-pub fn State::new() -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State() -> State {
   {
     stack: [Base],
     lib_blocks: [],

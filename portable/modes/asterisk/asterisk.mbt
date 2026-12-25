@@ -20,7 +20,8 @@ struct State {
 
 ///|
 /// Start an Asterisk dialplan document.
-pub fn State::new() -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State() -> State {
   { phase: Basic, same: false, include_rest: false, }
 }
 

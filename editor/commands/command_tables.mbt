@@ -11,7 +11,8 @@ pub struct CommandTable[H] {
 }
 
 ///|
-pub fn[H] CommandTable::new() -> CommandTable[H] {
+#alias(new, pending_deprecated="Use `CommandTable(...)` instead")
+pub fn[H] CommandTable::CommandTable() -> CommandTable[H] {
   { commands: Map([]), resolver: None, }
 }
 
@@ -73,7 +74,8 @@ pub struct KeyMapTable[H] {
 }
 
 ///|
-pub fn[H] KeyMapTable::new() -> KeyMapTable[H] {
+#alias(new, pending_deprecated="Use `KeyMapTable(...)` instead")
+pub fn[H] KeyMapTable::KeyMapTable() -> KeyMapTable[H] {
   { maps: Map([]), resolver: None, }
 }
 

@@ -17,7 +17,8 @@ pub fn EditorState::copy_for_editor(self : EditorState) -> EditorState {
 
 ///|
 /// Prepare the raw editor scanner with the host's dictionary and RegExp resolvers.
-pub fn EditorState::new(
+#alias(new, pending_deprecated="Use `EditorState(...)` instead")
+pub fn EditorState::EditorState(
   options : Map[String, Json],
   indent_unit~ : Int32,
   foreign_words~ : (Json) -> ((String) -> Bool)?,

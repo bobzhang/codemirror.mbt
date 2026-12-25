@@ -16,7 +16,8 @@ struct Grammar {
 }
 
 ///|
-pub fn Grammar::new() -> Grammar {
+#alias(new, pending_deprecated="Use `Grammar(...)` instead")
+pub fn Grammar::Grammar() -> Grammar {
   { comment: false, closing: None, quote: None, value_after: false, }
 }
 
@@ -224,7 +225,8 @@ struct State {
 /// Highlight Twig alone or embedded in a stateful base reader. The base
 /// receives bounded fragments with physical line context and returns
 /// fragment-relative UTF-16 offsets. For HTML, keep one HTMLMixed state.
-pub fn State::new(
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(
   base? : (@tokenizer.Line) -> (Int32) -> (Int32, String?),
 ) -> State {
   { template: @lexer.Template::new(Grammar::new(), base?), }

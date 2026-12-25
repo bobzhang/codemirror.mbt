@@ -24,8 +24,9 @@ pub fn Overlay::property(Self, String) -> @json.Json
 pub fn Overlay::read_raw(Self, StringView, Int32, Int32, Bool) -> (Int32, String?)
 
 type State
+#alias(new, pending_deprecated)
+pub fn State::State(options? : Map[String, @json.Json], indent_unit? : Int32, resolve_fence? : (String) -> @markdown.FencedMode?) -> Self
 pub fn State::indent(Self, String, full_line? : String) -> Int32?
-pub fn State::new(options? : Map[String, @json.Json], indent_unit? : Int32, resolve_fence? : (String) -> @markdown.FencedMode?) -> Self
 pub fn State::raw_line_reader(Self, @tokenizer.Line, next_line? : String) -> (Int32, Int32) -> (Int32, String?)
 pub fn State::tokenize_line(Self, String, next_line? : String, tab_size? : Int32) -> Array[@tokenizer.Span]
 

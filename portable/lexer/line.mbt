@@ -8,7 +8,8 @@ pub struct Input {
 ///|
 /// Construct the input for one scanner call using the host's character width
 /// and token-text case conversion.
-pub fn Input::new(
+#alias(new, pending_deprecated="Use `Input(...)` instead")
+pub fn Input::Input(
   line : String,
   width~ : (UInt16) -> Int32,
   lowercase_word~ : (Int32, Int32) -> String,

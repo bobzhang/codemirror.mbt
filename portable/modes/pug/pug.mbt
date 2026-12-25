@@ -492,7 +492,8 @@ fn[T] token_steps() -> Array[(Stream[T], PugState[T]) -> String?] {
 }
 
 ///|
-pub fn[T] PugState::new(
+#alias(new, pending_deprecated="Use `PugState(...)` instead")
+pub fn[T] PugState::PugState(
   fresh_js : () -> T,
   resolve : (String) -> ((Int32) -> T)?,
 ) -> PugState[T] {

@@ -26,7 +26,8 @@ struct State {
 
 ///|
 /// Start a TTCN configuration document using the standard text/x-ttcn-cfg word classes.
-pub fn State::new() -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State() -> State {
   { conf: standard, phase: Base, }
 }
 

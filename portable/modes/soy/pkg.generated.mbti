@@ -20,18 +20,21 @@ pub(all) struct Config[T] {
 }
 
 type Lookahead
-pub fn Lookahead::new(String, reuse? : Self) -> Self
+#alias(new, pending_deprecated)
+pub fn Lookahead::Lookahead(String, reuse? : Self) -> Self
 
 type Model[T]
+#alias(new, pending_deprecated)
+pub fn[T] Model::Model(Config[T]) -> Self[T]
 pub fn[T] Model::active_child(Self[T]) -> T?
 pub fn[T] Model::copy(Self[T], (T) -> T) -> Self[T]
 pub fn[T] Model::indent(Self[T], String, String) -> Int32?
-pub fn[T] Model::new(Config[T]) -> Self[T]
 pub fn[T] Model::read_token(Self[T], Lookahead, Int32, Int32, Int32, (Int32, Int32) -> String, (T, Int32, Int32, Int32) -> (Int32, String?)) -> (Int32, String?)
 
 type State
+#alias(new, pending_deprecated)
+pub fn State::State(indent_unit? : Int32) -> Self
 pub fn State::indent(Self, String, full_line? : String) -> Int32?
-pub fn State::new(indent_unit? : Int32) -> Self
 pub fn State::tokenize_line(Self, String, tab_size? : Int32) -> Array[@tokenizer.Span]
 
 // Type aliases

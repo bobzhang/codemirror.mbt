@@ -10,7 +10,8 @@ pub struct Replacement {
 ///|
 /// Build a replacement from either endpoint order and the inserted lines.
 /// Both an empty array and a single empty line represent empty text.
-pub fn Replacement::new(
+#alias(new, pending_deprecated="Use `Replacement(...)` instead")
+pub fn Replacement::Replacement(
   a : Pos,
   b : Pos,
   lines : ArrayView[String],

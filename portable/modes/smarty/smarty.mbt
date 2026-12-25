@@ -41,7 +41,8 @@ struct State {
 
 ///|
 /// Start a Smarty template using its plain-text base mode.
-pub fn State::new(
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(
   left_delimiter~ : String = "{",
   right_delimiter~ : String = "}",
   version~ : Int32 = 2,

@@ -23,7 +23,8 @@ pub struct CommentOptions {
 }
 
 ///|
-pub fn CommentOptions::new(
+#alias(new, pending_deprecated="Use `CommentOptions(...)` instead")
+pub fn CommentOptions::CommentOptions(
   line_comment? : String,
   block_comment_start? : String,
   block_comment_end? : String,

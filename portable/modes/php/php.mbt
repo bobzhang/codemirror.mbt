@@ -7,7 +7,8 @@ struct State {
 
 ///|
 /// Start an HTML document with embedded PHP or a document already in PHP.
-pub fn State::new(
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(
   start_open~ : Bool = false,
   indent_unit~ : Int32 = 2,
 ) -> State {

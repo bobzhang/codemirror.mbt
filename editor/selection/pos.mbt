@@ -18,7 +18,8 @@ pub struct Pos {
 }
 
 ///|
-pub fn Pos::new(line : Int32, ch : Int32, sticky? : Sticky) -> Pos {
+#alias(new, pending_deprecated="Use `Pos(...)` instead")
+pub fn Pos::Pos(line : Int32, ch : Int32, sticky? : Sticky) -> Pos {
   { line, ch, sticky, x_rel: 0.0, outside: 0, hit_side: false, }
 }
 

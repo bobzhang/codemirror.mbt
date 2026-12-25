@@ -44,7 +44,8 @@ struct State {
 
 ///|
 /// Start a Tcl document outside a command's parameter list.
-pub fn State::new() -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State() -> State {
   { phase: None, before_params: false, in_params: false, }
 }
 

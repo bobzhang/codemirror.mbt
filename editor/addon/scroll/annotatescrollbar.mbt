@@ -25,7 +25,8 @@ pub struct AnnotationOptions {
 }
 
 ///|
-pub fn AnnotationOptions::new(
+#alias(new, pending_deprecated="Use `AnnotationOptions(...)` instead")
+pub fn AnnotationOptions::AnnotationOptions(
   class_name~ : String = "",
   scroll_button_height? : Int32,
   listen_for_changes~ : Bool = true,

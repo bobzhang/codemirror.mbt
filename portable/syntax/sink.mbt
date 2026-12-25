@@ -64,7 +64,8 @@ pub(all) enum OnMistake {
 /// `next_line(n)` answers lookahead requests; without it the current line
 /// is treated as the last one. With `embeddings`, it records every `embed`
 /// call (`TokenSink::embeddings`), as the fold pass needs.
-pub fn TokenSink::new(
+#alias(new, pending_deprecated="Use `TokenSink(...)` instead")
+pub fn TokenSink::TokenSink(
   on_mistake : OnMistake,
   next_line? : (Int32) -> StringView?,
   embeddings~ : Bool = false,

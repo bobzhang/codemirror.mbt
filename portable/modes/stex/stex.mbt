@@ -43,7 +43,8 @@ struct State {
 
 ///|
 /// Start a TeX document or a math-only fragment.
-pub fn State::new(in_math_mode~ : Bool = false) -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(in_math_mode~ : Bool = false) -> State {
   { stack: [], phase: if in_math_mode { Math(None) } else { Normal }, }
 }
 

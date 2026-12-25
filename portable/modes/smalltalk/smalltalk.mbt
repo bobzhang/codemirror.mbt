@@ -21,7 +21,8 @@ struct State {
 
 ///|
 /// Start highlighting a Smalltalk method.
-pub fn State::new() -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State() -> State {
   { phase: Main, expect_variable: true, bracket_depth: 0, }
 }
 

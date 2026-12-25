@@ -14,13 +14,15 @@ pub fn tokenize(String, base? : (@tokenizer.Line) -> (Int32) -> (Int32, String?)
 
 // Types and methods
 type RawTags
+#alias(new, pending_deprecated)
+pub fn RawTags::RawTags() -> Self
 pub fn RawTags::copy(Self) -> Self
-pub fn RawTags::new() -> Self
 pub fn RawTags::read(Self, String, Int32) -> (Int32, String?)
 pub fn RawTags::state_name(Self) -> String
 
 type State
-pub fn State::new(base? : (@tokenizer.Line) -> (Int32) -> (Int32, String?)) -> Self
+#alias(new, pending_deprecated)
+pub fn State::State(base? : (@tokenizer.Line) -> (Int32) -> (Int32, String?)) -> Self
 pub fn State::tokenize_line(Self, String, tab_size? : Int32) -> Array[@tokenizer.Span]
 
 // Type aliases

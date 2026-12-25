@@ -48,7 +48,8 @@ struct State {
 
 ///|
 /// Begin highlighting a shell script outside a quote or here-document.
-pub fn State::new() -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State() -> State {
   { tokens: [], }
 }
 

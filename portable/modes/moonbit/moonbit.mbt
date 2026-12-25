@@ -19,7 +19,8 @@ struct State {
 
 ///|
 /// A fresh MoonBit lexer, including nested string interpolation and indentation.
-pub fn State::new(indent_unit~ : Int32 = 2) -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(indent_unit~ : Int32 = 2) -> State {
   { phase: Code, stack: [], indents: [], indent_unit, pending: [], }
 }
 

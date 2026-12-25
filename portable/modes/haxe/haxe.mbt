@@ -175,7 +175,11 @@ fn initial(
 
 ///|
 /// Start a Haxe document with its initial indentation.
-pub fn State::new(base_column~ : Int32 = 0, indent_unit~ : Int32 = 2) -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(
+  base_column~ : Int32 = 0,
+  indent_unit~ : Int32 = 2,
+) -> State {
   initial(base_column, indent_unit, None, None)
 }
 

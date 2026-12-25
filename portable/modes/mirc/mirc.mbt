@@ -30,7 +30,8 @@ struct State {
 
 ///|
 /// Start an independent mIRC script.
-pub fn State::new() -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State() -> State {
   { phase: Base, before_params: false, in_params: false, }
 }
 

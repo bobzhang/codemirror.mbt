@@ -22,10 +22,11 @@ pub(all) enum Dialect {
 }
 
 type State
+#alias(new, pending_deprecated)
+pub fn State::State(dialect? : Dialect, extra_words? : Map[String, String]) -> Self
 pub fn State::copy(Self) -> Self
 pub fn State::from_options(@json.Json?, Bool) -> Self
 pub fn State::hint_words(Self) -> Iter[String]
-pub fn State::new(dialect? : Dialect, extra_words? : Map[String, String]) -> Self
 pub fn State::read_token(Self, String, Int32, (Int32) -> String) -> (Int32, String?)
 pub fn State::tokenize_line(Self, String) -> Array[@tokenizer.Span]
 

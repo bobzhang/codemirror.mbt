@@ -25,7 +25,8 @@ struct State {
 }
 
 ///|
-pub fn State::new() -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State() -> State {
   {
     context: Text,
     before_params: false,

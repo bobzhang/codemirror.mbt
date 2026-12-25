@@ -187,7 +187,8 @@ pub fn State::indent_before(self : State, first : UInt16?) -> Int32 {
 
 ///|
 /// Start a CoffeeScript document. The base indentation is measured in columns.
-pub fn State::new(
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(
   indent_unit~ : Int32 = 2,
   base~ : Int32 = 0,
   single_line_string_errors~ : Bool = false,

@@ -148,7 +148,8 @@ struct IndentRules[S] {
 ///
 /// Brackets are characters of the Basic Multilingual Plane, one code unit
 /// each.
-pub fn[S] IndentRules::new(
+#alias(new, pending_deprecated="Use `IndentRules(...)` instead")
+pub fn[S] IndentRules::IndentRules(
   brackets~ : String = "()[]{}",
   structural~ : Array[TokenType] = [Punctuation],
   indent_after~ : (LineFacts) -> Bool = _ => false,

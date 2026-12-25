@@ -310,7 +310,8 @@ fn State::read(
 
 ///|
 /// Start a Scheme document, retaining comments, quotes and indentation across lines.
-pub fn State::new() -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State() -> State {
   {
     indent_stack: None,
     indentation: 0,

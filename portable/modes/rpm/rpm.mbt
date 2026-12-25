@@ -13,7 +13,8 @@ struct State {
 
 ///|
 /// Start highlighting an RPM spec file or a package change log.
-pub fn State::new(format~ : Format = Spec) -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(format~ : Format = Spec) -> State {
   { format, control_flow: false, macro_parameters: false, }
 }
 

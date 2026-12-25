@@ -12,8 +12,9 @@ pub fn tokenize(String) -> Array[Array[@tokenizer.Span]]
 
 // Types and methods
 type State
+#alias(new, pending_deprecated)
+pub fn State::State() -> Self
 pub fn State::copy(Self) -> Self
-pub fn State::new() -> Self
 pub fn State::read_code_unit(Self, String, Int32, Int32, () -> Bool) -> (Int32, String?)
 pub fn State::tokenize_line(Self, String) -> Array[@tokenizer.Span]
 

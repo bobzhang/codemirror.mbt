@@ -110,7 +110,8 @@ fn initial(conf : Conf, base_column : Int32) -> State {
 
 ///|
 /// Start a Verilog, SystemVerilog or TL-Verilog document.
-pub fn State::new(
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(
   tlv~ : Bool = false,
   indent_unit~ : Int32 = 2,
   base_column~ : Int32 = 0,

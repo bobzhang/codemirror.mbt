@@ -20,7 +20,8 @@ struct State {
 
 ///|
 /// Start an FCL document with the given indentation unit and base column.
-pub fn State::new(indent_unit~ : Int32 = 2, base~ : Int32 = 0) -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(indent_unit~ : Int32 = 2, base~ : Int32 = 0) -> State {
   {
     indent_unit,
     in_comment: false,

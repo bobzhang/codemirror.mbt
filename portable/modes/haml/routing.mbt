@@ -16,7 +16,8 @@ struct Routing {
 }
 
 ///|
-pub fn Routing::new() -> Routing {
+#alias(new, pending_deprecated="Use `Routing(...)` instead")
+pub fn Routing::Routing() -> Routing {
   {
     region: Html,
     indented: 0,

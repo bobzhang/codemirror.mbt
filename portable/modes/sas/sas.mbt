@@ -9,7 +9,8 @@ struct State {
 }
 
 ///|
-pub fn State::new() -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State() -> State {
   {
     in_data_step: false,
     in_proc: false,

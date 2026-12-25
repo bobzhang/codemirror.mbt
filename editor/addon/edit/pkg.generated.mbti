@@ -35,7 +35,8 @@ pub struct BracketConfig {
   highlight_non_matching : Bool
   max_highlight_line_length : Int32?
 }
-pub fn BracketConfig::new(bracket_regex? : @js.RegExp, after_cursor? : Bool, strict? : Bool, max_scan_line_length? : Int32, max_scan_lines? : Int32, highlight_non_matching? : Bool, max_highlight_line_length? : Int32) -> Self
+#alias(new, pending_deprecated)
+pub fn BracketConfig::BracketConfig(bracket_regex? : @js.RegExp, after_cursor? : Bool, strict? : Bool, max_scan_line_length? : Int32, max_scan_lines? : Int32, highlight_non_matching? : Bool, max_highlight_line_length? : Int32) -> Self
 
 pub struct BracketMatch {
   from : @selection.Pos

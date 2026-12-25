@@ -13,9 +13,10 @@ pub fn tokenize(String, is_asp? : Bool) -> Array[Array[@tokenizer.Span]]
 
 // Types and methods
 type State
+#alias(new, pending_deprecated)
+pub fn State::State(indent_unit? : Int32, is_asp? : Bool, single_line_string_errors? : Bool) -> Self
 pub fn State::copy(Self) -> Self
 pub fn State::indent(Self, String) -> Int32
-pub fn State::new(indent_unit? : Int32, is_asp? : Bool, single_line_string_errors? : Bool) -> Self
 pub fn State::read(Self, @basic.Cursor, Bool) -> String?
 pub fn State::tokenize_line(Self, String) -> Array[@tokenizer.Span]
 

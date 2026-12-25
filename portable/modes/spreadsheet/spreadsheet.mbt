@@ -12,7 +12,8 @@ struct State {
 
 ///|
 /// Begin a formula outside a quoted string or character class.
-pub fn State::new() -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State() -> State {
   { phase: Formula, }
 }
 

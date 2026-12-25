@@ -22,7 +22,8 @@ let max_builtin : Int32 = well_known_words
 ///|
 /// Start a Haskell document. An override assigns a style to an exact token,
 /// including punctuation or a token otherwise classified as a comment.
-pub fn State::new(override_keywords? : Map[String, String]) -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(override_keywords? : Map[String, String]) -> State {
   match override_keywords {
     Some(extra) => {
       let words = well_known_words.copy()

@@ -60,7 +60,8 @@ fn State::with_config(conf : Conf, base : Int32) -> State {
 ///|
 /// Start an incremental document. Keep the same state to resolve local
 /// bindings, comments, template substitutions and TypeScript contexts.
-pub fn State::new(
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(
   dialect~ : Dialect = JavaScript,
   indent_unit~ : Int32 = 2,
   base~ : Int32 = 0,

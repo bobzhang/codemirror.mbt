@@ -5,7 +5,8 @@ struct HxmlState {
 
 ///|
 /// Start a Haxe compiler options file.
-pub fn HxmlState::new() -> HxmlState {
+#alias(new, pending_deprecated="Use `HxmlState(...)` instead")
+pub fn HxmlState::HxmlState() -> HxmlState {
   { in_string: false, }
 }
 

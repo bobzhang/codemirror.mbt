@@ -115,7 +115,8 @@ struct State {
 /// Start an HTML document with embedded script regions. The EJS, ERB, JSP
 /// and ASPX MIME presets select JavaScript, Ruby, Java and C# respectively.
 /// The optional standalone delimiters are nonempty literal strings.
-pub fn State::new(
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(
   script~ : Script = Plain,
   indent_unit~ : Int32 = 2,
   open~ : String = "<%",

@@ -23,7 +23,8 @@ pub struct Mode[S] {
 }
 
 ///|
-pub fn[S] Mode::new(
+#alias(new, pending_deprecated="Use `Mode(...)` instead")
+pub fn[S] Mode::Mode(
   name : String,
   initial~ : S,
   lookahead~ : Int32 = 0,

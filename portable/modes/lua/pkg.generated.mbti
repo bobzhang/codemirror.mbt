@@ -12,9 +12,10 @@ pub fn tokenize(String, is_special? : (String) -> Bool) -> Array[Array[@tokenize
 
 // Types and methods
 type State
+#alias(new, pending_deprecated)
+pub fn State::State(indent_unit? : Int32, base? : Int32, is_special? : (String) -> Bool) -> Self
 pub fn State::copy(Self) -> Self
 pub fn State::indent(Self, String) -> Int32
-pub fn State::new(indent_unit? : Int32, base? : Int32, is_special? : (String) -> Bool) -> Self
 pub fn State::read_raw(Self, String, Int32, Int32) -> (Int32, String?)
 pub fn State::tokenize_line(Self, String) -> Array[@tokenizer.Span]
 

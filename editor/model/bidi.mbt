@@ -20,7 +20,8 @@ pub struct BidiSpan {
 /// A span of bidi `level` (0 left-to-right, 1 right-to-left, 2 numbers) over
 /// `[from, to)`. Spans returned by `bidi_ordering` are cached on lines, so
 /// callers that need different bounds build a new span.
-pub fn BidiSpan::new(level : Int32, from : Int32, to : Int32) -> BidiSpan {
+#alias(new, pending_deprecated="Use `BidiSpan(...)` instead")
+pub fn BidiSpan::BidiSpan(level : Int32, from : Int32, to : Int32) -> BidiSpan {
   { level, from, to, }
 }
 

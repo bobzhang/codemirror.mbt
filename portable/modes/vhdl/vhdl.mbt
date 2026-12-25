@@ -48,7 +48,8 @@ struct State {
 }
 
 ///|
-pub fn State::new(
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(
   indent_unit~ : Int32 = 2,
   base~ : Int32 = 0,
   multi_line_strings~ : Bool = false,

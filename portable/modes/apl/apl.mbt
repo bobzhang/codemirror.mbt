@@ -62,7 +62,8 @@ struct State {
 
 ///|
 /// Start highlighting an APL document in monadic position.
-pub fn State::new() -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State() -> State {
   { after_value: false, after_function: false, }
 }
 

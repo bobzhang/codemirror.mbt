@@ -21,7 +21,8 @@ pub fn ElectricInput::to_regexp(self : ElectricInput) -> @js.RegExp = "%identity
 
 ///|
 /// An electric-input pattern from a JavaScript regexp source and flags.
-pub fn ElectricInput::new(
+#alias(new, pending_deprecated="Use `ElectricInput(...)` instead")
+pub fn ElectricInput::ElectricInput(
   source : String,
   flags~ : String = "",
 ) -> ElectricInput {

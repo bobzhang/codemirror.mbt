@@ -467,7 +467,8 @@ fn State::from_config(conf : CssConf, base : Int32) -> State {
 
 ///|
 /// Start a CSS, SCSS, Less, or GSS document. Inline mode starts in a declaration block.
-pub fn State::new(
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(
   dialect~ : Dialect = Css,
   inline~ : Bool = false,
   indent_unit~ : Int32 = 2,

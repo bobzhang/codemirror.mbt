@@ -32,7 +32,8 @@ struct State {
 
 ///|
 /// Start a Web IDL document.
-pub fn State::new() -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State() -> State {
   { in_comment: false, type_as_name: false, start_def: false, end_def: false, }
 }
 

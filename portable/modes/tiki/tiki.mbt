@@ -14,7 +14,8 @@ struct State {
 
 ///|
 /// Start a Tiki wiki document.
-pub fn State::new() -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State() -> State {
   { phase: Text, }
 }
 

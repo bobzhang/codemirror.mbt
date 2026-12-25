@@ -2,7 +2,8 @@
 // maps.
 
 ///|
-pub fn[H] KeyMap::new(
+#alias(new, pending_deprecated="Use `KeyMap(...)` instead")
+pub fn[H] KeyMap::KeyMap(
   bindings : Map[String, KeyBinding[H]],
   fallthrough~ : Array[KeyMapRef[H]] = [],
   name? : String,

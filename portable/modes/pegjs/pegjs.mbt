@@ -15,7 +15,8 @@ struct Grammar {
 
 ///|
 /// Start a grammar without allocating an embedded JavaScript state.
-pub fn Grammar::new() -> Grammar {
+#alias(new, pending_deprecated="Use `Grammar(...)` instead")
+pub fn Grammar::Grammar() -> Grammar {
   { literal: Normal, character_class: false, braced: 0, }
 }
 
@@ -193,7 +194,8 @@ struct State {
 
 ///|
 /// Start a PEG.js grammar and its embedded JavaScript action parser.
-pub fn State::new() -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State() -> State {
   { grammar: Grammar::new(), js: @javascript.State::new(), }
 }
 

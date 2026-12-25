@@ -37,9 +37,10 @@ pub(all) struct Above {
 }
 
 type Electric
+#alias(new, pending_deprecated)
+pub fn Electric::Electric(chars? : String, words? : Array[String], patterns? : Array[(String, (StringView) -> Bool)]) -> Self
 pub fn Electric::chars(Self) -> String
 pub fn Electric::matches(Self, StringView) -> Bool
-pub fn Electric::new(chars? : String, words? : Array[String], patterns? : Array[(String, (StringView) -> Bool)]) -> Self
 pub fn Electric::none() -> Self
 pub fn Electric::regexp_source(Self) -> String?
 pub fn Electric::triggered_by(Self, StringView) -> Bool
@@ -76,18 +77,21 @@ pub struct IndentConfig {
   tab_size : Int32
   base : Int32
 }
-pub fn IndentConfig::new(unit? : Int32, tab_size? : Int32, base? : Int32) -> Self
+#alias(new, pending_deprecated)
+pub fn IndentConfig::IndentConfig(unit? : Int32, tab_size? : Int32, base? : Int32) -> Self
 
 type IndentRules[S]
+#alias(new, pending_deprecated)
+pub fn[S] IndentRules::IndentRules(brackets? : String, structural? : Array[TokenType], indent_after? : (LineFacts) -> Bool, indent_next? : (LineFacts) -> Bool, continues? : (LineFacts) -> Bool, continued? : (LineFacts) -> Bool, inside? : (LineFacts) -> Int32?, statement_blocks? : Bool, continuing? : (S) -> Bool, literal? : (S) -> Indent?, stars? : (S) -> Bool, joins? : (LineFacts) -> Bool, lines_up? : (LineFacts) -> Bool, hang? : (LineFacts, Int32) -> Int32, assigns? : (LineFacts) -> Bool, aside? : (LineFacts) -> Bool, header? : (LineFacts) -> Bool, flat? : (LineFacts) -> Bool, electric? : Electric) -> Self[S]
 pub fn[S] IndentRules::electric(Self[S]) -> Electric
-pub fn[S] IndentRules::new(brackets? : String, structural? : Array[TokenType], indent_after? : (LineFacts) -> Bool, indent_next? : (LineFacts) -> Bool, continues? : (LineFacts) -> Bool, continued? : (LineFacts) -> Bool, inside? : (LineFacts) -> Int32?, statement_blocks? : Bool, continuing? : (S) -> Bool, literal? : (S) -> Indent?, stars? : (S) -> Bool, joins? : (LineFacts) -> Bool, lines_up? : (LineFacts) -> Bool, hang? : (LineFacts, Int32) -> Int32, assigns? : (LineFacts) -> Bool, aside? : (LineFacts) -> Bool, header? : (LineFacts) -> Bool, flat? : (LineFacts) -> Bool, electric? : Electric) -> Self[S]
 
 pub struct Language {
   name : String
   aliases : ReadOnlyArray[String]
   build : ((String) -> Tokenizer?) -> Tokenizer
 }
-pub fn Language::new(String, aliases? : ReadOnlyArray[String], build~ : ((String) -> Tokenizer?) -> Tokenizer) -> Self
+#alias(new, pending_deprecated)
+pub fn Language::Language(String, aliases? : ReadOnlyArray[String], build~ : ((String) -> Tokenizer?) -> Tokenizer) -> Self
 
 pub struct LineFacts {
   text : StringView
@@ -97,10 +101,11 @@ pub struct LineFacts {
   blank : Bool
   // private fields
 }
+#alias(new, pending_deprecated)
+pub fn LineFacts::LineFacts(StringView, ArrayView[Token], tab_size? : Int32, embedded? : ArrayView[(Int32, Int32)]) -> Self
 pub fn LineFacts::code_from(Self, Int32) -> Bool
 pub fn LineFacts::column(Self, Int32) -> Int32
 pub fn LineFacts::in_comment(Self, Int32) -> Bool
-pub fn LineFacts::new(StringView, ArrayView[Token], tab_size? : Int32, embedded? : ArrayView[(Int32, Int32)]) -> Self
 pub fn LineFacts::piece_text(Self, Piece) -> StringView
 pub fn LineFacts::pieces(Self) -> Array[Piece]
 pub fn LineFacts::structural(Self, types? : ArrayView[TokenType]) -> Iter[(Int32, UInt16)]
@@ -112,8 +117,9 @@ pub struct Mode[S] {
   tokenize_line : (StringView, S, TokenSink) -> S
   // private fields
 }
+#alias(new, pending_deprecated)
+pub fn[S] Mode::Mode(String, initial~ : S, lookahead? : Int32, tokenize_line~ : (StringView, S, TokenSink) -> S) -> Self[S]
 pub fn[S] Mode::folding(Self[S]) -> ReadOnlyArray[FoldRule]
-pub fn[S] Mode::new(String, initial~ : S, lookahead? : Int32, tokenize_line~ : (StringView, S, TokenSink) -> S) -> Self[S]
 pub fn[S : Eq + Hash] Mode::tokenizer(Self[S]) -> Tokenizer
 pub fn[S] Mode::with_folding(Self[S], ReadOnlyArray[FoldRule]) -> Self[S]
 pub fn[S] Mode::with_indent_rules(Self[S], IndentRules[S]) -> Self[S]
@@ -137,7 +143,8 @@ pub struct Outline {
   name : String
   find : (ArrayView[StringView]) -> Array[OutlineFold]
 }
-pub fn Outline::new(String, (ArrayView[StringView]) -> Array[OutlineFold]) -> Self
+#alias(new, pending_deprecated)
+pub fn Outline::Outline(String, (ArrayView[StringView]) -> Array[OutlineFold]) -> Self
 pub impl Eq for Outline
 pub impl @debug.Debug for Outline
 
@@ -176,7 +183,8 @@ pub struct Target {
   text : StringView
   after : StringView
 }
-pub fn Target::new(StringView) -> Self
+#alias(new, pending_deprecated)
+pub fn Target::Target(StringView) -> Self
 
 #derive(Eq, @debug.Debug)
 pub(all) struct Token {
@@ -186,13 +194,14 @@ pub(all) struct Token {
 }
 
 type TokenSink
+#alias(new, pending_deprecated)
+pub fn TokenSink::TokenSink(OnMistake, next_line? : (Int32) -> StringView?, embeddings? : Bool) -> Self
 pub fn TokenSink::clear(Self) -> Unit
 pub fn TokenSink::embed(Self, Int32, Tokenizer, StringView, TokenizerState, following? : (StringView) -> StringView?) -> TokenizerState
 pub fn TokenSink::embedded(Self) -> ArrayView[(Int32, Int32)]
 pub fn TokenSink::embeddings(Self) -> ArrayView[Embedding]
 pub fn TokenSink::lookahead(Self) -> Int32
 pub fn TokenSink::mistakes(Self) -> Int32
-pub fn TokenSink::new(OnMistake, next_line? : (Int32) -> StringView?, embeddings? : Bool) -> Self
 pub fn TokenSink::next_line(Self, Int32) -> StringView?
 pub fn TokenSink::push(Self, Int32, Int32, Tag) -> Unit
 pub fn TokenSink::take(Self) -> Array[Token]
@@ -247,12 +256,14 @@ pub fn TokenizerState::to_string(Self) -> String
 pub impl Show for TokenizerState
 
 type WordMap[V]
+#alias(new, pending_deprecated)
+pub fn[V] WordMap::WordMap(ReadOnlyArray[(ReadOnlyArray[String], V)]) -> Self[V]
 pub fn[V] WordMap::get(Self[V], StringView) -> V?
-pub fn[V] WordMap::new(ReadOnlyArray[(ReadOnlyArray[String], V)]) -> Self[V]
 
 type WordSet
+#alias(new, pending_deprecated)
+pub fn WordSet::WordSet(ReadOnlyArray[String]) -> Self
 pub fn WordSet::contains(Self, StringView) -> Bool
-pub fn WordSet::new(ReadOnlyArray[String]) -> Self
 
 // Type aliases
 

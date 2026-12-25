@@ -35,7 +35,8 @@ let standard_styles : Map[String, String] = {
 ///|
 /// Start highlighting a Modelica document with the standard MIME vocabulary.
 /// A custom word-to-style table may replace that vocabulary.
-pub fn State::new(
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(
   indent_unit~ : Int32 = 2,
   word_styles~ : Map[String, String] = standard_styles,
 ) -> State {

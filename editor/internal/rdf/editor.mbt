@@ -45,7 +45,11 @@ fn Layout::in_pattern(self : Layout) -> Bool {
 }
 
 ///|
-pub fn Layout::new(indent_unit : Int32, close_parent_pattern~ : Bool) -> Layout {
+#alias(new, pending_deprecated="Use `Layout(...)` instead")
+pub fn Layout::Layout(
+  indent_unit : Int32,
+  close_parent_pattern~ : Bool,
+) -> Layout {
   {
     indent_unit,
     close_parent_pattern,

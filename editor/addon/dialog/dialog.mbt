@@ -34,7 +34,8 @@ pub struct DialogOptions {
 }
 
 ///|
-pub fn DialogOptions::new(
+#alias(new, pending_deprecated="Use `DialogOptions(...)` instead")
+pub fn DialogOptions::DialogOptions(
   bottom~ : Bool = false,
   value? : String,
   select_value_on_open~ : Bool = true,

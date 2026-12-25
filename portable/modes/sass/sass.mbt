@@ -359,7 +359,8 @@ pub fn State::with_tables(
 ///|
 /// Start an indented Sass document using the built-in CSS word tables.
 /// A nonpositive indentation unit keeps standalone scopes flat.
-pub fn State::new(indent_unit~ : Int32 = 2) -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(indent_unit~ : Int32 = 2) -> State {
   State::with_tables(indent_unit.max(0), @css.has_keyword)
 }
 

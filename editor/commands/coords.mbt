@@ -11,7 +11,8 @@ pub(all) struct Coords {
 }
 
 ///|
-pub fn Coords::new(
+#alias(new, pending_deprecated="Use `Coords(...)` instead")
+pub fn Coords::Coords(
   left : Double,
   right : Double,
   top : Double,

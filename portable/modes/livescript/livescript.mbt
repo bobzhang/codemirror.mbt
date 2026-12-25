@@ -14,7 +14,8 @@ struct State {
 
 ///|
 /// Start a LiveScript source document.
-pub fn State::new() -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State() -> State {
   { phase: Start, }
 }
 
@@ -176,7 +177,8 @@ struct TokenReader {
 }
 
 ///|
-pub fn TokenReader::new() -> TokenReader {
+#alias(new, pending_deprecated="Use `TokenReader(...)` instead")
+pub fn TokenReader::TokenReader() -> TokenReader {
   { range: None, }
 }
 

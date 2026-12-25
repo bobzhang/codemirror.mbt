@@ -15,8 +15,9 @@ pub fn collect(@syntax.Tokenizer, String, tab_size? : Int32, limit? : Int32) -> 
 pub struct Builder {
   // private fields
 }
+#alias(new, pending_deprecated)
+pub fn Builder::Builder(ReadOnlyArray[@syntax.FoldRule], tab_size? : Int32) -> Self
 pub fn Builder::finish(Self, limit? : Int32) -> Folds
-pub fn Builder::new(ReadOnlyArray[@syntax.FoldRule], tab_size? : Int32) -> Self
 pub fn Builder::push(Self, StringView, @syntax.TokenSink) -> Unit
 
 pub struct Folds {
@@ -49,7 +50,8 @@ pub(all) struct Pos {
   line : Int32
   ch : Int32
 }
-pub fn Pos::new(Int32, Int32) -> Self
+#alias(new, pending_deprecated)
+pub fn Pos::Pos(Int32, Int32) -> Self
 
 #derive(Eq, @debug.Debug)
 pub(all) struct Range {

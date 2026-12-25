@@ -52,7 +52,8 @@ pub struct Outline {
 
 ///|
 /// The outline pass `name`, which finds its folds with `find`.
-pub fn Outline::new(
+#alias(new, pending_deprecated="Use `Outline(...)` instead")
+pub fn Outline::Outline(
   name : String,
   find : (ArrayView[StringView]) -> Array[OutlineFold],
 ) -> Outline {

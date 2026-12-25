@@ -31,7 +31,8 @@ pub struct CommentOptions {
   indent : Bool
   mut full_lines : Bool?
 }
-pub fn CommentOptions::new(line_comment? : String, block_comment_start? : String, block_comment_end? : String, block_comment_lead? : String, padding? : String, comment_blank_lines? : Bool, indent? : Bool, full_lines? : Bool) -> Self
+#alias(new, pending_deprecated)
+pub fn CommentOptions::CommentOptions(line_comment? : String, block_comment_start? : String, block_comment_end? : String, block_comment_lead? : String, padding? : String, comment_blank_lines? : Bool, indent? : Bool, full_lines? : Bool) -> Self
 
 // Type aliases
 

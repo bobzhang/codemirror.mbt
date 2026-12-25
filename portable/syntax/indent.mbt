@@ -25,7 +25,8 @@ pub struct IndentConfig {
 }
 
 ///|
-pub fn IndentConfig::new(
+#alias(new, pending_deprecated="Use `IndentConfig(...)` instead")
+pub fn IndentConfig::IndentConfig(
   unit~ : Int32 = 2,
   tab_size~ : Int32 = 4,
   base~ : Int32 = 0,
@@ -46,7 +47,8 @@ pub struct Target {
 }
 
 ///|
-pub fn Target::new(text : StringView) -> Target {
+#alias(new, pending_deprecated="Use `Target(...)` instead")
+pub fn Target::Target(text : StringView) -> Target {
   { text, after: text[leading_length(text):], }
 }
 
@@ -83,7 +85,8 @@ pub struct LineFacts {
 /// The facts of `text` with `tokens` written for it, leaving out what lies
 /// inside `embedded` (as `TokenSink::embedded` gives it; any order and
 /// overlap is accepted).
-pub fn LineFacts::new(
+#alias(new, pending_deprecated="Use `LineFacts(...)` instead")
+pub fn LineFacts::LineFacts(
   text : StringView,
   tokens : ArrayView[Token],
   tab_size~ : Int32 = 4,

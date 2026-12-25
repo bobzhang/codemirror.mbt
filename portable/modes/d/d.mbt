@@ -12,7 +12,8 @@ struct State {
 
 ///|
 /// Start a D document using the built-in text/x-d keywords and metadata rules.
-pub fn State::new() -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State() -> State {
   { rules: d_rules, phase: None, }
 }
 

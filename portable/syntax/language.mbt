@@ -22,7 +22,8 @@ pub struct Language {
 ///|
 /// A language called `name`, also answering to `aliases`. Aborts on an
 /// empty name or alias.
-pub fn Language::new(
+#alias(new, pending_deprecated="Use `Language(...)` instead")
+pub fn Language::Language(
   name : String,
   aliases~ : ReadOnlyArray[String] = [],
   build~ : ((String) -> Tokenizer?) -> Tokenizer,

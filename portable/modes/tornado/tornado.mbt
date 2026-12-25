@@ -82,7 +82,8 @@ struct State {
 }
 
 ///|
-pub fn State::new(
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(
   inner_only~ : Bool = false,
   indent_unit~ : Int32 = 2,
 ) -> State {
@@ -139,7 +140,8 @@ pub fn tokenize(
 }
 
 ///|
-pub fn InnerState::new() -> InnerState {
+#alias(new, pending_deprecated="Use `InnerState(...)` instead")
+pub fn InnerState::InnerState() -> InnerState {
   { close: None, }
 }
 

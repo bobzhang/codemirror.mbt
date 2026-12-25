@@ -48,7 +48,8 @@ struct State {
 ///|
 /// Start with the standard TTCN ASN.1 keywords and multiline strings. Supply
 /// a word-style table to replace the standard classes.
-pub fn State::new(
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(
   word_styles? : Map[String, String],
   multi_line_strings~ : Bool = true,
 ) -> State {

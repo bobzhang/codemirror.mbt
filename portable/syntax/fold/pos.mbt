@@ -7,6 +7,7 @@ pub(all) struct Pos {
 }
 
 ///|
-pub fn Pos::new(line : Int32, ch : Int32) -> Pos {
+#alias(new, pending_deprecated="Use `Pos(...)` instead")
+pub fn Pos::Pos(line : Int32, ch : Int32) -> Pos {
   { line, ch, }
 }

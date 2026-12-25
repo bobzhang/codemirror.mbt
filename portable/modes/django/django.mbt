@@ -47,7 +47,8 @@ struct Overlay {
 }
 
 ///|
-pub fn Overlay::new() -> Overlay {
+#alias(new, pending_deprecated="Use `Overlay(...)` instead")
+pub fn Overlay::Overlay() -> Overlay {
   {
     tokenize: Base,
     escape_next: false,
@@ -266,7 +267,8 @@ struct State {
 }
 
 ///|
-pub fn State::new(
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(
   inner_only~ : Bool = false,
   indent_unit~ : Int32 = 2,
 ) -> State {

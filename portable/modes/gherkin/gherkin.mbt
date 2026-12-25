@@ -49,7 +49,8 @@ struct State {
 
 ///|
 /// Begin a Gherkin document before its first feature.
-pub fn State::new() -> State {
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State() -> State {
   {
     argument: NoneAllowed,
     keyword_line: false,

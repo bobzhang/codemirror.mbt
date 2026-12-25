@@ -8,7 +8,8 @@ struct Filter {
 }
 
 ///|
-pub fn Filter::new(
+#alias(new, pending_deprecated="Use `Filter(...)` instead")
+pub fn Filter::Filter(
   reader : (@tokenizer.Line) -> (Int32, Int32) -> (Int32, String?),
   blank~ : (Int32) -> Unit = _ => (),
 ) -> Filter {
@@ -38,7 +39,8 @@ struct State {
 }
 
 ///|
-pub fn State::new(
+#alias(new, pending_deprecated="Use `State(...)` instead")
+pub fn State::State(
   indent_unit~ : Int32 = 2,
   resolve_filter? : (String) -> Filter?,
 ) -> State {
